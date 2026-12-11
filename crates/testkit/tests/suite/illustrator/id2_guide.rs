@@ -169,6 +169,7 @@ fn id2_c1a_fresh_and_second_open_keep_six_tables() {
                 "values_snapshot",
                 "webp_sha",
                 "changed_at",
+                "approved_by",
                 "lines_snapshot",
                 "export_shape",
                 "layout_version",

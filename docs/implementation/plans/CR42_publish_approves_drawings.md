@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR42 — Confirming the publish approves the drawings (changelog E25, book `08D` §25 rules 1–5)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-11, codex (run finished on Claude Opus after Codex ran out): 2 units, 34 rows; CR42 + ID4 + IC2 + CR32 + ID2 targeted 88 passed; closing gate green: workspace tests 0 failed, suite 2,328 passed + `p01_storage_identity` (a pinned column list, fixed) re-run 20 passed, clippy, fmt, typecheck, `npm test` 2,113 passed.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR41_lines_reach_drawings.md`: APPROVED on branch `feature/settings-kit`.)
@@ -294,3 +294,35 @@ On the work Mac, with its real data and Shopify connected.
 7. Remove a drawing, publish again: it is not sent; the others stay.
 
 ## Review log
+
+### 2026-12-11 — implement r1 (codex, finished on Claude Opus)
+**What was built.** Confirming a publish now approves the dimension drawings it sends. `sendable(state, has_webp)` /
+`not_ready(state, has_webp)` replace the approval-based rule (PA1); the preview counts sent / approved by this
+publish / flagged by the check / not ready (PA2). Inside the confirming transaction,
+`StoreTx::illustrations_approve_for_publish` re-reads each partition entry by id, drops it when the row is gone, has
+another WebP or left to check / needs check, keeps an approved row unchanged, and otherwise writes `approved=1,
+approved_by='publish', changed_at=at`; its `kept` is the frozen list (PA3). After the commit: `IllustrationsChanged`
+and `publish.drawings_approved session=<id> approved=<n> flagged=<m>` per session that approved any (PA4). Upload and
+update still read only `frozen_illustrations` (PA5). `illustrations.approved_by` (ensure-step column); research
+`set_approved(true)` writes `hand` in the same research transaction; the card reads `approved_by_publish` (PA6). The
+Publish window's line and Check follow §6 v27; the bridge's `illustrations_changed {s}` also re-reads the kept
+`publishPreview` keys holding `s` (PA7). The card pill reads "Approved by publishing"; Unapprove unchanged. Guide
+files updated (§7A).
+**How the run went.** Codex (Sol) built both units and made the two unit checkpoints (`b6b96d82`, `43740692`), then
+stopped at capacity during the closing gate; Codex was then out of usage and the runner finished the session on
+Claude Opus. The Opus session re-read both checkpoints against PA1–PA8, strengthened the tests so each row asserts its
+whole outcome (C3(a) WebP SHAs and Front/Back `hand`, C3(b) the log line `flagged=0`, C3(c) Front `publish`, C3(d) on
+`front_side_preview(true)` with both views and no log line, C4(b) every column of C and D unchanged, C5(a) one
+`publish_items` row and Side `publish`, C3(e) all four counts and Front `publish`, C6(c) on Side as the row says,
+C6(d) all four counts, C6(e) also no new `illustrate` run), wrote `drawing_partition` as one match on the WebP, and ran
+the closing gate.
+**Assumptions.** (1) C4's row B is approved through `api().approve` (which writes `hand`) rather than by SQL; same
+stored outcome. (2) `cr42_c2c` also carries C3(c) (same world, the confirmation after the preview); `cr42_c4a_c4b`
+carries C4(a) and C4(b). (3) C8(c) changes Height through the attributes service and one research turn (the
+`set_width` pattern on `custom.height`). (4) The `by` fixture also returns `changed_at` (C4(b) needs it).
+**Deviations.** (1) Two pinned schema lists outside the declared perimeter gained `approved_by` (the new column, not a
+behaviour change): `illustrator/id2_guide.rs` `id2_c1a` and `p01_storage_identity.rs` `c1a`. (2) Re-derived
+`id4_c12c` was renamed `id4_c12c_unapproved_later_is_approved_by_publish_again` (the old name said the drawing is
+left out, which is now false; the `id4_c12c` prefix is kept); `id4_c9b`'s panic text says Side. (3) `id4_publish.rs`
+fixtures made `pub(super)` so the new file reuses them; the new file's `by` is `pub(super)` for the re-derived tests.
+**Observations.** This run the three Vision tests and `cr18_smooth_updates` passed (no known failure appeared).

@@ -330,26 +330,30 @@ impl PublishService {
     ) -> Result<(Vec<FrozenIllustration>, usize, usize, usize)> {
         if self.drawings_key_set().is_none() || self.drawings.get().is_none() {
             return Ok((Vec::new(), 0, 0, 0));
-        };
+        }
         let mut sent = Vec::new();
         let mut approved_now = 0;
         let mut flagged_now = 0;
         let mut not_ready_count = 0;
         for row in self.effective_illustrations(session_id)? {
             let state = Some(row.state);
-            if sendable(state, row.webp_sha.is_some()) {
-                if !row.approved {
-                    approved_now += 1;
-                    if row.state == crate::domain::illustration::IllustrationState::NeedsCheck {
-                        flagged_now += 1;
+            let has_webp = row.webp_sha.is_some();
+            match row.webp_sha {
+                Some(webp_sha) if sendable(state, has_webp) => {
+                    // PA2: approved by this publish when not yet approved; flagged when needs check.
+                    if !row.approved {
+                        approved_now += 1;
+                        if row.state == crate::domain::illustration::IllustrationState::NeedsCheck {
+                            flagged_now += 1;
+                        }
                     }
+                    sent.push(FrozenIllustration {
+                        illustration_id: row.illustration_id,
+                        webp_sha,
+                    });
                 }
-                sent.push(FrozenIllustration {
-                    illustration_id: row.illustration_id,
-                    webp_sha: row.webp_sha.expect("sendable has WebP"),
-                });
-            } else if not_ready(state, false) {
-                not_ready_count += 1;
+                _ if not_ready(state, has_webp) => not_ready_count += 1,
+                _ => {}
             }
         }
         Ok((sent, approved_now, flagged_now, not_ready_count))

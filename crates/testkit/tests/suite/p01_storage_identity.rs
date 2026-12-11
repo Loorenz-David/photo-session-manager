@@ -368,6 +368,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "values_snapshot",
                 "webp_sha",
                 "changed_at",
+                "approved_by",
                 "lines_snapshot",
                 "export_shape",
                 "layout_version",

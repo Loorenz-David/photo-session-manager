@@ -30,6 +30,8 @@ use psm_testkit::{ConfirmAsShown, TestApp};
 use serde_json::{Value as Json, json};
 use std::sync::Arc;
 
+use super::cr42_publish_approves::by;
+
 const TYPE: &str = "Sideboards";
 const W: &str = "custom.width";
 const H: &str = "custom.height";
@@ -657,6 +659,18 @@ fn id4_c9b_resume_after_a_kill_between_the_two_drawings() {
         p.shop_list(),
         Some(json!([p.link_id(0), p.link_id(1), p.link_id(2)]))
     );
+    let rows: i64 = rusqlite::Connection::open(p.a.app.paths.db())
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(*) FROM publish_items WHERE session_id=?1",
+            [p.session],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(rows, 1, "the resume confirmed nothing again");
+    // CR42·C5(a): Side was sent through the confirmation's approval.
+    let side = by(&p, 1);
+    assert_eq!((side.0, side.1.as_deref()), (true, Some("publish")));
 }
 
 #[test]
@@ -676,8 +690,15 @@ fn id4_c9c_details_only_item_publishes_its_drawing() {
         .unwrap();
     let preview = p.preview();
     assert!(preview.details_only);
-    assert_eq!(preview.drawings_sent, 1);
-    assert_eq!(preview.drawings_approved_now, 1);
+    assert_eq!(
+        (
+            preview.drawings_sent,
+            preview.drawings_approved_now,
+            preview.drawings_flagged_now,
+            preview.drawings_not_ready
+        ),
+        (1, 1, 0, 0)
+    );
     let jpeg_before = p.jpeg_staged();
     let item = p.publish();
     assert!(item.details_only);
@@ -685,6 +706,9 @@ fn id4_c9c_details_only_item_publishes_its_drawing() {
     assert_eq!(p.jpeg_staged(), jpeg_before, "no photo staged");
     assert_eq!(p.webp_staged().len(), 1);
     assert_eq!(p.shop_list(), Some(json!([p.link_id(0)])));
+    // CR42·C3(e): approved again by this (details-only) confirmation.
+    let front = by(&p, 0);
+    assert_eq!((front.0, front.1.as_deref()), (true, Some("publish")));
 }
 
 // ---- C10: update ---------------------------------------------------------------------------------
@@ -741,7 +765,16 @@ fn id4_c10c_no_sendable_drawing_leaves_the_shop_list() {
         .entry(product.clone())
         .or_default()
         .push((DRAWINGS.into(), json!(["gid://shopify/MediaImage/earlier"])));
-    assert_eq!(p.preview().drawings_sent, 0);
+    let preview = p.preview();
+    assert_eq!(
+        (
+            preview.drawings_sent,
+            preview.drawings_approved_now,
+            preview.drawings_flagged_now,
+            preview.drawings_not_ready
+        ),
+        (0, 0, 0, 0)
+    );
     let item = p.publish();
     assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
     assert!(item.frozen_illustrations.is_empty());
@@ -861,17 +894,23 @@ fn id4_c12b_republish_replaces_front() {
 #[test]
 fn id4_c12c_unapproved_later_is_approved_by_publish_again() {
     let p = published_three_views();
-    let before = p.writes_of(DRAWINGS).len();
+    let writes = p.writes_of(DRAWINGS).len();
     let staged = p.webp_staged();
-    p.api().unapprove(p.id(0)).unwrap();
-    assert_eq!(p.publish().step, PublishStep::Done);
-    assert_eq!(p.latest().frozen_illustrations.len(), 3);
-    assert_eq!(p.webp_staged(), staged);
-    assert_eq!(p.writes_of(DRAWINGS).len(), before);
+    p.api().unapprove(p.id(1)).unwrap();
+    assert!(!by(&p, 1).0, "Unapprove works on a publishing approval");
+    let item = p.publish();
+    assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
+    let side = by(&p, 1);
+    assert_eq!((side.0, side.1.as_deref()), (true, Some("publish")));
     assert_eq!(
-        p.shop_list(),
-        Some(json!([p.link_id(0), p.link_id(1), p.link_id(2)]))
+        item.frozen_illustrations
+            .iter()
+            .map(|f| f.illustration_id)
+            .collect::<Vec<_>>(),
+        [p.id(0), p.id(1), p.id(2)]
     );
+    assert_eq!(p.webp_staged(), staged, "no new WebP staged");
+    assert_eq!(p.writes_of(DRAWINGS).len(), writes, "no new value written");
 }
 
 #[test]
