@@ -425,7 +425,7 @@ fn cr38_c3b_set_example_renders_as_published() {
             .exists()
     );
     let labels = s.h.service.published_labels(view, Some(set)).unwrap();
-    assert!(labels.iter().any(|(name, _)| name == W), "{labels:?}");
+    assert!(labels.iter().any(|(name, _)| name == "Width"), "{labels:?}");
 }
 #[test]
 fn cr38_c3c_set_example_selects_extent_rule_and_empty_try_candidates() {

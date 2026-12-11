@@ -49,6 +49,7 @@ mod cr37_nothing_to_draw;
 mod cr38_set_view_examples;
 mod cr39_beside_the_part;
 mod cr40_cut_at_crossings;
+mod cr43_place_points_parts;
 mod va3a_example;
 mod va3a_setup_reads;
 mod va4a_setup_call;

@@ -559,6 +559,18 @@ pub fn sum_name(
         .collect::<Vec<_>>()
         .join(" + ")
 }
+
+/// The name shown to the photographer for a guide line.
+pub fn line_name(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    labels: &HashMap<String, String>,
+) -> String {
+    if line.spec.is_sum() {
+        return sum_name(guide, line, labels);
+    }
+    dimension_name(guide, line.dimension_id, labels)
+}
 pub fn sum_value(
     guide: &DimensionGuide,
     line: &GuideLine,

@@ -591,6 +591,7 @@ impl ResearchService {
     pub fn lines_on_example(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<ExampleLine>> {
         let guide = self.example_guide(view_id, set_id)?;
         let lines = place::view_lines(&guide, view_id);
+        let labels = self.field_labels()?;
         let view = guide
             .views
             .iter()
@@ -678,11 +679,7 @@ impl ResearchService {
             } else {
                 (None, "none")
             };
-            let name = if line.spec.is_sum() {
-                place::sum_name(&guide, line, &Default::default())
-            } else {
-                place::dimension_name(&guide, line.dimension_id, &Default::default())
-            };
+            let name = place::line_name(&guide, line, &labels);
             let fallback = place::line_spec(line);
             let side = match (&mask, &ends) {
                 (Some(mask), Some(ends)) if fallback.beside => {
@@ -1936,12 +1933,7 @@ impl ResearchService {
         let lines = place::view_lines(&guide, view_id);
         // A line is named as the example call and the piece's card name it: the measurement's
         // label, else its field's label, else the key (a sum by its members).
-        let labels: std::collections::HashMap<String, String> =
-            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
-                .fields()?
-                .into_iter()
-                .map(|f| (f.key, f.label))
-                .collect();
+        let labels = self.field_labels()?;
         let keys = lines
             .iter()
             .flat_map(|l| place::line_keys(&guide, l))
@@ -2058,11 +2050,7 @@ impl ResearchService {
                     };
                     let a = point("a");
                     let b = point("b");
-                    let name = if line.spec.is_sum() {
-                        place::sum_name(&guide, line, &labels)
-                    } else {
-                        place::dimension_name(&guide, line.dimension_id, &labels)
-                    };
+                    let name = place::line_name(&guide, line, &labels);
                     let name = if name.is_empty() {
                         line.id.to_string()
                     } else {

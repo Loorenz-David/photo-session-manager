@@ -226,6 +226,7 @@ Reads are the other half of the instant standard: actions show at the tap (above
   `composition.refused` with the photo and both frames.
 
 ## Dimension illustrator rules (book `08D`; `docs/implementation/master_plan_illustrator.md` §5)
+- **A line's name for the owner is the Lines list's** (CR43): `place::line_name` uses the fields' labels from `ResearchService::field_labels`, never an empty labels map. Every new place that names a line uses it.
 - **Lines (CR36, `08D` §21).** Extension lines never cross the piece: they start a small gap outside the drawing's outline, and the measured ends never move. A line is drawn Outside (beside the outline, with extension lines) or Across (on what it measures, no extension lines, no row taken); gap lines are Across by default, at a height in the opening. A sum line is never drawn while a member has no value (the card names it), and any member's change redraws it with no call.
 - A delivered WebP fits the whole composed drawing in the Exported shape setting, centred with transparent space and never cropped. A change recomposes unpublished drawings without a call; published sessions and sessions being published are left alone. Reference drawings and the highlight and reference renders stay as drawn.
 - **Numbers come only from fields.** A drawing's numbers are the item's Dimension values at the time it is composed

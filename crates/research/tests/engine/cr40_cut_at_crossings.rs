@@ -15,7 +15,7 @@ use psm_research::{
 };
 use serde_json::json;
 
-const LEG: &str = "ill.leg_gap";
+pub(crate) const LEG: &str = "ill.leg_gap";
 
 /// The coffee table of the engine's CR40 tests, black on white: the top, two legs and a shelf.
 /// The shelf has a one-pixel notch at `x = 200` so the space between the legs is open to the
@@ -82,7 +82,7 @@ fn drawn_table() -> Ill {
     s
 }
 /// `table_world()` with a ready example: a PNG of the engine's `table()` mask.
-fn ready_table_example() -> Ill {
+pub(crate) fn ready_table_example() -> Ill {
     let s = table_world();
     ready_example(&s, &table_image(false).1);
     s

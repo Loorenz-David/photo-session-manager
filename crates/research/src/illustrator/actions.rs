@@ -91,6 +91,15 @@ fn pure_beside_switch(old: &serde_json::Value, new: &serde_json::Value) -> bool 
 }
 
 impl ResearchService {
+    pub(crate) fn field_labels(&self) -> Result<HashMap<String, String>> {
+        Ok(
+            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
+                .fields()?
+                .into_iter()
+                .map(|f| (f.key, f.label))
+                .collect(),
+        )
+    }
     pub(crate) fn illustration_files(&self) -> IllustrationFiles {
         IllustrationFiles::new(&self.data_dir)
     }
@@ -939,12 +948,7 @@ impl ResearchService {
         let values = self
             .store
             .research_transaction(|tx| place::values_now(tx, item_id, &keys))?;
-        let labels: HashMap<String, String> =
-            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
-                .fields()?
-                .into_iter()
-                .map(|f| (f.key, f.label))
-                .collect();
+        let labels = self.field_labels()?;
         let mut cards = Vec::new();
         for view in &guide.views {
             let container = view
@@ -982,14 +986,14 @@ impl ResearchService {
                 .iter()
                 .zip(&placed)
                 .filter(|(_, (_, p))| !p.is_placed())
-                .map(|(line, _)| line_name(&guide, line, &labels))
+                .map(|(line, _)| place::line_name(&guide, line, &labels))
                 .collect();
             let offer_not_on_piece = if state == "needs_points" {
                 place::asked_line(&counted, &placed)
                     .filter(|line| !place::line_required(&guide, line))
                     .map(|line| CardLine {
                         line_id: line.id,
-                        name: line_name(&guide, line, &labels),
+                        name: place::line_name(&guide, line, &labels),
                     })
             } else {
                 None
@@ -999,7 +1003,7 @@ impl ResearchService {
                 .filter(|line| marked.contains(&line.id))
                 .map(|line| CardLine {
                     line_id: line.id,
-                    name: line_name(&guide, line, &labels),
+                    name: place::line_name(&guide, line, &labels),
                 })
                 .collect();
             cards.push(IllustrationCard {
@@ -1476,20 +1480,16 @@ impl ResearchService {
         };
         let values = self.values_of(&row, &guide, &lines)?;
         // LA6 (g): a line without stored geometry is shown where its rule puts it (no call).
+        let human = place::human_points(&row.human_points);
         let placed = place::settled_placements(
             &row.geometry,
             &cleared.silhouette,
             &guide,
             &lines,
-            &place::human_points(&row.human_points),
+            &human,
             &values,
         );
-        let labels: HashMap<String, String> =
-            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
-                .fields()?
-                .into_iter()
-                .map(|f| (f.key, f.label))
-                .collect();
+        let labels = self.field_labels()?;
         let mut listed = Vec::new();
         for (line, (spec, placed)) in lines.iter().zip(&placed) {
             let place_line = |name: String, part: Option<u32>, ends: Option<&Ends>| PlaceLine {
@@ -1508,7 +1508,11 @@ impl ResearchService {
                         Placement::Placed(ends) => Some(ends),
                         Placement::Unplaced(_) => None,
                     };
-                    listed.push(place_line(line_name(&guide, line, &labels), None, ends));
+                    listed.push(place_line(
+                        place::line_name(&guide, line, &labels),
+                        None,
+                        ends,
+                    ));
                 }
                 // LC7 (b): one entry per part, `<Part> <i>`.
                 place::Placed::Parts { placement, .. } => {
@@ -1520,16 +1524,29 @@ impl ResearchService {
                         .next()
                         .map(|c| c.to_uppercase().chain(chars).collect())
                         .unwrap_or_default();
-                    let segments = match placement {
-                        PartsPlacement::Placed(segments) => segments.as_slice(),
-                        PartsPlacement::Unplaced(_) => &[],
-                    };
                     for i in 1..=place::part_count(&guide, line, &values) {
-                        listed.push(place_line(
-                            format!("{title} {i}"),
-                            Some(i as u32),
-                            segments.get(i - 1),
-                        ));
+                        let name = format!("{title} {i}");
+                        let part = Some(i as u32);
+                        match placement {
+                            PartsPlacement::Placed(segments) => {
+                                listed.push(place_line(name, part, segments.get(i - 1)));
+                            }
+                            PartsPlacement::Unplaced(_) => {
+                                let stored = human.get(&place::part_key(&line.id.to_string(), i));
+                                listed.push(PlaceLine {
+                                    line_id: line.id,
+                                    name,
+                                    side: store::name_of(&spec.side),
+                                    direction: store::name_of(&spec.direction),
+                                    a: stored
+                                        .map(|e| (e.a.0.clamp(0.0, 1.0), e.a.1.clamp(0.0, 1.0))),
+                                    b: stored
+                                        .map(|e| (e.b.0.clamp(0.0, 1.0), e.b.1.clamp(0.0, 1.0))),
+                                    origin: stored.map(|_| "human".to_string()),
+                                    part,
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -1883,14 +1900,6 @@ fn captions(
             Some(format!("{name}: {}", shown.join(", ")))
         })
         .collect()
-}
-
-/// A line's name on the card: the dimension's label, else its field key.
-fn line_name(guide: &DimensionGuide, line: &GuideLine, labels: &HashMap<String, String>) -> String {
-    if line.spec.is_sum() {
-        return place::sum_name(guide, line, labels);
-    }
-    place::dimension_name(guide, line.dimension_id, labels)
 }
 
 #[cfg(test)]
