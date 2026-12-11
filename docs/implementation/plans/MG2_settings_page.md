@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MG2 — Settings → Manager and "Who's shooting?" (book `09D` §4, card 1, card 7; master plan §4.6, §4.9)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-11, fable, implement r1: U1 `e182f23d`, U2 `edee640d`, U3 `7e22055a`; 24 rows → 24 tests (kit 6, page 13, picker 5); closing gate green on `7e22055a`: build, typecheck, `npm test` 298 files / 2149 tests; no Rust file changed; one undeclared re-derivation (`t1_settings_drawer` category list); not tried in the running app; handoff_MG2_settings_page_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -202,3 +202,65 @@ nothing of Manager; no component receives a key value.
    key back.
 
 ## Review log
+
+### Implement r1 (2026-12-11, Claude Fable, `pipeline-implementer`)
+**Built.** U1 (`e182f23d`): the kit's `StatusPill` and `SecretField`, exported from `index.ts`, styled in `kit.css`
+(tokens only; a small `.sk-spinner` beside the canvas one, same `sk-spin` keyframes). U2 (`edee640d`): the `manager`
+category after Pricing; `features/manager/{ManagerPage.tsx, texts.ts, manager.css}`; `qk.workSettings()` /
+`reads.workSettings()`; `onWorkChanged` (EVENT) and the bridge's `work_changed` → invalidate `['work']`. U3
+(`7e22055a`): `PhotographerPicker` in both header variants before `CameraDot`; guide 02, 03, 04. No Rust file, no
+binding and no DTO changed (MG1's commands were enough).
+
+**Tests → rows.** One test per row, named after it: `mg2_kit.test.tsx` C1(a)–C2(d) (6); `mg2_settings_page.test.tsx`
+C3(a)–C7(c) (13); `mg2_picker.test.tsx` C8(a)–C10(a) (5). No unit tests beyond the rows (the core mechanisms are
+covered by C2, C5, C6). C8(b) makes the pick's own answer never arrive, so the button can only change through
+`work_changed` and the bridge. C8(a) and C10(a) render the real `Header` in both variants.
+
+**Assumptions (each the smallest option; the reviewer reads these).**
+1. *The switch's precondition is "a photographer chosen as shooting", not "a photographer in the list".* The plan says
+   the page mirrors MG1·C15(b); `WorkService::save` requires `current`. So with photographers added but nobody picked
+   in the header, the switch stays disabled with `Needs a key, a photographer and a pause reason`. **This makes the
+   plan's Manual try-out steps 4 and 5 run in the wrong order** (step 4 switches tracking on before step 5 picks who
+   is shooting). The handoff's try-out puts the header pick first. Adding a photographer does not pick them (C5(b)'s
+   exact patch is `{ photographers }`); whether the first photographer added should become the one shooting is left
+   to the orchestrator (card 1 says "picked once" in the header).
+2. *Two pill texts §4.9 does not list.* `configured` (a key is stored, no test answered since) shows `Not tested yet`
+   (neutral); while a test runs the pill shows `Testing…` (busy).
+3. *Off reasons.* `status.off` `key_refused`, `worker_refused`, `reason_refused`, `invalid_request` map to §4.9's
+   texts under the pill (the pill's `detail`); `worker_refused` shows `Manager does not know this photographer` (the
+   DTO has one worker code for §4.9's two worker texts; `worker_unknown` / `worker_not_allowed` are mapped too in case
+   MG3 splits it). `disabled` and `not_configured` show nothing there (the switch and its hint say it).
+4. *When the pause reasons are asked.* When the page opens, and again when the photographer they belong to
+   (`current ?? first`) changes, when the key appears, and after a Test connection that answered `connected`. Each is
+   a person's step; never a timer. A refused list shows the Mac's text under the field; the stored reason stays shown.
+5. *Texts the plan does not give:* `Add a photographer first`, `Not connected` (reason field with no list to ask),
+   `Manager has no pause reason for this photographer`, `Every photographer in Manager is already here`, the add
+   row's `Cancel`, the select's accessible name `Photographer to add`, the remove dialog `Remove the API key?` with
+   `Cancel` / `Remove`, the secret field's `Save` / `Cancel`, the picker's failure toast `Could not change who's
+   shooting: <message>`.
+6. *`Test connection` is a `QuietButton` in the page header* beside the pill (the page has no `PrimaryButton`). It is
+   disabled without a key (the Mac refuses `Not connected`).
+7. *Text inputs are `components/ui/input`* (as `MeasurementsPage`): the kit has no text input part and KT.1 does not
+   list one. Addresses and idle minutes save on Enter and on leaving the field (no typing-pause save: the plan says
+   blur/Enter). Idle minutes are checked in the window first (digits, 1–120); the Mac checks again.
+8. *`StatusPill`'s `detail` sits outside the `role="status"` element*, so the pill's announced text is exactly its
+   label. *`SecretField`* takes an optional `id` (the `FormGrid` label) and `disabled`; an empty key is not sent.
+9. *The picker* writes its answer to the kept settings at once and also follows `work_changed`; while a photographer
+   is chosen the menu carries the caption `Who's shooting?`.
+10. Tracker actor written as `fable` (the prompt's template says `codex`; this session ran on Claude Fable as the
+    plan's `implementer: fable` directs).
+
+**Deviations.**
+- **An undeclared re-derivation:** `apps/desktop/src/features/settings/__tests__/t1_settings_drawer.test.tsx`
+  (`t1_c5a`) pins the Level 1 list too; it gains `'Manager'` after `'Pricing'` (same assertion, one more name), exactly
+  as the plan declares for `va1_shell`. Without it the category cannot be added with the suite green. For the
+  coordinator: the plan's declared list missed this file.
+- `va1_shell.test.tsx`: the two declared lists only.
+- No header test counts buttons, so none changed.
+
+**Not done / for the reviewer.**
+- **Not tried in the running app.** Everything above is from vitest (jsdom has no layout). The page's look at
+  924 × 640, the pill beside the title, the 148 px label column and the picker's place in the header are unseen.
+- MG1's backlog note stands and is visible here: a save of another Settings page rebuilds the App and the pill falls
+  back to `Not tested yet`.
+
