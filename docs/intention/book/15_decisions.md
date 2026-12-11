@@ -54,7 +54,7 @@
 
 ## Open owner cards
 
-No other card open. CI1 (Capture One's browser on arrival) answered "always jump" on 2026-11-06: R46.
+No card open. CI1 (Capture One's browser on arrival) answered "always jump" on 2026-11-06: R46.
 
 I1 (retouch after publishing) answered Yes on 2026-10-25: R30.
 
