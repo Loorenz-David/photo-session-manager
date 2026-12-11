@@ -24,3 +24,5 @@ production Manager is never written; live checks run against `tools/manager_loca
 
 - **2026-12-11: plans written** (planner Claude Opus 5.5; handoff `handoffs/reviewer/handoff_manager_plan_r1.md`).
   9 milestones, 24 units, 123 criteria, 312 rows (`master_plan_manager.md` §7). No owner card.
+
+- 2026-12-11 (orchestrator): baseline green on `feature/manager-integration` at fb582b21 — web build ok, `cargo test --workspace` 0 failed; frontend packages installed in the worktree. Overnight run of MG1…MG9 started.
