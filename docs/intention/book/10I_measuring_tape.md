@@ -51,9 +51,12 @@ drive the same run. The draft's module list is a responsibility map, not a layou
 registry at planning.
 
 ## What the photographer gets
-1. The tape can stay connected all day, whatever the app is doing. Its state and battery are always visible (same
-   family of states as the camera: `disconnected`, `connecting`, `syncing`, `connected`, `reconnecting`,
-   `needs_action{reason}`).
+1. The tape can stay connected all day, whatever the app is doing. Its state (same family as the camera:
+   `disconnected`, `connecting`, `syncing`, `connected`, `reconnecting`, `needs_action{reason}`) and battery are **not
+   in the measuring screen's way** (owner design comment 2026-12-11): they live in the screen's **three-dot menu**
+   (a drawer on the phone, a small menu on the Mac) with **Reconnect tape**, which makes the bounded reconnect try at
+   once. The menu is the home for further options later. When the tape needs attention the three-dot button carries
+   a small mark, and a press that is refused says why where the value would appear.
 2. On the Mac, the product form and the Dimensions strip show a **tape button** (placement: the design). Pressing it
    opens the measuring panel for **this item** and arms a run. On the phone, the item drawer's **Fill item
    properties** (10J LV-D17) shows the properties that choose the item's set and the measuring (§The phone).
@@ -143,7 +146,8 @@ registry at planning.
     guide in use. Editable at any time during the session; a change re-chooses the set as 10G §11 rule 4 says (shots
     not taken yet follow the new set). Written as typing on the Mac would be (provenance human, undoable).
   - **Measuring:** the guided list (current step large, the latest reading, the review pause; choosing a row
-    measures it again), typed entry, **Done** at the end of the list, and the tape's status and battery.
+    measures it again), typed entry, **Done** at the end of the list, and the three-dot menu (tape status, battery,
+    Reconnect tape).
   Layout: the owner's phone design. The rest of the item form stays on the Mac.
 - There is **one run** per app process (MC-MT2). The Mac panel and the phone page are two views of it: an action on
   either has the same effect, and both show the same step and values at once (book 11 instant standard, D31; no
