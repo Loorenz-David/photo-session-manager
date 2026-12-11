@@ -1,10 +1,9 @@
 # 10I — Measuring tape (dimensions from a Bluetooth tape)
 
 **Status: COLLABORATING, resumed 2026-12-11 (not ratified, not planned).** Shaped 2026-11-21, parked 2026-11-23,
-resumed 2026-12-11 with the tape and REEKON's SDK in hand (changelog D1, D2, D34, D35). Owner cards MT1–MT8 answered
-2026-12-11; no card open. **Before ratification the owner brings the design for the desktop and
-the phone** (made in Claude, where Claude Design now lives) (per the design-before-implementation practice); this chapter fixes the behaviour the
-design must satisfy, not its layout. Source: the owner's draft
+resumed 2026-12-11 with the tape and REEKON's SDK in hand (changelog D1, D2, D34–D37). Owner cards MT1–MT8 answered
+2026-12-11. **The owner's design for the Mac and the phone is in** (finished 2026-12-11, §The design, D37); cards
+MT9–MT11 are open; then ratification. Source: the owner's draft
 `docs/intention/messuring-tape-implementation/SESSION_MANAGER_REEKON_T1M_INTENTION.md` (raw input, unchanged).
 Evidence: `evidence/reekon_t1m.md` (protocol facts from *REEKON BLE Connection Guide and SDK, Rev 1.5, October 2026*).
 Works on the `feature/measuring-tape` branch.
@@ -64,18 +63,19 @@ registry at planning.
    the list, Done at its end). Its header holds the item type with the SKU below, the back arrow (Dimensions →
    Properties), the three-dot menu and a close button; closing keeps every reading already written. On the phone, the item drawer's **Fill item
    properties** (10J LV-D17) shows the properties that choose the item's set and the measuring (§The phone).
-3. The panel shows the current step large ("**1/4 — Height**"), the latest reading, what is already stored for each
-   step, and the item's illustration (or the guide's reference drawing) with the current dimension's line
+3. The panel shows every step of the guide as one list ending in **Done**: the current step as a card ("**3 of 6**",
+   its name, its value large, its hint), the others as even rows with their stored value (§The design); and the item's illustration (or the guide's reference drawing) with the current dimension's line
    highlighted (08D §8), in a **square** frame because the drawings are 1:1 (08D §20; owner design comment
    2026-12-11); the frame zooms to the area of the line being measured. The run starts at the **first step with no value**; steps that already have a value show it
    and are skipped by auto-advance.
 4. A press on the tape **writes the current step's field at once** (owner design comment 2026-12-11: "placing the
    measurement is placing the measurement on the field"); the reading types itself in at once (about 60 ms a digit, never slowed) and
-   stays for the **review pause**, a fixed **0.8 s** from the press (owner design comments 2026-12-11: "the typing
-   shouldn't be slowed down, i meant the timing to move to the next dimension, let's do 0.8"; not a setting), then the run advances to the next empty step. The
-   pause has no visible timer: the reading **types itself into the field** digit by digit (owner design comment
-   2026-12-11) and the focus moves on when the pause ends. Retaking is mostly done by choosing the row again ("if
-   the user wants to tap again to retake it can go back on the interface easily"); a second press inside the 0.8 s
+   stays for the **review pause**, a fixed **0.5 s** from the press (owner design comments 2026-12-11: "the typing
+   shouldn't be slowed down, i meant the timing to move to the next dimension", then "instead of 0.8, 0.5"; not a
+   setting), then the run advances to the next empty step. The
+   pause has no visible timer: the reading **types itself into the field and onto the drawing's line** digit by digit
+   (owner design comments 2026-12-11), with no explanation line under it ("no need of this extra explanation") and the focus moves on when the pause ends. Retaking is mostly done by choosing the row again ("if
+   the user wants to tap again to retake it can go back on the interface easily"); a second press inside the 0.5 s
    still follows the dimension's rule (item 5).
 5. **A second press during the review pause** does what the dimension says (owner 2026-12-11, card MT3): **Retake**
    (the default) replaces the value just taken and restarts the pause; **Next** fills the next step (or the next
@@ -166,6 +166,33 @@ registry at planning.
 - The phone follows the Mac's open session (10J LV-D18): the page measures that session's item.
 - Other item properties on that page (the draft's "properties easier to fill phone in hand") are not part of this
   chapter.
+
+## The design (owner, finished 2026-12-11)
+Made in Claude (design canvas "Measuring tape — guided measuring"); copies of the two screens in
+`evidence/design/10I_measuring_phone.dc.html` and `evidence/design/10I_measuring_mac.dc.html` (source, played on the
+canvas; the layout authority for this chapter). Design comments folded in D36–D37.
+- **One sequence, two steps:** Properties → Dimensions, the same on both screens; no step switch or tabs (owner: "the
+  user is first on properties fields then it can move to the measurement"). The header shows the item type with the
+  SKU / article number below it (long ids never wrap), the back arrow, and the three-dot menu.
+- **Properties:** the set's choice fields as **dropdowns** and each list's count as a **whole-number field with − / +**
+  (not below 0); "Continue to measure" goes to Dimensions. The Mac lays them in **two columns** ("use more of the
+  horizontal space"); the phone uses the same fields full width, sized for touch (52 px tall, 17 px text so the phone
+  never zooms; the phone's own picker opens). Dropdowns are the rule for choice fields whatever their number of options.
+- **Dimensions:** the **square** drawing (1:1, zoomed to the line being measured, its view name in the corner) and the
+  list. The current step is a card (n of N, name and part, value large, hint); the other steps are even rows (number,
+  name, value) at one dimmed level; the list starts right under the drawing (phone) or beside it (Mac) and scrolls
+  straight down to **Done**, with no blank space around it; it follows the current step only as far as the content
+  goes and never moves while the person scrolls it. A reading types in at 60 ms a digit in the card and on the
+  drawing's line; 0.5 s after the press the next empty step becomes the card. Choosing a row makes it the card.
+- **Phone:** the Fill item properties page as above, the drawing on top and the list below it; the three-dot menu
+  opens a drawer from the bottom with the tape's status, battery and Reconnect tape; Done goes to the session's photos.
+- **Mac:** a **popup** (about 1000 × 620) over the dimmed session, not the whole window; the drawing on the left and
+  the list on the right; a close button (×) besides the back arrow and the three-dot menu (a small menu with the
+  tape's status, battery and Reconnect tape); the current step's card has a **Type** field for a value in cm; Done
+  (and ×) go back to the session, and Done's note says how many steps are still empty.
+- The canvas's "Demo · press tape" button stands in for the tape and is not part of the product. The phone design
+  also offers a "one at a time" focus style (one step full screen) as a tweak; the build uses the list described
+  above (the design's default).
 
 ## Device behaviour (REEKON BLE SDK Rev 1.5; facts cited in `evidence/reekon_t1m.md`)
 - **Find:** scan actively; keep devices whose scan-response manufacturer data carries REEKON's company ID and a
@@ -294,7 +321,20 @@ the rest of the item form on the phone; replacing or redesigning the product for
 outside a confirmed publish; Save/Confirm/Cancel and Skip (owner design comments 2026-12-11); a per-run switch of the second-press
 rule (sets do it).
 
-## ⚠ OWNER DECISIONS REQUIRED (0) — the design handoff (desktop + phone) is still needed before ratification
+## ⚠ OWNER DECISIONS REQUIRED (3) — then ratification
+
+- **MT9 — Keep the per-dimension second-press rule?** With the 0.5 s move-on and "choosing the row is the retake", the
+  rule (Retake | Next, card MT3) only decides what a second press **within 0.5 s** does. Options: (a) **drop it**: a
+  quick second press always fills the next empty step with the same reading (round tables, equal extensions), and
+  retaking is choosing the row; one setting less in Settings › Dimensions and nothing for sets to change; (b) keep it
+  as card MT3 says. Recommended: (a).
+- **MT10 — Measuring order.** (a) the Dimension guide's order of the item type (Settings › Dimensions), as card MT1
+  settled: one order to keep; (b) a separate measuring order, like a template's shooting order. Recommended: (a).
+- **MT11 — Typing a value on the phone.** The Mac design has a **Type** field on the current step's card; the phone
+  design has none, so a missing tape (away, battery) leaves the phone unable to fill a step. Options: (a) tapping the
+  current card's value opens the phone's number keypad (no extra field); (b) the phone only measures, typing stays
+  on the Mac. Recommended: (a).
+
 
 Answered 2026-12-11: **MT1** the guide's fields (decimal cm, lists, legacy Dimension) · **MT2** whole cm, always up ·
 **MT3** second press per dimension: Retake or Next · **MT4** no keyboard mode, SDK in hand · **MT5** REEKON allows
@@ -306,7 +346,7 @@ Shaper decisions open to the owner: typed values are not rounded up; no-count li
 second press on a Next dimension with no empty next step acts as Retake; relative/center readings accepted and
 labelled, negative refused.
 
-Design comments folded in (owner, 2026-12-11, on the design canvas): no Properties/Measure switch (a sequence:
+Design comments folded in (owner, 2026-12-11, on the design canvas; the full design in §The design, D37): no Properties/Measure switch (a sequence:
 Properties → Dimensions → the session's photos, the header's back arrow goes back); no Retake button (choosing the row
 is the retake); no Save and no Skip (a reading is written at once, moving on leaves a step empty); Done at the end of
 the list.

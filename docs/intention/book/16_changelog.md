@@ -679,6 +679,15 @@ setting); the drawing sits in a square
 frame (1:1 illustrations). On the Mac the measuring panel is a popup over the session with the phone's sequence,
 Properties → Dimensions.
 
+D37. **2026-12-11 — Owner, design finished (10I).** The owner's Mac and phone design is in: copies in
+`evidence/design/10I_measuring_phone.dc.html` and `10I_measuring_mac.dc.html`, folded into 10I §The design. Later
+comments: the next empty step opens **0.5 s** after the press (was 0.8 s); the reading types in at 60 ms a digit **in
+the card and on the drawing's line**; no explanation line under the value; Properties uses **dropdowns** for choice
+fields and a whole-number field with − / + for counts, in **two columns** on the Mac and full width, touch-sized, on the
+phone; the list has no blank space and scrolls straight to Done. Open before ratification: cards **MT9** (drop the
+per-dimension second-press rule?), **MT10** (measuring order = the guide's order?), **MT11** (typing a value on the
+phone).
+
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
 and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
 where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and
