@@ -114,8 +114,8 @@ impl ManagerHttp for ReqwestManager {
         let (tx, rx) = mpsc::channel();
         let task: Task = Box::new(move |runtime, client| {
             let result = runtime.block_on(async {
-                let method =
-                    reqwest::Method::from_bytes(req.method.as_bytes()).map_err(|_| NetError::Other)?;
+                let method = reqwest::Method::from_bytes(req.method.as_bytes())
+                    .map_err(|_| NetError::Other)?;
                 let mut builder = client
                     .request(method, &req.url)
                     .timeout(Duration::from_secs(u64::from(req.timeout_s)));
@@ -123,7 +123,9 @@ impl ManagerHttp for ReqwestManager {
                     builder = builder.header(name, value);
                 }
                 if let Some(body) = req.body {
-                    builder = builder.header("Content-Type", "application/json").body(body);
+                    builder = builder
+                        .header("Content-Type", "application/json")
+                        .body(body);
                 }
                 let response = builder.send().await.map_err(|e| {
                     if e.is_timeout() {
@@ -138,7 +140,13 @@ impl ManagerHttp for ReqwestManager {
                 let body = response
                     .bytes()
                     .await
-                    .map_err(|e| if e.is_timeout() { NetError::Timeout } else { NetError::Other })?
+                    .map_err(|e| {
+                        if e.is_timeout() {
+                            NetError::Timeout
+                        } else {
+                            NetError::Other
+                        }
+                    })?
                     .to_vec();
                 Ok(HttpReply { status, body })
             });

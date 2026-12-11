@@ -3,7 +3,6 @@
 //! Run one phase's tests with `cargo test -p psm-testkit --test suite <module>::`.
 
 mod a10_arrival_and_published_changes;
-mod manager;
 mod a16_switch_cost_and_filing_target;
 mod a17_delete_session;
 mod a20_switch_scripts;
@@ -89,6 +88,7 @@ mod lv5_mac_actions;
 mod lv5_phone_socket;
 mod lv8_phone_sort;
 mod lv9_phone_incoming;
+mod manager;
 mod p00_spike;
 mod p01_storage_identity;
 mod p02_review_order;

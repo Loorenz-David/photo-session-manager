@@ -15,8 +15,8 @@ pub fn classify(status: u16, body: &[u8]) -> Result<Json, WorkError> {
         500..=599 => return Err(WorkError::Server(status)),
         _ => {}
     }
-    let parsed: Json = serde_json::from_slice(body)
-        .map_err(|_| WorkError::BadReply("invalid json".into()))?;
+    let parsed: Json =
+        serde_json::from_slice(body).map_err(|_| WorkError::BadReply("invalid json".into()))?;
     let envelope_ok = parsed.get("ok").and_then(Json::as_bool);
     if status == 200 {
         return match (envelope_ok, parsed.get("data")) {
@@ -315,7 +315,8 @@ pub fn mark(data: &Json) -> Result<MarkAnswer, WorkError> {
 }
 
 pub fn search(data: &Json) -> Result<SupplierPage, WorkError> {
-    let text = |v: &Json, pointer: &str| v.pointer(pointer).and_then(Json::as_str).map(str::to_owned);
+    let text =
+        |v: &Json, pointer: &str| v.pointer(pointer).and_then(Json::as_str).map(str::to_owned);
     let hits = list(data, "items")?
         .iter()
         .map(|v| {
@@ -324,11 +325,14 @@ pub fn search(data: &Json) -> Result<SupplierPage, WorkError> {
                 sku: text(v, "/sku"),
                 barcode: text(v, "/articleNumber"),
                 category: text(v, "/itemType/name"),
-                upholstery: v.get("upholstery").filter(|u| !u.is_null()).map(|u| Upholstery {
-                    name: text(u, "/name").unwrap_or_default(),
-                    code: text(u, "/code"),
-                    swatch_url: text(u, "/imageUrl"),
-                }),
+                upholstery: v
+                    .get("upholstery")
+                    .filter(|u| !u.is_null())
+                    .map(|u| Upholstery {
+                        name: text(u, "/name").unwrap_or_default(),
+                        code: text(u, "/code"),
+                        swatch_url: text(u, "/imageUrl"),
+                    }),
                 preview: text(v, "/previewImage/url").map(|url| PreviewRef { url }),
             })
         })

@@ -68,8 +68,7 @@ impl ManagerAdapter {
         kind: CallKind,
     ) -> Result<Json, WorkError> {
         let settings = (self.settings)();
-        let server =
-            address::checked_server(&settings.server).ok_or(WorkError::NotConfigured)?;
+        let server = address::checked_server(&settings.server).ok_or(WorkError::NotConfigured)?;
         let url = format!("{server}/api/v1/{path}");
         let key = self
             .secrets

@@ -47,6 +47,8 @@ pub struct Settings {
     /// (`ConversationSettings`: server, sound, banner), read live through the slot port.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conversations: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub work_tracker: Option<serde_json::Value>,
     /// 10F §4: the minimum free space (Settings → Storage; default 20 GB).
     pub storage: StorageSettings,
     /// Changelog 47 (P69): `export.prepare_masters` — masters prepared once a session is Ready.
@@ -106,6 +108,7 @@ impl Default for Settings {
             writer: None,
             illustrator: None,
             conversations: None,
+            work_tracker: None,
             storage: StorageSettings::default(),
             export: ExportSettings::default(),
             commerce: CommerceSettings::default(),

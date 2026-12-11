@@ -14,6 +14,8 @@ Each rule names its source. When a rule here and the source disagree, the source
 | H7 | Device-, app- and platform-specific concepts never appear in core modules or core tables; they live in adapters and link tables | `item_links`, `photo_links`, `attribute_definition_links`; known debts listed in `backlog.md` ("H7 family": `"shopify"` literals, Capture One error-number heuristics, Sony sentences in core) — do not add more |
 | H8 | Business logic is independent of Tauri, of any HTTP server and of the UI; commands and events are thin | `psm-core` has no Tauri dependency; commands call services inside `spawn_blocking`; the phone remote (post-MVP) reuses the services |
 
+**Manager (book `09D` MC-MG16, H7; MG1):** Manager's key is sent only as `X-API-KEY`, only to the configured server address (never to the wake address, never with a redirect: the transport uses `Policy::none()`), and never appears in `settings.json`, a log, an event, an error text or the window. Contract words (`itemId`, `articleNumber`, `photography_task`, the refusal codes, `X-Beyo-Activity`) live only in `crates/integrations/src/work/manager/` (`wire.rs`; headers in `mod.rs`); core holds none (`mg1_c4c`). Tests run on `FakeManager` and never call production Manager or its wake service; live checks go to the local Manager (`tools/manager_local/`).
+
 ## 10H invariants M-H1–M-H5 (book `10H` §9; `docs/implementation/master_plan_archive.md` §5)
 | # | Rule | Where it bites in code |
 |---|---|---|

@@ -69,11 +69,15 @@ to app files runs the touched `research::` / `p…::` stems and the full gate on
 tests are named after their criterion row (`a27_c3a_<slug>`); no research test reaches a provider
 (engine: `psm_research::fakes`; tool: the `Stub` HTTP seam in `tests/tool/main.rs`).
 
+**Local Manager (MG1·U4):** `tools/manager_local/run.sh up` starts an isolated Manager on `http://127.0.0.1:8765` (wake stub on `:8766`) from Manager's own simulator machinery, seeded with `PSMT-01…05` and the photographers `psm-test`, `psm-test-2`; `run.sh key` copies its key to the clipboard, `run.sh read [SKU…]` prints Manager's own records, `run.sh sleep` stops its server (the stub then answers `SLEEPING`), `run.sh check` runs its self-check. Ctrl-C stops it and drops its database. Needs Manager's Docker Postgres and Redis up. See `tools/manager_local/README.md`.
+
 ## Where the logs are and what the key lines mean
 Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yyyy-mm-dd>.log`
 (or `<PSM_DATA_DIR>/logs/`). Secrets are redacted. Useful greps:
 | Line | Meaning |
 |---|---|
+| `work.call <route> kind=<user\|background> status=<code\|asleep\|net> ms=<n>` (`psm::work`, MG1) | one Manager API call ended; `route` is the path template (never ids, the query or a body). `status=asleep` = 502/503/504, a time-out or no connection; `401` = the key was refused |
+| `work.settings saved enabled=<bool> photographers=<n>` · `work.key set` · `work.key cleared` (`psm::work`, MG1) | Settings → Manager was saved, or its key was stored / removed (the key itself never appears) |
 | `store.slow at=<file>:<line> scope=<label> thread=<name> wait_ms=<n> work_ms=<n>` (`psm::store`) | A store connection acquisition waited or held the one connection for at least 50 ms. `at` names its caller. With `scope=job_claim` (CR32 DB5): a job worker's claim of its next job **worked** 5 ms or more (`timing::scope_slow`; its wait keeps 50 ms) — the jobs table has grown or lost its index (`cr32_query_plans`). |
 | `db.size jobs=<n> photos=<n>` (`psm::store`, CR32 DB4) | The housekeeping pass's start (first after `kept.ready`, then daily): the rows of the jobs and photos tables before the clearing. |
 | `db.cleared jobs=<n> capture_events=<n> ms=<n>` (`psm::store`, CR32 DB4) | What the pass removed (finished/failed jobs and hook-log rows older than two weeks, minus the kept ones) and how long the clearing took, in batches of 500 rows. |

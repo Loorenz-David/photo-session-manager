@@ -2,6 +2,7 @@ use crate::clock::ManualClock;
 use crate::fake_capture_one::FakeCaptureOneScripting;
 use crate::fake_commerce::FakeCommerce;
 use crate::fake_label_files::FakeLabelFiles;
+use crate::fake_manager::FakeManager;
 use crate::fake_pricing::FakePricing;
 use crate::fake_processes::FakeProcessList;
 use crate::fake_secrets::FakeSecrets;
@@ -50,6 +51,8 @@ pub struct TestApp {
     pub trash: Arc<FakeTrash>,
     /// C1: the fake Pricing server behind the conversations adapter (`with_pricing…` only).
     pub pricing: Option<Arc<FakePricing>>,
+    /// MG1: the fake Manager behind the Manager adapter (`with_manager` only).
+    pub manager: Option<Arc<FakeManager>>,
     /// L3: the label files (previews and saved PDFs, under the test's own folder; never `sips`
     /// nor `open`), installed in every constructor.
     pub label_files: Arc<FakeLabelFiles>,
@@ -760,6 +763,7 @@ impl TestApp {
             research,
             trash,
             pricing,
+            manager: None,
             label_files,
             next_hook: AtomicU64::new(1),
         })
@@ -778,6 +782,22 @@ impl TestApp {
             None,
             Some(Self::fake_pricing_server()),
         )
+    }
+    /// MG1 (master plan §4.8): the wired app with the fake shop (as [`Self::with_pricing`]) and
+    /// the fake Manager behind the Manager adapter: it accepts
+    /// [`crate::fake_manager::MANAGER_KEY`]; no key is saved and `settings.json` has no
+    /// `work_tracker` slot. The app is reopened once so the fake is the transport from the start.
+    pub fn with_manager() -> Result<Self> {
+        let mut app = Self::with_fake_shop()?;
+        let fake = Arc::new(FakeManager::default());
+        psm_integrations::work::with_test_manager(&app.app.paths, fake.clone());
+        app.manager = Some(fake);
+        app.kill_and_restart()?;
+        Ok(app)
+    }
+    /// MG1: the fake Manager (`with_manager` apps only).
+    pub fn fake_manager(&self) -> &FakeManager {
+        self.manager.as_deref().expect("fake Manager configured")
     }
     /// C1: [`Self::with_pricing`] without a commerce integration (the connected shop is none).
     pub fn with_pricing_no_shop() -> Result<Self> {

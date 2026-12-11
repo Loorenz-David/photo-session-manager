@@ -266,10 +266,11 @@ impl Model {
         }
         let find = |value: &Option<String>, get: fn(&Item) -> &str| {
             value.as_ref().and_then(|v| {
-                self.items
-                    .iter()
-                    .position(|i| get(i) == v)
-                    .or_else(|| self.items.iter().position(|i| get(i).eq_ignore_ascii_case(v)))
+                self.items.iter().position(|i| get(i) == v).or_else(|| {
+                    self.items
+                        .iter()
+                        .position(|i| get(i).eq_ignore_ascii_case(v))
+                })
             })
         };
         let found: Vec<usize> = [
@@ -399,17 +400,26 @@ impl Model {
             return refuse(422, "INVALID_REQUEST");
         };
         let instance = body.get("instanceId").and_then(Json::as_str);
-        let sequence = body.get("sequence").and_then(Json::as_u64).filter(|s| *s >= 1);
+        let sequence = body
+            .get("sequence")
+            .and_then(Json::as_u64)
+            .filter(|s| *s >= 1);
         let intent = body.get("intent").and_then(Json::as_str);
         let (Some(instance), Some(sequence), Some(intent)) = (instance, sequence, intent) else {
             return refuse(422, "INVALID_REQUEST");
         };
-        let take_over = body.get("takeOver").and_then(Json::as_bool).unwrap_or(false);
+        let take_over = body
+            .get("takeOver")
+            .and_then(Json::as_bool)
+            .unwrap_or(false);
         let activity = body.get("activity").cloned().unwrap_or(Json::Null);
         let session_ref = body.get("sessionRef").cloned().unwrap_or(Json::Null);
         let state = self.activity.entry(worker.to_owned()).or_default().clone();
         let other_owner_running = state.current.is_some()
-            && state.owner.as_deref().is_some_and(|owner| owner != instance);
+            && state
+                .owner
+                .as_deref()
+                .is_some_and(|owner| owner != instance);
         // §6.6 (and probe P4): a non-owner's heartbeat, or its `set` without `takeOver`, while the
         // owner's activity runs.
         if other_owner_running && (intent == "heartbeat" || !take_over) {
@@ -437,7 +447,11 @@ impl Model {
             "set" => {
                 let applied = if activity.is_null() {
                     self.pause_current(worker);
-                    if state.current.is_some() { "paused" } else { "unchanged" }
+                    if state.current.is_some() {
+                        "paused"
+                    } else {
+                        "unchanged"
+                    }
                 } else {
                     let desired = match self.desired(&activity, &session_ref) {
                         Ok(desired) => desired,
@@ -452,7 +466,11 @@ impl Model {
                         self.pause_current(worker);
                     }
                     let resumed = self.start_step(&desired);
-                    let applied = if applied == "started" && resumed { "resumed" } else { applied };
+                    let applied = if applied == "started" && resumed {
+                        "resumed"
+                    } else {
+                        applied
+                    };
                     let entry = self.activity.get_mut(worker).expect("entry");
                     entry.current = Some(desired);
                     applied
@@ -691,7 +709,10 @@ impl FakeManager {
     }
     /// The calls to one route (path).
     pub fn calls_to(&self, route: &str) -> Vec<FakeCall> {
-        self.calls().into_iter().filter(|c| c.path == route).collect()
+        self.calls()
+            .into_iter()
+            .filter(|c| c.path == route)
+            .collect()
     }
     /// A change made "in Manager": the worker's current activity becomes task work on `sku`, or
     /// nothing (no `ended`).
@@ -741,16 +762,12 @@ impl FakeManager {
             ("GET", ["photography", "workers"]) => ok(json!({
                 "workers": model.workers.iter().map(|(id, name)| json!({"workerId": id, "username": name})).collect::<Vec<_>>()
             })),
-            ("GET", ["photography", "pause-reasons"]) => {
-                match query_value(query, "workerId") {
-                    Some(worker) if !model.worker_known(&worker) => {
-                        refuse(404, "WORKER_NOT_FOUND")
-                    }
-                    _ => ok(json!({"pauseReasons": [
-                        {"pauseReasonId": REASON, "name": REASON_NAME, "requiresDescription": false, "imageUrl": null}
-                    ]})),
-                }
-            }
+            ("GET", ["photography", "pause-reasons"]) => match query_value(query, "workerId") {
+                Some(worker) if !model.worker_known(&worker) => refuse(404, "WORKER_NOT_FOUND"),
+                _ => ok(json!({"pauseReasons": [
+                    {"pauseReasonId": REASON, "name": REASON_NAME, "requiresDescription": false, "imageUrl": null}
+                ]})),
+            },
             ("PUT", ["photography", "workers", worker, "activity"]) => {
                 model.put_activity(worker, call.body.as_ref())
             }

@@ -356,11 +356,7 @@ fn mg1_c7b_published_unlinked_and_nothing() {
     request.take_over = false;
     request.activity = None;
     adapter.put_activity(&request, CallKind::User).unwrap();
-    let bodies: Vec<_> = fake
-        .calls()
-        .into_iter()
-        .map(|c| c.body.unwrap())
-        .collect();
+    let bodies: Vec<_> = fake.calls().into_iter().map(|c| c.body.unwrap()).collect();
     assert_eq!(
         bodies[0]["activity"],
         json!({"kind":"non_task","item":{"sku":"PSMT-04"},"pauseReasonId":"rsn-photos"})
@@ -486,11 +482,15 @@ fn mg1_c10a_inside_and_outside_the_hours_in_winter() {
 fn mg1_c10b_daylight_saving_days() {
     let (adapter, _) = rig();
     assert_eq!(
-        adapter.awake_hours(ms("2027-03-28T03:00:00Z")).next_start_ms,
+        adapter
+            .awake_hours(ms("2027-03-28T03:00:00Z"))
+            .next_start_ms,
         ms("2027-03-28T08:00:00Z")
     );
     assert_eq!(
-        adapter.awake_hours(ms("2026-10-25T03:00:00Z")).next_start_ms,
+        adapter
+            .awake_hours(ms("2026-10-25T03:00:00Z"))
+            .next_start_ms,
         ms("2026-10-25T09:00:00Z")
     );
 }

@@ -352,6 +352,14 @@ export const commands = {
 	conversationsSettingsSave: (patch: ConversationsSettingsPatchDto_Deserialize) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_settings_save", { patch })),
 	conversationsKeySet: (key: string) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_key_set", { key })),
 	conversationsTest: () => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_test")),
+	workSettingsGet: () => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_settings_get")),
+	workSettingsSave: (patch: WorkSettingsPatchDto_Deserialize) => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_settings_save", { patch })),
+	workKeySet: (key: string) => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_key_set", { key })),
+	workKeyClear: () => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_key_clear")),
+	workTest: () => typedError<WorkTestDto_Serialize, CommandError>(__TAURI_INVOKE("work_test")),
+	workWorkers: () => typedError<PhotographerDto[], CommandError>(__TAURI_INVOKE("work_workers")),
+	workPauseReasons: (workerId: string) => typedError<PauseReasonDto[], CommandError>(__TAURI_INVOKE("work_pause_reasons", { workerId })),
+	workPhotographerSet: (workerId: string | null) => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_photographer_set", { workerId })),
 	/**
 	 *  The label markers of `session_ids` (in that order), with the labels access. `refresh` asks
 	 *  Pricing for products without a fresh answer; without it only what this Mac already knows is
@@ -1900,6 +1908,12 @@ export type HeldFramingDto = {
 	revision: number,
 };
 
+/**  A completion held for the owner (MG7). */
+export type HeldRowDto = {
+	sku: string,
+	reason: string,
+};
+
 export type HistoryDirectionDto = "undone" | "redone";
 
 export type HistoryOutcomeDto = HistoryOutcomeDto_Serialize | HistoryOutcomeDto_Deserialize;
@@ -2699,6 +2713,11 @@ export type PairingDto_Serialize = {
 	connected: boolean,
 };
 
+export type PauseReasonDto = {
+	id: string,
+	name: string,
+};
+
 /**  A photo of a reply not yet confirmed; `preview_path` when this Mac has the photo. */
 export type PendingAttachmentDto = PendingAttachmentDto_Serialize | PendingAttachmentDto_Deserialize;
 
@@ -2858,6 +2877,11 @@ export type PhotoResponse_Serialize = {
 	 *  picture's exposure to its photo, QF8).
 	 */
 	exposure_id: number | null,
+};
+
+export type PhotographerDto = {
+	worker_id: string,
+	username: string,
 };
 
 /**  ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced. */
@@ -4542,6 +4566,109 @@ export type VisualMatchDto_Serialize = {
 	source: string,
 	thumbnail: string | null,
 };
+
+export type WorkConnectionDto = WorkConnectionDto_Serialize | WorkConnectionDto_Deserialize;
+
+export type WorkConnectionDto_Deserialize = {
+	connection: WorkConnectionStateDto,
+	detail?: string | null,
+	/**
+	 *  Why tracking is off (MG3): `disabled`, `not_configured`, `key_refused`, `worker_refused`,
+	 *  `reason_refused`, `invalid_request`.
+	 */
+	off?: string | null,
+	wake_refused: boolean,
+};
+
+export type WorkConnectionDto_Serialize = {
+	connection: WorkConnectionStateDto,
+	detail: string | null,
+	/**
+	 *  Why tracking is off (MG3): `disabled`, `not_configured`, `key_refused`, `worker_refused`,
+	 *  `reason_refused`, `invalid_request`.
+	 */
+	off: string | null,
+	wake_refused: boolean,
+};
+
+/**  The connection pill's state. */
+export type WorkConnectionStateDto = "not_connected" | "configured" | "connected" | "key_refused" | "not_ready" | "waking" | "network";
+
+export type WorkSettingsDto = WorkSettingsDto_Serialize | WorkSettingsDto_Deserialize;
+
+export type WorkSettingsDto_Deserialize = {
+	enabled: boolean,
+	server: string,
+	wake_server: string,
+	photographers: PhotographerDto[],
+	current?: string | null,
+	pause_reason?: PauseReasonDto | null,
+	idle_minutes: number,
+	key_stored: boolean,
+	status: WorkConnectionDto_Deserialize,
+	held: HeldRowDto[],
+};
+
+export type WorkSettingsDto_Serialize = {
+	enabled: boolean,
+	server: string,
+	wake_server: string,
+	photographers: PhotographerDto[],
+	current: string | null,
+	pause_reason: PauseReasonDto | null,
+	idle_minutes: number,
+	key_stored: boolean,
+	status: WorkConnectionDto_Serialize,
+	held: HeldRowDto[],
+};
+
+/**
+ *  A save of Settings → Manager: only the fields present change; `current` and `pause_reason`
+ *  are cleared by `null`.
+ */
+export type WorkSettingsPatchDto = WorkSettingsPatchDto_Serialize | WorkSettingsPatchDto_Deserialize;
+
+/**
+ *  A save of Settings → Manager: only the fields present change; `current` and `pause_reason`
+ *  are cleared by `null`.
+ */
+export type WorkSettingsPatchDto_Deserialize = {
+	enabled?: boolean | null,
+	server?: string | null,
+	wake_server?: string | null,
+	photographers?: PhotographerDto[] | null,
+	current?: string | null,
+	pause_reason?: PauseReasonDto | null,
+	idle_minutes?: number | null,
+};
+
+/**
+ *  A save of Settings → Manager: only the fields present change; `current` and `pause_reason`
+ *  are cleared by `null`.
+ */
+export type WorkSettingsPatchDto_Serialize = {
+	enabled: boolean | null,
+	server: string | null,
+	wake_server: string | null,
+	photographers: PhotographerDto[] | null,
+	current: string | null,
+	pause_reason: PauseReasonDto | null,
+	idle_minutes: number | null,
+};
+
+export type WorkTestDto = WorkTestDto_Serialize | WorkTestDto_Deserialize;
+
+export type WorkTestDto_Deserialize = {
+	result: WorkTestResultDto,
+	detail?: string | null,
+};
+
+export type WorkTestDto_Serialize = {
+	result: WorkTestResultDto,
+	detail: string | null,
+};
+
+export type WorkTestResultDto = "connected" | "key_refused" | "not_ready" | "waking" | "network";
 
 /**  The post-check of one call. */
 export type WriterAttemptDto = {

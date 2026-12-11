@@ -40,6 +40,7 @@ export const CLASSES: ClassTable = {
     'sourceField', 'researchMatches', 'lensResults',
     // CR30·U4: a read QC8's list missed (the "What research saw" note, `ProductNote`); read through `lib/query` too.
     'writerNote',
+    'workSettingsGet', // MG1: Settings → Manager (key `['work','settings']`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -53,6 +54,7 @@ export const CLASSES: ClassTable = {
     'writerPreview', // the writer's preview, made at the person's request
     'cameraTestConnection', // a test of the camera's connection, fresh each time
     'conversationsTest', // a test of Pricing's connection, fresh each time
+    'workTest', 'workWorkers', 'workPauseReasons', // MG1: Manager's answers, fresh each time
     'illustrationRender', // a drawing rendered for the asking view
     'illustrationReferenceRender', // a reference drawing rendered for the asking view
   ],
@@ -66,6 +68,7 @@ export const CLASSES: ClassTable = {
     'setComposition', 'resetComposition', 'setExposureComposition', 'resetExposureComposition', 'applyComposition', 'composePreview',
     'conversationsSettingsSave', 'conversationsKeySet', 'conversationMarkRead', 'conversationReply', 'conversationRetry', 'conversationDiscard',
     'conversationMarkAnswered',
+    'workSettingsSave', 'workKeySet', 'workKeyClear', 'workPhotographerSet', // MG1: Settings → Manager
     'dimensionGuideDimensionAdd', 'dimensionGuideDimensionUpdate', 'dimensionGuideDimensionRemove', 'dimensionGuideDimensionsReorder',
     'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',

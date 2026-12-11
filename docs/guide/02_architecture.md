@@ -1091,6 +1091,34 @@ of that folder (`variant_background` → `resync_folder`).
   Banners go through `tauri-plugin-notification` (registered in `run()`, used from Rust only: no capability entry, no
   npm package); macOS asks once to allow them and never tells the app a refusal.
 
+### Manager (work tracking and the item supplier) (book `09D`; `docs/implementation/master_plan_manager.md` §4, §5 AD; MG1)
+- **Ports and vocabulary (no Manager word, id prefix or contract code in core, H7):** `crates/core/src/ports/work.rs`
+  (`WorkTracker`: activity put/read, complete, mark time inaccurate, item status, workers, pause reasons, wake, wake
+  status, `awake_hours`; `ItemSupplier`: search, preview bytes; `WorkSettingsSlot`; `PublishWork` for MG7),
+  `domain/work.rs` (`WorkSettings`, `ItemRef`, `Activity`, `WorkError`/`Refusal`, `WakeStatus`, `KEY_ACCOUNT =
+  "work-tracker-api-key"`), `mechanisms/work.rs` (`item_ref`, `search_text`, `set_retry_delay_s`, `outbox_backoff_ms`,
+  `unlinked_description`).
+- **Service:** `crates/core/src/services/work/mod.rs` `WorkService` (MG1: settings, key, Test connection, the worker
+  and reason lists, the photographer; MG3+ add the tracker, wake, supplier, correction, outbox). Each save emits
+  `AppEvent::WorkChanged` (`work_changed`). Test connection is a `background` read of the workers; the lists are
+  `user` reads and never wake; without a key nothing is called.
+- **Adapter:** `crates/integrations/src/work/manager/` — `mod.rs` `ManagerAdapter` (addresses, headers: `X-API-KEY`
+  only to the configured server, `X-Beyo-Activity` on every API call, none on `/system/*`), `wire.rs` (the only home
+  of contract field names and codes; AD.3's answer mapping `classify`), `transport.rs` (`ManagerHttp`;
+  `ReqwestManager`: one client, **no redirects** (`Policy::none()`), connect 10 s, total 15 s; started at the first
+  call), `address.rs` (`checked_server`: https, or http to `localhost`/`127.0.0.1`/`[::1]`), `hours.rs` (Stockholm's
+  always-awake hours with `chrono-tz`).
+- **Settings and key:** the `work_tracker` slot of `settings.json` (`SettingsFileSlot` in `integrations/src/work/mod.rs`
+  fills the defaults; excluded from `App::build`'s rebuild diff, so a save never rebuilds the App); the key in the
+  Keychain account `work-tracker-api-key` through a second `RedactingSecrets` (registered for log redaction on set and
+  first read). `Lanes.work` (`WorkRuntime`) holds the process's `instanceId` (`psm-<uuid>`) across rebuilds.
+- **Tests:** `crates/testkit/src/fake_manager.rs` (`FakeManager`, an HTTP-level fake behind `ManagerHttp` with a small
+  contract model and script queues; registered per data folder by `work::with_test_manager`), `TestApp::with_manager()`;
+  rows in `crates/testkit/tests/suite/manager/`. No test reaches the network or production Manager.
+- **Local Manager:** `tools/manager_local/run.sh up|read|sleep|key|check` starts an isolated Manager from Manager's
+  own simulator machinery (own database `psm_local_manager`, own key in `~/.psm-local-manager/key`, a wake stub),
+  seeded with 09D §14.1's `PSMT-01…05`; Manager's repository is never edited.
+
 ### Price labels (book `09C`; contracts ACC, MC-L3, MC-L4 in `docs/implementation/master_plan_labels.md` §5; L1)
 - **Port and vocabulary:** `crates/core/src/domain/label.rs` (label state, access, list, plan and run vocabulary,
   `LabelsError`), `crates/core/src/ports/labels.rs` (`LabelsProvider`: `products`, `status`, `templates`, `plan`,

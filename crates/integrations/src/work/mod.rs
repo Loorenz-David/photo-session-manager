@@ -1,1 +1,196 @@
+//! The work-tracking integration family (book 09D; master plan §4.2): the Manager adapter, the
+//! `work_tracker` settings slot, the per-process runtime and the wiring `App::build` uses.
 pub mod manager;
+
+use manager::{
+    ManagerAdapter, SettingsSource,
+    address::{DEFAULT_SERVER, DEFAULT_WAKE_SERVER, checked_server},
+    transport::{HttpCall, HttpReply, ManagerHttp, NetError, NoTransport, ReqwestManager},
+};
+use psm_core::{
+    Error, Result,
+    domain::work::{IDLE_MINUTES_DEFAULT, WorkSettings},
+    ports::{clock::Clock, events::EventSink, secrets::SecretStore, work::WorkSettingsSlot},
+    services::{
+        health::HealthService,
+        work::{TEXT_ADDRESS, WorkService},
+    },
+};
+use psm_infra::{paths::AppPaths, settings_file::Settings};
+use serde_json::Value as Json;
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex, OnceLock},
+};
+
+/// One per process (master plan §5 TK.2, TK.4): created in `open_with_adapter_bind`, kept across
+/// `App::build` rebuilds. MG3 adds the two lanes.
+pub struct WorkRuntime {
+    /// `psm-<uuid v4>`, new on every launch (contract §6.2 `instanceId`).
+    pub instance_id: String,
+}
+
+impl WorkRuntime {
+    pub fn new() -> Self {
+        Self {
+            instance_id: format!("psm-{}", uuid::Uuid::new_v4()),
+        }
+    }
+}
+
+impl Default for WorkRuntime {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The settings with every default (09D §4: the prefilled addresses, idle 10 minutes).
+pub fn default_settings() -> WorkSettings {
+    WorkSettings {
+        enabled: false,
+        server: DEFAULT_SERVER.into(),
+        wake_server: DEFAULT_WAKE_SERVER.into(),
+        photographers: vec![],
+        current: None,
+        pause_reason: None,
+        idle_minutes: IDLE_MINUTES_DEFAULT,
+    }
+}
+
+/// A stored slot over the defaults: each known key present and well-typed wins.
+fn normalised(slot: Option<&Json>) -> WorkSettings {
+    let mut merged = serde_json::to_value(default_settings()).unwrap_or(Json::Null);
+    if let (Some(Json::Object(stored)), Some(target)) = (slot, merged.as_object_mut()) {
+        for (key, value) in stored {
+            if !target.contains_key(key) {
+                continue;
+            }
+            let mut candidate = target.clone();
+            candidate.insert(key.clone(), value.clone());
+            if serde_json::from_value::<WorkSettings>(Json::Object(candidate)).is_ok() {
+                target.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    serde_json::from_value(merged).unwrap_or_else(|_| default_settings())
+}
+
+/// `WorkSettingsSlot` over the `work_tracker` slot of `settings.json` (never the key).
+pub struct SettingsFileSlot {
+    paths: AppPaths,
+    write: Mutex<()>,
+}
+
+impl SettingsFileSlot {
+    pub fn new(paths: AppPaths) -> Self {
+        Self {
+            paths,
+            write: Mutex::new(()),
+        }
+    }
+
+    /// The stored settings over the defaults.
+    pub fn settings(&self) -> WorkSettings {
+        let stored = Settings::open(&self.paths)
+            .ok()
+            .and_then(|s| s.work_tracker);
+        normalised(stored.as_ref())
+    }
+}
+
+impl WorkSettingsSlot for SettingsFileSlot {
+    fn read(&self) -> Option<Json> {
+        serde_json::to_value(self.settings()).ok()
+    }
+
+    /// Both addresses pass `checked_server` (AD.1) or nothing is written.
+    fn write(&self, settings: &WorkSettings) -> Result<()> {
+        let address = |text: &str| {
+            checked_server(text).ok_or_else(|| Error::InvalidValue(TEXT_ADDRESS.into()))
+        };
+        let checked = WorkSettings {
+            server: address(&settings.server)?,
+            wake_server: address(&settings.wake_server)?,
+            ..settings.clone()
+        };
+        let value = serde_json::to_value(checked).map_err(|e| Error::InvalidData(e.to_string()))?;
+        let _write = self.write.lock().unwrap_or_else(|e| e.into_inner());
+        let mut file = Settings::open(&self.paths)?;
+        file.work_tracker = Some(value);
+        Settings::set(&self.paths, &file)
+    }
+}
+
+/// The live transport, started at its first call (an app that never calls Manager starts no
+/// HTTP worker).
+struct LazyTransport(OnceLock<Arc<dyn ManagerHttp>>);
+
+impl ManagerHttp for LazyTransport {
+    fn send(&self, req: HttpCall) -> std::result::Result<HttpReply, NetError> {
+        self.0
+            .get_or_init(|| match ReqwestManager::new() {
+                Ok(transport) => Arc::new(transport),
+                Err(error) => {
+                    tracing::warn!(?error, "manager transport not available");
+                    Arc::new(NoTransport)
+                }
+            })
+            .send(req)
+    }
+}
+
+type TestTransports = Mutex<HashMap<PathBuf, Arc<dyn ManagerHttp>>>;
+static TEST_TRANSPORTS: OnceLock<TestTransports> = OnceLock::new();
+
+/// The suite's stand-in for Manager for the app at `paths` (keyed by the data folder, survives a
+/// reopen): no test ever reaches the network.
+pub fn with_test_manager(paths: &AppPaths, transport: Arc<dyn ManagerHttp>) {
+    if let Ok(mut all) = TEST_TRANSPORTS.get_or_init(Default::default).lock() {
+        all.insert(paths.root.clone(), transport);
+    }
+}
+
+fn transport_for(paths: &AppPaths) -> Arc<dyn ManagerHttp> {
+    if let Some(transport) = TEST_TRANSPORTS
+        .get()
+        .and_then(|all| all.lock().ok()?.get(&paths.root).cloned())
+    {
+        return transport;
+    }
+    Arc::new(LazyTransport(OnceLock::new()))
+}
+
+/// The pieces `App::build` hands the work wiring.
+pub struct WorkParts {
+    pub paths: AppPaths,
+    pub secrets: Arc<dyn SecretStore>,
+    pub clock: Arc<dyn Clock>,
+    pub events: Arc<dyn EventSink>,
+    pub health: Arc<HealthService>,
+}
+
+/// Builds `WorkService` over the Manager adapter. The adapter reads the live settings at each
+/// call; the key goes through a redacting secret store (registered for log redaction on set and
+/// on its first read, MC-MG16). Nothing is called here.
+pub fn build_work(parts: WorkParts) -> Arc<WorkService> {
+    let slot = Arc::new(SettingsFileSlot::new(parts.paths.clone()));
+    let secrets: Arc<dyn SecretStore> =
+        Arc::new(crate::conversations::RedactingSecrets::new(parts.secrets));
+    let live = slot.clone();
+    let settings: SettingsSource = Arc::new(move || live.settings());
+    let adapter = Arc::new(ManagerAdapter::new(
+        transport_for(&parts.paths),
+        secrets.clone(),
+        settings,
+    ));
+    Arc::new(WorkService::new(
+        slot,
+        secrets,
+        adapter.clone(),
+        adapter,
+        parts.clock,
+        parts.events,
+        parts.health,
+    ))
+}

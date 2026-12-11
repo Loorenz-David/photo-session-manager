@@ -3269,6 +3269,10 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     }
                 }
             }
+            // MG1 (master plan §4.1): the tracker view, the settings, held rows or a correction.
+            AppEvent::WorkChanged => {
+                let _ = self.app.emit("work_changed", ());
+            }
             // L1 (`master_plan_labels.md` §4 Event): the markers' products, or the access.
             AppEvent::LabelsChanged {
                 product_ids,
@@ -3489,6 +3493,15 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::conversations::conversations_settings_save,
         commands::conversations::conversations_key_set,
         commands::conversations::conversations_test,
+        // MG1 (09D §4): Settings → Manager.
+        commands::work::work_settings_get,
+        commands::work::work_settings_save,
+        commands::work::work_key_set,
+        commands::work::work_key_clear,
+        commands::work::work_test,
+        commands::work::work_workers,
+        commands::work::work_pause_reasons,
+        commands::work::work_photographer_set,
         commands::labels::labels_status,
         commands::labels::labels_list,
         commands::labels::labels_summary,

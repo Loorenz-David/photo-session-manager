@@ -149,6 +149,8 @@ pub struct App {
     pub prepare_masters: Arc<PrepareMastersService>,
     /// C1 (09B): conversations with Pricing; always present (H6: silent without a key or shop).
     pub conversations: Arc<ConversationsService>,
+    /// MG1 (09D): the work tracker (Manager); always present (silent without a key).
+    pub work: Arc<psm_core::services::work::WorkService>,
     /// L1 (09C): price labels from the labels provider; always present (H6: without a ready
     /// connection it answers `Off` and makes no request).
     pub labels: Arc<LabelsService>,
@@ -207,6 +209,8 @@ pub struct AppHandles {
     pub storage: Arc<StorageService>,
     /// C1: conversations with Pricing.
     pub conversations: Arc<ConversationsService>,
+    /// MG1: the work tracker.
+    pub work: Arc<psm_core::services::work::WorkService>,
     /// L1: price labels.
     pub labels: Arc<LabelsService>,
     /// H1: remote items.
@@ -230,6 +234,8 @@ pub struct Lanes {
     pub disk: Arc<editing::capture_one::adapter::DiskSpace>,
     /// C1 (MC-C1 "lane"): one provider request and its apply at a time, across rebuilds.
     pub conversations: Arc<ConversationsLane>,
+    /// MG1 (master plan §5 TK.4): the process's work runtime (its `instanceId`), across rebuilds.
+    pub work: Arc<work::WorkRuntime>,
 }
 
 pub struct SettingsSetContext {
@@ -265,6 +271,8 @@ impl SettingsSetContext {
             current.illustrator = on_disk.illustrator;
             // C1: and the conversations slot (written by its own commands).
             current.conversations = on_disk.conversations;
+            // MG1: and the work tracker's slot (written by its own commands).
+            current.work_tracker = on_disk.work_tracker;
         }
         let previous = settings_value(&current)?;
         // R7·U1: a `research` patch passes the engine's validation first; its text is the refusal.
@@ -347,6 +355,7 @@ impl SettingsSetContext {
             "writer",
             "illustrator",
             "conversations",
+            "work_tracker",
         ] {
             a[key] = serde_json::Value::Null;
             b[key] = serde_json::Value::Null;
@@ -551,6 +560,7 @@ impl App {
             history: self.history.clone(),
             storage: self.storage.clone(),
             conversations: self.conversations.clone(),
+            work: self.work.clone(),
             labels: self.labels.clone(),
             remote: self.remote.clone(),
             hooks_compiled: self.hooks_compiled,
@@ -636,6 +646,7 @@ impl App {
                 start_order,
                 disk: Arc::new(editing::capture_one::adapter::DiskSpace::default()),
                 conversations: Arc::new(ConversationsLane::new()),
+                work: Arc::new(work::WorkRuntime::new()),
             },
             clock,
             run_startup,
@@ -1320,6 +1331,14 @@ impl App {
                 events: events.clone(),
                 lane: lanes.conversations.clone(),
             });
+        // MG1 (09D §4): the work tracker's settings service over the Manager adapter (no call here).
+        let work = work::build_work(work::WorkParts {
+            paths: paths.clone(),
+            secrets: camera_runtime.secret_store(),
+            clock: clock.clone(),
+            events: events.clone(),
+            health: health.clone(),
+        });
         // L1: the labels service over the same adapter, told by the conversations service.
         let labels = labels::build_service(labels::ServiceParts {
             conversations: conversations.clone(),
@@ -1408,6 +1427,7 @@ impl App {
             storage,
             prepare_masters,
             conversations,
+            work,
             labels,
             remote,
             scripting,
