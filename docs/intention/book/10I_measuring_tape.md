@@ -67,7 +67,9 @@ registry at planning.
    and are skipped by auto-advance.
 4. A press on the tape **writes the current step's field at once** (owner design comment 2026-12-11: "placing the
    measurement is placing the measurement on the field"); the value stays on screen for the **review pause** (setting,
-   default 1.5 s, range 0.5–5 s), then the run advances to the next empty step.
+   default 1.5 s, range 0.5–5 s), then the run advances to the next empty step. The
+   pause has no visible timer: the reading **types itself into the field** digit by digit (owner design comment
+   2026-12-11) and the focus moves on when the pause ends.
 5. **A second press during the review pause** does what the dimension says (owner 2026-12-11, card MT3): **Retake**
    (the default) replaces the value just taken and restarts the pause; **Next** fills the next step (or the next
    entry of a list) with the new reading. "I could double tap round tables for depth and width, or extensions which
