@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MT4 — Measuring from the phone (book `10I` §The phone, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT11, MC-MT12; screens)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (opus, implement r1) — 2 units, 8 criteria / 25 rows tested at their boundaries (new: 3 test files, 28 tests); build, typecheck, `npm test` 320 files / 2283 tests green; no Rust file changed
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT3_phone_api.md`.)
@@ -138,4 +138,26 @@ As each unit lists. No Rust file.
 both screens), `05_working.md` (trying the phone page with the development tape).
 
 ## Review log
-(empty)
+- **2026-12-12 — implement r1 (opus).** Checkpoints: U1 `4764ebe6`, U2 `fd63c826` (this entry and the tracker line in a
+  last checkpoint). **Built:** `phone/api.ts` (the 16 exports of §4.8, each in `PHONE_CLASSES`; the snapshot, tape and
+  Properties types are the Mac's own), `phone/query.ts` (keys `['measuring']`, `['tape']`, `['measuring','properties',s]`;
+  `keepMeasuring` keeps the highest `rev`; `readMeasuring`, `readTape`, `useMeasuringProperties`), `phone/socket.ts`
+  (`measuring` and `tape` messages), `PhoneApp.tsx` (keeps both messages, counts socket opens, opens the page with the
+  session id and `closeMeasuring`), `components/PropertiesPage.tsx` (the measuring page, or the old empty container for
+  a Mac without `measuring`), `components/measuring/` (`PhoneProperties`, `PhoneDimensions`, `PhoneCard`, `PhoneDrawing`,
+  `TapeDrawer`, `measuring.css`), `lib/measuring/words.ts` `phoneDoneNote`, the guide (02, 04, 05). **Judgment calls**
+  (each in the handoff's Assumptions): the page shows only the run its own `open` answer named and closes when the kept
+  snapshot no longer holds it (Done → the session's photos, anything else → the item drawer); back on Properties leaves
+  at once (a back before the open's answer leaves the run that answer names); measuring actions are sent directly with
+  their own request ids, not on the shooting send queue (no resend after a lost answer; a refusal is a toast and
+  `run_changed` reads the snapshot again); a Properties write is shown at once and replaced by its answer; "cm" on a
+  decimal Properties field whose key is one of the run's step keys; boolean is a Yes / No select; the value's keypad
+  opens on tap and sends on Enter only (leaving an empty field closes it, a typed one stays); the count question follows
+  MT2 (800 ms after the last − / +, Enter, or leaving after a change; 0…99); the drawing is an `<img>` (lines not drawn
+  as SVG; the zoom and the value over the line's middle use `GET /measuring/lines`), zoom margin 40 px of 358; no haptics
+  on a reading; reads of `GET /measuring` and `GET /tape` at page open and each socket reopen while the page shows; the
+  ⋯ drawer closes on Reconnect tape (no toast). **Deviations:** `cr30_read_guard.test.ts`'s pinned `PHONE_CLASSES.READ`
+  / `ON_DEMAND` lists gained the new exports (declared); `lib/measuring/words.ts` gained `phoneDoneNote` (§4.9's phone
+  note; not in U2's Files list); a test helper `phone/__tests__/mt4_helpers.ts` beside the three test homes; the page
+  imports `useNotice` from `features/measuring/` (MT2's, shared, not copied). The old-container test
+  (`lv3_drawers` C24) is unchanged: it is the older-Mac case (no `measuring` feature).
