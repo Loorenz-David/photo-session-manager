@@ -4,7 +4,7 @@
 # touched. See README.md.
 #
 #   tools/manager_local/run.sh up [--port 8765] [--wake-port 8766] [--keep-db]
-#   tools/manager_local/run.sh key | sleep | read [SKU…] | check
+#   tools/manager_local/run.sh key | sleep | read [--json] [SKU…] | pause SKU USERNAME | check | live
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,12 +21,17 @@ export PYTHONDONTWRITEBYTECODE=1
 
 command="${1:-}"
 case "$command" in
-  up | key | sleep | read)
+  up | key | sleep | read | pause)
     exec "$PY" "$HERE/manager_local.py" --app "$APP" "$@"
     ;;
   check)
     shift
     exec "$PY" "$HERE/check.py" --app "$APP" --run "$HERE/run.sh" "$@"
+    ;;
+  live)
+    # MG9: the live check of our backend against a local Manager it starts and stops itself.
+    shift
+    exec "$HERE/live.sh" "$@"
     ;;
   *)
     sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'

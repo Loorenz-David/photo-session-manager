@@ -799,6 +799,17 @@ impl TestApp {
         app.kill_and_restart()?;
         Ok(app)
     }
+    /// MG9 (live check): [`Self::with_fake_shop`] with `transport` behind the Manager adapter
+    /// (the live run passes the real `ReqwestManager` behind its host guard); capture and commerce
+    /// stay fake. No key is saved; reopened once so the transport is used from the start.
+    pub fn with_manager_transport(
+        transport: Arc<dyn psm_integrations::work::manager::transport::ManagerHttp>,
+    ) -> Result<Self> {
+        let mut app = Self::with_fake_shop()?;
+        psm_integrations::work::with_test_manager(&app.app.paths, transport);
+        app.kill_and_restart()?;
+        Ok(app)
+    }
     /// MG7: [`TestApp::tick`] stops ticking the completion outbox (its rows stay as committed).
     pub fn pause_outbox(&self) {
         self.outbox_paused.store(true, Ordering::SeqCst);

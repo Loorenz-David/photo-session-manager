@@ -71,6 +71,8 @@ tests are named after their criterion row (`a27_c3a_<slug>`); no research test r
 
 **Local Manager (MG1·U4):** `tools/manager_local/run.sh up` starts an isolated Manager on `http://127.0.0.1:8765` (wake stub on `:8766`) from Manager's own simulator machinery, seeded with `PSMT-01…05` and the photographers `psm-test`, `psm-test-2`; `run.sh key` copies its key to the clipboard, `run.sh read [SKU…]` prints Manager's own records, `run.sh sleep` stops its server (the stub then answers `SLEEPING`), `run.sh check` runs its self-check. Ctrl-C stops it and drops its database. Needs Manager's Docker Postgres and Redis up. See `tools/manager_local/README.md`.
 
+**Manager live check (MG9):** `tools/manager_local/run.sh live` starts an isolated local Manager on free loopback ports, drives the scripted day through the real Manager adapter with fake capture and shop, reads Manager's booked time and step states, then stops it and drops its database. It writes one PASS/FAIL line per check to `docs/intention/evidence/manager_live_check.md`. The run refuses a non-loopback Manager host. It needs Manager's local Postgres and Redis, and access to `~/.psm-local-manager` for the local test key and state file.
+
 ## Where the logs are and what the key lines mean
 Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yyyy-mm-dd>.log`
 (or `<PSM_DATA_DIR>/logs/`). Secrets are redacted. Useful greps:

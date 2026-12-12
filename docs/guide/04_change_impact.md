@@ -325,6 +325,8 @@ emit `SessionChanged` so `phone/ws.rs` sends `session` and the phone re-reads th
 | The release zip's layout or the installer's file | `release.sh` step 5 (`--package`), the guide's `05_working.md` §Release build | the unpacked zip has no installer beside the app | `cr18_c8d` |
 
 ## Tests and build
+
+Before merging a change to the Manager adapter or the activity tracker, run `tools/manager_local/run.sh live` once against the isolated local Manager and read `docs/intention/evidence/manager_live_check.md` for the recorded outcomes. The run needs local Postgres and Redis and never calls production Manager.
 - Changing the engine crate's line rules or white clearing: run `cargo test -p psm-illustrate --test engine`; its `expected.json` fixture rows cover all 15 recorded drawings. Keep the fixture files read-only.
 - Adding a dependency to `crates/illustrate`: check HD7 first. The engine must never depend on a `psm-*` crate.
 | If you change… | You must also change… | Otherwise… | Check |

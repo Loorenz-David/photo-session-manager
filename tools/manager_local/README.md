@@ -23,6 +23,9 @@ answers on `127.0.0.1`. Nothing here calls production Manager, its wake service 
 | `tools/manager_local/run.sh sleep` | Makes the running local Manager "fall asleep": its server stops and the wake stub answers `SLEEPING` until something calls `POST /system/wake`. |
 | `tools/manager_local/run.sh read [SKU…]` | Shows Manager's own records of the test items: task state, step states, working records (count, minutes, who has one open), and per test photographer the open non-task declaration and the last heartbeat. |
 | `tools/manager_local/run.sh check` | The launcher's self-check (plan rows MG1·C16–C18). It starts `up` on free ports, runs the checks and stops it, then prints `N passed, M failed`. Refuses to run while an `up` is running. |
+| `tools/manager_local/run.sh live` | Runs the MG9 scripted day through Session Manager's real Manager adapter against an isolated local Manager, reads Manager's records, drops the database, and writes `docs/intention/evidence/manager_live_check.md`. Refuses non-loopback hosts. Requires the local Postgres and Redis. |
+| `tools/manager_local/run.sh read --json [SKU…]` | Prints the same local records as one marked JSON line for the live check. |
+| `tools/manager_local/run.sh pause SKU USERNAME` | Pauses that photographer's working Photography step through Manager's own service code; used by the live check to model a manager's action. |
 
 ## Pointing the dev app at it
 

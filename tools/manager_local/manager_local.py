@@ -11,7 +11,9 @@ Run through `run.sh` (Manager's `.venv` Python, Manager's app folder at `sys.pat
     up [--port 8765] [--wake-port 8766] [--keep-db]   foreground; Ctrl-C stops and drops
     key                                               copies the key to the clipboard
     sleep                                             stops the running server (stub: SLEEPING)
-    read [SKU…]                                       Manager's own records of the test items
+    read [--json] [SKU…]                              Manager's own records of the test items
+    pause SKU USERNAME                                a manager pauses that photographer's working
+                                                      Photography step of the item (MG9)
 """
 
 from __future__ import annotations
@@ -35,6 +37,9 @@ DB_NAME = "psm_local_manager"
 STATE_DIR = Path.home() / ".psm-local-manager"
 KEY_FILE = STATE_DIR / "key"
 PID_FILE = STATE_DIR / "up.json"
+# MG9: what the live check needs from a running `up` (key, worker and reason ids; mode 600,
+# removed on exit). Never printed.
+STATE_FILE = STATE_DIR / "state.json"
 WORKERS = ("recurring_scheduler_runner", "task_router_process", "tasks_worker")
 PHOTOGRAPHERS = ("psm-test", "psm-test-2")
 SKUS = tuple(f"PSMT-0{n}" for n in range(1, 6))
@@ -181,6 +186,13 @@ def up(args, sim) -> int:
             workers.start(name, [sys.executable, "-m", f"beyo_manager.workers.{name}"], env)
         stub = wake_stub.start(args.wake_port, server)
         PID_FILE.write_text(json.dumps({"pid": os.getpid(), "port": args.port, "wake_port": args.wake_port}))
+        write_state({
+            "server": f"http://127.0.0.1:{args.port}",
+            "wake": f"http://127.0.0.1:{args.wake_port}",
+            "key": key,
+            "workers": seeded["workers"],
+            "reason_id": seeded["reason_id"],
+        })
         print(f"Local Manager ready (database {DB_NAME}; logs in {log_dir})")
         print(f"  Server address: http://127.0.0.1:{args.port}")
         print(f"  Wake address:   http://127.0.0.1:{args.wake_port}")
@@ -207,7 +219,16 @@ def up(args, sim) -> int:
             asyncio.run(sim._drop_database(admin_dsn))
             print(f"Removed {DB_NAME}.")
         PID_FILE.unlink(missing_ok=True)
+        STATE_FILE.unlink(missing_ok=True)
     return 0
+
+
+def write_state(state: dict) -> None:
+    """The state file, created with mode 600 (it holds the key)."""
+    STATE_FILE.unlink(missing_ok=True)
+    fd = os.open(STATE_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        json.dump(state, handle)
 
 
 def key_command() -> int:
@@ -227,17 +248,81 @@ def sleep_command() -> int:
     return 0
 
 
-def read_command(skus: list[str], sim) -> int:
+def read_command(skus: list[str], sim, as_json: bool = False) -> int:
     sim._configure_environment()
     reader = local_module("read")
     try:
-        print(asyncio.run(reader.read(sim, skus or list(SKUS), PHOTOGRAPHERS)), end="")
+        if as_json:
+            # One line, marked, so Manager's own JSON log lines can be told apart.
+            data = asyncio.run(reader.read_data(sim, skus or list(SKUS), PHOTOGRAPHERS))
+            print("PSM_READ " + json.dumps(data), flush=True)
+        else:
+            print(asyncio.run(reader.read(sim, skus or list(SKUS), PHOTOGRAPHERS)), end="")
     except Exception as error:  # noqa: BLE001 — the database is absent or unreachable
         name = type(error).__name__
         if "InvalidCatalogName" in name or "does not exist" in str(error):
             sys.exit(f"No local Manager database ({DB_NAME}): start it with `run.sh up`.")
         raise
     return 0
+
+
+async def _pause(sku: str, username: str) -> str:
+    """As a manager in Manager's app: the photographer's WORKING Photography step of the item is
+    paused through Manager's own command (`transition_step_state`, CMD-12), as the simulator's
+    `_manager_work` acts "in Manager". The actor is the local admin; the time stays credited to
+    the photographer."""
+    from beyo_manager.domain.task_steps.enums import TaskStepStateEnum
+    from beyo_manager.models.database import get_db_session, init_db
+    from beyo_manager.models.tables.items.item import Item
+    from beyo_manager.models.tables.tasks.step_state_record import StepStateRecord
+    from beyo_manager.models.tables.tasks.task_item import TaskItem
+    from beyo_manager.models.tables.tasks.task_step import TaskStep
+    from beyo_manager.models.tables.users.user import User
+    from beyo_manager.services.commands.task_steps.transition_step_state import transition_step_state
+    from beyo_manager.services.context import ServiceContext
+    from sqlalchemy import select
+
+    await init_db()
+    async for session in get_db_session():
+        admin = await session.scalar(select(User).where(User.username == "psm-local-admin"))
+        worker = await session.scalar(select(User).where(User.username == username))
+        item = await session.scalar(select(Item).where(Item.sku == sku, Item.is_deleted.is_(False)))
+        if admin is None or worker is None or item is None:
+            return "unknown photographer or item"
+        found = (await session.execute(
+            select(TaskStep.task_id, TaskStep.client_id, TaskStep.workspace_id)
+            .join(TaskItem, TaskItem.task_id == TaskStep.task_id)
+            .join(StepStateRecord, StepStateRecord.step_id == TaskStep.client_id)
+            .where(
+                TaskItem.item_id == item.client_id,
+                TaskStep.working_section_name_snapshot == "Photography",
+                TaskStep.state == TaskStepStateEnum.WORKING,
+                StepStateRecord.state == TaskStepStateEnum.WORKING,
+                StepStateRecord.exited_at.is_(None),
+                StepStateRecord.credited_user_id == worker.client_id,
+            )
+        )).first()
+        if found is None:
+            return "no working Photography step of that photographer"
+        task_id, step_id, workspace_id = found
+        actor, actor_name, credited = admin.client_id, admin.username, worker.client_id
+        await session.rollback()  # the reads' implicit transaction; the command opens its own
+        ctx = ServiceContext(
+            identity={"user_id": actor, "username": actor_name, "workspace_id": workspace_id},
+            incoming_data={"task_id": task_id, "step_id": step_id, "new_state": "paused",
+                           "credited_user_id": credited},
+            session=session,
+        )
+        await transition_step_state(ctx)
+        return "paused"
+    return "no database session"
+
+
+def pause_command(sku: str, username: str, sim) -> int:
+    sim._configure_environment()
+    outcome = asyncio.run(_pause(sku, username))
+    print(f"pause {sku} {username}: {outcome}")
+    return 0 if outcome == "paused" else 1
 
 
 def main() -> None:
@@ -251,7 +336,11 @@ def main() -> None:
     sub.add_parser("key")
     sub.add_parser("sleep")
     read_parser = sub.add_parser("read")
+    read_parser.add_argument("--json", action="store_true")
     read_parser.add_argument("skus", nargs="*")
+    pause_parser = sub.add_parser("pause")
+    pause_parser.add_argument("sku")
+    pause_parser.add_argument("username")
     args = parser.parse_args()
     if args.command == "key":
         sys.exit(key_command())
@@ -259,7 +348,9 @@ def main() -> None:
         sys.exit(sleep_command())
     sim = load_simulator(args.app)
     if args.command == "read":
-        sys.exit(read_command(args.skus, sim))
+        sys.exit(read_command(args.skus, sim, args.json))
+    if args.command == "pause":
+        sys.exit(pause_command(args.sku, args.username, sim))
     sys.exit(up(args, sim))
 
 

@@ -133,3 +133,13 @@ the evidence; no file under Manager's repository changed.
 4. Optional, by hand: the try-outs of MG3, MG5, MG7 and MG8 on the dev app against `tools/manager_local/run.sh up`.
 
 ## Review log
+
+- 2026-12-12 implement r1 (codex, BLOCKED): resumed the uncommitted U1 live-check example,
+  launcher, readback and evidence; the Rust example built. The unit command
+  `tools/manager_local/run.sh live` stopped before Manager startup because `os.chmod` on
+  `~/.psm-local-manager/key` raised `PermissionError: [Errno 1] Operation not permitted` in
+  this sandbox. Per the launch wrapper, no alternate key path or permission workaround was
+  used. The existing 29-PASS evidence is from the prior interrupted session, not a new complete
+  run. Added the planned guide and launcher documentation. Assumption: the prior run's files
+  are a useful checkpoint, but MG9 stays NOT_STARTED until the unit command and closing gate
+  can run. No production app file was changed.
