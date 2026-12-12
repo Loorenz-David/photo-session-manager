@@ -366,6 +366,12 @@ check binary `crates/integrations/tests/tape_check_bin.rs` and its byte fixtures
 - Log line: `work.activity signal not recorded` (warning, with the error and the source).
 - Test stem: `crates/testkit/tests/suite/manager/mt1a_activity.rs`.
 
+### 4.11 MTC1 corrections backend
+- Core snapshot: `StepView.measured`; separate read `MeasuringDrawings { views: Vec<MeasuringViewDrawing> }`, with `MeasuringDrawingFile { path, sha, width, height }` and `MeasuringPlacedLine { line_id, dimension_id, a, b }`.
+- The read uses the existing `IllustratorApi` port beside the illustrator. `AppHandles::measuring_drawings(session_id)` resolves the effective guide and set, reads each ready view example, and asks `lines_on_example` for placed ends. The run is checked at the command/phone edge.
+- Mac command: `measuring_drawings_get(run_id)`; phone routes: `GET /api/phone/v1/measuring/drawings` and `GET /api/phone/v1/measuring/view_drawing?run_id&view_id&sha`. The file route uses the sha for its cache rule. `/measuring/drawing` and `/measuring/lines` are retired.
+- A list count is the field value, else the run's per-step answer, else the stored nonempty list length. `ReekonTape::new` connects without a memory request; explicit memory and manual modes still request one.
+
 ## 5. Contract resolution (MC-MT* → milestone · unit)
 The repository has no architecture contract system (`architecture/` absent); the charter's standing rules and flow §4
 are the baseline. 10I's contracts are resolved as:

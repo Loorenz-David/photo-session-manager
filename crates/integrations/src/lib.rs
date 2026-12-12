@@ -414,6 +414,85 @@ impl SettingsSetContext {
 }
 
 impl AppHandles {
+    /// The view examples and their placed lines for one measuring run. This read is shared by
+    /// the Mac and phone; no per-step image is rendered.
+    pub fn measuring_drawings(
+        &self,
+        session_id: i64,
+    ) -> Result<psm_core::domain::measuring::MeasuringDrawings> {
+        use psm_core::{
+            domain::measuring::*,
+            services::{dimension_guide::DimensionGuideService, template_placement},
+        };
+        let guide = DimensionGuideService::new(self.store.as_ref()).for_session(session_id)?;
+        let set_id = template_placement::session_view(self.store.as_ref(), session_id)?.rule_id;
+        if guide.views.is_empty() {
+            return Ok(MeasuringDrawings { views: Vec::new() });
+        }
+        let Some(api) = self.illustrator.as_ref() else {
+            return Err(psm_core::Error::InvalidData(
+                "drawing service unavailable".into(),
+            ));
+        };
+        let mut views = guide.views;
+        views.sort_by_key(|v| v.position);
+        let mut answer = Vec::with_capacity(views.len());
+        for view in views {
+            let drawing = if let Some(shot) = view.container_id {
+                match (
+                    api.example_get(view.id, shot)?,
+                    api.example_path(view.id, shot)?,
+                ) {
+                    (Some(row), Some(path))
+                        if row.state == psm_core::domain::dimension_guide::ExampleState::Ready =>
+                    {
+                        if let Some(sha) = row.drawing_sha {
+                            let bytes = std::fs::read(&path)
+                                .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
+                            if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
+                                return Err(psm_core::Error::InvalidData(
+                                    "invalid example PNG".into(),
+                                ));
+                            }
+                            Some(MeasuringDrawingFile {
+                                path,
+                                sha,
+                                width: u32::from_be_bytes(bytes[16..20].try_into().unwrap()),
+                                height: u32::from_be_bytes(bytes[20..24].try_into().unwrap()),
+                            })
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            let lines = api
+                .lines_on_example(view.id, set_id)?
+                .into_iter()
+                .map(|line| {
+                    let (a, b) = line
+                        .ends
+                        .map_or((None, None), |ends| (Some(ends.a), Some(ends.b)));
+                    MeasuringPlacedLine {
+                        line_id: line.line_id,
+                        dimension_id: line.dimension_id,
+                        a,
+                        b,
+                    }
+                })
+                .collect();
+            answer.push(MeasuringViewDrawing {
+                view_id: view.id,
+                view_name: view.name,
+                drawing,
+                lines,
+            });
+        }
+        Ok(MeasuringDrawings { views: answer })
+    }
     /// IA4 (CR21): the session revisions (carried by the event hub).
     pub fn revisions(&self) -> Arc<psm_core::services::revisions::Revisions> {
         self.events.revisions()

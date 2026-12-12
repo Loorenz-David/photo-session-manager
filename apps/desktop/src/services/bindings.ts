@@ -655,6 +655,8 @@ export const commands = {
 	/**  PH2: whether the phone server is switched on and listening, its port, and its bind error. */
 	phoneServerStatus: () => typedError<PhoneServerStatusDto_Serialize, CommandError>(__TAURI_INVOKE("phone_server_status")),
 	measuringGet: () => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_get")),
+	/**  One read of every view's example drawing and placed lines for the armed run. */
+	measuringDrawingsGet: (runId: CommandId) => typedError<MeasuringDrawingsDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_drawings_get", { runId })),
 	/**  Attaches the Mac view (arms or joins); a session that is not the active one → `session_changed`. */
 	measuringOpen: (sessionId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_open", { sessionId })),
 	/**  The popup's ×: the Mac view detaches. */
@@ -2724,6 +2726,23 @@ export type MeasuringDrawingDto = {
 	line_id: number,
 };
 
+export type MeasuringDrawingFileDto = {
+	path: string,
+	sha: string,
+	width: number,
+	height: number,
+};
+
+export type MeasuringDrawingsDto = MeasuringDrawingsDto_Serialize | MeasuringDrawingsDto_Deserialize;
+
+export type MeasuringDrawingsDto_Deserialize = {
+	views: MeasuringViewDrawingDto_Deserialize[],
+};
+
+export type MeasuringDrawingsDto_Serialize = {
+	views: MeasuringViewDrawingDto_Serialize[],
+};
+
 export type MeasuringEntryDto = MeasuringEntryDto_Serialize | MeasuringEntryDto_Deserialize;
 
 export type MeasuringEntryDto_Deserialize = {
@@ -2793,6 +2812,36 @@ export type MeasuringNoticeDto = {
 export type MeasuringPageDto = "properties" | "dimensions";
 
 export type MeasuringPhaseDto = "ready" | "reviewing" | "asking_count" | "at_done";
+
+export type MeasuringPlacedLineDto = MeasuringPlacedLineDto_Serialize | MeasuringPlacedLineDto_Deserialize;
+
+export type MeasuringPlacedLineDto_Deserialize = {
+	line_id: number,
+	dimension_id: number,
+	a?: MeasuringPointDto_Deserialize | null,
+	b?: MeasuringPointDto_Deserialize | null,
+};
+
+export type MeasuringPlacedLineDto_Serialize = {
+	line_id: number,
+	dimension_id: number,
+	a: MeasuringPointDto_Serialize | null,
+	b: MeasuringPointDto_Serialize | null,
+};
+
+export type MeasuringPointDto = MeasuringPointDto_Serialize | MeasuringPointDto_Deserialize;
+
+export type MeasuringPointDto_Deserialize = {
+	x: number | null,
+	y: number | null,
+	words?: string | null,
+};
+
+export type MeasuringPointDto_Serialize = {
+	x: number | null,
+	y: number | null,
+	words: string | null,
+};
 
 export type MeasuringPositionDto = MeasuringPositionDto_Serialize | MeasuringPositionDto_Deserialize;
 
@@ -2889,6 +2938,7 @@ export type MeasuringStepDto_Deserialize = {
 	count?: number | null,
 	count_key?: string | null,
 	drawing?: MeasuringDrawingDto | null,
+	measured: boolean,
 };
 
 export type MeasuringStepDto_Serialize = {
@@ -2906,9 +2956,26 @@ export type MeasuringStepDto_Serialize = {
 	count: number | null,
 	count_key: string | null,
 	drawing: MeasuringDrawingDto | null,
+	measured: boolean,
 };
 
 export type MeasuringStepKindDto = "decimal" | "decimal_list" | "dimension" | "other";
+
+export type MeasuringViewDrawingDto = MeasuringViewDrawingDto_Serialize | MeasuringViewDrawingDto_Deserialize;
+
+export type MeasuringViewDrawingDto_Deserialize = {
+	view_id: number,
+	view_name: string,
+	drawing?: MeasuringDrawingFileDto | null,
+	lines: MeasuringPlacedLineDto_Deserialize[],
+};
+
+export type MeasuringViewDrawingDto_Serialize = {
+	view_id: number,
+	view_name: string,
+	drawing: MeasuringDrawingFileDto | null,
+	lines: MeasuringPlacedLineDto_Serialize[],
+};
 
 export type MeasuringViewsDto = {
 	mac: boolean,

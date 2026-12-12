@@ -91,6 +91,7 @@ pub struct MeasuringStepDto {
     pub count: Option<u32>,
     pub count_key: Option<String>,
     pub drawing: Option<MeasuringDrawingDto>,
+    pub measured: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
@@ -116,6 +117,45 @@ pub struct MeasuringDrawingDto {
     pub view_name: String,
     #[specta(type = specta_typescript::Number)]
     pub line_id: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeasuringDrawingsDto {
+    pub views: Vec<MeasuringViewDrawingDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeasuringViewDrawingDto {
+    #[specta(type = specta_typescript::Number)]
+    pub view_id: i64,
+    pub view_name: String,
+    pub drawing: Option<MeasuringDrawingFileDto>,
+    pub lines: Vec<MeasuringPlacedLineDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeasuringDrawingFileDto {
+    pub path: String,
+    pub sha: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeasuringPlacedLineDto {
+    #[specta(type = specta_typescript::Number)]
+    pub line_id: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub dimension_id: i64,
+    pub a: Option<MeasuringPointDto>,
+    pub b: Option<MeasuringPointDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeasuringPointDto {
+    pub x: f64,
+    pub y: f64,
+    pub words: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -286,6 +326,33 @@ pub async fn measuring_get(
     state: State<'_, MeasuringState>,
 ) -> Result<MeasuringSnapshotDto, CommandError> {
     run(&state, |r| snapshot(Ok(r.snapshot()))).await
+}
+
+/// One read of every view's example drawing and placed lines for the armed run.
+#[tauri::command]
+#[specta::specta]
+pub async fn measuring_drawings_get(
+    app: State<'_, AppState>,
+    state: State<'_, MeasuringState>,
+    run_id: CommandId,
+) -> Result<MeasuringDrawingsDto, CommandError> {
+    let runtime = state.runtime.clone();
+    let handles = app.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let run = runtime
+            .snapshot()
+            .run
+            .ok_or(CommandError::from(psm_core::Error::RunChanged))?;
+        if run.run_id != run_id.0 as u64 {
+            return Err(CommandError::from(psm_core::Error::RunChanged));
+        }
+        let session = run.session_id;
+        dto(handles
+            .measuring_drawings(session)
+            .map_err(CommandError::from)?)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
 /// Attaches the Mac view (arms or joins); a session that is not the active one → `session_changed`.

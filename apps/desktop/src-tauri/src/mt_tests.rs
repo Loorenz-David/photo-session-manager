@@ -391,7 +391,7 @@ fn mt1_c20b_the_development_press_writes_live_and_a_stored_one_nothing() {
     call(
         &w,
         "tape_dev_press",
-        json!({"lengthUm": 1_203_500, "stored": false}),
+        json!({"lengthUm": 1_205_000, "stored": false}),
     )
     .unwrap();
     assert_eq!(stored(store.as_ref(), item, "width"), Some(json!("121")));

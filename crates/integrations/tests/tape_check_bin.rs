@@ -8,7 +8,7 @@ fn mt5_c8a_help_lists_the_options() {
         .unwrap();
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).unwrap();
-    for flag in ["--device", "--seconds", "--no-request"] {
+    for flag in ["--device", "--seconds", "--request-memory"] {
         assert!(text.contains(flag), "{flag} missing from:\n{text}");
     }
 }

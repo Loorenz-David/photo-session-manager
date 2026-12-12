@@ -2640,6 +2640,12 @@ Settings › Dimensions › Measurements shows a list measurement's **Count fiel
 the set's `dimension_guide_set_count_field_set`), offering the type's whole-number form fields (`template_rule_fields`).
 
 ### The phone's measuring page (MT4)
+MTC1 gives the measuring run a separate `measuring_drawings_get` read on the Mac and
+`GET /measuring/drawings` on the phone. It returns each guide view in order, its ready example
+PNG and the lines placed on that example for the run's guide set. The phone loads the PNG through
+`GET /measuring/view_drawing` with its sha for immutable caching. Step snapshots name the view and
+line to highlight and carry `measured` from the same rule as the run's empty count. The old
+per-step `/measuring/drawing` and `/measuring/lines` routes are retired; MTC2/MTC3 update the screens.
 
 `phone/components/PropertiesPage.tsx` is the item drawer's **Fill item properties** page. When the Mac's `hello.features`
 has `measuring` it is the measuring page (`MeasuringPage`); an older Mac gets the empty LV-D17 container. At open it
@@ -2654,7 +2660,6 @@ counts socket opens (`socketOpens`); the page reads `GET /measuring` and `GET /t
 under `components/measuring/`: `PhoneProperties` (fields by kind, full width; "cm" on a decimal field the run's steps
 measure), `PhoneDimensions` (the list, Done and its note), `PhoneCard` (the value types in with `lib/measuring/typing.ts`;
 tapping it opens an `inputmode="decimal"` field, Enter sends `type`; the count question sends 800 ms after the last
-− / +), `PhoneDrawing` (an `<img>` of `GET /measuring/drawing` with `?pair=`, zoomed with `lib/measuring/zoom.ts` to the
-line `GET /measuring/lines` gives; an image that fails leaves a plain square with the view name) and `TapeDrawer`. The
+− / +), `PhoneDrawing` (MTC3 moves its image and line read to the MTC1 example drawing routes) and `TapeDrawer`. The
 measuring actions are sent directly with their own request ids (not on the shooting send queue); a refusal is a toast,
 `run_changed` reads the snapshot again, `invalid_number` shows in the card's notice slot (`useNotice`, shared with the Mac).

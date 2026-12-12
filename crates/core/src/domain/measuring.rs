@@ -1,4 +1,36 @@
+use crate::domain::dimension_guide::SetupEnd;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+/// One stable drawing read for the guide used by an armed measuring run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MeasuringDrawings {
+    pub views: Vec<MeasuringViewDrawing>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MeasuringViewDrawing {
+    pub view_id: i64,
+    pub view_name: String,
+    pub drawing: Option<MeasuringDrawingFile>,
+    pub lines: Vec<MeasuringPlacedLine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MeasuringDrawingFile {
+    pub path: PathBuf,
+    pub sha: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MeasuringPlacedLine {
+    pub line_id: i64,
+    pub dimension_id: i64,
+    pub a: Option<SetupEnd>,
+    pub b: Option<SetupEnd>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MeasuringSnapshot {
@@ -67,6 +99,7 @@ pub struct StepView {
     pub count: Option<u32>,
     pub count_key: Option<String>,
     pub drawing: Option<StepDrawing>,
+    pub measured: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

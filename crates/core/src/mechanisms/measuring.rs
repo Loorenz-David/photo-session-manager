@@ -229,6 +229,7 @@ mod tests {
             count: None,
             count_key: None,
             drawing: None,
+            measured: false,
         }
     }
     fn list(index: u32, values: &[&str], count: Option<u32>) -> StepView {

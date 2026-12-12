@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MTC1 — Corrections after the hardware check, backend (book `10I` §Corrections after the hardware check 1, 2, 4, 5; changelog D46)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (codex) — 11/11 rows built; unit commands green; closing gate green apart from documented sandbox-only Vision and `/bin/ps` failures, with two stale prior test expectations corrected and rerun.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT5_reekon_adapter.md`.) Written by the orchestrator 2026-12-12 from the owner's use of the
@@ -115,5 +115,7 @@ the command's registration in `apps/desktop/src-tauri/src/lib.rs` and the comman
 adjust the count order, then build C1(a)–(d), C2(b), C3 and run the closing gate.
 
 ## Review log
+
+- 2026-12-12 implement r1 continuation (codex): completed the view-example drawing read for the Mac command and paired phone, including effective guide-set points, ready PNG metadata, a sha-keyed phone file route, and removal of the per-step render routes. The snapshot now marks each step `measured` from the same rule as `empty_count`; per-step run answers precede stored-list length. The prior checkpoint `1d2502f5` supplies the production T1M direct-connect change. Assumptions: a separate read is used because the examples stay fixed during a run; the phone receives the original PNG with a run-scoped relative URL and immutable cache when its sha matches; the existing `IllustratorApi` is the port for examples and placed lines; `StepDrawing.view_name` stays temporarily for the pre-MTC2/MTC3 screens. Deviations: `master_plan_tape.md` gains the required MTC1 registry; the measuring UI test fixture gained the new required DTO field; stale D44 and D45 test fixtures in `mt_tests.rs` and `tape_check_bin.rs` were corrected after the closing gate exposed them. `mt3_phone.rs` C8(a)–(d) tests and their now-unused fixture were removed because D46 replaces per-step illustration rendering and kept-reference fallback with the example drawing routes. The full gate was run before the checkpoint to honour the wrapper's single-commit rule; only failing targets and changed phase tests were rerun afterward. Sandbox-only gate failures: Apple Vision ANE model (three `psm-illustrate` tests) and `/bin/ps` (five `cr18_smooth_updates` tests). No Bluetooth scan, camera, Capture One, or network service was used.
 
 - 2026-12-12 implement r1 (codex, BLOCKED): completed the independent T1M direct-connect path and the book's list-count precedence (count field, nonempty stored list, per-step run answer). Added boundary tests for C2(a) count/total, C2(c) count/total, C4(a), C4(b); MT5 C5(a) retains the memory-request event for C4(c). Updated MT1 C14(a)/(b) expectations superseded by D46. C2(b) is contradictory: the book's ordered rule makes a one-entry stored list override an earlier answer of two when returning, while the criterion requires count two. C3 and C1 require `crates/core/src/domain/measuring.rs` to add snapshot fields, outside U1's Files perimeter; C1's new Tauri command also requires registering it in `apps/desktop/src-tauri/src/lib.rs`, likewise outside the perimeter. These are plan defects, so the tracker stays NOT_STARTED and the complete closing gate was not run. No owner decision was made.

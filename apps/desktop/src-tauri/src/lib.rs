@@ -3682,6 +3682,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::phone::phone_pairing_revoke,
         commands::phone::phone_server_status,
         commands::measuring::measuring_get,
+        commands::measuring::measuring_drawings_get,
         commands::measuring::measuring_open,
         commands::measuring::measuring_close,
         commands::measuring::measuring_window_loaded,

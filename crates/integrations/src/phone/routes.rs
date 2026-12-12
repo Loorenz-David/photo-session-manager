@@ -110,12 +110,12 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
             post(super::measuring::reconnect),
         )
         .route(
-            "/api/phone/v1/measuring/lines",
-            get(super::measuring::lines),
+            "/api/phone/v1/measuring/drawings",
+            get(super::measuring::drawings),
         )
         .route(
-            "/api/phone/v1/measuring/drawing",
-            get(super::measuring::drawing),
+            "/api/phone/v1/measuring/view_drawing",
+            get(super::measuring::view_drawing),
         )
         .route("/api/phone/v1/session", get(session))
         .route("/api/phone/v1/capture", post(capture))

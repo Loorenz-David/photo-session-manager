@@ -96,13 +96,10 @@ pub(crate) struct Session {
     session_id: i64,
 }
 #[derive(Deserialize)]
-pub(crate) struct Drawing {
+pub(crate) struct ViewDrawing {
+    run_id: u64,
     view_id: i64,
-    line_id: i64,
-}
-#[derive(Deserialize)]
-pub(crate) struct Lines {
-    view_id: i64,
+    sha: String,
 }
 
 fn phone(origin: RequestOrigin) -> i64 {
@@ -332,84 +329,77 @@ pub(crate) async fn reconnect(
     .await
 }
 
-pub(crate) async fn lines(
+pub(crate) async fn drawings(
     State(shared): State<Arc<Shared>>,
     headers: HeaderMap,
-    Query(query): Query<Lines>,
     RawQuery(q): RawQuery,
 ) -> Response {
     let rt = runtime(&shared);
     api(
         shared,
-        "/api/phone/v1/measuring/lines",
+        "/api/phone/v1/measuring/drawings",
         token_of(&headers, q.as_deref()),
         move |h, _| {
-            let Some(api) = h.illustrator.as_ref() else {
-                return Ok(Vec::<Value>::new());
-            };
-            let Some(session) = rt?.snapshot().run.map(|r| r.session_id) else {
-                return Ok(Vec::new());
-            };
-            let Some(id) = api
-                .list(session)?
-                .cards
-                .iter()
-                .find(|c| c.view_id == query.view_id)
-                .and_then(|c| c.illustration_id)
-            else {
-                return Ok(Vec::new());
-            };
-            Ok(api
-                .points_get(id)?
-                .lines
-                .into_iter()
-                .filter_map(|line| match (line.a, line.b) {
-                    (Some((ax, ay)), Some((bx, by))) => Some(
-                        json!({"line_id":line.line_id,"a":{"x":ax,"y":ay},"b":{"x":bx,"y":by}}),
-                    ),
-                    _ => None,
-                })
-                .collect::<Vec<_>>())
+            let run = rt?.snapshot().run.ok_or(Error::RunChanged)?;
+            let mut answer = h.measuring_drawings(run.session_id)?;
+            for view in &mut answer.views {
+                if let Some(drawing) = &mut view.drawing {
+                    drawing.path = format!(
+                        "/api/phone/v1/measuring/view_drawing?run_id={}&view_id={}&sha={}",
+                        run.run_id, view.view_id, drawing.sha
+                    )
+                    .into();
+                }
+            }
+            Ok(answer)
         },
     )
     .await
 }
-pub(crate) async fn drawing(
+pub(crate) async fn view_drawing(
     State(shared): State<Arc<Shared>>,
     headers: HeaderMap,
-    Query(query): Query<Drawing>,
+    Query(query): Query<ViewDrawing>,
     RawQuery(q): RawQuery,
 ) -> Response {
     let rt = runtime(&shared);
+    let version = Some(query.sha.clone());
     file(
         shared,
-        "/api/phone/v1/measuring/drawing",
+        "/api/phone/v1/measuring/view_drawing",
         token_of(&headers, q.as_deref()),
-        None,
+        version,
         move |h| {
-            let session = rt?.snapshot().run.ok_or(Error::RunChanged)?.session_id;
+            let run = rt?.snapshot().run.ok_or(Error::RunChanged)?;
+            if run.run_id != query.run_id {
+                return Err(Error::RunChanged);
+            }
+            let guide =
+                psm_core::services::dimension_guide::DimensionGuideService::new(h.store.as_ref())
+                    .for_session(run.session_id)?;
+            let shot = guide
+                .views
+                .iter()
+                .find(|v| v.id == query.view_id)
+                .and_then(|v| v.container_id)
+                .ok_or_else(|| Error::NotFound("drawing".into()))?;
             let api = h
                 .illustrator
                 .as_ref()
                 .ok_or_else(|| Error::NotFound("drawing".into()))?;
-            let id = api
-                .list(session)?
-                .cards
-                .iter()
-                .find(|c| c.view_id == query.view_id && c.state != "removed")
-                .and_then(|c| c.illustration_id);
-            let path = if let Some(id) = id {
-                match api.render(id, Some(query.line_id), false) {
-                    Ok(path) => path,
-                    Err(Error::IllustrationActionRefused) => {
-                        api.reference_render(query.view_id, Some(query.line_id))?
-                    }
-                    Err(error) => return Err(error),
-                }
-            } else {
-                api.reference_render(query.view_id, Some(query.line_id))?
-            };
-            Ok((path, None))
+            let row = api
+                .example_get(query.view_id, shot)?
+                .ok_or_else(|| Error::NotFound("drawing".into()))?;
+            if row.state != psm_core::domain::dimension_guide::ExampleState::Ready {
+                return Err(Error::NotFound("drawing".into()));
+            }
+            let sha = row
+                .drawing_sha
+                .ok_or_else(|| Error::NotFound("drawing".into()))?;
+            let path = api
+                .example_path(query.view_id, shot)?
+                .ok_or_else(|| Error::NotFound("drawing".into()))?;
+            Ok((path, Some(sha)))
         },
     )
     .await

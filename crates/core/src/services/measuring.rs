@@ -249,8 +249,8 @@ impl MeasuringService {
                     })
                 } else {
                     field_count
-                        .or_else(|| (!list.is_empty()).then_some(list.len() as u32))
                         .or_else(|| run.answered_counts.get(&(index as u32)).copied())
+                        .or_else(|| (!list.is_empty()).then_some(list.len() as u32))
                 };
                 let entries = if kind == StepKind::DecimalList {
                     let shown = count.unwrap_or(0).max(list.len() as u32);
@@ -266,7 +266,7 @@ impl MeasuringService {
                 } else {
                     None
                 };
-                StepView {
+                let mut view = StepView {
                     index: index as u32,
                     dimension_id: d.id,
                     key: d.attribute_key.clone(),
@@ -285,7 +285,10 @@ impl MeasuringService {
                     count,
                     count_key: d.count_key.clone(),
                     drawing: step.drawing.clone(),
-                }
+                    measured: false,
+                };
+                view.measured = measuring::has_value(&view);
+                view
             })
             .collect())
     }
@@ -317,12 +320,12 @@ impl MeasuringService {
             .and_then(|v| v.as_array().map(|list| list.len()));
         Ok(
             Self::count_of_field(&fields, d.dimension.count_key.as_deref())
+                .or_else(|| run.answered_counts.get(&step).copied())
                 .or_else(|| {
                     list_len
                         .filter(|n| *n > 0)
                         .and_then(|n| u32::try_from(n).ok())
-                })
-                .or_else(|| run.answered_counts.get(&step).copied()),
+                }),
         )
     }
 
