@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT1 — The tape and the measuring run (book `10I` MC-MT1…MC-MT12, MC-MT14; backend)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (codex; completed by the Opus relaunch) — U1 50679e3f, U2–U4 one checkpoint; gate green
+**Tracker:** CHANGES_REQUESTED 2026-12-12 (opus, review r1) — B1-1 a typed list value overwrites entry 1 / refuses a later entry; B2-1 U1's tape-state rows read the harness's copy of the tape service; gate green (§7.3 re-run)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. MT1 depends on 10I being
 RATIFIED with its inventory ratified: header "RATIFIED 2026-12-11 … inventory done 2026-12-12 (D40)".)
@@ -358,3 +358,24 @@ manager; the run holder's observer queues, never locks), `04_change_impact.md` (
   registry entries appended at list ends (§3). Declared additions used: `count_key: None` in the research crates'
   `GuideDimension` literals; `p01_storage_identity` columns; `id2_c29c` command list; the same column lists in
   `ic2_sets` / `id2_guide` (same kind as p01's, not named in the plan).
+- **2026-12-12 · review r1 (opus) — CHANGES_REQUESTED.** Gate: tracker IMPLEMENTED, checkpoints `50679e3f`,
+  `dcffa51e`, `6c9849d7` in `git log`; committed paths equal the declared perimeter (declared additions included).
+  Closing gate §7.3 re-run on `dc2c84ac` (tree = `6c9849d7` + the review prompt): `npm run build` 0 · `cargo test
+  --workspace --no-fail-fast` 0 (suite 2418, psm-core 303, psm-desktop 157, integrations 171, research 704/136/34) ·
+  clippy `-D warnings` 0 · fmt 0 · typecheck 0 · `npm test` 296 files / 2126 tests. Verified correct: MC-MT4 order
+  (negative → duplicate → reading; repeats and refused items move the window), the 4 096 per-device memory, the sync
+  window arithmetic (1 999 stored, 2 000 live), the 11-row acceptance table and its first-match order, the 500 ms pause,
+  next-empty forward without wrap and own-list-first, arming/joining/rearming and the five close reasons, `run_changed`
+  on stale ids, value forms and `ceil` rounding, undo verbs that never coalesce, list entries contiguous and beyond-count
+  kept, one count per visit, the count question (prefill, write, 0…99 and the field's min/max), the count field's
+  storage/validation/set override/clearing, the holder across App rebuilds (writes through the new handles, Health
+  re-applied), the tape slot without rebuild, the commands (thin, async, DTO JSON equal to the core types), the window
+  bridge, `DevTape`/`tape_dev_press` behind `cfg(debug_assertions)`, H1–H8 (no shop call, no Bluetooth dependency).
+  **B1-1 (route production):** `MeasuringService::type_value` writes the requested `(step, entry)` instead of the
+  position `choose` settled on; probe: count 3, stored `["60"]`, `type_value(run, 3, None, "70")` stored `["70"]`
+  (entry 1 overwritten), `type_value(run, 3, Some(3), "71")` → `invalid_value` (MC-MT7 typed values, MC-MT8 no gaps).
+  **B2-1 (route production):** `TestTape::state()` reads a second `TapeService` the harness feeds and `TestTape::wake()`
+  advances it itself, so C2(a)/(b)/(c)/(e), C3(b)/(c), C4(a)/(f) cannot fail if the runtime's tape state is wrong
+  (flow §5 B2, "asserts the fixture"). Notes N1–N8 in `backlog_tape/MT1_tape_and_run.md`. Probe declaration:
+  `crates/testkit/tests/suite/tape/mt1_writes.rs` had one temporary test appended and was restored byte-identical
+  (shasum checked); no production file touched.
