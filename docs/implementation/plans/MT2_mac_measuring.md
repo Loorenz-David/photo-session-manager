@@ -1,0 +1,199 @@
+---
+phase: MT2_mac_measuring
+title: Measuring on the Mac — the tape button, the measuring popup built to the owner's design (Properties, then Dimensions with the drawing, the list, the current card, typing, the count question, notices, Done), the ⋯ tape menu, the development press button, Settings › Tape, the count field in Settings › Dimensions, the Health name
+difficulty: normal
+projection: no
+depends_on: [MT1_tape_and_run]
+blocked_on: none
+implementer: fable
+---
+# MT2 — Measuring on the Mac (book `10I` §What the photographer gets, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT9, MC-MT11, MC-MT12, MC-MT14; screens)
+
+**Tracker:** NOT_STARTED
+
+(This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
+the Tracker line of `plans/MT1_tape_and_run.md`.)
+
+## Goal
+The Mac screens on MT1's commands: `master_plan_tape.md` §4.7 (screens), §4.9 (texts), §6 (delegated choices decided
+once). After this milestone the owner measures an item on the Mac by typing, and in the development app with the
+development tape. **The owner's design `docs/intention/evidence/design/10I_measuring_mac.dc.html` is the authority**
+for layout, sizes, colours, states and words; read it as text before starting.
+**Not built from the design:** the "Demo · press tape" button (a debug-only "Press tape" stands in, C10); the card's
+status line ("Taken. Press again…" — owner: no explanation line under the reading); any Save, Skip, Retake, Confirm or
+Cancel button. **Not here:** the phone (MT4); the real tape (MT5); any Rust change (a needed one is a declared
+deviation and switches the closing gate to the full gate).
+
+## How to work this plan (flow.md §10, master_plan_tape.md §3)
+One runner phase of 3 units, **in order**. After each unit, run its **Unit test commands**, then make a
+`CHECKPOINT (not approved):` commit of that unit's paths.
+- **Row ids** are `MT2·C<n>(<row>)`. Tests are named after their row (`it('mt2_c5a …')`).
+- **Open details:** the design file; book `10I` §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT11, MC-MT12; `08E` (Settings
+  kit); `master_plan_tape.md` §4.7, §4.9, §6; then the smallest option. Record each under **Assumptions**.
+- **Test homes:** `apps/desktop/src/features/measuring/__tests__/{mt2_button, mt2_popup, mt2_properties,
+  mt2_dimensions, mt2_drawing}.test.tsx`; `apps/desktop/src/lib/measuring/__tests__/mt2_helpers.test.ts`;
+  `apps/desktop/src/features/settings/__tests__/{mt2_count_field, mt2_tape_page}.test.tsx`;
+  `apps/desktop/src/features/health/__tests__/mt2_health.test.tsx`. Services mocked with
+  `vi.mock('@/services/measuring')` (and `@/services/illustrations`, `@/services/dimensionGuide`); snapshots built
+  by a helper `snapshotOf({...})` in `features/measuring/__tests__/fixtures.ts` (new) that fills MC-MT11's shape; the
+  `measuring_changed` event driven through the mocked `onMeasuringChanged` as `bridge.ts` tests do.
+- **Layout is not a criterion** (§3). The reviewer reads the CSS against the design; the owner sees it in the try-out.
+  Sizes to keep: popup about 1000 × 620 over a dim; header 56 px; the drawing 520 × 520; list rows 44 px; the card
+  value 36 px monospace with " cm"; the Done button 40 px dark; typing 60 ms a digit; the auto-advance animation
+  500 ms; the list re-centres the current row only after 1 s without user scrolling; a notice shows about 1.6 s where
+  the value would appear.
+- **Settings pages** use `apps/desktop/src/components/settings-kit/` (`PageHeader`, `ItemList`, `FieldSelect`,
+  `QuietSelect`, `buttons`); a missing part is added to the kit, generic, with its own test in
+  `components/settings-kit/__tests__/`.
+- §3's Perimeter rule applies. **Declared additions:** a test that asserts the exact `CATEGORIES` / `SettingsSection`
+  list gains `tape`; a test that asserts the exact FormDialog header buttons gains the Measure button.
+- **Reviewer notes** go to `docs/implementation/backlog_tape/MT2_mac_measuring.md`.
+- **Implementer:** `implementer: fable`.
+
+| Unit | What it builds | Criteria | Rows | Changes app files |
+|---|---|---|---|---|
+| U1 | Tape button, the popup host and shell (header, back, ×, ⋯ menu), Properties | 4 | 14 | yes (window) |
+| U2 | Dimensions: list, current card, typing, Type field, count question, notices, Done, the drawing and its zoom, the development press | 6 | 19 | yes (window) |
+| U3 | Settings › Tape, the count field in Settings › Dimensions › Measurements, the Health name; guide | 3 | 9 | yes (window, guide) |
+| **Total** | | **13** | **42** | |
+
+---
+
+## U1 — The button, the popup and Properties
+
+**Files:** `apps/desktop/src/features/measuring/{MeasuringHost.tsx, MeasuringPopup.tsx, PropertiesStep.tsx,
+TapeMenu.tsx, TapeButton.tsx, measuring.css}` (new), `apps/desktop/src/lib/measuring/words.ts` (new),
+`apps/desktop/src/features/form/FormDialog.tsx`, `apps/desktop/src/features/workspace/DimensionsStrip.tsx`,
+`apps/desktop/src/App.tsx`, tests.
+
+**Core mechanisms:** `words.ts` (`statusLine(tape, views)`, `doneNote(n)`, `noGuide(itemType)`) unit-tested in
+`mt2_helpers.test.ts`.
+
+**Criteria**
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MT2·C1(a) | `FormDialog` with `sessionId = 7` | render; click the header button `Measure` (aria-label `Measure with the tape`) | `measuringOpen(7)` called once | 10I §What the photographer gets, MC-MT6 |
+| MT2·C1(b) | `DimensionsStrip` with cards | render | the heading holds the same button; click → `measuringOpen(sessionId)` | §6 |
+| MT2·C1(c) | the item type `table` has no guide (`reads.dimensionGuide("table")` → `dimensionGuideGet` returns no dimensions) | hover/focus the button | tooltip `No dimensions set for table`; the button still opens | §6, MC-MT12 |
+| MT2·C1(d) | `measuringOpen` rejects `session_changed` / `nothing_to_measure` | click | a toast with the error's text; no popup | MC-MT6 |
+| MT2·C2(a) | `MeasuringHost` | kept snapshot with `run.views.mac = true`; then one with `views.mac = false`; then `run = null` | the popup (role `dialog`, name = the item type) shows; then hides; then stays hidden | MC-MT6, MC-MT11 |
+| MT2·C2(b) | the popup on Dimensions | render | header shows item type and `id_line`; `Back to properties` button present (absent on Properties); click → `measuringBack(run_id)`; × (aria `Close`) → `measuringClose(run_id)` | design, MC-MT6 |
+| MT2·C2(c) | `App` | mount twice (StrictMode) | `measuringWindowLoaded()` called once per window load | MC-MT6 |
+| MT2·C2(d) | snapshot `{run: null, closed: {why: "done"}}` after an open run | event | the popup closes; no toast | MC-MT6 |
+| MT2·C3(a) | `PropertiesStep` with fields `shape` (choice), `glass` (boolean), `extensions` (integer, value 2), `top_width` (decimal, a guide length) | render | `Properties` title; sub `These choose how this table is shot and measured.`; `shape` a select of its choices; `glass` a select Yes / No; `extensions` a number with `One fewer extensions` / `One more extensions` buttons; `top_width` a number with `cm` | MC-MT12, design |
+| MT2·C3(b) | same | choose `shape = round`; click `One more extensions`; set `extensions` to 0 then click `One fewer extensions` | `measuringFieldSet(run, "shape", "round")`, then `(…, "extensions", 3)`; at 0 the − button is disabled and sends nothing | MC-MT12 |
+| MT2·C3(c) | `measuringProperties` answers `item_type = ""`, `fields = []` | render | only an item type select (the `item_types` list); choosing `table` → `measuringItemTypeSet(run, "table")` | MC-MT12 |
+| MT2·C3(d) | Properties | click `Continue to measure` | `measuringContinue(run)` | MC-MT7 |
+| MT2·C4(a) | ⋯ (aria `More options`) | open with tape `{status: connected, name: "T1M", battery: 82}` and `views.phones = [3]` | menu shows `TAPE`, `T1M`, `Connected · also open on the phone`, `82%`, `Reconnect tape`; without phones `Connected`; with `battery: null` no battery line | MC-MT5, design |
+| MT2·C4(b) | ⋯ | click `Reconnect tape`; tape `needs_action · keyboard_mode` | `tapeReconnect()`; the ⋯ button carries a mark (`data-needs-action`) only for `needs_action`, and the menu shows `Switch the tape to APP in its Bluetooth menu` | MC-MT5 |
+
+**Unit test commands:** `cd apps/desktop && npx vitest run src/features/measuring src/lib/measuring`
+
+---
+
+## U2 — Dimensions
+
+**Files:** `apps/desktop/src/features/measuring/{DimensionsStep.tsx, StepCard.tsx, CountQuestion.tsx,
+StepDrawing.tsx}` (new), `apps/desktop/src/lib/measuring/{typing.ts, zoom.ts}` (new), `measuring.css`, tests.
+
+**Core mechanisms:** `typing.ts` (`useTyping(lastWrite)`: shows one more character every 60 ms, starts once per
+`last_write.rev`); `zoom.ts` (`zoomTo({a, b}, size, margin) -> {scale, x, y}`: the line's box plus margin fitted in the
+square, scale never below 1). Unit tests in `mt2_helpers.test.ts` with fake timers.
+
+**Delegated choices (decided here, each in the narrative):** the count question's number is sent on Enter, on leaving
+the field after a change, or 800 ms after the last − / + click (no Confirm button); a refused typed value
+(`invalid_number`) shows the notice slot's text `Type a number of 0 or more` for 1.6 s and keeps the text in the field;
+the development button presses, in turn, 1 203 500, 455 000, 760 000 and 600 000 µm, and with ⇧ held sends a stored
+reading.
+
+**Criteria**
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MT2·C5(a) | `DimensionsStep` with 4 available steps (2 with values) and one unavailable | render | header `DIMENSIONS` (caps) and `2 of 4 measured`; one row per step in order with number, name, value and ` cm` (empty: `—`); the unavailable row is dimmed and its reason is its title | design, MC-MT7, MC-MT11 |
+| MT2·C5(b) | the list step with `count = 3` and entries `["60"]` plus one `beyond_count` | render | three entry rows `Extensions 1…3` (values `60`, `—`, `—`) and the beyond-count row marked `beyond the count` | MC-MT8 |
+| MT2·C5(c) | rows | click the `Height` row; click `Extensions 2` | `measuringChoose(run, 2, null)`; `measuringChoose(run, 3, 2)`; an unavailable row is not clickable | MC-MT7 |
+| MT2·C6(a) | the current card at step 2 of 4, `phase = ready` | render | `2 of 4`, the name (22 px), the hint, the value (or `—`) with ` cm`, a `Type` input (aria `Type a value in cm`, placeholder `cm`) | design |
+| MT2·C6(b) | the Type input | type `45,5`, Enter | `measuringType(run, step, entry, "45,5")`; the field clears when the next snapshot has `last_write` for that step | MC-MT7 typed values |
+| MT2·C6(c) | the popup in every phase | query buttons | no button named Save, Skip, Retake, Confirm or Cancel; no text under the reading besides the hint | owner, §1 |
+| MT2·C7(a) | a snapshot with `last_write = {step: 0, value: "121", rev: 10}` | advance fake timers 60, 120, 180 ms | the card shows `1`, `12`, `121`; a later snapshot with the same `rev` does not restart it | MC-MT11, design |
+| MT2·C7(b) | a snapshot with `notice = {id: 4, code: "properties", text: "Continue to measure first"}`, then the same notice in the next snapshot | advance 1 600 ms | the text shows where the value is, once, gone after 1.6 s; not shown again for id 4 | MC-MT7, MC-MT11 |
+| MT2·C7(c) | `phase = reviewing` at step 0, then a snapshot at step 1 | render both | the current card moves to step 1 with a 500 ms transition class; the list keeps the user's scroll for 1 s after a wheel event, then centres the current row | design |
+| MT2·C8(a) | `phase = asking_count` on `Extensions` with `count = 2` | render | the card asks `How many extensions?` with a whole-number field showing 2 and − / + | MC-MT8 |
+| MT2·C8(b) | the question | click + twice; wait 800 ms | `measuringCount(run, step, 4)` once | MC-MT8, delegated choice |
+| MT2·C8(c) | the question | type `3`, Enter | `measuringCount(run, step, 3)` at once | MC-MT8 |
+| MT2·C9(a) | `Done` (40 px dark) with `empty_count = 2` | render; click | the note `2 not measured` beside it; click → `measuringDone(run)` | MC-MT7, design |
+| MT2·C9(b) | `phase = at_done` | render | Done has focus (the design's focus ring) and no card is current | design, MC-MT7 |
+| MT2·C9(c) | `StepDrawing` with `drawing = {view_id: 5, view_name: "Front", line_id: 9}` and the session's illustration of view 5 listed | render | `illustrationRender(id, 9, false)` called; the image shows; `FRONT` in its top-left corner; the zoom transform equals `zoomTo` of line 9's points (`illustrationPointsGet`) | §6, MC-MT11 addition |
+| MT2·C9(d) | no session illustration for view 5; then also no reference | render | `illustrationReferenceRender(5, 9)` used; with neither, a plain square with `FRONT` | §6 |
+| MT2·C9(e) | `last_write` on the drawn line | render | the value types at the line's midpoint over the drawing, in step with the card | design |
+| MT2·C10(a) | `import.meta.env.DEV = true` | render on Dimensions | a dashed `Press tape` button on the drawing; click → `tapeDevPress(1203500, false)`; ⇧-click → `tapeDevPress(…, true)` | MC-MT14 |
+| MT2·C10(b) | `import.meta.env.DEV = false` | render | no `Press tape` button | MC-MT14 |
+
+**Unit test commands:** `cd apps/desktop && npx vitest run src/features/measuring src/lib/measuring`
+
+---
+
+## U3 — Settings › Tape, the count field, Health
+
+**Files:** `apps/desktop/src/features/settings/TapePage.tsx` (new), `apps/desktop/src/features/settings/{categories.tsx,
+SettingsNav.tsx, LegacyPages.tsx}` (category `tape`, label `Tape`, after `dimensions`, mounted where one-page
+categories render), `apps/desktop/src/features/settings/dimensions/MeasurementsPage.tsx`,
+`apps/desktop/src/features/health/HealthPage.tsx`, tests, `docs/guide/{02_architecture.md, 04_change_impact.md,
+05_working.md}`.
+
+**Criteria**
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MT2·C11(a) | `MeasurementsPage`, a `decimal_list` dimension; the type's integer fields `extensions`, `legs` | render | a `Count field` quiet select (kit `FieldSelect`) with `None`, `Extension count`, `Legs`; absent on a `decimal` dimension | MC-MT9 |
+| MT2·C11(b) | same, Original | choose `Extension count` | `dimensionGuideCountFieldSet(id, "extensions")` at once; the page's saved status shows as for other fields | MC-MT9 |
+| MT2·C11(c) | a set chosen in the set switcher | choose `None` | `dimensionGuideSetCountFieldSet(setId, id, null)`; the field shows the set's changed mark | MC-MT9 |
+| MT2·C11(d) | `count_key = "gone"` with no definition | render | the select shows `gone (not in the form)` | MC-MT9 |
+| MT2·C12(a) | Settings drawer | render | `Tape` listed after `Dimensions`; opening it calls `tapeScan(true)`; leaving it calls `tapeScan(false)` | MC-MT5 |
+| MT2·C12(b) | `TapePage` with a chosen tape (`T1M`, `connected`, 82) and candidates `T1M` (`T1M 25 ft`, 70) and a keyboard-mode one | render | the chosen tape first: name, model, `Connected`, `82%`, `Forget`; then the candidate with `Use this tape`; the keyboard-mode one shows `In keyboard mode — switch it to APP` and no button; no candidates: `No tape found nearby. Wake the tape with a press.` | MC-MT5 |
+| MT2·C12(c) | `TapePage` | click `Use this tape`; click `Forget` | `tapeChoose(device_id, name)`; `tapeForget()` | MC-MT5, MC-MT9 |
+| MT2·C13(a) | `HealthPage` with an entry `tape` | render | its name reads `Measuring tape` and its sentence as the backend gives it | MC-MT5 |
+| MT2·C13(b) | the kit (if a part was added) | its own test | the part's behaviour in `components/settings-kit/__tests__/` | §3 Settings pages |
+
+**Unit test commands:** `cd apps/desktop && npx vitest run src/features/settings src/features/health src/components/settings-kit`
+
+---
+
+## Files expected to change
+As each unit lists. No Rust file.
+
+## Delegated choices (implementer decides; record under Assumptions)
+- Component split inside `features/measuring/` beyond the names of §4.7.
+- How the drawing image is loaded (the path the render returns, as `DimensionsStrip` shows its cards).
+- Keyboard handling inside the popup beyond Enter in the Type field and the count field (Escape closes, as the
+  design's ×).
+- The step's part words (the design's grey word after a name) are not shown: `StepView` has no part.
+
+## Manual try-out (owner; on this Mac, about 10 minutes)
+1. In Terminal: `cd ~/Desktop/Developer/Photo-Session-Manager-tape/apps/desktop` then
+   `PSM_DEV_TAPE=1 PSM_DATA_DIR=$HOME/psm-tape-dev npm run tauri -- dev` (a separate scratch library; your real one is
+   not touched). The first build takes a few minutes.
+2. Settings › Dimensions: make sure a type (for example `table`) has a few measurements. On a list measurement, set
+   **Count field** to a whole-number field.
+3. Settings › Tape: **Development tape** is listed. Press **Use this tape**. It shows Connected, 100%.
+4. Make a session for an item of that type and open its product form. Press **Measure** in the form's header.
+5. The popup opens on **Properties** (or straight on Dimensions if the type has no properties). Change a value, then
+   **Continue to measure**.
+6. Type `45,5` in the card's **Type** field and press Enter: the value types itself in, and after half a second the next
+   measurement is current.
+7. Press the dashed **Press tape** button: the value appears, rounded up to whole cm. Press it twice quickly: the second
+   reading lands on the next measurement, never on the one just filled.
+8. Click an earlier row and press again: that row is replaced. ⌘Z undoes one reading at a time.
+9. Press **Done**: the popup closes; the form shows the values.
+10. Without choosing a tape (Settings › Tape › **Forget**), open the popup again: typing still works, and the ⋯ menu
+    says "No tape chosen — pick one in Settings › Tape".
+
+## Closing gate
+`cd apps/desktop && npm run build` · `npm run typecheck` · `npm test` (§3; the full gate of §7.3 if a Rust file changed).
+
+## Guide files
+`docs/guide/02_architecture.md` (the popup host follows the backend's Mac view; screens keep the highest `rev`),
+`04_change_impact.md` (changing the snapshot shape → popup and phone page), `05_working.md` (the development tape and
+its button).
+
+## Review log
+(empty)
