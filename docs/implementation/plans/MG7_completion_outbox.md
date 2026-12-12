@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG7 — The completion outbox (book `09D` §7, MC-MG4, MC-MG12, MC-MG13 §2–§3, R-MG5, R-MG8, R-MG9; M-MG2, M-MG5, M-MG7, M-MG11)
 
-**Tracker:** IMPLEMENTED (2026-12-12, codex, U1–U3 built: 49 behaviour tests (`manager::mg7_row` 18, `mg7_sender` 18, `mg7_hours` 13) + core unit `mg7_c8_mark_wanted`; closing gate green; handoff_MG7_completion_outbox_implement_r1.md)
+**Tracker:** APPROVED (2026-12-12, opus, review r1 APPROVED_WITH_NOTES: perimeter = the handoff's declared paths over `8b257c75^..6132981e` (U1–U3 + close); Review mode green (311 passed: `manager::`, a17, p01, cr32, h3, h4); implementer's full-suite stamp stands; all 48 rows have a boundary test that fails on a wrong outcome; the row is inserted inside `complete_publish_item`'s transaction, the outbox never calls `wake`/joins, the mark comes only from the status read + `untracked`, Stockholm hours from `chrono-tz`; H1–H8 hold; no assumption contradicts 09D; C12(b) deviation follows MC-MG12 §5; 0 owner cards; 7 backlog notes in `backlog_manager/MG7_completion_outbox.md`; handoff_MG7_completion_outbox_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -264,3 +264,79 @@ Files beyond the plan's lists: `crates/testkit/src/test_app.rs` (`TestApp::tick`
 `p01_storage_identity.rs` (the new columns and table) and `cr32_query_plans.rs` (a GROWING row for
 `work_completions`). The C19 rows are one test (`mg7_c19ab_…`), the C20 (a)/(b) rows one test (`mg7_c20ab_health`).
 Health's window name for `work_completions_held` (`HealthPage.tsx`) is left to MG8 (outside this perimeter).
+
+### 2026-12-12 — review r1 (opus, pipeline-reviewer): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `8b257c75` (U1), `b9a4ab6a` (U2), `2112773f` (U3) and close `6132981e` in
+`git log`; worktree clean.
+**Perimeter.** `git diff --stat 8b257c75^ 6132981e` = the handoff's declared files exactly (production 15 incl.
+`test_app.rs`, tests 6, guide 3, plan + handoff). The beyond-list files are disclosed deviations. Plan-listed
+`ports/work.rs` is untouched, because `PublishWork` already existed.
+**Checks (Review mode, once).** `cargo test -p psm-testkit --test suite -- manager:: a17_delete_session
+p01_storage_identity cr32_query_plans h3_publish_after_bring_back h4_details_only_publish`: 311 passed, 0 failed. The
+implementer's stamp stands: build, `cargo test --workspace` (one failure fixed, then its file re-run), clippy, fmt,
+typecheck, `npm test` 303/2173. Nothing contradicts it.
+**Verified correct.**
+- Row in the commit (MC-MG12 §1–§3).
+  - `confirm` freezes `PublishWork::frozen_worker()` into every `publish_items` row of the run (R-MG8).
+  - At `done`, `new_completion` returns `None` when there is no frozen worker, the switch is off, or no key is read
+    fresh at the commit. Otherwise it builds the row: the item ref at the commit, `work_ref` from `work_items`, and
+    `untracked` = no `task_first_at`.
+  - `SqliteStore::complete_publish_item` INSERTs it **inside** the same `tx` as `published_at`, before `commit`.
+    C4(a)'s trigger proves that neither is committed when the insert fails.
+  - No `PublishWork` (bare service) or no local item means no row.
+- Sender (`outbox_tick`).
+  - The lane is a `try_lock` mutex in the process-wide `OutboxMemory`, so one delivery at a time across threads and
+    rebuilds.
+  - `work_completion_due` reads only the lowest-id `pending` row and returns it only when due, so later rows wait
+    behind it (§4, §5). `held` rows are never selected.
+  - The status read and the completion both go out `CallKind::Background`. No `wake`/`wake_status`/join anywhere in
+    `outbox.rs`.
+  - `mark_wanted` = `Open` ∧ `stepState == Pending` ∧ `untracked`, and nothing else feeds the mark.
+  - `photographyRef` = the status's ref when open, else the row's. The open ref is stored in `work_items` (MC-MG13 §2).
+  - A mismatch clears the row's ref, persists it, and resends once without it (the wire omits the field). A second
+    mismatch falls into `invalid_request`.
+  - The answer table `failed()` matches MC-MG12 §7 code for code. A 200 stores the answer's ref (§8), except for a
+    detached row.
+- Asleep and hours.
+  - Outside the hours: `next_at` = `awake_hours(now).next_start_ms` (`integrations/work/manager/hours.rs`,
+    `chrono_tz::Europe::Stockholm`), and `asleep_since = mono`.
+  - `AwakeWatch` wraps every Manager port call (not the wake service or the previews) and records `last_awake` on any
+    non-asleep answer. The wake's `READY` records it too. A strict `awake > since` releases the head row regardless of
+    `next_at`.
+  - Inside the hours: the backoff. `outbox_backoff_ms` = 1 s doubling, capped at 600 s.
+- Lifecycle.
+  - No key: the due row is found first, then the key read, then idle.
+  - Retention: the first tick of the process prunes final rows older than 30 days, and so does every final.
+  - `session_delete` deletes final rows and detaches pending/held ones (NULL ids) before the session goes.
+  - Health `work_completions_held` follows the held count, synced on the first tick of each service and on
+    held/release.
+  - Every save, key set and key clear releases held rows (`next_at` = now, reason cleared).
+  - The `psm-work-outbox` lane runs only with `run_startup`, at 1 s, and is joined in `shutdown` within the bound.
+- Tests. Every row's test reads its outcome at the row's boundary, with exact values that would fail on a wrong
+  outcome:
+  - stored rows and columns, the fake's call log with path, query, header, key and body, `settings().held`, the
+    Health item, and wake calls;
+  - C7(a) with three concurrent threads and an overlap counter;
+  - C14/C15 at UTC instants across midnight and the DST night;
+  - C19 with a17's schema-wide trace check.
+- H1–H8. Completions follow a confirmed publish (H1), and a resend after a crash is answered `already_completed`
+  (H4). Core uses only work vocabulary (`work_ref`, `ItemRef`), and the wire names stay in `integrations` (H7). No
+  Tauri dependency (H8). The key is never logged, and the suite makes no network call.
+- The guide's §Publish/§Manager/§Persistence, rules and change-impact rows are updated.
+**Assumptions** (handoff). None contradicts 09D:
+- the session id as `sessionRef` is MC-MG13 §1;
+- the failed status read uses the delivery's table ("retried like the delivery");
+- any other 422 → `invalid_request` is §7's "any 422".
+The in-memory asleep wait, the unreset `attempts` and `frozen_worker` regardless of the switch are reported in the
+narrative.
+**Deviation C12(b).** The implementer is right. 1 s doubling gives 512 s at the 10th wait and 600 s from the 11th
+(MC-MG12 §5). The plan's row was off by one. Lesson noted.
+**Notes** (7, `backlog_manager/MG7_completion_outbox.md`):
+1. a keychain read error at the commit silently writes no row;
+2. an in-flight delivery during Delete session can recreate an orphan `work_items` row;
+3. `attempts` is not reset on release;
+4. `mg7_c6a`'s timing comparison may flake;
+5. `mg7_c6d`'s ordering check is non-discriminating under `ManualClock`;
+6. MG8 carry-forward: Health's window name;
+7. plan lesson (C12(b), a guide citation).
+**Probe declaration.** No file edited outside the review's own records. No database or settings touched.
