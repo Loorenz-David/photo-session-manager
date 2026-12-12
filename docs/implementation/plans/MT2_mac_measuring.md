@@ -3,7 +3,7 @@ phase: MT2_mac_measuring
 title: Measuring on the Mac — the tape button, the measuring popup built to the owner's design (Properties, then Dimensions with the drawing, the list, the current card, typing, the count question, notices, Done), the ⋯ tape menu, the development press button, Settings › Tape, the count field in Settings › Dimensions, the Health name
 difficulty: normal
 projection: no
-depends_on: [MT1_tape_and_run]
+depends_on: [MT1A_activity_signal]
 blocked_on: none
 implementer: opus
 ---
@@ -12,7 +12,7 @@ implementer: opus
 **Tracker:** NOT_STARTED
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
-the Tracker line of `plans/MT1_tape_and_run.md`.)
+the Tracker line of `plans/MT1A_activity_signal.md` (inserted 2026-12-12; MT1 before it).)
 
 ## Goal
 The Mac screens on MT1's commands: `master_plan_tape.md` §4.7 (screens), §4.9 (texts), §6 (delegated choices decided

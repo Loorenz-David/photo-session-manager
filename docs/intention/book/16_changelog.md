@@ -995,3 +995,12 @@ was a property left for item properties … not a first class identity": the "In
 card, no upholstery or swatch. Card MG3-1 "yes b": after a crash the Mac takes back its own leftover activity at
 launch, never another Mac's. Recorded as corrections MGC1–MGC2 (`docs/implementation/corrections_manager.md`), not
 started until the owner returns with more.
+
+D41. **2026-12-12 — Any input the photographer makes is Manager activity, through one central signal** (09D MC-MG9
+§1 (d), §15 entry 11; 10I §Time in Manager). Owner, after the Manager track (PR #41) merged into the tape branch:
+"the whole form (property and measurement) counts as start recording time for the task in manager … any form of input
+the user fills counts towards activity, a general and central reusable action". A tape press arrives over Bluetooth,
+not as a window event, so the idle timer could pause Manager's time while the photographer measures. Now every
+photographer edit (any form, Mac or phone, undo/redo) and every live tape press is an activity signal, all through
+one backend entry that features call instead of their own rules. Built as the tape track's milestone MT1A before the
+screens.

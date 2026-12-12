@@ -224,6 +224,12 @@ forms are built so that it needs no change here:
 - Later, a supplier offering values (for example Manager's upholstery or Central Domain properties) would be a
   separate, confirmed prefill; not in this chapter (09D lists it as a non-goal).
 
+### Time in Manager (09D, owner 2026-12-12, changelog D41)
+Measuring is work on the item: with the Manager integration on, every live tape press (filling a step or not), every
+typed or measured value, the count answer, and opening the form from the phone count as the photographer's activity
+for Manager's idle rule, through the one central activity signal of 09D MC-MG9 §1 (d). Nothing in the run changes;
+the run never calls Manager itself.
+
 ## Device behaviour (REEKON BLE SDK Rev 1.5; facts cited in `evidence/reekon_t1m.md`)
 - **Find:** scan actively; keep devices whose scan-response manufacturer data carries REEKON's company ID and a
   T1M device type (16 ft or 25 ft). The photographer picks one in Settings › Tape; the app remembers its permanent

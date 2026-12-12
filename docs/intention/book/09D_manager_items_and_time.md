@@ -293,7 +293,18 @@ Manager's code (read-only) or a probe on a local Manager (`evidence/manager_api.
    pointer-down or wheel event in any window of the app (the window reports the first one after idle at once, then at
    most one per 15 s); (b) a phone request that is an action (`open`, `leave`, `finish`, `start`, capture, retake, set
    field; never a live-view frame or a read); (c) a photo row committed to the tracked session's item (05A MC-2
-   arrival, a camera delivery of 10E MC-33).
+   arrival, a camera delivery of 10E MC-33); (d) **any input the photographer makes** (owner 2026-12-12, changelog
+   D41): every edit the app records as the photographer's — a value written, cleared or accepted in any form (the
+   item's properties, its details, the measuring run's typed or measured values, the count), from the Mac or the
+   phone, and an undo or redo — and every **live tape press** (10I MC-MT1 `origin = live`, whether the run fills a
+   step with it or not). Writes the photographer did not make (AI suggestions, research fills, defaults, values read
+   from the shop or Manager) are not signals.
+   **One central signal (owner 2026-12-12):** (a)–(d) all reach the tracker through one reusable backend entry, the
+   *activity signal*; a feature adds a source by calling it, never by a rule of its own. Edits reach it from the one
+   place every photographer edit already passes (the edit history's recording of a step, or the write path beside it
+   where a photographer edit records none), so a future form counts without its own hook. Opening the measuring form
+   on an item from the phone is a phone action on that item's session (its `open`); on the Mac the form sits over the
+   session window, whose target already names that session.
 2. **Idle** becomes true when `now − last_activity ≥ idle_minutes` (Settings, whole minutes 1…120, default 10), and at
    once on macOS "screen locked" (`com.apple.screenIsLocked` distributed notification) or "system will sleep"
    (`NSWorkspaceWillSleepNotification`). Unlocking and waking do not clear it; the next activity signal does. Screens
@@ -495,7 +506,7 @@ appears in `settings.json`, an event, the window, an error text or a log. Every 
 
 | ID | Contract | Measured true when | Guards |
 |---|---|---|---|
-| **M-MG8** | MC-MG8, MC-MG9 | For each enumerated input (window target with and without a visit, remote item, phone action, a follow, Unassigned, deleted session; idle by timer, lock, sleep; leaving idle by key, pointer, phone action, new photo; launch) the desired activity is that row's single outcome; an archived or shop-only item on screen is published-item work while the camera target did not move; the launch `set` names nothing. | time on what the camera points at instead of what is on screen; lunch booked; time started by a launch |
+| **M-MG8** | MC-MG8, MC-MG9 | For each enumerated input (window target with and without a visit, remote item, phone action, a follow, Unassigned, deleted session; idle by timer, lock, sleep; leaving idle by key, pointer, phone action, new photo, a photographer edit from any form (Mac or phone, undo/redo), a live tape press; an AI, research, default or read-back write never; launch) the desired activity is that row's single outcome; an archived or shop-only item on screen is published-item work while the camera target did not move; the launch `set` names nothing. | time on what the camera points at instead of what is on screen; lunch booked; time started by a launch |
 | **M-MG9** | MC-MG10 | Published? equals its rule for every combination of `published_at`, cleared/restored, the shop-pictures fact and `Unknown` pending/failed; the fact survives Refresh, bring back and clearing. | a READY task reopened by a touch-up; first-time photography booked as published |
 | **M-MG10** | MC-MG11 | Requests leave one at a time in sequence order; quick changes end in one `set` naming the latest state; a `takeOver` `set` unanswered after 60 s is replaced by one with `takeOver: false`; under a latch no `set` or heartbeat leaves except on Continue, Track here, open, leave or a photographer change; quit sends at most one `set` and exits within 2 s. | a forgotten Mac pulling time back; undoing a manager's pause; quit hanging |
 | **M-MG11** | MC-MG12, MC-MG13 | A failure injected after the row's insert leaves neither the row nor `published_at`; held rows do not block; an asleep answer at night waits until 07:00 / 10:00 Stockholm (DST days included) or the next Manager answer; accepted task work is recorded only from a 200 owned by this instance whose `current` is task work for that session. | lost completions; night knocking; wrong accurate-time marks |
@@ -642,6 +653,10 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
    upholstery or swatch (upholstery is a later item property, not identity) (§2, §5); (ii) card MG3-1 answered (b):
    after a crash this Mac takes back its own leftover activity at launch (§6.5). Both are corrections still to build
    (`docs/implementation/corrections_manager.md`, MGC1–MGC2); changelog E36.
+
+11. 2026-12-12 — Owner, while the measuring tape (10I) was built: any input the photographer makes counts as activity
+   for the idle rule, through one central reusable activity signal (MC-MG9 §1 (d)); built in the tape track
+   (`docs/implementation/plans/MT1A_activity_signal.md`); changelog D41.
 
 ## 16. ⚠ OWNER DECISIONS REQUIRED (0; card MG3-1 answered (b) 2026-12-12; card I1 answered (b) 2026-12-11, R-MG1…R-MG8 ratified; cards 1–9 answered 2026-12-11)
 

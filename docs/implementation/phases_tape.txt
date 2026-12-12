@@ -4,7 +4,9 @@
 # Screen milestones carry `implementer: opus` (MT2, MT4; owner 2026-12-12: no Fable, it uses too much of his allowance); MT1, MT3, MT5 use the runner's default (Codex; Claude Opus when Codex is out). `difficulty: high` on MT1 (the run) and MT5 (the BLE adapter).
 # Projection only on MT5 (`projection: yes`: the REEKON byte decoder); anything but PROJECTED_CLEAN stops the runner for the orchestrator. MT5 needs the network once to add btleplug (master_plan_tape.md §7.1).
 # No session starts a Bluetooth scan. M-MT5 (hardware acceptance) is the owner's morning check in MT5's Manual try-out, never dispatched by the runner.
+# MT1A (added 2026-12-12 after merging main, Manager PR #41; owner D41): one central activity signal for Manager's idle rule.
 MT1_tape_and_run
+MT1A_activity_signal
 MT2_mac_measuring
 MT3_phone_api
 MT4_phone_measuring
