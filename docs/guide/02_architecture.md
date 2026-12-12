@@ -1199,6 +1199,12 @@ of that folder (`variant_background` → `resync_folder`).
     SKU refused, nothing created). Then `WorkService::link_pick` → `Store::link_supplier_item`: **one transaction**,
     the `item_links` row (`manager`) when the item has none (a different one is kept, `work.link_kept`) and the barcode
     when it has none. Only the item reference (`itemId`, `articleNumber`, `sku`) ever reaches the tracker (MC-MG6).
+  - *Phone* (MG6·U4, master plan §11; `phone/routes.rs`): `GET /api/phone/v1/items/search/manager?q=` →
+    `session_actions::search_supplier_folded` (the same search through `WorkService::search_from_phone`: a phone ask
+    keeps a waking search in the flow for 10 s after the last ask; each hit folded against the same query's Mac items
+    without a session and shop products) → `{state, items, truncated, phase}`, never a URL;
+    `GET …/items/search/manager/image?q=&supplier_id=&which=` → `{data_url}`; `POST /sessions/start` with
+    `from: {kind: "supplier", …}` (`StartFrom::Supplier`) runs `pick_supplier`, then `start`'s usual session step.
 - **The correction (MG6; 09D §8, MC-MG13 §2, §4, D10):** `services/work/correction.rs`. `work_item(session)` →
   `correctable` (tracking configured: key, photographer, reason, switch on; and a stored `work_ref` for the item).
   `work_correct` sends one `mark_inaccurate` (`user`; the current photographer, the item reference now, the stored

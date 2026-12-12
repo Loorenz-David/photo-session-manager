@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG6 — Manager search, pick and correction: the backend (book `09D` §5, §8, MC-MG6, MC-MG13 §4, MC-MG14, MC-MG15; M-MG6, M-MG12)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-12, codex)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -246,3 +246,28 @@ changed: New session still finds this Mac's items and the shop's as before, and 
 before.
 
 ## Review log
+
+### 2026-12-12 — implement r1 (codex)
+**Built:** U1 the supplier search (`services/work/supplier.rs`: 3…128 characters, `user` header, the answer kept for
+its query, a sleeping Manager joins the one wake flow as `Joiner::Search`, `work_search_ready` after `READY`,
+`items_search_supplier[_stop]`); U2 the fold (`mechanisms::work::fold`, `items_supplier_fold`), the pick
+(`session_actions::pick_supplier`, `item_pick_supplier`; link + barcode in one transaction via
+`Store::link_supplier_item`), preview/swatch as `data:` URLs from memory (`items_supplier_image`), the type proposed;
+U3 the correction (`services/work/correction.rs`, `work_item`, `work_correct`, `work_correction_get/_stop`); U4 the
+phone's `GET /api/phone/v1/items/search/manager`, its `/image` route and `StartFrom::Supplier` in `start`.
+Checkpoints 1837e9f4 (U1), 02932a22 (U2), 7058cdfd (U3), c202023b (U4). Closing gate green.
+**Assumptions:** the core answer is `SupplierSearch::{Hits{hits, truncated}, Waking{phase}, Unavailable, Off}` with
+URL-free hit views (`has_preview`, `has_swatch`, `proposed_type`) instead of `Hits{page, proposed_types}`; base64 is a
+small encoder in `mechanisms::work` (no new dependency); the shop's types are read once per kept answer; the fold
+treats empty strings as unset; a failed preview fetch answers `null`; a search 401 turns tracking Off (KeyRefused) as
+any 401 does; a correction during 5xx retries reads `idle`; a correction still asleep after its re-sends follows the
+retry schedule; a heartbeat after `READY` keeps its own rhythm (C3(b)); C10(b)/C16(a) check the data folder for new
+files and the temp folder only for the preview's bytes (tests run in parallel); the phone fold uses the same query's
+Mac items without a session (`search_items`) and shop products (`search_shop`, a shop error folds nothing); the
+phone's wire answers both 05B refusals with code `sku_collision` today (message names `sku_in_shop`), so C18(a)
+checks "as `StartFrom::New`" byte for byte; the phone's `phase` is snake_case like the window's DTO.
+**Deviations:** `services/work/tracker.rs` edited (Inner gains `search`, `corrections`; `answer_off` `pub(super)`;
+`tick` runs the search and correction turns) though not listed; `services/items.rs` not edited (the link goes through
+the `Store` port and `WorkService::link_pick`); `keys.ts`/`reads.ts` left to MG8 (no screen reads `workItem` yet);
+`mg6_pick.rs` helpers made `pub(crate)` for `mg6_phone.rs`; the plan's header counts 3 units, Unit 4 was built too.
+
