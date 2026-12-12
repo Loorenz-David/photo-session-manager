@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MGCa — The header avatar, the same cards, the switch's note (book `09D` §4, §5, §6.4; E36–E37; corrections MGC1, MGC3, MGC4)
 
-**Tracker:** IMPLEMENTED (2026-12-12, fable, implement r1: 3 units, checkpoints `c1d016c0` (U1), `94b87cc6` (U2), `9597870b` (U3); 51 rows → 51 new tests (`mgca_kit` 8, `mgca_avatar` 30, `mgca_cards` 4, `mgca_switch_note` 6, `mgca_phone_cards` 3); closing gate once on `9597870b`: build ok, typecheck ok, `npm test` 309 files / 2232 tests, 0 failed; no Rust file changed; 0 owner cards; handoff_MGCa_header_avatar_and_cards_implement_r1.md)
+**Tracker:** APPROVED (2026-12-12, opus, review r1 APPROVED_WITH_NOTES: perimeter `c1d016c0^..9597870b` = the 34 declared paths; review-mode vitest 99 files / 809 tests and typecheck green (reviewer run, code tree `9597870b`); the implementer's full stamp stands (309 / 2232); all 51 rows have a boundary test that fails on a wrong outcome; `stateView` unchanged, `needsAttention` = §12 DOT exactly, one Manager element per header variant, last; no inline style or new colour; H1–H8 hold; no assumption contradicts 09D; 5 backlog notes; 0 owner cards; handoff_MGCa_header_avatar_and_cards_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -404,3 +404,55 @@ and jsdom does no layout; the Manual try-out is the first look.
   source-text assertions are gone.
 - No shell header test needed the avatar added (none stores a key).
 
+
+### Review r1 (2026-12-12, opus) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `c1d016c0`, `94b87cc6`, `9597870b` (and closing `d0e9eb75`) are in `git log`.
+**Perimeter.** `git diff --stat c1d016c0^ 9597870b` = 34 paths, equal to the handoff's New/Edited/Deleted list; the
+closing commit holds only the handoff and this plan. The "must stay green unchanged" suites (`p18_item_search`,
+`cr17_barcode`, `p07_shell_sessions_ui`, `p13_publish_runs`, `cr24_start_session`, `va1_*`) are untouched.
+**Checks (Review mode, once, code tree `9597870b`).** `npx vitest run src/features/manager src/features/sessions
+src/features/shell src/components/settings-kit src/phone`: 99 files, 809 tests, 0 failed · `npm run typecheck`: ok.
+The implementer's closing stamp (build, typecheck, `npm test` 309 / 2232) stands. No Rust file changed.
+**Verified correct.**
+- Kit (C1–C2): `Avatar`'s initial is the first code point of the trimmed name, locale upper-cased; null, `''` and
+  blanks give the svg mark; `aria-hidden`, `sk-` classes only. `Menu`'s `checked`/`heading`/`separatorBefore`/`header`
+  are optional; an existing caller's DOM is unchanged (C2(d) asserts the entries and classes, and `va1_*` stay green).
+  `bare` (D22) only adds a class and a `title`.
+- Header (C3–C4): both `PhotographerPicker` and `TimeIndicator` lines are removed from both variants; `<ManagerAvatar />`
+  is the last child of `PageHeader` in all three cases (after `New session`; after the conditional whose session branch
+  ends with `[data-header-slot="menu"]` and whose Unassigned branch is `Assign product`). Nothing else moved: C3(d)
+  lists every element in order. Renders nothing without `key_stored`.
+- Panel (C5–C7): items in §12 AV order; `Nobody` only for ≥ 2 photographers (D18); `Manager settings` →
+  `openSettingsSection('manager')` (D16); the action item only for `continue`/`retry` kinds (the `settings`/`link`
+  kinds of `wake_refused` and off are dropped, D16); toasts keep MG2/MG5's texts. Picking writes the answer with
+  `writeAnswer(qk.workSettings())`. `stateView` is byte-unchanged (the `texts.ts` diff only adds).
+- Timer (C8): `useTrackerView` holds `Tracking resumed` for one 4 000 ms timer owned by one effect keyed on `holding`.
+  A second `resumed` while holding does not restart it, and a StrictMode re-run restarts and clears it. C8(a) pins the
+  end at 3 999 / 4 000 ms. There is no `setInterval`.
+- Dot (C9): `needsAttention` = held > 0, or off with a note outside {null, `disabled`, `not_configured`}, or one of
+  `wake_refused`, `offline`, `wake_failed`, `wake_too_long`, `unavailable`. That is exactly §12 DOT; D24's states give
+  no dot. The ` · Time tracking needs attention` suffix goes on the accessible name.
+- Cards (C10–C11): `resultLine` is byte-identical to the old inline shop line whenever the SKU is non-empty (the
+  barcode rule `barcode === typed.trim()`, typed non-empty; ` · in Manager` when folded). Manager's Mac hits render
+  through `ResultCard` with `Thumb` (preview only when `has_preview`, else the type's or title's letter). The phone's
+  Manager hits render through the moved `ItemRow` (shop rows render as before: `meta` null for Mac items, `disabled`
+  absent). No swatch request remains, and `ManagerHit` (phone) drops `upholstery` (a type-only change; the wire field
+  is ignored).
+- Switch (C12): `switchNote` follows §12 SN (`listed` gives X / X and Y / X, Y and Z; `Choose who's shooting in the
+  header` when photographers are listed and `current` is null; joined by ` · `). `complete = note === null` matches
+  the old rule for every reachable setting.
+- Tests: every row's test observes its outcome at the row's boundary with exact values and would fail on a wrong one.
+  The re-derived `mg8_*` assertions are exactly the declared old → new list. No inline style or literal colour was
+  added (diff grep). Guide 02/04 entries are updated; the remaining `swatch` mentions in 02 are backend rows (MGCb).
+- H1–H8: a frontend-only change; no external write, no Tauri dependency in logic, no device or platform concept in
+  core. No network or Manager in the suite.
+**Assumptions.** None contradicts 09D §4/§5/§6.4. Assumption 4 (`Nobody` never checked) and the SKU shown twice on a
+Manager card are owner-look notes.
+**Deviations accepted.** C7(c) (Radix focuses the first item on keyboard open; outcome unchanged) and C10(a) (cmdk's
+check mark on every row; the test compares the whole tree with the Mac row's). The kit line in U2's commit is inside
+the declared perimeter.
+**Notes → `backlog_manager/MGCa_header_avatar_and_cards.md`** (5): SKU twice on a Manager card (owner look);
+`Nobody` never checked (owner look); two call counts on boundary mocks (`mgca_c5c`, `mgca_c9d`); WebKit layout
+unchecked (try-out); plan lesson on C7(c)/C10(a) wording.
+**Carry-forward.** Notes 1, 2 and 4 → the owner's Manual try-out; note 3 → the next touch of `mgca_avatar.test.tsx`;
+note 5 → the coordinator. MGCb's backend items (crash relaunch, hit shape, single photographer) are unchanged.
