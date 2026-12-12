@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MT2 — Measuring on the Mac (book `10I` §What the photographer gets, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT9, MC-MT11, MC-MT12, MC-MT14; screens)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (opus, fix 1) — B1-1 fixed: a `decimal_list` Properties field is drawn as the phone's start step draws it (one box per entry, Add, remove); candidate row MT2·C3(e) added; gate green (build, typecheck, 2255 tests)
+**Tracker:** APPROVED 2026-12-12 (opus, review r2) — B1-1 resolved as corrected (list fields editable per entry on Properties, as the phone's start step); perimeter = the 4 allowed paths; C3(e) test + typecheck green; r1 notes N1–N5 carried (backlog_tape)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT1A_activity_signal.md` (inserted 2026-12-12; MT1 before it).)
@@ -257,3 +257,14 @@ its button).
   `["50.5"]`; Add + `45` → `["50.5","45"]`; removing both → `null`. No helper file added (the conversion is local, like the
   phone's). Backlog N1 not taken (the fix prompt: add nothing beyond the findings). Gate: `npm run build` green (no "Press
   tape" in `dist/assets/*.js`), `npm run typecheck` green, `npm test` 317 files / 2255 passed.
+- **2026-12-12 — review r2 (opus). APPROVED_WITH_NOTES.** Perimeter: `git show --stat eed12ea2` = `PropertiesStep.tsx`,
+  `measuring.css`, `mt2_properties.test.tsx`, this plan file; all inside B1-1's allowed set (no helper file, no `phone/`,
+  no Rust, no `services/*.ts`). App tree at HEAD `fff6e6fc` = `eed12ea2` (only pipeline docs since), so the fix's gate
+  stamp (build, typecheck, 2255 tests) stands. B1-1 resolved as corrected: `ListBoxes` mirrors
+  `phone/components/StartStep.tsx` (`listValue` byte-identical; same draft-keyed-on-stored-value rule; send on leaving a
+  changed box, at once on remove); the value shape is an array of decimal strings or `null`, matching
+  `crates/core/src/mechanisms/values.rs` `decimal_list` (LC1 (e)). `other` stays read-only, as on the phone. Candidate
+  row **MT2·C3(e)** accepted (traces MC-MT12 "Drawn by kind"); its test asserts exact `(run, key, list)` calls, the
+  non-number no-send and `null` on empty, so it fails on a read-only field, a missing comma → dot, or a sent invalid
+  list. Run here: `npx vitest run …/mt2_properties.test.tsx` 5/5, `npm run typecheck` green. No new findings, no new
+  notes; r1 notes N1–N5 stay in `backlog_tape/MT2_mac_measuring.md` with their destinations.
