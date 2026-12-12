@@ -597,13 +597,14 @@ impl MeasuringService {
     ) -> Result<MeasuringSnapshot> {
         let value = measuring::typed_number(text).ok_or(Error::InvalidNumber)?;
         self.choose(ctx, run_id, step, entry)?;
-        self.write(
-            ctx,
-            Position { step, entry },
-            value,
-            "Type",
-            ctx.clock.mono(),
-        )?;
+        // MC-MT7 typed values: the write goes to the position `choose` settled on (for a list,
+        // the first missing entry when the requested one is later or absent; MC-MT8 no gaps).
+        let position = self
+            .run
+            .as_ref()
+            .and_then(|r| r.position)
+            .unwrap_or(Position { step, entry });
+        self.write(ctx, position, value, "Type", ctx.clock.mono())?;
         self.refresh(ctx)
     }
 

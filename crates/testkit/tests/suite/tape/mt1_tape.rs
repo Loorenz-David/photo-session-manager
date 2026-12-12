@@ -253,7 +253,7 @@ fn mt1_c4e_candidate_updates_by_device_identity() {
         keyboard_mode: true,
     });
     t.pump();
-    assert_eq!(t.service.candidates().len(), 2);
+    assert_eq!(t.runtime.candidates().len(), 2);
 }
 
 #[test]

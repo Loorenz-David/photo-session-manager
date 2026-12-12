@@ -283,6 +283,33 @@ fn mt1_c13b_choosing_past_the_first_missing_entry_chooses_it() {
 }
 
 #[test]
+fn mt1_b1_1_a_typed_list_value_fills_the_first_missing_entry() {
+    // No entry given: the typed value is appended at the first missing entry.
+    let (a, t, session, item) = configured();
+    put(&a, item, "extensions", json!(3));
+    put(&a, item, "extension_lengths", json!(["60"]));
+    let id = open(&t, session);
+    t.runtime.continue_to_dimensions(id).unwrap();
+    t.runtime.type_value(id, 3, None, "70").unwrap();
+    assert_eq!(
+        stored(&a, item, "extension_lengths"),
+        Some(json!(["60", "70"]))
+    );
+
+    // An entry past the first missing one: the first missing one is filled (no gaps).
+    let (a, t, session, item) = configured();
+    put(&a, item, "extensions", json!(3));
+    put(&a, item, "extension_lengths", json!(["60"]));
+    let id = open(&t, session);
+    t.runtime.continue_to_dimensions(id).unwrap();
+    t.runtime.type_value(id, 3, Some(3), "71").unwrap();
+    assert_eq!(
+        stored(&a, item, "extension_lengths"),
+        Some(json!(["60", "71"]))
+    );
+}
+
+#[test]
 fn mt1_c13c_choosing_a_stored_entry_replaces_only_it() {
     let (a, mut t, session, item) = configured();
     put(&a, item, "extensions", json!(3));

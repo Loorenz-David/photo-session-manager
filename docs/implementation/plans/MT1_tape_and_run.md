@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT1 — The tape and the measuring run (book `10I` MC-MT1…MC-MT12, MC-MT14; backend)
 
-**Tracker:** CHANGES_REQUESTED 2026-12-12 (opus, review r1) — B1-1 a typed list value overwrites entry 1 / refuses a later entry; B2-1 U1's tape-state rows read the harness's copy of the tape service; gate green (§7.3 re-run)
+**Tracker:** IMPLEMENTED 2026-12-12 (opus, fix 1) — B1-1 a typed value writes the position `choose` settled on; B2-1 `TestTape::state()` reads the runtime's tape state, `wake()` no longer advances the copy; §7.3 gate green
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. MT1 depends on 10I being
 RATIFIED with its inventory ratified: header "RATIFIED 2026-12-11 … inventory done 2026-12-12 (D40)".)
@@ -379,3 +379,12 @@ manager; the run holder's observer queues, never locks), `04_change_impact.md` (
   (flow §5 B2, "asserts the fixture"). Notes N1–N8 in `backlog_tape/MT1_tape_and_run.md`. Probe declaration:
   `crates/testkit/tests/suite/tape/mt1_writes.rs` had one temporary test appended and was restored byte-identical
   (shasum checked); no production file touched.
+- **2026-12-12 · fix 1 (opus).** B1-1: `MeasuringService::type_value` writes to `run.position` after `choose` (the
+  requested `Position` only as a fallback), so a list value with no entry or a later entry fills the first missing
+  entry; test `mt1_b1_1_a_typed_list_value_fills_the_first_missing_entry` (count 3, `["60"]`: `None` → `["60","70"]`,
+  `Some(3)` → `["60","71"]`). B2-1: `TestTape::state()` returns `runtime.tape_state()`, `TestTape::wake()` only wakes
+  the runtime; the copy stays for `readings()`; the unused `clock` field removed; C4(e) asserts
+  `t.runtime.candidates()` (was the copy's, same defect, plan row names the runtime). Gate §7.3 (cargo tests per crate:
+  testkit, then the rest): build 0 · testkit 2419 · other crates green (psm-research-tool `u3_report_and_replay` a22_c3a
+  / a22_c4b failed once under the parallel workspace run, green on both reruns, untouched code) · clippy 0 · fmt 0 ·
+  typecheck 0 · `npm test` 296 / 2126.

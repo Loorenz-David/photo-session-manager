@@ -1,5 +1,5 @@
 //! Fake tape driven through the production tape service. The measuring run joins this harness in U2.
-use crate::{TestApp, clock::ManualClock, fake_tape::FakeTape, test_app::CollectingEventSink};
+use crate::{TestApp, fake_tape::FakeTape, test_app::CollectingEventSink};
 use psm_core::{
     domain::tape::{Received, TapeEvent, TapeReading, TapeState},
     ports::{clock::Clock, tape::TapePort},
@@ -17,7 +17,6 @@ pub struct TestTape {
     pub fake: Arc<FakeTape>,
     pub service: TapeService,
     pub runtime: Arc<MeasuringRuntime>,
-    clock: Arc<ManualClock>,
     queue: Arc<Mutex<VecDeque<(TapeEvent, Received)>>>,
     readings: Vec<TapeReading>,
     events: Arc<CollectingEventSink>,
@@ -57,7 +56,6 @@ impl TestTape {
             fake,
             service: TapeService::new(),
             runtime,
-            clock,
             queue,
             readings: Vec::new(),
             events,
@@ -91,7 +89,6 @@ impl TestTape {
             fake,
             service: TapeService::new(),
             runtime,
-            clock: a.clock.clone(),
             queue,
             readings: Vec::new(),
             events: a.events.clone(),
@@ -107,19 +104,22 @@ impl TestTape {
         }
         self.runtime.pump().unwrap();
     }
+    /// Wakes the runtime only: the tape state the screens read is the runtime's (`tape_state`).
     pub fn wake(&mut self) {
-        self.service.advance(self.clock.mono());
         self.runtime.wake().unwrap();
     }
     pub fn press(&mut self, uuid: u32, length_um: i64) {
         self.fake.item(DEVICE, uuid, length_um);
         self.pump();
     }
+    /// The readings the harness's own `TapeService` copy produced from the same events (the runtime
+    /// does not expose readings); used by the reading rows only.
     pub fn readings(&self) -> &[TapeReading] {
         &self.readings
     }
+    /// The runtime's tape state: what `tape_get` answers and `tape_changed` carries.
     pub fn state(&self) -> TapeState {
-        self.service.state()
+        self.runtime.tape_state()
     }
     pub fn events(&self) -> Vec<psm_core::events::AppEvent> {
         self.events.0.lock().unwrap().clone()
