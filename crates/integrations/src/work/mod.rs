@@ -232,6 +232,34 @@ pub fn start_activity_lane(
     })
 }
 
+/// Master plan §5 TK.2: the outbox lane's turn.
+pub const OUTBOX_TICK: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// TK.2 (D12): the outbox lane, a thread of its own so a delivery's 15 s time-out never delays a
+/// `set`; started only with the startup work. Its first turn prunes the old final rows and
+/// delivers what is pending (MC-MG12 §9); then one turn every [`OUTBOX_TICK`] until `stop`.
+pub fn start_outbox_lane(
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    work: Arc<WorkService>,
+) -> std::io::Result<std::thread::JoinHandle<()>> {
+    std::thread::Builder::new()
+        .name("psm-work-outbox".into())
+        .spawn(move || {
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                if let Err(error) = work.outbox_tick() {
+                    tracing::warn!(target: "psm::work", %error, "work.outbox deferred");
+                }
+                // Sleep in short steps so a quit is not kept waiting a whole turn.
+                let until = std::time::Instant::now() + OUTBOX_TICK;
+                while std::time::Instant::now() < until
+                    && !stop.load(std::sync::atomic::Ordering::Relaxed)
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+            }
+        })
+}
+
 /// MC-MG9 §1 (c): a photo row committed to the tracked session's item is an activity signal
 /// (an observer on the app's event hub; it only records the signal).
 pub struct PhotoSignal(pub Arc<WorkService>);

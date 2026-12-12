@@ -9,9 +9,19 @@
 //! bytes; `FAILED`, 403/404 from the wake service, an unknown body and 15 minutes of `mono` since
 //! the first wake end it and bar the next one (MC-MG15 §4, R-MG6): after `FAILED` only Try again
 //! wakes again, after the others only the photographer's next call.
-use super::{TestResult, WorkService, WorkTest, tracker::Hold};
-use crate::{Result, domain::work::*};
-use std::time::{Duration, Instant};
+use super::{TestResult, WorkService, WorkTest, outbox::OutboxMemory, tracker::Hold};
+use crate::{
+    Result,
+    domain::work::*,
+    ports::{
+        clock::Clock,
+        work::{ItemSupplier, WorkTracker},
+    },
+};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 /// Wake §3.5: 429, a 5xx or a time-out from the wake service → the same call this much later.
 pub const WAKE_WAIT: Duration = Duration::from_secs(5);
@@ -368,6 +378,8 @@ impl WorkService {
             Turn::Continue => (false, Ended::default()),
             Turn::Ready => {
                 self.release(&mut inner, mono);
+                // WJ.3: `READY` also ends the outbox's asleep wait (MC-MG12 §6 (a)).
+                self.outbox.awake(mono);
                 (true, Ended::default())
             }
             Turn::Ended(end) => (false, self.ended_waits(&mut inner, end)),
@@ -504,4 +516,99 @@ impl WorkService {
 /// Settings' status when the wake address was refused (master plan §4.9).
 pub fn refused_text(status: u16) -> String {
     format!("The wake address was refused ({status})")
+}
+
+/// WJ.3 (`last_awake_mono`): every Manager call of this app goes through this port; an answer
+/// that is not "asleep" (any status Manager sent, even a refusal) is noted, at the monotonic
+/// instant it came, for the outbox's asleep wait (MC-MG12 §6 (a)). The wake service and the
+/// preview images are not Manager's API: they are passed through unnoted.
+pub(super) struct AwakeWatch {
+    pub tracker: Arc<dyn WorkTracker>,
+    pub supplier: Arc<dyn ItemSupplier>,
+    pub memory: Arc<OutboxMemory>,
+    pub clock: Arc<dyn Clock>,
+}
+
+impl AwakeWatch {
+    fn seen<T>(
+        &self,
+        answer: std::result::Result<T, WorkError>,
+    ) -> std::result::Result<T, WorkError> {
+        let answered = match &answer {
+            Ok(_) => true,
+            Err(WorkError::Asleep | WorkError::NotConfigured) => false,
+            // A transport failure is no answer from Manager.
+            Err(WorkError::BadReply(why)) => why != "transport",
+            Err(_) => true,
+        };
+        if answered {
+            self.memory.awake(self.clock.mono());
+        }
+        answer
+    }
+}
+
+impl WorkTracker for AwakeWatch {
+    fn put_activity(
+        &self,
+        req: &ActivityRequest,
+        kind: CallKind,
+    ) -> std::result::Result<ActivityAnswer, WorkError> {
+        self.seen(self.tracker.put_activity(req, kind))
+    }
+    fn read_activity(
+        &self,
+        worker_id: &str,
+        kind: CallKind,
+    ) -> std::result::Result<ActivityState, WorkError> {
+        self.seen(self.tracker.read_activity(worker_id, kind))
+    }
+    fn complete(
+        &self,
+        req: &CompletionRequest,
+    ) -> std::result::Result<CompletionAnswer, WorkError> {
+        self.seen(self.tracker.complete(req))
+    }
+    fn mark_inaccurate(
+        &self,
+        req: &MarkRequest,
+        kind: CallKind,
+    ) -> std::result::Result<MarkAnswer, WorkError> {
+        self.seen(self.tracker.mark_inaccurate(req, kind))
+    }
+    fn item_status(
+        &self,
+        item: &ItemRef,
+        kind: CallKind,
+    ) -> std::result::Result<ItemStatus, WorkError> {
+        self.seen(self.tracker.item_status(item, kind))
+    }
+    fn workers(&self, kind: CallKind) -> std::result::Result<Vec<Photographer>, WorkError> {
+        self.seen(self.tracker.workers(kind))
+    }
+    fn pause_reasons(
+        &self,
+        worker_id: &str,
+        kind: CallKind,
+    ) -> std::result::Result<Vec<PauseReasonChoice>, WorkError> {
+        self.seen(self.tracker.pause_reasons(worker_id, kind))
+    }
+    fn wake(&self) -> std::result::Result<WakeStatus, WakeError> {
+        self.tracker.wake()
+    }
+    fn wake_status(&self) -> std::result::Result<WakeStatus, WakeError> {
+        self.tracker.wake_status()
+    }
+    fn awake_hours(&self, now_ms: i64) -> AwakeHours {
+        self.tracker.awake_hours(now_ms)
+    }
+}
+
+impl ItemSupplier for AwakeWatch {
+    fn search(&self, text: &str) -> std::result::Result<SupplierPage, WorkError> {
+        self.seen(self.supplier.search(text))
+    }
+    fn preview(&self, preview: &PreviewRef) -> std::result::Result<Vec<u8>, WorkError> {
+        self.supplier.preview(preview)
+    }
 }

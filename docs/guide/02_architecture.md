@@ -753,6 +753,11 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    (trimmed), never clears a field without a frozen value, reads back and fails with
    `attribute_verification` naming the key) → `done` (`published_at`, backup). Each step is idempotent and
    resumes after a crash (H4); `photo_links` rows track per-photo upload state and remote ids.
+   **The completion to Manager (MG7; MC-MG12 §1).** `confirm` freezes the current photographer into
+   `publish_items.frozen_worker` (`PublishWork::frozen_worker`, wired by `PublishService::set_work`). The `done`
+   step's `Store::complete_publish_item(…, completion)` inserts one `work_completions` row (`pending`) **in the same
+   transaction** as `published_at`, and only when tracking is on with a stored key and a photographer was frozen
+   (`services/work/outbox.rs::new_completion`); a failed commit writes neither.
 2a. **Details-only publish (H4, MC-H3.6).** For a session whose item is `Remote(_)` (archived or shop-only;
    an `Unknown` adopted item is read first with `RemoteItems::ensure_record`, a press, wired by
    `PublishService::set_remote`) `preview` answers no photos, no thumbnails, no announced removals,
@@ -1213,6 +1218,25 @@ of that folder (`variant_background` → `resync_folder`).
   bytes at +1, 2, 4 … s while the dialog waits; asleep → joins the wake flow (`waking`), re-sent after `READY`; any
   other answer → `failed`, logged, no retry (401 also turns tracking Off). Background answers emit `work_changed`; the
   dialog reads `work_correction_get`; `work_correction_stop` (the dialog closed) ends it (and its wait).
+- **The completion outbox (MG7; 09D §7, MC-MG12, MC-MG13 §3, master plan TK.2):** `services/work/outbox.rs`.
+  - *The lane*: `work::start_outbox_lane` (thread `psm-work-outbox`, only with `run_startup`) ticks
+    `WorkService::outbox_tick` every 1 s; joined in `shutdown` within `BACKGROUND_JOIN_BOUND`. Tests tick it through
+    `TestApp::tick` (`pause_outbox` / `resume_outbox` hold it). It never shares the activity lane's turn.
+  - *The sender*: one row at a time, the oldest due `pending` row (`Store::work_completion_due`, by id); `held` rows
+    never block. For the row: a status read (`background`), then one `complete` (`background`) with
+    `markTimeInaccurate` = `mechanisms::work::mark_wanted` (status `open`, stepState `pending`, the row `untracked`)
+    and `photographyRef` = the status's ref when open, else the row's stored ref. A reference mismatch is re-sent
+    once without the reference. **It never wakes Manager and never joins a wake.**
+  - *Answers*: done / no task / step not open / item unknown → `final` (kept 30 days, pruned by
+    `work_completions_prune`); 5xx / bad reply → backoff (1 s doubling, capped at 600 s); asleep inside the
+    always-awake hours (`WorkTracker::awake_hours`, `integrations/src/work/manager/hours.rs`, Stockholm) → backoff, outside → the next start of the hours, or
+    sooner when any non-asleep answer or a wake's `READY` says Manager is awake (`OutboxMemory::last_awake`, fed by
+    the `AwakeWatch` port wrapper and `wake.rs`); 401, not deployed, worker and item refusals, any other 422 →
+    `held` with a reason. Every save of Settings → Manager (and key set / clear) releases held rows
+    (`work_completions_release_held`). No key → idle.
+  - *Health*: held rows raise `work_completions_held` (`<n> completion(s) to Manager waiting · Settings →
+    Manager`), cleared when none is held; `WorkSettingsView.held` lists them (SKU, reason). Log lines
+    `work.outbox row= attempt= outcome= mark=` and `work.outbox held row= reason=`; never the key or item data.
 
 ### Price labels (book `09C`; contracts ACC, MC-L3, MC-L4 in `docs/implementation/master_plan_labels.md` §5; L1)
 - **Port and vocabulary:** `crates/core/src/domain/label.rs` (label state, access, list, plan and run vocabulary,
@@ -1731,7 +1755,11 @@ kept at an exposure, at most 24 h) · `previews/remote/<item id>/cover-<12 hex o
 `photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`; CR14 `ensure_quick_pictures` — table
 `quick_pictures (exposure_id PK, file, width, height, seq, age_ms, created_at)`, its files in `<data>/quick/`; CR16
 `ensure_held_framings` — table `held_framings (exposure_id PK, values_json, revision, photo_id, photo_revision,
-updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); MG3's ensure step `ensure_work_tables` (`sqlite/ensure.rs`): `item_retention.shop_pictures_at` (the write-once shop-pictures fact, set only by the first-open read that found pictures, `set_remote_record(…, first_read: true)`; backfilled once from `remote_checked_at` when the column is added) and `work_items(item_id, task_first_at, task_last_at, work_ref, work_ref_at)` (accepted task work, MC-MG13; deleted with the session by `session_delete`); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
+updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); MG3's ensure step `ensure_work_tables` (`sqlite/ensure.rs`): `item_retention.shop_pictures_at` (the write-once shop-pictures fact, set only by the first-open read that found pictures, `set_remote_record(…, first_read: true)`; backfilled once from `remote_checked_at` when the column is added) and `work_items(item_id, task_first_at, task_last_at, work_ref, work_ref_at)` (accepted task work, MC-MG13; deleted with the session by `session_delete`); MG7 adds `publish_items.frozen_worker`
+(the photographer frozen at confirmation) and `work_completions(id, session_id, item_id, session_ref, worker_id,
+item_ref, work_ref, untracked, state pending/held/final, attempts, next_at, held_reason, result, final_at,
+created_at)` (the completion outbox, MC-MG12; `session_delete` detaches pending and held rows — `session_id` and
+`item_id` set to NULL — and deletes final ones); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
 | `settings.json` (`psm_infra::settings_file::Settings`; keys master plan §6.8) | `camera {receiver_port, passive_port_start, passive_port_end, auto_take_back}`, `document_id`, `preview_recipe`, `master_recipe`, `output_format {long_edge, quality}`, `style_name`, `default_shape`, `export_folder`, `preview_delay_s`, `theme`, `sku_prefix`, `integration {kind, shop_domain, api_version, client_id, client_secret, condition_photos_key}`, `storage {min_free_gb, retention_days_after_publish}`, `export {prepare_masters}`, `commerce {inventory_default}`, `research` (an opaque slot; shape in §Research), `conversations {server, sound, banner}` (C1; read live through `ConversationSettingsSlot`, the default server stored as none, never rebuilds the App), `phone {enabled, port}` (LV2; never rebuilds the App). A file that does not parse never stops the app (health `settings_invalid`) |
 | Keychain (`infra/keychain.rs`; names in `domain/camera.rs::secrets`) | service `com.loorenz.sessionmanager.camera`, accounts `access-auth-user`, `access-auth-password`, `ftp-password`, the three `research-*-key` accounts (§Research), and `conversations-api-key` (C1: the Pricing key, registered for log redaction on `set` and on the first read). What research redacts and the export looks for (`integrations::research_secret_values`): the three `research-*-key` accounts plus the client secret, nothing of the camera's (A9: the short FTP code turned up by chance in records and image headers). Shopify client id/secret: `settings.json` only; access token: memory only |
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |

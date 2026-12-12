@@ -170,11 +170,18 @@ impl WorkService {
     pub fn new(parts: WorkServiceParts) -> Self {
         // The launch's 5 s (09D §6.5) count from the process's first service.
         parts.memory.opened_at(parts.clock.mono());
+        // WJ.3: every Manager answer that is not "asleep" is noted for the outbox.
+        let watch = Arc::new(wake::AwakeWatch {
+            tracker: parts.tracker,
+            supplier: parts.supplier,
+            memory: parts.outbox.clone(),
+            clock: parts.clock.clone(),
+        });
         Self {
             slot: parts.slot,
             secrets: parts.secrets,
-            tracker_port: parts.tracker,
-            supplier: parts.supplier,
+            tracker_port: watch.clone(),
+            supplier: watch,
             clock: parts.clock,
             events: parts.events,
             health: parts.health,

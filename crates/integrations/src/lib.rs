@@ -178,6 +178,8 @@ pub struct App {
     /// MG3 (master plan §5 TK.2): the work tracker's activity lane (`WorkService::tick` every
     /// 250 ms).
     work_background: Option<thread::JoinHandle<()>>,
+    /// MG7 (TK.2): the completion outbox's lane (`WorkService::outbox_tick` every 1 s).
+    outbox_background: Option<thread::JoinHandle<()>>,
     /// KV1 (CR28): the views of every unpublished session, kept ready.
     pub kept: Arc<kept::KeptViews>,
     /// DB4 (CR32): `db-housekeeping`, started after the kept views when `run_startup`.
@@ -1354,6 +1356,18 @@ impl App {
         // MG3 (TK.2): the activity lane, only with the startup work.
         let work_background =
             run_startup.then(|| work::start_activity_lane(stop.clone(), work.clone()));
+        // MG7 (TK.2): the outbox lane, only with the startup work.
+        let outbox_background = if run_startup {
+            match work::start_outbox_lane(stop.clone(), work.clone()) {
+                Ok(handle) => Some(handle),
+                Err(error) => {
+                    tracing::warn!(target: "psm::work", %error, "work.outbox lane not started");
+                    None
+                }
+            }
+        } else {
+            None
+        };
         // L1: the labels service over the same adapter, told by the conversations service.
         let labels = labels::build_service(labels::ServiceParts {
             conversations: conversations.clone(),
@@ -1461,6 +1475,7 @@ impl App {
             conversations_background,
             remote_background,
             work_background,
+            outbox_background,
             kept,
             housekeeping_background: None,
         };
@@ -1613,6 +1628,17 @@ impl App {
         if let Some(bg) = self.work_background.take() {
             // MG3: a thread inside an activity call (up to 15 s) is not waited for longer than
             // the bound; it leaves after the call (it checks `stop` first).
+            let end = std::time::Instant::now() + BACKGROUND_JOIN_BOUND;
+            while !bg.is_finished() && std::time::Instant::now() < end {
+                thread::sleep(Duration::from_millis(5));
+            }
+            if bg.is_finished() {
+                let _ = bg.join();
+            }
+        }
+        if let Some(bg) = self.outbox_background.take() {
+            // MG7: a thread inside a delivery (up to two 15 s calls) is not waited for longer
+            // than the bound; it leaves after the call (it checks `stop` first).
             let end = std::time::Instant::now() + BACKGROUND_JOIN_BOUND;
             while !bg.is_finished() && std::time::Instant::now() < end {
                 thread::sleep(Duration::from_millis(5));

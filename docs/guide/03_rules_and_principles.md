@@ -37,6 +37,13 @@ Each rule names its source. When a rule here and the source disagree, the source
   waits for a wake.
 - **A failed wake never wakes again by itself** (R-MG6, MC-MG15 §4): after `FAILED` only Try again; after 15 minutes,
   a refused wake address or an unknown answer only the photographer's next call; retries and heartbeats stay silent.
+- **A completion is written in the publish success commit or not at all** (MC-MG12 §1; MG7): the `work_completions`
+  row is inserted inside `complete_publish_item`'s transaction, only with tracking on, a stored key and a photographer
+  frozen at confirmation; nothing else creates one. Deleting a session detaches its waiting rows, never deletes them.
+- **The outbox never wakes Manager and never joins a wake** (MC-MG12 §5; MG7): asleep outside the always-awake hours it
+  waits for their next start (or for Manager to show itself awake); it never knocks at night.
+- **`markTimeInaccurate` only for an open, pending step this Mac never tracked** (MC-MG13 §3,
+  `mechanisms::work::mark_wanted`): status `open` + stepState `pending` and the row `untracked`; never otherwise.
 - **The shop-pictures fact is write-once** (`item_retention.shop_pictures_at`): only the first-open read sets it, nothing
   clears it.
 - **Manager off changes nothing else** (M-MG5): no key, a refused key, an undeployed route or no network never alters
