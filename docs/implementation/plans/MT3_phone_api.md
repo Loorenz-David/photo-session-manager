@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT3 — The phone's measuring API (book `10I` §The phone, MC-MT6, MC-MT11, MC-MT12; `10J` RQ, SY)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (codex) — Phone measuring reads, views, actions, Properties, drawings, and socket updates implemented; closing gate blocked by sandbox `/bin/ps` refusal and unrelated Vision failures.
+**Tracker:** CHANGES_REQUESTED 2026-12-12 (opus) — review r1: one B1. The drawing route answers 500 for a view whose session drawing has no picture (failed); it should serve the kept reference or 404. 24 other rows hold; 8 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT2_mac_measuring.md`.)
@@ -130,3 +130,29 @@ stem).
 
 ## Review log
 - 2026-12-12 implement r1 (codex): U1 added paired measuring and tape reads, socket messages and hello feature, phone views with the 60-second pairing grace, and desktop runtime wiring. U2 added phone measuring actions, Properties, reconnect, drawing and lines, and the guide. All 25 MT3 row tests and the grace unit test pass. Assumptions: grace lives in the core service on its injected clock; action log kinds are `measuring.<verb>`; Properties reads do not require the active session; a phone view opened without a socket begins grace; removed session illustration falls back to a kept reference. U2 also finished U1 files (`core/services/measuring.rs`, phone `routes.rs` and `ws.rs`) and made reconnect return the criterion's exact `{}`. Declared additions updated three exact hello feature-list tests. The full Rust suite failed on five CR18 process tests because `/bin/ps` was denied by the sandbox, plus three `psm-illustrate` Vision model load failures; the three feature-list failures were fixed and their files rerun green. Build, Clippy, typecheck, and UI tests pass. State BLOCKED under the shell runner's blocked-command rule; see the handoff.
+- **2026-12-12 — review r1 (opus): CHANGES_REQUESTED.**
+  - **Perimeter.** `9b3cfb97^..d4286657` has 18 paths, the same as the handoff's list. The three feature-list test
+    edits are declared additions.
+  - **Checks** (reviewer, HEAD `00f52124`): `tape::mt3_phone::` 25/25; cr23, cr24, lv2, lv3 and `tape::` 186/186;
+    core grace unit 1/1; clippy, fmt and typecheck green. The orchestrator's full suite at `1e3ea5f0` (4 547/0) stands,
+    since only docs changed after it.
+  - **Rows.** C1–C7 and C8(a), (b), (d): each test observes its row's outcome at the phone boundary and fails on a wrong
+    one. Weak spots are C4(a), which skips the socket close and reopen, and C6(a), which checks answers only as objects
+    (backlog N7).
+  - **Assumptions.** None contradicts 10I.
+  - **Hard constraints.** H1–H8 hold.
+  - **B1-1** (route: production). `phone/measuring.rs` `drawing` calls `render` for any card with an `illustration_id`
+    that is not `removed`. A `failed` illustration has no drawing, so `render` refuses and the route answers 500
+    `internal`. A reviewer probe confirmed it (temporary test, reverted). Per §4.6 and §6 it must serve the kept
+    reference, or 404 `not_found` when there is none. The Mac's `StepDrawing` already does this.
+    - Fix: fall back to `reference_render` when `render` refuses, and add the input to C8(c)'s test.
+    - Files: `phone/measuring.rs`, `tape/mt3_phone.rs`.
+  - **Notes N1–N8** in `backlog_tape/MT3_phone_api.md`:
+    - the drawing choice is coded twice, Mac and phone;
+    - `lines` ignores `removed`, and the Mac shows a removed drawing;
+    - socket counts can drift;
+    - blocking work runs on the socket task;
+    - the reconnect route is string-matched in `action_by`;
+    - a missing query parameter answers 400 before auth;
+    - two tests take shortcuts on their inputs;
+    - an unset runtime answers `run_changed`.
