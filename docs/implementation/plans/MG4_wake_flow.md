@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG4 — The wake flow (book `09D` §6.7, MC-MG7, MC-MG15, MC-MG16; wake addendum §2–§5; M-MG7)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-12, codex (run on Claude Opus), units U1 `8811a9da` · U2 `e2ea80ae`: one wake flow per app (status machine, FAILED/Try again, 429/5xx 5 s, refused, unknown, 15 min), `set`/heartbeat/Test connection join, re-send after READY, WJ.4/WJ.5, `work_wake_retry`, `work_test_stop`; 30 rows → 30 tests (`mg4_wake` 14, `mg4_joiners` 16); handoff_MG4_wake_flow_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -189,3 +189,43 @@ wake stub):
 5. Settings → Manager → **Test connection** while asleep: it says **Starting Manager…**, then **Connected**.
 
 ## Review log
+
+### 2026-12-12 — implement r1 (Claude Opus via the runner)
+**Built.** `services/work/wake.rs`: one `WakeFlow` in the tracker's memory (`Inner.wake`), `Joiner { Set(seq), Heartbeat,
+Test }`, `Bar { Failed, Other }`, the status machine `WakeFlow::answer` over `mono` (wake once at start, status after
+`retry_after_s`, `SLEEPING` → wake again, 429/5xx/time-out → same call +5 s, `READY` → release, `FAILED` → `Bar::Failed`,
+403/404 → refused, unknown → unavailable, 15 min from the first wake → too long), `still_waiting`, `wake_turn`,
+`test_turn`, `wake_retry` (Try again), `test_stop`. Tracker: `Hold { Free, Wake, Resend(n), Woken }` on the pending `set`;
+asleep `set` → joins (or parks under a bar), after `READY` re-sent with its stored request up to 3 more times 3 s apart,
+then MC-MG11 §6 without a new wake; a newer `set` replaces a waiting one and waits (WJ.5); a `set` naming nothing never
+waits (WJ.4); no heartbeat while a flow runs or a bar holds; asleep heartbeat joins; MG3's interim (asleep retried) is
+gone. `WorkService::test` joins and answers `waking`; Settings' status carries `wake_refused` and `The wake address was
+refused (<n>)`. Commands `work_wake_retry`, `work_test_stop` (ACTION), bindings, `services/work.ts`, read guard,
+ManagerPage's unmount cleanup. Guide 02/03/04. Lane turn: tracker request → flow call → (after `READY`) re-sends.
+**Assumptions.** (1) After `READY` a waiting heartbeat is not re-sent; MG4·C8(a)'s "the heartbeat's bytes once" is read as
+one heartbeat naming the same activity, on its rhythm (60 s after the failed one), as MC-MG15 §2 and MG4·C10(a) say.
+(2) While a flow runs (or `FAILED` bars it) a `set` naming nothing is not sent at all (WJ.4, "it replaces a waiting
+`set`"): leaving the session and the switch-off farewell are done at once, applied = null. (3) Under any bar no heartbeat
+and no retry leaves; under `FAILED` no new `set` leaves either (it waits parked; Try again starts the flow with it); under
+the other bars a new `set` may leave, and only one with `takeOver`, or Test connection, may start a flow; any non-asleep
+Manager answer lifts the other bars. (4) R-MG4's 60 s takeover window also applies to a `set` waiting in a flow: it is
+replaced by a `takeOver: false` `set` that waits in its place. (5) A started flow always sends its first wake (Try again
+with nobody waiting sends one wake, then ends `nobody`). (6) Test connection always makes its own call, also while a flow
+runs; a flow ending without `READY` while it waits gives it `network` with that end's text (`Manager couldn't start`,
+`Manager is taking too long to start`, `The wake address was refused (<n>)`, `Manager unavailable`); still asleep after
+its 3 re-sends → `Manager did not answer`; `work_test_stop` clears a stored `waking` to untested. (7) The indicator shows
+`Waking` only while a `set` or heartbeat waits; a bar's end state shows app-wide while the bar holds. (8)
+`WakeError::Unavailable` (other status, unreadable body, bad wake address) ends the flow `unknown`. (9) `Joiner` has the
+three joiners of this milestone; MG6 adds search and correction. WJ.3's `last_awake_mono` is left to MG7 (no MG4 row).
+(10) A Settings save leaves a bar as it is.
+**Deviations.** (a) U1 already contains the joining of `set`, heartbeat and Test connection (U2's task 1): U1's own rows
+(C1, C3(b)) and its declared re-derivations need them; U2 added tests and the guide only. (b) Undeclared test edit:
+`mg3_sender.rs` `mg3_c6b_one_request_in_flight` scripts a 500 instead of a time-out (asleep now makes A wait in the flow
+and B wait in its place, MG4·C8(b), not that row's subject; its expected outcome is unchanged). (c) Fixture line:
+`mg2_settings_page.test.tsx`'s module mock gains `workTestStop` (the declared ManagerPage cleanup calls it on unmount).
+(d) The two re-derived tests are renamed after their new outcome: `mg1_c13c_no_answer_starts_a_wake`,
+`mg3_c9d_asleep_starts_the_wake_flow`. (e) `cargo test --workspace` ran detached (the tool's 10-minute foreground limit),
+with no other command running meanwhile.
+**Stamp.** `npm run build` ✓ · `cargo test --workspace` exit 0, 4 310 passed, 0 failed · `cargo clippy --workspace
+--all-targets -- -D warnings` ✓ · `cargo fmt --all -- --check` ✓ · `npm run typecheck` ✓ · `npm test` 301 files / 2 153
+tests ✓. No pre-existing failure. Checkpoints: U1 `8811a9da`, U2 `e2ea80ae`; close in the handoff.
