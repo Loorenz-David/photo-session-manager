@@ -2611,6 +2611,8 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 ## Measuring tape (MT1)
 
+**Phone API (MT3).** `phone/measuring.rs` serves paired GETs of the full measuring snapshot and tape state, action routes that call the same `MeasuringRuntime` methods as the Mac, and illustration line and drawing reads. Action answers nest the snapshot under `measuring` because the phone action wrapper adds the session feed's own `rev` at the top level. `phone/ws.rs` forwards full `measuring` and `tape` events. The server holds one measuring runtime across App rebuilds; open socket counts feed the run's 60 second per pairing grace deadline. The phone page itself is MT4.
+
 `TapePort` receives status, candidate, sync, battery and measurement events. `TapeService` owns duplicate memory and the sync window, and produces live or stored readings. `MeasuringRuntime` lives outside `App`, so its run survives an `App` rebuild. Each action resolves the current `AppHandles`; its observer only queues session events for the next pump. The runtime's pump handles tape and session events, and wake closes deadlines and reapplies Health after a rebuild. `MeasuringService` owns the run's page, position, notices and revisioned whole snapshot. Tauri emits whole `measuring_changed`, `tape_changed` and `tape_candidates_changed` payloads; the window bridge keeps the highest measuring revision.
 
 ### The Mac measuring popup (MT2)

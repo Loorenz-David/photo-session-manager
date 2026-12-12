@@ -480,6 +480,8 @@ helper and a camera are present.
 
 ## Measuring tape checks (MT1)
 
+**Phone API (MT3).** `cargo test -p psm-testkit --test suite -- tape::mt3_phone::` exercises paired reads, actions, socket messages and the 60 second view grace with the fake tape and manual clock. With MT2's development app running, a paired phone can call `GET /api/phone/v1/measuring` and `GET /api/phone/v1/tape`; MT4 adds the visible phone page.
+
 `PSM_DEV_TAPE=1` starts the development tape in debug builds (otherwise the app binds `NoTape`); the debug-only command `tape_dev_press(lengthUm, stored)` sends a live or a stored press (no screen yet in MT1). The backend test stem is `cargo test -p psm-testkit --test suite -- tape::`.
 
 **The development tape on screen (MT2).** `cd apps/desktop && PSM_DEV_TAPE=1 PSM_DATA_DIR=$HOME/psm-tape-dev npm run tauri

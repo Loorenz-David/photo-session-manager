@@ -385,6 +385,8 @@ A setup answer key changes `setup_schema()` and `accept_answer` together, then t
 
 ## Measuring tape change impact (MT1)
 
+**A measuring action (MT3).** Add or change the shared `MeasuringRuntime` operation, its Mac command, the paired phone route in `phone/measuring.rs`, and the phone client export's `PHONE_CLASSES` entry when MT4 adds that export. The phone route uses `action_by` for request id replay and activity, and returns its snapshot under `measuring`; a direct call from a route would bypass both. Test the route at `tape::mt3_phone::`.
+
 Changing a guide dimension's shape requires updating its `count_key` literals in Original, set changes, effective views and bindings. Changing `AttributesService::set_value` also affects `set_value_as`, which records measuring verbs in History. Adding an App handle requires checking `MeasuringRuntime`: it resolves handles per action so a run continues through a rebuilt App.
 
 **The run snapshot's shape (MT2).** `MeasuringSnapshot` / `RunView` / `StepView` (MC-MT11) are drawn by the Mac popup

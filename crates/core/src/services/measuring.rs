@@ -110,8 +110,11 @@ impl MeasuringService {
     }
     pub fn next_deadline(&self) -> Option<Instant> {
         self.run.as_ref().and_then(|r| {
-            r.phone_sockets.values().filter_map(|(_, gone)| phone_grace_deadline(*gone))
-                .chain(r.until).min()
+            r.phone_sockets
+                .values()
+                .filter_map(|(_, gone)| phone_grace_deadline(*gone))
+                .chain(r.until)
+                .min()
         })
     }
     pub fn run_id(&self) -> Option<u64> {
@@ -473,7 +476,9 @@ impl MeasuringService {
                 View::Mac => run.mac = true,
                 View::Phone(id) => {
                     run.phones.insert(id);
-                    run.phone_sockets.insert(id, (*self.socket_counts.get(&id).unwrap_or(&0), None));
+                    let count = *self.socket_counts.get(&id).unwrap_or(&0);
+                    run.phone_sockets
+                        .insert(id, (count, (count == 0).then_some(ctx.clock.mono())));
                 }
             }
         }
@@ -976,7 +981,11 @@ impl MeasuringService {
         open: bool,
     ) -> Result<MeasuringSnapshot> {
         let count = self.socket_counts.entry(pairing).or_default();
-        *count = if open { count.saturating_add(1) } else { count.saturating_sub(1) };
+        *count = if open {
+            count.saturating_add(1)
+        } else {
+            count.saturating_sub(1)
+        };
         if let Some(run) = &mut self.run {
             let state = run.phone_sockets.entry(pairing).or_insert((0, None));
             if open {
@@ -994,8 +1003,14 @@ impl MeasuringService {
 
     pub fn advance(&mut self, ctx: &MeasureCtx<'_>, now: Instant) -> Result<MeasuringSnapshot> {
         if let Some(run) = &mut self.run {
-            let expired: Vec<i64> = run.phone_sockets.iter()
-                .filter_map(|(&id, (_, gone))| phone_grace_deadline(*gone).filter(|at| now >= *at).map(|_| id))
+            let expired: Vec<i64> = run
+                .phone_sockets
+                .iter()
+                .filter_map(|(&id, (_, gone))| {
+                    phone_grace_deadline(*gone)
+                        .filter(|at| now >= *at)
+                        .map(|_| id)
+                })
                 .collect();
             for id in expired {
                 run.phones.remove(&id);

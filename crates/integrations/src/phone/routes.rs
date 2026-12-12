@@ -71,19 +71,52 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
         .route("/api/phone/v1/measuring", get(super::measuring::get))
         .route("/api/phone/v1/tape", get(super::measuring::tape))
         .route("/api/phone/v1/measuring/open", post(super::measuring::open))
-        .route("/api/phone/v1/measuring/leave", post(super::measuring::leave))
-        .route("/api/phone/v1/measuring/continue", post(super::measuring::r#continue))
+        .route(
+            "/api/phone/v1/measuring/leave",
+            post(super::measuring::leave),
+        )
+        .route(
+            "/api/phone/v1/measuring/continue",
+            post(super::measuring::r#continue),
+        )
         .route("/api/phone/v1/measuring/back", post(super::measuring::back))
         .route("/api/phone/v1/measuring/done", post(super::measuring::done))
-        .route("/api/phone/v1/measuring/choose", post(super::measuring::choose))
-        .route("/api/phone/v1/measuring/type", post(super::measuring::r#type))
-        .route("/api/phone/v1/measuring/count", post(super::measuring::count))
-        .route("/api/phone/v1/measuring/properties", get(super::measuring::properties))
-        .route("/api/phone/v1/measuring/field", post(super::measuring::field))
-        .route("/api/phone/v1/measuring/item_type", post(super::measuring::item_type))
-        .route("/api/phone/v1/tape/reconnect", post(super::measuring::reconnect))
-        .route("/api/phone/v1/measuring/lines", get(super::measuring::lines))
-        .route("/api/phone/v1/measuring/drawing", get(super::measuring::drawing))
+        .route(
+            "/api/phone/v1/measuring/choose",
+            post(super::measuring::choose),
+        )
+        .route(
+            "/api/phone/v1/measuring/type",
+            post(super::measuring::r#type),
+        )
+        .route(
+            "/api/phone/v1/measuring/count",
+            post(super::measuring::count),
+        )
+        .route(
+            "/api/phone/v1/measuring/properties",
+            get(super::measuring::properties),
+        )
+        .route(
+            "/api/phone/v1/measuring/field",
+            post(super::measuring::field),
+        )
+        .route(
+            "/api/phone/v1/measuring/item_type",
+            post(super::measuring::item_type),
+        )
+        .route(
+            "/api/phone/v1/tape/reconnect",
+            post(super::measuring::reconnect),
+        )
+        .route(
+            "/api/phone/v1/measuring/lines",
+            get(super::measuring::lines),
+        )
+        .route(
+            "/api/phone/v1/measuring/drawing",
+            get(super::measuring::drawing),
+        )
         .route("/api/phone/v1/session", get(session))
         .route("/api/phone/v1/capture", post(capture))
         .route("/api/phone/v1/focus", post(focus))
@@ -490,6 +523,9 @@ where
         drop(turn);
         match outcome {
             Outcome::Done(fields) => {
+                if route == "/api/phone/v1/tape/reconnect" {
+                    return (Some(pairing.id), repeat, Outcome::Done(fields), NO_VIEW);
+                }
                 let (fields, view) = with_session(&shared, &handles, fields);
                 (Some(pairing.id), repeat, Outcome::Done(fields), view)
             }

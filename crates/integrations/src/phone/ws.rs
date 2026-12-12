@@ -687,10 +687,10 @@ async fn serve(shared: Arc<Shared>, pairing: i64, peer: SocketAddr, socket: WebS
         let _ = tokio::time::timeout(Duration::from_millis(200), sink.send(message)).await;
     }
     shared.hub.unsubscribe(viewer);
-    shared.sockets.remove(socket_id);
     if let Some(runtime) = shared.measuring.get() {
         let _ = runtime.phone_sockets(pairing, false);
     }
+    shared.sockets.remove(socket_id);
     reader.abort();
     tracing::info!(
         target: "psm::phone",
