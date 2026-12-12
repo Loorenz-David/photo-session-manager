@@ -37,9 +37,9 @@ recorded in D46.
 2. **Counts without a count field** (10I §Corrections 4, MC-MT8). Today a list step without a count field counts as
    measured only while it is the current step (`services/measuring.rs` ~246–249 takes the count from the count field
    only; the run's answer lives in one `current_count` slot cleared by `enter`, `mechanisms/measuring.rs` ~70, ~320).
-   New rule for every step, current or not: the count is the count field's value; else the **stored list's length** when
-   it has entries; else the run's answer **for that step**, kept in a per-step map for the whole run (leaving the step and
-   returning never asks again; a later answer replaces it). The step asks "How many …?" only when none of the three
+   New rule for every step, current or not: the count is the count field's value; else the run's answer **for that
+   step**, kept in a per-step map for the whole run (leaving the step and returning never asks again; a later answer
+   replaces it); else the **stored list's length** when it has entries (book 10I §Corrections 4 as amended after round 1). The step asks "How many …?" only when none of the three
    exists. The `n of m measured` total and Done's "k not measured" use the same rule.
 3. **The not-measured mark** (10I §Corrections 4). Every step view carries `measured: bool` (the rule the total uses),
    so a row can be marked. It goes to both screens through the run snapshot (MC-MT11) and the bindings.
@@ -68,7 +68,7 @@ read the guide's example drawings and lines (in `crates/core/src/ports/` or besi
 your choice, recorded; core names no device or platform), `crates/research/src/illustrator/{setup.rs,api.rs}` and
 `crates/research/src/api_impl.rs` (only to expose what the run needs), `crates/integrations/src/lib.rs` (wiring),
 `crates/integrations/src/phone/{measuring.rs,routes.rs}`, `crates/integrations/src/measuring/reekon/adapter.rs`,
-`apps/desktop/src-tauri/src/commands/measuring.rs` (one thin command for the run's drawings), `apps/desktop/src/services/bindings.ts`
+`apps/desktop/src-tauri/src/commands/measuring.rs` (one thin command for the run's drawings) and its registration in `apps/desktop/src-tauri/src/lib.rs`, `crates/core/src/domain/measuring.rs` (`StepView.measured`, the drawings read's types), the command DTOs that mirror them, `apps/desktop/src/services/bindings.ts`
 (regenerated), `crates/testkit/tests/suite/tape/{mod.rs,mtc1_corrections.rs}`, existing `tape/` tests only where a
 row's old expectation is superseded by D46 (name each in the handoff), `docs/guide/{02_architecture.md,04_change_impact.md}`.
 
@@ -106,6 +106,13 @@ until then the old screens may show no drawing — acceptable between milestones
 ## Guide files
 `docs/guide/02_architecture.md` (measuring drawings = the view's example; one read per run), `04_change_impact.md`
 (changing a view's example drawing or lines changes the measuring drawing; a list's count rule).
+
+## Continuation after round 1 (orchestrator, 2026-12-12)
+Round 1 (Codex) stopped BLOCKED at checkpoint `1d2502f5` (C2(a), C2(c), C4(a)–(c) built and green; MT1·C14 expectations
+updated under D46). Resolved: (1) the C2(b) contradiction — the run's answer comes **before** the stored length (book
+and Goal 2 amended), so C2(b) stands as written; (2) the perimeter — U1 Files now include `crates/core/src/domain/measuring.rs`,
+the command's registration in `apps/desktop/src-tauri/src/lib.rs` and the command DTOs. Continue from `1d2502f5`:
+adjust the count order, then build C1(a)–(d), C2(b), C3 and run the closing gate.
 
 ## Review log
 

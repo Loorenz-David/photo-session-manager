@@ -720,8 +720,9 @@ The owner used the build with the real tape on the Mac and the phone. What chang
    frame (letterboxed); line points are fractions of the drawing and are mapped through the letterbox. A frame chosen by
    the owner per measurement is not built (later, if some drawings frame badly).
 4. **A list step's count without a count field** (MC-MT8): the count is, in order, the count field's value; else the
-   **length of the stored list** when it has entries; else the run's answer, **kept per step for the whole run** (leaving
-   the step and coming back never asks again). A step not measured is marked on its row (Mac and phone), so "6 of 7"
+   run's answer for that step, **kept per step for the whole run** (leaving the step and coming back never asks again);
+   else the **length of the stored list** when it has entries (MTC1 round 1: the answer comes first, so "2" with one
+   entry measured stays 2). A step not measured is marked on its row (Mac and phone), so "6 of 7"
    always shows which one is missing.
 5. **No sync window** (MC-MT4, MC-MT5; after D45's probe P3 the tape sends nothing unasked): on connect the adapter
    reports `connected` directly; every reading after subscribing is live; "Tape memory still loading" and the status
