@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG4 — The wake flow (book `09D` §6.7, MC-MG7, MC-MG15, MC-MG16; wake addendum §2–§5; M-MG7)
 
-**Tracker:** IMPLEMENTED (2026-12-12, codex (run on Claude Opus), units U1 `8811a9da` · U2 `e2ea80ae`: one wake flow per app (status machine, FAILED/Try again, 429/5xx 5 s, refused, unknown, 15 min), `set`/heartbeat/Test connection join, re-send after READY, WJ.4/WJ.5, `work_wake_retry`, `work_test_stop`; 30 rows → 30 tests (`mg4_wake` 14, `mg4_joiners` 16); handoff_MG4_wake_flow_implement_r1.md)
+**Tracker:** APPROVED (2026-12-12, opus, review r1 APPROVED_WITH_NOTES: perimeter = the declared paths over `8811a9da^..c3671cff` (U1, U2, close); Review mode green (`manager::` 121, core `work` 10); implementer's full-suite stamp stands; all 30 rows have a boundary test that fails on a wrong outcome; one `WakeFlow` (`Inner.wake`), `join` only from `set`/heartbeat/Test, launch/quit/lists never reach it, every wait on `mono`; H1–H8 hold; no assumption contradicts 09D or the wake addendum; 0 owner cards; 4 backlog notes in `backlog_manager/MG4_wake_flow.md`; handoff_MG4_wake_flow_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -229,3 +229,42 @@ with no other command running meanwhile.
 **Stamp.** `npm run build` ✓ · `cargo test --workspace` exit 0, 4 310 passed, 0 failed · `cargo clippy --workspace
 --all-targets -- -D warnings` ✓ · `cargo fmt --all -- --check` ✓ · `npm run typecheck` ✓ · `npm test` 301 files / 2 153
 tests ✓. No pre-existing failure. Checkpoints: U1 `8811a9da`, U2 `e2ea80ae`; close in the handoff.
+
+### 2026-12-12 — review r1 (opus, pipeline-reviewer): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `8811a9da` (U1), `e2ea80ae` (U2), `c3671cff` (close) in `git log`; worktree clean.
+**Perimeter.** `git diff --stat 8811a9da^ c3671cff` = the handoff's declared files exactly (production 9, tests 6, guide 3,
+plan, handoff). The `mg2_settings_page.test.tsx` mock line and the `mg3_c6b` input change are disclosed deviations.
+**Checks (Review mode, once each).** `cargo test -p psm-testkit --test suite -- manager::` 121 passed ·
+`cargo test -p psm-core --lib work` 10 passed. Implementer's full-suite stamp (4 310 Rust, 2 153 UI, clippy, fmt,
+typecheck, build) stands: nothing contradicts it.
+**Verified correct.**
+- One `WakeFlow` per app, in the process-wide tracker memory (`Inner.wake`); `WakeFlow::join` is called only from
+  `wait_for_wake` (asleep or waiting `set`), the heartbeat's asleep arm and `WorkService::test`. The launch, quit, lists
+  and outbox paths never reach it (C11(a) bites: any of them joining would put a call on `wake.test`).
+- Status machine (`WakeFlow::answer`) against wake §3.5/§3.7 and WJ.2: wake once at start, status after
+  `retry_after_s`, `SLEEPING` → wake again in the same flow, 429/5xx/time-out (`RateLimited`) → the same call +5 s,
+  `FAILED` → `Bar::Failed`, 403/404 → refused, unknown/`Unavailable` → unknown, 15 min of `mono` from the first wake
+  (`due` stamps `started_mono`; checked before every call) → too long. Every wait is compared on `clock.mono()`.
+- Joiners and "still waiting" (MC-MG15 §2, WJ.4, WJ.5): `Set(seq)` while it is the pending `Hold::Wake` set and D is not
+  Off; heartbeat while applied; Test while its page is open. A `set` naming nothing is never sent while a flow runs or
+  `FAILED` holds (`nothing_waits`), and asleep it is done with applied = null. A change of D builds the new `set` at
+  once and it waits in the old one's place.
+- After `READY`: the waiting `set`'s stored request re-sent in the same lane turn, 3 more re-sends 3 s apart on
+  502/503/504 (`Hold::Resend`), then MC-MG11 §6 without a new wake (`Hold::Woken`); the heartbeat not re-sent (next on
+  rhythm); Test re-sent and its answer stored with `work_changed`.
+- Bars (MC-MG15 §4, R-MG6): under any bar no heartbeat and no retry leaves; under `FAILED` nothing leaves until Try
+  again; under the others a `takeOver` `set` or Test connection lifts the bar, and any non-asleep answer lifts it.
+- Every row's test reads the outcome at the row's boundary (fake Manager call log with host/key/header, `work_state`,
+  `work_settings_get`, the `work.wake` log lines the rows name) with exact timelines or values; each would fail on a
+  wrong outcome (e.g. C1(a)'s exact `[set, wake, status×3, set]` with equal bodies; C3(a)'s 30 min zero-call window;
+  C7(b)'s `[0,3,6,9,12,13,15,19]`). No test needs a change for any reason but the behaviour.
+- Re-derivations `mg1_c13c_…` and `mg3_c9d_…` keep their inputs and change only the outcome, as declared.
+- Commands `work_wake_retry`, `work_test_stop` are thin (H8); bindings, `services/work.ts`, read guard ACTION, and the
+  ManagerPage unmount cleanup match. Wake calls carry no key and no `X-Beyo-Activity` (MC-MG16). H1–H8 hold.
+- Assumptions 1–10 read against 09D §6.4/§6.7, MC-MG11, MC-MG15 and the wake addendum §3.5–§3.7, §5: none contradicts
+  them (assumption 3's "no retries under a bar" matches the addendum's "no automatic retry" and plan rows C3(a)/C5(b);
+  assumption 1 matches MC-MG15 §2 and the addendum §3.6).
+**Findings.** None blocking.
+**Notes** (in `docs/implementation/backlog_manager/MG4_wake_flow.md`): a passing Test connection does not lift the
+`FAILED` bar; a wake service that keeps answering `SLEEPING` to the wake is called every lane tick; `mg3_c6b`'s input
+changed without a plan-declared re-derivation; plan lesson on C8(a)'s "the heartbeat's bytes once".
