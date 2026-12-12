@@ -23,6 +23,8 @@ use std::{
 
 // ---- C19: the launch reconciliation ----
 
+/// Re-derived by MGCb (book 09D §6.5, E36): the relaunch is this Mac's own leftover, so the launch
+/// `set` takes it back (`takeOver: true`) and is applied.
 #[test]
 fn mg3_c19a_launch_reads_then_takes_back_its_own_leftover() {
     let (mut a, _s7) = tracking_a();

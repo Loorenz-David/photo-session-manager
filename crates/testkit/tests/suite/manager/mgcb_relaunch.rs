@@ -109,7 +109,12 @@ fn mgcb_c2a_own_leftover_is_taken_back() {
     );
     let new = put["instanceId"].as_str().unwrap();
     assert_ne!(new, old);
-    assert_eq!(a.fake_manager().activity(WORKER_A)["ownerInstanceId"], new);
+    // Answered 200: the fake applied it (a refused `set` changes neither the owner nor the sequence).
+    let after = a.fake_manager().activity(WORKER_A);
+    assert_eq!(
+        (&after["ownerInstanceId"], &after["lastSequence"]),
+        (&json!(new), &json!(1))
+    );
     assert_ne!(a.app.work.state(), TrackerState::Superseded);
 }
 
@@ -140,7 +145,14 @@ fn mgcb_c2c_own_idle_instance_does_not_need_takeover() {
     let from = activity_calls(&a).len();
     a.kill_and_restart().unwrap();
     a.tick(5_000).unwrap();
-    assert_eq!(launch_put(&a, from)["takeOver"], false);
+    let put = launch_put(&a, from);
+    assert_eq!(put["takeOver"], false);
+    // Answered 200: nothing ran, so the fake applied it and the new instance owns the activity.
+    let after = a.fake_manager().activity(WORKER_A);
+    assert_eq!(
+        (&after["ownerInstanceId"], &after["lastSequence"]),
+        (&put["instanceId"], &put["sequence"])
+    );
     assert_ne!(a.app.work.state(), TrackerState::Superseded);
 }
 
@@ -205,6 +217,11 @@ fn mgcb_c3a_shooting_resumes_without_track_here() {
     report(&a, Some(s7));
     a.tick(1_000).unwrap();
     let puts = sent(&a);
+    assert_eq!(
+        puts.len(),
+        from + 2,
+        "the launch set, then the session's set"
+    );
     assert_eq!(puts[from].kind, "null");
     assert_eq!(
         (
@@ -213,6 +230,18 @@ fn mgcb_c3a_shooting_resumes_without_track_here() {
             puts[from + 1].take_over
         ),
         ("photography_task", Some("PSMT-01"), true)
+    );
+    let i2 = puts[from].body["instanceId"].clone();
+    assert_eq!(puts[from + 1].body["instanceId"], i2);
+    // Answered 200 (no 409 since the restart): the fake holds PSMT-01 from I2 at that sequence.
+    let after = a.fake_manager().activity(WORKER_A);
+    assert_eq!(
+        (
+            &after["ownerInstanceId"],
+            &after["lastSequence"],
+            &after["current"]["item"]["sku"]
+        ),
+        (&i2, &puts[from + 1].body["sequence"], &json!("PSMT-01"))
     );
     assert_eq!(
         a.app.work.state(),
@@ -239,6 +268,12 @@ fn mgcb_c3b_heartbeat_follows_the_new_instance() {
     assert_eq!(later[from].intent, "heartbeat");
     assert_eq!(later[from].body["instanceId"], owner);
     assert_eq!(later.len(), from + 1);
+    // Answered 200: only the owner's accepted heartbeat moves the fake's sequence.
+    assert_eq!(
+        a.fake_manager().activity(WORKER_A)["lastSequence"],
+        later[from].body["sequence"]
+    );
+    assert!(matches!(a.app.work.state(), TrackerState::Tracking { .. }));
 }
 
 #[test]
@@ -257,14 +292,20 @@ fn mgcb_c4a_shared_manager_never_claims_other_mac() {
         a.fake_manager().activity(WORKER_A)["ownerInstanceId"],
         owner
     );
-    let before = a.fake_manager().calls().len();
+    let before = sent(&a).len();
     a.tick(60_000).unwrap();
-    assert!(
-        a.fake_manager().calls()[before..]
-            .iter()
-            .any(|c| c.method == "PUT"
-                && c.body.as_ref().is_some_and(|b| b["intent"] == "heartbeat"))
+    let beat = sent(&a)
+        .into_iter()
+        .skip(before)
+        .find(|s| s.intent == "heartbeat")
+        .expect("A's next heartbeat");
+    // Answered 200: the owner's heartbeat is applied (its sequence recorded), A keeps tracking.
+    let after = a.fake_manager().activity(WORKER_A);
+    assert_eq!(
+        (&after["ownerInstanceId"], &after["lastSequence"]),
+        (&json!(owner), &beat.body["sequence"])
     );
+    assert!(matches!(a.app.work.state(), TrackerState::Tracking { .. }));
 }
 
 #[test]

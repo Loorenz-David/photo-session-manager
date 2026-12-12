@@ -5,10 +5,10 @@ Written by `tools/manager_local/run.sh live`: our backend (the real Manager adap
 (`psm_local_manager`, seeded with 09D §14.1's items). Production Manager, its wake service and
 Shopify were never called. Manager's own records were read back between steps (`run.sh read --json`).
 
-- Date: 2026-12-12 05:04 CET
+- Date: 2026-12-12 17:44 CET
 - Manager commit: `944cb02c`
-- Session Manager commit: `50dcafd8`
-- Result: **29 passed, 0 failed**
+- Session Manager commit: `b8291072 (with uncommitted changes)`
+- Result: **31 passed, 0 failed**
 
 ## Checks
 
@@ -19,6 +19,8 @@ Shopify were never called. Manager's own records were read back between steps (`
 - MG9·C5(b) search and pick
   PASS  MG9·C5(b) search PSMT → 5 hits
   PASS  MG9·C5(b) picking PSMT-01 links Manager's itemId and sets barcode PSMA-01
+  PASS  MGCb·C5(a) after a crash the launch set takes back this Mac's own activity (takeOver true, applied, owner the new instance)
+  PASS  MGCb·C5(b) after the relaunch PSMT-01 is booked without Track here
 - MG9·C3(c) stopped in Manager
   PASS  MG9·C3(c) after a pause in Manager the next heartbeat is answered ended · changed_in_manager
   PASS  MG9·C3(c) no `set` from us for 3 heartbeats' worth of time with input
@@ -48,7 +50,7 @@ Shopify were never called. Manager's own records were read back between steps (`
   PASS  MG9·C4(c) republish PSMT-01 from the second instance → already_completed; still not marked
   PASS  MG9·C5(a) PSMT-01 corrected twice → marked, then already_marked
   PASS  MG9·C6(b) the host guard: every call went to 127.0.0.1
-  (74 calls through the host guard, 0 elsewhere; 13 s)
+  (79 calls through the host guard, 0 elsewhere; 15 s)
 - MG9·C6(b) production untouched
   PASS  MG9·C6(b) the run ended normally (no call refused by the host guard)
   PASS  MG9·C6(b) Manager's repository status is empty before and after
