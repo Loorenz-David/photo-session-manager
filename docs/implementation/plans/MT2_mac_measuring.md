@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MT2 — Measuring on the Mac (book `10I` §What the photographer gets, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT9, MC-MT11, MC-MT12, MC-MT14; screens)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (opus, implement r1) — 3 units, 13 criteria / 42 rows tested at their boundaries (new: 9 test files, 55 tests); build, typecheck, `npm test` 317 files / 2254 tests green; no Rust file changed
+**Tracker:** CHANGES_REQUESTED 2026-12-12 (opus, review r1) — one B1: a `decimal_list` set field on the popup's Properties is read-only where MC-MT12 draws it as the phone's start step does (entries, Add, remove); gate green (build, typecheck, 2254 tests); 42 rows otherwise verified
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT1A_activity_signal.md` (inserted 2026-12-12; MT1 before it).)
@@ -220,3 +220,29 @@ its button).
   declared addition: one more one-page category); the strip button's style lives in `measuring.css`
   (`.section-caps .dimensions-measure`), the Count field's row layout is an inline style. C13(b) does not apply (no kit
   part added). The release bundle (`npm run build`) contains no "Press tape".
+- **2026-12-12 — review r1 (opus): CHANGES_REQUESTED.** Perimeter: the four checkpoints' paths equal the handoff's
+  Files changed (no extra, none missing; no `services/*.ts` export added, read guard untouched). Gate (plan §Closing gate,
+  run once on `506aeb66`, app tree = `5909e8f0`): `npm run build` green, `grep "Press tape" dist/assets/*.js` → none;
+  `npm run typecheck` green; `npm test` 317 files / 2254 passed. **Verified correct:** C1(a)–(d) (TapeButton in the
+  form header and strip heading, tooltip from the guide read, refusals → `toast.error`, no dialog); C2(a)–(d) (host
+  follows `views.mac`, header/back/close, `measuringWindowLoadedOnce` under StrictMode, `done` close with no toast);
+  C3(a)–(d) for the kinds the rows name (values sent match `values.rs`: booleans as JSON bools, decimals as strings,
+  integers as numbers); C4(a)–(b); C5(a)–(c) (entries come from the backend 1…max(n,|L|), beyond-count rows not
+  clickable per MC-MT8 "never written by the run"); C6(a)–(c); C7(a)–(c); C8(a)–(c); C9(a)–(e) (zoom from line 9's
+  points, not line 8's); C10(a)–(b) (`vi.stubEnv('DEV')`, release bundle clean); C11(a)–(d); C12(a)–(c) (matches MC-MT5
+  Settings › Tape); C13(a); C13(b) n/a. CSS read against the design: popup 1000 × 620 over a dim, header 56, drawing
+  520 square, rows 44, card value 36 px mono + " cm", Done 40 px dark, card move 500 ms. H1–H8: screen-only diff, none
+  touched. Every test maps to a row or a named core mechanism (no orphans).
+  **B1-1 (route: production).** Assumption 10 draws a `decimal_list` Properties field read-only ("change this in the
+  product form"); book 10I MC-MT12 "Drawn by kind": `text`, `choices`, `decimal_list`, `other` → **as the phone's start
+  step draws them**, and the phone's `StartStep` draws `decimal_list` as one number box per entry with Add and × (CR34
+  LC8). A set field can be a `decimal_list` (CR34 LC2 lets a rule condition test a list), so the Mac Properties page
+  shows such a field but cannot edit it. Correction: draw `decimal_list` in `PropertiesStep` as the phone's start step
+  does (one box per stored entry, Add, remove; the list sent on leaving a changed box and at once on remove, comma as
+  dot, blanks dropped, none → `null`, a non-number box sends nothing), plus one behaviour test. Files:
+  `apps/desktop/src/features/measuring/{PropertiesStep.tsx, measuring.css, __tests__/mt2_properties.test.tsx}`
+  (a shared helper in `apps/desktop/src/lib/measuring/` allowed; `phone/` unchanged).
+  **Notes** (`backlog_tape/MT2_mac_measuring.md`): N1 the count question shows "0" for an empty list (book: prefill only
+  when above 0); N2 reopening the popup on the same run types the last value / shows the last notice again; N3 the
+  Health row reads "Measuring tape" above "Measuring tape: …"; N4 MT1's N3 settled for the Mac (no Type field during the
+  count question); MT1's N2 and N7 carried to MT3.
