@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT5 — The REEKON T1M adapter (book `10I` MC-MT4, MC-MT5, MC-MT13; evidence `reekon_t1m.md` S1–S33, P1–P9)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (claude-opus; Codex drafted U1–U3 then ran out of usage) — 32/32 rows tested at their boundaries; gate green: `cargo test --workspace` 4579 passed / 0 failed, clippy, fmt, typecheck, `npm test` 2283/2283; no Bluetooth used.
+**Tracker:** APPROVED 2026-12-12 (opus) — review r1: APPROVED_WITH_NOTES. Perimeter = the declared paths (`e1ee21f8..313eabb6`, 30 files); reviewer run on code tree `313eabb6`: `tape::` 125/125, `psm-integrations` all green (lib 191, `tape_check_bin` 2/2), `psm-desktop mt_tests` 6/6, clippy, fmt, typecheck green; 32/32 rows hold at their boundaries; no assumption contradicts 10I; H1–H8 hold; no test reaches btleplug; 5 backlog notes. M-MT5 (hardware check) is the owner's.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT4_phone_measuring.md`. `projection: yes`: a projection session reads this plan first and
@@ -330,3 +330,30 @@ hardware check).
     and U3's shared files are in one checkpoint (no interactive staging).
   - **For the reviewer:** the check binary prints no `tape.*` log lines (no subscriber; `tracing-subscriber` is not a
     dependency of `psm-integrations`); the hardware facts stay UNPROBED until the owner's check (M-MT5).
+- **2026-12-12 — review r1 (opus): APPROVED_WITH_NOTES.** Handoff
+  `handoffs/reviewer/handoff_MT5_reekon_adapter_review_r1.md`.
+  - **Perimeter:** `git diff --stat e1ee21f8 313eabb6` = 30 paths, exactly the handoff's declared files (U1–U3 Files,
+    L18 additions `mt_tests.rs` and `testkit/Cargo.toml`, the declared `Cargo.lock`, the guide, plan and handoff). The
+    declared deviations are `started`/`with_no_request`, the sorted `pub mod fake_ble;`, the `test-fixtures` feature
+    and `async-trait`. Checkpoints `aeb1cab2`, `d78e47d8`, `2f85bc8e`, `065d6e9d`, `313eabb6` are in `git log`.
+  - **Gate (reviewer, code tree `313eabb6`, clean; HEAD `2e52571f` adds only the prompt):** `cargo test -p psm-testkit
+    --test suite -- tape::` 125/125 · `cargo test -p psm-integrations` green (lib 191 incl. the 18 MT5 unit rows,
+    `tape_check_bin` 2/2) · `cargo test -p psm-desktop mt_tests` 6/6 · clippy `-D warnings` · fmt · `npm run
+    typecheck` all green. The implementer's full suite (4579/0) is on `065d6e9d`. Its closing commit changed only
+    `adapter.rs` (the engine lock), `psm_tape_check.rs` and `mt5_reekon.rs`, all re-run above, so the stamp stands.
+  - **Rows:** all 32 read against the production code and their tests; each test asserts the row's exact outcome at
+    its boundary and would fail on a wrong one. C1–C3 fixtures are derived in code from S2/S12–S16/S24–S27/S31–S32,
+    and the C2(c) hex strings were checked by hand. The C4 traces match D42 (attempts t+3/4/6/10/18, `connect_failed`
+    at 18; slow scans at `fast_end + k×60 s`). C5(a) is the whole call and sink list (L7, L8, L12 uppercase serial).
+    C5(d) fails if L9 is undone: an item emitted before `SyncRequested` would be live and write 121. C7(d) fails on an
+    eager factory. C8(b)'s needles exist only in the embedded plist (grep).
+  - **Constraints:** H1–H8 hold (REEKON code only in `psm-integrations`, `run()` thin, nothing written to a platform).
+    No test reaches btleplug: `btleplug_factory`/`ReekonTape::new` are referenced only by `run()` and the check
+    binary, and the check binary is run with `--help` only. A release build binds the REEKON adapter, never `DevTape`
+    (the `cfg` was read).
+  - **Assumptions:** none contradicts 10I. A5 (a slow-phase sighting starts a new fast phase; slow scans go on after
+    `connect_failed`) is what MC-MT5's "a returning tape is found within a minute" needs, and stays within M-MT4's
+    bound.
+  - **Notes:** N1–N5 in `backlog_tape/MT5_reekon_adapter.md` (a press lost in the same poll as a drop; no log lines
+    in the check; a dev data folder with the development tape chosen asks for Bluetooth; "Reconnecting…" after
+    Bluetooth on for a fresh choice; the mismatch skip lasts until the next choice).
