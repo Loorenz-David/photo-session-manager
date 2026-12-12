@@ -152,3 +152,53 @@ export const SEARCH = {
   folded: '· in Manager',
   waking: 'Starting Manager…',
 } as const;
+
+/** MG8 (book 09D §8; `master_plan_manager.md` §4.9, D10): "Time on this item was wrong…", word for word. */
+export const CORRECTION = {
+  menu: 'Time on this item was wrong…',
+  title: 'Time on this item was wrong?',
+  confirm: 'Mark time as wrong',
+  cancel: 'Cancel',
+  close: 'Close',
+  done: 'Manager will use the typical time',
+  noTime: 'Manager has no time for this item',
+  waking: 'Starting Manager…',
+  failed: 'Manager unavailable',
+  /** Sent and not answered yet (no text in §4.9; MG8 assumption). */
+  sending: 'Sending…',
+} as const;
+
+export function correctionBody(sku: string | null): string {
+  return `Manager will stop using the photography time it recorded for ${sku ?? 'this item'} and use the typical time instead. This can't be undone.`;
+}
+
+/** The correction's answer as the dialog's pill, per state (D10: anything else Manager said is `failed`). */
+export function correctionPill(state: string): Pill {
+  switch (state) {
+    case 'done': return { tone: 'ok', text: CORRECTION.done };
+    case 'no_time': return { tone: 'neutral', text: CORRECTION.noTime };
+    case 'waking': return { tone: 'busy', text: CORRECTION.waking };
+    case 'idle': return { tone: 'busy', text: CORRECTION.sending };
+    default: return { tone: 'error', text: CORRECTION.failed };
+  }
+}
+
+/** MG8 (MC-MG12 §7; §4.9): completions Manager refused, on Settings → Manager. */
+export const HELD = {
+  section: 'Completions waiting',
+  footnote: 'Saving this page sends them again.',
+} as const;
+
+const HELD_REASONS: Record<string, string> = {
+  key_refused: 'Manager refused the key',
+  invalid_request: 'Manager refused the request',
+  worker_unknown: 'Manager does not know this photographer',
+  worker_not_allowed: 'This photographer is not in Photography in Manager',
+  item_unclear: "Manager can't tell which item",
+  not_deployed: 'Manager is not ready yet',
+};
+
+/** A held completion's line: `<SKU> · <reason>` (a reason this window does not know is shown as it came). */
+export function heldLine(row: { sku: string; reason: string }): string {
+  return `${row.sku} · ${HELD_REASONS[row.reason] ?? row.reason}`;
+}

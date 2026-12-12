@@ -8,6 +8,7 @@ import {
   workKeyClear, workKeySet, workPauseReasons, workSettingsSave, workTest, workTestStop, workWorkers,
   type ManagerPauseReason, type ManagerPhotographer, type WorkSettings, type WorkSettingsPatch, type WorkTest,
 } from '@/services/work';
+import { HeldList } from './HeldList';
 import { IDLE_MAX, IDLE_MIN, TESTING, TEXTS, connectionPill, offText, testPill } from './texts';
 import './manager.css';
 
@@ -210,6 +211,8 @@ export function ManagerPage() {
           check={text => (/^\d+$/.test(text) && Number(text) >= IDLE_MIN && Number(text) <= IDLE_MAX ? null : TEXTS.idleRange)}
           onSave={text => send(() => workSettingsSave({ idle_minutes: Number(text) }))} /> },
       ]} />
+
+      <HeldList held={settings.held} />
     </div></div>
   </div>;
 }

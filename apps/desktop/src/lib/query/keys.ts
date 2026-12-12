@@ -149,4 +149,6 @@ export const qk = {
   workSettings: () => ['work', 'settings'] as const,
   /** MG3: what the time indicator shows (MG5 draws it). */
   workState: () => ['work', 'state'] as const,
+  /** MG8: whether a session's ⋯ menu offers "Time on this item was wrong…" (09D §8). */
+  workItem: (sessionId: number) => ['work', 'item', sessionId] as const,
 };

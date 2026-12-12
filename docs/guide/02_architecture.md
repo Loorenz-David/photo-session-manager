@@ -1937,6 +1937,30 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   tracking off` is itself a kit button that opens Settings → Manager; idle (or a state the window does not know)
   shows nothing. **The window computes and shows no time**: no `Date`, no interval, no duration in `features/manager/`;
   the only timer keeps `Tracking resumed` for 4 s (D5).
+  **Manager in the New session search, the correction and held completions (MG8; book `09D` §5, §7, §8, cards 5 and
+  7; `master_plan_manager.md` §4.6, §4.9, D10, D11).** `features/manager/ManagerGroup.tsx` holds `useManagerSearch` and
+  `ManagerGroup`, both used by `features/sessions/NewSessionDialog.tsx`: Manager is asked (`searchItemsSupplier`) at the
+  shop search's debounce once the trimmed text has 3…128 characters; only the answer for the box's current text is
+  shown or folded; **the fold is asked of the Mac** (`foldItemsSupplier`, with the dialog's Mac rows under `mac:<item
+  id>` and shop rows under `shop:<external id>`) whenever the Mac, shop or Manager answer changes, and the window never
+  compares identifiers itself. A folded row reads `… · in Manager`; the group (heading `In Manager`, the dialog's own
+  result rows) lists the hits left, `More in Manager: type more`, `Nothing in Manager`, `Starting Manager…` (it listens
+  to `work_search_ready` only while it waits and asks again for the box's text), or a `Manager unavailable` note in
+  place of the group; `off` (and a failed ask) shows nothing. **Images only as data:** a preview or swatch is asked
+  with `itemsSupplierImage` and put in an `<img>` only when the answer starts with `data:`; anything else leaves the
+  neutral tile. Picking an unfolded hit opens the dialog's new-item step prefilled (SKU, else `nextSku()`; the type
+  proposed; the article number shown as the barcode) and Create session calls `itemPickSupplier` (`folded: null`,
+  `title: ''`: the Mac names the item by its SKU); picking a folded row calls `itemPickSupplier` with `folded: {kind:
+  'item', item_id}` or `{kind: 'shop', external_id}` (the Mac adopts; the window does not call `adoptItem`) and then
+  opens the session as for that row. Closing the dialog calls `searchItemsSupplierStop` when Manager was asked.
+  `features/manager/CorrectionDialog.tsx` (the kit's `Dialog`, buttons and `StatusPill`) opens from
+  `SessionActionsMenu` (`features/sessions/DeleteSession.tsx`), which shows `Time on this item was wrong…` only when
+  `reads.workItem(sessionId)` (`work_item`, key `['work','item',sessionId]`, asked fresh each time the menu opens)
+  answers `correctable`; nothing is sent before `Mark time as wrong` (`workCorrect`, once); while the answer is `waking`
+  or `idle` it reads `workCorrectionGet` at each `work_changed`; closing after sending calls `workCorrectionStop`.
+  `features/manager/HeldList.tsx` (the kit's `ItemList`) lists `work_settings_get().held` on `ManagerPage` as
+  `Completions waiting` (`heldLine` in `texts.ts`); Health names the item `work_completions_held` `Manager completions`
+  (`names` in `features/health/HealthPage.tsx`).
   **The Dimensions category (VA2; book `08E` VA-D3, VA-D5, VA-D6; master plan settings §5 SH.3, SH.6, UD).**
   `SettingsPage` holds where Dimensions is (SH.1: `{itemType, subPage: 'measurements' | 'views', viewId, setId}`) and
   hides `LegacyPages` while Dimensions is shown (`LegacyPages` has no dimensions section any more).

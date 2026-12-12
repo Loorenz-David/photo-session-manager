@@ -36,7 +36,7 @@ import { getForm, getPreset, listDefinitions, type Form, type Group } from '@/se
 import { itemStockGet, stockDefaultGet, stockLocations } from '@/services/stock';
 import { getAppPaths, getHealth } from '@/services/health';
 import { lensResults, researchMatches, savedPages, sourceField } from '@/services/search';
-import { workSettingsGet, workState } from '@/services/work';
+import { workItem, workSettingsGet, workState } from '@/services/work';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -209,6 +209,8 @@ export const reads = {
   workSettings: () => queryOptions({ queryKey: qk.workSettings(), queryFn: () => workSettingsGet() }),
   /** MG3: the time indicator's state (09D §6.4; `work_changed` marks it changed). */
   workState: () => queryOptions({ queryKey: qk.workState(), queryFn: () => workState() }),
+  /** MG8 (09D §8): whether the session's time can be corrected (tracking configured and Manager knows the item). */
+  workItem: (sessionId: number) => queryOptions({ queryKey: qk.workItem(sessionId), queryFn: () => workItem(sessionId) }),
 };
 
 /**

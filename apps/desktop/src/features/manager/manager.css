@@ -24,3 +24,6 @@
 .mg-swatch { display: inline-block; flex: none; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; overflow: hidden; background: var(--stage); vertical-align: middle; }
 .mg-swatch img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mg-picked-barcode { font-weight: var(--weight-medium); }
+
+/* MG8 (09D §8, card 7): the correction dialog's sentence. */
+.mg-correction-body { margin: 0 0 12px; }

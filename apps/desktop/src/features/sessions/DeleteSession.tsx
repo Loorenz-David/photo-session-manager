@@ -8,6 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useSharedRemoteItem } from '@/features/workspace/remote/useRemoteItem';
 import { LabelDialog } from '@/features/labels/LabelDialog';
 import { LabelMenuItem } from '@/features/labels/LabelMenuItem';
+import { CorrectionDialog } from '@/features/manager/CorrectionDialog';
+import { CORRECTION } from '@/features/manager/texts';
+import { freshRead, reads } from '@/lib/query';
 import type { LabelRunResult, LabelsAccess, SessionLabel } from '@/services/labels';
 import { deleteSession, fixSessionFiles, sessionDeletePreview, sessionFilesMisplaced, type FilesFixed, type SessionDeletePreview } from '@/services/sessions';
 
@@ -43,6 +46,10 @@ export function SessionActionsMenu({ sessionId, onDeleted, className = 'row-menu
   const [labelProducts, setLabelProducts] = useState<string[] | null>(null);
   const [misplaced, setMisplaced] = useState(0);
   const [fixing, setFixing] = useState(false);
+  // MG8 (09D §8): "Time on this item was wrong…", offered only when the Mac says the correction can work (asked each
+  // time the menu opens; never when Manager is not set up).
+  const [correctable, setCorrectable] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   // H4 (10H §6): Refresh from Shopify, for a remote product on screen only (an ordinary session's photos are here).
   const remote = useSharedRemoteItem(sessionId);
   return (
@@ -50,7 +57,9 @@ export function SessionActionsMenu({ sessionId, onDeleted, className = 'row-menu
       <DropdownMenu.Root
         modal={false}
         onOpenChange={open => {
-          if (open) sessionFilesMisplaced(sessionId).then(setMisplaced, () => setMisplaced(0));
+          if (!open) return;
+          sessionFilesMisplaced(sessionId).then(setMisplaced, () => setMisplaced(0));
+          freshRead(reads.workItem(sessionId)).then(item => setCorrectable(item.correctable), () => setCorrectable(false));
         }}
       >
         <DropdownMenu.Trigger className={className} aria-label="Session actions">
@@ -87,6 +96,11 @@ export function SessionActionsMenu({ sessionId, onDeleted, className = 'row-menu
               </DropdownMenu.Item>
             )}
             <LabelMenuItem label={label} access={labelsAccess} onGenerate={productId => setLabelProducts([productId])} />
+            {correctable && (
+              <DropdownMenu.Item className="photo-menu-item" onSelect={() => setCorrecting(true)}>
+                <span>{CORRECTION.menu}</span>
+              </DropdownMenu.Item>
+            )}
             <DropdownMenu.Item className="photo-menu-item" data-danger onSelect={() => setConfirming(true)}>
               <span>Delete session…</span>
             </DropdownMenu.Item>
@@ -94,6 +108,7 @@ export function SessionActionsMenu({ sessionId, onDeleted, className = 'row-menu
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       {confirming && <DeleteSessionDialog sessionId={sessionId} onClose={() => setConfirming(false)} onDeleted={onDeleted} />}
+      {correcting && <CorrectionDialog sessionId={sessionId} onClose={() => setCorrecting(false)} />}
       {labelProducts && (
         <LabelDialog
           productIds={labelProducts}
