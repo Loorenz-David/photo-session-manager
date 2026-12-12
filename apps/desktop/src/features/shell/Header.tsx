@@ -27,8 +27,7 @@ import type { ArrangeOnLane, LaneAction } from '@/features/workspace/useWorkspac
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
 import { LabelPill } from '@/features/labels/LabelPill';
 import { useSessionLabels } from '@/features/labels/useSessionLabels';
-import { PhotographerPicker } from '@/features/manager/PhotographerPicker';
-import { TimeIndicator } from '@/features/manager/TimeIndicator';
+import { ManagerAvatar } from '@/features/manager/ManagerAvatar';
 import type { PublishedChanges } from '@/services/sessions';
 
 type HeaderProps = {
@@ -189,8 +188,6 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
     return (
       <PageHeader title={<h1 className="app-title">Session Manager</h1>}>
           <DiskWarning />
-          <PhotographerPicker />
-          <TimeIndicator />
           <CameraDot />
           <ConversationsButton />
           {bell}{drawer}
@@ -199,6 +196,8 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
           <Button className="new-session-button" onClick={onNewSession} title="New session (N)">
             New session
           </Button>
+          {/* 09D §6.4 (E37): the one Manager element of the header, right-most. */}
+          <ManagerAvatar />
       </PageHeader>
     );
   }
@@ -224,8 +223,6 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
       </>}>
         {sessionId !== 1 && publish.label?.kind === 'publishing' && <PublishProgress value={publish.label.value} sessionId={sessionId} />}
         <DiskWarning />
-        <PhotographerPicker />
-        <TimeIndicator />
         <CameraDot />
         <span className="header-divider" aria-hidden />
         <HistoryButtons sessionId={sessionId} />
@@ -256,6 +253,8 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
             <span data-header-slot="menu"><SessionActionsMenu sessionId={sessionId} className="header-menu-button" onDeleted={() => { window.location.hash = '#/'; }} label={sessionLabel} labelsAccess={labels.access} /></span>
           </>
         )}
+        {/* 09D §6.4 (E37): after the ⋯ menu (after Assign product in Unassigned, D17), right-most. */}
+        <ManagerAvatar />
     </PageHeader>
   );
 }

@@ -143,6 +143,38 @@ export function stateView(state: WorkState): IndicatorView | null {
   }
 }
 
+/** MGCa (book 09D §6.4, E37; `master_plan_manager.md` §12 AV): the header avatar and its panel, word for word. */
+export const AVATAR = {
+  settings: 'Manager settings',
+  attention: 'Time tracking needs attention',
+} as const;
+
+/** The avatar's accessible name: who is shooting, or the question while nobody is; the dot's reason when it shows. */
+export function avatarName(username: string | null, attention: boolean): string {
+  const who = username === null ? TEXTS.picker : `Who's shooting: ${username}`;
+  return attention ? `${who} · ${AVATAR.attention}` : who;
+}
+
+/** The panel's line for completions Manager refused (D21: a count; their list is on Settings → Manager). */
+export function heldCount(count: number): string {
+  return count === 1 ? '1 completion waiting' : `${count} completions waiting`;
+}
+
+/** Manager cannot be reached, or its start failed or gave up (§12 DOT). */
+const UNREACHABLE = new Set(['wake_refused', 'offline', 'wake_failed', 'wake_too_long', 'unavailable']);
+
+/**
+ * §12 DOT (09D §6.4 as amended 2026-12-12): whether the avatar carries its dot. True exactly when Manager refused
+ * tracking (off with a note that is not a choice), Manager is unreachable or its start failed or gave up, or a
+ * completion is held. Never for off by choice, starting, idle, another device tracking, or tracking itself (D24).
+ */
+export function needsAttention(state: WorkState | null | undefined, held: readonly unknown[]): boolean {
+  if (held.length > 0) return true;
+  if (!state) return false;
+  if (state.state === 'off') return state.note !== null && !OFF_QUIET.has(state.note);
+  return UNREACHABLE.has(state.state);
+}
+
 /** MG8 (book 09D §5; `master_plan_manager.md` §4.9): the New session search's "In Manager" group, word for word. */
 export const SEARCH = {
   group: 'In Manager',

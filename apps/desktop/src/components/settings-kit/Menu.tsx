@@ -29,13 +29,14 @@ export function Menu({ trigger, items, onSelect, caption, footnote, header, bare
   footnote?: string;
   /** A block above the items that is not an item (a state in words): the arrow keys never stop on it (KT-A). */
   header?: ReactNode;
-  /** The trigger shows only its content, without the quiet button's frame (a trigger that is a mark of its own). */
+  /** The trigger shows only its content, without the quiet button's frame (a trigger that is a mark of its own);
+   *  it carries no words, so its name is its tooltip too. */
   bare?: boolean;
   disabled?: boolean;
   align?: 'start' | 'end';
 }) {
   return <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
-    <DropdownMenu.Trigger asChild disabled={disabled}><QuietButton aria-label={ariaLabel} className={bare ? 'sk-menu-bare' : undefined}>{trigger}</QuietButton></DropdownMenu.Trigger>
+    <DropdownMenu.Trigger asChild disabled={disabled}><QuietButton aria-label={ariaLabel} className={bare ? 'sk-menu-bare' : undefined} title={bare ? ariaLabel : undefined}>{trigger}</QuietButton></DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content className="sk-menu" align={align} sideOffset={4}>
         {header && <div className="sk-menu-header">{header}</div>}
