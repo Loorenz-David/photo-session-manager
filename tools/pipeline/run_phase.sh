@@ -229,6 +229,8 @@ tidy_space() {
 run_phase() {
   local phase="$1" plan="$IMPL/plans/$1.md"
   [[ -f "$plan" ]] || die "plan file not found: $plan"
+  # orchestrator hold (2026-12-12): .pipeline/HOLD stops the run before the next phase starts (exit 10)
+  if [[ -f "$ROOT/.pipeline/HOLD" ]]; then log "HOLD present → stop before $phase"; exit 10; fi
   local title difficulty projection effort
   title="$(frontmatter "$plan" title)"; difficulty="$(frontmatter "$plan" difficulty)"; projection="$(frontmatter "$plan" projection)"
   effort=medium; [[ "$difficulty" == high ]] && effort=high
