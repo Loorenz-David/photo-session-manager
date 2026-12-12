@@ -27,7 +27,7 @@ fn art_file(path: &str) -> Vec<u8> {
     )
     .unwrap()
 }
-fn artwork() -> (Fixture, i64, i64, i64) {
+fn artwork_with_image_failure(image_fails: bool) -> (Fixture, i64, i64, i64) {
     let a = TestApp::with_research_fakes_only().unwrap();
     a.secrets
         .set(psm_research::service::MODEL_ACCOUNT, "sk-mt3-fixture")
@@ -73,9 +73,14 @@ fn artwork() -> (Fixture, i64, i64, i64) {
     a.store().set_active_session_id(Some(session)).unwrap();
     let fake = a.research_fakes();
     let drawing = art_file("drawings/sideboard_front.png");
-    let mask: Mask = clear_white(&image::load_from_memory(&drawing).unwrap().to_rgb8()).silhouette;
-    fake.cutout.set(FakeCutout::new(mask));
-    fake.image.reply(drawing, None);
+    if image_fails {
+        fake.image.fault(psm_research::fakes::offline());
+    } else {
+        let mask: Mask =
+            clear_white(&image::load_from_memory(&drawing).unwrap().to_rgb8()).silhouette;
+        fake.cutout.set(FakeCutout::new(mask));
+        fake.image.reply(drawing, None);
+    }
     let mut answer: Value = serde_json::from_slice(&art_file("responses/checks.json")).unwrap();
     answer = answer["sideboard_front"].clone();
     answer.as_object_mut().unwrap().remove("usage");
@@ -114,8 +119,10 @@ fn artwork() -> (Fixture, i64, i64, i64) {
         .find(|c| c.view_id == view)
         .and_then(|c| c.illustration_id)
         .unwrap();
-    api.points_set(id, line, None, (0.1, 0.2), (0.3, 0.4))
-        .unwrap();
+    if !image_fails {
+        api.points_set(id, line, None, (0.1, 0.2), (0.3, 0.4))
+            .unwrap();
+    }
     let phone = TestPhone::start(&a);
     phone.server.set_measuring(t.runtime.clone());
     let token = phone.pair(&a);
@@ -136,6 +143,10 @@ fn artwork() -> (Fixture, i64, i64, i64) {
         line,
         id,
     )
+}
+
+fn artwork() -> (Fixture, i64, i64, i64) {
+    artwork_with_image_failure(false)
 }
 
 struct Fixture {
@@ -744,6 +755,13 @@ fn mt3_c8c_kept_reference_serves_when_illustration_removed() {
         "/api/phone/v1/measuring/drawing?view_id={view}&line_id={line}"
     ));
     assert_eq!((s, v["error"]["code"].as_str()), (409, Some("run_changed")));
+
+    let (failed, failed_view, failed_line, _) = artwork_with_image_failure(true);
+    failed.open();
+    let (s, v) = failed.get(&format!(
+        "/api/phone/v1/measuring/drawing?view_id={failed_view}&line_id={failed_line}"
+    ));
+    assert_eq!((s, v["error"]["code"].as_str()), (404, Some("not_found")));
 }
 #[test]
 fn mt3_c8d_no_illustrator_has_empty_lines() {

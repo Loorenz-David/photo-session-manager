@@ -156,3 +156,12 @@ stem).
     - a missing query parameter answers 400 before auth;
     - two tests take shortcuts on their inputs;
     - an unset runtime answers `run_changed`.
+- **2026-12-12 — fix r2 (codex):** B1-1 is corrected in the phone drawing route: an
+  `IllustrationActionRefused` from the session illustration now falls back to the kept reference, with
+  the reference lookup preserving 404 `not_found` when none exists. C8(c) now covers a failed
+  illustration without a reference, alongside the existing removed illustration with a kept reference.
+  The MT3 behavior tests pass (25/25), as do build, clippy, fmt and typecheck. The plan's full Rust
+  gate is blocked by sandbox-denied `/bin/ps` calls (five CR18 process tests), three Vision/ANE model
+  load failures, and one unrelated LV2 socket timeout; `npm test` also has one unrelated split-grid
+  stage-bar failure. Tracker remains `CHANGES_REQUESTED` pending a green closing gate and review.
+  Details: `handoffs/implementer/handoff_MT3_phone_api_fix_r2.md`.

@@ -399,7 +399,13 @@ pub(crate) async fn drawing(
                 .find(|c| c.view_id == query.view_id && c.state != "removed")
                 .and_then(|c| c.illustration_id);
             let path = if let Some(id) = id {
-                api.render(id, Some(query.line_id), false)?
+                match api.render(id, Some(query.line_id), false) {
+                    Ok(path) => path,
+                    Err(Error::IllustrationActionRefused) => {
+                        api.reference_render(query.view_id, Some(query.line_id))?
+                    }
+                    Err(error) => return Err(error),
+                }
             } else {
                 api.reference_render(query.view_id, Some(query.line_id))?
             };
