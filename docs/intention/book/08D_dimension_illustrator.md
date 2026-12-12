@@ -220,6 +220,8 @@ draw. At most `max_corrections` per illustration per day; the record keeps every
 number (HD1).
 
 ## 8. Keep as guide (the tape's help page, 10I)
+**Superseded for measuring by 10I D46 (owner 2026-12-12):** the tape's measuring panel shows the view's example
+drawing (08E MC-VA1) and Keep as guide is removed; kept reference drawings remain and are still offered on Views (VA-D9).
 **Keep as guide** copies the illustration's drawing layer and its resolved line geometry (no numbers) into the
 guide of its item type as that view's **reference drawing**, in the guide's own folder outside the session, so
 session retention (10F) and session deletion never remove it. When the view already has one, the app warns and

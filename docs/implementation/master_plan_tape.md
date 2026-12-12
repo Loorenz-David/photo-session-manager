@@ -485,3 +485,4 @@ the phone page; after MT5, the real tape. Typed entry with no tape works from MT
   `with_session` writes its own `rev` at the top level; Health is per App (`App::build` makes a new `HealthService`),
   so the runtime re-applies the `tape` entry after a rebuild; `btleplug` resolves only online; 09D (approved on its
   branch) touched the same registries, so edits there are append-only.
+- 2026-12-12 (orchestrator): corrections batch after the owner's hardware check and use of the build (D45, D46): plans `MTC1_corrections_backend` (default), `MTC2_mac_corrections` (opus), `MTC3_phone_corrections` (opus), one unit each, in that order; registry sections "MTC1"…"MTC3" are added by their implementers in §4.

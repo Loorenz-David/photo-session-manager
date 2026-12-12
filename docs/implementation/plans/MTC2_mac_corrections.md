@@ -1,0 +1,105 @@
+---
+phase: MTC2_mac_corrections
+title: Corrections after the hardware check, Mac — the view's example drawing shown at once with the line drawn over it, the design's zoom, never an empty square, the not-measured mark, Keep as guide removed, the duplicate-key warning
+difficulty: normal
+projection: no
+depends_on: [MTC1_corrections_backend]
+blocked_on: none
+implementer: opus
+---
+# MTC2 — Corrections after the hardware check, Mac (book `10I` §Corrections after the hardware check 1–4; changelog D46)
+
+**Tracker:** NOT_STARTED
+
+(This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
+the Tracker line of `plans/MTC1_corrections_backend.md`.) Written by the orchestrator 2026-12-12 (owner D46).
+
+## Goal
+The Mac popup's Dimensions page (`apps/desktop/src/features/measuring/`) after MTC1:
+1. **Drawing from the run's one read** (MTC1's read; its name in `master_plan_tape.md` §4 "MTC1"). When the run opens,
+   read the views once (TanStack Query, as the window's other kept reads: `lib/query`) and **preload every view's
+   drawing** (`new Image()` per file). `StepDrawing` shows the current step's view drawing and draws **all of that view's
+   lines over it as SVG** — the current line highlighted in the design's orange with ticks and its value typing in at
+   its side (as today's `mt-line-value`, in step with the card), the others faint or hidden (the design's look:
+   `docs/intention/evidence/design/10I_measuring_mac.dc.html` `renderVals`). No per-step render call remains
+   (`illustrationRender` / `illustrationReferenceRender` are no longer imported here).
+2. **Never empty:** moving between steps keeps the previous image until the next one has loaded; a step with
+   `drawing = null` and Done show the **first view's** drawing (the first with a drawing) unzoomed with no highlight; a
+   view whose drawing is `null` shows its name and "No drawing for this view yet — make one in Settings › Views"
+   (never a blank square). The view's name stays in the top-left corner.
+3. **The design's zoom** (`10I` §Corrections 3), in `apps/desktop/src/lib/measuring/zoom.ts` (shared with the phone,
+   MTC3): the **context box** = the line's own box widened by 15 % of the line's length at each end and, across the
+   line, at least 40 % of the line's length and at least 20 % of the drawing's shorter side, centred on the line; scale
+   `min(W/bw, H/bh) × 0.86` clamped to [1, 2.5]; the drawing is letterboxed in the square at its own aspect (the read's
+   width × height) and points map through the letterbox; the frame glides 0.6 s eased (the design's easing) and does
+   not leave an empty band at an edge when the box allows.
+4. **The not-measured mark:** a row whose step has `measured = false` (MTC1) and is not the current one shows, in its
+   value slot, "Not measured" in the design's secondary text with a small warning-colour dot (Settings kit tokens);
+   Done's "k not measured" stays.
+5. **Keep as guide removed** (10I §Corrections 1): its button in the dimension cards and `KeepAsGuideDialog.tsx`
+   are removed with their tests (`features/workspace`: `DimensionsStrip.tsx`, `DimensionCard.tsx`, the tests that
+   import it — list each); nothing else in the illustrator changes.
+6. **The React warning** "Encountered two children with the same key, `1`" (and `2`) seen while measuring: find its
+   component (render the popup over a workspace whose views have ids 1 and 2; candidates: `DimensionsStrip.tsx:67`
+   `key={card.view_id}`, `DimensionCard.tsx:112`, `ResearchPanel.tsx:193`, `WriterPanel.tsx:57`), make its key unique
+   and add a test that fails on the warning (spy on `console.error`).
+
+**Not here:** the phone (MTC3); the instant lane (MTC3); any backend change (a needed one is a declared deviation and
+then the full gate runs).
+
+## How to work this plan (flow.md §10, master_plan_tape.md §3)
+One runner phase, one unit; run the **Unit test commands**, then a `CHECKPOINT (not approved):` commit.
+- **Row ids** `MTC2·C<n>(<row>)`; tests named after their row.
+- **Open details:** `10I` §Corrections after the hardware check, §The design, MC-MT11; the design file; then the smallest
+  option; record under **Assumptions**.
+- **Test home:** `apps/desktop/src/features/measuring/__tests__/mtc2_*.test.tsx` and
+  `apps/desktop/src/lib/measuring/__tests__/` (the zoom); fixtures in `__tests__/fixtures.ts`, `serviceMock.ts`.
+- **Reviewer notes** go to `docs/implementation/backlog_tape/MTC2_mac_corrections.md`.
+- **Implementer:** `implementer: opus` (owner 2026-12-12: Opus, not Fable).
+
+## U1 — The drawing, the zoom, the mark, the removals
+
+**Files:** `apps/desktop/src/features/measuring/{StepDrawing.tsx,DimensionsStep.tsx,StepCard.tsx,MeasuringPopup.tsx,measuring.css}`,
+`apps/desktop/src/lib/measuring/zoom.ts` (+ tests), `apps/desktop/src/services/measuring.ts`, `apps/desktop/src/lib/query/{keys.ts,reads.ts}`
+(the run's drawings read), `apps/desktop/src/features/workspace/{DimensionsStrip.tsx,DimensionCard.tsx,KeepAsGuideDialog.tsx}`
+and their tests, the component the duplicate key comes from, `docs/guide/{02_architecture.md,04_change_impact.md}`.
+
+**Criteria**
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MTC2·C1(a) | `StepDrawing` (rendered popup, service mocked) | run with views V1 (drawing, lines d1, d2) and V2 (drawing, line d3); current step d1 | one read of the run's drawings; both files preloaded; V1's image shown; an SVG line at d1's points highlighted; no render call made | 10I §Corrections 1–2 |
+| MTC2·C1(b) | same | the step moves d1 → d3 while V2's image has not loaded | V1's image stays shown until V2's `load`; then V2 with d3 highlighted | 10I §Corrections 2 |
+| MTC2·C1(c) | same | a step with `drawing = null`; then Done | the first view's drawing, `WHOLE` zoom, no highlight; never an empty frame | 10I §Corrections 2 |
+| MTC2·C1(d) | same | the step's view has `drawing = null` | its name and "No drawing for this view yet — make one in Settings › Views" | 10I §Corrections 1 |
+| MTC2·C2(a) | `zoom.ts` | a 1600 × 1235 drawing; a vertical line 0.26 → 0.87 of the height at x 0.91 | scale = `min(W/bw, H/bh) × 0.86` of the context box, ≥ 1.35; the line's both ends inside the frame; points mapped through the letterbox (an end at y = 0.26 lands at the letterboxed y, not 0.26 × 520) | 10I §Corrections 3 |
+| MTC2·C2(b) | same | a short line (8 % of the width) | scale 2.5 (the cap); the line centred | same |
+| MTC2·C2(c) | same | a line across 90 % of the width | scale 1 … 1.1; nothing cut off | same |
+| MTC2·C3 | `DimensionsStep` | snapshot with one non-current step `measured = false`, the others true | exactly that row shows "Not measured" with the dot; Done shows "1 not measured" | 10I §Corrections 4 |
+| MTC2·C4 | the workspace strip | a session with a drawing | no "Keep as guide" control anywhere; `KeepAsGuideDialog` gone; workspace suite green | 10I §Corrections 1 |
+| MTC2·C5 | the popup over a workspace with view ids 1 and 2 | open, measure one step | no "same key" warning (`console.error` spy) | owner log 2026-12-12 |
+
+**Unit test commands:** `cd apps/desktop && npx vitest run src/features/measuring src/lib/measuring src/features/workspace` ·
+`npm run typecheck`.
+
+## Files expected to change
+As U1 **Files**.
+
+## Delegated choices (implementer decides; record under Assumptions)
+- How faint the other lines of the view are (or hidden); the dot's token.
+- The easing curve name (the design's) and whether the zoom transition is CSS or Motion.
+
+## Manual try-out (owner; this Mac, the dev app on `~/psm-tape-dev`, the tape or `PSM_DEV_TAPE=1`)
+1. Open a Dining Tables session → Measure → Continue to measure: the drawing is there at once, zoomed onto Height's line.
+2. Press the tape (or Press tape): the next step glides to its line; no grey square at any step or at Done.
+3. A step with no line (End leg gap): the first view unzoomed, no highlight.
+4. "n of m measured": a step left empty shows "Not measured" on its row.
+
+## Closing gate
+`master_plan_tape.md` §3 Closing gate for screens (`npm run build`, `typecheck`, `npm test`); the full §7.3 gate if a
+Rust file changed.
+
+## Guide files
+`docs/guide/02_architecture.md`, `04_change_impact.md` (the measuring drawing comes from Views; the zoom helper is shared
+with the phone).
+
+## Review log

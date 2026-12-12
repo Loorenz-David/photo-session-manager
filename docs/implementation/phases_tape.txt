@@ -11,3 +11,7 @@ MT2_mac_measuring
 MT3_phone_api
 MT4_phone_measuring
 MT5_reekon_adapter
+# MTC1–MTC3 (added 2026-12-12 after the owner's hardware check and use of the build; D46): corrections batch. MTC2, MTC3 `implementer: opus`.
+MTC1_corrections_backend
+MTC2_mac_corrections
+MTC3_phone_corrections

@@ -1,0 +1,110 @@
+---
+phase: MTC1_corrections_backend
+title: Corrections after the hardware check, backend — the measuring drawing is the view's example drawing (one file per view, the lines' points over it), counts without a count field, the not-measured mark, no sync window for the T1M
+difficulty: normal
+projection: no
+depends_on: [MT5_reekon_adapter]
+blocked_on: none
+---
+# MTC1 — Corrections after the hardware check, backend (book `10I` §Corrections after the hardware check 1, 2, 4, 5; changelog D46)
+
+**Tracker:** NOT_STARTED
+
+(This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
+the Tracker line of `plans/MT5_reekon_adapter.md`.) Written by the orchestrator 2026-12-12 from the owner's use of the
+build with the real tape (screenshots: "6 of 7 measured" with every row showing a value; "How many extensions?" asked
+again while both entries were stored; an empty grey square for steps without a line and at Done) and the diagnosis
+recorded in D46.
+
+## Goal
+1. **The view's example drawing is the measuring drawing** (10I §Corrections 1–2). Today `MeasuringService` gives each
+   step a `StepDrawing { view_id, view_name, line_id }` and the screens render a new image per line
+   (`illustrationRender` / `illustrationReferenceRender`, `crates/research/src/illustrator/actions.rs` ~1747–1801: decode,
+   clear, encode a 1600 px webp per call, 2.3–2.5 s each; phone `/api/phone/v1/measuring/drawing` and `/lines` in
+   `crates/integrations/src/phone/measuring.rs` 335–400). Replace that with **one read per run** that returns, for every
+   view of the run's guide (in view order): `view_id`, `view_name`, the **example drawing** of the view's own shot
+   (`dimension_guide_views.container_id`; `dimension_view_examples` row with `state = ready`) as a file the screens can
+   load (Mac: its path for `convertFileSrc`, as `illustrationUrl` does; phone: a route serving the bytes by view, with a
+   strong cache header keyed by the drawing's sha), its pixel `width` × `height`, and its lines placed **exactly as the
+   Views page places them** (`IllustratorSetup::lines_on_example(view_id, set_id)` with the run's guide set; each line:
+   `line_id`, `dimension_id`, ends `a`, `b` as fractions 0–1 of the drawing, `null` when unplaced). A view without a
+   ready example has `drawing = null` and its lines still listed. The phone may get a smaller copy (≤ 1024 px long side,
+   made once per sha and kept on disk) — record the choice. Each step keeps `drawing: { view_id, line_id }` (or `null`
+   when its dimension has no line on any view) so the screens pick the view and the line from the one read.
+   The per-step render paths stop being used by measuring (`/measuring/drawing` and `/measuring/lines` are removed; the
+   illustrator's own renders stay for the illustrator). Keep as guide's backend stays (its data is still offered on
+   Views, VA-D9); MTC2 removes its button.
+2. **Counts without a count field** (10I §Corrections 4, MC-MT8). Today a list step without a count field counts as
+   measured only while it is the current step (`services/measuring.rs` ~246–249 takes the count from the count field
+   only; the run's answer lives in one `current_count` slot cleared by `enter`, `mechanisms/measuring.rs` ~70, ~320).
+   New rule for every step, current or not: the count is the count field's value; else the **stored list's length** when
+   it has entries; else the run's answer **for that step**, kept in a per-step map for the whole run (leaving the step and
+   returning never asks again; a later answer replaces it). The step asks "How many …?" only when none of the three
+   exists. The `n of m measured` total and Done's "k not measured" use the same rule.
+3. **The not-measured mark** (10I §Corrections 4). Every step view carries `measured: bool` (the rule the total uses),
+   so a row can be marked. It goes to both screens through the run snapshot (MC-MT11) and the bindings.
+4. **No sync window for the T1M** (10I §Corrections 5). The production adapter (`ReekonTape::new` / `started`, no memory
+   request since D45) reports `connected` directly after subscribing: it no longer emits `SyncRequested` on connect.
+   `with_memory_request` (the check's `--request-memory`) and `manual` keep emitting it. The tape service keeps its window
+   code. A live press right after connecting fills the current step.
+
+**Not here:** any screen (MTC2 Mac, MTC3 phone); the zoom (computed by the screens from the line's points); the instant
+lane (MTC3).
+
+## How to work this plan (flow.md §10, master_plan_tape.md §3)
+One runner phase, one unit. Run the **Unit test commands**, then make a `CHECKPOINT (not approved):` commit.
+- **Row ids** `MTC1·C<n>(<row>)`; tests named after their row (`mtc1_c2a_stored_list_length_is_the_count`).
+- **Open details:** book `10I` §Corrections after the hardware check, MC-MT8, MC-MT11, MC-MT4, MC-MT13; `08E` MC-VA1,
+  VA-D12; then the smallest option. Record each under **Assumptions**.
+- **Test home:** `crates/testkit/tests/suite/tape/mtc1_corrections.rs` (new; its `mod` line in `tape/mod.rs`). Harness:
+  MT1's run helpers (`tape/mt1_run.rs`), MT3's phone helpers (`tape/mt3_phone.rs`), MT5's `Rig` (`tape/mt5_reekon.rs`);
+  an example drawing is made the way `illustrator/va3a_drafts.rs` makes one (no AI call).
+- **Reviewer notes** go to `docs/implementation/backlog_tape/MTC1_corrections_backend.md`.
+
+## U1 — Drawings, counts, the mark, the connect
+
+**Files:** `crates/core/src/services/measuring.rs`, `crates/core/src/mechanisms/measuring.rs`, the port the run uses to
+read the guide's example drawings and lines (in `crates/core/src/ports/` or beside the illustrator's existing port —
+your choice, recorded; core names no device or platform), `crates/research/src/illustrator/{setup.rs,api.rs}` and
+`crates/research/src/api_impl.rs` (only to expose what the run needs), `crates/integrations/src/lib.rs` (wiring),
+`crates/integrations/src/phone/{measuring.rs,routes.rs}`, `crates/integrations/src/measuring/reekon/adapter.rs`,
+`apps/desktop/src-tauri/src/commands/measuring.rs` (one thin command for the run's drawings), `apps/desktop/src/services/bindings.ts`
+(regenerated), `crates/testkit/tests/suite/tape/{mod.rs,mtc1_corrections.rs}`, existing `tape/` tests only where a
+row's old expectation is superseded by D46 (name each in the handoff), `docs/guide/{02_architecture.md,04_change_impact.md}`.
+
+**Criteria**
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MTC1·C1(a) | the run's drawings read (Mac command) | a guide with views V1 (example ready, lines for dimensions 1, 2) and V2 (no example; a line for dimension 3); a run open | two views in order; V1 `drawing` = the example's file with its width × height; V1's lines' `a`/`b` equal `lines_on_example(V1, set)`'s; V2 `drawing = null`, its line listed | 10I §Corrections 1 |
+| MTC1·C1(b) | same | the run's item belongs to a guide set (IC2) that moves a line | the points are the set's (`lines_on_example(view, Some(set))`) | 10I §Corrections 1 |
+| MTC1·C1(c) | step views | the run above; dimension 4 has no line on any view | steps 1–3 carry `drawing { view_id, line_id }` of their line; step 4 `drawing = null` | 10I §Corrections 2 |
+| MTC1·C1(d) | phone routes | the phone reads the run's drawings, then the V1 drawing file twice | the same views and points as C1(a); the file's bytes with a cache header keyed by sha; `/measuring/drawing` and `/measuring/lines` answer 404 | 10I §Corrections 2 |
+| MTC1·C2(a) | run steps | list dimension L without a count field, stored list `[16, 25]`, run on another step | L `measured = true`, count 2; the total counts it | 10I §Corrections 4 |
+| MTC1·C2(b) | run steps | L without a count field, nothing stored; run reaches L, answers 2, measures one entry, moves to the next step, comes back | asked once; on return no question, count 2, entry 2 is the current | 10I §Corrections 4 |
+| MTC1·C2(c) | run steps | L **with** a count field holding 3, stored list of 2 | count 3 (the field wins), `measured = false` | MC-MT8 |
+| MTC1·C3 | snapshot (Mac event and phone socket) | the run of C2(a) with one other step empty | every step view has `measured`; exactly the empty one is `false`; "k not measured" = 1 | 10I §Corrections 4 |
+| MTC1·C4(a) | `ReekonTape` (`Rig::without_memory`) | a good script: connect, subscribe | events `status Connecting`, `battery 82`, `status Connected`; no `sync` | 10I §Corrections 5 |
+| MTC1·C4(b) | tape runtime + run | connected without memory; one live item 0.5 s after subscribing with the Dimensions page on step 1 | step 1 written; no "Tape memory still loading" | 10I §Corrections 5 |
+| MTC1·C4(c) | `ReekonTape::manual` | as MT5·C5(a) | unchanged (`sync` still emitted) | D45 `--request-memory` |
+
+**Unit test commands:** `cargo test -p psm-testkit --test suite tape::` · `cargo test -p psm-testkit --test suite illustrator::` ·
+`cargo test -p psm-integrations --lib measuring` · `cargo check --workspace`.
+
+## Files expected to change
+As U1 **Files**. Nothing else under `apps/desktop/src/` than the regenerated bindings (the screens move in MTC2/MTC3;
+until then the old screens may show no drawing — acceptable between milestones, never on approval of MTC3).
+
+## Delegated choices (implementer decides; record under Assumptions)
+- The read's name and shape (registry: `master_plan_tape.md` §4, new section "MTC1"); whether the drawings ride in the
+  snapshot or a separate read (a separate read is preferred: they do not change during a run).
+- The phone's smaller copy (size, format) or the original file.
+- Where the per-step answered counts live (`Run` field) and how they serialise in a snapshot.
+
+## Closing gate
+`master_plan_tape.md` §7.3, once, in order.
+
+## Guide files
+`docs/guide/02_architecture.md` (measuring drawings = the view's example; one read per run), `04_change_impact.md`
+(changing a view's example drawing or lines changes the measuring drawing; a list's count rule).
+
+## Review log

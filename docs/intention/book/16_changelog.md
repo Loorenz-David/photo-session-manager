@@ -1033,3 +1033,13 @@ tape resent its whole memory (~270 readings, ~7 s of "Loading tape memory…") o
 presses arrived at once (probe P3). Owner: the memory is "something I will not use at all". Now: no Request Unsynced
 write (the 2 s window still opens after subscribing), and the firmware minimum is V1.4.11.
 
+D46. **2026-12-12 — Corrections after the hardware check: the view's example drawing is the measuring drawing; fast
+drawing and the design's zoom; counts without a count field; no sync window; the phone's typed values and instant taps**
+(10I §Corrections after the hardware check; 08D §8 superseded for measuring). The owner used the build with the real
+tape: drawings loaded in ~3 s per step (re-rendered per line), the zoom was barely visible, "6 of 7 measured" without a
+visible missing step and a "How many extensions?" that never stayed answered (a list without a count field forgot the
+answer on leaving the step), the phone's typed values were never sent (no Return key on its keypad), taps on the phone
+waited for the Mac, and a quick first press after connecting hit the 2 s window. Owner on the drawing: use the view's
+drawing made on Settings › Views, "the simple fact of making one on the view already makes it the preview one"; Keep as
+guide is no longer needed. Owner on zoom: automatic, as designed ("yes we can try that"). Built as MTC1–MTC3.
+

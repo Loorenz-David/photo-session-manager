@@ -65,7 +65,7 @@ registry at planning.
    Properties), the three-dot menu and a close button; closing keeps every reading already written. On the phone, the item drawer's **Fill item
    properties** (10J LV-D17) shows the properties that choose the item's set and the measuring (§The phone).
 3. The panel shows every step of the guide as one list ending in **Done**: the current step as a card ("**3 of 6**",
-   its name, its value large, its hint), the others as even rows with their stored value (§The design); and the item's illustration (or the guide's reference drawing) with the current dimension's line
+   its name, its value large, its hint), the others as even rows with their stored value (§The design); and the item's illustration (or the guide's reference drawing; → D46: the view's example drawing) with the current dimension's line
    highlighted (08D §8), in a **square** frame because the drawings are 1:1 (08D §20; owner design comment
    2026-12-11); the frame zooms to the area of the line being measured. The run starts at the **first step with no value**; steps that already have a value show it
    and are skipped by auto-advance.
@@ -257,7 +257,7 @@ the run never calls Manager itself.
   ("finished when nothing has arrived for about 2 seconds"; the first request after the tape powers on sends **every**
   saved reading, up to 1000+). Therefore: every reading that arrives from subscribing until 2 s pass with nothing
   arriving is **stored**; the status shows `syncing` during that window; after it, a reading whose id was never seen
-  is **live**. A press during the sync window fills nothing and the panel says "Tape memory still loading". Whether
+  is **live**. A press during the sync window fills nothing and the panel says "Tape memory still loading" (→ D46: no window for the T1M). Whether
   the tape sends live readings without the sync request at all (which would remove the window) is checked on the
   hardware (M-MT5). *(Inventory, MC-MT13: the adapter keeps the request either way; dropping it after the probe is a
   later owner choice.)*
@@ -519,7 +519,7 @@ where an existing code path is meant, it is named with its file.
 - **Asking** (`asking_count`): "How many <label>?" with a whole-number field (− / +), prefilled with the stored list's
   length when it is above 0. The answer is a whole number 0…99 (and within the count field's own min/max when its
   definition has them); it is written to the count field when there is one (MC-MT10, label "Set <count label>"), else
-  kept by the run for this step until the run closes. Then: count 0, or a stored list already that long → the step
+  kept by the run for this step until the run closes (→ D46: after the stored list's length, kept per step). Then: count 0, or a stored list already that long → the step
   has a value and the run moves to next-empty; else `ready` on the first missing entry.
 - **Entries are contiguous (no gaps).** With stored valid list `L` (length `|L|`) and count `n`: entries `1…n` are
   the step's targets; entry `i` is **missing** when `i > |L|`; the first missing entry is `|L| + 1`. Writing entry `i`
@@ -697,6 +697,42 @@ authority for IDs; this table is their origin).
 | **M-MT7** | MC-MT6 | A run closes on Done, the last view leaving (a phone with no open socket for 60 s counts as left), a session switch, arming another item, or its session's item changing; after it closes, readings and actions naming it write nothing. | a forgotten armed run editing an item later |
 | **M-MT8** | MC-MT13 (decode on SDK-derived fixtures, rule 17) | On byte fixtures built from the SDK's figures: a tape item (opcode 13) gives exactly its uuid, `position_um` (offset 8, signed) and flags (offset 16, item masks); opcode 4, opcodes 14–24 and unknown opcodes give no reading and no `Malformed`; a short or length-inconsistent message gives `Malformed` and no reading; REEKON manufacturer data (company ID removed) gives `device_type` and the device_id as 16 lowercase hex digits most significant byte first. | lengths read from the wrong bytes, the wrong tape recognised |
 | **M-MT9** | MC-MT8, MC-MT9 | A list step's entries are 1…n for the count read when it became current; a reading appends at `|L| + 1` or replaces a chosen entry, never leaves a gap and never writes past n; entries beyond the count are kept; a count answer is written to the count field when there is one; the count field setting is accepted only on a `decimal_list` dimension and only with a whole-number field of the item type, and a set's count change applies only in that set. | a list measured with the wrong number of entries, or entries landing in the wrong place |
+
+## Corrections after the hardware check (owner 2026-12-12, D46; supersede the sentences marked "→ D46")
+The owner used the build with the real tape on the Mac and the phone. What changes:
+1. **The measuring drawing is the view's example drawing** (08E MC-VA1), the one made on Settings › Views when the
+   view's lines are set up. Owner: "the simple fact of making one on the view already makes it the preview one for that
+   shooting template". Every step shows the example drawing of the view that holds its line (the example of the view's
+   own shot, `dimension_guide_views.container_id`), with the lines placed on it exactly as the Views page places them
+   (`lines_on_example`, every rule, the guide set the run uses). Neither the item's own illustration nor a "Keep as
+   guide" reference drawing is shown any more; **Keep as guide is removed** (its button and dialog; kept reference
+   drawings stay in the database and are still offered as a free example on Views, VA-D9). A view with no ready example
+   drawing shows its name and "No drawing for this view yet — make one in Settings › Views".
+2. **Fast:** each view's drawing is one file fetched once per run (all of the guide's views when the run opens, both
+   screens); the current line is drawn **over** it by the screen (highlighted, the value at its side), not burnt into a
+   new image per step. Moving between steps never empties the frame: the previous drawing stays until the next one is
+   shown. A step whose dimension has no line on any view, and Done, show the first view's drawing unzoomed with no
+   highlight (never an empty square).
+3. **Zoom like the design** (10I_measuring_mac.dc.html, `renderVals`): the frame glides (0.6 s, eased) to a **context
+   box** around the current line, scale `min(W/bw, H/bh) × 0.86`, at least 1 and at most 2.5. The box is the line's own
+   box widened by 15 % of the line's length at each end and, across the line, at least 40 % of the line's length (and at
+   least 20 % of the drawing's shorter side), centred on the line. The drawing keeps its own aspect inside the square
+   frame (letterboxed); line points are fractions of the drawing and are mapped through the letterbox. A frame chosen by
+   the owner per measurement is not built (later, if some drawings frame badly).
+4. **A list step's count without a count field** (MC-MT8): the count is, in order, the count field's value; else the
+   **length of the stored list** when it has entries; else the run's answer, **kept per step for the whole run** (leaving
+   the step and coming back never asks again). A step not measured is marked on its row (Mac and phone), so "6 of 7"
+   always shows which one is missing.
+5. **No sync window** (MC-MT4, MC-MT5; after D45's probe P3 the tape sends nothing unasked): on connect the adapter
+   reports `connected` directly; every reading after subscribing is live; "Tape memory still loading" and the status
+   `syncing` are no longer shown for the T1M (the service keeps its window code for a future adapter that requests a
+   memory: `SyncRequested` still opens it).
+6. **The phone's typed value and count** (MC-MT11, MC-MT12): a typed value is sent when the field loses focus or another
+   row is chosen (the phone's decimal keypad has no Return key), not only on Return; the count field has a visible
+   **OK** that sends the shown number even when unchanged.
+7. **Instant on the phone** (book D31, guide 05_working "How to make an action instant"): choosing a row, a typed value
+   and a count answer show at once through one lane per run (`measuring:<run>`), folded over the kept snapshot and
+   replaced by the answer; the Mac's own actions use the same lane.
 
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the
