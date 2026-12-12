@@ -396,3 +396,10 @@ through `lib/measuring/`. A renamed or removed field breaks both screens; a new 
 clears. Changing the tape status text (`TapeState.text`, §4.9) changes the ⋯ menu and Settings › Tape at once, since
 neither screen keeps its own wording. Tests: `npx vitest run src/features/measuring src/lib/measuring
 src/features/settings/__tests__/mt2_*` (and the phone's `mt4_*` from MT4).
+
+**The phone's measuring page (MT4).** A new measuring route or snapshot field the phone uses needs its `phone/api.ts`
+export (classified in `PHONE_CLASSES`, and the pinned lists in `cr30_read_guard.test.ts`), and its handling in
+`components/measuring/`; the phone reads only through `phone/query.ts` (`readMeasuring`, `readTape`,
+`useMeasuringProperties`). Changing `closed.why` values changes where the phone page closes to (`done` → the session's
+photos). The `measuring` / `tape` socket messages are kept by `PhoneApp`'s `onMessage` whether or not the page is open.
+Tests: `npx vitest run src/phone/__tests__/mt4_*`.

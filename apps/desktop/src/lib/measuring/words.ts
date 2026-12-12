@@ -17,6 +17,11 @@ export function doneNote(n: number): string {
   return n > 0 ? `${n} not measured` : '';
 }
 
+/** MT4: the note under the phone's Done (`master_plan_tape.md` §4.9): Done goes on to the session's photos. */
+export function phoneDoneNote(n: number): string {
+  return n > 0 ? `${n} not measured · next: session photos` : 'Next: session photos';
+}
+
 /** An item type with no guide (the tape button's tooltip, the empty Dimensions page). */
 export function noGuide(itemType: string): string {
   const type = itemType.trim();

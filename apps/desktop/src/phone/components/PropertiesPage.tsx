@@ -4,6 +4,7 @@ import { requestIds } from '@/lib/instant/lane';
 import { ApiError, type MeasuringAnswer, measuringBack, measuringLeave, measuringOpen, type PropertiesAnswer, tapeReconnect } from '../api';
 import { keepMeasuring, keepProperties, measuringSessionChanged, readMeasuring, readTape, useMeasuring, useTape } from '../query';
 import { TEXT } from '../state';
+import { PhoneDimensions } from './measuring/PhoneDimensions';
 import { PhoneProperties } from './measuring/PhoneProperties';
 import { TapeDrawer } from './measuring/TapeDrawer';
 import './measuring/measuring.css';
@@ -165,7 +166,7 @@ function MeasuringPage({ token, sessionId, stamp, onNotice, onClose }: Measuring
       </button>
     </header>
     {run && (onDimensions
-      ? <div className="pm-dimensions" data-testid="measuring-dimensions" />
+      ? <PhoneDimensions measure={measure} run={run} notice={notice} />
       : <PhoneProperties measure={measure} run={run} notice={notice.text} />)}
     <TapeDrawer open={menu} tape={tape} onClose={() => setMenu(false)} onReconnect={() => {
       setMenu(false);

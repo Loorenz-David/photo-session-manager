@@ -490,3 +490,10 @@ measuring popup's drawing, a dashed **Press tape** button (shown only when `impo
 build) presses 1 203 500, 455 000, 760 000 and 600 000 µm in turn; ⇧-click sends a stored reading (ignored by the run:
 "Tape memory still loading"). Typed values work without any tape. UI tests: `npx vitest run src/features/measuring
 src/lib/measuring`.
+
+**The phone page with the development tape (MT4).** With the development app above running, pair the phone (Settings ›
+Phone), open a session of a type with measurements, open the phone's item drawer and tap **Fill item properties**. Set a
+property, **Continue to measure**, then press the dashed **Press tape** on the Mac: both screens show the value typing in
+on the same step. Tap the value on the phone to type one with the keypad (`45,5`). **Done** on the phone closes the Mac
+popup too and returns the phone to the session's photos. An older Mac (no `measuring` feature) still shows the empty
+page. UI tests: `npx vitest run src/phone/__tests__/mt4_*`.

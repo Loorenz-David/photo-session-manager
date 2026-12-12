@@ -2634,3 +2634,23 @@ the value would be. `lib/measuring/words.ts` holds the screens' words (MT4's pho
 Settings › Tape (`features/settings/TapePage`, category `tape` after Dimensions) scans only while shown (`tape_scan`);
 Settings › Dimensions › Measurements shows a list measurement's **Count field** (`dimension_guide_count_field_set`, or
 the set's `dimension_guide_set_count_field_set`), offering the type's whole-number form fields (`template_rule_fields`).
+
+### The phone's measuring page (MT4)
+
+`phone/components/PropertiesPage.tsx` is the item drawer's **Fill item properties** page. When the Mac's `hello.features`
+has `measuring` it is the measuring page (`MeasuringPage`); an older Mac gets the empty LV-D17 container. At open it
+attaches this phone's view (`POST /measuring/open`, with an `X-PSM-Request` id) and shows only the run that answer names;
+it **follows the snapshot**: when the kept snapshot no longer holds that run it closes, to the session's photos after
+`closed.why = done`, else to the item drawer (`PhoneApp`'s `closeMeasuring`). Back on Properties sends `leave` and closes at
+once. The phone's client keeps the run under `['measuring']` (`phone/query.ts` `keepMeasuring`: the **highest `rev`**
+wins, whether a socket `measuring` message, a `GET /measuring` or an action's nested `measuring` answer comes first), the
+tape under `['tape']` (`keepTape`, whole state) and Properties under `['measuring','properties',s]` (read at each page open,
+re-read on a `session` message for `s`; a write is shown at once and replaced by its `properties` answer). `PhoneApp`
+counts socket opens (`socketOpens`); the page reads `GET /measuring` and `GET /tape` at open and at each reopen. Parts
+under `components/measuring/`: `PhoneProperties` (fields by kind, full width; "cm" on a decimal field the run's steps
+measure), `PhoneDimensions` (the list, Done and its note), `PhoneCard` (the value types in with `lib/measuring/typing.ts`;
+tapping it opens an `inputmode="decimal"` field, Enter sends `type`; the count question sends 800 ms after the last
+− / +), `PhoneDrawing` (an `<img>` of `GET /measuring/drawing` with `?pair=`, zoomed with `lib/measuring/zoom.ts` to the
+line `GET /measuring/lines` gives; an image that fails leaves a plain square with the view name) and `TapeDrawer`. The
+measuring actions are sent directly with their own request ids (not on the shooting send queue); a refusal is a toast,
+`run_changed` reads the snapshot again, `invalid_number` shows in the card's notice slot (`useNotice`, shared with the Mac).
