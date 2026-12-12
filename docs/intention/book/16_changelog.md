@@ -1012,3 +1012,10 @@ into MC-MT5: no attempt starts after the fast phase's 60 s; how a phase that saw
 advertiser, ends; when slow scans start; and that a first-time Bluetooth deny shows as `bluetooth_denied` only after a
 restart (btleplug maps macOS's "unauthorized" to an unknown state). Orchestrator, under the owner's delegation.
 
+D43. **2026-12-12 — Hardware check: round up what the display shows, not the micrometres** (10I §Writing the values,
+MC-MT3, MC-MT10, M-MT3). The owner's T1M (firmware V1.4.11) sent 21 presses at 70, 65 … 5 and 6 … 0 cm; the tape
+sends micrometres beyond its display (600 062 µm while it reads 600 mm), and `ceil(length_um / 10 000)` wrote 9 of
+the 21 one centimetre too long (61 for 60). Now the length is rounded to the display's whole millimetre (half up),
+then up to whole centimetres: all 21 match; 1 203.5 mm → 121 and 1 200.0 mm → 120 as before. Owner rule MT2
+("10.25 cm rounds to 11 cm") unchanged. Fixed in `cm_from_um` with the 21 values as its test.
+
