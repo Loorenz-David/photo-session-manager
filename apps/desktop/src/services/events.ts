@@ -90,6 +90,11 @@ export async function onWorkChanged(handler: () => void): Promise<UnlistenFn> {
   return listen('work_changed', () => handler());
 }
 
+/** MG6 (D11): `work_search_ready {query}`: a Manager search that waited for Manager to start has its answer; ask again. */
+export async function onWorkSearchReady(handler: (event: { query: string }) => void): Promise<UnlistenFn> {
+  return listen<{ query: string }>('work_search_ready', event => handler(event.payload));
+}
+
 /** C1: `conversations_changed {toasts, more}`: the conversations copy, a read mark or the Pricing connection changed. */
 export type ConversationsChanged = { toasts: { conversation_id: string; text: string }[]; more: number };
 export async function onConversationsChanged(handler: (event: ConversationsChanged) => void): Promise<UnlistenFn> {

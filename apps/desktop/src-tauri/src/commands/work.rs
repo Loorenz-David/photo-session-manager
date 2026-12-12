@@ -1,4 +1,5 @@
-//! MG1 (book 09D §4; master plan §4.6): the Settings → Manager commands. Thin (H8): each calls
+//! MG1 (book 09D §4; master plan §4.6): the Settings → Manager commands; MG6 the item supplier's
+//! search, pick and images and the correction (09D §5, §8). Thin (H8): each calls
 //! `WorkService` inside `spawn_blocking`. The key goes in and never comes back out: the window
 //! only learns whether one is stored.
 use crate::{
@@ -8,8 +9,8 @@ use crate::{
 use psm_core::{
     domain::work::{PauseReasonChoice, Photographer, TrackNote, TrackerState, WakePhase, WorkKind},
     services::work::{
-        Cause, Connection, TestResult, WorkConnection, WorkSettingsPatch, WorkSettingsView,
-        WorkTest, WorkView,
+        Cause, Connection, SupplierHitView, SupplierSearch, TestResult, WorkConnection,
+        WorkSettingsPatch, WorkSettingsView, WorkTest, WorkView,
     },
 };
 use psm_integrations::AppHandles;
@@ -471,6 +472,105 @@ pub async fn work_wake_retry(state: State<'_, AppState>) -> Result<(), CommandEr
 #[specta::specta]
 pub async fn work_test_stop(state: State<'_, AppState>) -> Result<(), CommandError> {
     blocking(state, |app| app.work.test_stop()).await
+}
+
+// ---- MG6 (book 09D §5, MC-MG14; master plan §4.6): the item supplier's search ----
+
+/// A hit's upholstery as shown (name and code only: never its swatch's address).
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SupplierUpholsteryDto {
+    pub name: String,
+    pub code: Option<String>,
+}
+
+/// One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+/// `items_supplier_image` has an image for it (MC-MG14 §4).
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SupplierHitDto {
+    pub supplier_id: String,
+    pub sku: Option<String>,
+    pub barcode: Option<String>,
+    pub category: Option<String>,
+    pub upholstery: Option<SupplierUpholsteryDto>,
+    pub has_preview: bool,
+    pub has_swatch: bool,
+    pub proposed_type: Option<String>,
+}
+
+impl From<SupplierHitView> for SupplierHitDto {
+    fn from(v: SupplierHitView) -> Self {
+        Self {
+            supplier_id: v.supplier_id,
+            sku: v.sku,
+            barcode: v.barcode,
+            category: v.category,
+            upholstery: v.upholstery.map(|u| SupplierUpholsteryDto {
+                name: u.name,
+                code: u.code,
+            }),
+            has_preview: v.has_preview,
+            has_swatch: v.has_swatch,
+            proposed_type: v.proposed_type,
+        }
+    }
+}
+
+/// `items_search_supplier`'s answer: `state` is `hits`, `waking` (with `phase`), `unavailable`
+/// or `off`.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SupplierSearchDto {
+    pub state: String,
+    pub hits: Vec<SupplierHitDto>,
+    pub truncated: bool,
+    /// Waking: `database`, `server`, `application`, `health_check` (none while unknown).
+    pub phase: Option<String>,
+}
+
+impl From<SupplierSearch> for SupplierSearchDto {
+    fn from(v: SupplierSearch) -> Self {
+        let empty = |state: &str| Self {
+            state: state.into(),
+            hits: vec![],
+            truncated: false,
+            phase: None,
+        };
+        match v {
+            SupplierSearch::Hits { hits, truncated } => Self {
+                state: "hits".into(),
+                hits: hits.into_iter().map(Into::into).collect(),
+                truncated,
+                phase: None,
+            },
+            SupplierSearch::Waking { phase } => Self {
+                phase: phase.and_then(snake_of),
+                ..empty("waking")
+            },
+            SupplierSearch::Unavailable => empty("unavailable"),
+            SupplierSearch::Off => empty("off"),
+        }
+    }
+}
+
+/// `items_search_supplier` (09D §5): the item supplier's hits for the box's text (3…128
+/// characters; `user`). Asleep, it answers `waking` at once and `work_search_ready` follows.
+#[tauri::command]
+#[specta::specta]
+pub async fn items_search_supplier(
+    state: State<'_, AppState>,
+    query: String,
+) -> Result<SupplierSearchDto, CommandError> {
+    blocking(state, move |app| {
+        psm_integrations::session_actions::search_supplier(app, &query).map(Into::into)
+    })
+    .await
+}
+
+/// `items_search_supplier_stop`: the New session dialog closed; the kept answer and its images
+/// are dropped and a wait for Manager ends (MC-MG15 §2).
+#[tauri::command]
+#[specta::specta]
+pub async fn items_search_supplier_stop(state: State<'_, AppState>) -> Result<(), CommandError> {
+    blocking(state, |app| app.work.search_stop()).await
 }
 
 #[cfg(test)]

@@ -1,10 +1,13 @@
 //! The work tracker's service (book 09D §4; master plan §4.1): settings, the key, Test connection,
 //! the worker and pause-reason lists, and the photographer choice; the activity tracker
-//! (`tracker.rs`, MG3); the wake flow (`wake.rs`, MG4). MG6 adds the supplier, MG7 the outbox. A
+//! (`tracker.rs`, MG3); the wake flow (`wake.rs`, MG4); the item supplier's search, pick and
+//! images (`supplier.rs`, MG6). MG7 adds the outbox. A
 //! command never waits on anything but its own call.
+pub mod supplier;
 pub mod tracker;
 pub mod wake;
 
+pub use supplier::{SupplierHitView, SupplierSearch, UpholsteryView};
 pub use tracker::{Cause, Tracker, WorkView};
 
 use crate::{
@@ -125,7 +128,7 @@ pub struct WorkService {
     slot: Arc<dyn WorkSettingsSlot>,
     secrets: Arc<dyn SecretStore>,
     tracker_port: Arc<dyn WorkTracker>,
-    _supplier: Arc<dyn ItemSupplier>,
+    supplier: Arc<dyn ItemSupplier>,
     clock: Arc<dyn Clock>,
     events: Arc<dyn EventSink>,
     _health: Arc<HealthService>,
@@ -162,7 +165,7 @@ impl WorkService {
             slot: parts.slot,
             secrets: parts.secrets,
             tracker_port: parts.tracker,
-            _supplier: parts.supplier,
+            supplier: parts.supplier,
             clock: parts.clock,
             events: parts.events,
             _health: parts.health,

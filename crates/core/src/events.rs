@@ -4,6 +4,11 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AppEvent {
     WorkChanged,
+    /// MG6 (D11): a supplier search that waited for a sleeping Manager has its answer; the asking
+    /// dialog asks again (the answer is kept for its query).
+    WorkSearchReady {
+        query: String,
+    },
     ResearchChanged {
         session_id: i64,
     },

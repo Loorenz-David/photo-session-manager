@@ -3079,6 +3079,11 @@ struct PictureReadyPayload {
 struct CaptureNotTakenPayload {
     capture_id: String,
 }
+/// MG6 (D11): `work_search_ready {query}`.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+struct WorkSearchReadyPayload {
+    query: String,
+}
 /// L1 (`master_plan_labels.md` §4 Event): `labels_changed {product_ids, access}`.
 #[derive(serde::Serialize, Clone, Debug, PartialEq)]
 struct LabelsChangedPayload {
@@ -3273,6 +3278,12 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
             // MG1 (master plan §4.1): the tracker view, the settings, held rows or a correction.
             AppEvent::WorkChanged => {
                 let _ = self.app.emit("work_changed", ());
+            }
+            // MG6 (D11): a supplier search that waited for a wake has its answer.
+            AppEvent::WorkSearchReady { query } => {
+                let _ = self
+                    .app
+                    .emit("work_search_ready", WorkSearchReadyPayload { query });
             }
             // L1 (`master_plan_labels.md` §4 Event): the markers' products, or the access.
             AppEvent::LabelsChanged {
@@ -3509,6 +3520,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::work::work_continue,
         commands::work::work_wake_retry,
         commands::work::work_test_stop,
+        commands::work::items_search_supplier,
+        commands::work::items_search_supplier_stop,
         commands::labels::labels_status,
         commands::labels::labels_list,
         commands::labels::labels_summary,

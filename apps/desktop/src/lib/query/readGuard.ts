@@ -56,6 +56,7 @@ export const CLASSES: ClassTable = {
     'cameraTestConnection', // a test of the camera's connection, fresh each time
     'conversationsTest', // a test of Pricing's connection, fresh each time
     'workTest', 'workWorkers', 'workPauseReasons', // MG1: Manager's answers, fresh each time
+    'searchItemsSupplier', // MG6: Manager's items for the box's text (only the asking dialog shows them)
     'illustrationRender', // a drawing rendered for the asking view
     'illustrationReferenceRender', // a reference drawing rendered for the asking view
   ],
@@ -72,6 +73,7 @@ export const CLASSES: ClassTable = {
     'workSettingsSave', 'workKeySet', 'workKeyClear', 'workPhotographerSet', // MG1: Settings → Manager
     'workTargetReport', 'workInput', 'workContinue', // MG3: the window's two reports (WR), Continue / Track here
     'workWakeRetry', 'workTestStop', // MG4: Try again; Test connection's page closed
+    'searchItemsSupplierStop', // MG6: the New session dialog closed (drops the kept answer)
     'dimensionGuideDimensionAdd', 'dimensionGuideDimensionUpdate', 'dimensionGuideDimensionRemove', 'dimensionGuideDimensionsReorder',
     'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',
@@ -115,6 +117,7 @@ export const CLASSES: ClassTable = {
   EVENT: [
     'onGuideExampleChanged', 'onGuideDraftsChanged',
     'onWorkChanged', // MG2: `work_changed` (the `['work']` keys)
+    'onWorkSearchReady', // MG6: `work_search_ready` (the asking dialog asks again)
     'onSessionsChanged', 'onSessionRev', 'onResearchChanged', 'onCameraStatus', 'onCaptureNotTaken', 'onPhoneOpenedSession', 'onFingerprintPending',
     'onWorkspaceEvents', 'onPhotoAdded', 'onFileDrop', 'onConversationsChanged', 'onLabelsChanged', 'onPictureReady', 'onBringBack',
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',

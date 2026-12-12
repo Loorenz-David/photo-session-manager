@@ -1,8 +1,8 @@
 //! The wake flow (book 09D §6.7; MC-MG15; wake addendum §3; master plan §5 WJ): one value per app
 //! ([`WakeFlow`], in the tracker's memory) that every call waiting for a sleeping Manager shares.
 //!
-//! A caller that got "asleep" and may wake joins it (WJ.1): a `set`, a heartbeat, Test connection
-//! (search and correction join in MG6). Never the launch, the quit, Settings' lists or the outbox.
+//! A caller that got "asleep" and may wake joins it (WJ.1): a `set`, a heartbeat, Test connection,
+//! a search and a correction (MG6). Never the launch, the quit, Settings' lists or the outbox.
 //! Like the rest of the tracker it advances only in ticks: `POST /system/wake` once at start,
 //! `GET /system/status` when `retry_after_seconds` has passed, `SLEEPING` → wake again, 429 / 5xx /
 //! a time-out → the same call 5 s later, `READY` → every waiting joiner is re-sent with its same
@@ -25,13 +25,15 @@ pub const RESENDS: u32 = 3;
 /// Test connection's detail after a failed wake (master plan §4.9).
 pub const TEXT_COULD_NOT_START: &str = "Manager couldn't start";
 
-/// Who waits in the flow (WJ.1). MG6 adds a search and a correction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Who waits in the flow (WJ.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Joiner {
     /// The `set` with this sequence.
     Set(u64),
     Heartbeat,
     Test,
+    /// The item supplier's search for this query (MG6, MC-MG15 §2: while it is the box's).
+    Search(String),
 }
 
 /// What holds the next flow after one ended without `READY` (MC-MG15 §4).
@@ -69,6 +71,15 @@ pub enum WakeCall {
     #[default]
     Wake,
     Status,
+}
+
+/// What a flow that ended without `READY` owes its waiting callers.
+#[derive(Debug, Default)]
+pub(super) struct Ended {
+    /// `work_changed` (Test connection's status).
+    pub changed: bool,
+    /// `work_search_ready` for this query.
+    pub search: Option<String>,
 }
 
 /// What one wake-service answer leads to (wake §3.5).
@@ -283,17 +294,21 @@ fn status_label(answer: &std::result::Result<WakeStatus, WakeError>) -> (String,
 
 impl WorkService {
     /// MC-MG15 §2: whether `joiner` still waits.
-    pub(super) fn still_waiting(inner: &super::tracker::Inner, joiner: Joiner) -> bool {
+    pub(super) fn still_waiting(inner: &super::tracker::Inner, joiner: &Joiner) -> bool {
         match joiner {
             Joiner::Set(seq) => {
                 !matches!(inner.desired, Desired::Off(_))
                     && inner
                         .pending
                         .as_ref()
-                        .is_some_and(|p| p.req.sequence == seq && p.hold == Hold::Wake)
+                        .is_some_and(|p| p.req.sequence == *seq && p.hold == Hold::Wake)
             }
             Joiner::Heartbeat => inner.applied.is_some(),
             Joiner::Test => inner.test_wait,
+            Joiner::Search(query) => inner
+                .search
+                .as_ref()
+                .is_some_and(|s| s.waiting && &s.query == query),
         }
     }
 
@@ -307,10 +322,12 @@ impl WorkService {
                 return Ok(false);
             }
             let mono = self.clock.mono();
+            // A phone's search waits only while it is asked again (master plan §11).
+            Self::expire_search(&mut inner, mono);
             let joiners = std::mem::take(&mut inner.wake.joiners);
             inner.wake.joiners = joiners
                 .into_iter()
-                .filter(|j| Self::still_waiting(&inner, *j))
+                .filter(|j| Self::still_waiting(&inner, j))
                 .collect();
             // A started flow sends its first wake even if its joiner left meanwhile.
             if inner.wake.joiners.is_empty() && inner.wake.started_mono.is_some() {
@@ -320,11 +337,9 @@ impl WorkService {
             }
             if inner.wake.too_long(mono) {
                 inner.wake.bar(WakeEnd::TooLong);
-                let answered = self.ended_test(&mut inner, WakeEnd::TooLong);
+                let ended = self.ended_waits(&mut inner, WakeEnd::TooLong);
                 self.settle(inner);
-                if answered {
-                    self.changed();
-                }
+                self.tell(ended);
                 return Ok(false);
             }
             match inner.wake.due(mono) {
@@ -344,19 +359,36 @@ impl WorkService {
             return Ok(false);
         }
         let mono = self.clock.mono();
-        let (ready, answered) = match inner.wake.answer(&answer, mono) {
-            Turn::Continue => (false, false),
+        let (ready, mut ended) = match inner.wake.answer(&answer, mono) {
+            Turn::Continue => (false, Ended::default()),
             Turn::Ready => {
                 self.release(&mut inner, mono);
-                (true, false)
+                (true, Ended::default())
             }
-            Turn::Ended(end) => (false, self.ended_test(&mut inner, end)),
+            Turn::Ended(end) => (false, self.ended_waits(&mut inner, end)),
         };
         self.settle(inner);
-        if answered || matches!(answer, Err(WakeError::Refused(_))) {
+        ended.changed |= matches!(answer, Err(WakeError::Refused(_)));
+        self.tell(ended);
+        Ok(ready)
+    }
+
+    /// A flow ended without `READY`: Test connection and a waiting search get it as their answer (each told once the memory is released, [`Self::tell`]).
+    fn ended_waits(&self, inner: &mut super::tracker::Inner, end: WakeEnd) -> Ended {
+        Ended {
+            changed: self.ended_test(inner, end),
+            search: Self::ended_search(inner),
+        }
+    }
+
+    /// The events a flow's end owes (after the memory is released).
+    fn tell(&self, ended: Ended) {
+        if ended.changed {
             self.changed();
         }
-        Ok(ready)
+        if let Some(query) = ended.search {
+            self.search_ready(query);
+        }
     }
 
     /// Test connection, if it waited, gets the failed wake as its answer (stored; the caller
@@ -389,6 +421,9 @@ impl WorkService {
         }
         if inner.test_wait {
             inner.test_resend = Some((mono, 0));
+        }
+        if let Some(search) = inner.search.as_mut().filter(|s| s.waiting) {
+            search.resend = Some((mono, 0));
         }
     }
 

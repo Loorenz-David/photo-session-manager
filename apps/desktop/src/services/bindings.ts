@@ -382,6 +382,16 @@ export const commands = {
 	 */
 	workTestStop: () => typedError<null, CommandError>(__TAURI_INVOKE("work_test_stop")),
 	/**
+	 *  `items_search_supplier` (09D §5): the item supplier's hits for the box's text (3…128
+	 *  characters; `user`). Asleep, it answers `waking` at once and `work_search_ready` follows.
+	 */
+	itemsSearchSupplier: (query: string) => typedError<SupplierSearchDto_Serialize, CommandError>(__TAURI_INVOKE("items_search_supplier", { query })),
+	/**
+	 *  `items_search_supplier_stop`: the New session dialog closed; the kept answer and its images
+	 *  are dropped and a wait for Manager ends (MC-MG15 §2).
+	 */
+	itemsSearchSupplierStop: () => typedError<null, CommandError>(__TAURI_INVOKE("items_search_supplier_stop")),
+	/**
 	 *  The label markers of `session_ids` (in that order), with the labels access. `refresh` asks
 	 *  Pricing for products without a fresh answer; without it only what this Mac already knows is
 	 *  answered.
@@ -4361,6 +4371,87 @@ export type StorageDto_Serialize = {
 export type StyleExampleDto = {
 	sha: string,
 	path: string,
+};
+
+/**
+ *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  `items_supplier_image` has an image for it (MC-MG14 §4).
+ */
+export type SupplierHitDto = SupplierHitDto_Serialize | SupplierHitDto_Deserialize;
+
+/**
+ *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  `items_supplier_image` has an image for it (MC-MG14 §4).
+ */
+export type SupplierHitDto_Deserialize = {
+	supplier_id: string,
+	sku?: string | null,
+	barcode?: string | null,
+	category?: string | null,
+	upholstery?: SupplierUpholsteryDto_Deserialize | null,
+	has_preview: boolean,
+	has_swatch: boolean,
+	proposed_type?: string | null,
+};
+
+/**
+ *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  `items_supplier_image` has an image for it (MC-MG14 §4).
+ */
+export type SupplierHitDto_Serialize = {
+	supplier_id: string,
+	sku: string | null,
+	barcode: string | null,
+	category: string | null,
+	upholstery: SupplierUpholsteryDto_Serialize | null,
+	has_preview: boolean,
+	has_swatch: boolean,
+	proposed_type: string | null,
+};
+
+/**
+ *  `items_search_supplier`'s answer: `state` is `hits`, `waking` (with `phase`), `unavailable`
+ *  or `off`.
+ */
+export type SupplierSearchDto = SupplierSearchDto_Serialize | SupplierSearchDto_Deserialize;
+
+/**
+ *  `items_search_supplier`'s answer: `state` is `hits`, `waking` (with `phase`), `unavailable`
+ *  or `off`.
+ */
+export type SupplierSearchDto_Deserialize = {
+	state: string,
+	hits: SupplierHitDto_Deserialize[],
+	truncated: boolean,
+	/**  Waking: `database`, `server`, `application`, `health_check` (none while unknown). */
+	phase?: string | null,
+};
+
+/**
+ *  `items_search_supplier`'s answer: `state` is `hits`, `waking` (with `phase`), `unavailable`
+ *  or `off`.
+ */
+export type SupplierSearchDto_Serialize = {
+	state: string,
+	hits: SupplierHitDto_Serialize[],
+	truncated: boolean,
+	/**  Waking: `database`, `server`, `application`, `health_check` (none while unknown). */
+	phase: string | null,
+};
+
+/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
+export type SupplierUpholsteryDto = SupplierUpholsteryDto_Serialize | SupplierUpholsteryDto_Deserialize;
+
+/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
+export type SupplierUpholsteryDto_Deserialize = {
+	name: string,
+	code?: string | null,
+};
+
+/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
+export type SupplierUpholsteryDto_Serialize = {
+	name: string,
+	code: string | null,
 };
 
 export type TakeBackAvailability = TakeBackAvailability_Serialize | TakeBackAvailability_Deserialize;

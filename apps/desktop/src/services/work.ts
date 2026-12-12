@@ -7,6 +7,7 @@ import {
   commands,
   type PauseReasonDto,
   type PhotographerDto,
+  type SupplierSearchDto_Serialize,
   type WorkSettingsDto_Serialize,
   type WorkSettingsPatchDto_Deserialize,
   type WorkStateDto_Serialize,
@@ -20,6 +21,7 @@ export type WorkTest = WorkTestDto_Serialize;
 export type ManagerPhotographer = PhotographerDto;
 export type ManagerPauseReason = PauseReasonDto;
 export type WorkState = WorkStateDto_Serialize;
+export type SupplierSearch = SupplierSearchDto_Serialize;
 
 export async function workSettingsGet(): Promise<WorkSettings> {
   return unwrap(await commands.workSettingsGet());
@@ -69,4 +71,17 @@ export async function workWakeRetry(): Promise<void> {
 /** MG4 (MC-MG15 §2): Settings → Manager closed; Test connection stops waiting for Manager to wake. */
 export async function workTestStop(): Promise<void> {
   unwrap(await commands.workTestStop());
+}
+
+/**
+ * MG6 (09D §5, D11): Manager's items for the New session box's text (ON_DEMAND: only the asking dialog shows it). Under 3
+ * characters it asks nothing (`hits: []`); `waking` means Manager is starting and `work_search_ready` follows. No hit
+ * carries an address (`has_preview` / `has_swatch` only).
+ */
+export async function searchItemsSupplier(query: string): Promise<SupplierSearch> {
+  return unwrap(await commands.itemsSearchSupplier(query));
+}
+/** MG6 (MC-MG15 §2): the New session dialog closed; its kept answer and images are dropped, a wait for Manager ends. */
+export async function searchItemsSupplierStop(): Promise<void> {
+  unwrap(await commands.itemsSearchSupplierStop());
 }

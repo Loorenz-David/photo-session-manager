@@ -18,6 +18,16 @@ pub fn search_text(text: &str) -> Option<&str> {
     let value = text.trim();
     (3..=128).contains(&value.chars().count()).then_some(value)
 }
+/// MC-MG14 §3 (09D §5): the item type proposed for a supplier hit: the known shop type whose name
+/// equals the hit's category, ignoring case and surrounding spaces; otherwise none.
+pub fn proposed_type(category: Option<&str>, types: &[String]) -> Option<String> {
+    let wanted = category.map(str::trim).filter(|c| !c.is_empty())?;
+    let wanted = wanted.to_lowercase();
+    types
+        .iter()
+        .find(|t| t.trim().to_lowercase() == wanted)
+        .cloned()
+}
 pub fn set_retry_delay_s(attempt: u32) -> u32 {
     1u32.checked_shl(attempt.saturating_sub(1).min(5))
         .unwrap_or(32)
@@ -238,6 +248,17 @@ mod tests {
             let word = format!("{a}{b}");
             assert!(!source.contains(&word), "{word}");
         }
+    }
+    #[test]
+    fn mg6_c5a_type_proposed() {
+        let types = ["Armchair".to_owned(), "Sofa".to_owned()];
+        assert_eq!(
+            proposed_type(Some(" armchair "), &types),
+            Some("Armchair".into())
+        );
+        assert_eq!(proposed_type(Some("Dining table"), &types), None);
+        assert_eq!(proposed_type(None, &types), None);
+        assert_eq!(proposed_type(Some("  "), &types), None);
     }
     #[test]
     fn mg3_c3a_published_rule() {

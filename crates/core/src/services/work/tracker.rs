@@ -321,6 +321,8 @@ pub(super) struct Inner {
     pub test_wait: bool,
     /// Test connection's re-send after `READY`: when, and the re-sends answered asleep so far.
     pub test_resend: Option<(Instant, u32)>,
+    /// MG6: the item supplier's last search and its kept answer (`supplier.rs`).
+    pub search: Option<super::supplier::SearchMemory>,
 }
 
 impl Default for Inner {
@@ -355,6 +357,7 @@ impl Default for Inner {
             wake: WakeFlow::default(),
             test_wait: false,
             test_resend: None,
+            search: None,
         }
     }
 }
@@ -671,7 +674,7 @@ impl WorkService {
         // MG4 (09D §6.7): a `set` or heartbeat waits in the flow; a flow ended without `READY`.
         if inner.wake.running()
             && inner.wake.joiners.iter().any(|j| {
-                matches!(j, Joiner::Set(_) | Joiner::Heartbeat) && Self::still_waiting(inner, *j)
+                matches!(j, Joiner::Set(_) | Joiner::Heartbeat) && Self::still_waiting(inner, j)
             })
         {
             return TrackerState::Waking {
@@ -1071,7 +1074,7 @@ impl WorkService {
     }
 
     /// Off by an answer (MC-MG11 §1), logged once per reason until the next save.
-    fn answer_off(&self, inner: &mut Inner, reason: OffReason) {
+    pub(super) fn answer_off(&self, inner: &mut Inner, reason: OffReason) {
         inner.answer_off = Some(reason);
         inner.pending = None;
         inner.applied = None;
@@ -1323,7 +1326,8 @@ impl WorkService {
         if self.wake_turn()? {
             self.tracker_turn()?;
         }
-        self.test_turn()
+        self.test_turn()?;
+        self.search_turn()
     }
 
     /// The tracker's part of a lane turn.
@@ -1352,6 +1356,7 @@ impl WorkService {
             inner.wake.stop("nobody");
             inner.test_wait = false;
             inner.test_resend = None;
+            inner.search = None;
             match inner.applied.clone().filter(|_| inner.latch.is_none()) {
                 Some(applied) => {
                     let want = Want::nothing(applied.worker);

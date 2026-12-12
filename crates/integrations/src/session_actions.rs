@@ -465,6 +465,16 @@ pub fn search_shop(h: &AppHandles, query: &str) -> Result<Vec<ItemHit>> {
     Ok(out)
 }
 
+/// MG6 (`items_search_supplier`'s body, 09D §5): the item supplier's hits for `query`, each with
+/// its item type proposed from the shop's product types (read only when a hit has a category; a
+/// failed read proposes none).
+pub fn search_supplier(
+    h: &AppHandles,
+    query: &str,
+) -> Result<psm_core::services::work::SupplierSearch> {
+    h.work.search(query, &|| item_types(h).unwrap_or_default())
+}
+
 /// SX8 (`items_next_sku`'s body, MC-22): the next free SKU with the settings' prefix.
 pub fn next_sku(h: &AppHandles) -> Result<Option<String>> {
     items(h).next_sku(h.settings.sku_prefix.as_deref())
