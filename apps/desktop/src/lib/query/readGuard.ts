@@ -292,6 +292,7 @@ export const PHONE_CLASSES: ClassTable = {
     'hello', // the handshake (the Mac's start), asked again at each socket open
     'searchShop', // the shop's search, answered only to the asking box
     'newItem', // a new item's SKU must be fresh each time (two new items never share one)
+    'searchManager', 'managerImage', // MG8: Manager's hits and their images, answered only to the asking box (never kept)
   ],
   ACTION: [
     'capture', 'focus', 'focusClear', 'setCurrent', 'retake', 'movePhoto', 'classifyPhoto', 'deletePhoto', 'saveComposition',

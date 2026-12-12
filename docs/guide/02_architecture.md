@@ -1961,6 +1961,14 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `features/manager/HeldList.tsx` (the kit's `ItemList`) lists `work_settings_get().held` on `ManagerPage` as
   `Completions waiting` (`heldLine` in `texts.ts`); Health names the item `work_completions_held` `Manager completions`
   (`names` in `features/health/HealthPage.tsx`).
+  **The phone's group (MG8·U3; master plan §11).** `phone/components/ManagerGroup.tsx` (`useManagerSearch`,
+  `ManagerGroup`) in `SessionsScreen.tsx`'s start list: `searchManager` (`GET /items/search/manager`, ON_DEMAND in
+  `PHONE_CLASSES`) at `SHOP_SEARCH_MS` for 3…128 characters, the older text's request aborted; while the answer is
+  `waking` the same route is asked again every 3 s for as long as the box holds that text. The fold comes with each hit
+  (`folded`, decided by the Mac): the phone only looks it up to mark the Mac or shop row `· in Manager` and to start it
+  as `{kind: 'supplier', folded}`; an unfolded hit opens `NewItemSheet` prefilled (`barcode`, `proposedType`; the SKU is
+  the hit's, else `newItem`'s) and starts `{kind: 'supplier', folded: null, title: ''}`. Images through `managerImage`,
+  shown only when `data:`. Texts in `phone/state.ts` `TEXT`; look from `phone.css` only.
   **The Dimensions category (VA2; book `08E` VA-D3, VA-D5, VA-D6; master plan settings §5 SH.3, SH.6, UD).**
   `SettingsPage` holds where Dimensions is (SH.1: `{itemType, subPage: 'measurements' | 'views', viewId, setId}`) and
   hides `LegacyPages` while Dimensions is shown (`LegacyPages` has no dimensions section any more).

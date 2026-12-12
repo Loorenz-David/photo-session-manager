@@ -1,8 +1,9 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { coverUrl, type ItemHit, type NewItem, newItem, searchShop, type SessionRow, type StartFrom } from '../api';
+import { coverUrl, type ItemHit, type ManagerHit, type NewItem, newItem, searchShop, type SessionRow, type StartFrom } from '../api';
 import { loadDecoder } from '../barcode';
 import { phoneClient, phoneReads, pk, usePhoneQuery } from '../query';
 import { newItemHeading, TEXT } from '../state';
+import { ManagerGroup, useManagerSearch } from './ManagerGroup';
 import { NewItemSheet } from './NewItemSheet';
 
 /** PS5: the search waits this long without typing. */
@@ -32,12 +33,12 @@ type Found = { q: string; rows: SessionRow[] };
 type Hits = { q: string; hits: ItemHit[] };
 type Shop = { q: string; hits: ItemHit[]; failed: boolean };
 
-function ItemRow({ hit, onTap }: { hit: ItemHit; onTap: (hit: ItemHit) => void }) {
+function ItemRow({ hit, onTap, inManager }: { hit: ItemHit; onTap: (hit: ItemHit) => void; inManager: boolean }) {
   return <li>
     <button type="button" className="ph-session-row" data-testid="item-row" onClick={() => onTap(hit)}>
       <span className="ph-session-text">
         <span className="ph-mono ph-session-sku">{hit.sku}</span>
-        <span className="ph-session-title">{hit.title}</span>
+        <span className="ph-session-title">{hit.title}{inManager && <span className="ph-manager-mark"> {TEXT.managerFolded}</span>}</span>
         {hit.kind === 'shop' && <span className="ph-session-meta">{TEXT.inTheShop}</span>}
       </span>
     </button>
@@ -77,6 +78,8 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
   const [shop, setShop] = useState<Shop | null>(null);
   const [fresh, setFresh] = useState<NewItem | null>(null);
   const [sheet, setSheet] = useState(false);
+  // MG8 (09D §5, card 5): the Manager hit whose New item sheet shows (prefilled from it).
+  const [picked, setPicked] = useState<ManagerHit | null>(null);
   const scanInput = useRef<HTMLInputElement | null>(null);
   const alive = useRef(false);
   const textNow = useRef('');
@@ -212,11 +215,27 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
     else onNotice?.(TEXT.noBarcode);
   };
 
+  /** MG8 (MC-MG14 §2): the Manager hit the Mac folded into this Mac or shop row, if any. */
+  const managerOf = (hit: ItemHit): ManagerHit | undefined =>
+    hit.kind === 'item' ? (hit.item_id !== undefined ? manager.inItem.get(hit.item_id) : undefined)
+      : hit.external_id !== undefined ? manager.inShop.get(hit.external_id) : undefined;
+
   const tapHit = (hit: ItemHit) => {
     if (!onStart) return;
+    // MG8 (MC-MG14 §3): a row Manager's hit folded into starts through the Mac's pick (the Manager link, the barcode).
+    const folded = managerOf(hit);
+    if (folded?.folded) {
+      onStart({ kind: 'supplier', supplier_id: folded.supplier_id, folded: folded.folded, sku: hit.sku, title: hit.title, item_type: hit.item_type, barcode: folded.barcode }, hit.sku, hit.title);
+      return;
+    }
     if (hit.kind === 'item' && hit.item_id !== undefined) onStart({ kind: 'item', item_id: hit.item_id }, hit.sku, hit.title);
     else if (hit.kind === 'shop' && hit.external_id !== undefined) onStart({ kind: 'shop', external_id: hit.external_id }, hit.sku, hit.title);
   };
+
+  // MG8 (09D §5, master plan §11): Manager's hits for the box's text, at the shop search's pace.
+  const manager = useManagerSearch({ token, q, enabled: starting, delayMs: SHOP_SEARCH_MS });
+  /** MG8 (09D §5): the SKU a Manager hit starts with: its own, else the Mac's next free one. */
+  const skuOf = (hit: ManagerHit): string | null => hit.sku ?? fresh?.sku ?? null;
 
   const current = searched === q && q !== '';
   const answered: Found | null = !current ? null : sessionsFound.data ? { q, rows: sessionsFound.data } : sessionsFound.error ? { q, rows: [] } : null;
@@ -256,7 +275,7 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
         {open && open.page < open.pages && <button type="button" className="ph-button ph-sessions-more" onClick={showMore}>{TEXT.showMore}</button>}
       </> : nothingAnswered ? <p className="ph-sessions-empty">{TEXT.searching}</p>
         : <>
-          {empty && <p className="ph-sessions-empty">{TEXT.nothingFound}</p>}
+          {empty && manager.hits.length === 0 && <p className="ph-sessions-empty">{TEXT.nothingFound}</p>}
           {answered !== null && answered.rows.length > 0 && <>
             <h2 className="ph-sessions-heading">{TEXT.sessionsHeading}</h2>
             <ul className="ph-sessions-rows" data-testid="sessions-found">
@@ -266,11 +285,12 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
           {showStart && !empty && <>
             <h2 className="ph-sessions-heading">{TEXT.startHeading}</h2>
             {hits.length > 0 && <ul className="ph-sessions-rows" data-testid="items-found">
-              {hits.map(hit => <ItemRow key={`${hit.kind}-${hit.item_id ?? hit.external_id}`} hit={hit} onTap={tapHit} />)}
+              {hits.map(hit => <ItemRow key={`${hit.kind}-${hit.item_id ?? hit.external_id}`} hit={hit} onTap={tapHit} inManager={managerOf(hit) !== undefined} />)}
             </ul>}
             {shopNow === null && <p className="ph-sessions-empty">{TEXT.searchingShop}</p>}
             {shopNow?.failed && <p className="ph-sessions-empty">{TEXT.shopUnavailable}</p>}
           </>}
+          {starting && <ManagerGroup token={token} view={manager} canStart={hit => fresh !== null && skuOf(hit) !== null} onTap={setPicked} />}
           {starting && freshSku !== null && <h2 className="ph-sessions-heading">
             <button type="button" className="ph-sessions-new" onClick={() => setSheet(true)}>{newItemHeading(freshSku)}</button>
           </h2>}
@@ -280,6 +300,14 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
       onClose={() => setSheet(false)} onStart={item_type => {
         setSheet(false);
         onStart?.({ kind: 'new', sku: freshSku, title: q, item_type }, freshSku, q === '' ? freshSku : q);
+      }} />}
+    {picked !== null && fresh !== null && skuOf(picked) !== null && <NewItemSheet sku={skuOf(picked) ?? ''} types={fresh.types} typesFailed={fresh.types_failed}
+      barcode={picked.barcode} proposedType={picked.proposed_type}
+      onClose={() => setPicked(null)} onStart={item_type => {
+        const sku = skuOf(picked) ?? '';
+        setPicked(null);
+        // The Mac names the item by its SKU (Manager gives no title).
+        onStart?.({ kind: 'supplier', supplier_id: picked.supplier_id, folded: null, sku, title: '', item_type, barcode: picked.barcode }, sku, sku);
       }} />}
   </div>;
 }

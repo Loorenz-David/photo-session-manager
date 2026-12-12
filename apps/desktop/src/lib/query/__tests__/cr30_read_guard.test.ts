@@ -107,7 +107,7 @@ describe('CR31·C7 the phone reads only through its client', () => {
   it('cr31_c7c_every_phone_api_export_is_in_exactly_one_class', () => {
     expect(classifyPhone(REPO)).toEqual([]);
     expect(PHONE_CLASSES.READ).toEqual(['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields']);
-    expect(PHONE_CLASSES.ON_DEMAND).toEqual(['hello', 'searchShop', 'newItem']);
+    expect(PHONE_CLASSES.ON_DEMAND).toEqual(['hello', 'searchShop', 'newItem', 'searchManager', 'managerImage']); // MG8·U3: the phone's Manager search
   });
 
   it('cr31_c7c_a_new_phone_export_is_unclassified', () => {
