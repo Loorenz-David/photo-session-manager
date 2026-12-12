@@ -261,15 +261,20 @@ pub fn status(data: &Json) -> Result<ItemStatus, WorkError> {
     })
 }
 
+/// Contract §7: `photographyRef` is sent only when there is one (MC-MG12 §7: a reference
+/// mismatch is resent without it).
 pub fn completion_body(req: &CompletionRequest) -> Json {
-    json!({
+    let mut body = json!({
         "workerId": req.worker_id,
         "item": item(&req.item),
-        "photographyRef": req.work_ref,
         "markTimeInaccurate": req.mark_inaccurate,
         "instanceId": req.instance_id,
         "sessionRef": req.session_ref,
-    })
+    });
+    if let (Some(work_ref), Some(fields)) = (&req.work_ref, body.as_object_mut()) {
+        fields.insert("photographyRef".into(), Json::String(work_ref.clone()));
+    }
+    body
 }
 
 pub fn completion(data: &Json) -> Result<CompletionAnswer, WorkError> {

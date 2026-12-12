@@ -743,6 +743,20 @@ pub trait Store: Send + Sync {
     fn record_task_work(&self, item_id: i64, at: i64, work_ref: Option<&str>) -> Result<()>;
     /// MC-MG13 §2: the most recent non-null work reference of a 200 about the item.
     fn set_work_ref(&self, item_id: i64, work_ref: &str, at: i64) -> Result<()>;
+    /// MC-MG12 §4: the lowest-id `pending` completion row when its `next_at` is at or before
+    /// `now` (`None` also when that row is not due yet: later rows wait behind it).
+    fn work_completion_due(&self, now: i64) -> Result<Option<crate::domain::work::Completion>>;
+    /// A delivery's outcome: the row's `work_ref`, `state`, `attempts`, `next_at`,
+    /// `held_reason`, `result` and `final_at` become `row`'s.
+    fn work_completion_update(&self, row: &crate::domain::work::Completion) -> Result<()>;
+    /// MC-MG12 §7: every `held` row becomes `pending`, due at `now` (its reason cleared).
+    /// Returns how many.
+    fn work_completions_release_held(&self, now: i64) -> Result<usize>;
+    /// The `held` rows, in id order.
+    fn work_completions_held(&self) -> Result<Vec<crate::domain::work::Completion>>;
+    /// MC-MG12 §9: deletes the `final` rows whose final answer came before `before`. Returns how
+    /// many.
+    fn work_completions_prune(&self, before: i64) -> Result<usize>;
     /// MC-MG14 §3, one transaction: the item's link to the item supplier becomes `supplier_id`
     /// when it has none, and its barcode becomes `barcode_if_empty` when it has none (empty after
     /// trimming). Returns the different link the item already had, which is kept.

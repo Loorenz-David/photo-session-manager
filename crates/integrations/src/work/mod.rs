@@ -16,7 +16,7 @@ use psm_core::{
     services::{
         health::HealthService,
         remote::RemoteItems,
-        work::{TEXT_ADDRESS, Tracker, WorkService, WorkServiceParts},
+        work::{TEXT_ADDRESS, Tracker, WorkService, WorkServiceParts, outbox::OutboxMemory},
     },
 };
 use psm_infra::{paths::AppPaths, settings_file::Settings};
@@ -34,6 +34,8 @@ pub struct WorkRuntime {
     pub instance_id: String,
     /// The activity tracker's memory: every `WorkService` the app builds shares it.
     pub tracker: Arc<Tracker>,
+    /// MG7: the completion outbox's memory (its lane, the asleep wait).
+    pub outbox: Arc<OutboxMemory>,
 }
 
 impl WorkRuntime {
@@ -41,6 +43,7 @@ impl WorkRuntime {
         let instance_id = format!("psm-{}", uuid::Uuid::new_v4());
         Self {
             tracker: Arc::new(Tracker::new(instance_id.clone())),
+            outbox: Arc::new(OutboxMemory::new()),
             instance_id,
         }
     }
@@ -205,6 +208,7 @@ pub fn build_work(parts: WorkParts) -> Arc<WorkService> {
         store: parts.store,
         remote: parts.remote,
         memory: parts.runtime.tracker.clone(),
+        outbox: parts.runtime.outbox.clone(),
     }))
 }
 

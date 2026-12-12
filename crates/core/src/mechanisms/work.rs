@@ -1,5 +1,7 @@
 //! Pure work-tracking rules.
-use crate::domain::work::{Desired, ItemRef, OffReason, SupplierHit};
+use crate::domain::work::{
+    Desired, ItemRef, ItemStatus, OffReason, StepState, StepStatus, SupplierHit,
+};
 
 fn clean(value: Option<&str>) -> Option<String> {
     value
@@ -142,6 +144,12 @@ pub fn set_retry_delay_s(attempt: u32) -> u32 {
 }
 pub fn outbox_backoff_ms(attempt: u32) -> i64 {
     (1000i64 << attempt.saturating_sub(1).min(10)).min(600_000)
+}
+/// MC-MG13 §3 (card I1 = b): a completion marks the time inaccurate only when the status read at
+/// delivery shows an open Photography step that nobody ever worked on (`pending`) and no task
+/// work on the item was accepted from this Mac.
+pub fn mark_wanted(status: &ItemStatus, untracked: bool) -> bool {
+    status.status == StepStatus::Open && status.step_state == Some(StepState::Pending) && untracked
 }
 pub fn unlinked_description(barcode: Option<&str>, sku: &str) -> String {
     format!(
@@ -314,6 +322,30 @@ mod tests {
             ]
         );
         assert_eq!(outbox_backoff_ms(12), 600000);
+    }
+    fn status(status: StepStatus, step_state: Option<StepState>) -> ItemStatus {
+        ItemStatus {
+            status,
+            step_state,
+            work_ref: Some("tsp_9".into()),
+            completed_before: false,
+        }
+    }
+    #[test]
+    fn mg7_c8_mark_wanted() {
+        use StepState::*;
+        use StepStatus::*;
+        // C8(a): an open step never worked on, never tracked here.
+        assert!(mark_wanted(&status(Open, Some(Pending)), true));
+        // C8(b): worked steps are never marked.
+        assert!(!mark_wanted(&status(Open, Some(Working)), true));
+        assert!(!mark_wanted(&status(Open, Some(Paused)), true));
+        // C8(c): tracked here.
+        assert!(!mark_wanted(&status(Open, Some(Pending)), false));
+        // C8(d): not open.
+        assert!(!mark_wanted(&status(Addable, None), true));
+        assert!(!mark_wanted(&status(Unavailable, None), true));
+        assert!(!mark_wanted(&status(Open, None), true));
     }
     #[test]
     fn mg1_c4a_barcode() {

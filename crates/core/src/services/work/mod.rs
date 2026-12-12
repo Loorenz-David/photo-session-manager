@@ -134,11 +134,15 @@ pub struct WorkService {
     supplier: Arc<dyn ItemSupplier>,
     clock: Arc<dyn Clock>,
     events: Arc<dyn EventSink>,
-    _health: Arc<HealthService>,
+    health: Arc<HealthService>,
     store: Arc<dyn Store>,
     remote: Arc<RemoteItems>,
     /// The process's tracker memory (survives a rebuild of the app).
     tracker: Arc<Tracker>,
+    /// MG7: the completion outbox's memory for the process (survives a rebuild of the app).
+    outbox: Arc<outbox::OutboxMemory>,
+    /// MG7 (D9): this service has put the held rows on Health once.
+    held_synced: std::sync::atomic::AtomicBool,
     /// The last Test connection's answer since the key changed (`None`: untested).
     tested: Mutex<Option<WorkTest>>,
     /// One save at a time (read, merge, write).
@@ -158,6 +162,8 @@ pub struct WorkServiceParts {
     pub remote: Arc<RemoteItems>,
     /// The process's tracker memory (`WorkRuntime`).
     pub memory: Arc<Tracker>,
+    /// MG7: the process's outbox memory (`WorkRuntime`).
+    pub outbox: Arc<outbox::OutboxMemory>,
 }
 
 impl WorkService {
@@ -171,10 +177,12 @@ impl WorkService {
             supplier: parts.supplier,
             clock: parts.clock,
             events: parts.events,
-            _health: parts.health,
+            health: parts.health,
             store: parts.store,
             remote: parts.remote,
             tracker: parts.memory,
+            outbox: parts.outbox,
+            held_synced: std::sync::atomic::AtomicBool::new(false),
             tested: Mutex::new(None),
             saving: Mutex::new(()),
         }
@@ -249,7 +257,7 @@ impl WorkService {
             idle_minutes: s.idle_minutes,
             key_stored,
             status: self.connection(key_stored),
-            held: vec![],
+            held: self.held_rows()?,
         })
     }
 
@@ -323,6 +331,7 @@ impl WorkService {
             self.write(&s)?;
         }
         self.settings_changed(cause)?;
+        self.release_held()?;
         self.settings()
     }
 
@@ -337,6 +346,7 @@ impl WorkService {
         tracing::info!(target: "psm::work", "work.key set");
         self.changed();
         self.settings_changed(Cause::Settings)?;
+        self.release_held()?;
         self.settings()
     }
 
@@ -352,6 +362,7 @@ impl WorkService {
             self.write(&s)?;
         }
         self.settings_changed(Cause::Settings)?;
+        self.release_held()?;
         self.settings()
     }
 

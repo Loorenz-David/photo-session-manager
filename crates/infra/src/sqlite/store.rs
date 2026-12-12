@@ -1358,6 +1358,50 @@ fn publish_item(conn: &Connection, id: i64) -> Result<PublishItem> {
     })
 }
 
+/// MG7: the columns `completion_row` reads, in order.
+const COMPLETION_COLUMNS: &str = "id, session_id, item_id, session_ref, worker_id, item_ref, \
+     work_ref, untracked, state, attempts, next_at, held_reason, result, final_at, created_at";
+
+type CompletionRow = (psm_core::domain::work::Completion, String, String);
+
+/// One `work_completions` row (its item reference and state still text).
+fn completion_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<CompletionRow> {
+    Ok((
+        psm_core::domain::work::Completion {
+            id: r.get(0)?,
+            session_id: r.get(1)?,
+            item_id: r.get(2)?,
+            session_ref: r.get(3)?,
+            worker_id: r.get(4)?,
+            item: psm_core::domain::work::ItemRef {
+                supplier_id: None,
+                barcode: None,
+                sku: None,
+            },
+            work_ref: r.get(6)?,
+            untracked: r.get(7)?,
+            state: psm_core::domain::work::CompletionState::Pending,
+            attempts: r.get(9)?,
+            next_at: r.get(10)?,
+            held_reason: r.get(11)?,
+            result: r.get(12)?,
+            final_at: r.get(13)?,
+            created_at: r.get(14)?,
+        },
+        r.get(5)?,
+        r.get(8)?,
+    ))
+}
+
+fn map_completion(
+    (mut row, item_ref, state): CompletionRow,
+) -> Result<psm_core::domain::work::Completion> {
+    row.item = from_json(&item_ref)?;
+    row.state = psm_core::domain::work::CompletionState::parse(&state)
+        .ok_or_else(|| Error::InvalidData(format!("completion state {state}")))?;
+    Ok(row)
+}
+
 /// The columns `photo_link_row` reads, in order.
 const PHOTO_LINK_COLUMNS: &str = "photo_id,item_id,role,external_id,upload_state,export_sha256,superseded_ids,revision,retouch_gen,slot,composition_rev";
 type PhotoLinkRow = (
@@ -4963,6 +5007,74 @@ impl Store for SqliteStore {
         )
         .map_err(db)?;
         Ok(())
+    }
+    fn work_completion_due(&self, now: i64) -> Result<Option<psm_core::domain::work::Completion>> {
+        let conn = self.locked()?;
+        let head = conn
+            .query_row(
+                &format!(
+                    "SELECT {COMPLETION_COLUMNS} FROM work_completions \
+                     WHERE state='pending' ORDER BY id LIMIT 1"
+                ),
+                [],
+                completion_row,
+            )
+            .optional()
+            .map_err(db)?;
+        head.map(map_completion)
+            .transpose()
+            .map(|row| row.filter(|r| r.next_at <= now))
+    }
+    fn work_completion_update(&self, row: &psm_core::domain::work::Completion) -> Result<()> {
+        let conn = self.locked()?;
+        conn.execute(
+            "UPDATE work_completions SET work_ref=?1, state=?2, attempts=?3, next_at=?4, \
+             held_reason=?5, result=?6, final_at=?7 WHERE id=?8",
+            params![
+                row.work_ref,
+                row.state.as_str(),
+                row.attempts,
+                row.next_at,
+                row.held_reason,
+                row.result,
+                row.final_at,
+                row.id
+            ],
+        )
+        .map_err(db)?;
+        Ok(())
+    }
+    fn work_completions_release_held(&self, now: i64) -> Result<usize> {
+        let conn = self.locked()?;
+        conn.execute(
+            "UPDATE work_completions SET state='pending', held_reason=NULL, next_at=?1 \
+             WHERE state='held'",
+            [now],
+        )
+        .map_err(db)
+    }
+    fn work_completions_held(&self) -> Result<Vec<psm_core::domain::work::Completion>> {
+        let conn = self.locked()?;
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT {COMPLETION_COLUMNS} FROM work_completions WHERE state='held' ORDER BY id"
+            ))
+            .map_err(db)?;
+        stmt.query_map([], completion_row)
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(db)?
+            .into_iter()
+            .map(map_completion)
+            .collect()
+    }
+    fn work_completions_prune(&self, before: i64) -> Result<usize> {
+        let conn = self.locked()?;
+        conn.execute(
+            "DELETE FROM work_completions WHERE state='final' AND final_at < ?1",
+            [before],
+        )
+        .map_err(db)
     }
     fn set_work_ref(&self, item_id: i64, work_ref: &str, at: i64) -> Result<()> {
         let conn = self.locked()?;
