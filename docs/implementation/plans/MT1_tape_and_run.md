@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT1 — The tape and the measuring run (book `10I` MC-MT1…MC-MT12, MC-MT14; backend)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (opus, fix 1) — B1-1 a typed value writes the position `choose` settled on; B2-1 `TestTape::state()` reads the runtime's tape state, `wake()` no longer advances the copy; §7.3 gate green
+**Tracker:** APPROVED 2026-12-12 (opus, re-review r2, APPROVED_WITH_NOTES) — B1-1 and B2-1 resolved; no MUST; notes N1–N10 in `backlog_tape/MT1_tape_and_run.md`
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. MT1 depends on 10I being
 RATIFIED with its inventory ratified: header "RATIFIED 2026-12-11 … inventory done 2026-12-12 (D40)".)
@@ -388,3 +388,13 @@ manager; the run holder's observer queues, never locks), `04_change_impact.md` (
   testkit, then the rest): build 0 · testkit 2419 · other crates green (psm-research-tool `u3_report_and_replay` a22_c3a
   / a22_c4b failed once under the parallel workspace run, green on both reruns, untouched code) · clippy 0 · fmt 0 ·
   typecheck 0 · `npm test` 296 / 2126.
+- **2026-12-12 · re-review r2 (opus) — APPROVED_WITH_NOTES.** Perimeter: `678a2365` touches only the six allowed files
+  (C4(e)'s one-line assertion change is the declared, plan-conforming B2-1 follow-on). B1-1 resolved: `type_value`
+  writes to `run.position` after `choose` (list: `min(requested|first_missing, first_missing)`; stored entry kept →
+  replace; full list and non-list unchanged); test `mt1_b1_1_…` asserts the exact stored lists at `t.runtime` and
+  bites on the r1 wrong outcomes. B2-1 resolved: `TestTape::state()` = `runtime.tape_state()`, `wake()` only wakes the
+  runtime; C2(c) now reddens if the runtime stops advancing its tape service. Checks on `f6161ae1` (clean): `tape::` 90 ·
+  psm-core 303 · psm-integrations 171 · clippy 0 · fmt 0 · typecheck 0; full testkit not re-run (all `TestTape` /
+  `type_value` users covered; implementer stamp 2419 on the same production tree). Triage: nothing blocking, no MUST.
+  New notes N9 (fix handoff misstates the `asking_count` write position: it is the requested entry, not entry 1;
+  unchanged behaviour, joins N3) and N10 (`psm-research-tool` a22_c3a/a22_c4b flaky under parallel load). No probes.

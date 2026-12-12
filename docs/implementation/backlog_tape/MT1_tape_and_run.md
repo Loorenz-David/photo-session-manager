@@ -38,3 +38,17 @@ Notes never block (flow §5). Each: what, why it matters, where it should land.
 - **N8 · Process: two names for the reviewer's note file.** The review prompt says `docs/implementation/backlog.md`;
   the plan and `master_plan_tape.md` §3 say `backlog_tape/<id>.md`. This file follows the plan; `backlog.md` carries a
   one-line pointer as the other tracks do. Destination: the review prompt template of this track.
+
+## Review r2 (opus, 2026-12-12)
+
+- **N9 · The fix handoff misstates what typing during the count question writes (joins N3).** The fix handoff says
+  `type_value(…, Some(e), …)` during `asking_count` writes to entry 1. In fact `choose` → `enter` keeps the requested
+  entry in the position, so the write goes to entry `e`. On an empty list with `e > 1`, `reading_value` refuses it
+  (`invalid_value`). With `None` it goes to entry 1. Behaviour is unchanged by the fix. Whoever settles N3 (what the
+  keypad does during the count question) should start from this, not from the handoff sentence. Destination: with
+  N3 (orchestrator / MT2 plan).
+- **N10 · `psm-research-tool` `u3_report_and_replay::a22_c3a` and `a22_c4b` failed once under the parallel workspace
+  run** in the fix's stamp, then passed on two reruns. That code is untouched by MT1 and does not use the measuring
+  code. A flaky pair makes a future §7.3 gate look red for no reason. Destination: orchestrator (research track
+  backlog).
+- **N2 destination update.** The fix did not take N2, so its destination is now MT2.
