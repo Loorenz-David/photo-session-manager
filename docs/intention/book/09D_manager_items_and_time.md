@@ -21,7 +21,7 @@ Manager is the owner's operations application: it owns tasks, the Photography wo
 costs. Until now a piece could only be photographed after Manager had created its Shopify product. With this chapter:
 
 - **Session Manager finds the piece in Manager.** The New session search also shows Manager's items (from three typed
-  characters, by SKU or article number), with Manager's category, upholstery and a preview photo to recognise it. The
+  characters, by SKU or article number), on the same card as a shop result with Manager's preview photo (E36). The
   photographer picks one and shoots; the Shopify product is created at the first publish, as for any local item.
 - **Session Manager tells Manager, moment to moment, which piece the photographer is working on**, and whether it is
   first-time photography (the piece was never published) or work on an already-published piece. Manager turns that
@@ -91,14 +91,16 @@ page with the reason.
 
 - The New session search sends the typed text to Manager **as `q`** once it has 3 or more characters (debounced as
   the shop search), alongside the shop and Mac searches. Manager hits form their own group, **"In Manager"**, in
-  Manager's order (contract §5.1), each with SKU, article number, category, upholstery (name, swatch), and the preview
-  photo; `truncated` shows "More in Manager: type more". An empty answer is "Nothing in Manager".
+  Manager's order (contract §5.1), each on **the same card as a shop result** (the same fields, Manager's preview photo
+  as its picture; owner 2026-12-12, E36: the search shows no difference between found items, and upholstery is a
+  later item property, not identity, so it is not shown); `truncated` shows "More in Manager: type more". An empty answer is "Nothing in Manager".
 - A piece found in more than one place is shown once: a Manager hit whose SKU or article number equals a Mac item's or
   a shop product's SKU or barcode (exact) is folded into that row, which gains "· in Manager".
 - **Picking a Manager hit** (card 5): makes a local item (or reuses the Mac item it folded into) with the hit's `sku`
   (proposed by 05B rules if Manager has none), `barcode` = `articleNumber`, and an `item_links` row (`manager`,
   `itemId`). The item type is proposed from Manager's category name; the photographer confirms as for any new item.
-  The preview photo is **never** stored, cached on disk or published (contract §5.1); upholstery is shown only.
+  The preview photo is **never** stored, cached on disk or published (contract §5.1); upholstery is neither shown nor
+  stored (E36).
 - Manager unreachable or not configured: the group is absent (a small "Manager unavailable" note when configured);
   shop and Mac results are unaffected.
 - **On the phone too** (owner 2026-12-11: "the phone should be capable of searching in manager results just like the
@@ -162,7 +164,10 @@ A small **time indicator** in the header (design: card 7) shows the tracking sta
 
 - Each launch makes a new `instanceId` (UUID); the sequence starts at 1 and lives in memory.
 - On launch, `GET` the activity (`user`): whatever it says, send a `set` of §6.1's state (normally nothing;
-  `takeOver: false`). A `current` left from a crash is thereby stopped; `INSTANCE_SUPERSEDED` (another Mac owns it) is
+  `takeOver: false`). A `current` left from a crash is thereby stopped. **Crash relaunch (owner 2026-12-12, card MG3-1 (b), E36):** the Mac
+  keeps its last launch's `instanceId`; when Manager's current activity is owned by that instance (this Mac's own
+  leftover), the launch `set` carries `takeOver: true` and the time continues without the photographer acting. Another
+  Mac's activity is never taken over; `INSTANCE_SUPERSEDED` (another Mac owns it) is
   shown, not fought. **This launch reconciliation never wakes Manager**: asleep means its sweeper already stopped any
   left-over time (Manager sleeps only after 30 quiet minutes), and nobody is waiting; the first `set` the photographer
   causes does the work instead (shaper's resolution: stricter than wake §3.3, avoids night-time wake alerts, wake §4).
@@ -633,7 +638,18 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
    because the chapter did not name the phone); Manager's categories are the shop's product types, so the same-name
    proposal suffices and the mapping table leaves the scope ladder. Planned as MG6·U4 and MG8·U3.
 
-## 16. ⚠ OWNER DECISIONS REQUIRED (0; card I1 answered (b) 2026-12-11, R-MG1…R-MG8 ratified; cards 1–9 answered 2026-12-11)
+10. 2026-12-12 — Owner, after MG1…MG9 were built: (i) the "In Manager" hits use the same card as shop results, no
+   upholstery or swatch (upholstery is a later item property, not identity) (§2, §5); (ii) card MG3-1 answered (b):
+   after a crash this Mac takes back its own leftover activity at launch (§6.5). Both are corrections still to build
+   (`docs/implementation/corrections_manager.md`, MGC1–MGC2); changelog E36.
+
+## 16. ⚠ OWNER DECISIONS REQUIRED (0; card MG3-1 answered (b) 2026-12-12; card I1 answered (b) 2026-12-11, R-MG1…R-MG8 ratified; cards 1–9 answered 2026-12-11)
+
+**Card MG3-1 — After a crash, should this Mac take back its own leftover time at relaunch?** (answered (b), owner 2026-12-12: "yes b")
+*Story.* The app crashes while you shoot PSMT-01; you restart it within a minute. Manager still holds the crashed
+copy's time and refuses the new one as "another device", so nothing is booked until you act. *Branches.* (a) keep;
+(b) the Mac remembers its last launch and takes back only its own leftover. *Answer.* (b), §6.5. *Trace.* MG3 review
+r1, probe P4, MC-MG11 §4.
 
 **Card I1 — When a piece is republished, may Session Manager mark Manager's photo time as wrong?** (answered (b), owner 2026-12-11; carried out as MC-MG13 §3)
 *Story.* You shoot the armchair on the studio Mac; Manager books 40 real minutes, and the first publish closes the

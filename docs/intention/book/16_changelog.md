@@ -896,3 +896,10 @@ E35. **2026-12-11 — Owner: Manager search on the phone; categories are product
 "The phone should be capable of searching in manager results just like the pc": the phone's New session search gets
 the "In Manager" group and the same pick. Manager's categories are the shop's product types ("the same system"): the
 type is proposed by name, no mapping table. Added to the plan as MG6·U4 (backend) and MG8·U3 (phone screen).
+
+E36. **2026-12-12 — Owner corrections after the Manager build** (09D §2, §5, §6.5, §15 entry 10, §16 card MG3-1).
+"I want the same cards as shopify cards display, that search shouldn't show differences on the found items; upholstery
+was a property left for item properties … not a first class identity": the "In Manager" hits use the shop result's
+card, no upholstery or swatch. Card MG3-1 "yes b": after a crash the Mac takes back its own leftover activity at
+launch, never another Mac's. Recorded as corrections MGC1–MGC2 (`docs/implementation/corrections_manager.md`), not
+started until the owner returns with more.
