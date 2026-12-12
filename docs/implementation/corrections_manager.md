@@ -1,7 +1,7 @@
 # Manager integration — pending corrections (not started)
 
 Owner, 2026-12-12, after MG1…MG9 were approved and before the first try-out: "we will keep them as a list of fixes we
-will correct once I come back with more correction". **Started 2026-12-12** with MGC4 (owner: "let's fix this"). These are planned together with the new ones as a corrections track on `feature/manager-integration` (book first:
+will correct once I come back with more correction". **Built 2026-12-12** (MGCa `79c1fbeb`, MGCb `680f352a`, both APPROVED); started with MGC4 (owner: "let's fix this"). These are planned together with the new ones as a corrections track on `feature/manager-integration` (book first:
 09D is already amended for MGC1–MGC2, changelog E36).
 
 | Id | Correction | Book | Where it lands |

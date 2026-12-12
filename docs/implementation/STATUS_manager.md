@@ -21,8 +21,8 @@ production Manager is never written; live checks run against `tools/manager_loca
 | `MG7_completion_outbox` | APPROVED 2026-12-12 (`9b92e34b`, with notes) | `narratives/MG7_completion_outbox.md` |
 | `MG8_search_and_correction_screens` | APPROVED 2026-12-12 (`708ad55d`, with notes) | `narratives/MG8_search_and_correction_screens.md` |
 | `MG9_live_check` | APPROVED 2026-12-12 (`ff06db4d`, with notes) | `narratives/MG9_live_check.md` |
-| `MGCa_header_avatar_and_cards` | NOT_STARTED | `narratives/MGCa_header_avatar_and_cards.md` (draft) |
-| `MGCb_relaunch_and_hit_shape` | NOT_STARTED | `narratives/MGCb_relaunch_and_hit_shape.md` (draft) |
+| `MGCa_header_avatar_and_cards` | APPROVED 2026-12-12 (`79c1fbeb`, with notes) | `narratives/MGCa_header_avatar_and_cards.md` |
+| `MGCb_relaunch_and_hit_shape` | APPROVED 2026-12-12 (`680f352a`, with notes) | `narratives/MGCb_relaunch_and_hit_shape.md` |
 
 - **2026-12-11: plans written** (planner Claude Opus 5.5; handoff `handoffs/reviewer/handoff_manager_plan_r1.md`).
   9 milestones, 24 units, 123 criteria, 312 rows (`master_plan_manager.md` §7). No owner card.
@@ -33,9 +33,9 @@ production Manager is never written; live checks run against `tools/manager_loca
   `~/.psm-local-manager/`); the orchestrator ran `tools/manager_local/run.sh live` unchanged: 29 passed, 0 failed
   (`docs/intention/evidence/manager_live_check.md`); closing gate green (4412 Rust, 2206 web tests). Reviewer notes per
   milestone: `backlog_manager/`. MG3's owner card answered (b) 2026-12-12 (E36).
-- **Pending corrections (not started, owner 2026-12-12):** `corrections_manager.md` (MGC1 same cards as the shop,
-  MGC2 crash relaunch takes back its own time). Started only when the owner returns with more corrections.
+- **Corrections MGC1–MGC4** (`corrections_manager.md`, E36–E37): started 2026-12-12 at the owner's "let's fix this".
 - 2026-12-12: merged to `main` for the owner's try-out; the branch and worktree stay for debugging.
 - **2026-12-12: corrections planned** (planner Claude Opus 5.5; handoff
   `handoffs/reviewer/handoff_manager_corrections_plan_r1.md`). MGC1–MGC4 as 2 milestones, 5 units, 20 criteria,
   76 rows (`master_plan_manager.md` §12); run order `phases_manager_corrections.txt`. No owner card.
+- 2026-12-12 18:07 (orchestrator): **MGCa and MGCb APPROVED** (live check 31/31 with the crash relaunch rows). Merged to main for the try-out after the gate.
