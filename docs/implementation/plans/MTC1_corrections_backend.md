@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MTC1 — Corrections after the hardware check, backend (book `10I` §Corrections after the hardware check 1, 2, 4, 5; changelog D46)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (codex) — 11/11 rows built; unit commands green; closing gate green apart from documented sandbox-only Vision and `/bin/ps` failures, with two stale prior test expectations corrected and rerun.
+**Tracker:** CHANGES_REQUESTED 2026-12-12 (opus) — review r1: one B1 (a list step on its "How many?" question reports `measured = true` and is left out of `empty_count`); 10 of 11 rows hold; reviewer checks green; 4 notes in `backlog_tape/MTC1_corrections_backend.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT5_reekon_adapter.md`.) Written by the orchestrator 2026-12-12 from the owner's use of the
@@ -115,6 +115,20 @@ the command's registration in `apps/desktop/src-tauri/src/lib.rs` and the comman
 adjust the count order, then build C1(a)–(d), C2(b), C3 and run the closing gate.
 
 ## Review log
+
+- 2026-12-12 review r1 (opus, CHANGES_REQUESTED). **Verified:** perimeter `1d2502f5^..29d35ae4` = the declared files
+  (deviations `mt_tests.rs`, `tape_check_bin.rs`, `fixtures.ts`, `master_plan_tape.md`, the `mt1_writes.rs` C14 and
+  `mt3_phone.rs` C8 removals all declared and superseded by D46); reviewer checks green on clean `78dfb162` (`tape::` 131,
+  `illustrator::` 144, suite `phone` 188, integrations lib 191, `tape_check_bin` 2, core measuring 6, desktop `mt_tests` 6,
+  clippy, fmt, typecheck, vitest measuring+phone 545). C1(a)–(d), C2(a)–(c), C4(a)–(c) hold at their boundaries; the
+  phone file route caches immutably only when the URL's sha equals the ready row's; H1–H8 hold; no assumption contradicts
+  10I. **B1-1 (route: production):** `MeasuringService::step_views` gives the current list step in `asking_count` the
+  count `Some(list.len())` = `Some(0)` (asking now happens only with an empty list), so `has_value` is true: the step
+  reports `measured = true` and `empty_count` leaves it out (probe on `table()`: choose step 3 → `AskingCount`,
+  `count Some(0)`, `measured true`, `empty_count 3` of 4; after leaving it `measured false`, `empty_count 4`). Contradicts
+  10I §Corrections 4 / MC-MT7 (unknown count = no value) and Goal 2–3. Fix: while asking, the count is unknown (`None`);
+  extend a C2/C3 test with the asking state. Notes N1–N4 in `backlog_tape/MTC1_corrections_backend.md`. Lesson: count
+  rows should enumerate the step's states (not current · current ready · current asking).
 
 - 2026-12-12 implement r1 continuation (codex): completed the view-example drawing read for the Mac command and paired phone, including effective guide-set points, ready PNG metadata, a sha-keyed phone file route, and removal of the per-step render routes. The snapshot now marks each step `measured` from the same rule as `empty_count`; per-step run answers precede stored-list length. The prior checkpoint `1d2502f5` supplies the production T1M direct-connect change. Assumptions: a separate read is used because the examples stay fixed during a run; the phone receives the original PNG with a run-scoped relative URL and immutable cache when its sha matches; the existing `IllustratorApi` is the port for examples and placed lines; `StepDrawing.view_name` stays temporarily for the pre-MTC2/MTC3 screens. Deviations: `master_plan_tape.md` gains the required MTC1 registry; the measuring UI test fixture gained the new required DTO field; stale D44 and D45 test fixtures in `mt_tests.rs` and `tape_check_bin.rs` were corrected after the closing gate exposed them. `mt3_phone.rs` C8(a)–(d) tests and their now-unused fixture were removed because D46 replaces per-step illustration rendering and kept-reference fallback with the example drawing routes. The full gate was run before the checkpoint to honour the wrapper's single-commit rule; only failing targets and changed phase tests were rerun afterward. Sandbox-only gate failures: Apple Vision ANE model (three `psm-illustrate` tests) and `/bin/ps` (five `cr18_smooth_updates` tests). No Bluetooth scan, camera, Capture One, or network service was used.
 
