@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG9 — Live check against a local Manager (book `09D` §14, §14.1, MC-MG13 §3 (the owed probe); M-MG1–M-MG4, M-MG2, M-MG6)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED
 
 > **Resume note (orchestrator, 2026-12-12).** The first implement session was cut off by a usage limit
 > mid-way through Unit 1. Its work is uncommitted in the working tree (tools/manager_local edits and

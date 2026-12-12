@@ -69,7 +69,10 @@ impl Call {
         self.method == "POST" && self.path.ends_with("/photography/items/complete")
     }
     fn is_mark(&self) -> bool {
-        self.method == "POST" && self.path.ends_with("/photography/items/mark-time-inaccurate")
+        self.method == "POST"
+            && self
+                .path
+                .ends_with("/photography/items/mark-time-inaccurate")
     }
     /// `data.applied` of a 200, or the refusal code of an error answer.
     fn answer(&self) -> String {
@@ -442,8 +445,7 @@ fn publish(a: &TestApp, session: i64) -> bool {
     a.review()
         .classify(photo.id, Classification::Main)
         .expect("main");
-    if a
-        .app
+    if a.app
         .publish
         .as_ref()
         .expect("publish")
@@ -500,7 +502,9 @@ fn main() {
         arg(&args, "--state"),
         arg(&args, "--run"),
     ) else {
-        eprintln!("usage: manager_live --server <url> --wake <url> --state <state.json> --run <run.sh>");
+        eprintln!(
+            "usage: manager_live --server <url> --wake <url> --state <state.json> --run <run.sh>"
+        );
         std::process::exit(2);
     };
     // The run never starts against anything but this Mac (09D §14, card 9).
@@ -515,7 +519,13 @@ fn main() {
             eprintln!("No launcher state file (is `run.sh up` running?).");
             std::process::exit(2);
         });
-    let text = |p: &str| state.pointer(p).and_then(Json::as_str).unwrap_or("").to_owned();
+    let text = |p: &str| {
+        state
+            .pointer(p)
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_owned()
+    };
     let live = Live {
         guard: Arc::new(Guard {
             inner: ReqwestManager::new().expect("transport"),
@@ -544,7 +554,10 @@ fn main() {
         true,
         "",
     );
-    println!("  ({total} calls through the host guard, 0 elsewhere; {:.0} s)", started.elapsed().as_secs_f64());
+    println!(
+        "  ({total} calls through the host guard, 0 elsewhere; {:.0} s)",
+        started.elapsed().as_secs_f64()
+    );
     let results = live.results.lock().unwrap();
     let failed = results.iter().filter(|(_, ok)| !ok).count();
     println!("PSM_ROWS {} {failed}", results.len() - failed);
@@ -555,13 +568,17 @@ fn scenarios(live: &Live) {
     println!("- MG9·C2(a) a new instance per launch");
     let mut a = live.app();
     let first = puts(&live.guard.calls()).first().map(|c| (*c).clone());
-    let owner_1 = live.activity()["ownerInstanceId"].as_str().map(str::to_owned);
+    let owner_1 = live.activity()["ownerInstanceId"]
+        .as_str()
+        .map(str::to_owned);
     let from = live.guard.calls().len();
     a.kill_and_restart().expect("restart");
     a.tick(5_000).expect("tick");
     let calls = live.guard.calls();
     let second = puts(&calls[from..]).first().map(|c| (*c).clone());
-    let owner_2 = live.activity()["ownerInstanceId"].as_str().map(str::to_owned);
+    let owner_2 = live.activity()["ownerInstanceId"]
+        .as_str()
+        .map(str::to_owned);
     let launch_ok = |c: &Option<Call>| {
         c.as_ref().is_some_and(|c| {
             c.body()["sequence"] == 1 && c.body()["intent"] == "set" && c.status == Some(200)
@@ -594,7 +611,11 @@ fn scenarios(live: &Live) {
     let hits = match found {
         SupplierSearch::Hits { hits, .. } => hits,
         other => {
-            live.check("MG9·C5(b) search PSMT → 5 hits", false, format!("{other:?}"));
+            live.check(
+                "MG9·C5(b) search PSMT → 5 hits",
+                false,
+                format!("{other:?}"),
+            );
             vec![]
         }
     };
@@ -848,7 +869,8 @@ fn scenarios(live: &Live) {
         "MG9·C2(b) the retry carries the same bytes and Manager answers unchanged or stale_ignored",
         same_bytes
             && retry.is_some_and(|r| {
-                r.status == Some(200) && matches!(r.answer().as_str(), "unchanged" | "stale_ignored")
+                r.status == Some(200)
+                    && matches!(r.answer().as_str(), "unchanged" | "stale_ignored")
             }),
         format!(
             "same bytes {same_bytes}, first {:?}, retry {:?}",
@@ -894,7 +916,9 @@ fn scenarios(live: &Live) {
         });
         let current = live.activity();
         let non_task = current.pointer("/current/kind") == Some(&json!("non_task"))
-            && current.pointer("/current/pauseReasonId").and_then(Json::as_str)
+            && current
+                .pointer("/current/pauseReasonId")
+                .and_then(Json::as_str)
                 == Some(live.reason_id.as_str());
         live.check(
             &format!(
@@ -1011,7 +1035,9 @@ fn scenarios(live: &Live) {
     live.check(
         "MG9·C5(a) PSMT-05 before its publish → NO_RECORDED_TIME (no_time)",
         corrected == Some(CorrectionState::NoTime)
-            && mark.as_ref().is_some_and(|c| c.answer() == "NO_RECORDED_TIME"),
+            && mark
+                .as_ref()
+                .is_some_and(|c| c.answer() == "NO_RECORDED_TIME"),
         format!(
             "{corrected:?}, answer {:?}",
             mark.as_ref().map(|c| c.answer())
@@ -1107,7 +1133,10 @@ fn scenarios(live: &Live) {
         answers
             == [
                 (Some(CorrectionState::Done), Some("marked".to_owned())),
-                (Some(CorrectionState::Done), Some("already_marked".to_owned())),
+                (
+                    Some(CorrectionState::Done),
+                    Some("already_marked".to_owned()),
+                ),
             ],
         format!("{answers:?}"),
     );

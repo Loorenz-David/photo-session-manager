@@ -2,7 +2,7 @@
 plan: MG9_live_check
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-12
 actor: codex
 ---
@@ -95,3 +95,20 @@ docs/implementation/handoffs/implementer/handoff_MG9_live_check_implement_r1.md`
 3. Expect `N passed, 0 failed`; then read `docs/intention/evidence/manager_live_check.md` for the
    scripted day and Manager's booked time. The launcher stops the local Manager and drops its
    database when done.
+
+## Orchestrator completion (2026-12-12)
+
+The block was the implementer sandbox, not the work: the launcher writes the local Manager's own
+throwaway key under `~/.psm-local-manager/`, outside the sandbox. The orchestrator ran the unit
+command outside the sandbox, unchanged:
+
+- `tools/manager_local/run.sh live` → **29 passed, 0 failed** (PSM_ROWS 25 0; 74 calls through the
+  host guard, 0 elsewhere); evidence rewritten from this one complete run in
+  `docs/intention/evidence/manager_live_check.md`; Manager's repository status empty before and after;
+  `psm_local_manager` dropped.
+- Closing gate: `npm run build` 0 · `cargo test --workspace` 0 (4412 passed, 0 failed) · clippy 0 ·
+  `cargo fmt --check` failed only on `crates/testkit/examples/manager_live.rs` → `cargo fmt --all`
+  applied (formatting only), re-check clean, example rebuilt · `npm run typecheck` 0 · `npm test` 0
+  (307 files, 2206 tests).
+
+Tracker set to IMPLEMENTED.

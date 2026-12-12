@@ -1,21 +1,13 @@
 # Manager live check (MG9; book 09D §14, §14.1, MC-MG13 §3)
 
-**Current attempt blocked (2026-12-12).** `tools/manager_local/run.sh live` built its Rust example,
-then the local Manager launcher could not change the mode of
-`~/.psm-local-manager/key`: `PermissionError: [Errno 1] Operation not permitted`.
-The run stopped before Manager started. The 29 PASS lines below were written by the earlier,
-uncommitted run noted in the plan's resume note; they are retained as prior evidence, not the
-result of this attempt. The complete run and its close checks still need to be repeated in an
-environment that permits access to the local key file.
-
 Written by `tools/manager_local/run.sh live`: our backend (the real Manager adapter and
 `ReqwestManager`, fake Capture One and fake shop) against the isolated local Manager on this Mac
 (`psm_local_manager`, seeded with 09D §14.1's items). Production Manager, its wake service and
 Shopify were never called. Manager's own records were read back between steps (`run.sh read --json`).
 
-- Date: 2026-12-12 03:39 CET
+- Date: 2026-12-12 05:04 CET
 - Manager commit: `944cb02c`
-- Session Manager commit: `35e99381 (with uncommitted changes)`
+- Session Manager commit: `50dcafd8`
 - Result: **29 passed, 0 failed**
 
 ## Checks
@@ -64,3 +56,19 @@ Shopify were never called. Manager's own records were read back between steps (`
 - MG9·C6(a) the evidence
   PASS  MG9·C6(a) the evidence lists every row with PASS/FAIL, the date and both commits; no key, no worker id
 ```
+
+## How the run acts
+
+- The photographer is `psm-test`, picked from Manager's own list, with the pause reason
+  `Product photos`, as Settings → Manager is filled in by hand. Three app instances (three
+  data folders, three launches) stand for this Mac, "another Mac" and a third one for C3(b).
+- Our clock is a test clock moved forward by the run (heartbeats every 60 s of it); Manager's clock
+  is real, so the whole run takes well under Manager's 3-minute heartbeat expiry.
+- "In Manager" (C3(c)): `run.sh pause PSMT-01 psm-test` pauses the step through Manager's own
+  step command (`transition_step_state`), as a manager would in Manager's app.
+- C2(b): the run's transport sends the `set`, lets Manager apply it, then reports a timeout to
+  the app instead of the answer; the app retries the same bytes (after its wake flow).
+- C5(a), PSMT-05: the app stores Manager's step reference only from accepted task work, a
+  completion or a correction, so a never-worked, unpublished item has none and its correction is
+  not offered. The run stores the reference an `open` status read returns (MC-MG13 §2) before
+  pressing the correction; everything after that is the app's own path.
