@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
-import { measuringChanged } from '@/lib/query/bridge';
+import { useState } from 'react';
+import { typedNumber } from '@/lib/measuring/run';
 import { INVALID_NUMBER, withUnit } from '@/lib/measuring/words';
-import { measuringType, type RunView } from '@/services/measuring';
+import type { RunView } from '@/services/measuring';
 import { CountQuestion } from './CountQuestion';
-import { errorCode, errorText } from './runAction';
+import { runLaneAction } from './runAction';
 
 type Step = RunView['steps'][number];
 
@@ -48,28 +47,20 @@ export function StepCard({ run, step, entry, n, total, typed, notice, flash, mov
 }
 
 /**
- * MC-MT7 typed values: Enter sends the text as typed (comma or dot); the field clears when a snapshot reports the write
- * on this step (`last_write`); a refused text (`invalid_number`) stays in the field and the notice slot says why.
+ * MC-MT7 typed values: Enter sends the text as typed (comma or dot) through the run's lane (MTC3: the value shows in
+ * its row at once and the card moves on); the field clears at once. A text that is not a number of 0 or more stays in
+ * the field, nothing is sent, and the notice slot says why.
  */
 function TypeField({ run, step, entry, flash }: { run: RunView; step: number; entry: number | null; flash: (text: string) => void }) {
   const [text, setText] = useState('');
-  const pending = useRef<number | null>(null);
-  const lastWrite = run.last_write;
-  useEffect(() => {
-    if (pending.current === null || !lastWrite) return;
-    if (lastWrite.rev > pending.current && lastWrite.step === step && (lastWrite.entry ?? null) === entry) {
-      pending.current = null;
-      setText('');
-    }
-  }, [lastWrite, step, entry]);
   const send = () => {
     if (text.trim() === '') return;
-    pending.current = lastWrite?.rev ?? -1;
-    measuringType(run.run_id, step, entry, text).then(measuringChanged, error => {
-      pending.current = null;
-      if (errorCode(error) === 'invalid_number') flash(INVALID_NUMBER);
-      else toast.error(errorText(error));
-    });
+    if (typedNumber(text) === null) {
+      flash(INVALID_NUMBER);
+      return;
+    }
+    runLaneAction(run.run_id, { kind: 'type', step, entry, text });
+    setText('');
   };
   return <div className="mt-card-foot">
     <label className="mt-type">Type

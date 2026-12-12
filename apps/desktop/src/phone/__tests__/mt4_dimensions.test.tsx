@@ -6,10 +6,8 @@
  */
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { zoomTo } from '@/lib/measuring/zoom';
 import type { MeasuringSnapshot } from '../api';
-import { PHONE_ZOOM_MARGIN, STAGE } from '../components/measuring/PhoneDrawing';
-import { advance, type PhoneEnv, phoneEnv, TOKEN } from './helpers';
+import { advance, type PhoneEnv, phoneEnv } from './helpers';
 import { API, measuringPhone, page, postsTo, RUN, runOf, stepOf, tapeOf } from './mt4_helpers';
 
 type Run = NonNullable<MeasuringSnapshot['run']>;
@@ -86,38 +84,8 @@ describe('MT4·C5 the snapshot on the phone', () => {
 });
 
 describe('MT4·C6 the drawing, the card and the list', () => {
-  const FRONT = { view_id: 5, view_name: 'Front', line_id: 9 };
-  const LINES = [
-    { line_id: 8, a: { x: 0.1, y: 0.8 }, b: { x: 0.9, y: 0.8 } },
-    { line_id: 9, a: { x: 0.2, y: 0.3 }, b: { x: 0.6, y: 0.3 } },
-  ];
-
-  test('mt4_c6a_the_stage_shows_the_steps_drawing_zoomed_to_its_line', async () => {
-    const env = phoneEnv();
-    env.mac.answer(`GET ${API}/measuring/lines?view_id=5`, 200, LINES);
-    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width', drawing: FRONT })], position: { step: 0 } }, 10) });
-    const image = screen.getByTestId('measuring-stage').querySelector('img')!;
-    expect(image.getAttribute('src')).toBe(`${API}/measuring/drawing?view_id=5&line_id=9&pair=${TOKEN}`);
-    expect(env.mac.gets('/measuring/lines?view_id=5')).toHaveLength(1);
-    const zoom = zoomTo(LINES[1], STAGE, PHONE_ZOOM_MARGIN);
-    expect(zoom.scale).toBeGreaterThan(1);
-    expect(screen.getByTestId('measuring-stage').querySelector('.pm-stage-layer')!.getAttribute('data-zoom')).toBe(`${zoom.scale},${zoom.x},${zoom.y}`);
-    const name = screen.getByTestId('measuring-stage').querySelector('.pm-stage-name')!;
-    expect(name.textContent).toBe('Front');
-    expect(name.classList.contains('pm-caps')).toBe(true);
-  });
-
-  test('mt4_c6b_a_drawing_the_mac_cannot_serve_leaves_a_plain_square_with_the_view_name', async () => {
-    const env = phoneEnv();
-    // The drawing route answers 404: the browser's image load fails (jsdom loads no image; its `error` is the 404).
-    env.mac.answer(`GET ${API}/measuring/drawing?view_id=5&line_id=9`, 404, { error: { code: 'not_found' } });
-    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width', drawing: FRONT })], position: { step: 0 } }, 10) });
-    const stage = screen.getByTestId('measuring-stage');
-    fireEvent.error(stage.querySelector('img')!);
-    await advance(0);
-    expect(stage.querySelector('img')).toBeNull();
-    expect(stage.querySelector('.pm-stage-name')!.textContent).toBe('Front');
-  });
+  // mt4_c6a / mt4_c6b (the drawing per step and line, `GET /measuring/drawing` and `/measuring/lines`) are superseded
+  // by D46 (10I §Corrections 1–3): MTC1 retired those routes; the stage's rows are now `mtc3_drawing.test.tsx` (MTC3·C4).
 
   test('mt4_c6c_the_card_and_one_row_per_step_and_entry_choose_what_is_measured', async () => {
     const env = phoneEnv();
@@ -125,11 +93,11 @@ describe('MT4·C6 the drawing, the card and the list', () => {
     expect(card().querySelector('.pm-caps')!.textContent).toBe('2 of 4');
     expect(card().querySelector('.pm-card-name')!.textContent).toBe('Depth');
     expect(cardValue()).toBe('60 cm');
-    expect(rows().map(r => [r.querySelector('.pm-row-number')!.textContent, r.querySelector('.pm-row-name')!.textContent, r.querySelector('.pm-row-value')!.textContent]))
-      .toEqual([['1', 'Width', '120 cm'], ['3', 'Height', '—'], ['4', 'Extensions 1', '45 cm'], ['', 'Extensions 2', '—']]);
+    expect(rows().map(r => [r.querySelector('.pm-row-number')!.textContent, r.querySelector('.pm-row-name')!.textContent, (r.querySelector('.pm-row-value') ?? r.querySelector('.pm-row-missing'))!.textContent]))
+      .toEqual([['1', 'Width', '120 cm'], ['3', 'Height', 'Not measured'], ['4', 'Extensions 1', '45 cm'], ['', 'Extensions 2', 'Not measured']] /* MTC3·C5 */);
     // The list's order: Width, the card (Depth), Height, Extensions 1 and 2, then Done.
     const order = Array.from(document.querySelector('.pm-list')!.children).map(child => child.classList.contains('pm-card') ? 'card' : child.textContent);
-    expect(order).toEqual(['1Width120 cm', 'card', '3Height—', '4Extensions 145 cm', 'Extensions 2—', 'Done', '2 not measured · next: session photos']);
+    expect(order).toEqual(['1Width120 cm', 'card', '3HeightNot measured', '4Extensions 145 cm', 'Extensions 2Not measured', 'Done', '2 not measured · next: session photos']);
     row('Height').click();
     await advance(0);
     row('Extensions 2').click();

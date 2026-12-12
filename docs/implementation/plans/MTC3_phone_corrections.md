@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MTC3 — Corrections after the hardware check, phone (book `10I` §Corrections after the hardware check 1–4, 6, 7; changelog D46)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (codex) — U1 built (sending without Return, count OK, one lane per run on both screens, the phone's view drawing with the shared zoom, the not-measured mark, Start over on the phone); all 10 rows tested; build, typecheck, npm test green (326 files, 2298 tests).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MTC2_mac_corrections.md`.) Written by the orchestrator 2026-12-12 (owner D46). The owner's
@@ -104,3 +104,20 @@ the batch, the orchestrator runs the full §7.3 gate after approval.
 `docs/guide/05_working.md` (the measuring lane on both screens), `04_change_impact.md`.
 
 ## Review log
+
+### 2026-12-12 implement r1 (Opus, actor recorded as codex per the prompt)
+**Built (U1):** the phone's card sends a typed value on blur and before another row (or Done) is chosen, once; an
+invalid number stays with the card's notice and nothing is sent. The count question has an OK beside − / + that sends
+the number shown, unchanged too (each number once). One lane per run (`measuring:<run_id>`, `lib/measuring/useRunLane.ts`)
+on the phone page and in the Mac popup (`DimensionsStep`), folding `predictRun` (`lib/measuring/run.ts`, the run's rules
+mirrored from `mechanisms/measuring.rs` and `MeasuringService`) over the kept snapshot; the answer replaces it, a refusal
+puts the kept run back with its notice and reads again (phone). `PhoneDrawing` reads `GET /measuring/drawings` once per
+run, preloads every file, draws the lines as SVG and zooms with the shared `zoomToLine`; the previous drawing stays until
+the next loads; no line / Done → the first view whole; a view without a drawing says so. The not-measured mark on the
+phone's rows. Start over in the phone's ⋯ drawer with the phone's confirm sheet, through the lane, disabled with nothing measured.
+**Assumptions:** see the handoff (actions are sent at once in the order made, not one at a time; `continue` and `done`
+are not predicted; a choose with an invalid typed text does not move; local number check mirrors `typed_number`).
+**Deviations:** the Mac's measuring commands take no request id (no backend change made); `TapeDrawer.tsx`,
+`CountQuestion.tsx`, `TapeMenu.tsx`, `lib/query/readGuard.ts` and two existing tests (`cr30_read_guard`, `mt4_dimensions`)
+changed outside the Files list; details in the handoff.
+

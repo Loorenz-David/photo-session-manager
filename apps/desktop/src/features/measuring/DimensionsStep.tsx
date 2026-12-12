@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { doneNote, measuredLine, noGuide, NOT_MEASURED, withUnit } from '@/lib/measuring/words';
 import { useTyping } from '@/lib/measuring/typing';
-import { measuringChoose, measuringClose, measuringDone, type RunView } from '@/services/measuring';
+import { useRunLane } from '@/lib/measuring/useRunLane';
+import { reads, useWindowQuery } from '@/lib/query';
+import { measuringClose, type RunView } from '@/services/measuring';
 import { openSettingsSection } from '@/features/settings/SettingsNav';
 import { StepCard } from './StepCard';
 import { StepDrawing } from './StepDrawing';
-import { runAction } from './runAction';
+import { macRunTransport, runAction } from './runAction';
 
 /** The list re-centres the current row only after this long without the person scrolling it (the design's 1 s). */
 export const CENTRE_IDLE_MS = 1_000;
@@ -19,7 +21,13 @@ type Notice = { text: string | null; flash: (text: string) => void };
  * note. Choosing a row makes it current (retake); the list follows the current step but never moves while the person
  * scrolls it.
  */
-export function DimensionsStep({ run, notice }: { run: RunView; notice: Notice }) {
+export function DimensionsStep({ run: stored, notice }: { run: RunView; notice: Notice }) {
+  // MTC3 (10I §Corrections 7): the run's lane (`measuring:<run_id>`): a chosen row, a typed value, a count, Start over
+  // and Done show at once (`predictRun` folded over the kept run); the answer replaces the prediction.
+  const rev = useWindowQuery(reads.measuring()).data?.rev ?? 0;
+  const transport = useMemo(() => macRunTransport(stored.run_id), [stored.run_id]);
+  const { shown, act } = useRunLane({ rev, run: stored, closed: null }, transport);
+  const run = shown ?? stored;
   const typing = useTyping(run.last_write);
   const atDone = run.phase === 'at_done';
   const position = !atDone && run.position ? run.position : null;
@@ -77,7 +85,7 @@ export function DimensionsStep({ run, notice }: { run: RunView; notice: Notice }
 
   const choose = (step: number, entry: number | null) => {
     forced.current = true;
-    void runAction(() => measuringChoose(run.run_id, step, entry));
+    act({ kind: 'choose', step, entry });
   };
 
   const rows: ReactNode[] = [];
@@ -119,7 +127,7 @@ export function DimensionsStep({ run, notice }: { run: RunView; notice: Notice }
         {rows}
         <div className="mt-done-row">
           <button ref={done} type="button" className="mt-dark-button mt-done" data-current={atDone ? 'true' : undefined} data-focus={atDone ? 'true' : 'false'}
-            onClick={() => { void runAction(() => measuringDone(run.run_id)); }}>Done</button>
+            onClick={() => act({ kind: 'done' })}>Done</button>
           {doneText && <span className="mt-done-note" role={atDone && notice.text !== null ? 'status' : undefined}>{doneText}</span>}
         </div>
       </div>

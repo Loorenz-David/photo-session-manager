@@ -14,7 +14,7 @@
  */
 import { isCancelledError, QueryClient, useQuery, type DefaultError, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
 import {
-  type ItemHit, measuring, type MeasuringProperties, measuringProperties, type MeasuringSnapshot, type PhoneSession, type PhoneSessionView, searchItems, searchSessions, session,
+  type ItemHit, measuring, measuringDrawings, type MeasuringDrawings, type MeasuringProperties, measuringProperties, type MeasuringSnapshot, type PhoneSession, type PhoneSessionView, searchItems, searchSessions, session,
   sessionFields, type SessionRow, sessionsPage, type TapeState, tapeState,
 } from './api';
 
@@ -39,6 +39,8 @@ export const pk = {
   tape: () => ['tape'] as const,
   /** MT4: the Properties page of session `s` (MC-MT12). */
   measuringProperties: (s: number) => ['measuring', 'properties', s] as const,
+  /** MTC3: run `runId`'s drawings (every view's example drawing and its placed lines), read once per run. */
+  measuringDrawings: (runId: number) => ['measuring', 'drawings', runId] as const,
 };
 
 /** QC9: a new client with QC1's settings. */
@@ -231,4 +233,12 @@ export function keptProperties(s: number): MeasuringProperties | undefined {
 /** A `session` message for session `s`: its Properties are read again while the page shows them (a change on the Mac). */
 export function measuringSessionChanged(s: number | null): void {
   if (s !== null) void phoneClient().invalidateQueries({ queryKey: pk.measuringProperties(s), exact: true });
+}
+
+/**
+ * MTC3 (10I §Corrections 1–2): the run's drawings, read once per run (kept for the page's life: a view's file changes
+ * only with a new example drawing, and its address carries the file's sha).
+ */
+export function useMeasuringDrawings(token: string, runId: number | null): MeasuringDrawings | undefined {
+  return usePhoneQuery<MeasuringDrawings>({ queryKey: pk.measuringDrawings(runId ?? 0), queryFn: () => measuringDrawings(token), enabled: runId !== null }).data;
 }

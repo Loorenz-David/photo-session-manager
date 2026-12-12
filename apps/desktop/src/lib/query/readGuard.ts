@@ -297,13 +297,13 @@ export const PHONE_API = 'phone/api';
 export const PHONE_CLASSES: ClassTable = {
   READ: ['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields',
     'measuring', 'tapeState', 'measuringProperties', // MT4: the run snapshot, the tape, the Properties page (keys in `phone/query.ts`)
+    'measuringDrawings', // MTC3: the run's drawings, read once per run (`pk.measuringDrawings`)
   ],
   ON_DEMAND: [
     'hello', // the handshake (the Mac's start), asked again at each socket open
     'searchShop', // the shop's search, answered only to the asking box
     'newItem', // a new item's SKU must be fresh each time (two new items never share one)
     'searchManager', 'managerImage', // MG8: Manager's hits and their images, answered only to the asking box (never kept)
-    'measuringDrawingUrl', 'measuringLines', // MT4: the step's drawing and its lines, asked per view and line (never kept)
   ],
   ACTION: [
     'capture', 'focus', 'focusClear', 'setCurrent', 'retake', 'movePhoto', 'classifyPhoto', 'deletePhoto', 'saveComposition',
@@ -312,8 +312,11 @@ export const PHONE_CLASSES: ClassTable = {
     // MT4: the measuring run's actions (each with its request id)
     'measuringOpen', 'measuringLeave', 'measuringContinue', 'measuringBack', 'measuringChoose', 'measuringType', 'measuringCount',
     'measuringDone', 'measuringField', 'measuringItemType', 'tapeReconnect',
+    'measuringStartOver', // MTC3: Start over from the phone
   ],
-  HELPER: ['takeToken', 'forgetToken', 'coverUrl', 'previewUrl', 'exampleUrl', 'quickUrl', 'waitingUrl', 'socketUrl'],
+  HELPER: ['takeToken', 'forgetToken', 'coverUrl', 'previewUrl', 'exampleUrl', 'quickUrl', 'waitingUrl', 'socketUrl',
+    'measuringViewDrawingUrl', // MTC3: a view drawing's file address (an image source, like `previewUrl`)
+  ],
   EVENT: [],
 };
 

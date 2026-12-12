@@ -344,8 +344,8 @@ export type MeasuringRun = NonNullable<MeasuringSnapshot['run']>;
 export type MeasuringStep = MeasuringRun['steps'][number];
 export type TapeState = import('@/services/measuring').TapeState;
 export type MeasuringProperties = import('@/services/measuring').MeasuringProperties;
-/** A drawn line of a session's drawing (0…1 of the drawing). */
-export type MeasuringLine = { line_id: number; a: { x: number; y: number }; b: { x: number; y: number } };
+/** MTC1's one read of the run's drawings (the Mac's own type). */
+export type MeasuringDrawings = import('@/services/measuring').MeasuringDrawings;
 /** A run action's answer: the snapshot nested under `measuring` (the top level carries the session feed's `rev`, §4.6). */
 export type MeasuringAnswer = { measuring?: MeasuringSnapshot } & ActionAnswer;
 /** A Properties write's answer. */
@@ -388,12 +388,17 @@ export const measuringItemType = (token: string, run_id: number, item_type: stri
 /** MC-MT5: Reconnect tape. */
 export const tapeReconnect = (token: string, requestId: string) =>
   request<ActionAnswer>('POST', '/tape/reconnect', token, undefined, requestId);
-/** §4.6: the step's drawing with line `line_id` highlighted (the token as the phone's other images carry it). */
-export const measuringDrawingUrl = (token: string, view_id: number, line_id: number) =>
-  `${API}/measuring/drawing?view_id=${view_id}&line_id=${line_id}&pair=${encodeURIComponent(token)}`;
-/** §4.6: the drawn lines of the session's drawing of view `view_id` (`[]` when none). */
-export const measuringLines = (token: string, view_id: number) =>
-  request<MeasuringLine[]>('GET', `/measuring/lines?view_id=${view_id}`, token);
+/** MTC2 (10I §Corrections 8): Start over — every dimension of the run cleared, the run on its first step. */
+export const measuringStartOver = (token: string, run_id: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/start_over', token, { run_id }, requestId);
+/**
+ * MTC1 (10I §Corrections 1–2): the run's drawings, read once per run — every view's example drawing (its file's address,
+ * sha and size) and the lines placed on it. The file address is the Mac's `view_drawing` route (cached by sha).
+ */
+export const measuringDrawings = (token: string) => request<MeasuringDrawings>('GET', '/measuring/drawings', token);
+/** A view's example drawing file (`path` as `measuringDrawings` gives it), with the token as the phone's other images carry it. */
+export const measuringViewDrawingUrl = (token: string, path: string) =>
+  `${path}${path.includes('?') ? '&' : '?'}pair=${encodeURIComponent(token)}`;
 
 /** PH5: the socket's address follows the page's scheme (`ws:` from `http:`, `wss:` from `https:`). */
 export const socketUrl = (token: string) =>

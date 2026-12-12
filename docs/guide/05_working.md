@@ -499,3 +499,15 @@ property, **Continue to measure**, then press the dashed **Press tape** on the M
 on the same step. Tap the value on the phone to type one with the keypad (`45,5`). **Done** on the phone closes the Mac
 popup too and returns the phone to the session's photos. An older Mac (no `measuring` feature) still shows the empty
 page. UI tests: `npx vitest run src/phone/__tests__/mt4_*`.
+
+**The measuring lane on both screens (MTC3).** The run's actions — choose a row, a typed value, a count answer, Back,
+Done, Start over — go through one lane per run, `measuring:<run_id>` (`lib/measuring/useRunLane.ts`), on the phone page
+and in the Mac popup: the screen shows `fold(kept run, pending)` with `predictRun` (`lib/measuring/run.ts`, the run's own
+rules) at the tap, and the Mac's snapshot replaces the prediction; a refusal puts the kept run back and says why
+(`refusalText` on the phone, the toast on the Mac). Each action is sent at once in the order made (not held behind an
+unanswered one: a phone request the Mac never answers must not stop later taps), the phone's with its request id. On
+the phone a typed value is sent when the field loses focus and before another row is chosen (iOS's decimal keypad has
+no Return key); the count question has an **OK**. The phone's drawing reads `GET /measuring/drawings` once per run and
+zooms with the Mac's `zoomToLine`. **A tap that shows one thing and then jumps:** the Rust rule and `run.ts` disagree —
+compare `predictRun` with `MeasuringService`. UI tests: `npx vitest run src/phone/__tests__/mtc3_*
+src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.

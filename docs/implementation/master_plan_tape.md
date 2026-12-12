@@ -386,6 +386,18 @@ check binary `crates/integrations/tests/tape_check_bin.rs` and its byte fixtures
   mtc2_dimensions}.test.tsx`; `lib/measuring/__tests__/mtc2_zoom.test.ts`; the workspace row `mtc2_c4_…` in
   `features/workspace/__tests__/id3_place_send_keep.test.tsx`.
 
+### 4.14 MTC3 phone corrections (names chosen by the implementer, the plan's delegated choice)
+- `apps/desktop/src/lib/measuring/run.ts`: the run's rules shared by both screens — `RunAction` (`choose`, `type`,
+  `count`, `continue`, `back`, `done`, `start_over`), `runSubject(runId)` = `measuring:<run_id>`, `predictRun(run, action)`,
+  `nextEmpty(steps, position)`, `firstEmpty(steps)`, `hasValue(step)`, `typedNumber(text)`, `MAX_COUNT`.
+- `lib/measuring/useRunLane.ts`: `useRunLane(stored, transport)` → `{shown, act}`, `RunLaneTransport`, `addToRunLane(runId, action)`.
+- `lib/measuring/drawing.ts`: `drawingTarget(views, step)`, `endsOf(line)` (the phone's copy of the Mac's `StepDrawing` rule).
+- Phone `api.ts`: `measuringDrawings` (READ), `measuringViewDrawingUrl` (HELPER), `measuringStartOver` (ACTION);
+  `measuringDrawingUrl`, `measuringLines` removed (routes retired by MTC1). `query.ts`: `pk.measuringDrawings(runId)`,
+  `useMeasuringDrawings(token, runId)`. `PhoneDrawing.NO_DRAWING`, `STAGE`.
+- Mac `features/measuring/runAction.ts`: `sendRunAction(runId, action)`, `macRunTransport(runId)`, `runLaneAction(runId, action)`.
+- Test stems: `phone/__tests__/{mtc3_phone, mtc3_drawing}.test.tsx`; `features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
+
 ## 5. Contract resolution (MC-MT* → milestone · unit)
 The repository has no architecture contract system (`architecture/` absent); the charter's standing rules and flow §4
 are the baseline. 10I's contracts are resolved as:

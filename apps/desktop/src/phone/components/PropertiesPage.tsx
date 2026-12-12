@@ -1,9 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNotice } from '@/features/measuring/useNotice';
 import { requestIds } from '@/lib/instant/lane';
-import { ApiError, type MeasuringAnswer, measuringBack, measuringLeave, measuringOpen, type PropertiesAnswer, tapeReconnect } from '../api';
+import type { RunAction } from '@/lib/measuring/run';
+import { type RunLaneTransport, useRunLane } from '@/lib/measuring/useRunLane';
+import { INVALID_NUMBER, START_OVER, START_OVER_ENTRY, START_OVER_QUESTION } from '@/lib/measuring/words';
+import {
+  ApiError, type MeasuringAnswer, measuringBack, measuringChoose, measuringContinue, measuringCount, measuringDone, measuringLeave, measuringOpen,
+  type MeasuringRun, type MeasuringSnapshot, measuringStartOver, measuringType, type PropertiesAnswer, tapeReconnect,
+} from '../api';
 import { keepMeasuring, keepProperties, measuringSessionChanged, readMeasuring, readTape, useMeasuring, useTape } from '../query';
 import { TEXT } from '../state';
+import { ConfirmSheet } from './ConfirmSheet';
 import { PhoneDimensions } from './measuring/PhoneDimensions';
 import { PhoneProperties } from './measuring/PhoneProperties';
 import { TapeDrawer } from './measuring/TapeDrawer';
@@ -29,6 +36,11 @@ export type Measure = {
   token: string;
   /** A run action with its own request id; its snapshot answer is kept. Resolves to the refusal's code, or `null`. */
   act: (call: (requestId: string) => Promise<MeasuringAnswer>) => Promise<string | null>;
+  /**
+   * MTC3 (10I §Corrections 7): a run action through the run's lane (`measuring:<run_id>`): shown at once (`predictRun`),
+   * sent in order with its own request id, replaced by the Mac's answer; a refusal puts the stored state back.
+   */
+  lane: (action: RunAction) => void;
   /** A Properties write of session `s` with its own request id; its answer is kept (a refusal reads the page again). */
   write: (s: number, call: (requestId: string) => Promise<PropertiesAnswer>) => void;
 };
@@ -45,6 +57,24 @@ function refusalText(code: string): string {
   if (code === 'nothing_to_measure') return NOTHING_TO_MEASURE;
   if (code === 'session_changed') return TEXT.sessionChanged;
   return TEXT.failed;
+}
+
+/** MTC3: one run action sent to the Mac with the lane's request id; answers the snapshot it carries. */
+function sendRunAction(token: string, runId: number, action: RunAction, id: string): Promise<MeasuringAnswer> {
+  switch (action.kind) {
+    case 'choose': return measuringChoose(token, runId, action.step, action.entry, id);
+    case 'type': return measuringType(token, runId, action.step, action.entry, action.text, id);
+    case 'count': return measuringCount(token, runId, action.step, action.count, id);
+    case 'continue': return measuringContinue(token, runId, id);
+    case 'back': return measuringBack(token, runId, id);
+    case 'done': return measuringDone(token, runId, id);
+    case 'start_over': return measuringStartOver(token, runId, id);
+  }
+}
+
+/** Whether any dimension of the run holds a value (a list counts with one entry): Start over has something to clear. */
+function anyMeasured(run: MeasuringRun): boolean {
+  return run.steps.some(step => step.available && (step.value != null || (step.entries ?? []).some(entry => entry.value != null)));
 }
 
 /**
@@ -134,14 +164,34 @@ function MeasuringPage({ token, sessionId, stamp, onNotice, onClose }: Measuring
       measuringSessionChanged(s);
     });
   }, [onNotice]);
-  const measure: Measure = { token, act, write };
 
-  const run = snapshot?.run && snapshot.run.run_id === joined ? snapshot.run : null;
+  // MTC3: the joined run's lane; the page shows the kept run with the pending actions folded in.
+  const stored = snapshot?.run && snapshot.run.run_id === joined ? snapshot : null;
+  const flash = useRef<(text: string) => void>(() => undefined);
+  const transport = useMemo<RunLaneTransport>(() => ({
+    send: async (action, id) => {
+      const answer = await sendRunAction(token, joined ?? 0, action, id);
+      return answer.measuring as MeasuringSnapshot;
+    },
+    keep: answer => { keepMeasuring(answer); },
+    refused: (action, error) => {
+      const code = error instanceof ApiError ? error.code : 'failed';
+      // A typed value's refusal for its number is said in the card's notice slot.
+      if (code === 'invalid_number' && action.kind === 'type') flash.current(INVALID_NUMBER);
+      else onNotice(refusalText(code));
+      void readMeasuring(token).catch(() => undefined);
+    },
+  }), [token, joined, onNotice]);
+  const { shown: run, act: lane } = useRunLane(stored, transport);
+  const measure: Measure = { token, act, lane, write };
+
   const notice = useNotice(run?.notice);
+  flash.current = notice.flash;
   const onDimensions = run?.page === 'dimensions';
+  const [confirm, setConfirm] = useState(false);
   const back = () => {
     if (run && onDimensions) {
-      void act(id => measuringBack(token, run.run_id, id));
+      lane({ kind: 'back' });
       return;
     }
     // MC-MT6: the phone leaves the page; its view detaches (shown at once, D31).
@@ -171,6 +221,16 @@ function MeasuringPage({ token, sessionId, stamp, onNotice, onClose }: Measuring
     <TapeDrawer open={menu} tape={tape} onClose={() => setMenu(false)} onReconnect={() => {
       setMenu(false);
       tapeReconnect(token, nextId()).catch(() => onNotice(TEXT.failed));
+    }}>
+      {/* MTC3 (10I §Corrections 8): Start over, on the Dimensions page, asked first; disabled while nothing is measured. */}
+      {run && onDimensions && <button type="button" className="pm-drawer-row pm-drawer-button" disabled={!anyMeasured(run)}
+        onClick={() => { setMenu(false); setConfirm(true); }}>
+        <span>{START_OVER_ENTRY}</span>
+      </button>}
+    </TapeDrawer>
+    <ConfirmSheet open={confirm} text={START_OVER_QUESTION} confirmLabel={START_OVER} onCancel={() => setConfirm(false)} onConfirm={() => {
+      setConfirm(false);
+      lane({ kind: 'start_over' });
     }} />
   </div>;
 }

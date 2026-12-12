@@ -3,8 +3,8 @@ import { Dialog, Popover } from 'radix-ui';
 import { toast } from 'sonner';
 import { reads, useWindowQuery } from '@/lib/query';
 import { CANCEL, START_OVER, START_OVER_ENTRY, START_OVER_QUESTION, statusLine } from '@/lib/measuring/words';
-import { measuringStartOver, tapeReconnect, type RunView } from '@/services/measuring';
-import { errorText, runAction } from './runAction';
+import { tapeReconnect, type RunView } from '@/services/measuring';
+import { errorText, runLaneAction } from './runAction';
 
 /** Whether any dimension of the run holds a value (a list counts with one entry): Start over has something to clear. */
 export function anyMeasured(run: RunView): boolean {
@@ -27,7 +27,7 @@ export function TapeMenu({ run }: { run: RunView }) {
   const onDimensions = run.page === 'dimensions';
   const startOver = () => {
     setAsking(false);
-    void runAction(() => measuringStartOver(run.run_id));
+    runLaneAction(run.run_id, { kind: 'start_over' });
   };
   return <>
     <Popover.Root open={open} onOpenChange={setOpen}>

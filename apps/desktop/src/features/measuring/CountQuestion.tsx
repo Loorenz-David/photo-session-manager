@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { countQuestion, oneFewer, oneMore } from '@/lib/measuring/words';
-import { measuringCount, type RunView } from '@/services/measuring';
-import { runAction } from './runAction';
+import type { RunView } from '@/services/measuring';
+import { runLaneAction } from './runAction';
 
 /** After the last − / + click, the number is sent this much later (the plan's delegated choice: no Confirm button). */
 export const COUNT_SEND_MS = 800;
@@ -32,7 +32,7 @@ export function CountQuestion({ runId, step }: { runId: number; step: Step }) {
     const n = number(value);
     if (n === null || (!always && !changed.current)) return;
     changed.current = false;
-    void runAction(() => measuringCount(runId, step.index, n));
+    runLaneAction(runId, { kind: 'count', step: step.index, count: n });
   };
   const nudge = (by: number) => {
     const next = Math.min(MAX_COUNT, Math.max(0, (number(text) ?? 0) + by));

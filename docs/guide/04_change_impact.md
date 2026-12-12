@@ -408,3 +408,16 @@ Tests: `npx vitest run src/phone/__tests__/mt4_*`.
 **The REEKON adapter (MT5).** A btleplug upgrade changes `BleLink`'s grounded shapes: re-read `master_plan_tape.md` §7.4 and update the scripted link and tests together. Changing the Bluetooth permission wording requires both the app's `Info.plist` and the hardware check's embedded plist. Decoder changes must use byte fixtures derived from the recorded SDK figures (`reekon/fixtures.rs`, shared with testkit through the `test-fixtures` feature). Reconnect timings live in `measuring/reconnect.rs` (constants per book 10I MC-MT5, D42); changing them changes `mt5_c4*` and M-MT4. Tests: `cargo test -p psm-integrations reekon`, `… reconnect`, `--test tape_check_bin`, `cargo test -p psm-testkit --test suite -- tape::mt5_reekon::`, `cargo test -p psm-desktop mt_tests`.
 
 **Count and drawing correction (MTC1).** A list uses a valid count field, else its answer held per step for the run, else its stored length when nonempty. Changing this order affects `MeasuringService::step_views`, entry targets, each step's `measured` mark, the total and the Done note. Changing a view's example drawing or lines changes what `AppHandles::measuring_drawings` returns to both screens; the line points come from `IllustratorApi::lines_on_example` for the run's guide set. Production REEKON connects without `SyncRequested`; the explicit memory-request path retains the sync window.
+
+**The measuring lane (MTC3, 10I §Corrections 6–8).** The run's rules the screens predict live once in
+`apps/desktop/src/lib/measuring/run.ts` (`predictRun`, `nextEmpty`, `firstEmpty`, `hasValue`, `typedNumber`), mirrors of
+`crates/core/src/mechanisms/measuring.rs` and of `MeasuringService::{choose, type_value, answer_count, back_to_properties,
+start_over}`. Changing a run rule in Rust (next empty, the list count, the first missing entry, a typed number's form, what
+Start over clears) changes what both screens show at the tap: change `run.ts` in the same change, or the screens show
+one step for a moment and the Mac's answer another. `lib/measuring/useRunLane.ts` is the one lane per run
+(`measuring:<run_id>`) on both screens (the phone page's `PropertiesPage.tsx`, the Mac popup's `DimensionsStep.tsx`;
+other parts add through `runLaneAction` / `addToRunLane`). A new run action needs a `RunAction` kind, its prediction (or
+none: `continue`, `done` are left to the answer) and its send on both screens (`PropertiesPage.tsx` `sendRunAction`,
+`features/measuring/runAction.ts` `sendRunAction`). Tests: `cd apps/desktop && npx vitest run src/phone/__tests__/mtc3_*
+src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
+
