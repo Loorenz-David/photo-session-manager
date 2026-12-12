@@ -223,6 +223,15 @@ impl WorkService {
         {
             self.held_changed(false)?;
         }
+        let due_by = if self.outbox.released() {
+            i64::MAX
+        } else {
+            now
+        };
+        // The due row first: with nothing owed the keychain is never read (p50 c5e).
+        let Some(row) = self.store.work_completion_due(due_by)? else {
+            return Ok(());
+        };
         let key = {
             let mut inner = self.inner();
             self.key_known(&mut inner)?
@@ -230,14 +239,6 @@ impl WorkService {
         if !key {
             return Ok(());
         }
-        let due_by = if self.outbox.released() {
-            i64::MAX
-        } else {
-            now
-        };
-        let Some(row) = self.store.work_completion_due(due_by)? else {
-            return Ok(());
-        };
         self.outbox.state().asleep_since = None;
         self.deliver(row)
     }

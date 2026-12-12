@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG7 — The completion outbox (book `09D` §7, MC-MG4, MC-MG12, MC-MG13 §2–§3, R-MG5, R-MG8, R-MG9; M-MG2, M-MG5, M-MG7, M-MG11)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-12, codex, U1–U3 built: 49 behaviour tests (`manager::mg7_row` 18, `mg7_sender` 18, `mg7_hours` 13) + core unit `mg7_c8_mark_wanted`; closing gate green; handoff_MG7_completion_outbox_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -233,3 +233,34 @@ as for any publish try-out):
    key back and save: it is delivered.
 
 ## Review log
+
+### 2026-12-12 — implement r1 (codex)
+**Built:** U1 the photographer frozen at confirmation (`publish_items.frozen_worker`, `PublishWork::frozen_worker`,
+wired by `PublishService::set_work`) and one `work_completions` row inserted inside `complete_publish_item`'s
+transaction iff the switch is on, a key is stored (read fresh at the commit) and a photographer was frozen
+(`outbox::new_completion`; `untracked` = no `work_items.task_first_at`, `work_ref` from `work_items`); U2 the sender
+(`services/work/outbox.rs::outbox_tick`: the lowest-id due `pending` row, the status read then one complete, both
+`background`; `mechanisms::work::mark_wanted`; one answer table `failed()` → final / held with a reason / backoff /
+asleep / idle; the reference mismatch resent once without the reference; release of held rows on every save, key set
+and key clear; `work_settings_get().held`); U3 asleep outside Stockholm's always-awake hours waits for the next start
+or for Manager to show itself awake (`OutboxMemory::last_awake`, fed by the `AwakeWatch` port wrapper and the wake
+flow's `READY`), inside the hours the backoff; no key → idle; 30-day retention (at the first tick and after each
+final); `session_delete` detaches pending and held rows and deletes final ones; Health `work_completions_held`; the
+`psm-work-outbox` lane (1 s, only with `run_startup`, joined in `shutdown`). Checkpoints 8b257c75 (U1), b9a4ab6a
+(U2), 2112773f (U3). Closing gate green (after one fix: the outbox looks for a due row before it reads the key, so a
+Mac with nothing owed never reads the keychain, `p50…c5e`).
+**Assumptions:** `session_ref` is the session id in decimal; a failed status read uses the same answer table as the
+completion; an unknown refusal and any other 422 are held as `invalid_request`; a bad reply follows the backoff;
+`NotConfigured` is idle; the photographer picker releases through `save_with` like any save; the asleep wait lives in
+memory only (after a restart rows wait for their stored `next_at`); the open status's `photographyRef` is stored in
+`work_items`; `frozen_worker` is the current photographer whatever the switch (the row decides on the switch);
+`attempts` is not reset on release; a 401 / not-deployed status read holds the row like the completion's answer;
+C6(a)'s and C6(b)'s baseline is `TestApp::with_fake_shop()` (a publish needs commerce; `TestApp::new()` has none).
+**Deviations:** C12(b): with 1 s doubling the 10th wait is 512 s, not 600 s (MC-MG12 §5 and MG1's
+`outbox_backoff_ms` cap at 600 s); the test asserts the 10th = 512 s, the 11th and 12th = 600 s (twelve 500 answers).
+Files beyond the plan's lists: `crates/testkit/src/test_app.rs` (`TestApp::tick` also ticks the outbox;
+`pause_outbox` / `resume_outbox`), `crates/core/src/domain/{publish.rs, work.rs}`, `crates/core/src/services/publish.rs`,
+`crates/integrations/src/work/manager/wire.rs` (`photographyRef` omitted when none), `crates/infra/src/sqlite/ensure.rs`,
+`p01_storage_identity.rs` (the new columns and table) and `cr32_query_plans.rs` (a GROWING row for
+`work_completions`). The C19 rows are one test (`mg7_c19ab_…`), the C20 (a)/(b) rows one test (`mg7_c20ab_health`).
+Health's window name for `work_completions_held` (`HealthPage.tsx`) is left to MG8 (outside this perimeter).
