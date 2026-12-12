@@ -1,0 +1,88 @@
+/* MT2 — the measuring popup (docs/intention/evidence/design/10I_measuring_mac.dc.html). Sizes from the design:
+   popup 1000 × 620 over a dim, header 56 px, drawing 520 × 520, rows 44 px, card value 36 px monospace, Done 40 px. */
+
+.mt-mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+.mt-caps { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.mt-muted { color: var(--muted); }
+.mt-grow { flex: 1; }
+
+.mt-dim { position: fixed; inset: 0; z-index: 60; background: rgba(32, 30, 29, .36); }
+.mt-popup {
+  position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(1000px, calc(100vw - 32px)); height: min(620px, calc(100vh - 32px)); box-sizing: border-box;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--color-bg); color: var(--color-text); font-family: var(--font-body);
+  border-radius: 16px; box-shadow: 0 24px 64px rgba(32, 30, 29, .28); outline: none;
+}
+
+/* Header */
+.mt-header { height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent); }
+.mt-header-gap { width: 8px; }
+.mt-header-text { flex: 1; min-width: 0; }
+.mt-header-title { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-header-id { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-icon-button {
+  position: relative; width: 36px; height: 36px; flex-shrink: 0; border-radius: 8px; border: none; background: none; padding: 0;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--color-text);
+}
+.mt-icon-button:hover { background: var(--color-surface); }
+.mt-icon-button:focus-visible { outline: 2px solid var(--color-text); outline-offset: 1px; }
+/* MC-MT5: the mark on ⋯ while the tape needs action. */
+.mt-icon-button[data-needs-action]::after {
+  content: ''; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--warn); box-shadow: 0 0 0 2px var(--color-bg);
+}
+
+/* The ⋯ menu */
+.mt-menu {
+  z-index: 62; width: 280px; box-sizing: border-box; background: var(--color-bg); color: var(--color-text); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(45, 43, 43, .22); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; outline: none;
+}
+.mt-menu-tape { display: flex; align-items: center; gap: 10px; }
+.mt-menu-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--hair-strong); }
+.mt-menu-dot[data-status='connected'] { background: var(--ok); }
+.mt-menu-dot[data-status='needs_action'] { background: var(--warn); }
+.mt-menu-dot[data-status='connecting'], .mt-menu-dot[data-status='syncing'], .mt-menu-dot[data-status='reconnecting'] { background: var(--muted); }
+.mt-menu-text { flex: 1; min-width: 0; }
+.mt-menu-name { font-size: 14px; font-weight: 500; }
+.mt-menu-status { font-size: 12px; color: var(--muted); }
+.mt-menu-battery { font-size: 13px; }
+.mt-menu-button { height: 32px; border-radius: 8px; border: 1px solid var(--hair-strong); background: var(--color-bg); font-size: 13px; cursor: pointer; color: inherit; }
+.mt-menu-button:hover { background: var(--color-surface); }
+
+/* Properties */
+.mt-properties { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 28px 32px 24px; overflow-y: auto; }
+.mt-page-title { margin: 0; font-size: 22px; font-weight: 600; }
+.mt-sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.mt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin-top: 28px; }
+.mt-field { display: flex; flex-direction: column; gap: 6px; }
+.mt-label { font-size: 13px; font-weight: 600; }
+.mt-select {
+  width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--hair-strong); background: #fff; padding: 0 12px;
+  font: inherit; font-size: 14px; color: #201e1d; cursor: pointer;
+}
+.mt-box { display: flex; align-items: center; height: 40px; border-radius: 8px; border: 1px solid var(--hair-strong); background: #fff; overflow: hidden; }
+.mt-input { flex: 1; min-width: 0; height: 100%; border: none; background: none; padding: 0 12px; font: inherit; font-size: 14px; color: #201e1d; outline: none; }
+.mt-box-unit { padding: 0 12px; font-size: 13px; color: rgba(32, 30, 29, .62); }
+.mt-stepper { display: flex; align-items: stretch; height: 40px; border-radius: 8px; border: 1px solid var(--hair-strong); background: #fff; overflow: hidden; color: #201e1d; }
+.mt-stepper button { width: 44px; border: none; background: none; font-size: 18px; cursor: pointer; color: inherit; }
+.mt-stepper button:first-child { border-right: 1px solid rgba(32, 30, 29, .14); }
+.mt-stepper button:last-child { border-left: 1px solid rgba(32, 30, 29, .14); }
+.mt-stepper button:disabled { opacity: .35; cursor: default; }
+.mt-stepper input { flex: 1; min-width: 0; border: none; background: none; text-align: center; font-size: 15px; color: inherit; outline: none; }
+.mt-toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+.mt-toggle { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--hair-strong); background: #fff; color: #201e1d; cursor: pointer; font-size: 13px; }
+.mt-toggle[aria-pressed='true'] { border-color: #201e1d; font-weight: 600; }
+.mt-readonly { min-height: 40px; display: flex; align-items: center; font-size: 14px; }
+.mt-properties-foot { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+.mt-dark-button {
+  height: 40px; padding: 0 20px; border-radius: 8px; border: none; background: #303030; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.mt-dark-button:focus-visible, .mt-dark-button[data-focus='true'] { outline: 2px solid #303030; outline-offset: 2px; }
+.mt-notice { font-size: 13px; color: var(--muted); }
+
+.mt-body { flex: 1; min-height: 0; }
+
+/* The tape button in the Dimensions strip's heading (the heading is caps; the button is not). */
+.section-caps .dimensions-measure { margin-left: auto; align-self: center; height: 26px; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
+.section-caps .dimensions-to-check + .dimensions-measure { margin-left: 8px; }

@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { illustrationRemove, type IllustrationCard } from '@/services/illustrations';
 import type { Photo } from '@/services/photos';
 import { previewUrl } from '@/services/sessions';
+import { TapeButton } from '@/features/measuring/TapeButton';
 import { DimensionCard, type DimensionHandlers } from './DimensionCard';
 import { DimensionStage } from './DimensionStage';
 import { KeepAsGuideDialog } from './KeepAsGuideDialog';
@@ -59,6 +60,8 @@ export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { s
       <h3 className="section-caps">
         Dimensions <span>{view.cards.length}</span>
         {toCheck > 0 && <em className="dimensions-to-check">{toCheck} to check</em>}
+        {/* MT2 (master_plan_tape.md §6): the same tape button as the product form's header. */}
+        <TapeButton sessionId={sessionId} itemType={view.item_type} className="dimensions-measure" />
       </h3>
       <div className="dimensions-cards">
         {view.cards.map(card => <DimensionCard key={card.view_id} card={card} handlers={handlers} onOpen={open} />)}

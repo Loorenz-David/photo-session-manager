@@ -1,0 +1,63 @@
+/**
+ * MT2 (book 10I §The design, MC-MT5, MC-MT7, MC-MT8; `master_plan_tape.md` §4.9): the measuring screens' words, one
+ * home for the Mac popup and (MT4) the phone page. The tape's status text itself comes from the backend (`TapeState.text`)
+ * so both screens show one wording; this file only adds what a screen adds to it.
+ */
+import type { TapeState } from '@/services/measuring';
+
+/** The menu's status line: the backend's text, plus " · also open on the phone" when connected and a phone views the run. */
+export function statusLine(tape: Pick<TapeState, 'status' | 'text'> | null | undefined, views: { phones: readonly number[] } | null | undefined): string {
+  if (!tape) return '';
+  const phones = views?.phones.length ?? 0;
+  return tape.status === 'connected' && phones > 0 ? `${tape.text} · also open on the phone` : tape.text;
+}
+
+/** The note beside Done (Mac): how many available steps are still empty; nothing when none is. */
+export function doneNote(n: number): string {
+  return n > 0 ? `${n} not measured` : '';
+}
+
+/** An item type with no guide (the tape button's tooltip, the empty Dimensions page). */
+export function noGuide(itemType: string): string {
+  const type = itemType.trim();
+  return type === '' ? 'No dimensions set for this item' : `No dimensions set for ${type}`;
+}
+
+/** The Properties page's sub line. */
+export function propertiesSub(itemType: string): string {
+  const type = itemType.trim().toLowerCase();
+  return `These choose how this ${type === '' ? 'item' : type} is shot and measured.`;
+}
+
+/** The Dimensions header's count. */
+export function measuredLine(measured: number, total: number): string {
+  return `${measured} of ${total} measured`;
+}
+
+/** The count question (MC-MT8), the label lower-cased as the design's "How many extensions?". */
+export function countQuestion(label: string): string {
+  return `How many ${label.toLowerCase()}?`;
+}
+
+/** The − / + buttons of a whole-number field. */
+export function oneFewer(label: string): string {
+  return `One fewer ${label.toLowerCase()}`;
+}
+export function oneMore(label: string): string {
+  return `One more ${label.toLowerCase()}`;
+}
+
+/** The typed value's refusal (`invalid_number`), shown in the notice slot. */
+export const INVALID_NUMBER = 'Type a number of 0 or more';
+
+/** The tape button. */
+export const MEASURE = 'Measure';
+export const MEASURE_ARIA = 'Measure with the tape';
+
+/**
+ * A stored display value with its unit: a plain number gets " cm"; a Dimension field whose stored unit is not cm comes
+ * from the backend with its unit already ("47 in", `master_plan_tape.md` §6) and is shown as it is.
+ */
+export function withUnit(value: string): { number: string; unit: string } {
+  return /^-?\d+(\.\d+)?$/.test(value) ? { number: value, unit: ' cm' } : { number: value, unit: '' };
+}
