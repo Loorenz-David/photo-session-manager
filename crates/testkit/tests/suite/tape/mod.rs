@@ -4,6 +4,7 @@ mod mt1_tape;
 mod mt1_writes;
 mod mt3_phone;
 mod mt5_reekon;
+mod mtc1_corrections;
 
 use psm_core::{
     domain::{

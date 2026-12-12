@@ -585,11 +585,12 @@ impl ReekonTape {
                     self.battery(e, percent);
                 }
                 self.set_info(Some(info));
-                // The sync window opens whether or not the memory was requested (D45): anything the
-                // tape sends unasked right after subscribing is `stored`, never a press. The core
-                // shows `syncing`, then `connected` after 2 s with nothing arriving (MC-MT4).
-                e.last_status = Some(TapeStatus::Syncing);
-                self.emit(TapeEvent::SyncRequested);
+                if self.request_memory {
+                    e.last_status = Some(TapeStatus::Syncing);
+                    self.emit(TapeEvent::SyncRequested);
+                } else {
+                    self.status(e, TapeStatus::Connected);
+                }
             }
             Outcome::Fault(reason) => {
                 let _ = link.disconnect(&peer).await;

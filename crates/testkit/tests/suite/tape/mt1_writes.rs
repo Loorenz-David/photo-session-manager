@@ -389,27 +389,26 @@ fn mt1_c13e_the_current_list_keeps_the_count_it_read() {
 }
 
 #[test]
-fn mt1_c14a_an_unknown_count_is_asked_prefilled_with_the_stored_length() {
+fn mt1_c14a_a_stored_list_supplies_the_count() {
     let (a, t, session, item) = configured();
     put(&a, item, "extension_lengths", json!(["60", "61"]));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
     let run = t.runtime.choose(id, 3, None).unwrap().run.unwrap();
-    assert_eq!(run.phase, Some(PhaseName::AskingCount));
-    assert_eq!(run.position, at(3, None));
+    assert_eq!(run.phase, Some(PhaseName::Ready));
+    assert_eq!(run.position, at(3, Some(1)));
     assert_eq!(run.steps[3].count, Some(2));
 }
 
 #[test]
 fn mt1_c14b_the_answer_is_written_to_the_count_field() {
     let (a, t, session, item) = configured();
-    put(&a, item, "extension_lengths", json!(["60", "61"]));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
     t.runtime.choose(id, 3, None).unwrap();
     let run = t.runtime.answer_count(id, 3, 3).unwrap().run.unwrap();
     assert_eq!(run.phase, Some(PhaseName::Ready));
-    assert_eq!(run.position, at(3, Some(3)));
+    assert_eq!(run.position, at(3, Some(1)));
     assert_eq!(stored(&a, item, "extensions"), Some(json!(3)));
     assert_eq!(
         a.history().state(session).undo.as_deref(),

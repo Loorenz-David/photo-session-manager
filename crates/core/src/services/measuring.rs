@@ -18,7 +18,7 @@ use crate::{
 };
 use serde_json::{Value as Json, json};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     time::{Duration, Instant},
 };
 
@@ -68,6 +68,7 @@ struct Run {
     ready_since: Instant,
     until: Option<Instant>,
     current_count: Option<u32>,
+    answered_counts: BTreeMap<u32, u32>,
     mac: bool,
     phones: BTreeSet<i64>,
     phone_sockets: std::collections::BTreeMap<i64, (u32, Option<Instant>)>,
@@ -241,12 +242,15 @@ impl MeasuringService {
                             .collect::<Vec<_>>()
                     })
                     .unwrap_or_default();
+                let field_count = Self::count_of_field(&fields, d.count_key.as_deref());
                 let count = if run.position.is_some_and(|p| p.step as usize == index) {
                     run.current_count.or_else(|| {
                         (run.phase == PhaseName::AskingCount).then_some(list.len() as u32)
                     })
                 } else {
-                    Self::count_of_field(&fields, d.count_key.as_deref())
+                    field_count
+                        .or_else(|| (!list.is_empty()).then_some(list.len() as u32))
+                        .or_else(|| run.answered_counts.get(&(index as u32)).copied())
                 };
                 let entries = if kind == StepKind::DecimalList {
                     let shown = count.unwrap_or(0).max(list.len() as u32);
@@ -302,10 +306,24 @@ impl MeasuringService {
         let Some(d) = run.steps.get(step as usize) else {
             return Ok(None);
         };
-        Ok(Self::count_of_field(
-            &Self::fields(ctx, run.item_id)?,
-            d.dimension.count_key.as_deref(),
-        ))
+        let fields = Self::fields(ctx, run.item_id)?;
+        let field = fields
+            .iter()
+            .find(|f| f.definition.key == d.dimension.attribute_key);
+        let list_len = field
+            .and_then(|f| f.value.as_ref())
+            .filter(|v| v.valid && v.is_live())
+            .and_then(|v| v.json())
+            .and_then(|v| v.as_array().map(|list| list.len()));
+        Ok(
+            Self::count_of_field(&fields, d.dimension.count_key.as_deref())
+                .or_else(|| {
+                    list_len
+                        .filter(|n| *n > 0)
+                        .and_then(|n| u32::try_from(n).ok())
+                })
+                .or_else(|| run.answered_counts.get(&step).copied()),
+        )
     }
 
     fn enter(
@@ -456,6 +474,7 @@ impl MeasuringService {
                 ready_since: now,
                 until: None,
                 current_count: None,
+                answered_counts: BTreeMap::new(),
                 mac: false,
                 phones: BTreeSet::new(),
                 phone_sockets: Default::default(),
@@ -696,6 +715,7 @@ impl MeasuringService {
             );
         }
         run.current_count = Some(count as u32);
+        run.answered_counts.insert(step, count as u32);
         let views = Self::step_views(ctx, run)?;
         let next = if count == 0 || measuring::has_value(&views[step as usize]) {
             measuring::next_empty(&views, Position { step, entry: None })

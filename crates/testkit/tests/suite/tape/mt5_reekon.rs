@@ -130,11 +130,9 @@ fn mt5_c5a_connect_sequence() {
     assert_eq!(rig.events(), ["status Connecting", "battery 82", "sync"]);
 }
 
-/// D45 (hardware check 2026-12-12): production asks the tape for no saved readings, still opens the
-/// sync window (anything sent unasked right after subscribing is `stored`), and accepts the owner's
-/// firmware V1.4.11.
+/// MTC1 C4(a): production accepts V1.4.11 and reaches Connected without a memory request.
 #[test]
-fn d45_production_connects_without_the_memory_request() {
+fn mtc1_c4a_production_connects_without_a_sync_window() {
     let mut script = Script::good();
     script.reads.insert(FIRMWARE_REVISION, b"V1.4.11".to_vec());
     let rig = Rig::without_memory(script);
@@ -142,7 +140,10 @@ fn d45_production_connects_without_the_memory_request() {
     let mut expected = sequence_calls();
     expected.pop(); // no `write:…:0500000000000000`
     assert_eq!(rig.calls(), expected);
-    assert_eq!(rig.events(), ["status Connecting", "battery 82", "sync"]);
+    assert_eq!(
+        rig.events(),
+        ["status Connecting", "battery 82", "status Connected"]
+    );
 }
 
 #[test]
@@ -273,8 +274,11 @@ struct RunRig {
     runtime: Arc<MeasuringRuntime>,
 }
 fn run_rig(script: Script) -> RunRig {
+    run_rig_with_memory(script, true)
+}
+fn run_rig_with_memory(script: Script, request_memory: bool) -> RunRig {
     let (a, _fake, session, item) = table();
-    let rig = Rig::on_clock(script, a.clock.clone());
+    let rig = Rig::built(script, a.clock.clone(), request_memory);
     let mut handles = a.app.handles();
     handles.settings.integration = Some(json!({"kind": "shopify"}));
     let runtime = MeasuringRuntime::manual(
@@ -295,6 +299,17 @@ fn run_rig(script: Script) -> RunRig {
         rig,
         runtime,
     }
+}
+
+#[test]
+fn mtc1_c4b_live_press_immediately_after_subscribe_writes_step_one() {
+    let r = run_rig_with_memory(Script::good(), false);
+    r.connect();
+    r.a.clock.advance(500);
+    r.rig.notify(COMM, tape_item(7, 1_205_000, 0));
+    r.step();
+    assert_eq!(r.stored("width"), Some(json!("121")));
+    assert_eq!(r.runtime.tape_state().status, TapeStatus::Connected);
 }
 impl RunRig {
     fn step(&self) {

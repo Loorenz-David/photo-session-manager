@@ -108,3 +108,5 @@ until then the old screens may show no drawing — acceptable between milestones
 (changing a view's example drawing or lines changes the measuring drawing; a list's count rule).
 
 ## Review log
+
+- 2026-12-12 implement r1 (codex, BLOCKED): completed the independent T1M direct-connect path and the book's list-count precedence (count field, nonempty stored list, per-step run answer). Added boundary tests for C2(a) count/total, C2(c) count/total, C4(a), C4(b); MT5 C5(a) retains the memory-request event for C4(c). Updated MT1 C14(a)/(b) expectations superseded by D46. C2(b) is contradictory: the book's ordered rule makes a one-entry stored list override an earlier answer of two when returning, while the criterion requires count two. C3 and C1 require `crates/core/src/domain/measuring.rs` to add snapshot fields, outside U1's Files perimeter; C1's new Tauri command also requires registering it in `apps/desktop/src-tauri/src/lib.rs`, likewise outside the perimeter. These are plan defects, so the tracker stays NOT_STARTED and the complete closing gate was not run. No owner decision was made.
