@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MT1A — One central activity signal (book `09D` MC-MG9 §1 (d), §15 entry 11; `10I` §Time in Manager; changelog D41)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (opus, implement r1) — one activity signal (`ActivitySignal`), every photographer edit, undo/redo and live tape press routed through it; gate green
+**Tracker:** APPROVED 2026-12-12 (opus, review r1, APPROVED_WITH_NOTES) — all 8 rows hold at their boundaries; manager:: 222 / tape:: 90, clippy, fmt, typecheck green; H1–H8 hold; notes N1–N3 in `backlog_tape/MT1A_activity_signal.md`
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT1_tape_and_run.md`.) Written by the orchestrator 2026-12-12 after the Manager track
@@ -120,3 +120,19 @@ photographer input → call the activity signal, or record a history step).
   its MT1A hook line. Tests `manager/mt1a_activity.rs` (7, one per row; C4 = the MG3 suite unchanged). Assumptions and
   the write-path enumeration in the handoff; deviations: `session_actions.rs`, `commands/items.rs`,
   `integrations/src/work/mod.rs` (the photo call site) and `master_plan_tape.md` §4.12 outside the U1 Files list.
+- **2026-12-12 review r1 (Claude Opus 5.5, pipeline-reviewer) — APPROVED_WITH_NOTES.** Perimeter: `a046d335` = the
+  handoff's 20 declared paths (deviations disclosed); no code change since. Checks run on that tree: `manager::` 222
+  passed, `tape::` 90 passed, clippy `-D warnings`, fmt, typecheck green; the implementer's full-suite stamp stands.
+  Verified correct: `WorkService::activity` keeps MG3's photo rule verbatim (tracked session or same item) and counts
+  every other source; `input`/`phone_action`/`photo_committed` are thin calls of it, MG3 tests untouched. `History`
+  signals `Edit` after the operation lock is dropped and after the store transaction commits (all `record` callers:
+  review, composition, template placement, attributes `act`); undo/redo signal on success and `StepCannotApply`, not
+  on "nothing to undo". Write-path enumeration checked: every `set_value`/`set_value_as` caller is `Provenance::Human`;
+  shop reads (`read_integration_values`), bring-back and research record no step; `ai_suggest` records none;
+  `Fill defaults` is the only `act` step marked `not_an_edit`. Tape: only `outcome.reading` with `origin = Live`
+  signals; stored readings (window-classified), repeats, malformed and negative items produce no live reading.
+  Tests: each row's test fails on the wrong outcome (C1(b) receives a real `Stored` reading, so an origin-blind signal
+  would fail it; C3 asserts the "Fill defaults" step was recorded, so a recorded-step signal would fail it). H1–H8
+  hold (port in core names no device or platform; commands stay thin). Assumptions: none contradicts 09D MC-MG9 §1 (d)
+  or 10I. Notes N1–N3 → `backlog_tape/MT1A_activity_signal.md` (plan Goal vs C1(b) on presses during a memory sync;
+  negative presses not activity; type/identity signals have no row).
