@@ -591,6 +591,11 @@ pub fn ensure_work_tables(conn: &Connection) -> rusqlite::Result<()> {
             task_last_at INTEGER,
             work_ref TEXT,
             work_ref_at INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS work_instance (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            instance_id TEXT NOT NULL,
+            launched_at INTEGER NOT NULL
         );",
     )?;
     // MG7 (MC-MG12 §2–§3, R-MG8): the photographer frozen at confirmation, and the completion

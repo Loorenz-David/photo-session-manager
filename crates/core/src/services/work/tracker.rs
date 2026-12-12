@@ -1011,8 +1011,18 @@ impl WorkService {
     }
 
     /// The launch reconciliation (09D §6.5): `GET` the activity (`user`), then one `set` of D
-    /// (`takeOver: false`); an asleep Manager is left alone (never woken, never retried).
+    /// (claiming only this Mac's running leftover); an asleep Manager is left alone.
     fn launch(&self) -> Result<()> {
+        let previous = match self
+            .store
+            .swap_work_instance(self.tracker.instance_id(), self.clock.now_ms())
+        {
+            Ok(previous) => previous,
+            Err(_) => {
+                tracing::info!(target: "psm::work", "work.launch previous=unreadable");
+                None
+            }
+        };
         let worker = {
             let mut inner = self.inner();
             self.cached(&mut inner)?.settings.current
@@ -1023,8 +1033,8 @@ impl WorkService {
         let read = self.tracker_port.read_activity(&worker, CallKind::User);
         let mut inner = self.inner();
         let want = self.want(&mut inner)?;
-        match read {
-            Ok(_) => {}
+        let state = match read {
+            Ok(state) => state,
             Err(error) => {
                 tracing::info!(target: "psm::work", "work.launch read={}", error_label(&error));
                 // Nobody waits: whatever Manager holds is left to its sweeper.
@@ -1042,13 +1052,15 @@ impl WorkService {
                 self.settle(inner);
                 return Ok(());
             }
-        }
+        };
         let Some(want) = want else {
             self.settle(inner);
             return Ok(());
         };
         inner.causes.insert(Cause::Launch);
-        let send = self.new_set(&mut inner, want, Some(false), Kind::Launch);
+        let own_leftover = crate::mechanisms::work::launch_take_over(&state, previous.as_deref());
+        tracing::info!(target: "psm::work", "work.launch own_leftover={own_leftover}");
+        let send = self.new_set(&mut inner, want, Some(own_leftover), Kind::Launch);
         drop(inner);
         self.send(send)
     }

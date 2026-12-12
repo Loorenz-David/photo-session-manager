@@ -1,7 +1,14 @@
 //! Pure work-tracking rules.
 use crate::domain::work::{
-    Desired, ItemRef, ItemStatus, OffReason, StepState, StepStatus, SupplierHit,
+    ActivityState, Desired, ItemRef, ItemStatus, OffReason, StepState, StepStatus, SupplierHit,
 };
+
+/// A launch may claim only a running activity left by this database's previous launch.
+pub fn launch_take_over(state: &ActivityState, previous: Option<&str>) -> bool {
+    state.current.is_some()
+        && previous
+            .is_some_and(|id| !id.is_empty() && state.owner_instance_id.as_deref() == Some(id))
+}
 
 fn clean(value: Option<&str>) -> Option<String> {
     value
@@ -268,6 +275,35 @@ pub fn desired(inputs: &DesiredInputs) -> Desired {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mgcb_c2_launch_take_over_value_table() {
+        use crate::domain::work::{CurrentActivity, WorkKind};
+        let current = CurrentActivity {
+            kind: WorkKind::Task,
+            supplier_id: None,
+            work_ref: None,
+            session_ref: None,
+        };
+        for (owner, running, previous, expected) in [
+            (Some("psm-i1"), true, Some("psm-i1"), true),
+            (Some("psm-i1"), true, Some("psm-other"), false),
+            (Some("psm-i1"), true, Some(""), false),
+            (Some("psm-i1"), true, None, false),
+            (Some("psm-i1"), false, Some("psm-i1"), false),
+            (None, true, Some("psm-i1"), false),
+        ] {
+            let state = ActivityState {
+                owner_instance_id: owner.map(str::to_owned),
+                current: running.then_some(current.clone()),
+                ended: None,
+            };
+            assert_eq!(
+                launch_take_over(&state, previous),
+                expected,
+                "{owner:?} {running} {previous:?}"
+            );
+        }
+    }
     #[test]
     fn mg1_c1a_trimmed() {
         assert_eq!(

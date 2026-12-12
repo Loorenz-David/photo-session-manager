@@ -734,6 +734,8 @@ pub trait Store: Send + Sync {
         first_read: bool,
     ) -> Result<()>;
     // Work tracking (book 09D; master plan §4.4).
+    /// Atomically replace this Mac's last reconciled launch and return its instance id.
+    fn swap_work_instance(&self, instance_id: &str, at: i64) -> Result<Option<String>>;
     /// One read: what the tracker needs about the session (`None` when the session row is gone).
     fn work_facts(&self, session_id: i64) -> Result<Option<crate::domain::work::WorkFacts>>;
     /// MC-MG13 §1–§2: the item's accepted task work and stored work reference, if any.
