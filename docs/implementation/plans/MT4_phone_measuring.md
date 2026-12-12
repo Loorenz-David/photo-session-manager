@@ -44,7 +44,7 @@ One runner phase of 2 units, **in order**. After each unit, run its **Unit test 
   (`properties-container`) are updated to the new page (named in the handoff); `cr30_read_guard.test.ts`'s phone part
   stays green with the new `api.ts` exports in `PHONE_CLASSES`.
 - **Reviewer notes** go to `docs/implementation/backlog_tape/MT4_phone_measuring.md`.
-- **Implementer:** `implementer: fable`.
+- **Implementer:** `implementer: opus` (owner 2026-12-12: Opus, not Fable).
 
 | Unit | What it builds | Criteria | Rows | Changes app files |
 |---|---|---|---|---|

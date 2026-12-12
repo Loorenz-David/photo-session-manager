@@ -48,7 +48,7 @@ One runner phase of 3 units, **in order**. After each unit, run its **Unit test 
 - §3's Perimeter rule applies. **Declared additions:** a test that asserts the exact `CATEGORIES` / `SettingsSection`
   list gains `tape`; a test that asserts the exact FormDialog header buttons gains the Measure button.
 - **Reviewer notes** go to `docs/implementation/backlog_tape/MT2_mac_measuring.md`.
-- **Implementer:** `implementer: fable`.
+- **Implementer:** `implementer: opus` (owner 2026-12-12: Opus, not Fable).
 
 | Unit | What it builds | Criteria | Rows | Changes app files |
 |---|---|---|---|---|
