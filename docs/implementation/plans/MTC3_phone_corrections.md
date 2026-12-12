@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MTC3 — Corrections after the hardware check, phone (book `10I` §Corrections after the hardware check 1–4, 6, 7; changelog D46)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (codex) — U1 built (sending without Return, count OK, one lane per run on both screens, the phone's view drawing with the shared zoom, the not-measured mark, Start over on the phone); all 10 rows tested; build, typecheck, npm test green (326 files, 2298 tests).
+**Tracker:** APPROVED 2026-12-12 (opus) — review r1 APPROVED_WITH_NOTES: perimeter = the 26 declared paths (`c6e36a98`, 5 declared deviations); unit commands (70 files, 593 tests) and typecheck green (reviewer run); all 10 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; no assumption contradicts 10I; 8 notes in `backlog_tape/MTC3_phone_corrections.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MTC2_mac_corrections.md`.) Written by the orchestrator 2026-12-12 (owner D46). The owner's
@@ -121,3 +121,47 @@ are not predicted; a choose with an invalid typed text does not move; local numb
 `CountQuestion.tsx`, `TapeMenu.tsx`, `lib/query/readGuard.ts` and two existing tests (`cr30_read_guard`, `mt4_dimensions`)
 changed outside the Files list; details in the handoff.
 
+
+### 2026-12-12 review r1 (opus) — APPROVED_WITH_NOTES
+**Gate:** Tracker IMPLEMENTED; checkpoint `c6e36a98` in `git log`. **Perimeter:** `git show --stat c6e36a98` lists exactly
+the handoff's 26 paths. Five of them are outside U1's Files list, all declared and minimal: `TapeDrawer.tsx` (children
+slot), `CountQuestion.tsx` and `TapeMenu.tsx` (one line each), `readGuard.ts` plus `cr30_read_guard.test.ts`, and
+`master_plan_tape.md` §4.14. Also `mt4_dimensions.test.tsx`, whose c6a/c6b tested routes MTC1 retired.
+**Checks (reviewer run):** `npx vitest run src/phone src/features/measuring src/lib/measuring src/lib/instant src/lib/query`
+→ 70 files, 593 tests passed; `npm run typecheck` clean. No Rust changed, so the implementer's `npm test` / build stamp
+stands (326 files, 2298 tests).
+**Verified correct:**
+- C1(a–c) at the phone page against the fake Mac. Blur sends one `/type` with its request id, and the row shows at once
+  with the POST held. A row tap flushes the card's text through `flushRef` before the choose, without a blur. A scratch
+  variation fired the real browser's blur before the click, and the order was again type → choose with one `/type`.
+  An invalid text keeps the notice and the text, and nothing is posted. `typedNumber` matches Rust
+  `typed_number`/`canonical_decimal` on every case read: all commas, leading "-", "1.", "-0", non-ASCII digits.
+- C2: OK sends the shown number when unchanged, and `sent` stops a blur + OK pair sending twice. The return visit asks
+  nothing. Scratch variations with the POST held passed: an unknown count prefilled from a stored list of 2, and an
+  empty list with 3 typed.
+- C3(a)/(b) phone, C3(c) Mac: `useRunLane` folds `predictRun` over the kept snapshot and never awaits. A typed entry
+  stays until a snapshot newer than its answer, which covers MC-MT7's 0.5 s review. A refusal drops the action with its
+  dependants, shows `refusalText` and reads again. The Mac's `TypeField`, `CountQuestion`, `TapeMenu` and Done join the
+  popup's lane through `runLaneAction`. Properties has no lane and keeps `runAction`.
+- `predictRun` was read against MC-MT7 and MC-MT8: next-empty forward only, the first missing entry, no gaps, entries
+  beyond the count kept, a count of 0 or a list already full moving on, Start over keeping a count field (a property)
+  and dropping answers.
+- C4: one `/measuring/drawings` read per run, every file preloaded, the previous drawing kept until the next loads, no
+  line and Done showing the first view whole, `zoomToLine` and `letterbox` shared with the Mac, `NO_DRAWING`. C5: the
+  mark on non-current rows with `measured = false` only. C6: the confirm sheet's text, the prediction at once, one call
+  with an id, disabled with nothing measured.
+- H1–H8 hold. No integration call is made. The TS rules only predict, and the Rust service stays the authority (H8).
+- Guide 04 and 05 are updated.
+**Findings:** none blocking.
+**Notes (8, `backlog_tape/MTC3_phone_corrections.md`):**
+- N1: the Mac lane carries no request id. Row C3(c) and "no backend changes" contradict each other.
+- N2: two phone requests sent at once can reach the Mac in the opposite order.
+- N3: the frame can be blank in MTC2 N3's three cases.
+- N4: rules written twice (`anyMeasured`, `drawingTarget`, `sendRunAction`), and `zoomTo` is left over.
+- N5: the Mac's Start over entry reads the stored run.
+- N6: the cr30 "unchanged" rule cannot be kept.
+- N7: the C2 fixture asks with a known count (variation run by the reviewer).
+- N8: a fresh run marks every row.
+**Lessons for the plans:**
+- A Mac row should not ask for a request id while the plan rules out the backend change that would carry it.
+- A plan that retires or adds a phone export should list `readGuard.ts` and `cr30_read_guard.test.ts` in its Files.
