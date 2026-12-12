@@ -75,7 +75,8 @@ costs. Until now a piece could only be photographed after Manager had created it
   `GET /photography/workers` (username shown). See card 1 for how the person shooting is chosen.
 - **Published-item work is booked as**: one pause reason picked from `GET /photography/pause-reasons` (the list for
   the selected photographer). Stored as its id; the name is shown.
-- **Time tracking on/off** (on once a key, a photographer and a reason are set).
+- **Time tracking on/off** (on once a key, the photographer shooting and a reason are set; its note names what is
+  missing; when Settings lists exactly one photographer, that photographer is the one shooting: E37, MGC3).
 - **Look** (card 7, owner 2026-12-11): the page is composed from the Settings kit (`components/settings-kit/`:
   `PageHeader`, `FormGrid`, `ItemList`, `QuietSelect`/`FieldSelect`, `Switch`, `Segmented`, buttons, `SaveStatus`,
   `Dialog`), minimal and modern; no Claude Design. A part the kit lacks (e.g. a status pill or a masked secret field)
@@ -144,7 +145,13 @@ the rhythm. Heartbeats run in the backend, not the window, and keep running whil
 
 ### 6.4 Answers and what the photographer sees
 
-A small **time indicator** in the header (design: card 7) shows the tracking state; the window never computes time.
+**In the header (owner 2026-12-12, E37; replaces the "Who's shooting?" text picker and the time indicator pill):** the
+only Manager element in either header is a **round avatar with the initial** of the photographer shooting, at the
+**right-most** place: after the ⋯ menu in a session's header, after New session on the Sessions page. It is shown once
+a key is stored; with nobody chosen it shows an empty person mark. Tapping it opens a small panel with the rest: who is
+shooting (pick another of Settings' photographers), the tracking state in words (the texts in the table below, or
+"Time tracking off"), and "Manager settings". No other Manager text, pill or picker is in the header. The window never
+computes time.
 | Answer | State shown | Session Manager then |
 |---|---|---|
 | `started`, `resumed`, `switched`, `paused`, `unchanged` | "Tracking · <SKU>" (task) / "Tracking · <SKU> · published" / nothing | reconciles to `activity.current` (contract §6.2) |
@@ -642,6 +649,12 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
    upholstery or swatch (upholstery is a later item property, not identity) (§2, §5); (ii) card MG3-1 answered (b):
    after a crash this Mac takes back its own leftover activity at launch (§6.5). Both are corrections still to build
    (`docs/implementation/corrections_manager.md`, MGC1–MGC2); changelog E36.
+
+11. 2026-12-12 — Owner at the try-out, "the header is super cluttered": the header's "Who's shooting?" text and the
+   time indicator pill are replaced by one round avatar with the initial, right-most (after ⋯ in a session, after New
+   session on the Sessions page); tapping it shows who is shooting, the tracking state and Manager settings (§6.4).
+   The tracking switch's note names what is missing, and a single listed photographer is the one shooting (MGC3).
+   Correction MGC4; changelog E37.
 
 ## 16. ⚠ OWNER DECISIONS REQUIRED (0; card MG3-1 answered (b) 2026-12-12; card I1 answered (b) 2026-12-11, R-MG1…R-MG8 ratified; cards 1–9 answered 2026-12-11)
 

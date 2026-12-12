@@ -903,3 +903,11 @@ was a property left for item properties … not a first class identity": the "In
 card, no upholstery or swatch. Card MG3-1 "yes b": after a crash the Mac takes back its own leftover activity at
 launch, never another Mac's. Recorded as corrections MGC1–MGC2 (`docs/implementation/corrections_manager.md`), not
 started until the owner returns with more.
+
+E37. **2026-12-12 — Owner: one avatar instead of the Manager header parts** (09D §6.4, §15 entry 11). "The header is
+super cluttered … the user only needs to understand which user is it asking as (user pill round avatar with initial,
+placed on the right side after the three dot menu; if user taps there it displays more info regarding that
+implementation) … same goes in here, we should place that user avatar in the right most corner": the "Who's
+shooting?" text and the time indicator pill leave both headers; a round initial avatar sits right-most and opens a
+panel with who is shooting, the tracking state and Manager settings. With MGC1–MGC3 this starts the Manager
+corrections track (MGC1–MGC4).
