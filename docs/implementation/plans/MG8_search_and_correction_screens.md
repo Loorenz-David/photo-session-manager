@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MG8 — Search group and correction screens (book `09D` §5, §7 (held rows shown), §8, card 5, card 7; M-MG6)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-12, fable, implement r1: U1–U3 built, 33 rows / 33 behaviour tests (14 + 9 + 10) in `mg8_search_group`, `mg8_correction`, `mg8_held`, `mg8_phone_manager`; closing gate green once: build, typecheck, `npm test` 2206 passed in 307 files; no Rust file changed; checkpoints `fd4cf80f`, `ad6e5704`, `54ad42f0`; 0 owner cards; handoff_MG8_search_and_correction_screens_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -190,3 +190,46 @@ With the local Manager up and the dev app configured as in MG2:
    **Manager completions**. Paste the right key back and save: the list empties.
 
 ## Review log
+
+### 2026-12-12 — implement r1 (fable)
+**Built.** U1: `features/manager/ManagerGroup.tsx` (`useManagerSearch`, `ManagerGroup`) in `NewSessionDialog`: Manager
+asked at the shop's debounce for 3…128 characters, only the current text's answer shown or folded, the fold asked of the
+Mac (`foldItemsSupplier`, rows keyed `mac:<id>` / `shop:<external id>`), `· in Manager` on folded rows, the group's
+lines (`More in Manager: type more`, `Nothing in Manager`, `Starting Manager…`, the `Manager unavailable` note), images
+only from `data:` answers, picking (the new-item step prefilled; folded rows through `itemPickSupplier`), stop on close.
+U2: `CorrectionDialog` (kit `Dialog`, buttons, `StatusPill`) from `SessionActionsMenu` when `reads.workItem` says
+`correctable`; `HeldList` (kit `ItemList`) on `ManagerPage`; Health's name; `qk.workItem` / `reads.workItem`; guide.
+U3: the phone's `phone/components/ManagerGroup.tsx` in `SessionsScreen`, `searchManager` / `managerImage` and
+`StartFrom` `supplier` in `phone/api.ts`, `NewItemSheet` prefill (`barcode`, `proposedType`), `phone.css`.
+
+**Assumptions (smallest option; details in the handoff).**
+- The pick's `folded` uses the binding's real shape (`null`, `{kind:'item', item_id}`, `{kind:'shop', external_id}`), not
+  the criteria table's shorthand (`'none'`, `{mac}`, `{shop}`); §4.6 names the same three cases.
+- An unfolded pick sends `title: ''` (Manager gives no title; the Mac then names the item by its SKU, `pick_supplier`).
+  The typed search text is not used as the title.
+- The barcode in the new-item step is shown, not editable (`Barcode PSMA-03 · from Manager`).
+- Hits show once the Mac's fold has answered; a failed fold shows every hit unfolded; when every hit folded and nothing
+  is truncated there is no group. A failed search command shows no group (as `off`).
+- `searchItemsSupplierStop` is called on close only when Manager was asked since the dialog opened; `work_search_ready`
+  is listened to only while the group waits.
+- The correction is asked for (`workItem`) each time the menu opens, not for every row of the list. The dialog's SKU is
+  read with `sessionDeletePreview` (the menu has only the session id; no caller or DTO changed). `idle` reads
+  `Sending…`; after sending the one button is `Close`; `workCorrectionStop` is called on close whenever it was sent.
+- Held list: heading without a count; a reason this window does not know is shown as it came.
+- Phone: a hit without SKU needs the Mac's next SKU (`newItem`), else its row cannot be tapped; C13(a) is tested with
+  the wire's real code (`sku_collision`, which MG6·U4 sends for both 05B refusals) → `That SKU is taken. Try again.`;
+  a failed Manager search is silent (no toast); `Nothing found` is not shown while Manager has hits.
+
+**Deviations.**
+- `features/manager/manager.css` edited (not in U1/U2's lists): layout of the group's facts, the swatch and the dialog's
+  sentence; tokens only.
+- `phone/state.ts` (the phone's `TEXT`), `lib/query/readGuard.ts` (`PHONE_CLASSES.ON_DEMAND` gains `searchManager`,
+  `managerImage`) and the guard's own row test `cr30_read_guard.test.ts` `cr31_c7c` (its expected list gains the two
+  names: a declared re-derivation, the tripwire satisfied) edited though not in U3's list.
+- The plan header says 2 units (9 criteria, 23 rows); the file holds 3 (13 criteria, 33 rows). All three were built.
+- No existing New session or session-menu test needed a mock change.
+
+**For the reviewer.** No Rust file changed (no cargo run). The fold is never computed in TypeScript: the Mac window asks
+`foldItemsSupplier`, the phone reads each hit's `folded`. No `https:` image source: both image components put a URL in
+`<img>` only when it starts with `data:` (`mg8_c5a`, `mg8_c11b` plant an `https:` answer). Not tried by hand against the
+local Manager in this session.
