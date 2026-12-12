@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MG5 — The time indicator (book `09D` §6.4, §6.7, card 7; master plan §4.1 `TrackerState`, §4.9)
 
-**Tracker:** IMPLEMENTED (2026-12-12, fable, implement r1: U1 `bf896754`, U2 `f274422b`; 20 rows → 20 vitest tests (16 `mg5_indicator`, 4 `mg5_header`); closing gate: build and typecheck green, `npm test` 2172/2173 with the known `p33_split_grid` C4(d) flake, green alone on re-run; 2 declared files beyond the plan's list (`StatusPill.tsx` one attribute, `manager.css` layout); 0 owner cards; handoff_MG5_time_indicator_implement_r1.md)
+**Tracker:** CHANGES_REQUESTED (2026-12-12, opus, review r1: perimeter = the 9 declared paths over `bf896754^..f274422b` + close `ad74de8b`; Review mode green (manager/shell/query 24 files 144 tests, kit 50, typecheck); implementer's full-suite stamp stands; 19 of 20 rows hold with a boundary test that fails on a wrong outcome; **B1 MG5-R1-F1**: C5(c)'s ellipsis does not happen in WebKit (a 60-character SKU's pill runs ~235 px past the 340 px indicator over the camera dot; the waking text overflows too), fix in `manager.css`; H1–H8 hold; no assumption contradicts 09D; 0 owner cards; 3 backlog notes in `backlog_manager/MG5_time_indicator.md`; handoff_MG5_time_indicator_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -194,3 +194,28 @@ variants between `PhotographerPicker` and `CameraDot`. Guide: `02_architecture.m
 - `p33_split_grid` C4(d) failed once in the full `npm test` and passed alone (the flake recorded in
   `backlog_corrections/` and `backlog_live/`); it renders nothing of this phase.
 
+
+### 2026-12-12 — review r1 (opus): CHANGES_REQUESTED
+**Perimeter.** `git diff --stat bf896754^ f274422b` = the 9 declared paths (the two declared extras `StatusPill.tsx`,
+`manager.css` included); close `ad74de8b` = plan + handoff only. Nothing missing, nothing extra.
+**Checks (Review mode, once).** `npx vitest run src/features/manager src/features/shell src/lib/query` 24 files / 144
+tests green; `npx vitest run src/components/settings-kit` 50 green (the pill's added `aria-live`); `npm run typecheck`
+green. Implementer's closing stamp stands.
+**Verified correct.** `stateView` has a branch for all 13 kinds of `WorkStateDto.state` (idle and unknown → nothing);
+every word equals §4.9 / 09D §6.4, §6.7; tones as the plan's Goal; Continue and Track here → `workContinue`, Try again
+→ `workWakeRetry`, Settings and the `Time tracking off` link → `openSettingsSection('manager')`; the off reason is read
+from `note` (the DTO's real field); `Tracking resumed` holds exactly 4 000 ms through a `work_changed` and then shows the
+kept state; the only timer is that `setTimeout`, no `Date`/`setInterval`/duration in the indicator (`useWorkInput`'s
+`Date.now()` is MG3's input throttle, not shown); mounted picker → indicator → camera dot in both header variants; the
+pill is `role="status"` + `aria-live="polite"`, kit classes only, no inline style. Tests C1(a)–C5(b), C6–C8 observe
+their row's outcome at the rendered component/header and fail on a wrong word, tone, button or call. H1–H8 hold
+(display and existing commands only). Assumptions 1–9 are consistent with 09D and D3–D5.
+**Finding MG5-R1-F1 (B1, route production).** C5(c) "one line, ellipsis": measured in WebKit (Playwright's WebKit,
+the app's `kit.css` + `manager.css`, global `border-box`), the 60-character SKU's pill is not cut. `.sk-status` (a
+column flex with `align-items: flex-start`) sizes `.sk-status-line` to its content, so the pill ends ~235 px past the
+340 px `.mg-indicator` and over the camera dot, with no ellipsis; the waking sentence overflows the box too. Correction:
+in `manager.css`, `.mg-indicator .sk-status, .mg-indicator .sk-status-line { max-width: 100%; }` (measured: both cut
+with an ellipsis inside 340 px; short texts unchanged). Files: `apps/desktop/src/features/manager/manager.css` only.
+**Notes** (`backlog_manager/MG5_time_indicator.md`): StrictMode (dev builds) keeps `Tracking resumed` forever when the
+indicator mounts while the kept state is `resumed` (probe-confirmed); the MG4 "FAILED bar after a passing Test
+connection" note is still open; plan lesson on layout rows and the DTO's `note` field.
