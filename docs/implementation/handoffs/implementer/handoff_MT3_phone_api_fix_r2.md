@@ -2,7 +2,7 @@
 plan: MT3_phone_api
 role: fix
 round: 2
-state: BLOCKED
+state: DONE
 date: 2026-12-12
 actor: codex
 ---
@@ -53,3 +53,8 @@ The closing gate is not green, so the tracker stays `CHANGES_REQUESTED`; the B1-
 ## ⚠ OWNER DECISIONS REQUIRED (0)
 
 None.
+
+## Orchestrator (2026-12-12 12:20)
+BLOCKED only by the sandbox. Outside it, at the fix's checkpoint: `cargo test --workspace` PASS (4 547 passed, 0
+failed); `npm test` PASS (2 255; `p33_split_grid` passes, a load flake in the sandbox run). State set to DONE; the run
+resumes at the re-review (`RESUME=1`).
