@@ -3858,6 +3858,9 @@ pub fn run() {
                 let app_handle = handle.handle().clone();
                 let runtime = psm_integrations::measuring::MeasuringRuntime::start(port, Arc::new(move || app_handle.state::<AppState>().handles()), app.clock.clone());
                 let _ = psm_integrations::measuring::startup(&runtime, app.settings.tape.clone());
+                if let Some(server) = commands::phone::server() {
+                    server.set_measuring(runtime.clone());
+                }
                 handle.manage(commands::measuring::MeasuringState { runtime, #[cfg(debug_assertions)] dev });
             }
             // The workspace loads picture files through the asset protocol; only the folders of

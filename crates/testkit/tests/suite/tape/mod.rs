@@ -2,6 +2,7 @@ mod mt1_run;
 mod mt1_settings;
 mod mt1_tape;
 mod mt1_writes;
+mod mt3_phone;
 
 use psm_core::{
     domain::{

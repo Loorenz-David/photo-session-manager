@@ -6,6 +6,7 @@ pub mod client_stats;
 pub mod clock;
 pub mod host;
 pub mod link;
+pub mod measuring;
 pub mod pairing;
 pub mod requests;
 pub(crate) mod routes;

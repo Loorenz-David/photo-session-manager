@@ -68,6 +68,22 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
         .route("/phone/manifest.webmanifest", get(manifest))
         .route("/assets/{*file}", get(asset))
         .route("/api/phone/v1/hello", get(hello))
+        .route("/api/phone/v1/measuring", get(super::measuring::get))
+        .route("/api/phone/v1/tape", get(super::measuring::tape))
+        .route("/api/phone/v1/measuring/open", post(super::measuring::open))
+        .route("/api/phone/v1/measuring/leave", post(super::measuring::leave))
+        .route("/api/phone/v1/measuring/continue", post(super::measuring::r#continue))
+        .route("/api/phone/v1/measuring/back", post(super::measuring::back))
+        .route("/api/phone/v1/measuring/done", post(super::measuring::done))
+        .route("/api/phone/v1/measuring/choose", post(super::measuring::choose))
+        .route("/api/phone/v1/measuring/type", post(super::measuring::r#type))
+        .route("/api/phone/v1/measuring/count", post(super::measuring::count))
+        .route("/api/phone/v1/measuring/properties", get(super::measuring::properties))
+        .route("/api/phone/v1/measuring/field", post(super::measuring::field))
+        .route("/api/phone/v1/measuring/item_type", post(super::measuring::item_type))
+        .route("/api/phone/v1/tape/reconnect", post(super::measuring::reconnect))
+        .route("/api/phone/v1/measuring/lines", get(super::measuring::lines))
+        .route("/api/phone/v1/measuring/drawing", get(super::measuring::drawing))
         .route("/api/phone/v1/session", get(session))
         .route("/api/phone/v1/capture", post(capture))
         .route("/api/phone/v1/focus", post(focus))
@@ -289,7 +305,7 @@ fn session_at(
 
 /// Runs `f` with the current handles and the request's pairing on a blocking thread; its value
 /// is the JSON body, its error `{error: {code, message}}`.
-async fn api<T, F>(
+pub(crate) async fn api<T, F>(
     shared: Arc<Shared>,
     route: &'static str,
     token: Option<String>,
@@ -369,7 +385,7 @@ fn request_of(headers: &HeaderMap) -> Result<Option<String>> {
 /// read now) and nothing is done again; otherwise `f` runs and, with an id, its outcome is stored.
 /// SA1 (CR15): the turn is released once the outcome is stored, before the answer's view is built.
 /// `f`'s value is the answer's own fields; the session is added here.
-async fn action<F>(
+pub(crate) async fn action<F>(
     shared: Arc<Shared>,
     route: &'static str,
     headers: &HeaderMap,
@@ -404,7 +420,7 @@ fn outcome_text(outcome: &Outcome) -> String {
 /// [`action`] for a session action (CR23 SX1, SX7): `f` also gets the phone's origin and the
 /// request id (for its `action.done` line), and a remembered id logs `kind`'s line with
 /// `repeat=true` (nothing is done again, no event).
-async fn action_by<F>(
+pub(crate) async fn action_by<F>(
     shared: Arc<Shared>,
     route: &'static str,
     headers: &HeaderMap,
@@ -532,7 +548,7 @@ fn version_of(query: Option<&str>) -> Option<String> {
 
 /// Runs `f` like [`api`]; its value is a file served with its content type, and the file's
 /// current token. SY4: kept for a year when the request's `v` is that token, else not kept.
-async fn file<F>(
+pub(crate) async fn file<F>(
     shared: Arc<Shared>,
     route: &'static str,
     token: Option<String>,
@@ -743,7 +759,7 @@ async fn session(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQue
 }
 
 /// Parses a JSON body; a malformed one is `invalid_value`.
-fn body<T: serde::de::DeserializeOwned>(bytes: &axum::body::Bytes) -> Result<T> {
+pub(crate) fn body<T: serde::de::DeserializeOwned>(bytes: &axum::body::Bytes) -> Result<T> {
     serde_json::from_slice(bytes).map_err(|e| Error::InvalidValue(e.to_string()))
 }
 

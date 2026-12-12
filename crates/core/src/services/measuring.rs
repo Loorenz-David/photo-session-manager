@@ -22,6 +22,24 @@ use std::{
     time::{Duration, Instant},
 };
 
+fn phone_grace_deadline(gone: Option<Instant>) -> Option<Instant> {
+    gone.map(|at| at + Duration::from_millis(crate::domain::tape::PHONE_VIEW_GRACE_MS as u64))
+}
+
+#[cfg(test)]
+mod phone_grace_tests {
+    use super::*;
+
+    #[test]
+    fn last_socket_has_one_minute_grace_and_reopen_cancels_it() {
+        let gone = Instant::now();
+        let deadline = phone_grace_deadline(Some(gone)).unwrap();
+        assert!(gone + Duration::from_millis(59_999) < deadline);
+        assert_eq!(deadline, gone + Duration::from_millis(60_000));
+        assert_eq!(phone_grace_deadline(None), None);
+    }
+}
+
 pub struct MeasureCtx<'a> {
     pub store: &'a dyn Store,
     pub clock: &'a dyn Clock,
@@ -52,12 +70,14 @@ struct Run {
     current_count: Option<u32>,
     mac: bool,
     phones: BTreeSet<i64>,
+    phone_sockets: std::collections::BTreeMap<i64, (u32, Option<Instant>)>,
     last_write: Option<LastWrite>,
     notice: Option<Notice>,
 }
 
 pub struct MeasuringService {
     run: Option<Run>,
+    socket_counts: std::collections::BTreeMap<i64, u32>,
     closed: Option<Closed>,
     next_run: u64,
     notice_id: u64,
@@ -71,6 +91,7 @@ impl MeasuringService {
         let rev = seed_ms.max(1) as u64 * 1_000;
         Self {
             run: None,
+            socket_counts: Default::default(),
             closed: None,
             next_run: 1,
             notice_id: 0,
@@ -88,7 +109,10 @@ impl MeasuringService {
         self.last.clone()
     }
     pub fn next_deadline(&self) -> Option<Instant> {
-        self.run.as_ref().and_then(|r| r.until)
+        self.run.as_ref().and_then(|r| {
+            r.phone_sockets.values().filter_map(|(_, gone)| phone_grace_deadline(*gone))
+                .chain(r.until).min()
+        })
     }
     pub fn run_id(&self) -> Option<u64> {
         self.run.as_ref().map(|r| r.id)
@@ -431,6 +455,7 @@ impl MeasuringService {
                 current_count: None,
                 mac: false,
                 phones: BTreeSet::new(),
+                phone_sockets: Default::default(),
                 last_write: None,
                 notice: None,
             };
@@ -448,6 +473,7 @@ impl MeasuringService {
                 View::Mac => run.mac = true,
                 View::Phone(id) => {
                     run.phones.insert(id);
+                    run.phone_sockets.insert(id, (*self.socket_counts.get(&id).unwrap_or(&0), None));
                 }
             }
         }
@@ -485,6 +511,7 @@ impl MeasuringService {
             View::Mac => run.mac = false,
             View::Phone(id) => {
                 run.phones.remove(&id);
+                run.phone_sockets.remove(&id);
             }
         }
         if !run.mac && run.phones.is_empty() {
@@ -944,14 +971,40 @@ impl MeasuringService {
     }
     pub fn phone_sockets(
         &mut self,
-        _ctx: &MeasureCtx<'_>,
-        _pairing: i64,
-        _open: bool,
+        ctx: &MeasureCtx<'_>,
+        pairing: i64,
+        open: bool,
     ) -> Result<MeasuringSnapshot> {
-        Ok(self.snapshot())
+        let count = self.socket_counts.entry(pairing).or_default();
+        *count = if open { count.saturating_add(1) } else { count.saturating_sub(1) };
+        if let Some(run) = &mut self.run {
+            let state = run.phone_sockets.entry(pairing).or_insert((0, None));
+            if open {
+                state.0 = *count;
+                state.1 = None;
+            } else {
+                state.0 = *count;
+                if state.0 == 0 && run.phones.contains(&pairing) {
+                    state.1 = Some(ctx.clock.mono());
+                }
+            }
+        }
+        self.refresh(ctx)
     }
 
     pub fn advance(&mut self, ctx: &MeasureCtx<'_>, now: Instant) -> Result<MeasuringSnapshot> {
+        if let Some(run) = &mut self.run {
+            let expired: Vec<i64> = run.phone_sockets.iter()
+                .filter_map(|(&id, (_, gone))| phone_grace_deadline(*gone).filter(|at| now >= *at).map(|_| id))
+                .collect();
+            for id in expired {
+                run.phones.remove(&id);
+                run.phone_sockets.remove(&id);
+            }
+            if !run.mac && run.phones.is_empty() {
+                self.close(CloseReason::ViewsLeft);
+            }
+        }
         if let Some(run) = &mut self.run
             && run.phase == PhaseName::Reviewing
             && run

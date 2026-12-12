@@ -177,6 +177,16 @@ impl EventSink for AppEventsBridge {
                     camera.message()
                 })
             }
+            AppEvent::MeasuringChanged { snapshot } => {
+                let mut value = serde_json::to_value(snapshot).unwrap_or_default();
+                value["type"] = json!("measuring");
+                Some(value.to_string())
+            }
+            AppEvent::TapeChanged { state } => {
+                let mut value = serde_json::to_value(state).unwrap_or_default();
+                value["type"] = json!("tape");
+                Some(value.to_string())
+            }
             _ => None,
         };
         if let Some(message) = message {
@@ -498,6 +508,9 @@ async fn serve(shared: Arc<Shared>, pairing: i64, peer: SocketAddr, socket: WebS
     let outlet = Arc::new(PhoneOutlet::new(Arc::downgrade(&shared)));
     let viewer = shared.hub.subscribe(outlet.clone());
     let (socket_id, revoked) = shared.sockets.add(pairing, outlet.clone());
+    if let Some(runtime) = shared.measuring.get() {
+        let _ = runtime.phone_sockets(pairing, true);
+    }
     let via = link::via(peer.ip(), &shared.link.interfaces());
     tracing::info!(
         target: "psm::phone",
@@ -556,7 +569,7 @@ async fn serve(shared: Arc<Shared>, pairing: i64, peer: SocketAddr, socket: WebS
     });
     let _ = sink
         .send(Message::Text(
-            json!({"type": "hello", "viewer_id": viewer.0})
+            json!({"type": "hello", "viewer_id": viewer.0, "features": crate::phone::wire::FEATURES})
                 .to_string()
                 .into(),
         ))
@@ -675,6 +688,9 @@ async fn serve(shared: Arc<Shared>, pairing: i64, peer: SocketAddr, socket: WebS
     }
     shared.hub.unsubscribe(viewer);
     shared.sockets.remove(socket_id);
+    if let Some(runtime) = shared.measuring.get() {
+        let _ = runtime.phone_sockets(pairing, false);
+    }
     reader.abort();
     tracing::info!(
         target: "psm::phone",
