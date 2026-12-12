@@ -22,3 +22,4 @@ Not run. The owner's steps: `plans/MT5_reekon_adapter.md` §Manual try-out; the 
 `docs/intention/evidence/reekon_t1m.md` §Probes.
 
 - 2026-12-12 07:18 (orchestrator): baseline green on `feature/measuring-tape` (typecheck, 2 125 vitest; Rust 4 172 passed, one load flake `p29…c1c` passes alone); web build done in the worktree. Run of MT1…MT5 started (driver `run_tape_track.sh`, log `.pipeline/runs/tape_track_driver.log`).
+- 2026-12-12 (orchestrator): MT1 approved 09:27; origin/main (Manager, PR #41) merged at 03f8c66c — full gate green (Rust 4 514, vitest 2 207, clippy, fmt). Owner D41: one central activity signal → MT1A inserted before MT2; MT2/MT4 on Opus. Run resumed.
