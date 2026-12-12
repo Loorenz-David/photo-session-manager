@@ -481,3 +481,10 @@ helper and a camera are present.
 ## Measuring tape checks (MT1)
 
 `PSM_DEV_TAPE=1` starts the development tape in debug builds (otherwise the app binds `NoTape`); the debug-only command `tape_dev_press(lengthUm, stored)` sends a live or a stored press (no screen yet in MT1). The backend test stem is `cargo test -p psm-testkit --test suite -- tape::`.
+
+**The development tape on screen (MT2).** `cd apps/desktop && PSM_DEV_TAPE=1 PSM_DATA_DIR=$HOME/psm-tape-dev npm run tauri
+-- dev` (a scratch library). Settings › Tape lists **Development tape**; **Use this tape** connects it (100%). In the
+measuring popup's drawing, a dashed **Press tape** button (shown only when `import.meta.env.DEV`, so never in a release
+build) presses 1 203 500, 455 000, 760 000 and 600 000 µm in turn; ⇧-click sends a stored reading (ignored by the run:
+"Tape memory still loading"). Typed values work without any tape. UI tests: `npx vitest run src/features/measuring
+src/lib/measuring`.

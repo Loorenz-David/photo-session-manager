@@ -35,7 +35,7 @@ const WITH_RESEARCH = {
 const { research: _research, ...withoutResearch } = WITH_RESEARCH;
 const WITHOUT_RESEARCH = withoutResearch as Settings;
 
-const ALL = ['Capture One', 'Camera', 'Phone', 'Export and previews', 'Shopify', 'Pricing', 'Manager', 'Storage', 'Research', 'Writer', 'AI spending', 'Shooting templates', 'Dimensions', 'Illustrator'];
+const ALL = ['Capture One', 'Camera', 'Phone', 'Export and previews', 'Shopify', 'Pricing', 'Manager', 'Storage', 'Research', 'Writer', 'AI spending', 'Shooting templates', 'Dimensions', 'Tape', 'Illustrator'];
 
 beforeEach(() => {
   vi.mocked(getSettings).mockResolvedValue(WITH_RESEARCH);
@@ -66,19 +66,19 @@ it('va1_c13a_level_one_lists_every_category', async () => {
   render(<SettingsPage />);
   await opened();
   expect(within(nav()).getAllByRole('button').map(button => button.textContent)).toEqual(
-    ['Capture One', 'Camera', 'Phone', 'Export and previews', 'Shopify', 'Pricing', 'Manager', 'Storage', 'Shooting templates', 'Dimensions']);
+    ['Capture One', 'Camera', 'Phone', 'Export and previews', 'Shopify', 'Pricing', 'Manager', 'Storage', 'Shooting templates', 'Dimensions', 'Tape']);
 });
 
 it('va1_c13b_an_old_page_in_the_slot', async () => {
   render(<SettingsPage />);
   await opened();
-  // VA2: Dimensions has its own pages (no old section); the twelve others stay mounted.
-  expect(sections()).toHaveLength(12);
+  // VA2: Dimensions has its own pages (no old section); the twelve others stay mounted, and (MT2) Tape's.
+  expect(sections()).toHaveLength(13);
   expect(activeSections()).toEqual(['capture-one']);
   fireEvent.click(navButton('Shopify'));
   expect(navButton('Shopify')).toHaveAttribute('aria-current', 'page');
   expect(activeSections()).toEqual(['shopify']);
-  expect(sections().filter(section => section.getAttribute('data-active') === 'false')).toHaveLength(11);
+  expect(sections().filter(section => section.getAttribute('data-active') === 'false')).toHaveLength(12);
   expect(screen.getByLabelText('Shop domain').closest('[data-section]')).toHaveAttribute('data-section', 'shopify');
   expect(screen.getByTestId('settings-footer')).toHaveAttribute('data-active', 'true');
   fireEvent.click(navButton('Pricing'));

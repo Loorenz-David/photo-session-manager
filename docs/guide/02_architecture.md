@@ -2612,3 +2612,23 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
 ## Measuring tape (MT1)
 
 `TapePort` receives status, candidate, sync, battery and measurement events. `TapeService` owns duplicate memory and the sync window, and produces live or stored readings. `MeasuringRuntime` lives outside `App`, so its run survives an `App` rebuild. Each action resolves the current `AppHandles`; its observer only queues session events for the next pump. The runtime's pump handles tape and session events, and wake closes deadlines and reapplies Health after a rebuild. `MeasuringService` owns the run's page, position, notices and revisioned whole snapshot. Tauri emits whole `measuring_changed`, `tape_changed` and `tape_candidates_changed` payloads; the window bridge keeps the highest measuring revision.
+
+### The Mac measuring popup (MT2)
+
+`features/measuring/MeasuringHost` is mounted once in `App` (inside every route's tree). It shows `MeasuringPopup` while the
+window's kept snapshot (`qk.measuring()`) has a run whose `views.mac` is true, so **the popup follows the Mac view the
+backend holds**: the tape button (`TapeButton`, in the product form's header and the Dimensions strip's heading) calls
+`measuring_open`, × and Escape call `measuring_close`, Done calls `measuring_done`, and any close (session switch, the
+phone's Done, an item change) empties `run` and hides it. Every action's answer is written through the bridge's
+`measuringChanged`, so the screen keeps the **highest `rev`** whether the answer or the `measuring_changed` message comes
+first. `App` calls `measuring_window_loaded` once per load of the window's script (`measuringWindowLoadedOnce`, safe under
+StrictMode). The popup draws only the snapshot: Properties (`measuring_properties`, its field writes answer the page,
+`writeAnswer(qk.measuringProperties(s))`), then Dimensions (`DimensionsStep`: the list, the current `StepCard`, the
+`CountQuestion` while `asking_count`, Done), the drawing (`StepDrawing`: the session's illustration of the step's
+`drawing.view_id` rendered with the line highlighted, else the view's reference drawing, else a plain square; zoomed with
+`lib/measuring/zoom.ts`), the ⋯ menu (`TapeMenu`, `qk.tape()`). `lib/measuring/typing.ts` types `last_write` in at 60 ms
+a digit once per `rev`, shared by the card and the drawing's line; `useNotice` shows each `notice.id` once for 1.6 s where
+the value would be. `lib/measuring/words.ts` holds the screens' words (MT4's phone page reuses `lib/measuring/`).
+Settings › Tape (`features/settings/TapePage`, category `tape` after Dimensions) scans only while shown (`tape_scan`);
+Settings › Dimensions › Measurements shows a list measurement's **Count field** (`dimension_guide_count_field_set`, or
+the set's `dimension_guide_set_count_field_set`), offering the type's whole-number form fields (`template_rule_fields`).

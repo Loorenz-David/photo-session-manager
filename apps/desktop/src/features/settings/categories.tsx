@@ -16,6 +16,8 @@ export const CATEGORIES: { id: SettingsSection; label: string }[] = [
   { id: 'ai-spending', label: 'AI spending' },
   { id: 'shooting-templates', label: 'Shooting templates' },
   { id: 'dimensions', label: 'Dimensions' },
+  // MT2 (book 10I MC-MT5): the measuring tape, after Dimensions.
+  { id: 'tape', label: 'Tape' },
   { id: 'illustrator', label: 'Illustrator' },
 ];
 

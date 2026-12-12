@@ -2,11 +2,11 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input';
 import {
   DangerTextButton, Dialog, FieldSelect, FormGrid, ItemList, Menu, NOT_MADE, PageHeader, QuietButton, QuietSelect, SaveStatus, Switch, UndoButton,
-  useSaveStatus, useUndoStack, type ItemRow,
+  useSaveStatus, useUndoStack, type ItemRow, type SelectOption,
 } from '@/components/settings-kit';
 import { freshRead, qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
 import {
-  dimensionGuideDimensionAdd, dimensionGuideDimensionField, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate,
+  dimensionGuideCountFieldSet, dimensionGuideDimensionAdd, dimensionGuideDimensionField, dimensionGuideSetCountFieldSet, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate,
   dimensionGuideDimensionsReorder, dimensionGuideSetDimensionAdd, dimensionGuideSetDimensionField, dimensionGuideSetLeaveOut,
   dimensionGuideSetRestore, type DimensionField, type DimensionGuide, type GuideSetView,
 } from '@/services/dimensionGuide';
@@ -28,6 +28,11 @@ const MARK_WORDS: Record<string, string> = { added: 'Added in this set', changed
 
 /** GS.3: why a set's measurement cannot be renamed, hinted or made required here. */
 const ORIGINAL_ONLY = "A measurement's name is changed in the Original";
+
+/** MT2 (MC-MT9): a count field whose definition is no longer in the form. */
+function missingCount(key: string): string {
+  return `${key} (not in the form)`;
+}
 
 /** A left-out row's id in the list: it is restored from its row and never selected. */
 const GHOST = 'left-out:';
@@ -90,25 +95,43 @@ function TextField({ id, value, shown, placeholder, maxLength, onSave, disabled,
  * set (`inSet`: GS.3, GS.9) the name, the hint and Required are the Original's and cannot be changed; the field only
  * of a measurement the set added (`own`); the last button leaves it out of the set.
  */
-function MeasurementForm({ dimension, guide, fields, inSet, own, onUpdate, onField, onRemove }: {
+function MeasurementForm({ dimension, guide, fields, inSet, own, counts, countChanged, onUpdate, onField, onCountField, onRemove }: {
   dimension: GuideDimension;
   guide: DimensionGuide;
   fields: readonly DimensionField[];
   inSet: boolean;
   own: boolean;
+  /** MT2 (MC-MT9): the item type's whole-number fields a list measurement may count by. */
+  counts: readonly SelectOption[];
+  /** In a set: this measurement is marked changed (an Original measurement's only change in a set is its count). */
+  countChanged: boolean;
   onUpdate: (patch: Partial<Pick<GuideDimension, 'label' | 'hint' | 'required'>>) => void;
   onField: (key: string) => void;
+  onCountField: (key: string | null) => void;
   onRemove: () => void;
 }) {
   const base = useId();
   const field = fields.find(candidate => candidate.key === dimension.attribute_key);
   const fixed = inSet ? { disabled: true, title: ORIGINAL_ONLY } : {};
+  // MT2 (MC-MT9): "Count field", for a list measurement only: None, then the type's whole-number fields; a count field
+  // whose definition is gone is shown as missing.
+  const isList = field?.core_type === 'decimal_list';
+  const countKey = dimension.count_key ?? null;
+  const countOptions: SelectOption[] = [{ value: '', label: 'None' }, ...counts];
+  if (countKey !== null && !counts.some(option => option.value === countKey)) countOptions.push({ value: countKey, label: missingCount(countKey) });
+  const countRow = isList ? [{
+    label: 'Count field', id: `${base}-count`, control: <span className="sk-count-field" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <FieldSelect id={`${base}-count`} value={countKey ?? ''} options={countOptions} onChange={key => onCountField(key === '' ? null : key)} />
+      {inSet && countChanged && <span className="sk-item-sub">{MARK_WORDS.changed}</span>}
+    </span>,
+  }] : [];
   return <section className="sk-page-form" aria-label={dimensionName(dimension, fields)}>
     <FormGrid rows={[
       { label: 'Name', id: `${base}-name`, control: <TextField id={`${base}-name`} value={dimension.label} shown={guide} placeholder={field?.label ?? dimension.attribute_key} maxLength={60}
         onSave={label => onUpdate({ label })} {...fixed} /> },
       { label: 'Field', id: `${base}-field`, control: <FieldSelect id={`${base}-field`} value={dimension.attribute_key} options={fieldChoices(dimension, guide.dimensions, fields)}
         disabled={inSet && !own} onChange={key => { if (key && key !== dimension.attribute_key) onField(key); }} /> },
+      ...countRow,
       { label: 'Hint', id: `${base}-hint`, control: <TextField id={`${base}-hint`} value={dimension.hint} shown={guide} placeholder="How to measure it" maxLength={120}
         onSave={hint => onUpdate({ hint })} {...fixed} /> },
       { label: 'Required', id: `${base}-required`, control: <Switch id={`${base}-required`} checked={dimension.required} onChange={required => onUpdate({ required })} {...fixed} /> },
@@ -147,6 +170,9 @@ export function MeasurementsPage({ itemType, setId, onSet, onOpenTemplates }: {
   const fieldsRead = useWindowQuery({ ...reads.dimensionFields(), enabled: typed, staleTime: 0 });
   const guide = guideRead.data ?? null;
   const fields = useMemo(() => fieldsRead.data ?? [], [fieldsRead.data]);
+  // MT2 (MC-MT9): the type's form fields; the whole-number ones are what a list measurement may count by.
+  const formFields = useWindowQuery({ ...reads.ruleFields(itemType), enabled: typed }).data;
+  const counts = useMemo<SelectOption[]>(() => (formFields ?? []).filter(field => field.kind === 'integer').map(field => ({ value: field.key, label: field.label })), [formFields]);
   // GS.9: the template's sets (kept: Shooting templates keeps them current); none, or unreadable, is a type without sets.
   const templateId = useWindowQuery({ ...reads.templates(), enabled: typed }).data?.find(summary => summary.item_type === itemType)?.id;
   const rulesRead = useWindowQuery({ ...reads.rules(templateId ?? 0), enabled: typed && templateId !== undefined });
@@ -279,6 +305,25 @@ export function MeasurementsPage({ itemType, setId, onSet, onOpenTemplates }: {
       return { change: { kind: 'set_dimension_field', from: current.attribute_key, to: key }, answer: dimensionGuideSetDimensionField(now.set_id, id, key) };
     });
   };
+  /**
+   * MT2 (MC-MT9): a list measurement's count field, saved at once like the page's other changes (the header's status);
+   * its undo puts the count field back as it was, in the Original or in the open set.
+   */
+  const countField = (id: number, key: string | null) => {
+    if (setId === null) perform('Change a count field', () => latest.current, show, now => {
+      const before = now.dimensions.find(dimension => dimension.id === id);
+      if (!before || (before.count_key ?? null) === key) return null;
+      const was = before.count_key ?? null;
+      return { answer: dimensionGuideCountFieldSet(id, key), undo: () => dimensionGuideCountFieldSet(id, was).then(show) };
+    });
+    else perform('Change a count field', () => latestSet.current, showSet, now => {
+      const before = now.guide.dimensions.find(dimension => dimension.id === id);
+      if (!before || (before.count_key ?? null) === key) return null;
+      const was = before.count_key ?? null;
+      const set = now.set_id;
+      return { answer: dimensionGuideSetCountFieldSet(set, id, key), undo: () => dimensionGuideSetCountFieldSet(set, id, was).then(showSet) };
+    });
+  };
   const markOf = (view: GuideSetView | null, id: number) => view?.marks.find(mark => mark.entity === 'dimension' && mark.id === id)?.mark ?? null;
   /**
    * GS.3: a measurement leaves the set, without a question. An Original one is left out (undo restores it); one the
@@ -360,8 +405,8 @@ export function MeasurementsPage({ itemType, setId, onSet, onOpenTemplates }: {
         add={<Menu trigger="+ Add from the shop" items={offered.map(field => ({ id: field.key, label: field.label }))} onSelect={add}
           caption={offered.length > 0 ? undefined : fields.length > 0 ? 'All shop fields are added.' : 'No shop fields yet: set up Shopify first.'} />} />}
       {shown && selected && <MeasurementForm key={selected.id} dimension={selected} guide={shown} fields={fields}
-        inSet={inSet} own={markOf(setView, selected.id) === 'added'}
-        onUpdate={patch => { if (!inSet) update(selected.id, patch); }} onField={key => changeField(selected.id, key)}
+        inSet={inSet} own={markOf(setView, selected.id) === 'added'} counts={counts} countChanged={markOf(setView, selected.id) === 'changed'}
+        onUpdate={patch => { if (!inSet) update(selected.id, patch); }} onField={key => changeField(selected.id, key)} onCountField={key => countField(selected.id, key)}
         onRemove={() => (inSet ? leaveOut(selected) : askRemove(selected))} />}
     </div></div>
     <Dialog open={removing !== null} onOpenChange={open => { if (!open) setRemoving(null); }}

@@ -386,3 +386,11 @@ A setup answer key changes `setup_schema()` and `accept_answer` together, then t
 ## Measuring tape change impact (MT1)
 
 Changing a guide dimension's shape requires updating its `count_key` literals in Original, set changes, effective views and bindings. Changing `AttributesService::set_value` also affects `set_value_as`, which records measuring verbs in History. Adding an App handle requires checking `MeasuringRuntime`: it resolves handles per action so a run continues through a rebuilt App.
+
+**The run snapshot's shape (MT2).** `MeasuringSnapshot` / `RunView` / `StepView` (MC-MT11) are drawn by the Mac popup
+(`features/measuring/`) and, from MT4, by the phone's Fill item properties page (`phone/components/measuring/`), both
+through `lib/measuring/`. A renamed or removed field breaks both screens; a new field is additive. Changing `phase`,
+`position` or `last_write` semantics changes which row is the card, when the value types in, and when the Type field
+clears. Changing the tape status text (`TapeState.text`, §4.9) changes the ⋯ menu and Settings › Tape at once, since
+neither screen keeps its own wording. Tests: `npx vitest run src/features/measuring src/lib/measuring
+src/features/settings/__tests__/mt2_*` (and the phone's `mt4_*` from MT4).
