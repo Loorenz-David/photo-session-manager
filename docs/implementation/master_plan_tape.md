@@ -372,6 +372,20 @@ check binary `crates/integrations/tests/tape_check_bin.rs` and its byte fixtures
 - Mac command: `measuring_drawings_get(run_id)`; phone routes: `GET /api/phone/v1/measuring/drawings` and `GET /api/phone/v1/measuring/view_drawing?run_id&view_id&sha`. The file route uses the sha for its cache rule. `/measuring/drawing` and `/measuring/lines` are retired.
 - A list count is the field value, else the run's per-step answer, else the stored nonempty list length. `ReekonTape::new` connects without a memory request; explicit memory and manual modes still request one.
 
+### 4.13 MTC2 Mac corrections
+- Core: `MeasuringService::start_over(ctx, run_id)` (refused `invalid_value` "nothing to clear"; undo label `Start over`);
+  `AttributesService::clear_values(item_id, keys, label) -> usize` (one undo step). Runtime `MeasuringRuntime::start_over`.
+- Mac command `measuring_start_over(run_id) -> MeasuringSnapshot` → `measuringStartOver` (ACTION); the drawings read
+  `measuringDrawingsGet(runId)` (READ) · `qk.measuringDrawings(runId)` = `['measuring', 'drawings', runId]` ·
+  `reads.measuringDrawings(runId)`. Phone route `POST /api/phone/v1/measuring/start_over` `{run_id}` → `{measuring: snapshot}`.
+- `lib/measuring/zoom.ts`: `zoomToLine(line, {width, height}, size)`, `letterbox`, `inFrame`, `contextBox`, consts
+  `ZOOM_FILL = 0.86`, `ZOOM_MAX = 2.5`, `ZOOM_END = 0.15`, `ZOOM_ACROSS_LINE = 0.4`, `ZOOM_ACROSS_SIDE = 0.2` (the old
+  `zoomTo` stays until the phone moves, MTC3). `lib/measuring/words.ts`: `NOT_MEASURED`, `START_OVER_ENTRY`,
+  `START_OVER_QUESTION`, `START_OVER`, `CANCEL`. `StepDrawing.NO_DRAWING`.
+- Test stems: `crates/testkit/tests/suite/tape/mtc2_start_over.rs`; `features/measuring/__tests__/{mtc2_drawing,
+  mtc2_dimensions}.test.tsx`; `lib/measuring/__tests__/mtc2_zoom.test.ts`; the workspace row `mtc2_c4_…` in
+  `features/workspace/__tests__/id3_place_send_keep.test.tsx`.
+
 ## 5. Contract resolution (MC-MT* → milestone · unit)
 The repository has no architecture contract system (`architecture/` absent); the charter's standing rules and flow §4
 are the baseline. 10I's contracts are resolved as:
