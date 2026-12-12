@@ -23,8 +23,10 @@ use std::{
 
 // ---- C19: the launch reconciliation ----
 
+/// Re-derived by MGCb (book 09D §6.5, E36): the relaunch is this Mac's own leftover, so the launch
+/// `set` takes it back (`takeOver: true`) and is applied.
 #[test]
-fn mg3_c19a_launch_reads_then_says_nothing_as_a_new_instance() {
+fn mg3_c19a_launch_reads_then_takes_back_its_own_leftover() {
     let (mut a, _s7) = tracking_a();
     let before = sent(&a)[0].body["instanceId"].as_str().unwrap().to_owned();
     assert!(
@@ -55,10 +57,14 @@ fn mg3_c19a_launch_reads_then_says_nothing_as_a_new_instance() {
     let body = calls[1].body.clone().unwrap();
     assert_eq!(body["intent"], json!("set"));
     assert_eq!(body["activity"], Json::Null);
-    assert_eq!(body["takeOver"], json!(false));
+    assert_eq!(body["takeOver"], json!(true));
     assert_eq!(body["sequence"], json!(1));
     let now = body["instanceId"].as_str().unwrap();
     assert!(now.starts_with("psm-") && now != before, "a new instanceId");
+    assert_eq!(
+        a.fake_manager().activity(WORKER_A)["ownerInstanceId"],
+        json!(now)
+    );
 }
 
 #[test]

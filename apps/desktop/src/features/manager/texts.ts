@@ -19,11 +19,34 @@ export const TEXTS = {
   test: 'Test connection',
   add: 'Add photographer',
   remove: 'Remove',
-  switchNeeds: 'Needs a key, a photographer and a pause reason',
+  choose: "Choose who's shooting in the header",
   idleRange: 'Idle pause after must be 1 to 120 minutes',
   picker: "Who's shooting?",
   nobody: 'Nobody',
 } as const;
+
+/** A list in words: `X`, `X and Y`, `X, Y and Z`. */
+function listed(parts: string[]): string {
+  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+/**
+ * §12 SN (09D §4, E37): what the time tracking switch still needs, in words; `null` when it may turn on. `Needs …`
+ * names what is missing of a stored key, a listed photographer and a pause reason; with photographers listed and
+ * nobody chosen it says where to choose. The two are joined by ` · `.
+ */
+export function switchNote(settings: Pick<WorkSettings, 'key_stored' | 'photographers' | 'current' | 'pause_reason'>): string | null {
+  const missing = [
+    settings.key_stored ? null : 'a key',
+    settings.photographers.length > 0 ? null : 'a photographer',
+    settings.pause_reason !== null ? null : 'a pause reason',
+  ].filter((part): part is string => part !== null);
+  const notes = [
+    missing.length > 0 ? `Needs ${listed(missing)}` : null,
+    settings.photographers.length > 0 && settings.current === null ? TEXTS.choose : null,
+  ].filter((part): part is string => part !== null);
+  return notes.length > 0 ? notes.join(' · ') : null;
+}
 
 /** The idle pause's range in minutes (09D MC-MG9 §2; the Mac refuses anything else too). */
 export const IDLE_MIN = 1;
@@ -143,6 +166,38 @@ export function stateView(state: WorkState): IndicatorView | null {
   }
 }
 
+/** MGCa (book 09D §6.4, E37; `master_plan_manager.md` §12 AV): the header avatar and its panel, word for word. */
+export const AVATAR = {
+  settings: 'Manager settings',
+  attention: 'Time tracking needs attention',
+} as const;
+
+/** The avatar's accessible name: who is shooting, or the question while nobody is; the dot's reason when it shows. */
+export function avatarName(username: string | null, attention: boolean): string {
+  const who = username === null ? TEXTS.picker : `Who's shooting: ${username}`;
+  return attention ? `${who} · ${AVATAR.attention}` : who;
+}
+
+/** The panel's line for completions Manager refused (D21: a count; their list is on Settings → Manager). */
+export function heldCount(count: number): string {
+  return count === 1 ? '1 completion waiting' : `${count} completions waiting`;
+}
+
+/** Manager cannot be reached, or its start failed or gave up (§12 DOT). */
+const UNREACHABLE = new Set(['wake_refused', 'offline', 'wake_failed', 'wake_too_long', 'unavailable']);
+
+/**
+ * §12 DOT (09D §6.4 as amended 2026-12-12): whether the avatar carries its dot. True exactly when Manager refused
+ * tracking (off with a note that is not a choice), Manager is unreachable or its start failed or gave up, or a
+ * completion is held. Never for off by choice, starting, idle, another device tracking, or tracking itself (D24).
+ */
+export function needsAttention(state: WorkState | null | undefined, held: readonly unknown[]): boolean {
+  if (held.length > 0) return true;
+  if (!state) return false;
+  if (state.state === 'off') return state.note !== null && !OFF_QUIET.has(state.note);
+  return UNREACHABLE.has(state.state);
+}
+
 /** MG8 (book 09D §5; `master_plan_manager.md` §4.9): the New session search's "In Manager" group, word for word. */
 export const SEARCH = {
   group: 'In Manager',
@@ -150,6 +205,8 @@ export const SEARCH = {
   nothing: 'Nothing in Manager',
   unavailable: 'Manager unavailable',
   folded: '· in Manager',
+  /** Where a Manager hit was found, on its card's line (as a shop result's `in the shop`). */
+  where: 'in Manager',
   waking: 'Starting Manager…',
 } as const;
 

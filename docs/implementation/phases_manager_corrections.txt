@@ -1,0 +1,7 @@
+# Manager corrections MGC1–MGC4 (book 09D, RATIFIED; E36–E37, §15 entries 10–11, card MG3-1 (b); docs/implementation/corrections_manager.md; branch feature/manager-integration, worktree ../Photo-Session-Manager-manager). One runner phase per milestone, units inside (flow.md §10; master_plan_manager.md §12).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Each needs the one before it approved (the Tracker line of its plan file); the first needs MG9_live_check APPROVED. No projection (owner); master_plan_manager.md §12 holds the names, contracts and choices.
+# MGCa (screens: the header avatar with its dot, the same cards, the switch's note) carries `implementer: fable`; MGCb (backend: crash relaunch, hit shape, single photographer) uses the runner's default (Codex; Claude Opus when Codex is out) and is difficulty: high.
+# Try-outs and MGCb's live row run against the isolated local Manager (tools/manager_local/run.sh; Docker's Postgres on :5433 and Redis on :6380 must be up). Production Manager and Shopify are never called; Manager's repository is never edited.
+MGCa_header_avatar_and_cards
+MGCb_relaunch_and_hit_shape

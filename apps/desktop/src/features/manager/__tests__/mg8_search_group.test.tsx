@@ -31,8 +31,8 @@ import { foldItemsSupplier, itemPickSupplier, itemsSupplierImage, searchItemsSup
 type Hit = SupplierSearch['hits'][number];
 const PREVIEW = 'data:image/jpeg;base64,AAAA';
 const SWATCH = 'data:image/png;base64,BBBB';
-const ARMCHAIR: Hit = { supplier_id: 'itm_1', sku: 'PSMT-01', barcode: 'PSMA-01', category: 'Armchair', upholstery: { name: 'Velvet Moss', code: 'VM-1' }, has_preview: true, has_swatch: true, proposed_type: 'Armchair' };
-const PLAIN: Hit = { supplier_id: 'itm_3', sku: 'PSMT-03', barcode: 'PSMA-03', category: null, upholstery: null, has_preview: false, has_swatch: false, proposed_type: null };
+const ARMCHAIR: Hit = { supplier_id: 'itm_1', sku: 'PSMT-01', barcode: 'PSMA-01', category: 'Armchair', has_preview: true, proposed_type: 'Armchair' };
+const PLAIN: Hit = { supplier_id: 'itm_3', sku: 'PSMT-03', barcode: 'PSMA-03', category: null, has_preview: false, proposed_type: null };
 const CHAIR: Hit = { ...PLAIN, category: 'Chair', proposed_type: 'Chair' };
 const NO_SKU: Hit = { ...PLAIN, supplier_id: 'itm_5', sku: null, barcode: 'PSMA-05' };
 
@@ -69,8 +69,8 @@ async function type(text: string) {
 }
 /** The "In Manager" group's element, or `null` when the box shows no such group. */
 const group = () => screen.queryByText('In Manager')?.closest('[cmdk-group]') ?? null;
-/** The text of each row of the group, in order. */
-const rows = () => [...(group()?.querySelectorAll('[cmdk-item]') ?? [])].map(row => row.textContent);
+/** Each row of the group, in order, as its card reads: the title, then the line (MGCa: the shop's card). */
+const rows = () => [...(group()?.querySelectorAll('[cmdk-item] .result-text') ?? [])].map(row => row.textContent);
 
 it('mg8_c1a_manager_is_asked_from_three_characters', async () => {
   vi.useFakeTimers();
@@ -89,13 +89,11 @@ it('mg8_c1b_the_group_lists_the_hits_in_managers_order_with_their_facts_and_imag
   open();
   await type('PSM');
   expect(group()).not.toBeNull();
-  // SKU, article number, category, upholstery; the second hit has no category and no upholstery.
-  expect(rows()).toEqual(['PSMT-01PSMA-01ArmchairVelvet Moss', 'PSMT-03PSMA-03']);
+  // The shop's card (MGCa, E36): the SKU as the title, then SKU, type and where; the second hit has no type.
+  expect(rows()).toEqual(['PSMT-01PSMT-01 · Armchair · in Manager', 'PSMT-03PSMT-03 · in Manager']);
   const first = group()!.querySelectorAll('[cmdk-item]')[0];
-  expect(first.querySelector('[data-manager-image="preview"] img')).toHaveAttribute('src', PREVIEW);
-  expect(first.querySelector('[data-manager-image="swatch"] img')).toHaveAttribute('src', SWATCH);
-  expect(itemsSupplierImage).toHaveBeenCalledWith('PSM', 'itm_1', 'preview');
-  expect(itemsSupplierImage).toHaveBeenCalledWith('PSM', 'itm_1', 'swatch');
+  expect(first.querySelector('.result-thumb img')).toHaveAttribute('src', PREVIEW);
+  expect(vi.mocked(itemsSupplierImage).mock.calls).toEqual([['PSM', 'itm_1', 'preview']]);
 });
 
 it('mg8_c1c_more_and_nothing', async () => {
@@ -127,7 +125,7 @@ it('mg8_c2a_a_folded_hit_marks_its_mac_row_and_leaves_the_group', async () => {
     shop: [],
   });
   expect(screen.getByText('PSMT-01 · Armchair · local item · in Manager')).toBeInTheDocument();
-  expect(rows()).toEqual(['PSMT-03PSMA-03']);
+  expect(rows()).toEqual(['PSMT-03PSMT-03 · in Manager']);
 });
 
 it('mg8_c2b_an_answer_for_an_older_text_is_not_shown_or_folded', async () => {
@@ -147,7 +145,7 @@ it('mg8_c2b_an_answer_for_an_older_text_is_not_shown_or_folded', async () => {
   // The current text's own answer is shown.
   await act(async () => { latest.resolve(hits([PLAIN])); });
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-  expect(rows()).toEqual(['PSMT-03PSMA-03']);
+  expect(rows()).toEqual(['PSMT-03PSMT-03 · in Manager']);
 });
 
 it('mg8_c3a_off_shows_no_group_and_unavailable_a_small_note', async () => {
@@ -185,7 +183,7 @@ it('mg8_c3b_waking_says_so_and_shows_the_hits_when_manager_is_ready', async () =
   expect(searchItemsSupplier).toHaveBeenCalledTimes(2);
   expect(searchItemsSupplier).toHaveBeenLastCalledWith('PSMT');
   expect(screen.queryByText('Starting Manager…')).not.toBeInTheDocument();
-  expect(rows()).toEqual(['PSMT-03PSMA-03']);
+  expect(rows()).toEqual(['PSMT-03PSMT-03 · in Manager']);
 });
 
 it('mg8_c3c_closing_the_dialog_stops_the_wait', async () => {
@@ -292,20 +290,21 @@ it('mg8_c5a_an_image_is_shown_only_from_a_data_address', async () => {
   await type('PSM');
   expect(rows()).toHaveLength(2);
   const images = [...group()!.querySelectorAll('img')];
-  expect(images.map(image => image.getAttribute('src'))).toEqual([PREVIEW, SWATCH]);
+  expect(images.map(image => image.getAttribute('src'))).toEqual([PREVIEW]);
   expect(document.body.innerHTML).not.toContain('https:');
 });
 
-it('mg8_c5b_a_lost_image_leaves_a_neutral_tile', async () => {
+it('mg8_c5b_a_lost_image_leaves_the_letter_tile', async () => {
   vi.useFakeTimers();
   vi.mocked(searchItemsSupplier).mockResolvedValue(hits([ARMCHAIR]));
   vi.mocked(itemsSupplierImage).mockResolvedValue(null);
   open();
   await type('PSM');
-  expect(rows()).toEqual(['PSMT-01PSMA-01ArmchairVelvet Moss']);
+  expect(rows()).toEqual(['PSMT-01PSMT-01 · Armchair · in Manager']);
   expect(itemsSupplierImage).toHaveBeenCalledWith('PSM', 'itm_1', 'preview');
   expect(group()!.querySelectorAll('img')).toHaveLength(0);
-  const tile = group()!.querySelector('[data-manager-image="preview"]');
+  // The tile of a result without a picture: the first letter of its type (MGCa·C10(d)).
+  const tile = group()!.querySelector('.result-thumb');
   expect(tile).toBeInTheDocument();
-  expect(tile).toBeEmptyDOMElement();
+  expect(tile!.textContent).toBe('A');
 });

@@ -102,6 +102,10 @@ pub const GROWING: &[(&str, &str)] = &[
 /// DB1 (e): tables bounded by what the owner sets up, not by work (table, why).
 pub const SETTLED: &[(&str, &str)] = &[
     ("settings", "one row per setting key"),
+    (
+        "work_instance",
+        "one row: the last launch's instance id (MGCb)",
+    ),
     ("attribute_definitions", "the shop's field schema"),
     (
         "attribute_definition_links",

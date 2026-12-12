@@ -683,6 +683,53 @@ fn scenarios(live: &Live) {
                 .expect("a session for PSMT-01")
         });
 
+    // MGCb·C5: the local Manager keeps the previous instance's real running activity.
+    open(&a, Some(s1));
+    a.tick(1_000).expect("tracking before crash");
+    let old_instance = live.activity()["ownerInstanceId"]
+        .as_str()
+        .map(str::to_owned);
+    let from = live.guard.calls().len();
+    a.kill_and_restart().expect("crash and restart");
+    a.tick(5_000).expect("launch reconciliation");
+    let calls = live.guard.calls();
+    let launch = puts(&calls[from..]).first().map(|c| (*c).clone());
+    let new_owner = live.activity()["ownerInstanceId"]
+        .as_str()
+        .map(str::to_owned);
+    live.check(
+        "MGCb·C5(a) after a crash the launch set takes back this Mac's own activity (takeOver true, applied, owner the new instance)",
+        launch.as_ref().is_some_and(|c| c.body()["takeOver"] == true
+            && c.status == Some(200)
+            && c.body()["instanceId"].as_str() == new_owner.as_deref())
+            && old_instance.is_some() && old_instance != new_owner,
+        format!("{:?}; owner changed: {}", launch.as_ref().map(put_words), old_instance != new_owner),
+    );
+    open(&a, Some(s1));
+    a.tick(1_000).expect("track again");
+    let calls = live.guard.calls();
+    let read = live.read(&["PSMT-01"]);
+    live.check(
+        "MGCb·C5(b) after the relaunch PSMT-01 is booked without Track here",
+        !calls[from..]
+            .iter()
+            .any(|c| c.answer() == "INSTANCE_SUPERSEDED")
+            && photography_steps(&read, "PSMT-01")
+                .iter()
+                .any(|s| s["state"] == "working"),
+        format!(
+            "{:?}; steps {:?}",
+            puts(&calls[from..])
+                .iter()
+                .map(|c| put_words(c))
+                .collect::<Vec<_>>(),
+            photography_steps(&read, "PSMT-01")
+                .iter()
+                .map(step_words)
+                .collect::<Vec<_>>()
+        ),
+    );
+
     // ---- C3(c): stopped in Manager.
     println!("- MG9·C3(c) stopped in Manager");
     open(&a, Some(s1));

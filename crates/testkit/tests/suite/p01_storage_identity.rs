@@ -932,6 +932,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "created_at",
             ],
         ),
+        // MGCb (`ensure_work_tables`): the last launch reconciliation's instance id (one row).
+        ("work_instance", &["id", "instance_id", "launched_at"]),
         (
             "conversation_outbox",
             &[

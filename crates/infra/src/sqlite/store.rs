@@ -4932,6 +4932,27 @@ impl Store for SqliteStore {
         replace_archived_images(&tx, item_id, images)?;
         tx.commit().map_err(db)
     }
+    fn swap_work_instance(&self, instance_id: &str, at: i64) -> Result<Option<String>> {
+        let mut conn = self.locked()?;
+        let tx = conn.transaction().map_err(db)?;
+        let previous = tx
+            .query_row(
+                "SELECT instance_id FROM work_instance WHERE id=1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?;
+        tx.execute(
+            "INSERT INTO work_instance (id, instance_id, launched_at) VALUES (1, ?1, ?2)
+             ON CONFLICT(id) DO UPDATE SET instance_id=excluded.instance_id,
+             launched_at=excluded.launched_at",
+            params![instance_id, at],
+        )
+        .map_err(db)?;
+        tx.commit().map_err(db)?;
+        Ok(previous)
+    }
     fn work_facts(&self, session_id: i64) -> Result<Option<psm_core::domain::work::WorkFacts>> {
         let conn = self.locked()?;
         conn.query_row(

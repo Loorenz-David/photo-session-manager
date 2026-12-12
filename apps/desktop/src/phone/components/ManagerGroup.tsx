@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type ManagerAnswer, type ManagerHit, managerImage, searchManager } from '../api';
 import { TEXT } from '../state';
+import { ItemRow } from './ItemRow';
 
 /** Master plan §11: while Manager starts, the phone asks the Mac again this often (a call to the Mac only). */
 export const MANAGER_WAKING_MS = 3000;
@@ -74,15 +75,15 @@ export function useManagerSearch({ token, q, enabled, delayMs }: { token: string
 }
 
 /**
- * A hit's preview or swatch, asked of the Mac, which answers its bytes as a `data:` URL from memory (MC-MG14 §4). Only a
- * `data:` address is ever put in an `<img>`; no image, a lost one or anything else leaves the neutral tile.
+ * A hit's picture: Manager's preview, asked of the Mac, which answers its bytes as a `data:` URL from memory (MC-MG14
+ * §4). Only a `data:` address is ever put in an `<img>`; no image, a lost one or anything else leaves the neutral tile.
  */
-function ManagerImage({ token, q, hit, which }: { token: string; q: string; hit: ManagerHit; which: 'preview' | 'swatch' }) {
+function ManagerCover({ token, q, hit }: { token: string; q: string; hit: ManagerHit }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     setUrl(null);
-    managerImage(token, q, hit.supplier_id, which).then(
+    managerImage(token, q, hit.supplier_id, 'preview').then(
       answer => {
         const data = answer.data_url;
         if (alive) setUrl(typeof data === 'string' && data.startsWith('data:') ? data : null);
@@ -92,20 +93,20 @@ function ManagerImage({ token, q, hit, which }: { token: string; q: string; hit:
     return () => {
       alive = false;
     };
-  }, [token, q, hit.supplier_id, which]);
-  return <span className={which === 'preview' ? 'ph-session-cover' : 'ph-manager-swatch'} data-manager-image={which}>
+  }, [token, q, hit.supplier_id]);
+  return <span className="ph-session-cover">
     {url !== null && <img alt="" draggable={false} src={url} />}
   </span>;
 }
 
-/** The hit's name in the list: its SKU, else its article number. */
+/** The hit's name in the list: its SKU, else its article number (the name the item gets when picked). */
 const hitName = (hit: ManagerHit) => hit.sku ?? hit.barcode ?? '';
 
 /**
- * MG8·U3 (book 09D §5, card 7): the phone's "In Manager" group in the start list, in the phone's own look: Manager's
- * hits in Manager's order (SKU, article number, category, upholstery with its swatch, the preview), "type more", and
- * the waiting, empty and unavailable lines. A hit that cannot be started (`canStart`: no SKU and none proposed) is
- * shown and cannot be tapped.
+ * MG8·U3, MGCa (book 09D §5, E36): the phone's "In Manager" group in the start list: Manager's hits in Manager's
+ * order, each on the same row as a shop result (`ItemRow`: its SKU, its name, `in Manager`) with Manager's preview as
+ * its cover; "type more", and the waiting, empty and unavailable lines. No category, upholstery or swatch. A hit that
+ * cannot be started (`canStart`: no SKU and none proposed) is shown and cannot be tapped.
  */
 export function ManagerGroup({ token, view, onTap, canStart }: { token: string; view: ManagerView; onTap: (hit: ManagerHit) => void; canStart: (hit: ManagerHit) => boolean }) {
   if (view.state === 'none') return null;
@@ -116,19 +117,8 @@ export function ManagerGroup({ token, view, onTap, canStart }: { token: string; 
     {view.state === 'waking' && <p className="ph-sessions-empty" role="status">{TEXT.managerStarting}</p>}
     {view.nothing && <p className="ph-sessions-empty">{TEXT.managerNothing}</p>}
     {view.hits.length > 0 && <ul className="ph-sessions-rows">
-      {view.hits.map(hit => <li key={hit.supplier_id}>
-        <button type="button" className="ph-session-row" data-testid="manager-row" disabled={!canStart(hit)} onClick={() => onTap(hit)}>
-          <ManagerImage token={token} q={view.q} hit={hit} which="preview" />
-          <span className="ph-session-text">
-            <span className="ph-mono ph-session-sku">{hitName(hit)}</span>
-            {hit.category && <span className="ph-session-title">{hit.category}</span>}
-            <span className="ph-session-meta ph-manager-facts">
-              {hit.sku !== null && hit.barcode !== null && <span>{hit.barcode}</span>}
-              {hit.upholstery && <span className="ph-manager-upholstery"><ManagerImage token={token} q={view.q} hit={hit} which="swatch" />{hit.upholstery.name}</span>}
-            </span>
-          </span>
-        </button>
-      </li>)}
+      {view.hits.map(hit => <ItemRow key={hit.supplier_id} testId="manager-row" sku={hitName(hit)} title={hitName(hit)} meta={TEXT.managerWhere} inManager={false}
+        picture={<ManagerCover token={token} q={view.q} hit={hit} />} disabled={!canStart(hit)} onTap={() => onTap(hit)} />)}
     </ul>}
     {view.truncated && <p className="ph-sessions-empty">{TEXT.managerMore}</p>}
   </div>;

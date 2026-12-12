@@ -9,6 +9,7 @@ export type { SelectOption } from './QuietSelect';
 export { Segmented } from './Segmented';
 export { Switch } from './Switch';
 export { Menu, type MenuItem } from './Menu';
+export { Avatar } from './Avatar';
 export { Disclosure } from './Disclosure';
 export { Dialog } from './Dialog';
 export { FormGrid } from './FormGrid';

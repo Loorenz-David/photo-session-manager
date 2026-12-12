@@ -548,3 +548,177 @@ Names (exact; new):
 - Texts: as §4.9's Mac group (`In Manager`, `More in Manager: type more`, `Nothing in Manager`, `Manager unavailable`,
   `Starting Manager…`, `· in Manager`).
 
+
+## 12. Corrections MGC1–MGC4 (owner 2026-12-12; 09D E36–E37, §15 entries 10–11, card MG3-1 (b))
+Planned 2026-12-12 from `docs/implementation/corrections_manager.md` (MGC1–MGC4) and 09D (RATIFIED; E36, E37 and the
+owner's dot amendment, commit `5783af27`). §1–§11 stand; this section only adds. Ids are listed in
+`docs/implementation/phases_manager_corrections.txt`.
+
+### 12.1 Process (flow §10; §3 applies)
+- Two milestones, one runner phase each, strictly sequential; units of at most 8 criteria; a `CHECKPOINT (not
+  approved):` commit per unit; one review, one fix budget and one narrative each.
+- **Order (D13):** the screen milestone first, the backend second. The hit shape can shrink only once no screen reads
+  `upholstery` or `has_swatch`; the other order would make the backend session edit screens. The owner also started
+  the track with the header (MGC4).
+- `MGCa_header_avatar_and_cards`: `implementer: fable`, `difficulty: normal`. Look: minimal and modern, kit parts only,
+  no Claude Design.
+- `MGCb_relaunch_and_hit_shape`: the runner's default implementer, `difficulty: high` (MGC2 must never take over
+  another Mac's or an older launch's activity).
+- Closing gates as §8: MGCa is a screen milestone, MGCb a backend milestone.
+
+| Id | Builds | Units | Criteria | Rows | Implementer | Difficulty | depends_on | Useful on its own |
+|---|---|---|---|---|---|---|---|---|
+| `MGCa_header_avatar_and_cards` | kit `Avatar` (with its dot) and `Menu` additions; the header avatar and its panel; Manager's hits on the shop's card (Mac, phone); the switch's note | 3 | 12 | 51 | fable | normal | `MG9_live_check` | a quiet header; one kind of card in the search; the switch says what is missing |
+| `MGCb_relaunch_and_hit_shape` | the launch keeps its instance and takes back only its own leftover; the hit shape without upholstery or swatch; the single photographer | 2 | 8 | 25 | default | high | `MGCa_header_avatar_and_cards` | no lost minutes after a crash; one photographer needs no choice |
+| **Total** | | **5** | **20** | **76** | | | | |
+
+Counts derived from the plan files (`grep -cE '^\| MGC[ab]·C[0-9]+\([a-z]\)'` for rows; distinct `MGC…·C<n>` for
+criteria), 2026-12-12.
+
+### 12.2 Names (registry; exact; new unless marked)
+Window (`apps/desktop/src/`):
+- `components/settings-kit/Avatar.tsx`: `Avatar({ name: string | null; dot?: boolean })`; classes `sk-avatar`,
+  `sk-avatar-dot`; exported from `components/settings-kit/index.ts`.
+- `components/settings-kit/Menu.tsx` (edited): `MenuProps.header?: ReactNode`; `MenuItem.checked?: boolean`,
+  `MenuItem.heading?: string`, `MenuItem.separatorBefore?: boolean`; class `sk-menu-header` (KT-A).
+- `features/manager/ManagerAvatar.tsx`, `features/manager/useTrackerView.ts`; `needsAttention(state, held)` and
+  `switchNote(settings)` in `features/manager/texts.ts`.
+- `features/sessions/ResultCard.tsx`: `ResultCard({ value, onSelect, disabled, busy, thumb, title, line })`,
+  `resultLine({ sku, type, where, barcode, typed, folded })`; `features/sessions/ResultThumb.tsx` (edited) exports
+  `Thumb({ src, letter })`.
+- `phone/components/ItemRow.tsx`: `ItemRow({ sku, title, meta, inManager, picture?, disabled?, testId?, onTap })`
+  (moved out of `SessionsScreen.tsx`).
+- Removed: `features/manager/PhotographerPicker.tsx`, `features/manager/TimeIndicator.tsx`; phone `ManagerHit.upholstery`;
+  `managerImage`'s `'swatch'`.
+
+Core, storage, integrations, desktop:
+- Table `work_instance (id INTEGER PRIMARY KEY CHECK (id = 1), instance_id TEXT NOT NULL, launched_at INTEGER NOT
+  NULL)`, created in `ensure_work_tables` (`crates/infra/src/sqlite/ensure.rs`).
+- `Store::swap_work_instance(&self, instance_id: &str, at: i64) -> Result<Option<String>>` (`crates/core/src/ports/
+  store.rs`; body in `crates/infra/src/sqlite/store.rs`).
+- `mechanisms::work::launch_take_over(state: &ActivityState, previous: Option<&str>) -> bool`;
+  `mechanisms::work::shooting(settings: &WorkSettings) -> Option<String>` (`crates/core/src/mechanisms/work.rs`).
+- Removed: `domain::work::Upholstery`, `SupplierHit.upholstery`; `services::work::UpholsteryView`,
+  `SupplierHitView.upholstery`, `SupplierHitView.has_swatch`, `ImageKind::Swatch`; desktop `SupplierUpholsteryDto`,
+  `SupplierHitDto.upholstery`, `SupplierHitDto.has_swatch`, `SupplierImageDto::Swatch`; the phone hit's `upholstery`
+  and `which=swatch` (§11's shapes are superseded by HS below).
+- Testkit: `TestApp::with_shared_manager(fake: Arc<FakeManager>)` (`crates/testkit/src/test_app.rs`).
+
+Log lines (§4.7's rules: never a key, never a body): `work.launch own_leftover=<true|false>`;
+`work.launch previous=unreadable`.
+
+Test stems: `crates/testkit/tests/suite/manager/{mgcb_relaunch.rs, mgcb_shape.rs}`; window
+`components/settings-kit/__tests__/mgca_kit.test.tsx`, `features/manager/__tests__/{mgca_avatar, mgca_cards,
+mgca_switch_note}.test.tsx`, `phone/__tests__/mgca_phone_cards.test.tsx`. Fixtures: §4.8's (`wrk-a` /
+`photographer-a`, `wrk-b` / `photographer-b`, `rsn-photos`); instance ids `psm-another`, `psm-old` for the other Mac.
+
+Texts (exact; §4.9's stay unless replaced here):
+- Avatar trigger's accessible name: `Who's shooting: <username>`; nobody chosen: `Who's shooting?`; with the dot,
+  ` · Time tracking needs attention` appended.
+- Panel: label `Who's shooting?` (§4.9 `picker`), `Nobody` (§4.9), `Manager settings`; held line `1 completion waiting`
+  / `<n> completions waiting`; state words, tones and action labels: §4.9 / `stateView` unchanged.
+- Cards: `in Manager` (Mac `SEARCH.where`; phone `TEXT.managerWhere`).
+- Switch note: `Needs ` + the missing of `a key`, `a photographer`, `a pause reason` (one: `X`; two: `X and Y`; three:
+  `X, Y and Z`); `Choose who's shooting in the header`; the two joined by ` · `.
+- Removed from use: the header's `Who's shooting?` button text and the header pill; `TEXTS.switchNeeds` as a fixed
+  sentence (its three-part value is now one case of the note).
+
+### 12.3 Contracts (plans implement them verbatim)
+- **KT-A — kit additions.** `Avatar`: a round `span.sk-avatar`, `aria-hidden`; text = the first grapheme of the trimmed
+  name, upper-cased; an empty or missing name shows an inline person-mark `svg`; `dot` adds one `span.sk-avatar-dot`.
+  `Menu`: `header` renders a non-item block before the first item (never focused by the arrow keys); `checked` makes
+  the item a checkbox item (`menuitemcheckbox`, `aria-checked`); `heading` puts a label before the item (after a
+  separator unless it is the first entry); `separatorBefore` puts a separator before it. Existing callers render
+  exactly as before. Kit classes and tokens only; no inline style; no new colour.
+- **AV — the avatar and its panel (09D §6.4, E37).** One `ManagerAvatar` per header, the last element of the header's
+  action area (Sessions page after `New session`; a session after the ⋯ menu; Unassigned after `Assign product`, D17);
+  nothing else in the header changes. Shown iff a key is stored. Panel, in order: the header block (the state's kit
+  `StatusPill` with `stateView`'s words, tone and detail, no button; then the held line when completions wait; no block
+  when idle and none wait); the state's action as the first item (`Continue` / `Track here` → `workContinue`; `Try
+  again` → `workWakeRetry`; D19); `Who's shooting?` over the listed photographers, the current one checked, then
+  `Nobody` when two or more are listed (D18); `Manager settings` → `openSettingsSection('manager')` (D16). Picking: as
+  MG2's picker (D7). The 4 s resumed rule (D5) in `useTrackerView`, one effect owning its timer. The window never
+  computes time.
+- **DOT — the dot (09D §6.4 as amended 2026-12-12).** `needsAttention` is true exactly when: the state is `off` with a
+  `note` other than `null`, `disabled`, `not_configured` (Manager refused: `key_refused`, `worker_refused`,
+  `reason_refused`, `invalid_request`); or `wake_refused`; or `offline`, `wake_failed`, `wake_too_long`, `unavailable`
+  (Manager unreachable, the wake failed or gave up); or at least one completion is held. Never for off by choice,
+  `waking`, `idle`, `superseded`; and (D24) not for `tracking` (any note), `resumed`, `stopped_in_manager`,
+  `not_ready`.
+- **SC — the same card (09D §5, E36).** Mac: every result row of the New session search, Manager's included, is a
+  `ResultCard`; a Manager hit's title is `sku ?? barcode` (D20), its line `resultLine` with `where` = `in Manager`
+  (shop rows keep `in the shop` / `local item`, byte-identical), its picture Manager's preview (else the first letter
+  of the proposed type, else of the title). Phone: Manager's rows are `ItemRow`s with `sku` = title = `sku ?? barcode`,
+  `meta` = `in Manager`, `picture` = the preview cover. No category, upholstery or swatch on either.
+- **SN — the switch's note (09D §4, E37).** `switchNote(settings)` = the `Needs …` part over what is missing (key
+  stored; at least one photographer listed; a pause reason) and `Choose who's shooting in the header` when at least one
+  photographer is listed and `current` is null; joined by ` · `; `null` when the switch may turn on. It is shown beside
+  the switch and is the switch's `title`.
+- **TK-L — the launch takes back only its own leftover (09D §6.5, E36; card MG3-1 (b)).** First thing in `launch()`:
+  `previous = swap_work_instance(this instance, now)` (an error: logged, `previous = None`). After an `Ok` launch `GET`:
+  `takeOver = launch_take_over(&state, previous)` = `state.current` is some and `previous` is some, non-empty and equal
+  to `state.owner_instance_id`. The launch `set` still names §6.1's state (normally nothing, R-MG2) and still never
+  wakes Manager; a failed `GET` still sends nothing. "Previous" means the id recorded by the last launch
+  reconciliation on this Mac's database (D14); it lives in the database, not `settings.json` (D15). No other
+  `takeOver` cause changes (MC-MG11 §4).
+- **HS — the hit shape (09D §5, E36: upholstery is neither shown nor stored).** A hit carries `supplier_id`, `sku`,
+  `barcode`, `category`, `has_preview`, `proposed_type` (the phone's adds `kind` and `folded`, no `has_preview`); the
+  only image is the preview (`which=preview`); the wire tolerates Manager's `upholstery` and ignores it (D23).
+- **SP — the single photographer (09D §4, E37).** `shooting(settings)` = `current` when listed; else the only listed
+  photographer when exactly one is listed; else none. `WorkService::config()` applies it (every reader, the tracker and
+  the frozen worker included) and `save_with` applies it after the patch, before the switch's precondition, so it is
+  stored.
+
+### 12.4 Delegated choices (each one sentence in a narrative's "Choices made for you")
+- **D13** The screen milestone comes before the backend one, so the window stops reading upholstery before the backend
+  stops sending it.
+- **D14** "This Mac's previous instance" is the instance whose launch reconciliation ran last on this database; a launch
+  that never ran (tracking off all along) sent nothing and so records nothing.
+- **D15** The previous instance id is kept in the app's database (`work_instance`), written in one transaction before
+  this launch's first request; an unreadable value means no take-over.
+- **D16** The panel's `Manager settings` item replaces the old pill's `Settings` button and `Time tracking off` link.
+- **D17** In the Unassigned session, which has no ⋯ menu, the avatar sits after `Assign product`, still right-most.
+- **D18** `Nobody` is offered only when two or more photographers are listed; with none, the panel has no photographer
+  section.
+- **D19** The state's action (Continue, Track here, Try again) is the panel's first menu item, so the keyboard reaches
+  it like any other item.
+- **D20** A Manager hit's card is titled by its SKU (else its article number), the name the item gets when picked.
+- **D21** Held completions show as a count in the panel; their list stays in Settings → Manager.
+- **D22** The avatar's trigger has no button frame; how the kit's `Menu` shows a bare trigger is the kit's generic
+  choice.
+- **D23** The hit keeps `category` (the proposed type comes from it); only upholstery and the swatch go, and the fake
+  Manager keeps sending Manager's real shape.
+- **D24** The dot follows the book's list; states it names neither way (stopped in Manager, not ready yet, a tracking
+  note) get no dot because they are not tracking failures and the panel names them.
+
+### 12.5 Declared re-derivations (old → new; each plan lists them)
+- MGCa: `mg2_picker.test.tsx`, `mg5_header.test.tsx`, `mg5_indicator.test.tsx` deleted with the components they test;
+  their outcomes move to MGCa·C3–C9. `mg8_search_group.test.tsx` and `mg8_phone_manager.test.tsx`: Manager row texts
+  and images per SC (swatch gone; `mg8_c13b` keeps its DOM half).
+- MGCb: `mg3_c19a` launch `takeOver` `false` → `true` (the own-leftover case); `mg1_c11b` slot `current` `null` →
+  `"wrk-a"`; `mg6_*` hit expectations without `upholstery`/`has_swatch`; `mg6_c10d` deleted; the window's typed hit
+  fixtures (type-only).
+
+### 12.6 Sequencing and contract resolution
+`MG9_live_check` (APPROVED) → `MGCa_header_avatar_and_cards` → `MGCb_relaunch_and_hit_shape`, strictly. A run that
+stops after MGCa leaves a working app: the quiet header and the same cards, the backend still sending (and the window
+ignoring) upholstery, a crash relaunch still latched as before, a single photographer still to be picked once.
+| Correction / contract | Milestone · unit |
+|---|---|
+| MGC1 (E36) — SC | MGCa·U3 (C10, C11) |
+| MGC1 (E36) — HS | MGCb·U2 (C6, C7) |
+| MGC2 (E36, card MG3-1 (b)) — TK-L | MGCb·U1 (C1–C4 on the fake; C5 live) |
+| MGC3 (E37) — SN | MGCa·U3 (C12) |
+| MGC3 (E37) — SP | MGCb·U2 (C8) |
+| MGC4 (E37) — KT-A | MGCa·U1 (C1, C2) |
+| MGC4 (E37) — AV, DOT | MGCa·U2 (C3–C9) |
+
+### 12.7 Fold-back notes (for the orchestrator; planning edits no book text)
+- 09D MC-MG3, MC-MG11 §4 and M-MG3 still say the launch `set` never carries `takeOver: true`; §6.5 (E36) now makes one
+  exception (this Mac's own previous instance). Proposed: each cites §6.5's crash-relaunch exception.
+- §11 above lists the phone hit with `upholstery` and `which=preview|swatch`; HS supersedes both from MGCb on.
+- §6 D4 (the indicator's `Time tracking off` link) is carried by the panel's words and its `Manager settings` item (D16).
+
+### 12.8 Log
+- v2 2026-12-12 — corrections MGC1–MGC4 planned: two milestones (MGCa screens, Fable; MGCb backend, high), 5 units,
+  20 criteria, 76 rows; 0 owner cards.

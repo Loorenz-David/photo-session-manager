@@ -476,14 +476,7 @@ pub async fn work_test_stop(state: State<'_, AppState>) -> Result<(), CommandErr
 
 // ---- MG6 (book 09D §5, MC-MG14; master plan §4.6): the item supplier's search ----
 
-/// A hit's upholstery as shown (name and code only: never its swatch's address).
-#[derive(Debug, Clone, Serialize, Type)]
-pub struct SupplierUpholsteryDto {
-    pub name: String,
-    pub code: Option<String>,
-}
-
-/// One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+/// One supplier hit. Never an address: `has_preview` says whether
 /// `items_supplier_image` has an image for it (MC-MG14 §4).
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct SupplierHitDto {
@@ -491,9 +484,7 @@ pub struct SupplierHitDto {
     pub sku: Option<String>,
     pub barcode: Option<String>,
     pub category: Option<String>,
-    pub upholstery: Option<SupplierUpholsteryDto>,
     pub has_preview: bool,
-    pub has_swatch: bool,
     pub proposed_type: Option<String>,
 }
 
@@ -504,12 +495,7 @@ impl From<SupplierHitView> for SupplierHitDto {
             sku: v.sku,
             barcode: v.barcode,
             category: v.category,
-            upholstery: v.upholstery.map(|u| SupplierUpholsteryDto {
-                name: u.name,
-                code: u.code,
-            }),
             has_preview: v.has_preview,
-            has_swatch: v.has_swatch,
             proposed_type: v.proposed_type,
         }
     }
@@ -623,7 +609,6 @@ pub fn fold_dto(input: FoldInputDto) -> FoldDto {
             sku: h.sku.clone(),
             barcode: h.barcode.clone(),
             category: None,
-            upholstery: None,
             preview: None,
         })
         .collect();
@@ -669,10 +654,9 @@ pub async fn items_supplier_fold(input: FoldInputDto) -> Result<FoldDto, Command
 #[serde(rename_all = "snake_case")]
 pub enum SupplierImageDto {
     Preview,
-    Swatch,
 }
 
-/// `items_supplier_image` (MC-MG14 §4): the hit's preview or swatch as a `data:` URL from memory
+/// `items_supplier_image` (MC-MG14 §4): the hit's preview as a `data:` URL from memory
 /// (`null`: not the kept answer's query, no such image, or it could not be fetched).
 #[tauri::command]
 #[specta::specta]
@@ -684,7 +668,6 @@ pub async fn items_supplier_image(
 ) -> Result<Option<String>, CommandError> {
     let which = match which {
         SupplierImageDto::Preview => ImageKind::Preview,
-        SupplierImageDto::Swatch => ImageKind::Swatch,
     };
     blocking(state, move |app| {
         app.work.image(&query, &supplier_id, which)
@@ -827,6 +810,15 @@ pub async fn work_correction_stop(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mgcb_c7a_only_preview_deserializes() {
+        assert!(matches!(
+            serde_json::from_str::<SupplierImageDto>("\"preview\""),
+            Ok(SupplierImageDto::Preview)
+        ));
+        assert!(serde_json::from_str::<SupplierImageDto>("\"swatch\"").is_err());
+    }
 
     /// MG6·C6 (MC-MG14 §2) through the command's mapping: the row keys and supplier ids come back.
     #[test]

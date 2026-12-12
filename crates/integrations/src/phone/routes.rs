@@ -1473,9 +1473,6 @@ async fn items_search_manager(
                                 "sku": hit.sku,
                                 "barcode": hit.barcode,
                                 "category": hit.category,
-                                "upholstery": hit.upholstery.as_ref().map(|u| serde_json::json!({
-                                    "name": u.name, "code": u.code,
-                                })),
                                 "proposed_type": hit.proposed_type,
                                 "folded": folded,
                             })
@@ -1505,7 +1502,7 @@ async fn items_search_manager(
 }
 
 /// MG6·U4 (master plan §11) `GET /items/search/manager/image?q=&supplier_id=&which=`:
-/// `{data_url}` — a kept hit's preview or swatch as data, `null` when there is none.
+/// `{data_url}` — a kept hit's preview as data, `null` when there is none.
 async fn items_search_manager_image(
     State(shared): Shared_,
     headers: HeaderMap,
@@ -1523,8 +1520,7 @@ async fn items_search_manager_image(
         move |h, _| {
             let which = match which.as_str() {
                 "preview" => ImageKind::Preview,
-                "swatch" => ImageKind::Swatch,
-                _ => return Err(Error::InvalidData("which: preview or swatch".into())),
+                _ => return Err(Error::InvalidData("which: preview".into())),
             };
             let data_url = h.work.image(&query, &supplier_id, which)?;
             Ok(serde_json::json!({ "data_url": data_url }))

@@ -144,7 +144,7 @@ fn mg1_c11b_a_save_round_trips_across_a_restart() {
             "server": SERVER,
             "wake_server": WAKE,
             "photographers": [{"worker_id": WORKER_A, "username": WORKER_A_NAME}],
-            "current": null,
+            "current": WORKER_A,
             "pause_reason": {"id": REASON, "name": REASON_NAME},
             "idle_minutes": 25
         })

@@ -273,10 +273,10 @@ export type StartFrom =
   | { kind: 'supplier'; supplier_id: string; folded: ManagerFolded | null; sku: string; title: string; item_type: string; barcode: string | null };
 /** MG8 (master plan §11): the Mac item or shop product a Manager hit is the same piece as (decided by the Mac). */
 export type ManagerFolded = { kind: 'item'; item_id: number } | { kind: 'shop'; external_id: string };
-/** MG8 (master plan §11): one of Manager's hits; never an address (its images come from `managerImage`). */
+/** MG8 (master plan §11; §12 SC): one of Manager's hits as the phone reads it; never an address (its picture comes from `managerImage`). */
 export type ManagerHit = {
   kind: 'manager'; supplier_id: string; sku: string | null; barcode: string | null; category: string | null;
-  upholstery: { name: string; code: string | null } | null; proposed_type: string | null; folded: ManagerFolded | null;
+  proposed_type: string | null; folded: ManagerFolded | null;
 };
 /** MG8: the Manager search's answer (`state`: hits, waking, unavailable or off; `phase` while waking). */
 export type ManagerAnswer = { state: string; items: ManagerHit[]; truncated: boolean; phase: string | null };
@@ -295,8 +295,8 @@ export const searchShop = (token: string, q: string, signal?: AbortSignal) =>
 /** MG8 (master plan §11, 09D §5): Manager's items for `q` (3…128 characters), each with the row the Mac folded it into. */
 export const searchManager = (token: string, q: string, signal?: AbortSignal) =>
   request<ManagerAnswer>('GET', `/items/search/manager?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
-/** MG8 (MC-MG14 §4): a kept hit's preview or swatch as a `data:` URL from the Mac's memory (`null`: none). */
-export const managerImage = (token: string, q: string, supplier_id: string, which: 'preview' | 'swatch') =>
+/** MG8 (MC-MG14 §4; E36: the preview is the only image shown): a kept hit's preview as a `data:` URL from the Mac's memory (`null`: none). */
+export const managerImage = (token: string, q: string, supplier_id: string, which: 'preview') =>
   request<{ data_url: string | null }>('GET', `/items/search/manager/image?q=${encodeURIComponent(q)}&supplier_id=${encodeURIComponent(supplier_id)}&which=${which}`, token);
 /** CR24 SX8: the next free SKU and the shop's types. */
 export const newItem = (token: string, signal?: AbortSignal) => request<NewItem>('GET', '/items/new', token, undefined, undefined, signal);

@@ -10,7 +10,7 @@ use super::mg4_wake::{STATUS_ROUTE, WAKE_ROUTE, asleep, failed, logged, ready, s
 use psm_core::{
     domain::work::{Desired, OffReason},
     events::AppEvent,
-    services::work::{SupplierHitView, SupplierSearch, UpholsteryView, WorkSettingsPatch},
+    services::work::{SupplierHitView, SupplierSearch, WorkSettingsPatch},
 };
 use psm_integrations::{
     session_actions,
@@ -112,9 +112,7 @@ fn view(id: &str, sku: &str, article: &str, category: Option<&str>) -> SupplierH
         sku: Some(sku.into()),
         barcode: Some(article.into()),
         category: category.map(Into::into),
-        upholstery: None,
         has_preview: false,
-        has_swatch: false,
         proposed_type: None,
     }
 }
@@ -153,11 +151,7 @@ fn mg6_c2a_the_answer() {
     let a = keyed();
     let answer = ask(&a, "PSMT");
     let got = hits(answer.clone());
-    let mut first = view("itm_1", "PSMT-01", "PSMA-01", Some("Armchair"));
-    first.upholstery = Some(UpholsteryView {
-        name: "Velvet Moss".into(),
-        code: Some("VM-22".into()),
-    });
+    let first = view("itm_1", "PSMT-01", "PSMA-01", Some("Armchair"));
     assert_eq!(
         got,
         vec![
@@ -176,7 +170,7 @@ fn mg6_c2a_the_answer() {
             ..
         }
     ));
-    // A hit with a preview and a swatch says so; no address of either reaches the window.
+    // A hit with a preview says so; Manager's extra upholstery is ignored.
     let b = keyed();
     let mut with_images = hit("itm_9", Some("PSMT-09"), Some("PSMA-09"), None);
     with_images["previewImage"] =
@@ -185,11 +179,7 @@ fn mg6_c2a_the_answer() {
     b.fake_manager()
         .script(SEARCH, vec![page(vec![with_images], false)]);
     let got = hits(ask(&b, "PSMT"));
-    assert_eq!(
-        (got[0].has_preview, got[0].has_swatch),
-        (true, true),
-        "{got:?}"
-    );
+    assert!(got[0].has_preview, "{got:?}");
     let shown = serde_json::to_string(&got).unwrap();
     assert!(!shown.contains("http"), "{shown}");
 }

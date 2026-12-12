@@ -2,7 +2,7 @@
 //! `TestApp::with_manager()` over the fake Manager and the fake shop (book 09D §5, MC-MG14 §3–§4,
 //! card 5, 05B): onto a Mac row (the link and the barcode in one transaction), an existing link
 //! kept, onto a shop row (adopted), a new item, 05B's refusals, no SKU in Manager; the preview as
-//! data, never on disk, dropped with the list, the swatch. Rows MG6·C7–C10 (C6 is the pure fold,
+//! data, never on disk, dropped with the list. Rows MG6·C7–C10 (C6 is the pure fold,
 //! unit tests of `mechanisms::work`).
 use super::mg3_inputs::{db, session};
 use super::mg4_wake::logged;
@@ -337,31 +337,4 @@ fn mg6_c10c_dropped_with_the_list() {
         None
     );
     assert!(a.fake_manager().calls_to("/a1.jpg").is_empty(), "no call");
-}
-
-#[test]
-fn mg6_c10d_the_swatch_the_same_way() {
-    let a = keyed();
-    a.fake_manager().script(SEARCH, vec![with_images()]);
-    let png = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
-    a.fake_manager()
-        .script("/s1.png", vec![FakeAnswer::Raw(200, png.to_vec())]);
-    let shown = serde_json::to_string(&match ask(&a, "PSMT") {
-        psm_core::services::work::SupplierSearch::Hits { hits, .. } => hits,
-        other => panic!("{other:?}"),
-    })
-    .unwrap();
-    assert!(!shown.contains("http"), "no URL in any DTO: {shown}");
-    let data = a
-        .app
-        .work
-        .image("PSMT", "itm_1", ImageKind::Swatch)
-        .unwrap()
-        .expect("a swatch");
-    let b64 = data
-        .strip_prefix("data:image/png;base64,")
-        .expect("a PNG data URL");
-    assert_eq!(unbase64(b64), png);
-    let calls = a.fake_manager().calls_to("/s1.png");
-    assert_eq!((calls.len(), calls[0].key_sent), (1, false));
 }

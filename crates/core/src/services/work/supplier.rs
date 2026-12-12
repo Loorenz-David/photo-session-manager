@@ -6,7 +6,7 @@
 //! is still waiting while its query is the last one asked and the dialog has not stopped it. After
 //! `READY` the lane re-sends it (the same query, up to 3 more times 3 s apart while asleep), keeps
 //! its answer and says `work_search_ready`; the dialog asks again and gets the kept answer with no
-//! new call. The answer handed out never holds an address of the supplier (no preview or swatch
+//! new call. The answer handed out never holds an address of the supplier (no preview
 //! URL): only whether there is one (MC-MG14 §4).
 use super::{
     WorkService,
@@ -28,17 +28,9 @@ pub struct SupplierHitView {
     pub sku: Option<String>,
     pub barcode: Option<String>,
     pub category: Option<String>,
-    pub upholstery: Option<UpholsteryView>,
     pub has_preview: bool,
-    pub has_swatch: bool,
     /// The shop's product type equal to `category` (trimmed, ignoring case), if any (MC-MG14 §3).
     pub proposed_type: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UpholsteryView {
-    pub name: String,
-    pub code: Option<String>,
 }
 
 /// `items_search_supplier`'s answer (master plan §4.6 `SupplierSearchDto.state`).
@@ -83,7 +75,6 @@ pub struct SearchMemory {
 #[serde(rename_all = "snake_case")]
 pub enum ImageKind {
     Preview,
-    Swatch,
 }
 
 impl SearchMemory {
@@ -257,15 +248,7 @@ impl WorkService {
                     sku: hit.sku.clone(),
                     barcode: hit.barcode.clone(),
                     category: hit.category.clone(),
-                    upholstery: hit.upholstery.as_ref().map(|u| UpholsteryView {
-                        name: u.name.clone(),
-                        code: u.code.clone(),
-                    }),
                     has_preview: hit.preview.is_some(),
-                    has_swatch: hit
-                        .upholstery
-                        .as_ref()
-                        .is_some_and(|u| u.swatch_url.is_some()),
                     proposed_type: proposed_type(hit.category.as_deref(), &known),
                 })
                 .collect(),
@@ -288,7 +271,7 @@ impl WorkService {
         Ok(())
     }
 
-    /// `items_supplier_image` (MC-MG14 §4): a hit's preview or swatch as a `data:` URL, fetched
+    /// `items_supplier_image` (MC-MG14 §4): a hit's preview as a `data:` URL, fetched
     /// by the backend (no key, no activity header) and held only in the kept answer's memory;
     /// `None` (and no call) when `query` is not the kept answer's, the hit has no such image, or
     /// the image could not be fetched. Nothing is written to disk.
@@ -316,7 +299,6 @@ impl WorkService {
                 .and_then(|p| p.hits.iter().find(|h| h.supplier_id == supplier_id));
             let url = hit.and_then(|h| match which {
                 ImageKind::Preview => h.preview.as_ref().map(|p| p.url.clone()),
-                ImageKind::Swatch => h.upholstery.as_ref().and_then(|u| u.swatch_url.clone()),
             });
             match url {
                 Some(url) => url,

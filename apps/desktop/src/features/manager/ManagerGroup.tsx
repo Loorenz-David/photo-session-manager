@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { CommandGroup, CommandItem } from '@/components/ui/command';
+import { CommandGroup } from '@/components/ui/command';
+import { ResultCard, resultLine } from '@/features/sessions/ResultCard';
+import { Thumb } from '@/features/sessions/ResultThumb';
 import { onWorkSearchReady } from '@/services/events';
-import { foldItemsSupplier, itemsSupplierImage, searchItemsSupplier, searchItemsSupplierStop, type SupplierImage, type SupplierSearch } from '@/services/work';
+import { foldItemsSupplier, itemsSupplierImage, searchItemsSupplier, searchItemsSupplierStop, type SupplierSearch } from '@/services/work';
 import { SEARCH } from './texts';
 import './manager.css';
 
-/** One of Manager's hits as the Mac gives it: never an address, only whether it has a preview and a swatch. */
+/** One of Manager's hits as the Mac gives it: never an address, only whether it has a preview. */
 export type ManagerHit = SupplierSearch['hits'][number];
 /** A Mac or shop row of the box as the fold needs it, under the dialog's own key. */
 export type FoldRow = { key: string; sku: string | null; barcode: string | null };
@@ -129,36 +131,35 @@ export function useManagerSearch({ open, title, debounced, mac, shop }: {
 }
 
 /**
- * A hit's preview or swatch: asked of the Mac, which answers its bytes as a `data:` URL from memory (MC-MG14 §4). Only
- * a `data:` address is ever put in an `<img>`; no image, a lost one or anything else leaves the neutral tile.
+ * A hit's picture: Manager's preview, asked of the Mac, which answers its bytes as a `data:` URL from memory (MC-MG14
+ * §4). Only a `data:` address is ever put in an `<img>`; no preview, a lost one or anything else leaves the tile's
+ * letter, as a shop result without a picture shows its own.
  */
-function HitImage({ query, hit, which }: { query: string; hit: ManagerHit; which: SupplierImage }) {
-  const has = which === 'preview' ? hit.has_preview : hit.has_swatch;
+function HitThumb({ query, hit }: { query: string; hit: ManagerHit }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     setUrl(null);
-    if (!has) return;
+    if (!hit.has_preview) return;
     let alive = true;
-    itemsSupplierImage(query, hit.supplier_id, which).then(
+    itemsSupplierImage(query, hit.supplier_id, 'preview').then(
       data => { if (alive) setUrl(data !== null && data.startsWith('data:') ? data : null); },
       () => undefined,
     );
     return () => { alive = false; };
-  }, [query, hit.supplier_id, which, has]);
-  const image = url ? <img src={url} alt="" /> : null;
-  if (which === 'preview') return <span className="result-thumb" data-manager-image="preview" aria-hidden>{image}</span>;
-  return has ? <span className="mg-swatch" data-manager-image="swatch" aria-hidden>{image}</span> : null;
+  }, [query, hit.supplier_id, hit.has_preview]);
+  return <Thumb src={url} letter={(hit.proposed_type || hitName(hit)).slice(0, 1).toUpperCase()} />;
 }
 
-/** The hit's name in the list: its SKU, else its article number. */
+/** The hit's name in the list: its SKU, else its article number (D20: the name the item gets when picked). */
 export function hitName(hit: ManagerHit): string {
   return hit.sku ?? hit.barcode ?? '';
 }
 
 /**
- * MG8 (book 09D §5, card 7): the "In Manager" group of the New session results, in the look of the dialog's own
- * groups: Manager's hits in Manager's order (SKU, article number, category, upholstery with its swatch, the preview),
- * "type more" when Manager has more, and its waiting and empty lines. Rendered inside the dialog's `CommandList`.
+ * MG8, MGCa (book 09D §5, E36): the "In Manager" group of the New session results: Manager's hits in Manager's order,
+ * each on the same card as a shop result (`ResultCard`: Manager's preview as its picture, its SKU as its title, the
+ * same line ending in where it was found), "type more" when Manager has more, and its waiting and empty lines. No
+ * category, upholstery or swatch. Rendered inside the dialog's `CommandList`.
  */
 export function ManagerGroup({ search, onPick, disabled }: { search: ManagerSearch; onPick: (hit: ManagerHit) => void; disabled?: boolean }) {
   if (search.state === 'none') return null;
@@ -169,17 +170,9 @@ export function ManagerGroup({ search, onPick, disabled }: { search: ManagerSear
       {search.state === 'waking' && <p className="mg-note mg-search-note" role="status">{SEARCH.waking}</p>}
       {search.nothing && <p className="mg-note mg-search-note">{SEARCH.nothing}</p>}
       {search.hits.map(hit => (
-        <CommandItem key={hit.supplier_id} value={`manager-${hit.supplier_id}`} onSelect={() => onPick(hit)} disabled={disabled} className="result-row">
-          <HitImage query={search.query} hit={hit} which="preview" />
-          <span className="result-text">
-            <strong>{hitName(hit)}</strong>
-            <small className="mg-hit-facts">
-              {hit.sku !== null && hit.barcode !== null && <span>{hit.barcode}</span>}
-              {hit.category && <span>{hit.category}</span>}
-              {hit.upholstery && <span className="mg-hit-upholstery"><HitImage query={search.query} hit={hit} which="swatch" />{hit.upholstery.name}</span>}
-            </small>
-          </span>
-        </CommandItem>
+        <ResultCard key={hit.supplier_id} value={`manager-${hit.supplier_id}`} onSelect={() => onPick(hit)} disabled={disabled} busy={disabled}
+          thumb={<HitThumb query={search.query} hit={hit} />} title={hitName(hit)}
+          line={resultLine({ sku: hit.sku, type: hit.proposed_type, where: SEARCH.where, barcode: hit.barcode, typed: search.query })} />
       ))}
       {search.truncated && <p className="mg-note mg-search-note">{SEARCH.more}</p>}
     </CommandGroup>

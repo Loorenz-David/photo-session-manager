@@ -533,7 +533,6 @@ pub fn search_supplier_folded(
             sku: hit.sku.clone(),
             barcode: hit.barcode.clone(),
             category: None,
-            upholstery: None,
             preview: None,
         })
         .collect();

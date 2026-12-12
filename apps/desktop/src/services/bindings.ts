@@ -397,7 +397,7 @@ export const commands = {
 	 */
 	itemsSupplierFold: (input: FoldInputDto_Deserialize) => typedError<FoldDto, CommandError>(__TAURI_INVOKE("items_supplier_fold", { input })),
 	/**
-	 *  `items_supplier_image` (MC-MG14 §4): the hit's preview or swatch as a `data:` URL from memory
+	 *  `items_supplier_image` (MC-MG14 §4): the hit's preview as a `data:` URL from memory
 	 *  (`null`: not the kept answer's query, no such image, or it could not be fetched).
 	 */
 	itemsSupplierImage: (query: string, supplierId: string, which: SupplierImageDto) => typedError<string | null, CommandError>(__TAURI_INVOKE("items_supplier_image", { query, supplierId, which })),
@@ -4486,13 +4486,13 @@ export type StyleExampleDto = {
 export type SupplierFoldedDto = { kind: "item"; item_id: CommandId } | { kind: "shop"; external_id: string };
 
 /**
- *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  One supplier hit. Never an address: `has_preview` says whether
  *  `items_supplier_image` has an image for it (MC-MG14 §4).
  */
 export type SupplierHitDto = SupplierHitDto_Serialize | SupplierHitDto_Deserialize;
 
 /**
- *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  One supplier hit. Never an address: `has_preview` says whether
  *  `items_supplier_image` has an image for it (MC-MG14 §4).
  */
 export type SupplierHitDto_Deserialize = {
@@ -4500,14 +4500,12 @@ export type SupplierHitDto_Deserialize = {
 	sku?: string | null,
 	barcode?: string | null,
 	category?: string | null,
-	upholstery?: SupplierUpholsteryDto_Deserialize | null,
 	has_preview: boolean,
-	has_swatch: boolean,
 	proposed_type?: string | null,
 };
 
 /**
- *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  One supplier hit. Never an address: `has_preview` says whether
  *  `items_supplier_image` has an image for it (MC-MG14 §4).
  */
 export type SupplierHitDto_Serialize = {
@@ -4515,14 +4513,12 @@ export type SupplierHitDto_Serialize = {
 	sku: string | null,
 	barcode: string | null,
 	category: string | null,
-	upholstery: SupplierUpholsteryDto_Serialize | null,
 	has_preview: boolean,
-	has_swatch: boolean,
 	proposed_type: string | null,
 };
 
 /**  Which image of a hit. */
-export type SupplierImageDto = "preview" | "swatch";
+export type SupplierImageDto = "preview";
 
 /**  A supplier hit picked in New session, with the fields the photographer confirmed (card 5). */
 export type SupplierPickInputDto = SupplierPickInputDto_Serialize | SupplierPickInputDto_Deserialize;
@@ -4575,21 +4571,6 @@ export type SupplierSearchDto_Serialize = {
 	truncated: boolean,
 	/**  Waking: `database`, `server`, `application`, `health_check` (none while unknown). */
 	phase: string | null,
-};
-
-/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
-export type SupplierUpholsteryDto = SupplierUpholsteryDto_Serialize | SupplierUpholsteryDto_Deserialize;
-
-/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
-export type SupplierUpholsteryDto_Deserialize = {
-	name: string,
-	code?: string | null,
-};
-
-/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
-export type SupplierUpholsteryDto_Serialize = {
-	name: string,
-	code: string | null,
 };
 
 export type TakeBackAvailability = TakeBackAvailability_Serialize | TakeBackAvailability_Deserialize;

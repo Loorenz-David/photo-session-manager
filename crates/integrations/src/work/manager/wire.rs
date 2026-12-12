@@ -330,14 +330,6 @@ pub fn search(data: &Json) -> Result<SupplierPage, WorkError> {
                 sku: text(v, "/sku"),
                 barcode: text(v, "/articleNumber"),
                 category: text(v, "/itemType/name"),
-                upholstery: v
-                    .get("upholstery")
-                    .filter(|u| !u.is_null())
-                    .map(|u| Upholstery {
-                        name: text(u, "/name").unwrap_or_default(),
-                        code: text(u, "/code"),
-                        swatch_url: text(u, "/imageUrl"),
-                    }),
                 preview: text(v, "/previewImage/url").map(|url| PreviewRef { url }),
             })
         })

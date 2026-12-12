@@ -10,7 +10,7 @@ pub mod tracker;
 pub mod wake;
 
 pub use correction::{CorrectionState, WorkItemView};
-pub use supplier::{ImageKind, SupplierHitView, SupplierSearch, UpholsteryView};
+pub use supplier::{ImageKind, SupplierHitView, SupplierSearch};
 pub use tracker::{Cause, Tracker, WorkView};
 
 use crate::{
@@ -201,7 +201,10 @@ impl WorkService {
             .slot
             .read()
             .ok_or_else(|| Error::InvalidData("work settings unreadable".into()))?;
-        serde_json::from_value(value).map_err(|e| Error::InvalidData(e.to_string()))
+        let mut settings: WorkSettings =
+            serde_json::from_value(value).map_err(|e| Error::InvalidData(e.to_string()))?;
+        settings.current = crate::mechanisms::work::shooting(&settings);
+        Ok(settings)
     }
 
     fn key_stored(&self) -> Result<bool> {
@@ -324,6 +327,7 @@ impl WorkService {
             if !(IDLE_MINUTES_MIN..=IDLE_MINUTES_MAX).contains(&s.idle_minutes) {
                 return Err(Error::InvalidValue(TEXT_IDLE_RANGE.into()));
             }
+            s.current = crate::mechanisms::work::shooting(&s);
             let complete = self.key_stored()? && s.current.is_some() && s.pause_reason.is_some();
             match patch.enabled {
                 Some(true) if !complete => {

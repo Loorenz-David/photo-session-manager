@@ -78,6 +78,8 @@ export const TEXT = {
   managerUnavailable: 'Manager unavailable',
   managerStarting: 'Starting Manager…',
   managerFolded: '· in Manager',
+  /** MGCa (09D §5, E36): where a Manager hit was found, on its row (as a shop row's `in the shop`). */
+  managerWhere: 'in Manager',
   barcode: 'Barcode',
   noBarcode: 'No barcode found',
   scan: 'Scan a barcode',

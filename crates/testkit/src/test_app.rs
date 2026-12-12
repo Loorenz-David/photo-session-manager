@@ -792,8 +792,12 @@ impl TestApp {
     /// [`crate::fake_manager::MANAGER_KEY`]; no key is saved and `settings.json` has no
     /// `work_tracker` slot. The app is reopened once so the fake is the transport from the start.
     pub fn with_manager() -> Result<Self> {
-        let mut app = Self::with_fake_shop()?;
         let fake = Arc::new(FakeManager::default());
+        Self::with_shared_manager(fake)
+    }
+    /// A separate Mac/database sharing one Manager's activity model.
+    pub fn with_shared_manager(fake: Arc<FakeManager>) -> Result<Self> {
+        let mut app = Self::with_fake_shop()?;
         psm_integrations::work::with_test_manager(&app.app.paths, fake.clone());
         app.manager = Some(fake);
         app.kill_and_restart()?;
