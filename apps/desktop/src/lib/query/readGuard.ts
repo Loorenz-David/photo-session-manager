@@ -293,17 +293,23 @@ export const PHONE_API = 'phone/api';
  * open; the shop's search is answered only to the asking box; a new item's SKU must be fresh each time, QC9 (g)).
  */
 export const PHONE_CLASSES: ClassTable = {
-  READ: ['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields'],
+  READ: ['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields',
+    'measuring', 'tapeState', 'measuringProperties', // MT4: the run snapshot, the tape, the Properties page (keys in `phone/query.ts`)
+  ],
   ON_DEMAND: [
     'hello', // the handshake (the Mac's start), asked again at each socket open
     'searchShop', // the shop's search, answered only to the asking box
     'newItem', // a new item's SKU must be fresh each time (two new items never share one)
     'searchManager', 'managerImage', // MG8: Manager's hits and their images, answered only to the asking box (never kept)
+    'measuringDrawingUrl', 'measuringLines', // MT4: the step's drawing and its lines, asked per view and line (never kept)
   ],
   ACTION: [
     'capture', 'focus', 'focusClear', 'setCurrent', 'retake', 'movePhoto', 'classifyPhoto', 'deletePhoto', 'saveComposition',
     'resetComposition', 'exposureCompositionSave', 'exposureCompositionReset', 'openSession', 'leaveSession', 'finishSession',
     'startSession', 'setField',
+    // MT4: the measuring run's actions (each with its request id)
+    'measuringOpen', 'measuringLeave', 'measuringContinue', 'measuringBack', 'measuringChoose', 'measuringType', 'measuringCount',
+    'measuringDone', 'measuringField', 'measuringItemType', 'tapeReconnect',
   ],
   HELPER: ['takeToken', 'forgetToken', 'coverUrl', 'previewUrl', 'exampleUrl', 'quickUrl', 'waitingUrl', 'socketUrl'],
   EVENT: [],

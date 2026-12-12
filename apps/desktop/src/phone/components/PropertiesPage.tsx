@@ -1,8 +1,57 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNotice } from '@/features/measuring/useNotice';
+import { requestIds } from '@/lib/instant/lane';
+import { ApiError, type MeasuringAnswer, measuringBack, measuringLeave, measuringOpen, type PropertiesAnswer, tapeReconnect } from '../api';
+import { keepMeasuring, keepProperties, measuringSessionChanged, readMeasuring, readTape, useMeasuring, useTape } from '../query';
+import { TEXT } from '../state';
+import { PhoneProperties } from './measuring/PhoneProperties';
+import { TapeDrawer } from './measuring/TapeDrawer';
+import './measuring/measuring.css';
+
+/** Where the page closes to: the item drawer (back, or the run ended elsewhere) or the session's photos (Done). */
+export type CloseTo = 'drawer' | 'photos';
+
+/** MT4: the measuring page's facts from the app (the Mac has the `measuring` feature). */
+export type MeasuringPageProps = {
+  token: string;
+  /** The session the page measures (the phone follows the Mac's open session, 10J LV-D18). */
+  sessionId: number;
+  /** Counts the socket's opens: each new one reads the snapshot and the tape again (MC-MT11). */
+  stamp: number;
+  /** A notice in the phone's toast. */
+  onNotice: (text: string) => void;
+  onClose: (to: CloseTo) => void;
+};
+
+/** What the page's parts send with: the token and the two kinds of write. */
+export type Measure = {
+  token: string;
+  /** A run action with its own request id; its snapshot answer is kept. Resolves to the refusal's code, or `null`. */
+  act: (call: (requestId: string) => Promise<MeasuringAnswer>) => Promise<string | null>;
+  /** A Properties write of session `s` with its own request id; its answer is kept (a refusal reads the page again). */
+  write: (s: number, call: (requestId: string) => Promise<PropertiesAnswer>) => void;
+};
+
+/** RQ1: this page's request ids for the measuring actions (one per action). */
+const nextId = requestIds();
+
+/** MC-MT6 refusals the phone words itself (the wire carries only the code). */
+const RUN_CHANGED = 'The measuring changed on another screen';
+const NOTHING_TO_MEASURE = 'This session has no item to measure';
+
+function refusalText(code: string): string {
+  if (code === 'run_changed') return RUN_CHANGED;
+  if (code === 'nothing_to_measure') return NOTHING_TO_MEASURE;
+  if (code === 'session_changed') return TEXT.sessionChanged;
+  return TEXT.failed;
+}
+
 /**
- * LV-D17: "Fill item properties" opens an empty full-page container for now; the phone's inputs
- * come later (a measuring tape's target dimension, properties easier to fill phone in hand).
+ * LV-D17, MT4 (book 10I §The phone, §The design "Phone"): the Fill item properties page. With a Mac that measures
+ * (`hello.features` has `measuring`) it is the measuring page; an older Mac gets the empty container it always had.
  */
-export function PropertiesPage({ onBack }: { onBack: () => void }) {
+export function PropertiesPage({ measuring, onBack }: { measuring: MeasuringPageProps | null; onBack: () => void }) {
+  if (measuring) return <MeasuringPage {...measuring} />;
   return <div className="ph-page" role="dialog" aria-label="Item properties" data-testid="properties-page">
     <div className="ph-safe-top" />
     <div className="ph-page-head">
@@ -12,5 +61,115 @@ export function PropertiesPage({ onBack }: { onBack: () => void }) {
       <span className="ph-sheet-title">Item properties</span>
     </div>
     <div className="ph-page-body" data-testid="properties-container" />
+  </div>;
+}
+
+/**
+ * MT4·U1 (MC-MT6, MC-MT11): the page attaches this phone's view at open (arm or join) and shows the run it joined, as
+ * the kept snapshot (the highest `rev`) says: Properties, then Dimensions, as `run.page` says. It closes when that run
+ * is no longer the snapshot's: to the session's photos after Done, else to the item drawer. Back on Properties leaves
+ * the run (this phone's view detaches; the readings stay). The ⋯ opens the tape drawer.
+ */
+function MeasuringPage({ token, sessionId, stamp, onNotice, onClose }: MeasuringPageProps) {
+  const snapshot = useMeasuring();
+  const tape = useTape();
+  const [joined, setJoined] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
+  const closed = useRef(false);
+  const close = useCallback((to: CloseTo) => {
+    if (closed.current) return;
+    closed.current = true;
+    onClose(to);
+  }, [onClose]);
+
+  // MC-MT6: attach at open, once. Left before the answer came: the view joined is left at once.
+  const opened = useRef(false);
+  const leftEarly = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    measuringOpen(token, sessionId, nextId()).then(answer => {
+      keepMeasuring(answer.measuring);
+      const run = answer.measuring?.run ?? null;
+      if (run && leftEarly.current) {
+        void measuringLeave(token, run.run_id, nextId()).then(left => keepMeasuring(left.measuring), () => undefined);
+        return;
+      }
+      if (run) setJoined(run.run_id);
+      else close('drawer');
+    }, error => {
+      onNotice(refusalText(error instanceof ApiError ? error.code : ''));
+      close('drawer');
+    });
+  }, [token, sessionId, onNotice, close]);
+
+  // MC-MT11: the snapshot and the tape are read at the page's open and at every socket (re)open.
+  useEffect(() => {
+    void readMeasuring(token).catch(() => undefined);
+    void readTape(token).catch(() => undefined);
+  }, [token, stamp]);
+
+  // The page follows the snapshot: the run it joined ended (Done, the session switched, …) → it closes.
+  useEffect(() => {
+    if (joined === null || !snapshot || snapshot.run?.run_id === joined) return;
+    close(snapshot.closed?.run_id === joined && snapshot.closed.why === 'done' ? 'photos' : 'drawer');
+  }, [snapshot, joined, close]);
+
+  const act = useCallback<Measure['act']>(async call => {
+    try {
+      keepMeasuring((await call(nextId())).measuring);
+      return null;
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : 'failed';
+      // A typed value's refusal is shown in the card's notice slot by the card itself.
+      if (code !== 'invalid_number') onNotice(refusalText(code));
+      if (code === 'run_changed') void readMeasuring(token).catch(() => undefined);
+      return code;
+    }
+  }, [token, onNotice]);
+  const write = useCallback<Measure['write']>((s, call) => {
+    call(nextId()).then(answer => keepProperties(s, answer.properties), error => {
+      onNotice(refusalText(error instanceof ApiError ? error.code : ''));
+      measuringSessionChanged(s);
+    });
+  }, [onNotice]);
+  const measure: Measure = { token, act, write };
+
+  const run = snapshot?.run && snapshot.run.run_id === joined ? snapshot.run : null;
+  const notice = useNotice(run?.notice);
+  const onDimensions = run?.page === 'dimensions';
+  const back = () => {
+    if (run && onDimensions) {
+      void act(id => measuringBack(token, run.run_id, id));
+      return;
+    }
+    // MC-MT6: the phone leaves the page; its view detaches (shown at once, D31).
+    if (run) void act(id => measuringLeave(token, run.run_id, id));
+    else leftEarly.current = true;
+    close('drawer');
+  };
+  const needsAction = tape?.status === 'needs_action';
+
+  return <div className="ph-page pm-page" role="dialog" aria-label="Fill item properties" data-testid="properties-page">
+    <div className="ph-safe-top" />
+    <header className="pm-head">
+      <button type="button" className="pm-icon" aria-label={onDimensions ? 'Back to properties' : 'Back to the item'} onClick={back}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      </button>
+      <div className="pm-head-text">
+        <div className="pm-head-type" data-testid="measuring-type">{run?.header.item_type ?? ''}</div>
+        <div className="pm-mono pm-head-id" data-testid="measuring-id">{run?.header.id_line ?? ''}</div>
+      </div>
+      <button type="button" className="pm-icon" aria-label="More options" data-needs-action={needsAction ? 'true' : undefined} onClick={() => setMenu(true)}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
+      </button>
+    </header>
+    {run && (onDimensions
+      ? <div className="pm-dimensions" data-testid="measuring-dimensions" />
+      : <PhoneProperties measure={measure} run={run} notice={notice.text} />)}
+    <TapeDrawer open={menu} tape={tape} onClose={() => setMenu(false)} onReconnect={() => {
+      setMenu(false);
+      tapeReconnect(token, nextId()).catch(() => onNotice(TEXT.failed));
+    }} />
   </div>;
 }

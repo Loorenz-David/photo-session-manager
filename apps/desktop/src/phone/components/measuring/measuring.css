@@ -1,0 +1,147 @@
+/*
+ * MT4 (book 10I §The design "Phone"; `docs/intention/evidence/design/10I_measuring_phone.dc.html`): the Fill item
+ * properties page — a 390-wide page, the header (44 px back, centred type and SKU, a vertical ⋯), Properties (52 px
+ * fields at 17 px, − / + 56 px, "Continue to measure" on a bottom gradient), Dimensions (the 358 px square stage, the
+ * card, 54 px rows, the 52 px Done pill) and the tape drawer from the bottom.
+ */
+.pm-page {
+  overflow: hidden;
+  color: #111111;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pm-mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+.pm-caps { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #555555; }
+
+/* Header */
+.pm-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
+.pm-icon {
+  position: relative; width: 44px; height: 44px; flex: none; border: none; background: none; padding: 0; color: #111111;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.pm-icon[data-needs-action]::after {
+  content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%;
+  background: oklch(0.66 0.16 55); box-shadow: 0 0 0 2px #ffffff;
+}
+.pm-head-text { flex: 1; min-width: 0; text-align: center; }
+.pm-head-type { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-head-id { font-size: 12px; color: #555555; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Properties */
+.pm-properties { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px 120px; display: flex; flex-direction: column; gap: 20px; }
+.pm-title { margin: 0; font-size: 22px; font-weight: 600; }
+.pm-sub { margin: -14px 0 0; font-size: 14px; color: #555555; }
+.pm-field { display: flex; flex-direction: column; gap: 8px; }
+.pm-label { font-size: 13px; color: #555555; }
+.pm-select-wrap { position: relative; display: block; }
+.pm-select {
+  width: 100%; height: 52px; appearance: none; -webkit-appearance: none; border-radius: 12px; border: 1.5px solid #e2e2e0;
+  background: #ffffff; padding: 0 44px 0 16px; font: inherit; font-size: 17px; color: #111111; cursor: pointer;
+}
+.pm-chevron { position: absolute; right: 16px; top: 17px; pointer-events: none; color: #111111; }
+.pm-stepper {
+  display: flex; align-items: stretch; height: 52px; border-radius: 12px; border: 1.5px solid #e2e2e0; background: #ffffff; overflow: hidden;
+}
+.pm-stepper button { width: 56px; flex: none; border: none; background: none; font-size: 22px; color: #111111; cursor: pointer; }
+.pm-stepper button:first-child { border-right: 1.5px solid #ececea; }
+.pm-stepper button:last-child { border-left: 1.5px solid #ececea; }
+.pm-stepper button:disabled { opacity: .35; cursor: default; }
+.pm-stepper input {
+  flex: 1; min-width: 0; border: none; background: none; text-align: center; font-size: 18px; color: #111111; outline: none;
+}
+.pm-box {
+  display: flex; align-items: center; height: 52px; border-radius: 12px; border: 1.5px solid #e2e2e0; background: #ffffff; padding: 0 16px; gap: 8px;
+}
+.pm-input { flex: 1; min-width: 0; border: none; background: none; font: inherit; font-size: 17px; color: #111111; outline: none; user-select: text; -webkit-user-select: text; }
+.pm-box-unit { font-size: 15px; color: #555555; }
+.pm-box-remove { width: 36px; height: 36px; border: none; background: none; font-size: 20px; color: #555555; }
+.pm-list-boxes { display: flex; flex-direction: column; gap: 8px; }
+.pm-toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-toggle { height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #e2e2e0; background: #ffffff; font: inherit; font-size: 15px; color: #111111; }
+.pm-toggle[aria-pressed='true'] { background: #111111; border-color: #111111; color: #ffffff; }
+.pm-readonly { margin: 0; font-size: 17px; }
+.pm-muted { color: #555555; font-size: 14px; }
+.pm-continue-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px calc(30px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(rgba(255, 255, 255, 0), #ffffff 30%); display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.pm-pill {
+  height: 52px; width: 100%; flex-shrink: 0; border-radius: 999px; border: none; background: #111111; color: #ffffff;
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.pm-notice-pill { background: #111111; color: #ffffff; font-size: 14px; padding: 10px 16px; border-radius: 999px; white-space: nowrap; }
+
+/* Dimensions: the square stage, then the list down to Done */
+.pm-dimensions { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pm-stage {
+  position: relative; flex-shrink: 0; width: 358px; height: 358px; max-width: calc(100% - 32px); margin: 4px auto 0;
+  border-radius: 20px; background: #f5f5f3; overflow: hidden;
+}
+.pm-stage-layer { position: absolute; left: 0; top: 0; width: 358px; height: 358px; transform-origin: 0 0; transition: transform .6s cubic-bezier(.22, 1, .36, 1); }
+.pm-stage-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.pm-stage-name { position: absolute; left: 14px; top: 12px; }
+.pm-line-value {
+  position: absolute; transform: translate(-50%, -120%); white-space: nowrap; color: #111111; font-weight: 500;
+  text-shadow: 0 0 4px #f5f5f3, 0 0 4px #f5f5f3, 0 0 2px #f5f5f3;
+}
+.pm-list {
+  flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; overscroll-behavior: contain;
+}
+.pm-list::-webkit-scrollbar { display: none; }
+.pm-card { padding: 16px 18px 14px; border-radius: 18px; background: #f1f1ef; margin: 6px 0; flex-shrink: 0; }
+.pm-card-enter { animation: pm-card-in 500ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes pm-card-in { from { opacity: .4; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.pm-card-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.pm-card-names { min-width: 0; }
+.pm-card-name { font-size: 26px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-card-value {
+  font-size: 40px; font-weight: 500; line-height: 1; white-space: nowrap; border: none; background: none; padding: 0; color: #111111;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace; cursor: pointer;
+}
+.pm-card-unit { font-size: 15px; color: #555555; }
+.pm-card-input {
+  width: 140px; height: 48px; border: 1.5px solid #e2e2e0; border-radius: 12px; background: #ffffff; padding: 0 12px; text-align: right;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 24px; color: #111111; outline: none; user-select: text; -webkit-user-select: text;
+}
+.pm-card-hint { font-size: 14px; color: #555555; margin-top: 8px; }
+.pm-card-notice { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 500; color: #111111; white-space: normal; text-align: right; }
+.pm-card-notice-line { margin-top: 8px; font-size: 15px; font-weight: 500; }
+@keyframes pm-caret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.pm-caret { display: inline-block; width: .08em; height: .9em; margin-left: .04em; background: #111111; vertical-align: -.06em; animation: pm-caret .8s step-end infinite; }
+@media (prefers-reduced-motion: reduce) { .pm-card-enter { animation: none; } .pm-stage-layer { transition: none; } }
+.pm-count { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.pm-count-question { font-size: 17px; font-weight: 600; }
+.pm-row {
+  display: flex; align-items: center; gap: 14px; height: 54px; flex-shrink: 0; padding: 0 18px; border: none; background: none;
+  text-align: left; color: #111111; font: inherit; cursor: pointer; opacity: .6;
+}
+.pm-row:disabled { opacity: .3; cursor: default; }
+.pm-row-number { width: 18px; font-size: 12px; color: #555555; flex: none; }
+.pm-row-name { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-row-beyond { color: #555555; font-size: 14px; }
+.pm-row-value { font-size: 17px; }
+.pm-row-unit { font-size: 12px; color: #555555; }
+.pm-no-guide { padding: 16px 18px; font-size: 15px; color: #555555; }
+.pm-done { margin-top: 16px; }
+.pm-done-note { margin-top: 10px; text-align: center; font-size: 14px; color: #555555; flex-shrink: 0; }
+
+/* The tape drawer */
+.pm-drawer-backdrop { position: absolute; inset: 0; z-index: 2; border: none; padding: 0; background: rgba(17, 17, 17, .32); cursor: pointer; }
+.pm-drawer {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: #ffffff; border-radius: 24px 24px 0 0;
+  padding: 10px 20px calc(34px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 4px;
+  animation: pm-drawer-in 280ms cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes pm-drawer-in { from { transform: translateY(100%); } to { transform: none; } }
+.pm-grab { width: 36px; height: 4px; border-radius: 2px; background: #cfcfcc; align-self: center; margin-bottom: 14px; }
+.pm-drawer-caps { margin-bottom: 6px; }
+.pm-drawer-row { display: flex; align-items: center; justify-content: space-between; height: 52px; border-bottom: 1px solid #ececea; font-size: 17px; }
+.pm-drawer-button { border: none; background: none; padding: 0; text-align: left; font: inherit; font-size: 17px; color: #111111; cursor: pointer; }
+.pm-drawer-status { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #555555; }
+.pm-drawer-value { font-size: 15px; color: #555555; }
+.pm-dot { width: 8px; height: 8px; border-radius: 50%; background: #cfcfcc; flex: none; }
+.pm-dot[data-status='connected'] { background: oklch(0.62 0.15 150); }
+.pm-dot[data-status='needs_action'] { background: oklch(0.66 0.16 55); }
+.pm-dot[data-status='connecting'], .pm-dot[data-status='syncing'], .pm-dot[data-status='reconnecting'] { background: #8a8a87; }
