@@ -1,8 +1,9 @@
 //! MG6·U1 (`plans/MG6_manager_search.md`): the item supplier's search on `TestApp::with_manager()`
 //! over the fake Manager (book 09D §5, MC-MG14 §4, MC-MG15): the length rule, the answer, a search
 //! that wakes Manager and its kept answer, the query moving on, the dialog closing, off and
-//! unavailable, the other searches unaffected, the type proposal. Rows MG6·C1–C5 (C5(a)'s rule is
-//! also a unit test of `mechanisms::work`; C5(b) needs the pick and lives with U2 below).
+//! unavailable, the other searches unaffected, the type proposal, only the reference crossing into
+//! the tracker. Rows MG6·C1–C5 (C5(a)'s rule is also a unit test of `mechanisms::work`; C5(b) uses
+//! U2's pick).
 use super::mg3_inputs::{configured, report, session};
 use super::mg3_sender::{ROUTE_A, launched, sent};
 use super::mg4_wake::{STATUS_ROUTE, WAKE_ROUTE, asleep, failed, logged, ready, starting};
@@ -475,4 +476,57 @@ fn mg6_c5a_the_type_proposed() {
             .collect::<Vec<_>>(),
         [Some("Armchair"), None, None]
     );
+}
+
+#[test]
+fn mg6_c5b_only_the_reference_crosses() {
+    use super::mg6_pick::{pick, with_images};
+    let a = launched();
+    a.fake_manager().script(SEARCH, vec![with_images()]);
+    let _ = ask(&a, "PSMT");
+    let item = pick(&a, "itm_1", None, "PSMT-01", Some("PSMA-01")).unwrap();
+    let session = a.app.store.session_for_item(item.id).unwrap().unwrap();
+    let before = sent(&a).len();
+    a.app.work.input().unwrap();
+    report(&a, Some(session));
+    a.tick(1_000).unwrap();
+    let sets = sent(&a);
+    assert_eq!(sets.len(), before + 1);
+    assert_eq!(
+        sets.last().unwrap().body["activity"]["item"],
+        json!({"itemId": "itm_1", "articleNumber": "PSMA-01", "sku": "PSMT-01"}),
+        "only the item reference"
+    );
+    // Nothing else of the hit is stored: the item has its link and barcode, no upholstery,
+    // category or image address (the database and every file of the data folder).
+    let mut stored = vec![];
+    for entry in walk(&a.app.paths.root) {
+        stored.extend(std::fs::read(entry).unwrap_or_default());
+    }
+    for word in ["Velvet Moss", "VM-22", "img.test"] {
+        assert!(
+            !stored.windows(word.len()).any(|w| w == word.as_bytes()),
+            "{word} stored"
+        );
+    }
+    use psm_core::ports::store::Store;
+    let stored_item = a.app.store.item(item.id).unwrap();
+    assert_eq!(
+        (stored_item.item_type.as_str(), stored_item.title.as_str()),
+        ("Chair", "PSMT-01 from Manager"),
+        "the photographer's confirmed fields, not the hit's category"
+    );
+}
+
+fn walk(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = vec![];
+    for entry in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
 }

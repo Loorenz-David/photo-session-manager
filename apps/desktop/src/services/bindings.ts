@@ -392,6 +392,21 @@ export const commands = {
 	 */
 	itemsSearchSupplierStop: () => typedError<null, CommandError>(__TAURI_INVOKE("items_search_supplier_stop")),
 	/**
+	 *  `items_supplier_fold` (MC-MG14 §2): which supplier hits fold into the box's Mac and shop rows.
+	 *  The rule lives once, here in Rust; the window calls it with the three lists it holds.
+	 */
+	itemsSupplierFold: (input: FoldInputDto_Deserialize) => typedError<FoldDto, CommandError>(__TAURI_INVOKE("items_supplier_fold", { input })),
+	/**
+	 *  `items_supplier_image` (MC-MG14 §4): the hit's preview or swatch as a `data:` URL from memory
+	 *  (`null`: not the kept answer's query, no such image, or it could not be fetched).
+	 */
+	itemsSupplierImage: (query: string, supplierId: string, which: SupplierImageDto) => typedError<string | null, CommandError>(__TAURI_INVOKE("items_supplier_image", { query, supplierId, which })),
+	/**
+	 *  `item_pick_supplier` (MC-MG14 §3): reuse, adopt or create the item, then its supplier link
+	 *  and barcode in one transaction. 05B's refusals as `item_create`'s.
+	 */
+	itemPickSupplier: (input: SupplierPickInputDto_Deserialize) => typedError<ItemDto_Serialize, CommandError>(__TAURI_INVOKE("item_pick_supplier", { input })),
+	/**
 	 *  The label markers of `session_ids` (in that order), with the labels access. `refresh` asks
 	 *  Pricing for products without a fresh answer; without it only what this Mac already knows is
 	 *  answered.
@@ -1680,6 +1695,65 @@ export type FilesFixedResponse = {
 export type FingerprintDto = {
 	fingerprint: string,
 	replace: boolean,
+};
+
+/**  The fold's answer: each folded hit with its row's key; the hits left, in Manager's order. */
+export type FoldDto = {
+	folded: FoldedRowDto[],
+	left: string[],
+};
+
+/**  A hit as the fold needs it (MC-MG14 §2). */
+export type FoldHitDto = FoldHitDto_Serialize | FoldHitDto_Deserialize;
+
+/**  A hit as the fold needs it (MC-MG14 §2). */
+export type FoldHitDto_Deserialize = {
+	supplier_id: string,
+	sku?: string | null,
+	barcode?: string | null,
+};
+
+/**  A hit as the fold needs it (MC-MG14 §2). */
+export type FoldHitDto_Serialize = {
+	supplier_id: string,
+	sku: string | null,
+	barcode: string | null,
+};
+
+export type FoldInputDto = FoldInputDto_Serialize | FoldInputDto_Deserialize;
+
+export type FoldInputDto_Deserialize = {
+	hits: FoldHitDto_Deserialize[],
+	mac: FoldRowDto_Deserialize[],
+	shop: FoldRowDto_Deserialize[],
+};
+
+export type FoldInputDto_Serialize = {
+	hits: FoldHitDto_Serialize[],
+	mac: FoldRowDto_Serialize[],
+	shop: FoldRowDto_Serialize[],
+};
+
+/**  A Mac or shop row of the box, under the window's own key. */
+export type FoldRowDto = FoldRowDto_Serialize | FoldRowDto_Deserialize;
+
+/**  A Mac or shop row of the box, under the window's own key. */
+export type FoldRowDto_Deserialize = {
+	key: string,
+	sku?: string | null,
+	barcode?: string | null,
+};
+
+/**  A Mac or shop row of the box, under the window's own key. */
+export type FoldRowDto_Serialize = {
+	key: string,
+	sku: string | null,
+	barcode: string | null,
+};
+
+export type FoldedRowDto = {
+	row_key: string,
+	supplier_id: string,
 };
 
 export type FormDto = FormDto_Serialize | FormDto_Deserialize;
@@ -4373,6 +4447,9 @@ export type StyleExampleDto = {
 	path: string,
 };
 
+/**  The row a picked hit folded into (`null`: none). */
+export type SupplierFoldedDto = { kind: "item"; item_id: CommandId } | { kind: "shop"; external_id: string };
+
 /**
  *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
  *  `items_supplier_image` has an image for it (MC-MG14 §4).
@@ -4407,6 +4484,32 @@ export type SupplierHitDto_Serialize = {
 	has_preview: boolean,
 	has_swatch: boolean,
 	proposed_type: string | null,
+};
+
+/**  Which image of a hit. */
+export type SupplierImageDto = "preview" | "swatch";
+
+/**  A supplier hit picked in New session, with the fields the photographer confirmed (card 5). */
+export type SupplierPickInputDto = SupplierPickInputDto_Serialize | SupplierPickInputDto_Deserialize;
+
+/**  A supplier hit picked in New session, with the fields the photographer confirmed (card 5). */
+export type SupplierPickInputDto_Deserialize = {
+	supplier_id: string,
+	folded?: SupplierFoldedDto | null,
+	sku: string,
+	title: string,
+	item_type: string,
+	barcode?: string | null,
+};
+
+/**  A supplier hit picked in New session, with the fields the photographer confirmed (card 5). */
+export type SupplierPickInputDto_Serialize = {
+	supplier_id: string,
+	folded: SupplierFoldedDto | null,
+	sku: string,
+	title: string,
+	item_type: string,
+	barcode: string | null,
 };
 
 /**

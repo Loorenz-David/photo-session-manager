@@ -1,5 +1,5 @@
 //! Pure work-tracking rules.
-use crate::domain::work::{Desired, ItemRef, OffReason};
+use crate::domain::work::{Desired, ItemRef, OffReason, SupplierHit};
 
 fn clean(value: Option<&str>) -> Option<String> {
     value
@@ -28,6 +28,113 @@ pub fn proposed_type(category: Option<&str>, types: &[String]) -> Option<String>
         .find(|t| t.trim().to_lowercase() == wanted)
         .cloned()
 }
+/// A row of the New session search a supplier hit may fold into (a Mac item or a shop product).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoldRow {
+    pub sku: Option<String>,
+    pub barcode: Option<String>,
+}
+
+/// The row a hit folded into: an index into the Mac rows or into the shop rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FoldTarget {
+    Mac(usize),
+    Shop(usize),
+}
+
+/// [`fold`]'s answer: (row, hit index) for each fold; the hits left, in the supplier's order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoldResult {
+    pub folded: Vec<(FoldTarget, usize)>,
+    pub left: Vec<usize>,
+}
+
+fn set(value: Option<&String>) -> Option<&str> {
+    value.map(String::as_str).filter(|v| !v.is_empty())
+}
+
+/// MC-MG14 §2: a hit folds into a row when its SKU equals the row's SKU or its barcode equals
+/// the row's barcode, byte for byte, and no identifier contradicts (both set and different).
+fn folds_into(hit: &SupplierHit, row: &FoldRow) -> bool {
+    let (hit_sku, hit_code) = (set(hit.sku.as_ref()), set(hit.barcode.as_ref()));
+    let (row_sku, row_code) = (set(row.sku.as_ref()), set(row.barcode.as_ref()));
+    let differ = |a: Option<&str>, b: Option<&str>| matches!((a, b), (Some(a), Some(b)) if a != b);
+    let equal = |a: Option<&str>, b: Option<&str>| matches!((a, b), (Some(a), Some(b)) if a == b);
+    (equal(hit_sku, row_sku) || equal(hit_code, row_code))
+        && !differ(hit_sku, row_sku)
+        && !differ(hit_code, row_code)
+}
+
+/// MC-MG14 §2, the fold: each hit goes to the first Mac row it folds into, else the first shop
+/// row; a row takes at most one hit, and when two hits want the same row neither folds. The hits
+/// that do not fold stay in the supplier's order.
+pub fn fold(hits: &[SupplierHit], mac: &[FoldRow], shop: &[FoldRow]) -> FoldResult {
+    let wants: Vec<Option<FoldTarget>> = hits
+        .iter()
+        .map(|hit| {
+            mac.iter()
+                .position(|row| folds_into(hit, row))
+                .map(FoldTarget::Mac)
+                .or_else(|| {
+                    shop.iter()
+                        .position(|row| folds_into(hit, row))
+                        .map(FoldTarget::Shop)
+                })
+        })
+        .collect();
+    let mut result = FoldResult {
+        folded: vec![],
+        left: vec![],
+    };
+    for (index, want) in wants.iter().enumerate() {
+        match want {
+            Some(target) if wants.iter().filter(|w| *w == want).count() == 1 => {
+                result.folded.push((*target, index));
+            }
+            _ => result.left.push(index),
+        }
+    }
+    result
+}
+
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// Standard base64 with padding (RFC 4648 §4).
+fn base64(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(char::from(BASE64[((n >> (18 - 6 * i)) & 63) as usize]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// MC-MG14 §4: image bytes as a `data:` URL for the window (never an address it could keep in
+/// its disk cache). The type is read from the bytes (JPEG, PNG, GIF, WebP), else JPEG.
+pub fn data_url(bytes: &[u8]) -> String {
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        "png"
+    } else if bytes.starts_with(b"GIF8") {
+        "gif"
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        "webp"
+    } else {
+        "jpeg"
+    };
+    format!("data:image/{kind};base64,{}", base64(bytes))
+}
+
 pub fn set_retry_delay_s(attempt: u32) -> u32 {
     1u32.checked_shl(attempt.saturating_sub(1).min(5))
         .unwrap_or(32)
@@ -259,6 +366,93 @@ mod tests {
         assert_eq!(proposed_type(Some("Dining table"), &types), None);
         assert_eq!(proposed_type(None, &types), None);
         assert_eq!(proposed_type(Some("  "), &types), None);
+    }
+    fn hit(sku: Option<&str>, code: Option<&str>) -> SupplierHit {
+        SupplierHit {
+            supplier_id: "h".into(),
+            sku: sku.map(Into::into),
+            barcode: code.map(Into::into),
+            category: None,
+            upholstery: None,
+            preview: None,
+        }
+    }
+    fn row(sku: Option<&str>, code: Option<&str>) -> FoldRow {
+        FoldRow {
+            sku: sku.map(Into::into),
+            barcode: code.map(Into::into),
+        }
+    }
+    #[test]
+    fn mg6_c6a_folds_by_sku_or_barcode() {
+        let r = fold(
+            &[
+                hit(Some("PSMT-01"), Some("PSMA-01")),
+                hit(None, Some("PSMA-02")),
+            ],
+            &[row(Some("PSMT-01"), None)],
+            &[row(Some("X"), Some("PSMA-02"))],
+        );
+        assert_eq!(
+            r,
+            FoldResult {
+                folded: vec![(FoldTarget::Mac(0), 0), (FoldTarget::Shop(0), 1)],
+                left: vec![]
+            }
+        );
+    }
+    #[test]
+    fn mg6_c6b_byte_for_byte() {
+        let r = fold(
+            &[hit(Some("PSMT-01"), None)],
+            &[row(Some("psmt-01"), None)],
+            &[],
+        );
+        assert_eq!(r.folded, vec![]);
+        assert_eq!(r.left, vec![0]);
+    }
+    #[test]
+    fn mg6_c6c_a_contradiction() {
+        let r = fold(
+            &[hit(Some("PSMT-01"), Some("PSMA-01"))],
+            &[row(Some("PSMT-01"), Some("PSMA-09"))],
+            &[],
+        );
+        assert_eq!(r.folded, vec![]);
+        assert_eq!(r.left, vec![0]);
+    }
+    #[test]
+    fn mg6_c6d_mac_first_one_per_row() {
+        let both = fold(
+            &[hit(Some("PSMT-01"), None)],
+            &[row(Some("PSMT-01"), None)],
+            &[row(Some("PSMT-01"), None)],
+        );
+        assert_eq!(both.folded, vec![(FoldTarget::Mac(0), 0)]);
+        let two = fold(
+            &[
+                hit(Some("PSMT-01"), None),
+                hit(Some("PSMT-07"), None),
+                hit(None, Some("PSMA-01")),
+            ],
+            &[row(Some("PSMT-01"), Some("PSMA-01"))],
+            &[],
+        );
+        assert_eq!(two.folded, vec![]);
+        assert_eq!(two.left, vec![0, 1, 2], "neither folds; Manager's order");
+    }
+    #[test]
+    fn mg6_c10a_data_url() {
+        assert_eq!(
+            data_url(b"\xff\xd8\xffab"),
+            "data:image/jpeg;base64,/9j/YWI="
+        );
+        assert_eq!(
+            data_url(&[0x89, b'P', b'N', b'G', 1]),
+            "data:image/png;base64,iVBORwE="
+        );
+        assert_eq!(data_url(b"Ma"), "data:image/jpeg;base64,TWE=");
+        assert_eq!(data_url(b"Man"), "data:image/jpeg;base64,TWFu");
     }
     #[test]
     fn mg3_c3a_published_rule() {

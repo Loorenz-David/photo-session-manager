@@ -4948,6 +4948,47 @@ impl Store for SqliteStore {
         .map_err(db)?;
         Ok(())
     }
+    fn link_supplier_item(
+        &self,
+        item_id: i64,
+        supplier_id: &str,
+        barcode_if_empty: Option<&str>,
+        at: i64,
+    ) -> Result<Option<String>> {
+        let mut conn = self.locked()?;
+        let tx = conn.transaction().map_err(db)?;
+        let existing: Option<String> = tx
+            .query_row(
+                "SELECT external_id FROM item_links WHERE item_id=?1 AND integration=?2",
+                params![item_id, WORK_SUPPLIER_LINK],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?;
+        let kept = match existing {
+            None => {
+                tx.execute(
+                    "INSERT INTO item_links(item_id,integration,external_id,external_url,create_pending) \
+                     VALUES (?1,?2,?3,NULL,0)",
+                    params![item_id, WORK_SUPPLIER_LINK, supplier_id],
+                )
+                .map_err(db)?;
+                None
+            }
+            Some(same) if same == supplier_id => None,
+            Some(other) => Some(other),
+        };
+        if let Some(barcode) = barcode_if_empty.map(str::trim).filter(|b| !b.is_empty()) {
+            tx.execute(
+                "UPDATE items SET barcode=?2,updated_at=?3 \
+                 WHERE id=?1 AND (barcode IS NULL OR trim(barcode)='')",
+                params![item_id, barcode, at],
+            )
+            .map_err(db)?;
+        }
+        tx.commit().map_err(db)?;
+        Ok(kept)
+    }
     fn update_remote_urls(
         &self,
         item_id: i64,

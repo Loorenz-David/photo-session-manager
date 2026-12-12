@@ -735,6 +735,16 @@ pub trait Store: Send + Sync {
     fn record_task_work(&self, item_id: i64, at: i64, work_ref: Option<&str>) -> Result<()>;
     /// MC-MG13 §2: the most recent non-null work reference of a 200 about the item.
     fn set_work_ref(&self, item_id: i64, work_ref: &str, at: i64) -> Result<()>;
+    /// MC-MG14 §3, one transaction: the item's link to the item supplier becomes `supplier_id`
+    /// when it has none, and its barcode becomes `barcode_if_empty` when it has none (empty after
+    /// trimming). Returns the different link the item already had, which is kept.
+    fn link_supplier_item(
+        &self,
+        item_id: i64,
+        supplier_id: &str,
+        barcode_if_empty: Option<&str>,
+        at: i64,
+    ) -> Result<Option<String>>;
     /// MC-H1.4, one transaction: each `(media_id, url, bytes)` updates that picture's URL (a
     /// `None` URL stores the empty string: gone) and, when given, its size.
     fn update_remote_urls(

@@ -7,7 +7,7 @@ pub mod supplier;
 pub mod tracker;
 pub mod wake;
 
-pub use supplier::{SupplierHitView, SupplierSearch, UpholsteryView};
+pub use supplier::{ImageKind, SupplierHitView, SupplierSearch, UpholsteryView};
 pub use tracker::{Cause, Tracker, WorkView};
 
 use crate::{

@@ -9,7 +9,7 @@ use crate::{
 use psm_core::{
     domain::work::{PauseReasonChoice, Photographer, TrackNote, TrackerState, WakePhase, WorkKind},
     services::work::{
-        Cause, Connection, SupplierHitView, SupplierSearch, TestResult, WorkConnection,
+        Cause, Connection, ImageKind, SupplierHitView, SupplierSearch, TestResult, WorkConnection,
         WorkSettingsPatch, WorkSettingsView, WorkTest, WorkView,
     },
 };
@@ -573,9 +573,220 @@ pub async fn items_search_supplier_stop(state: State<'_, AppState>) -> Result<()
     blocking(state, |app| app.work.search_stop()).await
 }
 
+/// A hit as the fold needs it (MC-MG14 §2).
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct FoldHitDto {
+    pub supplier_id: String,
+    pub sku: Option<String>,
+    pub barcode: Option<String>,
+}
+
+/// A Mac or shop row of the box, under the window's own key.
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct FoldRowDto {
+    pub key: String,
+    pub sku: Option<String>,
+    pub barcode: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct FoldInputDto {
+    pub hits: Vec<FoldHitDto>,
+    pub mac: Vec<FoldRowDto>,
+    pub shop: Vec<FoldRowDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct FoldedRowDto {
+    pub row_key: String,
+    pub supplier_id: String,
+}
+
+/// The fold's answer: each folded hit with its row's key; the hits left, in Manager's order.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct FoldDto {
+    pub folded: Vec<FoldedRowDto>,
+    pub left: Vec<String>,
+}
+
+/// The fold of MC-MG14 §2 over the lists the window holds (pure; no I/O).
+pub fn fold_dto(input: FoldInputDto) -> FoldDto {
+    use psm_core::{
+        domain::work::SupplierHit,
+        mechanisms::work::{FoldRow, FoldTarget, fold},
+    };
+    let hits: Vec<SupplierHit> = input
+        .hits
+        .iter()
+        .map(|h| SupplierHit {
+            supplier_id: h.supplier_id.clone(),
+            sku: h.sku.clone(),
+            barcode: h.barcode.clone(),
+            category: None,
+            upholstery: None,
+            preview: None,
+        })
+        .collect();
+    let rows = |list: &[FoldRowDto]| -> Vec<FoldRow> {
+        list.iter()
+            .map(|r| FoldRow {
+                sku: r.sku.clone(),
+                barcode: r.barcode.clone(),
+            })
+            .collect()
+    };
+    let result = fold(&hits, &rows(&input.mac), &rows(&input.shop));
+    FoldDto {
+        folded: result
+            .folded
+            .into_iter()
+            .map(|(target, hit)| FoldedRowDto {
+                row_key: match target {
+                    FoldTarget::Mac(i) => input.mac[i].key.clone(),
+                    FoldTarget::Shop(i) => input.shop[i].key.clone(),
+                },
+                supplier_id: hits[hit].supplier_id.clone(),
+            })
+            .collect(),
+        left: result
+            .left
+            .into_iter()
+            .map(|hit| hits[hit].supplier_id.clone())
+            .collect(),
+    }
+}
+
+/// `items_supplier_fold` (MC-MG14 §2): which supplier hits fold into the box's Mac and shop rows.
+/// The rule lives once, here in Rust; the window calls it with the three lists it holds.
+#[tauri::command]
+#[specta::specta]
+pub fn items_supplier_fold(input: FoldInputDto) -> Result<FoldDto, CommandError> {
+    Ok(fold_dto(input))
+}
+
+/// Which image of a hit.
+#[derive(Debug, Clone, Copy, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum SupplierImageDto {
+    Preview,
+    Swatch,
+}
+
+/// `items_supplier_image` (MC-MG14 §4): the hit's preview or swatch as a `data:` URL from memory
+/// (`null`: not the kept answer's query, no such image, or it could not be fetched).
+#[tauri::command]
+#[specta::specta]
+pub async fn items_supplier_image(
+    state: State<'_, AppState>,
+    query: String,
+    supplier_id: String,
+    which: SupplierImageDto,
+) -> Result<Option<String>, CommandError> {
+    let which = match which {
+        SupplierImageDto::Preview => ImageKind::Preview,
+        SupplierImageDto::Swatch => ImageKind::Swatch,
+    };
+    blocking(state, move |app| {
+        app.work.image(&query, &supplier_id, which)
+    })
+    .await
+}
+
+/// The row a picked hit folded into (`null`: none).
+#[derive(Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SupplierFoldedDto {
+    Item { item_id: CommandId },
+    Shop { external_id: String },
+}
+
+/// A supplier hit picked in New session, with the fields the photographer confirmed (card 5).
+#[derive(Deserialize, Type)]
+pub struct SupplierPickInputDto {
+    pub supplier_id: String,
+    pub folded: Option<SupplierFoldedDto>,
+    pub sku: String,
+    pub title: String,
+    pub item_type: String,
+    pub barcode: Option<String>,
+}
+
+/// `item_pick_supplier` (MC-MG14 §3): reuse, adopt or create the item, then its supplier link
+/// and barcode in one transaction. 05B's refusals as `item_create`'s.
+#[tauri::command]
+#[specta::specta]
+pub async fn item_pick_supplier(
+    state: State<'_, AppState>,
+    input: SupplierPickInputDto,
+) -> Result<crate::commands::items::ItemDto, CommandError> {
+    let pick = psm_integrations::session_actions::SupplierPick {
+        supplier_id: input.supplier_id,
+        folded: input.folded.map(|f| match f {
+            SupplierFoldedDto::Item { item_id } => {
+                psm_integrations::session_actions::Folded::Item { item_id: item_id.0 }
+            }
+            SupplierFoldedDto::Shop { external_id } => {
+                psm_integrations::session_actions::Folded::Shop { external_id }
+            }
+        }),
+        sku: input.sku,
+        title: input.title,
+        item_type: input.item_type,
+        barcode: input.barcode,
+    };
+    blocking(state, move |app| {
+        psm_integrations::session_actions::pick_supplier(app, &pick).map(Into::into)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MG6·C6 (MC-MG14 §2) through the command's mapping: the row keys and supplier ids come back.
+    #[test]
+    fn mg6_c6a_fold_command_maps_keys() {
+        let dto = fold_dto(FoldInputDto {
+            hits: vec![
+                FoldHitDto {
+                    supplier_id: "itm_1".into(),
+                    sku: Some("PSMT-01".into()),
+                    barcode: Some("PSMA-01".into()),
+                },
+                FoldHitDto {
+                    supplier_id: "itm_2".into(),
+                    sku: None,
+                    barcode: Some("PSMA-02".into()),
+                },
+                FoldHitDto {
+                    supplier_id: "itm_3".into(),
+                    sku: Some("PSMT-03".into()),
+                    barcode: None,
+                },
+            ],
+            mac: vec![FoldRowDto {
+                key: "item-7".into(),
+                sku: Some("PSMT-01".into()),
+                barcode: None,
+            }],
+            shop: vec![FoldRowDto {
+                key: "shop-p2".into(),
+                sku: Some("X".into()),
+                barcode: Some("PSMA-02".into()),
+            }],
+        });
+        assert_eq!(
+            serde_json::to_value(dto).unwrap(),
+            serde_json::json!({
+                "folded": [
+                    {"row_key": "item-7", "supplier_id": "itm_1"},
+                    {"row_key": "shop-p2", "supplier_id": "itm_2"},
+                ],
+                "left": ["itm_3"],
+            })
+        );
+    }
 
     /// The patch's `null` clears a choice; an absent key leaves it (MG1·C15(a)'s "nobody").
     #[test]

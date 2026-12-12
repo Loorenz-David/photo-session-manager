@@ -5,6 +5,11 @@
  */
 import {
   commands,
+  type FoldDto,
+  type FoldInputDto_Deserialize,
+  type ItemDto_Serialize,
+  type SupplierImageDto,
+  type SupplierPickInputDto_Deserialize,
   type PauseReasonDto,
   type PhotographerDto,
   type SupplierSearchDto_Serialize,
@@ -22,6 +27,10 @@ export type ManagerPhotographer = PhotographerDto;
 export type ManagerPauseReason = PauseReasonDto;
 export type WorkState = WorkStateDto_Serialize;
 export type SupplierSearch = SupplierSearchDto_Serialize;
+export type SupplierFoldInput = FoldInputDto_Deserialize;
+export type SupplierFold = FoldDto;
+export type SupplierPick = SupplierPickInputDto_Deserialize;
+export type SupplierImage = SupplierImageDto;
 
 export async function workSettingsGet(): Promise<WorkSettings> {
   return unwrap(await commands.workSettingsGet());
@@ -84,4 +93,22 @@ export async function searchItemsSupplier(query: string): Promise<SupplierSearch
 /** MG6 (MC-MG15 §2): the New session dialog closed; its kept answer and images are dropped, a wait for Manager ends. */
 export async function searchItemsSupplierStop(): Promise<void> {
   unwrap(await commands.itemsSearchSupplierStop());
+}
+/**
+ * MG6 (MC-MG14 §2): which Manager hits fold into the box's Mac and shop rows (each row under the window's own key); the
+ * rule lives once, in Rust. Pure: no call to Manager.
+ */
+export async function foldItemsSupplier(input: SupplierFoldInput): Promise<SupplierFold> {
+  return unwrap(await commands.itemsSupplierFold(input));
+}
+/**
+ * MG6 (MC-MG14 §4): a Manager hit's preview or swatch as a `data:` URL from the Mac's memory (`null` when the query is no
+ * longer the kept one, or there is no image). Never a remote address.
+ */
+export async function itemsSupplierImage(query: string, supplierId: string, which: SupplierImage): Promise<string | null> {
+  return unwrap(await commands.itemsSupplierImage(query, supplierId, which));
+}
+/** MG6 (MC-MG14 §3, card 5): pick a Manager hit — reuse, adopt or create the item, then its Manager link and barcode. */
+export async function itemPickSupplier(input: SupplierPick): Promise<ItemDto_Serialize> {
+  return unwrap(await commands.itemPickSupplier(input));
 }

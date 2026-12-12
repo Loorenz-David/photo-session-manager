@@ -16,7 +16,7 @@ use crate::{
     Result,
     domain::work::*,
     events::AppEvent,
-    mechanisms::work::{proposed_type, search_text},
+    mechanisms::work::{data_url, proposed_type, search_text},
 };
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
@@ -285,6 +285,68 @@ impl WorkService {
     /// `items_search_supplier_stop`: the dialog closed (MC-MG15 §2, MC-MG14 §4).
     pub fn search_stop(&self) -> Result<()> {
         self.drop_search();
+        Ok(())
+    }
+
+    /// `items_supplier_image` (MC-MG14 §4): a hit's preview or swatch as a `data:` URL, fetched
+    /// by the backend (no key, no activity header) and held only in the kept answer's memory;
+    /// `None` (and no call) when `query` is not the kept answer's, the hit has no such image, or
+    /// the image could not be fetched. Nothing is written to disk.
+    pub fn image(
+        &self,
+        query: &str,
+        supplier_id: &str,
+        which: ImageKind,
+    ) -> Result<Option<String>> {
+        let Some(query) = search_text(query) else {
+            return Ok(None);
+        };
+        let key = (supplier_id.to_owned(), which);
+        let url = {
+            let inner = self.inner();
+            let Some(kept) = inner.search.as_ref().filter(|s| s.query == query) else {
+                return Ok(None);
+            };
+            if let Some((_, data)) = kept.images.iter().find(|(k, _)| *k == key) {
+                return Ok(Some(data.clone()));
+            }
+            let hit = kept
+                .page
+                .as_ref()
+                .and_then(|p| p.hits.iter().find(|h| h.supplier_id == supplier_id));
+            let url = hit.and_then(|h| match which {
+                ImageKind::Preview => h.preview.as_ref().map(|p| p.url.clone()),
+                ImageKind::Swatch => h.upholstery.as_ref().and_then(|u| u.swatch_url.clone()),
+            });
+            match url {
+                Some(url) => url,
+                None => return Ok(None),
+            }
+        };
+        let bytes = match self.supplier.preview(&PreviewRef { url }) {
+            Ok(bytes) => bytes,
+            Err(_) => return Ok(None),
+        };
+        let data = data_url(&bytes);
+        let mut inner = self.inner();
+        if let Some(kept) = inner.search.as_mut().filter(|s| s.query == query) {
+            kept.images.push((key, data.clone()));
+        }
+        Ok(Some(data))
+    }
+
+    /// The pick's last step (MC-MG14 §3), one transaction: the item's link to the supplier when
+    /// it has none (a different one is kept and logged `work.link_kept`) and its barcode when it
+    /// has none.
+    pub fn link_pick(&self, item_id: i64, supplier_id: &str, barcode: Option<&str>) -> Result<()> {
+        let at = self.clock.now_ms();
+        if self
+            .store
+            .link_supplier_item(item_id, supplier_id, barcode, at)?
+            .is_some()
+        {
+            tracing::info!(target: "psm::work", "work.link_kept item_id={item_id}");
+        }
         Ok(())
     }
 

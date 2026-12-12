@@ -57,6 +57,7 @@ export const CLASSES: ClassTable = {
     'conversationsTest', // a test of Pricing's connection, fresh each time
     'workTest', 'workWorkers', 'workPauseReasons', // MG1: Manager's answers, fresh each time
     'searchItemsSupplier', // MG6: Manager's items for the box's text (only the asking dialog shows them)
+    'foldItemsSupplier', 'itemsSupplierImage', // MG6: the fold of the box's lists; a hit's image from memory
     'illustrationRender', // a drawing rendered for the asking view
     'illustrationReferenceRender', // a reference drawing rendered for the asking view
   ],
@@ -74,6 +75,7 @@ export const CLASSES: ClassTable = {
     'workTargetReport', 'workInput', 'workContinue', // MG3: the window's two reports (WR), Continue / Track here
     'workWakeRetry', 'workTestStop', // MG4: Try again; Test connection's page closed
     'searchItemsSupplierStop', // MG6: the New session dialog closed (drops the kept answer)
+    'itemPickSupplier', // MG6: a Manager hit picked (an item reused, adopted or created, then linked)
     'dimensionGuideDimensionAdd', 'dimensionGuideDimensionUpdate', 'dimensionGuideDimensionRemove', 'dimensionGuideDimensionsReorder',
     'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',

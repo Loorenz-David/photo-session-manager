@@ -475,6 +475,52 @@ pub fn search_supplier(
     h.work.search(query, &|| item_types(h).unwrap_or_default())
 }
 
+/// MG6 (MC-MG14 §2): the row of this Mac or of the shop a supplier hit folded into.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Folded {
+    Item { item_id: i64 },
+    Shop { external_id: String },
+}
+
+/// MG6 (MC-MG14 §3, card 5): a supplier hit picked, with the fields the photographer confirmed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SupplierPick {
+    pub supplier_id: String,
+    pub folded: Option<Folded>,
+    pub sku: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub item_type: String,
+    pub barcode: Option<String>,
+}
+
+/// MG6 (`item_pick_supplier`'s body; also the phone's `start` from a supplier hit): a folded
+/// Mac row reuses its item, a folded shop row is adopted as `item_adopt` adopts, an unfolded hit
+/// creates a local item under 05B (title, else the SKU; a taken SKU is refused and nothing is
+/// created). Then, in one transaction, the supplier link (a different existing one is kept) and
+/// the barcode when the item has none (MC-MG14 §3). Only the reference crosses (MC-MG6).
+pub fn pick_supplier(h: &AppHandles, pick: &SupplierPick) -> Result<Item> {
+    let item = match &pick.folded {
+        Some(Folded::Item { item_id }) => h.store.item(*item_id)?,
+        Some(Folded::Shop { external_id }) => adopt(h, external_id)?,
+        None => {
+            let title = pick.title.trim();
+            let title = if title.is_empty() {
+                pick.sku.as_str()
+            } else {
+                title
+            };
+            create_item(h, &pick.sku, title, &pick.item_type, None)?
+        }
+    };
+    h.work
+        .link_pick(item.id, &pick.supplier_id, pick.barcode.as_deref())?;
+    h.kept.item_changed(item.id);
+    h.store.item(item.id)
+}
+
 /// SX8 (`items_next_sku`'s body, MC-22): the next free SKU with the settings' prefix.
 pub fn next_sku(h: &AppHandles) -> Result<Option<String>> {
     items(h).next_sku(h.settings.sku_prefix.as_deref())
