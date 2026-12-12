@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG6 — Manager search, pick and correction: the backend (book `09D` §5, §8, MC-MG6, MC-MG13 §4, MC-MG14, MC-MG15; M-MG6, M-MG12)
 
-**Tracker:** IMPLEMENTED (2026-12-12, codex)
+**Tracker:** APPROVED (2026-12-12, opus, review r1 APPROVED_WITH_NOTES: perimeter = the handoff's declared paths over `1837e9f4^..c202023b` (U1–U4) + close `ac3cf369`; Review mode green (`manager::` 166, core `work` 16); implementer's full-suite stamp stands; all 49 rows (U1–U4) have a boundary test that fails on a wrong outcome; no supplier URL in any DTO or phone answer, `supplier.rs` writes no file, link + barcode in one SQLite transaction; H1–H8 hold; no assumption contradicts 09D; 0 owner cards; 6 backlog notes in `backlog_manager/MG6_manager_search.md`; handoff_MG6_manager_search_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -271,3 +271,48 @@ checks "as `StartFrom::New`" byte for byte; the phone's `phase` is snake_case li
 the `Store` port and `WorkService::link_pick`); `keys.ts`/`reads.ts` left to MG8 (no screen reads `workItem` yet);
 `mg6_pick.rs` helpers made `pub(crate)` for `mg6_phone.rs`; the plan's header counts 3 units, Unit 4 was built too.
 
+### 2026-12-12 — review r1 (opus, pipeline-reviewer): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `1837e9f4` (U1), `02932a22` (U2), `7058cdfd` (U3), `c202023b` (U4) and close
+`ac3cf369` in `git log`; worktree clean; code tree = `c202023b`.
+**Perimeter.** `git diff --stat 1837e9f4^ c202023b` = the handoff's declared files exactly (production 17, tests 5, guide
+3). Close commit = plan, handoff, guide. Plan-listed adapter files untouched (MG1 already had search and preview), and
+the `tracker.rs` edit is a disclosed deviation.
+**Checks (Review mode, once each).** `cargo test -p psm-testkit --test suite -- manager::` 166 passed ·
+`cargo test -p psm-core --lib work` 16 passed. The implementer's stamp (build, `cargo test --workspace`, clippy, fmt,
+typecheck, `npm test` 303/2173) stands, and nothing contradicts it.
+**Verified correct.**
+- Search (`supplier.rs` `search_held`): no key gives `Off` before any call. `search_text` (trimmed, 3…128 chars) gates
+  the call. The adapter sends `GET …/session-manager/items/search?q=` with `user` and the key. One kept answer per
+  query, so a re-ask makes no call. Asleep joins `Joiner::Search(query)` only when it is still the kept query, and is
+  barred after `FAILED`. `READY` sets `resend` and `search_turn` re-sends (3 more, 3 s apart), keeps the page and emits
+  one `work_search_ready`. A flow that ends without `READY` makes the search unavailable and tells it. Stop or a new
+  query drops the memory and its images, and the flow ends `nobody`. A 401 latches Off(KeyRefused). Shop/Mac searches
+  never touch the work lock (C4(c) with a 2 s blocking transport).
+- No supplier URL leaves the backend: `SupplierHitView`/`SupplierHitDto` and the phone JSON carry `has_preview`/
+  `has_swatch` only. Images go through `ItemSupplier::preview` (https only, no headers, so no key and no
+  `X-Beyo-Activity`), become `data_url` (magic-byte type, own base64), and are held only in `SearchMemory.images`.
+  There are no fs calls in `supplier.rs` or `correction.rs`.
+- Fold (MC-MG14 §2): byte-for-byte equality on SKU or barcode, no contradiction on either pair, Mac before shop, a row
+  taken by two hits folds neither, left hits in Manager's order. Empty strings count as unset. The command only maps
+  row keys.
+- Pick (MC-MG14 §3): Mac row → `store.item`; shop row → `adopt`; none → `create_item` (05B refusals, title falls back to
+  SKU). Then `link_supplier_item`: one SQLite transaction, link inserted only when none, a different link kept (and
+  `work.link_kept` logged), barcode set only when empty after trim. C7(a)'s trigger-injected abort proves the
+  rollback. Phone `StartFrom::Supplier` calls the same `pick_supplier` (C18(b) compares rows and links field by field).
+- Correction (`correction.rs`): offered only with key + photographer + reason + switch on + a stored `work_ref`. One
+  `MarkRequest` built and kept per session, sent `user`. `marked`/`already_marked` → done and the returned ref is
+  stored. `NO_RECORDED_TIME`/`NO_PHOTOGRAPHY_TASK` → no_time. 5xx → retried on `set_retry_delay_s` (+1, +2 …) until
+  stop. Asleep → `Joiner::Correction`, re-sent after `READY`, one `work_changed`. Other answers → failed, logged, no
+  retry.
+- Every row's test reads the outcome at its boundary (the fake's call log with query/header/key/body, the service or
+  command answer, stored rows, emitted events, `work.*` log lines) with exact values. Each would fail on a wrong
+  outcome. No test is coupled to internals.
+- H1–H8: no Manager word or wire code in core (`WORK_SUPPLIER_LINK` lives in infra; `mg1_c4c` green). Commands and phone
+  routes are thin over `WorkService`/`session_actions` (H8). Only local rows are written by a pick (H1). Photography is
+  unaffected without a key (H6). Guide §Manager, rules and change-impact rows are updated.
+**Assumptions** (handoff): none contradicts 09D. The C3(b) heartbeat-not-re-sent reading follows MC-MG15 §2 over the
+row's wording. The phone's single `sku_collision` code is today's `start` behaviour. All are in the owner narrative.
+**Notes** (6, `backlog_manager/MG6_manager_search.md`): one kept search shared by the Mac dialog and the phone; a
+sticky "unavailable" per text; phone hits lack picture flags (MG8·U3); master plan §11 refusal-code wording; unfolded
+pick in two steps (recoverable); plan lesson (unit count, file lists, C3(b) vs MC-MG15 §2).
+**Probe declaration.** No file edited outside the review's own records; no database or settings touched.
