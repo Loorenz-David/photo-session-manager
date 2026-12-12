@@ -5,7 +5,7 @@ difficulty: normal
 projection: no
 depends_on: [MT3_phone_api]
 blocked_on: none
-implementer: fable
+implementer: opus
 ---
 # MT4 — Measuring from the phone (book `10I` §The phone, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT11, MC-MT12; screens)
 

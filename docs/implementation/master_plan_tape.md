@@ -47,7 +47,7 @@ this file; a phase plan is never patched into divergence.
   `depends_on` names the one before; the gate is the **Tracker** line of that plan file. Recorded reason for milestones
   above 8 criteria (charter): the owner asked for milestones; a phase cycle per unit costs more than the work.
 - **Implementers** (owner planning prompt; supersedes flow log v1.3 for these two, as ID3 and VA did):
-  `implementer: fable` on the screen milestones MT2 and MT4; the runner's default (Codex; Claude Opus when Codex is out,
+  `implementer: opus` on the screen milestones MT2 and MT4 (owner 2026-12-12: Opus, not Fable); the runner's default (Codex; Claude Opus when Codex is out,
   flow log v1.7) on MT1, MT3, MT5. Reviewer Opus.
 - **Projection** off except **MT5** (`projection: yes`): it holds the REEKON byte decoder, whose fixtures are built from
   the SDK's figures (rule 17; the inventory handoff asks for it). Every other external shape is grounded in §7.4.
@@ -448,9 +448,9 @@ distinct `MT<n>·C<k>` for criteria), 2026-12-12:
 | Id | Builds | Units | Criteria | Rows | Implementer | Difficulty | Projection | depends_on | Useful on its own |
 |---|---|---|---|---|---|---|---|---|---|
 | `MT1_tape_and_run` | tape port and service, fake tape, the run, writes, lists, count field, tape setting, Mac commands and events, development tape | 4 | 20 | 95 | default | high | no | — (10I RATIFIED, D40) | no screen yet; the backend the rest stands on |
-| `MT2_mac_measuring` | tape button, the popup (Properties → Dimensions) built to the design, the ⋯ menu, Settings › Dimensions count field, Settings › Tape, Health | 3 | 13 | 42 | fable | normal | no | MT1 | **yes: measure on the Mac by typing, and with the development tape** |
+| `MT2_mac_measuring` | tape button, the popup (Properties → Dimensions) built to the design, the ⋯ menu, Settings › Dimensions count field, Settings › Tape, Health | 3 | 13 | 42 | opus | normal | no | MT1 | **yes: measure on the Mac by typing, and with the development tape** |
 | `MT3_phone_api` | the phone routes, socket messages, phone views (60 s), request ids, the phone's Properties and drawing | 2 | 8 | 25 | default | normal | no | MT2 | no new screen |
-| `MT4_phone_measuring` | the phone's Fill item properties page: Properties and Dimensions to the design, keypad, drawer | 2 | 8 | 25 | fable | normal | no | MT3 | **yes: measure from the phone** |
+| `MT4_phone_measuring` | the phone's Fill item properties page: Properties and Dimensions to the design, keypad, drawer | 2 | 8 | 25 | opus | normal | no | MT3 | **yes: measure from the phone** |
 | `MT5_reekon_adapter` | the REEKON T1M adapter (decoder, adverts, connect, reconnect, battery, keyboard mode, Info.plist) and the hardware check | 3 | 8 | 31 | default | high | **yes** | MT4 | **yes: the real tape (owner's hardware check, M-MT5)** |
 | **Total** | | **14** | **57** | **218** | | | | | |
 

@@ -5,7 +5,7 @@ difficulty: normal
 projection: no
 depends_on: [MT1_tape_and_run]
 blocked_on: none
-implementer: fable
+implementer: opus
 ---
 # MT2 — Measuring on the Mac (book `10I` §What the photographer gets, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT9, MC-MT11, MC-MT12, MC-MT14; screens)
 

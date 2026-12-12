@@ -172,6 +172,8 @@ the work itself; the contracts of 08B are enumerated tables, so the risk of a ba
   Implementation stays on Opus / Codex as §2 says; no plan sets `implementer: fable`.
 
 ## Log
+- **2026-12-12 v1.9 (owner, measuring-tape track).** No Fable for UI milestones: a plan may carry `implementer: opus`, which runs
+  implement and fix with Claude Opus 5.5 whatever the runner default (Fable uses too much of the owner's allowance).
 - **2026-11-28 v1.8 (owner, corrections track).** The owner has Codex resets to use: with `PSM_CODEX_OUT=stop` the runner
   stops (exit 10, marker `.pipeline/runs/CODEX_OUT`) when Codex is out of usage instead of continuing on Opus; the
   orchestrator tells the owner, who resets Codex, then relaunches (`RESUME=1` where a handoff is DONE).
