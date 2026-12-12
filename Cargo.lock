@@ -4228,6 +4228,7 @@ dependencies = [
 name = "psm-integrations"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "btleplug",
  "chrono",
@@ -4304,6 +4305,7 @@ dependencies = [
 name = "psm-testkit"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "chrono-tz",
  "futures-util",
@@ -4329,6 +4331,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unicode-normalization",
+ "uuid",
  "zip",
 ]
 

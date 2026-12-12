@@ -4,6 +4,7 @@
 pub mod dev_tape;
 pub mod no_tape;
 pub mod properties;
+pub mod reconnect;
 pub mod reekon;
 use properties::PropertiesView;
 

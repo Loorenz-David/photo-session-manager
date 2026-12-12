@@ -18,6 +18,8 @@ path = "tests/suite/main.rs"
 psm-core = { path = "../core" }
 psm-infra = { path = "../infra" }
 psm-integrations = { path = "../integrations" }
+async-trait = "0.1"
+uuid = "1"
 psm-research = { path = "../research" }
 tempfile = "3"
 tokio.workspace = true

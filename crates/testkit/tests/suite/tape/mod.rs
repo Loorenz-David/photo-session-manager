@@ -3,6 +3,7 @@ mod mt1_settings;
 mod mt1_tape;
 mod mt1_writes;
 mod mt3_phone;
+mod mt5_reekon;
 
 use psm_core::{
     domain::{

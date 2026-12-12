@@ -10,6 +10,7 @@ pub mod fake_processes;
 pub mod fake_secrets;
 pub mod fake_sleep;
 pub mod fake_tape;
+pub mod fake_ble;
 pub mod fake_transport;
 pub mod fake_trash;
 pub mod fixtures;
