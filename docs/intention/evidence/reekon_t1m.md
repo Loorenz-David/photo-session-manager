@@ -91,6 +91,24 @@ with the date, the tape's Firmware Revision and the app build.
 | P8 | Bluetooth privacy prompt on an ad-hoc re-signed build; a first-time "Don't Allow" | Install a re-signed build after granting the earlier one; note whether macOS asks again. Also deny once: expected status `not_found` until the app restarts, then `bluetooth_denied` (btleplug maps `Unauthorized` to `Unknown`) | MC-MT13 macOS |
 | P9 | Accuracy against a conventional metric tape | 10 lengths 10–250 cm; the stored cm is the tape's mm rounded up | M-MT5 |
 
+### Results — hardware check with the owner's T1M, 2026-12-12 (this Mac; `psm-tape-check` and the dev app)
+Logs kept locally in the tape worktree's `.pipeline/hw/` (not committed: they hold the tape's saved readings).
+
+| # | Result | Seen |
+|---|---|---|
+| P1 | **V1.4.11** (below the SDK's V1.5.0; REEKON's app would not update it). Minimum lowered to V1.4.11 (D45). Device name "TakiyaCollie", T1M 16 ft, protocol **3**, serial = device_id (lowercase hex) | `tape … firmware V1.4.11 protocol 3 mtu 498` |
+| P2 | **MTU 498** on macOS (≥ 45 needed); every item decoded, 0 malformed | `tape.mtu 498` |
+| P3 | **Live items arrive without Request Unsynced**: 5 presses → 5 live readings within ~1 s each, nothing else sent. With the request, the tape resent its whole memory (248 then ~270 readings, ~7 s of `syncing`) on **every** connection, never marking them synced. → the request is dropped (D45) | `--no-request` run 15:56; earlier runs |
+| P4 | With the request: every saved reading arrived `stored`, a second copy of each as a repeat; 0 written. A press made right after power-on arrived inside the window as `stored` (fills nothing, by design). Moot since D45 | runs 15:31, 15:52 |
+| P5 | 21 + 5 + 1 presses → exactly that many live readings, no loss, no repeat (100-press run not done; owner judged enough). Display vs sent: the tape sends µm beyond its whole-mm display (600 062 µm while 600 mm shown) → rounding fixed (D43, D44). One press read "13.10" by the owner vs 131 841 µm sent — unconfirmed | run 15:33–15:48 |
+| P6 | **Sleep keeps the connection**: 7 min idle, no status change, the next press arrived | 15:38 → 15:45:42 |
+| P7 | **Power-off → on**: `Reconnecting…` at once, `Tape away` after 60 s, found at the next minute's scan, `Connected` ~10 s later. Owner repeated it in the app: reconnected; a quick press in the first seconds showed "Tape memory still loading" (the 2 s window), the next one measured | 15:50–15:52; app |
+| P8 | Not yet: checked when the first release build is installed (first grant on the dev build: Terminal / the dev app asked once, allowed) | — |
+| P9 | 21 known lengths (70 … 5 cm by 5, 6 … 0 by 1) all within ±0.25 mm of the mark; with D43/D44 rounding all 21 give the intended cm | run 15:33 |
+
+In the app (owner, 2026-12-12): Mac popup and phone page measured with the real tape and worked; corrections listed
+separately.
+
 ## Open questions (answered from the SDK 2026-12-11; what remains is checked on the hardware)
 | # | Question | Answer |
 |---|---|---|
