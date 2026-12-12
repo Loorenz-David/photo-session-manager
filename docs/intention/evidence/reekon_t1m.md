@@ -104,7 +104,7 @@ Logs kept locally in the tape worktree's `.pipeline/hw/` (not committed: they ho
 | P6 | **Sleep keeps the connection**: 7 min idle, no status change, the next press arrived | 15:38 → 15:45:42 |
 | P7 | **Power-off → on**: `Reconnecting…` at once, `Tape away` after 60 s, found at the next minute's scan, `Connected` ~10 s later. Owner repeated it in the app: reconnected; a quick press in the first seconds showed "Tape memory still loading" (the 2 s window), the next one measured | 15:50–15:52; app |
 | P8 | Not yet: checked when the first release build is installed (first grant on the dev build: Terminal / the dev app asked once, allowed) | — |
-| P9 | 21 known lengths (70 … 5 cm by 5, 6 … 0 by 1) all within ±0.25 mm of the mark; with D43/D44 rounding all 21 give the intended cm | run 15:33 |
+| P9 | 21 known lengths (70 … 5 cm by 5, 6 … 0 by 1) all within ±0.5 mm of the mark (largest 0.42 mm); with D43/D44 rounding all 21 give the intended cm | run 15:33 |
 
 In the app (owner, 2026-12-12): Mac popup and phone page measured with the real tape and worked; corrections listed
 separately.
