@@ -323,6 +323,8 @@ pub(super) struct Inner {
     pub test_resend: Option<(Instant, u32)>,
     /// MG6: the item supplier's last search and its kept answer (`supplier.rs`).
     pub search: Option<super::supplier::SearchMemory>,
+    /// MG6: the corrections their dialogs wait for, per session (`correction.rs`).
+    pub corrections: HashMap<i64, super::correction::CorrectionMemory>,
 }
 
 impl Default for Inner {
@@ -358,6 +360,7 @@ impl Default for Inner {
             test_wait: false,
             test_resend: None,
             search: None,
+            corrections: HashMap::new(),
         }
     }
 }
@@ -1327,7 +1330,8 @@ impl WorkService {
             self.tracker_turn()?;
         }
         self.test_turn()?;
-        self.search_turn()
+        self.search_turn()?;
+        self.correction_turn()
     }
 
     /// The tracker's part of a lane turn.
@@ -1357,6 +1361,7 @@ impl WorkService {
             inner.test_wait = false;
             inner.test_resend = None;
             inner.search = None;
+            inner.corrections.clear();
             match inner.applied.clone().filter(|_| inner.latch.is_none()) {
                 Some(applied) => {
                     let want = Want::nothing(applied.worker);

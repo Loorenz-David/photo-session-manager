@@ -5,6 +5,7 @@
  */
 import {
   commands,
+  type CorrectionDto_Serialize,
   type FoldDto,
   type FoldInputDto_Deserialize,
   type ItemDto_Serialize,
@@ -16,6 +17,7 @@ import {
   type WorkSettingsDto_Serialize,
   type WorkSettingsPatchDto_Deserialize,
   type WorkStateDto_Serialize,
+  type WorkItemDto,
   type WorkTestDto_Serialize,
 } from './bindings';
 import { unwrap } from './sessions';
@@ -31,6 +33,8 @@ export type SupplierFoldInput = FoldInputDto_Deserialize;
 export type SupplierFold = FoldDto;
 export type SupplierPick = SupplierPickInputDto_Deserialize;
 export type SupplierImage = SupplierImageDto;
+export type WorkItem = WorkItemDto;
+export type Correction = CorrectionDto_Serialize;
 
 export async function workSettingsGet(): Promise<WorkSettings> {
   return unwrap(await commands.workSettingsGet());
@@ -111,4 +115,21 @@ export async function itemsSupplierImage(query: string, supplierId: string, whic
 /** MG6 (MC-MG14 §3, card 5): pick a Manager hit — reuse, adopt or create the item, then its Manager link and barcode. */
 export async function itemPickSupplier(input: SupplierPick): Promise<ItemDto_Serialize> {
   return unwrap(await commands.itemPickSupplier(input));
+}
+
+/** MG6 (09D §8): whether the session's ⋯ menu offers "Time on this item was wrong…" (a READ, key `['work','item',sessionId]`). */
+export async function workItem(sessionId: number): Promise<WorkItem> {
+  return unwrap(await commands.workItem(sessionId));
+}
+/** MG6 (09D §8): "Mark time as wrong" pressed: `done`, `no_time`, `waking`, `failed`, or `idle` (not answered yet). */
+export async function workCorrect(sessionId: number): Promise<Correction> {
+  return unwrap(await commands.workCorrect(sessionId));
+}
+/** MG6: the correction's state, after `work_changed` (fresh each time; only the dialog shows it). */
+export async function workCorrectionGet(sessionId: number): Promise<Correction> {
+  return unwrap(await commands.workCorrectionGet(sessionId));
+}
+/** MG6 (MC-MG15 §2): the correction dialog closed; nothing more is sent for it. */
+export async function workCorrectionStop(sessionId: number): Promise<void> {
+  unwrap(await commands.workCorrectionStop(sessionId));
 }

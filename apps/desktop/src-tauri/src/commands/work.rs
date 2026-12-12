@@ -9,8 +9,8 @@ use crate::{
 use psm_core::{
     domain::work::{PauseReasonChoice, Photographer, TrackNote, TrackerState, WakePhase, WorkKind},
     services::work::{
-        Cause, Connection, ImageKind, SupplierHitView, SupplierSearch, TestResult, WorkConnection,
-        WorkSettingsPatch, WorkSettingsView, WorkTest, WorkView,
+        Cause, Connection, CorrectionState, ImageKind, SupplierHitView, SupplierSearch, TestResult,
+        WorkConnection, WorkSettingsPatch, WorkSettingsView, WorkTest, WorkView,
     },
 };
 use psm_integrations::AppHandles;
@@ -660,7 +660,7 @@ pub fn fold_dto(input: FoldInputDto) -> FoldDto {
 /// The rule lives once, here in Rust; the window calls it with the three lists it holds.
 #[tauri::command]
 #[specta::specta]
-pub fn items_supplier_fold(input: FoldInputDto) -> Result<FoldDto, CommandError> {
+pub async fn items_supplier_fold(input: FoldInputDto) -> Result<FoldDto, CommandError> {
     Ok(fold_dto(input))
 }
 
@@ -738,6 +738,90 @@ pub async fn item_pick_supplier(
         psm_integrations::session_actions::pick_supplier(app, &pick).map(Into::into)
     })
     .await
+}
+
+// ---- MG6 (book 09D §8, MC-MG13 §4, D10): "Time on this item was wrong…" ----
+
+/// `work_item`'s answer: whether the session's ⋯ menu offers the correction.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct WorkItemDto {
+    pub correctable: bool,
+}
+
+/// A correction's state: `done`, `no_time`, `waking` (with `phase`), `failed`, or `idle` (none
+/// asked, or not answered yet: a 5xx being retried while the dialog waits).
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct CorrectionDto {
+    pub state: String,
+    pub phase: Option<String>,
+}
+
+impl From<CorrectionState> for CorrectionDto {
+    fn from(v: CorrectionState) -> Self {
+        let (state, phase) = match v {
+            CorrectionState::Done => ("done", None),
+            CorrectionState::NoTime => ("no_time", None),
+            CorrectionState::Waking { phase } => ("waking", phase.and_then(snake_of)),
+            CorrectionState::Failed => ("failed", None),
+            CorrectionState::Idle => ("idle", None),
+        };
+        Self {
+            state: state.into(),
+            phase,
+        }
+    }
+}
+
+/// `work_item` (09D §8): the correction is offered when tracking is configured and Manager gave
+/// a reference for the session's item.
+#[tauri::command]
+#[specta::specta]
+pub async fn work_item(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<WorkItemDto, CommandError> {
+    blocking(state, move |app| {
+        app.work.work_item(session_id.0).map(|v| WorkItemDto {
+            correctable: v.correctable,
+        })
+    })
+    .await
+}
+
+/// `work_correct` (09D §8): "Mark time as wrong" pressed (`user`; may wake Manager).
+#[tauri::command]
+#[specta::specta]
+pub async fn work_correct(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<CorrectionDto, CommandError> {
+    blocking(state, move |app| {
+        app.work.correct(session_id.0).map(Into::into)
+    })
+    .await
+}
+
+/// `work_correction_get`: the correction's state after `work_changed`.
+#[tauri::command]
+#[specta::specta]
+pub async fn work_correction_get(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<CorrectionDto, CommandError> {
+    blocking(state, move |app| {
+        app.work.correction_get(session_id.0).map(Into::into)
+    })
+    .await
+}
+
+/// `work_correction_stop`: the dialog closed; nothing more is sent for it (MC-MG15 §2).
+#[tauri::command]
+#[specta::specta]
+pub async fn work_correction_stop(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<(), CommandError> {
+    blocking(state, move |app| app.work.correction_stop(session_id.0)).await
 }
 
 #[cfg(test)]

@@ -1159,7 +1159,8 @@ of that folder (`variant_background` → `resync_folder`).
 - **The wake flow (MG4; 09D §6.7, MC-MG15, wake addendum §3; master plan §5 WJ):** `services/work/wake.rs`. **One**
   `WakeFlow` per app, in the tracker's memory (`Inner.wake`); never a second instance or a flow per caller.
   - *Joiners* (`Joiner`): a `set` (`Set(seq)`), a heartbeat, Test connection (`WorkService::test` answers `waking` at
-    once; its answer after `READY` lands in the settings status, `work_changed`); MG6 adds search and correction. Never
+    once; its answer after `READY` lands in the settings status, `work_changed`), a search (`Search(query)`) and a
+    correction (`Correction(session)`) (MG6). Never
     the launch `GET` / `set`, the quit `set`, Settings' lists or the outbox. A `set` naming nothing never joins (WJ.4):
     asleep, it is done (applied = null); while a flow runs it is not even sent.
   - *Still waiting* (`still_waiting`): a `set` while it is the pending one held `Hold::Wake` and D is not Off; a
@@ -1174,7 +1175,38 @@ of that folder (`variant_background` → `resync_folder`).
     connection, may wake again). While a flow runs or `FAILED` bars it, a new `set` waits in it (a newer one replaces
     a waiting one, WJ.5) and no heartbeat leaves.
   - *The lane's turn* (`WorkService::tick`): the tracker's request, then the flow's call, then (after `READY`) the
-    re-sends; calls one after the other.
+    re-sends (Test connection, the search, a correction); calls one after the other.
+- **The item supplier's search, the fold and the pick (MG6; 09D §5, MC-MG14, MC-MG6):** `services/work/supplier.rs`.
+  - *Search* (`WorkService::search`; `items_search_supplier` → `session_actions::search_supplier`, which passes the
+    shop's product types for the proposal): no key → `off`; under 3 or over 128 characters (trimmed) → `hits: []`, no
+    call; else one `GET …/session-manager/items/search?q=` (`user`). **One kept answer** (`Inner.search`): the last
+    query, its page, the shop types read once for it, and its images; a re-ask of the same query answers from it with
+    no call. Asleep → it joins the wake flow and answers `waking` at once; it waits while its query is still the last
+    asked (and, for the phone, asked within 10 s); after `READY` the lane re-sends it and says `work_search_ready
+    {query}` (`AppEvent::WorkSearchReady`); `items_search_supplier_stop` (the dialog closed) drops the kept answer and
+    its images. 401 also turns tracking Off (`KeyRefused`); any other non-hit answer → `unavailable`. The hits handed
+    out (`SupplierHitView`) never hold an address: `has_preview` / `has_swatch` only; `proposed_type` is the shop type
+    equal to the category (trimmed, any case; `mechanisms::work::proposed_type`).
+  - *Images* (`WorkService::image`, `items_supplier_image`): fetched by the backend through `ItemSupplier::preview`
+    (no key, no `X-Beyo-Activity`, the 15 s time-out), turned into a `data:` URL (`mechanisms::work::data_url`) and
+    kept only in the kept answer's memory; `None` with no call once the query is no longer the kept one. Nothing is
+    written to disk and the webview never gets the supplier's address.
+  - *Fold* (`mechanisms::work::fold`, pure; `items_supplier_fold` maps the window's row keys): a hit folds into the
+    first Mac row, else shop row, whose SKU or barcode equals its SKU or article number byte for byte, unless an
+    identifier contradicts; a row takes one hit, two hits wanting one row both stay unfolded, in Manager's order.
+  - *Pick* (`session_actions::pick_supplier`, `item_pick_supplier`; the phone's `start` from a hit uses it too): a
+    folded Mac row → that item; a folded shop row → `adopt` (as `item_adopt`); none → `create_item` under 05B (a taken
+    SKU refused, nothing created). Then `WorkService::link_pick` → `Store::link_supplier_item`: **one transaction**,
+    the `item_links` row (`manager`) when the item has none (a different one is kept, `work.link_kept`) and the barcode
+    when it has none. Only the item reference (`itemId`, `articleNumber`, `sku`) ever reaches the tracker (MC-MG6).
+- **The correction (MG6; 09D §8, MC-MG13 §2, §4, D10):** `services/work/correction.rs`. `work_item(session)` →
+  `correctable` (tracking configured: key, photographer, reason, switch on; and a stored `work_ref` for the item).
+  `work_correct` sends one `mark_inaccurate` (`user`; the current photographer, the item reference now, the stored
+  reference), built once and kept per session (`Inner.corrections`): `marked` / `already_marked` → `done` (a returned
+  reference is stored); `NO_RECORDED_TIME` / `NO_PHOTOGRAPHY_TASK` → `no_time`; a 5xx → `idle` and retried with the same
+  bytes at +1, 2, 4 … s while the dialog waits; asleep → joins the wake flow (`waking`), re-sent after `READY`; any
+  other answer → `failed`, logged, no retry (401 also turns tracking Off). Background answers emit `work_changed`; the
+  dialog reads `work_correction_get`; `work_correction_stop` (the dialog closed) ends it (and its wait).
 
 ### Price labels (book `09C`; contracts ACC, MC-L3, MC-L4 in `docs/implementation/master_plan_labels.md` §5; L1)
 - **Port and vocabulary:** `crates/core/src/domain/label.rs` (label state, access, list, plan and run vocabulary,

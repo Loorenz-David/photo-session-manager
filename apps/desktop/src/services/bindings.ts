@@ -407,6 +407,17 @@ export const commands = {
 	 */
 	itemPickSupplier: (input: SupplierPickInputDto_Deserialize) => typedError<ItemDto_Serialize, CommandError>(__TAURI_INVOKE("item_pick_supplier", { input })),
 	/**
+	 *  `work_item` (09D §8): the correction is offered when tracking is configured and Manager gave
+	 *  a reference for the session's item.
+	 */
+	workItem: (sessionId: CommandId) => typedError<WorkItemDto, CommandError>(__TAURI_INVOKE("work_item", { sessionId })),
+	/**  `work_correct` (09D §8): "Mark time as wrong" pressed (`user`; may wake Manager). */
+	workCorrect: (sessionId: CommandId) => typedError<CorrectionDto_Serialize, CommandError>(__TAURI_INVOKE("work_correct", { sessionId })),
+	/**  `work_correction_get`: the correction's state after `work_changed`. */
+	workCorrectionGet: (sessionId: CommandId) => typedError<CorrectionDto_Serialize, CommandError>(__TAURI_INVOKE("work_correction_get", { sessionId })),
+	/**  `work_correction_stop`: the dialog closed; nothing more is sent for it (MC-MG15 §2). */
+	workCorrectionStop: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("work_correction_stop", { sessionId })),
+	/**
 	 *  The label markers of `session_ids` (in that order), with the labels access. `refresh` asks
 	 *  Pricing for products without a fresh answer; without it only what this Mac already knows is
 	 *  answered.
@@ -1451,6 +1462,30 @@ export type ConversationsSettingsPatchDto_Serialize = {
 	server: string | null,
 	sound: boolean | null,
 	banner: boolean | null,
+};
+
+/**
+ *  A correction's state: `done`, `no_time`, `waking` (with `phase`), `failed`, or `idle` (none
+ *  asked, or not answered yet: a 5xx being retried while the dialog waits).
+ */
+export type CorrectionDto = CorrectionDto_Serialize | CorrectionDto_Deserialize;
+
+/**
+ *  A correction's state: `done`, `no_time`, `waking` (with `phase`), `failed`, or `idle` (none
+ *  asked, or not answered yet: a 5xx being retried while the dialog waits).
+ */
+export type CorrectionDto_Deserialize = {
+	state: string,
+	phase?: string | null,
+};
+
+/**
+ *  A correction's state: `done`, `no_time`, `waking` (with `phase`), `failed`, or `idle` (none
+ *  asked, or not answered yet: a 5xx being retried while the dialog waits).
+ */
+export type CorrectionDto_Serialize = {
+	state: string,
+	phase: string | null,
 };
 
 /**
@@ -4808,6 +4843,11 @@ export type WorkConnectionDto_Serialize = {
 
 /**  The connection pill's state. */
 export type WorkConnectionStateDto = "not_connected" | "configured" | "connected" | "key_refused" | "not_ready" | "waking" | "network";
+
+/**  `work_item`'s answer: whether the session's ⋯ menu offers the correction. */
+export type WorkItemDto = {
+	correctable: boolean,
+};
 
 export type WorkSettingsDto = WorkSettingsDto_Serialize | WorkSettingsDto_Deserialize;
 

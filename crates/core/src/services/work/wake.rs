@@ -34,6 +34,8 @@ pub enum Joiner {
     Test,
     /// The item supplier's search for this query (MG6, MC-MG15 §2: while it is the box's).
     Search(String),
+    /// The correction of this session (MG6, while its dialog waits).
+    Correction(i64),
 }
 
 /// What holds the next flow after one ended without `READY` (MC-MG15 §4).
@@ -76,7 +78,7 @@ pub enum WakeCall {
 /// What a flow that ended without `READY` owes its waiting callers.
 #[derive(Debug, Default)]
 pub(super) struct Ended {
-    /// `work_changed` (Test connection's status).
+    /// `work_changed` (Test connection's status, a correction's answer).
     pub changed: bool,
     /// `work_search_ready` for this query.
     pub search: Option<String>,
@@ -309,6 +311,9 @@ impl WorkService {
                 .search
                 .as_ref()
                 .is_some_and(|s| s.waiting && &s.query == query),
+            Joiner::Correction(session_id) => {
+                inner.corrections.get(session_id).is_some_and(|c| c.waiting)
+            }
         }
     }
 
@@ -373,10 +378,11 @@ impl WorkService {
         Ok(ready)
     }
 
-    /// A flow ended without `READY`: Test connection and a waiting search get it as their answer (each told once the memory is released, [`Self::tell`]).
+    /// A flow ended without `READY`: Test connection, a waiting search and a waiting correction
+    /// get it as their answer (each told once the memory is released, [`Self::tell`]).
     fn ended_waits(&self, inner: &mut super::tracker::Inner, end: WakeEnd) -> Ended {
         Ended {
-            changed: self.ended_test(inner, end),
+            changed: self.ended_test(inner, end) | Self::ended_corrections(inner),
             search: Self::ended_search(inner),
         }
     }
@@ -424,6 +430,10 @@ impl WorkService {
         }
         if let Some(search) = inner.search.as_mut().filter(|s| s.waiting) {
             search.resend = Some((mono, 0));
+        }
+        for correction in inner.corrections.values_mut().filter(|c| c.waiting) {
+            correction.waiting = false;
+            correction.resend = Some((mono, 0));
         }
     }
 

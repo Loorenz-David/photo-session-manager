@@ -42,6 +42,7 @@ export const CLASSES: ClassTable = {
     'writerNote',
     'workSettingsGet', // MG1: Settings → Manager (key `['work','settings']`)
     'workState', // MG3: the time indicator's state (key `['work','state']`)
+    'workItem', // MG6: whether the correction is offered (key `['work','item',sessionId]`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -58,6 +59,7 @@ export const CLASSES: ClassTable = {
     'workTest', 'workWorkers', 'workPauseReasons', // MG1: Manager's answers, fresh each time
     'searchItemsSupplier', // MG6: Manager's items for the box's text (only the asking dialog shows them)
     'foldItemsSupplier', 'itemsSupplierImage', // MG6: the fold of the box's lists; a hit's image from memory
+    'workCorrectionGet', // MG6: the correction's state (only its dialog shows it)
     'illustrationRender', // a drawing rendered for the asking view
     'illustrationReferenceRender', // a reference drawing rendered for the asking view
   ],
@@ -76,6 +78,7 @@ export const CLASSES: ClassTable = {
     'workWakeRetry', 'workTestStop', // MG4: Try again; Test connection's page closed
     'searchItemsSupplierStop', // MG6: the New session dialog closed (drops the kept answer)
     'itemPickSupplier', // MG6: a Manager hit picked (an item reused, adopted or created, then linked)
+    'workCorrect', 'workCorrectionStop', // MG6: "Mark time as wrong" pressed; its dialog closed
     'dimensionGuideDimensionAdd', 'dimensionGuideDimensionUpdate', 'dimensionGuideDimensionRemove', 'dimensionGuideDimensionsReorder',
     'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',
