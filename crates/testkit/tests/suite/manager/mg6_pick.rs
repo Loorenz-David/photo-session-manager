@@ -208,7 +208,7 @@ fn mg6_c9c_no_sku_in_manager() {
 }
 
 /// 1 KB of JPEG-looking bytes with a marker no other test writes.
-fn jpeg() -> Vec<u8> {
+pub(crate) fn jpeg() -> Vec<u8> {
     let mut bytes = vec![0xFF, 0xD8, 0xFF, 0xE0];
     bytes.extend(b"mg6-preview-bytes-8f3a1c");
     bytes.extend((0..1024 - bytes.len()).map(|i| (i % 251) as u8));
@@ -225,7 +225,7 @@ pub(crate) fn with_images() -> FakeAnswer {
 }
 
 /// Standard base64 decoding (the test's own, to compare bytes).
-fn unbase64(text: &str) -> Vec<u8> {
+pub(crate) fn unbase64(text: &str) -> Vec<u8> {
     let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut bits = 0u32;
     let mut n = 0;
@@ -267,7 +267,7 @@ fn mg6_c10a_preview_as_data() {
     assert_eq!(calls[0].activity_header, None, "no X-Beyo-Activity");
 }
 
-fn files(root: &Path) -> Vec<PathBuf> {
+pub(crate) fn files(root: &Path) -> Vec<PathBuf> {
     let mut out = vec![];
     let Ok(entries) = std::fs::read_dir(root) else {
         return out;

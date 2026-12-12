@@ -7,5 +7,6 @@ mod mg3_sender;
 mod mg4_joiners;
 mod mg4_wake;
 mod mg6_correction;
+mod mg6_phone;
 mod mg6_pick;
 mod mg6_search;

@@ -378,6 +378,19 @@ pub enum StartFrom {
         #[serde(default)]
         item_type: String,
     },
+    /// MG6·U4 (master plan §11): a supplier hit, picked as `item_pick_supplier` picks it.
+    Supplier {
+        supplier_id: String,
+        #[serde(default)]
+        folded: Option<Folded>,
+        sku: String,
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        item_type: String,
+        #[serde(default)]
+        barcode: Option<String>,
+    },
 }
 
 /// SX10: one set field as the phone's set-fields step shows it. `kind` is `choice`, `choices`,
@@ -473,6 +486,68 @@ pub fn search_supplier(
     query: &str,
 ) -> Result<psm_core::services::work::SupplierSearch> {
     h.work.search(query, &|| item_types(h).unwrap_or_default())
+}
+
+/// MG6·U4 (master plan §11): the phone's supplier search — the same `WorkService` search as
+/// `items_search_supplier` (a phone ask keeps a waking search for 10 s), each hit with the row it
+/// folds into among this query's own Mac items without a session and shop products (MC-MG14 §2;
+/// a shop that cannot be read folds nothing).
+pub fn search_supplier_folded(
+    h: &AppHandles,
+    query: &str,
+) -> Result<(
+    psm_core::services::work::SupplierSearch,
+    Vec<Option<Folded>>,
+)> {
+    use psm_core::{
+        domain::work::SupplierHit,
+        mechanisms::work::{FoldRow, FoldTarget, fold},
+        services::work::SupplierSearch,
+    };
+    let answer = h
+        .work
+        .search_from_phone(query, &|| item_types(h).unwrap_or_default())?;
+    let SupplierSearch::Hits { hits, .. } = &answer else {
+        return Ok((answer, Vec::new()));
+    };
+    if hits.is_empty() {
+        return Ok((answer, Vec::new()));
+    }
+    let mac: Vec<ItemHit> = search_items(h, query)?
+        .into_iter()
+        .filter(|hit| hit.session_id.is_none())
+        .collect();
+    let shop = search_shop(h, query).unwrap_or_default();
+    let rows = |list: &[ItemHit]| -> Vec<FoldRow> {
+        list.iter()
+            .map(|hit| FoldRow {
+                sku: Some(hit.sku.clone()),
+                barcode: hit.barcode.clone(),
+            })
+            .collect()
+    };
+    let wire: Vec<SupplierHit> = hits
+        .iter()
+        .map(|hit| SupplierHit {
+            supplier_id: hit.supplier_id.clone(),
+            sku: hit.sku.clone(),
+            barcode: hit.barcode.clone(),
+            category: None,
+            upholstery: None,
+            preview: None,
+        })
+        .collect();
+    let mut folded = vec![None; hits.len()];
+    for (target, index) in fold(&wire, &rows(&mac), &rows(&shop)).folded {
+        folded[index] = match target {
+            FoldTarget::Mac(i) => mac[i].item_id.map(|item_id| Folded::Item { item_id }),
+            FoldTarget::Shop(i) => shop[i]
+                .external_id
+                .clone()
+                .map(|external_id| Folded::Shop { external_id }),
+        };
+    }
+    Ok((answer, folded))
 }
 
 /// MG6 (MC-MG14 §2): the row of this Mac or of the shop a supplier hit folded into.
@@ -763,6 +838,24 @@ pub fn start(
                 };
                 create_item(h, &sku, title, &item_type, None)?
             }
+            StartFrom::Supplier {
+                supplier_id,
+                folded,
+                sku,
+                title,
+                item_type,
+                barcode,
+            } => pick_supplier(
+                h,
+                &SupplierPick {
+                    supplier_id,
+                    folded,
+                    sku,
+                    title,
+                    item_type,
+                    barcode,
+                },
+            )?,
         };
         let session_id = create_session(h, item.id)?.session.id;
         let Fields { fields, set_in_use } = fields(h, session_id)?;
