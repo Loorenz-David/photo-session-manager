@@ -112,4 +112,10 @@ The full `master_plan_tape.md` §7.3 gate (Start over changes Rust).
 `docs/guide/02_architecture.md`, `04_change_impact.md` (the measuring drawing comes from Views; the zoom helper is shared
 with the phone).
 
+## Continuation after round 1 (orchestrator, 2026-12-12 18:3x)
+Round 1 (Opus) was cut at 18:28 by a network loss (API unreachable) before its handoff. Its work is committed as
+checkpoint `e573dddf` (36 files: the drawing, zoom, mark, Keep as guide removal, Start over backend + tests in progress).
+Continue from that checkpoint: read `git show --stat e573dddf`, run the unit test commands to see where it stands,
+finish what is missing, then the closing gate and the handoff.
+
 ## Review log
