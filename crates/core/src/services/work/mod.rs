@@ -1,9 +1,10 @@
 //! The work tracker's service (book 09D §4; master plan §4.1): settings, the key, Test connection,
 //! the worker and pause-reason lists, and the photographer choice; the activity tracker
 //! (`tracker.rs`, MG3); the wake flow (`wake.rs`, MG4); the item supplier's search, pick and
-//! images (`supplier.rs`, MG6); the correction (`correction.rs`, MG6). MG7 adds the outbox. A
-//! command never waits on anything but its own call.
+//! images (`supplier.rs`, MG6); the correction (`correction.rs`, MG6); the completion outbox
+//! (`outbox.rs`, MG7). A command never waits on anything but its own call.
 pub mod correction;
+pub mod outbox;
 pub mod supplier;
 pub mod tracker;
 pub mod wake;

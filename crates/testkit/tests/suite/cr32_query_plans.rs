@@ -85,6 +85,10 @@ pub const GROWING: &[(&str, &str)] = &[
         "work_items",
         "a row per item a photographer's task work was booked on (MG3)",
     ),
+    (
+        "work_completions",
+        "a row per publish commit owed to the work tracker; finals kept 30 days (MG7)",
+    ),
     ("illustration_drawings", "a row per drawing made"),
     ("illustrations", "a row per drawn view of every session"),
     ("illustration_links", "a row per drawing shown on a photo"),

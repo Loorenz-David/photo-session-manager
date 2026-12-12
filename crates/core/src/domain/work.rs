@@ -312,6 +312,71 @@ pub struct WorkFacts {
     pub remote: crate::mechanisms::remote::RemoteInput,
 }
 
+/// The completion row a publish success commit writes (MC-MG12 §3; master plan §4.4): built by
+/// core, inserted by the store in that commit with `state` pending, `attempts` 0 and `next_at` /
+/// `created_at` the commit's time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewCompletion {
+    pub session_id: i64,
+    pub item_id: i64,
+    /// The session id in decimal (what the activity calls send as `sessionRef`).
+    pub session_ref: String,
+    pub worker_id: String,
+    /// The item reference at the commit (MC-MG14 §1).
+    pub item: ItemRef,
+    /// The stored work reference at the commit (MC-MG13 §3).
+    pub work_ref: Option<String>,
+    /// No accepted task work on the item from this Mac (MC-MG13 §3).
+    pub untracked: bool,
+}
+
+/// A completion row's state (MC-MG12 §3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletionState {
+    Pending,
+    Held,
+    Final,
+}
+
+impl CompletionState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CompletionState::Pending => "pending",
+            CompletionState::Held => "held",
+            CompletionState::Final => "final",
+        }
+    }
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "pending" => Some(CompletionState::Pending),
+            "held" => Some(CompletionState::Held),
+            "final" => Some(CompletionState::Final),
+            _ => None,
+        }
+    }
+}
+
+/// One stored completion row (MC-MG12 §3). `session_id` and `item_id` are `None` once the
+/// session was deleted (master plan §5 ST.3): the row is still owed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Completion {
+    pub id: i64,
+    pub session_id: Option<i64>,
+    pub item_id: Option<i64>,
+    pub session_ref: String,
+    pub worker_id: String,
+    pub item: ItemRef,
+    pub work_ref: Option<String>,
+    pub untracked: bool,
+    pub state: CompletionState,
+    pub attempts: u32,
+    pub next_at: i64,
+    pub held_reason: Option<String>,
+    pub result: Option<String>,
+    pub final_at: Option<i64>,
+    pub created_at: i64,
+}
+
 /// Accepted task work and the stored work reference of one item (MC-MG13 §1–§2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkItem {

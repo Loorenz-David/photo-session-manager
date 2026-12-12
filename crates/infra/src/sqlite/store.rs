@@ -1323,11 +1323,11 @@ fn publish_item(conn: &Connection, id: i64) -> Result<PublishItem> {
         |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)),
     ).map_err(db)?;
     // ID4 (PB.3): absent on items confirmed before the column existed.
-    let frozen_illustrations: Option<String> = conn
+    let (frozen_illustrations, frozen_worker): (Option<String>, Option<String>) = conn
         .query_row(
-            "SELECT frozen_illustrations FROM publish_items WHERE id=?1",
+            "SELECT frozen_illustrations, frozen_worker FROM publish_items WHERE id=?1",
             [id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .map_err(db)?;
     Ok(PublishItem {
@@ -1354,6 +1354,7 @@ fn publish_item(conn: &Connection, id: i64) -> Result<PublishItem> {
         export_run_id: row.15,
         details_only,
         frozen_illustrations: from_json(frozen_illustrations.as_deref().unwrap_or("[]"))?,
+        frozen_worker,
     })
 }
 
@@ -2353,8 +2354,8 @@ impl StoreTx for SqliteTx<'_> {
         Ok(self.tx.last_insert_rowid())
     }
     fn insert_publish_item(&mut self, item: &PublishItem) -> Result<i64> {
-        self.tx.execute("INSERT INTO publish_items(run_id,session_id,create_item,title,frozen_main,frozen_condition,frozen_attributes,announced_removals,confirmed_change_seq,step,uploaded,total,frozen_item_type,frozen_attribute_origin,pending_conflicts,resolved_attributes,released_at,details_only,frozen_illustrations) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,0,?11,?12,?13,?14,?15,?16,?17,?18)",
-            params![item.run_id,item.session_id,item.create_item,item.title,to_json(&item.frozen_main)?,to_json(&item.frozen_condition)?,to_json(&item.frozen_attributes)?,to_json(&item.announced_removals)?,item.confirmed_change_seq,step_name(item.step),item.total,item.frozen_item_type,to_json(&item.frozen_attribute_origin)?,to_json(&item.pending_conflicts)?,to_json(&item.resolved_attributes)?,item.released_at,item.details_only,to_json(&item.frozen_illustrations)?]).map_err(db)?;
+        self.tx.execute("INSERT INTO publish_items(run_id,session_id,create_item,title,frozen_main,frozen_condition,frozen_attributes,announced_removals,confirmed_change_seq,step,uploaded,total,frozen_item_type,frozen_attribute_origin,pending_conflicts,resolved_attributes,released_at,details_only,frozen_illustrations,frozen_worker) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,0,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
+            params![item.run_id,item.session_id,item.create_item,item.title,to_json(&item.frozen_main)?,to_json(&item.frozen_condition)?,to_json(&item.frozen_attributes)?,to_json(&item.announced_removals)?,item.confirmed_change_seq,step_name(item.step),item.total,item.frozen_item_type,to_json(&item.frozen_attribute_origin)?,to_json(&item.pending_conflicts)?,to_json(&item.resolved_attributes)?,item.released_at,item.details_only,to_json(&item.frozen_illustrations)?,item.frozen_worker]).map_err(db)?;
         Ok(self.tx.last_insert_rowid())
     }
     fn illustrations_approve_for_publish(
@@ -4504,7 +4505,13 @@ impl Store for SqliteStore {
             .map(map_photo_link)
             .collect()
     }
-    fn complete_publish_item(&self, item_id: i64, at: i64, text: &str) -> Result<()> {
+    fn complete_publish_item(
+        &self,
+        item_id: i64,
+        at: i64,
+        text: &str,
+        completion: Option<&psm_core::domain::work::NewCompletion>,
+    ) -> Result<()> {
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         tx.execute("UPDATE publish_items SET step='done',failed_step=NULL,error=NULL,finished_at=?1 WHERE id=?2",params![at,item_id]).map_err(db)?;
@@ -4517,6 +4524,25 @@ impl Store for SqliteStore {
             [format!("publish_export:{item_id}")],
         )
         .map_err(db)?;
+        // MG7 (MC-MG12 §1, §3): the completion row rides on this commit, or nothing does.
+        if let Some(row) = completion {
+            tx.execute(
+                "INSERT INTO work_completions(session_id, item_id, session_ref, worker_id, item_ref, \
+                 work_ref, untracked, state, attempts, next_at, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', 0, ?8, ?8)",
+                params![
+                    row.session_id,
+                    row.item_id,
+                    row.session_ref,
+                    row.worker_id,
+                    to_json(&row.item)?,
+                    row.work_ref,
+                    row.untracked,
+                    at
+                ],
+            )
+            .map_err(db)?;
+        }
         tx.commit().map_err(db)
     }
     fn notifications(&self, session_id: Option<i64>) -> Result<Vec<Notification>> {

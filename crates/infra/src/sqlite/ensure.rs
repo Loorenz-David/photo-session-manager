@@ -592,6 +592,35 @@ pub fn ensure_work_tables(conn: &Connection) -> rusqlite::Result<()> {
             work_ref TEXT,
             work_ref_at INTEGER
         );",
+    )?;
+    // MG7 (MC-MG12 §2–§3, R-MG8): the photographer frozen at confirmation, and the completion
+    // outbox (the id is the delivery order).
+    if !has_column(conn, "publish_items", "frozen_worker")? {
+        conn.execute(
+            "ALTER TABLE publish_items ADD COLUMN frozen_worker TEXT",
+            [],
+        )?;
+    }
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS work_completions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER,
+            item_id INTEGER,
+            session_ref TEXT NOT NULL,
+            worker_id TEXT NOT NULL,
+            item_ref TEXT NOT NULL,
+            work_ref TEXT,
+            untracked INTEGER NOT NULL,
+            state TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            next_at INTEGER NOT NULL,
+            held_reason TEXT,
+            result TEXT,
+            final_at INTEGER,
+            created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS work_completions_due ON work_completions(state, id);
+        CREATE INDEX IF NOT EXISTS work_completions_final ON work_completions(state, final_at);",
     )
 }
 

@@ -57,6 +57,9 @@ pub struct TestApp {
     /// nor `open`), installed in every constructor.
     pub label_files: Arc<FakeLabelFiles>,
     next_hook: AtomicU64,
+    /// MG7: whether [`TestApp::tick`] leaves the completion outbox alone (rows that must be
+    /// looked at as their publish committed them).
+    outbox_paused: std::sync::atomic::AtomicBool,
 }
 
 /// C1: the connected shop of [`TestApp::with_pricing`] (a fake domain).
@@ -766,6 +769,7 @@ impl TestApp {
             manager: None,
             label_files,
             next_hook: AtomicU64::new(1),
+            outbox_paused: std::sync::atomic::AtomicBool::new(false),
         })
     }
     /// C1: the wired app with a fake shop on [`PRICING_SHOP`] and the fake Pricing server, which
@@ -794,6 +798,14 @@ impl TestApp {
         app.manager = Some(fake);
         app.kill_and_restart()?;
         Ok(app)
+    }
+    /// MG7: [`TestApp::tick`] stops ticking the completion outbox (its rows stay as committed).
+    pub fn pause_outbox(&self) {
+        self.outbox_paused.store(true, Ordering::SeqCst);
+    }
+    /// MG7: [`TestApp::tick`] ticks the completion outbox again.
+    pub fn resume_outbox(&self) {
+        self.outbox_paused.store(false, Ordering::SeqCst);
     }
     /// MG1: the fake Manager (`with_manager` apps only).
     pub fn fake_manager(&self) -> &FakeManager {

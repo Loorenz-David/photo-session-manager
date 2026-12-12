@@ -10,3 +10,4 @@ mod mg6_correction;
 mod mg6_phone;
 mod mg6_pick;
 mod mg6_search;
+mod mg7_row;

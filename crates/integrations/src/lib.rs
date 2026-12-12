@@ -1345,6 +1345,10 @@ impl App {
             remote: remote.clone(),
             runtime: lanes.work.clone(),
         });
+        // MG7 (MC-MG12): a publish freezes the photographer and commits its completion row.
+        if let Some(publish) = &publish {
+            publish.set_work(work.clone());
+        }
         // MG3 (MC-MG9 §1 (c)): a new photo of the tracked item is an activity signal.
         events.observe(Arc::new(work::PhotoSignal(work.clone())));
         // MG3 (TK.2): the activity lane, only with the startup work.

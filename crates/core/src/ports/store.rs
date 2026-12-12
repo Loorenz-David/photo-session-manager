@@ -637,7 +637,15 @@ pub trait Store: Send + Sync {
         at: i64,
     ) -> Result<Vec<PhotoLink>>;
     fn photo_links_for_item(&self, item_id: i64) -> Result<Vec<PhotoLink>>;
-    fn complete_publish_item(&self, item_id: i64, at: i64, text: &str) -> Result<()>;
+    /// The publish item's success commit. MG7 (MC-MG12 §1): `completion`, when given, is inserted
+    /// as a pending completion row in the same transaction (`next_at` and `created_at` = `at`).
+    fn complete_publish_item(
+        &self,
+        item_id: i64,
+        at: i64,
+        text: &str,
+        completion: Option<&crate::domain::work::NewCompletion>,
+    ) -> Result<()>;
     fn notifications(&self, session_id: Option<i64>) -> Result<Vec<Notification>>;
     fn record_hook(
         &self,
