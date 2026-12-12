@@ -617,7 +617,8 @@ fn cr24_c5a_hello_offers_start_session() {
             "current_shot",
             "move",
             "sessions",
-            "start_session"
+            "start_session",
+            "measuring"
         ])
     );
 }

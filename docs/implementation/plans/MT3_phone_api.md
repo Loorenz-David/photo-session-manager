@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT3 — The phone's measuring API (book `10I` §The phone, MC-MT6, MC-MT11, MC-MT12; `10J` RQ, SY)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (codex) — Phone measuring reads, views, actions, Properties, drawings, and socket updates implemented; closing gate blocked by sandbox `/bin/ps` refusal and unrelated Vision failures.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT2_mac_measuring.md`.)
@@ -129,4 +129,4 @@ As each unit lists.
 stem).
 
 ## Review log
-(empty)
+- 2026-12-12 implement r1 (codex): U1 added paired measuring and tape reads, socket messages and hello feature, phone views with the 60-second pairing grace, and desktop runtime wiring. U2 added phone measuring actions, Properties, reconnect, drawing and lines, and the guide. All 25 MT3 row tests and the grace unit test pass. Assumptions: grace lives in the core service on its injected clock; action log kinds are `measuring.<verb>`; Properties reads do not require the active session; a phone view opened without a socket begins grace; removed session illustration falls back to a kept reference. U2 also finished U1 files (`core/services/measuring.rs`, phone `routes.rs` and `ws.rs`) and made reconnect return the criterion's exact `{}`. Declared additions updated three exact hello feature-list tests. The full Rust suite failed on five CR18 process tests because `/bin/ps` was denied by the sandbox, plus three `psm-illustrate` Vision model load failures; the three feature-list failures were fixed and their files rerun green. Build, Clippy, typecheck, and UI tests pass. State BLOCKED under the shell runner's blocked-command rule; see the handoff.
