@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MG8 — Search group and correction screens (book `09D` §5, §7 (held rows shown), §8, card 5, card 7; M-MG6)
 
-**Tracker:** IMPLEMENTED (2026-12-12, fable, implement r1: U1–U3 built, 33 rows / 33 behaviour tests (14 + 9 + 10) in `mg8_search_group`, `mg8_correction`, `mg8_held`, `mg8_phone_manager`; closing gate green once: build, typecheck, `npm test` 2206 passed in 307 files; no Rust file changed; checkpoints `fd4cf80f`, `ad6e5704`, `54ad42f0`; 0 owner cards; handoff_MG8_search_and_correction_screens_implement_r1.md)
+**Tracker:** APPROVED (2026-12-12, opus, review r1 APPROVED_WITH_NOTES: perimeter = the handoff's declared paths over `fd4cf80f^..3ed0889a` (U1–U3 + close), deviations disclosed; Review mode + `src/phone` green once (685 passed in 82 files), typecheck clean; implementer's closing stamp (build, typecheck, `npm test` 2206/307) stands; all 33 rows have a boundary test that fails on a wrong outcome; no `https:` image source, the fold never computed in TypeScript; H1–H8 hold; 0 blocking, 5 notes in backlog_manager/MG8; 0 owner cards; handoff_MG8_search_and_correction_screens_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -233,3 +233,52 @@ U3: the phone's `phone/components/ManagerGroup.tsx` in `SessionsScreen`, `search
 `foldItemsSupplier`, the phone reads each hit's `folded`. No `https:` image source: both image components put a URL in
 `<img>` only when it starts with `data:` (`mg8_c5a`, `mg8_c11b` plant an `https:` answer). Not tried by hand against the
 local Manager in this session.
+
+### 2026-12-12 — review r1 (opus, pipeline-reviewer): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `fd4cf80f` (U1), `ad6e5704` (U2), `54ad42f0` (U3) and close `3ed0889a` in
+`git log`; worktree clean.
+**Perimeter.** `git show --stat` per checkpoint = the handoff's declared files exactly (production 18, tests 5 incl. the
+one re-derived `cr30_read_guard` expectation, guide 2, plan + handoff). Beyond-list files (`manager.css`,
+`phone/state.ts`, `readGuard.ts`, `cr30_read_guard.test.ts`) are disclosed deviations; none is a backend file.
+**Checks (Review mode, once; `src/phone` added because U3 changes it).** `npx vitest run src/features/manager
+src/features/sessions src/features/health src/lib/query src/phone`: 685 passed in 82 files. `npm run typecheck`: clean.
+The implementer's closing stamp (build, typecheck, `npm test` 2206/307) stands; nothing contradicts it.
+**Verified correct.**
+- Search group (C1–C3). `useManagerSearch` asks once per debounced trimmed text of 3…128 characters (`[...text].length`);
+  an answer is kept only when its ask is the latest **and** the box still holds its text, and only `answer.query ===
+  title` is shown or folded (C2(b)). The fold is asked of the Mac (`foldItemsSupplier`) with the dialog's rows keyed
+  `mac:<id>` / `shop:<external_id>`, re-asked when the hits or either row list changes, stale fold answers dropped by
+  a counter; hits render only after the fold answers, so a piece is never shown twice. `off` → no group, `unavailable`
+  → the note outside the group, Mac and shop groups untouched (M-MG5). `work_search_ready` is listened to only while
+  waking and re-asks only for the box's current text. Stop on close runs in the `open` effect's cleanup, once, only
+  if Manager was asked.
+- Picking (C4). Unfolded: the new-item step prefilled (SKU or `nextSku()`, proposed type, barcode shown); Create calls
+  `itemPickSupplier({folded: null, …})` instead of `createItem`, then the same `proceed` as `createAction`. Folded:
+  `openAction` picks through the Mac (`{kind:'item'}` / `{kind:'shop'}`; the window no longer calls `adoptItem`), then
+  opens as that row does. Refusals go through the dialog's existing `errorText` → `role="alert"`. The binding's
+  `folded` shape is the plan's shorthand made real (§4.6 names the same three cases).
+- Images (C5, C11(b)). Both image components put a URL in `<img>` only when it starts with `data:`; otherwise the
+  neutral tile. `grep https:` over `features/manager/` and the phone group (non-test): nothing.
+- Correction (C6–C7). The menu item appears only when `reads.workItem(sessionId)` answers `correctable` (read fresh at
+  each opening; a failed read hides it). Nothing is sent before `Mark time as wrong`; `sent` guards a second send;
+  answers map per §4.9 and D10 (anything else → `Manager unavailable`). While `waking`/`idle` it re-reads
+  `workCorrectionGet` at each `work_changed`, which the backend emits when a correction's wake ends
+  (`wake.rs` `ended_corrections`). Close after sending → `workCorrectionStop` once; Cancel sends nothing.
+- Held and Health (C8–C9). `HeldList` returns nothing for `[]`, else the kit `ItemList` with `heldLine` (§4.9's six
+  reasons word for word) and the footnote; Health's `names` gains `work_completions_held`. Kit parts only; no inline
+  style in either surface.
+- Phone (C10–C13). Same 3…128 rule at `SHOP_SEARCH_MS`, the older text's request aborted; waking re-asks every 3 s
+  while the box holds the text (the timer is cleared on change); the fold is the Mac's (`folded` on each hit, only
+  looked up). Unfolded tap → `NewItemSheet` prefilled → `startSession({kind:'supplier', folded:null, title:''})`;
+  folded Mac/shop row → `{kind:'supplier', folded}` directly. C13(a) uses the wire's real code: `phone/wire.rs` maps
+  both `SkuCollision` and `SkuInShop` to `sku_collision`, so the test's input is what the phone receives.
+- Every one of the 33 rows has its test at the row's boundary (the dialog, the menu, the page, the phone screen over
+  the fake Mac), and each asserts the exact outcome, so a wrong outcome fails it. No orphan tests.
+- Hard constraints: no Rust file changed (H7, H8 untouched; the fold stays in the backend); the correction write to
+  Manager happens only after its confirmation; no network in tests; no key in the window.
+**Assumptions.** None contradicts 09D; all go to the owner narrative in plain words.
+**Notes (backlog_manager/MG8_search_and_correction_screens.md).** (1) Held rows are kit buttons that do nothing. (2)
+Below 3 characters while waking, the Mac's old search stays a joiner until close. (3) `mg8_c13b` also asserts on
+source text. (4) The correction dialog borrows `sessionDeletePreview` for its SKU. (5) Lesson: the plan's and §7's
+unit/criteria/row counts predate Unit 3; Review mode omits `src/phone`.
+**Probes.** None (flow §4: the mutation regime is off). No file outside this review's documents was touched.
