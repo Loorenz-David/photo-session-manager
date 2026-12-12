@@ -2,6 +2,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import { Dialog } from 'radix-ui';
 import { measuringBack, measuringClose, type RunView } from '@/services/measuring';
+import { DimensionsStep } from './DimensionsStep';
 import { PropertiesStep } from './PropertiesStep';
 import { TapeMenu } from './TapeMenu';
 import { runAction } from './runAction';
@@ -39,7 +40,7 @@ export function MeasuringPopup({ run }: { run: RunView }) {
           </button>
         </header>
         {onDimensions
-          ? <div className="mt-body mt-dimensions-body" />
+          ? <DimensionsStep run={run} notice={notice} />
           : <PropertiesStep run={run} notice={notice.text} />}
       </Dialog.Content>
     </Dialog.Portal>

@@ -1,0 +1,144 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { doneNote, measuredLine, noGuide, withUnit } from '@/lib/measuring/words';
+import { useTyping } from '@/lib/measuring/typing';
+import { measuringChoose, measuringClose, measuringDone, type RunView } from '@/services/measuring';
+import { openSettingsSection } from '@/features/settings/SettingsNav';
+import { StepCard } from './StepCard';
+import { StepDrawing } from './StepDrawing';
+import { runAction } from './runAction';
+
+/** The list re-centres the current row only after this long without the person scrolling it (the design's 1 s). */
+export const CENTRE_IDLE_MS = 1_000;
+
+type Step = RunView['steps'][number];
+type Notice = { text: string | null; flash: (text: string) => void };
+
+/**
+ * MT2·U2 (book 10I §The design "Dimensions", MC-MT7, MC-MT8, MC-MT11): the square drawing beside the list. The list holds
+ * every step in guide order (a list step as one row per entry), the current one as a card, and ends in Done with its
+ * note. Choosing a row makes it current (retake); the list follows the current step but never moves while the person
+ * scrolls it.
+ */
+export function DimensionsStep({ run, notice }: { run: RunView; notice: Notice }) {
+  const typing = useTyping(run.last_write);
+  const atDone = run.phase === 'at_done';
+  const position = !atDone && run.position ? run.position : null;
+  const currentStep = position ? run.steps.find(step => step.index === position.step) ?? null : null;
+  const currentEntry = position?.entry ?? null;
+  const available = run.steps.filter(step => step.available);
+  const total = available.length;
+  const ordinal = (step: Step) => available.indexOf(step) + 1;
+  // The typed-in value, for the step (entry) it was written to, while it types.
+  const typedFor = (step: number, entry: number | null) =>
+    typing && typing.typing && run.last_write && run.last_write.step === step && (run.last_write.entry ?? null) === entry ? typing.text : null;
+
+  // MC-MT11 + design: the card that appears after the popup opened plays the 0.5 s move.
+  const positionKey = atDone ? 'done' : position ? `${position.step}:${position.entry ?? ''}` : 'none';
+  const firstKey = useRef(positionKey);
+  const moved = positionKey !== firstKey.current;
+
+  // The list follows the current step, never while the person scrolls it (1 s idle).
+  const list = useRef<HTMLDivElement>(null);
+  const lastUser = useRef(0);
+  const centreTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const forced = useRef(false);
+  const centre = useCallback((smooth: boolean) => {
+    const element = list.current;
+    const current = element?.querySelector<HTMLElement>('[data-current="true"]');
+    if (!element || !current) return;
+    const top = current.offsetTop + current.offsetHeight / 2 - element.clientHeight / 2;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    element.scrollTo?.({ top: Math.max(0, top), behavior: smooth && !reduce ? 'smooth' : 'auto' });
+  }, []);
+  const maybeCentre = useCallback(function follow(force: boolean) {
+    if (centreTimer.current) clearTimeout(centreTimer.current);
+    const idle = Date.now() - lastUser.current;
+    if (!force && idle < CENTRE_IDLE_MS) {
+      centreTimer.current = setTimeout(() => follow(false), CENTRE_IDLE_MS - idle);
+      return;
+    }
+    centre(true);
+  }, [centre]);
+  useLayoutEffect(() => { centre(false); }, [centre]);
+  const previousKey = useRef(positionKey);
+  useEffect(() => {
+    if (previousKey.current === positionKey) return;
+    previousKey.current = positionKey;
+    const force = forced.current;
+    forced.current = false;
+    maybeCentre(force);
+  }, [positionKey, maybeCentre]);
+  useEffect(() => () => { if (centreTimer.current) clearTimeout(centreTimer.current); }, []);
+  const userScrolls = () => { lastUser.current = Date.now(); };
+
+  // At Done, Done has the focus (the design's focus ring).
+  const done = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (atDone) done.current?.focus(); }, [atDone]);
+
+  const choose = (step: number, entry: number | null) => {
+    forced.current = true;
+    void runAction(() => measuringChoose(run.run_id, step, entry));
+  };
+
+  const rows: ReactNode[] = [];
+  for (const step of run.steps) {
+    const number = step.available ? String(ordinal(step)) : '';
+    const isCurrent = currentStep?.index === step.index;
+    const card = (entry: number | null) => <StepCard key={`card-${step.index}-${entry ?? ''}`} run={run} step={step} entry={entry} n={ordinal(step)} total={total}
+      typed={typedFor(step.index, entry)} notice={notice.text} flash={notice.flash} moved={moved} />;
+    const entries = step.kind === 'decimal_list' && step.entries && step.entries.length > 0 ? step.entries : null;
+    if (!entries) {
+      rows.push(isCurrent ? card(null) : <Row key={`row-${step.index}`} number={number} name={step.label} value={step.value ?? null} step={step} onChoose={() => choose(step.index, null)} />);
+      continue;
+    }
+    // A list step: its count question (when current without an entry), then one row per entry.
+    if (isCurrent && currentEntry === null) rows.push(card(null));
+    entries.forEach((entry, at) => {
+      const name = `${step.label} ${entry.index}`;
+      if (isCurrent && currentEntry === entry.index) rows.push(card(entry.index));
+      else rows.push(<Row key={`row-${step.index}-${entry.index}`} number={at === 0 ? number : ''} name={name} value={entry.value ?? null} step={step}
+        beyond={entry.beyond_count} onChoose={() => choose(step.index, entry.index)} />);
+    });
+  }
+
+  const label = currentStep ? (typedFor(currentStep.index, currentEntry) ?? valueOf(currentStep, currentEntry)) : null;
+  const doneText = atDone && notice.text !== null ? notice.text : doneNote(run.empty_count);
+  return <div className="mt-dimensions">
+    <StepDrawing sessionId={run.session_id} step={currentStep} label={label} />
+    <div className="mt-list-column">
+      <div className="mt-list-head">
+        <span className="mt-caps">Dimensions</span>
+        <span className="mt-list-count">{measuredLine(total - run.empty_count, total)}</span>
+      </div>
+      <div className="mt-list" ref={list} onWheel={userScrolls} onTouchStart={userScrolls} onTouchMove={userScrolls} onKeyDown={userScrolls}>
+        {run.steps.length === 0 && <div className="mt-no-guide">
+          <span>{noGuide(run.header.item_type)}</span>
+          <button type="button" className="mt-link" onClick={() => { void runAction(() => measuringClose(run.run_id)).then(() => openSettingsSection('dimensions')); }}>Open Settings › Dimensions</button>
+        </div>}
+        {rows}
+        <div className="mt-done-row">
+          <button ref={done} type="button" className="mt-dark-button mt-done" data-current={atDone ? 'true' : undefined} data-focus={atDone ? 'true' : 'false'}
+            onClick={() => { void runAction(() => measuringDone(run.run_id)); }}>Done</button>
+          {doneText && <span className="mt-done-note" role={atDone && notice.text !== null ? 'status' : undefined}>{doneText}</span>}
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+/** A step's (entry's) stored display value. */
+function valueOf(step: Step, entry: number | null): string | null {
+  return (entry === null ? step.value : step.entries?.find(e => e.index === entry)?.value) ?? null;
+}
+
+/** One even row: number, name, value with " cm" (empty: —). An unavailable step is dimmed, says why, and is not chosen. */
+function Row({ number, name, value, step, beyond = false, onChoose }: { number: string; name: string; value: string | null; step: Step; beyond?: boolean; onChoose: () => void }) {
+  const shown = value === null ? null : withUnit(value);
+  const off = !step.available || beyond;
+  return <button type="button" className="mt-row" disabled={off} data-unavailable={step.available ? undefined : 'true'}
+    title={step.available ? undefined : step.reason ?? undefined} onClick={onChoose}>
+    <span className="mt-row-number">{number}</span>
+    <span className="mt-row-name">{name}{beyond && <span className="mt-row-beyond"> beyond the count</span>}</span>
+    <span className="mt-row-value mt-mono">{shown ? <>{shown.number}<span className="mt-row-unit">{shown.unit}</span></> : '—'}</span>
+  </button>;
+}

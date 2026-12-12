@@ -86,3 +86,64 @@
 /* The tape button in the Dimensions strip's heading (the heading is caps; the button is not). */
 .section-caps .dimensions-measure { margin-left: auto; align-self: center; height: 26px; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
 .section-caps .dimensions-to-check + .dimensions-measure { margin-left: 8px; }
+
+/* Dimensions: the square drawing beside the list */
+.mt-dimensions { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 20px 20px 24px; }
+.mt-drawing { width: 520px; height: 520px; flex-shrink: 0; border-radius: 12px; background: #e9e7e5; position: relative; overflow: hidden; }
+.mt-drawing-layer { position: absolute; left: 0; top: 0; width: 520px; height: 520px; transform-origin: 0 0; transition: transform .6s cubic-bezier(.22, 1, .36, 1); }
+.mt-drawing-image { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; }
+.mt-line-value {
+  position: absolute; transform: translate(-50%, -120%); white-space: nowrap; color: #201e1d; font-weight: 500;
+  paint-order: stroke; -webkit-text-stroke: 0; text-shadow: 0 0 4px #e9e7e5, 0 0 4px #e9e7e5, 0 0 2px #e9e7e5;
+}
+.mt-drawing-name { position: absolute; left: 16px; top: 14px; color: rgba(32, 30, 29, .62); }
+.mt-press {
+  position: absolute; right: 12px; top: 10px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1.5px dashed #8a8784;
+  background: #f3f2f2; font-size: 12px; color: rgba(32, 30, 29, .62); cursor: pointer;
+}
+
+.mt-list-column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mt-list-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px 10px; }
+.mt-list-count { font-size: 13px; color: var(--muted); }
+.mt-list { flex: 1; min-height: 0; overflow-y: auto; position: relative; display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; scrollbar-width: thin; overscroll-behavior: contain; }
+.mt-row {
+  display: flex; align-items: center; gap: 14px; height: 44px; flex-shrink: 0; padding: 0 18px; border: none; border-radius: 8px;
+  background: none; text-align: left; cursor: pointer; opacity: .62; color: inherit; font: inherit; transition: opacity .35s ease;
+}
+.mt-row:hover:not(:disabled) { opacity: 1; background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+.mt-row:disabled { cursor: default; }
+.mt-row[data-unavailable] { opacity: .32; }
+.mt-row-number { width: 18px; font-size: 12px; color: var(--muted); }
+.mt-row-name { flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-row-beyond { font-size: 12px; color: var(--muted); }
+.mt-row-value { font-size: 15px; white-space: nowrap; }
+.mt-row-unit { font-size: 12px; color: var(--muted); }
+.mt-no-guide { display: flex; flex-direction: column; gap: 6px; padding: 12px 18px; font-size: 14px; }
+.mt-link { align-self: flex-start; border: none; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font-size: 13px; }
+
+/* The current step's card */
+.mt-card { flex-shrink: 0; padding: 16px 18px 14px; border-radius: 12px; background: #fff; color: #201e1d; box-shadow: 0 3px 10px rgba(45, 43, 43, .12); margin: 6px 0; }
+.mt-card-enter { animation: mt-card-in 500ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes mt-card-in { from { opacity: .4; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mt-card-enter { animation: none; } .mt-drawing-layer { transition: none; } }
+.mt-card-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.mt-card-names { min-width: 0; }
+.mt-card .mt-caps { color: rgba(32, 30, 29, .62); }
+.mt-card-name { font-size: 22px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-card-value { font-size: 36px; font-weight: 500; line-height: 1; white-space: nowrap; }
+.mt-card-unit { font-size: 14px; color: rgba(32, 30, 29, .62); }
+.mt-card-notice { font-family: var(--font-body); font-size: 14px; font-weight: 500; line-height: 1.3; white-space: normal; text-align: right; color: #201e1d; max-width: 240px; display: inline-block; }
+.mt-card-hint { font-size: 13px; color: rgba(32, 30, 29, .62); margin-top: 8px; }
+.mt-card-foot { display: flex; justify-content: flex-end; align-items: center; margin-top: 10px; }
+.mt-type { display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(32, 30, 29, .62); }
+.mt-type input { width: 56px; height: 26px; box-sizing: border-box; border-radius: 5px; border: 1px solid rgba(32, 30, 29, .22); background: #eae9e9; padding: 0 6px; font-size: 13px; color: #201e1d; }
+@keyframes mt-caret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.mt-caret { display: inline-block; width: .08em; height: .9em; margin-left: .04em; background: #201e1d; vertical-align: -.06em; animation: mt-caret .8s step-end infinite; }
+.mt-count { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mt-count-question { font-size: 15px; font-weight: 600; }
+.mt-count-stepper { width: 160px; }
+
+/* Done at the end of the list */
+.mt-done-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-shrink: 0; }
+.mt-done { flex: 1; }
+.mt-done-note { font-size: 13px; color: var(--muted); white-space: nowrap; }
