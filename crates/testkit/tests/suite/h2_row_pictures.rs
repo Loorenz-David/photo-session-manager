@@ -343,7 +343,7 @@ fn h2_c1g_a_record_with_only_condition_pictures_has_no_cover() {
         .filter(|i| i.role == "condition")
         .collect();
     a.store()
-        .set_remote_record(it.item, &condition, a.clock.now_ms())
+        .set_remote_record(it.item, &condition, a.clock.now_ms(), false)
         .unwrap();
     assert_eq!(row(&a, it.session), (None, false));
 }

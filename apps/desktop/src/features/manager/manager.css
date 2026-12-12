@@ -1,0 +1,29 @@
+/* MG2 (09D card 7): Settings → Manager. Layout only; every colour, radius and shadow is the kit's or a token. */
+.mg-page .sk-form-grid { grid-template-columns: 148px minmax(0, 1fr); }
+.mg-page .sk-page-column { gap: 20px; }
+.mg-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mg-field-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mg-field-narrow { width: 72px; flex: none; }
+.mg-note { margin: 0; font-size: 12px; color: var(--muted); }
+.mg-field .sk-page-alert { margin: 0; font-size: 12px; }
+.mg-people { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mg-people-add { display: flex; align-items: center; gap: 8px; padding-left: 8px; min-height: 28px; }
+
+/* MG5 (09D §6.4, card 7): the header's time indicator. One line that may shrink; a long item ends in the kit's ellipsis. */
+.mg-indicator { display: inline-flex; align-items: center; min-width: 0; max-width: 340px; flex: 0 1 auto; }
+/* The kit's pill sizes its line to the text (a column that does not stretch); these pass the indicator's width down so the ellipsis can happen. */
+.mg-indicator .sk-status, .mg-indicator .sk-status-line { max-width: 100%; }
+.mg-indicator .sk-status-detail { white-space: nowrap; }
+.mg-indicator-link { display: inline-flex; min-width: 0; max-width: 100%; padding: 0; border-radius: 999px; }
+
+/* MG8 (09D §5, card 7): the "In Manager" group of the New session results. Layout only; colours are tokens. */
+.mg-search-note { padding: var(--space-2); }
+.mg-hit-facts { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.mg-hit-facts > span + span::before { content: '·'; margin-right: 6px; }
+.mg-hit-upholstery { display: inline-flex; align-items: center; }
+.mg-swatch { display: inline-block; flex: none; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; overflow: hidden; background: var(--stage); vertical-align: middle; }
+.mg-swatch img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mg-picked-barcode { font-weight: var(--weight-medium); }
+
+/* MG8 (09D §8, card 7): the correction dialog's sentence. */
+.mg-correction-body { margin: 0 0 12px; }

@@ -26,12 +26,13 @@
  * | (MT1) `measuring_changed` (the whole snapshot) | `measuring()` | written only when its `rev` is higher than the kept one (MC-MT11) |
  * | (MT1) `tape_changed` / `tape_candidates_changed` | `tape()` / `tapeCandidates()` | written (the whole state / the whole list) |
  * | (MT1) `session_changed {s}` | `measuringProperties(s)` when kept | read now while shown, else marked stale |
+ * | (MG2) `work_changed` | every kept key under `['work']` (`workSettings()`, MG3 `workState()`) | marked changed; read again now where shown, else when shown |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
  */
 import type { QueryKey } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, type LabelsChanged, type PictureReady } from '@/services/events';
+import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, onWorkChanged, type LabelsChanged, type PictureReady } from '@/services/events';
 import { onWorkspaceEvents } from '@/services/events';
 import { onMeasuringChanged, onTapeChanged, onTapeCandidatesChanged, type MeasuringSnapshot, type TapeCandidate, type TapeState } from '@/services/measuring';
 import type { CameraStatus } from '@/services/camera';
@@ -343,6 +344,8 @@ export function ensureWindowBridge(): void {
     // CR30 (QC3): AI spending: read now while shown, else when it is shown again.
     void windowClient().invalidateQueries({ queryKey: qk.spending(), exact: true, refetchType: 'active' });
   }));
+  // MG2 (09D §4, card 1): Manager's settings, connection or photographer changed: every kept `['work']` key.
+  subscribe(() => onWorkChanged(() => { void windowClient().invalidateQueries({ queryKey: ['work'] }); }));
   stops.push(onAnyRevision(sessionId => {
     detailsChanged(sessionId);
     sessionChanged(sessionId);

@@ -294,6 +294,10 @@ pub struct PublishItem {
     /// ID4 (PB.3): the sendable dimension drawings at confirmation, in guide view order.
     #[serde(default)]
     pub frozen_illustrations: Vec<FrozenIllustration>,
+    /// MG7 (09D §7, R-MG8): the photographer chosen on this Mac when the publish was confirmed;
+    /// `None` when nobody was (then no completion is owed).
+    #[serde(default)]
+    pub frozen_worker: Option<String>,
 }
 
 impl PublishItem {

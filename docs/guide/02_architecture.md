@@ -486,9 +486,11 @@ wrapper `services/search.ts`. Saved pages:
    exit hook (`RunEvent::Exit` in `psm_desktop_lib::run`).
 2. The exit hook runs nothing before `quit::run` has started its **hard deadline** (a detached thread: at `QUIT_HARD_MS`
    = 6 s it logs `app.quit forced after_ms=<n>` and calls `quit::end_process` = `logging::flush()` then `libc::_exit(0)`).
-3. `quit::app_steps` = `"phone"` (`PhoneServer::stop`) and `"camera"` (the App's handles are resolved **inside** the
-   step, because a settings save can hold the App's lock, then `camera_runtime.shutdown()`: the helper gets `quit`, and
-   is killed after `quit_grace`). They run side by side; `run` waits at most `QUIT_CLEAN_MS` = 4 s, logs
+3. `quit::app_steps` = `"phone"` (`PhoneServer::stop`), `"work"` (MG3, MC-MG11 §10: `WorkService::quit(WORK_QUIT_MS
+   = 2000)`: retries and heartbeats are abandoned; if an activity is applied and no latch holds, one `set` nothing
+   (`takeOver: false`, `user`, never waking, never retried) waits at most 2 s) and `"camera"` (`camera_runtime.shutdown()`:
+   the helper gets `quit`, and is killed after `quit_grace`). The App's handles are resolved **inside** the first step
+   that needs them, once (a settings save can hold the App's lock). They run side by side; `run` waits at most `QUIT_CLEAN_MS` = 4 s, logs
    `app.quit clean=<bool> ms=<n> left=<names|->` and returns; the hook flushes the log and returns to Tauri.
 4. A step still running at the clean bound keeps running until the process ends (nothing waits for it); the helper then
    sees the end of its stdin. An end at any point is safe by H4.
@@ -520,6 +522,11 @@ actions both sides call: the Mac's `sessions_page`, `session_activate` (`open(h,
 then `session_switch::leave` (not `instant::arrange`, whose memory is the Mac's). A **phone-origin** action that switched
 emits `AppEvent::PhoneOpenedSession {session_id}` (open → `Some`, leave/finish → `None`); a Mac-origin one never does.
 One action, one switch: the other side follows from the event or the answer, never by switching again.
+**The time tracker hears both (MG3, MC-MG8 §1, §3; WR.1).** The window's `useCaptureTarget` (`App.tsx`) reports each
+change of its own target with `work_target_report` (session 1 and none as `null`; the first value after mount too)
+**before** the activatable gate, so an archived or shop-only item on screen is reported although it never becomes the
+capture folder; the follow branch (`marked.target === target`, a phone's switch) reports nothing, because the phone's
+action already told the tracker (`tell_the_mac` → `work.target(…, Cause::Phone)`).
 **Starting from the phone (CR24 SX8–SX10).** The same module holds the item actions the Mac's New session dialog calls
 (`items_search` → `search_items`, `items_search_shop` → `search_shop`, `items_next_sku` → `next_sku`, `item_types_list`
 → `item_types`, `item_adopt` / `item_refresh` → `adopt` / `refresh` (SH1's `item_pick`), `item_create` → `create_item`,
@@ -746,6 +753,11 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    (trimmed), never clears a field without a frozen value, reads back and fails with
    `attribute_verification` naming the key) → `done` (`published_at`, backup). Each step is idempotent and
    resumes after a crash (H4); `photo_links` rows track per-photo upload state and remote ids.
+   **The completion to Manager (MG7; MC-MG12 §1).** `confirm` freezes the current photographer into
+   `publish_items.frozen_worker` (`PublishWork::frozen_worker`, wired by `PublishService::set_work`). The `done`
+   step's `Store::complete_publish_item(…, completion)` inserts one `work_completions` row (`pending`) **in the same
+   transaction** as `published_at`, and only when tracking is on with a stored key and a photographer was frozen
+   (`services/work/outbox.rs::new_completion`); a failed commit writes neither.
 2a. **Details-only publish (H4, MC-H3.6).** For a session whose item is `Remote(_)` (archived or shop-only;
    an `Unknown` adopted item is read first with `RemoteItems::ensure_record`, a press, wired by
    `PublishService::set_remote`) `preview` answers no photos, no thumbnails, no announced removals,
@@ -893,6 +905,8 @@ while it is blocked, no shop read until `published_seq` changes (then the block 
 again). Persisted, so a relaunch does not ask again. Any other failed read keeps `VERIFY_RETRY` (900 s).
 
 ### Remote items (book `10H`; master plan `master_plan_archive.md` §4, §5 MC-H3, MC-H5; H1)
+**The shop-pictures fact (MG3, MC-MG10 (c)).** `item_retention.shop_pictures_at` is written once, by the first-open read (`ensure_record`) that found pictures; Refresh, bring back, clearing and SKU edits never clear it. The work tracker's published? reads it (an adopted item with shop pictures is published-item work).
+
 An item is **remote** when its pictures are only in the shop: **archived** (`item_retention.cleared_at` set) or
 **shop-only** (adopted from the search, linked, its session has no photo row, and its first read found pictures).
 `mechanisms::remote::remote_state(RemoteInput)` is the one rule (`Store::remote_input(session_id)` reads its input in
@@ -1090,6 +1104,139 @@ of that folder (`variant_background` → `resync_folder`).
   folder when absent or different and played with `/usr/bin/afplay` on a thread of its own (never blocks the bridge).
   Banners go through `tauri-plugin-notification` (registered in `run()`, used from Rust only: no capability entry, no
   npm package); macOS asks once to allow them and never tells the app a refusal.
+
+### Manager (work tracking and the item supplier) (book `09D`; `docs/implementation/master_plan_manager.md` §4, §5 AD; MG1)
+- **Ports and vocabulary (no Manager word, id prefix or contract code in core, H7):** `crates/core/src/ports/work.rs`
+  (`WorkTracker`: activity put/read, complete, mark time inaccurate, item status, workers, pause reasons, wake, wake
+  status, `awake_hours`; `ItemSupplier`: search, preview bytes; `WorkSettingsSlot`; `PublishWork` for MG7),
+  `domain/work.rs` (`WorkSettings`, `ItemRef`, `Activity`, `WorkError`/`Refusal`, `WakeStatus`, `KEY_ACCOUNT =
+  "work-tracker-api-key"`), `mechanisms/work.rs` (`item_ref`, `search_text`, `set_retry_delay_s`, `outbox_backoff_ms`,
+  `unlinked_description`).
+- **Service:** `crates/core/src/services/work/mod.rs` `WorkService` (MG1: settings, key, Test connection, the worker
+  and reason lists, the photographer; MG3+ add the tracker, wake, supplier, correction, outbox). Each save emits
+  `AppEvent::WorkChanged` (`work_changed`). Test connection is a `background` read of the workers; the lists are
+  `user` reads and never wake; without a key nothing is called.
+- **Adapter:** `crates/integrations/src/work/manager/` — `mod.rs` `ManagerAdapter` (addresses, headers: `X-API-KEY`
+  only to the configured server, `X-Beyo-Activity` on every API call, none on `/system/*`), `wire.rs` (the only home
+  of contract field names and codes; AD.3's answer mapping `classify`), `transport.rs` (`ManagerHttp`;
+  `ReqwestManager`: one client, **no redirects** (`Policy::none()`), connect 10 s, total 15 s; started at the first
+  call), `address.rs` (`checked_server`: https, or http to `localhost`/`127.0.0.1`/`[::1]`), `hours.rs` (Stockholm's
+  always-awake hours with `chrono-tz`).
+- **Settings and key:** the `work_tracker` slot of `settings.json` (`SettingsFileSlot` in `integrations/src/work/mod.rs`
+  fills the defaults; excluded from `App::build`'s rebuild diff, so a save never rebuilds the App); the key in the
+  Keychain account `work-tracker-api-key` through a second `RedactingSecrets` (registered for log redaction on set and
+  first read). `Lanes.work` (`WorkRuntime`) holds the process's `instanceId` (`psm-<uuid>`) across rebuilds.
+- **Tests:** `crates/testkit/src/fake_manager.rs` (`FakeManager`, an HTTP-level fake behind `ManagerHttp` with a small
+  contract model and script queues; registered per data folder by `work::with_test_manager`), `TestApp::with_manager()`;
+  rows in `crates/testkit/tests/suite/manager/`. No test reaches the network or production Manager.
+- **Local Manager:** `tools/manager_local/run.sh up|read|sleep|key|check` starts an isolated Manager from Manager's
+  own simulator machinery (own database `psm_local_manager`, own key in `~/.psm-local-manager/key`, a wake stub),
+  seeded with 09D §14.1's `PSMT-01…05`; Manager's repository is never edited.
+- **The activity tracker (MG3; 09D §6.1–§6.6, MC-MG8–MC-MG11, MC-MG13 §1–§2):** `services/work/tracker.rs`. Its memory
+  (`Tracker`) belongs to the process (`WorkRuntime.tracker`, shared by every `WorkService` a rebuild makes).
+  - *Inputs* (each only records and recomputes D; nothing sends from a command, TK.3): `target(session, Cause::Window |
+    Cause::Phone)` (the tracked session, MC-MG8: the window's own capture target or a phone `open`/`leave`/`finish`/
+    `start`, in arrival order; session 1 and none track no item; never `Store::active_session_id`), `input()` (window),
+    `phone_action()` (any non-read phone request, `phone/routes.rs` `action_by` and the capture route),
+    `photo_committed(session)` (an `EventHub` observer on `PhotoAdded`, `work::PhotoSignal`; only for the tracked
+    item), `idle_now()` (`apps/desktop/src-tauri/src/screen_lock.rs`: screen locked, Mac going to sleep),
+    `continue_here()` (Continue / Track here). Idle starts true at launch; idle by `idle_minutes` against `mono`.
+  - *D* (`mechanisms::work::desired`): `Off(reason)` · `Nothing` · `Task` · `Published` (published? from local facts:
+    `published_at`, `cleared_at`, `restored_at`, the write-once `shop_pictures_at`; `Pending` while a linked item's
+    first read is queued reports nothing). A tracked session whose row is gone becomes none (`Cause::Deleted`).
+  - *The sender* (MC-MG11 §2–§7): one request in flight; one sequence counter per instance from 1; coalescing without a
+    timer (a change while a `set` is in flight leads to one `set` naming D when free); `takeOver` = any photographer
+    cause folded since the last `set` (`Window`, `Phone`, `LeftIdle`, `Continue`, `Photographer`, `Deleted`,
+    `SwitchOff`); a failed `set` (5xx other than 502–504) is retried with its stored request at +1, 2, 4, 8, 16, 30 s
+    (asleep: the wake flow below); a `takeOver` `set` unanswered 60 s after it was built is replaced by a new one with
+    `takeOver: false`; heartbeats 60 s after the last request while an activity is applied (a failed one is dropped).
+  - *Answers* (09D §6.4, one `match`): `TrackerState` (13 kinds; `work_state`, `WorkChanged` only on a change);
+    latches `StoppedInManager` (`ended · changed_in_manager`) and `Superseded` (409) hold every request until Continue,
+    a target change or a photographer change; fallbacks per (item, item reference): no task → `non_task` with the pause
+    reason and the item; can't tell which item → `non_task` without the item; Off answers (401, worker, reason, invalid
+    request) last until the next save of Settings → Manager; accepted task work is stored in `work_items`.
+  - *Launch* (§6.5): the first tick after the window's first report or 5 s: `GET` the activity (`user`), then one `set`
+    of D (`takeOver: false`); never wakes, never retried. *Photographer change* (§9): `set` nothing for the old worker,
+    then D for the new. *Switching off*: one `set` nothing.
+  - *The activity lane* (TK.2): `work::start_activity_lane` in `App::build` (only with `run_startup`) ticks
+    `WorkService::tick` every 250 ms; joined in `shutdown` within `BACKGROUND_JOIN_BOUND`. Tests tick it through
+    `TestApp::tick`.
+- **The wake flow (MG4; 09D §6.7, MC-MG15, wake addendum §3; master plan §5 WJ):** `services/work/wake.rs`. **One**
+  `WakeFlow` per app, in the tracker's memory (`Inner.wake`); never a second instance or a flow per caller.
+  - *Joiners* (`Joiner`): a `set` (`Set(seq)`), a heartbeat, Test connection (`WorkService::test` answers `waking` at
+    once; its answer after `READY` lands in the settings status, `work_changed`), a search (`Search(query)`) and a
+    correction (`Correction(session)`) (MG6). Never
+    the launch `GET` / `set`, the quit `set`, Settings' lists or the outbox. A `set` naming nothing never joins (WJ.4):
+    asleep, it is done (applied = null); while a flow runs it is not even sent.
+  - *Still waiting* (`still_waiting`): a `set` while it is the pending one held `Hold::Wake` and D is not Off; a
+    heartbeat while an activity is applied (it is not re-sent: the next one goes on rhythm); Test while its page is open
+    (`work_test_stop` on the page's unmount). Nobody left → `work.wake end outcome=nobody`.
+  - *The status machine* (`WakeFlow::answer`, over `mono`): `POST /system/wake` once at start; `STARTING` → status
+    after `retry_after_seconds`; `SLEEPING` → wake again; 429 / 5xx / time-out → the same call 5 s later; `READY` →
+    each waiting `set` re-sent with its stored bytes (`Hold::Resend`: up to 3 more times 3 s apart on 502/503/504, then
+    MC-MG11 §6 without a new wake, `Hold::Woken`); `FAILED` → `Bar::Failed` (only `work_wake_retry`, Try again,
+    starts a flow); 403/404 → `WakeRefused` (Settings' `wake_refused`), unknown → `Unavailable`, 15 min → `WakeTooLong`
+    (`Bar::Other`: retries and heartbeats stay silent; the photographer's next `set` with `takeOver`, or Test
+    connection, may wake again). While a flow runs or `FAILED` bars it, a new `set` waits in it (a newer one replaces
+    a waiting one, WJ.5) and no heartbeat leaves.
+  - *The lane's turn* (`WorkService::tick`): the tracker's request, then the flow's call, then (after `READY`) the
+    re-sends (Test connection, the search, a correction); calls one after the other.
+- **The item supplier's search, the fold and the pick (MG6; 09D §5, MC-MG14, MC-MG6):** `services/work/supplier.rs`.
+  - *Search* (`WorkService::search`; `items_search_supplier` → `session_actions::search_supplier`, which passes the
+    shop's product types for the proposal): no key → `off`; under 3 or over 128 characters (trimmed) → `hits: []`, no
+    call; else one `GET …/session-manager/items/search?q=` (`user`). **One kept answer** (`Inner.search`): the last
+    query, its page, the shop types read once for it, and its images; a re-ask of the same query answers from it with
+    no call. Asleep → it joins the wake flow and answers `waking` at once; it waits while its query is still the last
+    asked (and, for the phone, asked within 10 s); after `READY` the lane re-sends it and says `work_search_ready
+    {query}` (`AppEvent::WorkSearchReady`); `items_search_supplier_stop` (the dialog closed) drops the kept answer and
+    its images. 401 also turns tracking Off (`KeyRefused`); any other non-hit answer → `unavailable`. The hits handed
+    out (`SupplierHitView`) never hold an address: `has_preview` / `has_swatch` only; `proposed_type` is the shop type
+    equal to the category (trimmed, any case; `mechanisms::work::proposed_type`).
+  - *Images* (`WorkService::image`, `items_supplier_image`): fetched by the backend through `ItemSupplier::preview`
+    (no key, no `X-Beyo-Activity`, the 15 s time-out), turned into a `data:` URL (`mechanisms::work::data_url`) and
+    kept only in the kept answer's memory; `None` with no call once the query is no longer the kept one. Nothing is
+    written to disk and the webview never gets the supplier's address.
+  - *Fold* (`mechanisms::work::fold`, pure; `items_supplier_fold` maps the window's row keys): a hit folds into the
+    first Mac row, else shop row, whose SKU or barcode equals its SKU or article number byte for byte, unless an
+    identifier contradicts; a row takes one hit, two hits wanting one row both stay unfolded, in Manager's order.
+  - *Pick* (`session_actions::pick_supplier`, `item_pick_supplier`; the phone's `start` from a hit uses it too): a
+    folded Mac row → that item; a folded shop row → `adopt` (as `item_adopt`); none → `create_item` under 05B (a taken
+    SKU refused, nothing created). Then `WorkService::link_pick` → `Store::link_supplier_item`: **one transaction**,
+    the `item_links` row (`manager`) when the item has none (a different one is kept, `work.link_kept`) and the barcode
+    when it has none. Only the item reference (`itemId`, `articleNumber`, `sku`) ever reaches the tracker (MC-MG6).
+  - *Phone* (MG6·U4, master plan §11; `phone/routes.rs`): `GET /api/phone/v1/items/search/manager?q=` →
+    `session_actions::search_supplier_folded` (the same search through `WorkService::search_from_phone`: a phone ask
+    keeps a waking search in the flow for 10 s after the last ask; each hit folded against the same query's Mac items
+    without a session and shop products) → `{state, items, truncated, phase}`, never a URL;
+    `GET …/items/search/manager/image?q=&supplier_id=&which=` → `{data_url}`; `POST /sessions/start` with
+    `from: {kind: "supplier", …}` (`StartFrom::Supplier`) runs `pick_supplier`, then `start`'s usual session step.
+- **The correction (MG6; 09D §8, MC-MG13 §2, §4, D10):** `services/work/correction.rs`. `work_item(session)` →
+  `correctable` (tracking configured: key, photographer, reason, switch on; and a stored `work_ref` for the item).
+  `work_correct` sends one `mark_inaccurate` (`user`; the current photographer, the item reference now, the stored
+  reference), built once and kept per session (`Inner.corrections`): `marked` / `already_marked` → `done` (a returned
+  reference is stored); `NO_RECORDED_TIME` / `NO_PHOTOGRAPHY_TASK` → `no_time`; a 5xx → `idle` and retried with the same
+  bytes at +1, 2, 4 … s while the dialog waits; asleep → joins the wake flow (`waking`), re-sent after `READY`; any
+  other answer → `failed`, logged, no retry (401 also turns tracking Off). Background answers emit `work_changed`; the
+  dialog reads `work_correction_get`; `work_correction_stop` (the dialog closed) ends it (and its wait).
+- **The completion outbox (MG7; 09D §7, MC-MG12, MC-MG13 §3, master plan TK.2):** `services/work/outbox.rs`.
+  - *The lane*: `work::start_outbox_lane` (thread `psm-work-outbox`, only with `run_startup`) ticks
+    `WorkService::outbox_tick` every 1 s; joined in `shutdown` within `BACKGROUND_JOIN_BOUND`. Tests tick it through
+    `TestApp::tick` (`pause_outbox` / `resume_outbox` hold it). It never shares the activity lane's turn.
+  - *The sender*: one row at a time, the oldest due `pending` row (`Store::work_completion_due`, by id); `held` rows
+    never block. For the row: a status read (`background`), then one `complete` (`background`) with
+    `markTimeInaccurate` = `mechanisms::work::mark_wanted` (status `open`, stepState `pending`, the row `untracked`)
+    and `photographyRef` = the status's ref when open, else the row's stored ref. A reference mismatch is re-sent
+    once without the reference. **It never wakes Manager and never joins a wake.**
+  - *Answers*: done / no task / step not open / item unknown → `final` (kept 30 days, pruned by
+    `work_completions_prune`); 5xx / bad reply → backoff (1 s doubling, capped at 600 s); asleep inside the
+    always-awake hours (`WorkTracker::awake_hours`, `integrations/src/work/manager/hours.rs`, Stockholm) → backoff, outside → the next start of the hours, or
+    sooner when any non-asleep answer or a wake's `READY` says Manager is awake (`OutboxMemory::last_awake`, fed by
+    the `AwakeWatch` port wrapper and `wake.rs`); 401, not deployed, worker and item refusals, any other 422 →
+    `held` with a reason. Every save of Settings → Manager (and key set / clear) releases held rows
+    (`work_completions_release_held`). No key → idle.
+  - *Health*: held rows raise `work_completions_held` (`<n> completion(s) to Manager waiting · Settings →
+    Manager`), cleared when none is held; `WorkSettingsView.held` lists them (SKU, reason). Log lines
+    `work.outbox row= attempt= outcome= mark=` and `work.outbox held row= reason=`; never the key or item data.
 
 ### Price labels (book `09C`; contracts ACC, MC-L3, MC-L4 in `docs/implementation/master_plan_labels.md` §5; L1)
 - **Port and vocabulary:** `crates/core/src/domain/label.rs` (label state, access, list, plan and run vocabulary,
@@ -1608,7 +1755,11 @@ kept at an exposure, at most 24 h) · `previews/remote/<item id>/cover-<12 hex o
 `photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`; CR14 `ensure_quick_pictures` — table
 `quick_pictures (exposure_id PK, file, width, height, seq, age_ms, created_at)`, its files in `<data>/quick/`; CR16
 `ensure_held_framings` — table `held_framings (exposure_id PK, values_json, revision, photo_id, photo_revision,
-updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
+updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); MG3's ensure step `ensure_work_tables` (`sqlite/ensure.rs`): `item_retention.shop_pictures_at` (the write-once shop-pictures fact, set only by the first-open read that found pictures, `set_remote_record(…, first_read: true)`; backfilled once from `remote_checked_at` when the column is added) and `work_items(item_id, task_first_at, task_last_at, work_ref, work_ref_at)` (accepted task work, MC-MG13; deleted with the session by `session_delete`); MG7 adds `publish_items.frozen_worker`
+(the photographer frozen at confirmation) and `work_completions(id, session_id, item_id, session_ref, worker_id,
+item_ref, work_ref, untracked, state pending/held/final, attempts, next_at, held_reason, result, final_at,
+created_at)` (the completion outbox, MC-MG12; `session_delete` detaches pending and held rows — `session_id` and
+`item_id` set to NULL — and deletes final ones); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
 | `settings.json` (`psm_infra::settings_file::Settings`; keys master plan §6.8) | `camera {receiver_port, passive_port_start, passive_port_end, auto_take_back}`, `document_id`, `preview_recipe`, `master_recipe`, `output_format {long_edge, quality}`, `style_name`, `default_shape`, `export_folder`, `preview_delay_s`, `theme`, `sku_prefix`, `integration {kind, shop_domain, api_version, client_id, client_secret, condition_photos_key}`, `storage {min_free_gb, retention_days_after_publish}`, `export {prepare_masters}`, `commerce {inventory_default}`, `research` (an opaque slot; shape in §Research), `conversations {server, sound, banner}` (C1; read live through `ConversationSettingsSlot`, the default server stored as none, never rebuilds the App), `phone {enabled, port}` (LV2; never rebuilds the App). A file that does not parse never stops the app (health `settings_invalid`) |
 | Keychain (`infra/keychain.rs`; names in `domain/camera.rs::secrets`) | service `com.loorenz.sessionmanager.camera`, accounts `access-auth-user`, `access-auth-password`, `ftp-password`, the three `research-*-key` accounts (§Research), and `conversations-api-key` (C1: the Pricing key, registered for log redaction on `set` and on the first read). What research redacts and the export looks for (`integrations::research_secret_values`): the three `research-*-key` accounts plus the client secret, nothing of the camera's (A9: the short FTP code turned up by chance in records and image headers). Shopify client id/secret: `settings.json` only; access token: memory only |
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |
@@ -1743,9 +1894,13 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `tokens.css`): `SettingsShell`, `SettingsNav`, `PageHeader` (+ `PageHeader.Divider`; not the app's header
   `features/shell/PageHeader`, imported as `AppHeader` where both are needed), `UndoButton`, `SaveStatus`, `QuietButton`,
   `PrimaryButton`, `DangerTextButton`, `QuietSelect`, `FieldSelect`, `Segmented`, `Switch`, `Menu`, `Disclosure`,
-  `FormGrid`, `ItemList`, `CanvasStage`, `Dialog`, `Assistant`. They wrap `components/ui/*` or Radix (`radix-ui`).
+  `FormGrid`, `ItemList`, `CanvasStage`, `Dialog`, `Assistant`, and (MG2; book `09D` card 7) the two generic parts
+  `StatusPill` (`tone: neutral | ok | warn | error | busy`, the pill is the `role="status"` element, `busy` shows the
+  small `.sk-spinner`, optional `action` button and `detail` line) and `SecretField` (a secret kept outside the
+  window: `stored` draws eight dots with `Replace key` / `Remove key`, else a `type="password"` input; it never
+  receives or keeps a stored value). They wrap `components/ui/*` or Radix (`radix-ui`).
   `features/settings/SettingsPage.tsx` renders the app header, then `SettingsShell` with the kit's `SettingsNav`:
-  **Level 1** = `levelOne(showResearch)` from `features/settings/categories.tsx` (`CATEGORIES`, the 13 in order;
+  **Level 1** = `levelOne(showResearch)` from `features/settings/categories.tsx` (`CATEGORIES`, the 14 in order;
   Research, Writer, AI spending and Illustrator only when research is set up); **Level 2** = `levelTwo(category, ctx)`,
   a small config (`{title, onBack, scope?, items: link | group | rich | add}`) the drawer slides to; Dimensions has
   the first (VA2, below), every other category has `null`. A category without a Level 2 shows its old page in the slot:
@@ -1754,6 +1909,66 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   its Save footer (Capture One, Camera, Export and previews, Shopify) and the unsaved-changes leave guard.
   `features/settings/SettingsNav.tsx` keeps only `openSettingsSection`, `SETTINGS_SECTION_EVENT`,
   `takeRequestedSection` and the type `SettingsSection` (its old component is gone).
+  **Settings → Manager and "Who's shooting?" (MG2; book `09D` §4, cards 1 and 7; `master_plan_manager.md` §4.6, §4.9).**
+  `features/manager/` holds the window's Manager screens. `ManagerPage.tsx` is the `manager` category's page (after
+  Pricing; `SettingsPage` hides `LegacyPages` while it shows, as for Dimensions; no Level 2): kit parts only
+  (`PageHeader` with the connection `StatusPill` and `Test connection`, `FormGrid`, `SecretField`, `ItemList`,
+  `QuietSelect`, `FieldSelect`, `Switch`, `SaveStatus`; `manager.css` is layout only), **always saved**: each change is
+  one `workSettingsSave` of that field (addresses and idle minutes on Enter or on leaving the field), its answer
+  written to the kept settings (`writeAnswer(qk.workSettings(), …)`). It reads `reads.workSettings()` (key
+  `['work','settings']`); `work_changed` (`services/events.ts` `onWorkChanged`) makes the bridge mark every
+  `['work']` key changed. The key goes in through `workKeySet` and never comes back (the page learns only
+  `key_stored`). Manager's lists are ON_DEMAND and asked only at a person's step: the pause reasons when the page
+  opens (and again when the photographer they belong to changes, or after a Test connection that connected), the
+  workers when `Add photographer` is pressed; a list that cannot be read shows the Mac's text and is not asked again
+  by itself (never a timer: a list never wakes Manager). The Time tracking switch is disabled, with its hint, until a
+  key, a photographer **chosen as shooting** and a pause reason exist (`WorkService::save` refuses otherwise).
+  `texts.ts` holds §4.9's page texts and the pill's state → text map. `PhotographerPicker.tsx` is the header's
+  picker, mounted in both variants of `features/shell/Header.tsx` before `CameraDot`: a kit `Menu` named by the
+  photographer shooting now, else `Who's shooting?`; items are the chosen photographers, then `Nobody`
+  (`workPhotographerSet`, remembered by the Mac); it renders nothing while Settings → Manager has no photographers.
+  **The time indicator (MG5; book `09D` §6.4, §6.7, card 7; `master_plan_manager.md` §4.9, §6 D3–D5).**
+  `features/manager/TimeIndicator.tsx`, mounted in both variants of `Header.tsx` after the picker and before
+  `CameraDot`, reads `reads.workState()` (`work_state`, key `['work','state']`; `work_changed` reads it again) and
+  draws it as the kit's `StatusPill` (the pill is the `role="status"`, `aria-live="polite"` element; the wake's phase
+  is its `detail`; a long text ends in the kit's ellipsis with the whole text as `title`). The words, the tone and the
+  action of every state come from one pure mapping, `stateView` in `features/manager/texts.ts` (`INDICATOR`): Continue
+  and Track here → `workContinue`, Try again → `workWakeRetry`, Settings → `openSettingsSection('manager')`; `Time
+  tracking off` is itself a kit button that opens Settings → Manager; idle (or a state the window does not know)
+  shows nothing. **The window computes and shows no time**: no `Date`, no interval, no duration in `features/manager/`;
+  the only timer keeps `Tracking resumed` for 4 s (D5).
+  **Manager in the New session search, the correction and held completions (MG8; book `09D` §5, §7, §8, cards 5 and
+  7; `master_plan_manager.md` §4.6, §4.9, D10, D11).** `features/manager/ManagerGroup.tsx` holds `useManagerSearch` and
+  `ManagerGroup`, both used by `features/sessions/NewSessionDialog.tsx`: Manager is asked (`searchItemsSupplier`) at the
+  shop search's debounce once the trimmed text has 3…128 characters; only the answer for the box's current text is
+  shown or folded; **the fold is asked of the Mac** (`foldItemsSupplier`, with the dialog's Mac rows under `mac:<item
+  id>` and shop rows under `shop:<external id>`) whenever the Mac, shop or Manager answer changes, and the window never
+  compares identifiers itself. A folded row reads `… · in Manager`; the group (heading `In Manager`, the dialog's own
+  result rows) lists the hits left, `More in Manager: type more`, `Nothing in Manager`, `Starting Manager…` (it listens
+  to `work_search_ready` only while it waits and asks again for the box's text), or a `Manager unavailable` note in
+  place of the group; `off` (and a failed ask) shows nothing. **Images only as data:** a preview or swatch is asked
+  with `itemsSupplierImage` and put in an `<img>` only when the answer starts with `data:`; anything else leaves the
+  neutral tile. Picking an unfolded hit opens the dialog's new-item step prefilled (SKU, else `nextSku()`; the type
+  proposed; the article number shown as the barcode) and Create session calls `itemPickSupplier` (`folded: null`,
+  `title: ''`: the Mac names the item by its SKU); picking a folded row calls `itemPickSupplier` with `folded: {kind:
+  'item', item_id}` or `{kind: 'shop', external_id}` (the Mac adopts; the window does not call `adoptItem`) and then
+  opens the session as for that row. Closing the dialog calls `searchItemsSupplierStop` when Manager was asked.
+  `features/manager/CorrectionDialog.tsx` (the kit's `Dialog`, buttons and `StatusPill`) opens from
+  `SessionActionsMenu` (`features/sessions/DeleteSession.tsx`), which shows `Time on this item was wrong…` only when
+  `reads.workItem(sessionId)` (`work_item`, key `['work','item',sessionId]`, asked fresh each time the menu opens)
+  answers `correctable`; nothing is sent before `Mark time as wrong` (`workCorrect`, once); while the answer is `waking`
+  or `idle` it reads `workCorrectionGet` at each `work_changed`; closing after sending calls `workCorrectionStop`.
+  `features/manager/HeldList.tsx` (the kit's `ItemList`) lists `work_settings_get().held` on `ManagerPage` as
+  `Completions waiting` (`heldLine` in `texts.ts`); Health names the item `work_completions_held` `Manager completions`
+  (`names` in `features/health/HealthPage.tsx`).
+  **The phone's group (MG8·U3; master plan §11).** `phone/components/ManagerGroup.tsx` (`useManagerSearch`,
+  `ManagerGroup`) in `SessionsScreen.tsx`'s start list: `searchManager` (`GET /items/search/manager`, ON_DEMAND in
+  `PHONE_CLASSES`) at `SHOP_SEARCH_MS` for 3…128 characters, the older text's request aborted; while the answer is
+  `waking` the same route is asked again every 3 s for as long as the box holds that text. The fold comes with each hit
+  (`folded`, decided by the Mac): the phone only looks it up to mark the Mac or shop row `· in Manager` and to start it
+  as `{kind: 'supplier', folded}`; an unfolded hit opens `NewItemSheet` prefilled (`barcode`, `proposedType`; the SKU is
+  the hit's, else `newItem`'s) and starts `{kind: 'supplier', folded: null, title: ''}`. Images through `managerImage`,
+  shown only when `data:`. Texts in `phone/state.ts` `TEXT`; look from `phone.css` only.
   **The Dimensions category (VA2; book `08E` VA-D3, VA-D5, VA-D6; master plan settings §5 SH.3, SH.6, UD).**
   `SettingsPage` holds where Dimensions is (SH.1: `{itemType, subPage: 'measurements' | 'views', viewId, setId}`) and
   hides `LegacyPages` while Dimensions is shown (`LegacyPages` has no dimensions section any more).

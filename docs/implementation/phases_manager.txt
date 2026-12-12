@@ -1,0 +1,14 @@
+# Manager: finding items and the photographer's time (book 09D, RATIFIED 2026-12-11, E31; inventory E32–E33, R48; branch feature/manager-integration, worktree ../Photo-Session-Manager-manager). One runner phase per milestone, units inside (flow.md §10; master_plan_manager.md §2–§3).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Each needs the one before it approved (the Tracker line of its plan file); MG1 needs a green baseline on this branch. No projection (owner); the inventory's MC-MG8…MC-MG16 are implemented verbatim, master_plan_manager.md §5 fills what they leave to planning.
+# Screen milestones carry `implementer: fable` (MG2, MG5, MG8); backend milestones use the runner's default (Codex; Claude Opus when Codex is out): MG1, MG3, MG4, MG6, MG7, MG9. difficulty: high on MG3, MG4, MG7.
+# Try-outs and MG9 run against an isolated local Manager started by tools/manager_local/run.sh (MG1·U4; Docker's Postgres on :5433 and Redis on :6380 must be up). Production Manager and its wake service are never called; Manager's repository is never edited.
+MG1_connection
+MG2_settings_page
+MG3_activity_tracker
+MG4_wake_flow
+MG5_time_indicator
+MG6_manager_search
+MG7_completion_outbox
+MG8_search_and_correction_screens
+MG9_live_check

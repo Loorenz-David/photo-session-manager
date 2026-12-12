@@ -1,6 +1,6 @@
 import { goTo } from '@/lib/routes';
 
-export type SettingsSection = 'capture-one' | 'camera' | 'phone' | 'export-and-previews' | 'shopify' | 'pricing' | 'storage' | 'research' | 'writer' | 'ai-spending' | 'shooting-templates' | 'dimensions' | 'illustrator';
+export type SettingsSection = 'capture-one' | 'camera' | 'phone' | 'export-and-previews' | 'shopify' | 'pricing' | 'manager' | 'storage' | 'research' | 'writer' | 'ai-spending' | 'shooting-templates' | 'dimensions' | 'illustrator';
 
 /** A28: another page can open Settings on one section (the conversations panel → Pricing). */
 export const SETTINGS_SECTION_EVENT = 'psm:settings-section';

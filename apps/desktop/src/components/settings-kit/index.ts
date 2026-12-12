@@ -14,6 +14,8 @@ export { Dialog } from './Dialog';
 export { FormGrid } from './FormGrid';
 export { PageHeader } from './PageHeader';
 export { SaveStatus } from './SaveStatus';
+export { StatusPill, type StatusTone } from './StatusPill';
+export { SecretField } from './SecretField';
 export { UndoButton } from './UndoButton';
 export { NOT_MADE, useSaveStatus, type SaveState, type SaveStatusHandle } from './useSaveStatus';
 export { useUndoStack, type UndoEntry, type UndoStack } from './useUndoStack';

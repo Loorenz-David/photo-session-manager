@@ -37,6 +37,7 @@ import { getForm, getPreset, listDefinitions, type Form, type Group } from '@/se
 import { itemStockGet, stockDefaultGet, stockLocations } from '@/services/stock';
 import { getAppPaths, getHealth } from '@/services/health';
 import { lensResults, researchMatches, savedPages, sourceField } from '@/services/search';
+import { workItem, workSettingsGet, workState } from '@/services/work';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -210,6 +211,12 @@ export const reads = {
   measuringProperties: (sessionId: number) => queryOptions({ queryKey: qk.measuringProperties(sessionId), queryFn: () => measuringProperties(sessionId) }),
   tape: () => queryOptions({ queryKey: qk.tape(), queryFn: tapeGet }),
   tapeCandidates: () => queryOptions({ queryKey: qk.tapeCandidates(), queryFn: tapeCandidates }),
+  /** MG2: Settings → Manager and the header's "Who's shooting?" (never the key: only whether one is stored). */
+  workSettings: () => queryOptions({ queryKey: qk.workSettings(), queryFn: () => workSettingsGet() }),
+  /** MG3: the time indicator's state (09D §6.4; `work_changed` marks it changed). */
+  workState: () => queryOptions({ queryKey: qk.workState(), queryFn: () => workState() }),
+  /** MG8 (09D §8): whether the session's time can be corrected (tracking configured and Manager knows the item). */
+  workItem: (sessionId: number) => queryOptions({ queryKey: qk.workItem(sessionId), queryFn: () => workItem(sessionId) }),
 };
 
 /**

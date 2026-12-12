@@ -105,6 +105,14 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
         .route("/api/phone/v1/session/finish", post(session_finish))
         .route("/api/phone/v1/items/search", get(items_search))
         .route("/api/phone/v1/items/search/shop", get(items_search_shop))
+        .route(
+            "/api/phone/v1/items/search/manager",
+            get(items_search_manager),
+        )
+        .route(
+            "/api/phone/v1/items/search/manager/image",
+            get(items_search_manager_image),
+        )
         .route("/api/phone/v1/items/new", get(items_new))
         .route("/api/phone/v1/sessions/start", post(session_start))
         .route("/api/phone/v1/sessions/{id}/fields", get(session_fields))
@@ -374,6 +382,14 @@ where
     action_by(shared, route, headers, query, None, move |h, _, _| f(h)).await
 }
 
+/// MG3 (MC-MG9 §1 (b)): records a paired phone's action as an activity signal (it only records:
+/// the work tracker's lane sends).
+fn phone_signal(handles: &AppHandles) {
+    if let Err(error) = handles.work.phone_action() {
+        tracing::warn!(target: "psm::work", %error, "work.phone signal not recorded");
+    }
+}
+
 /// SX7 (CR23): the `outcome=` of a remembered outcome (`ok` or `refused:<code>`).
 fn outcome_text(outcome: &Outcome) -> String {
     match outcome {
@@ -423,6 +439,8 @@ where
             Ok(pairing) => pairing,
             Err(e) => return (None, false, refused(&e), NO_VIEW),
         };
+        // MG3 (MC-MG9 §1 (b), D6): a phone action is the photographer at work.
+        phone_signal(&handles);
         crate::phone::ws::ensure_fed(&shared, &handles);
         let id = match request {
             Ok(id) => id,
@@ -762,6 +780,8 @@ async fn capture(
             Ok(pairing) => pairing,
             Err(e) => return (None, false, refused(&e)),
         };
+        // MG3 (MC-MG9 §1 (b), D6): the shutter is an action too.
+        phone_signal(&handles);
         let id = match request {
             Ok(id) => id,
             Err(e) => return (Some(pairing.id), false, refused(&e)),
@@ -1417,6 +1437,97 @@ async fn items_search_shop(
                 .map(phone_hit)
                 .collect();
             Ok(serde_json::json!({ "items": items }))
+        },
+    )
+    .await
+}
+
+/// MG6·U4 (master plan §11) `GET /items/search/manager?q=`: `{state, items, truncated, phase}` —
+/// the item supplier's hits, each with the Mac or shop row it folds into; never a URL.
+async fn items_search_manager(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    Query(params): Params,
+) -> Response {
+    use psm_core::{domain::work::WakePhase, services::work::SupplierSearch};
+    let query = params.get("q").cloned().unwrap_or_default();
+    api(
+        shared,
+        "/api/phone/v1/items/search/manager",
+        token_of(&headers, q.as_deref()),
+        move |h, _| {
+            let (answer, folded) = session_actions::search_supplier_folded(h, &query)?;
+            let empty = |state: &str| {
+                serde_json::json!({"state": state, "items": [], "truncated": false, "phase": null})
+            };
+            Ok(match answer {
+                SupplierSearch::Hits { hits, truncated } => {
+                    let items: Vec<serde_json::Value> = hits
+                        .iter()
+                        .zip(folded.into_iter().chain(std::iter::repeat(None)))
+                        .map(|(hit, folded)| {
+                            serde_json::json!({
+                                "kind": "manager",
+                                "supplier_id": hit.supplier_id,
+                                "sku": hit.sku,
+                                "barcode": hit.barcode,
+                                "category": hit.category,
+                                "upholstery": hit.upholstery.as_ref().map(|u| serde_json::json!({
+                                    "name": u.name, "code": u.code,
+                                })),
+                                "proposed_type": hit.proposed_type,
+                                "folded": folded,
+                            })
+                        })
+                        .collect();
+                    serde_json::json!({
+                        "state": "hits", "items": items, "truncated": truncated, "phase": null,
+                    })
+                }
+                SupplierSearch::Waking { phase } => {
+                    let mut out = empty("waking");
+                    out["phase"] = match phase {
+                        Some(WakePhase::Database) => "database".into(),
+                        Some(WakePhase::Server) => "server".into(),
+                        Some(WakePhase::Application) => "application".into(),
+                        Some(WakePhase::HealthCheck) => "health_check".into(),
+                        None => serde_json::Value::Null,
+                    };
+                    out
+                }
+                SupplierSearch::Unavailable => empty("unavailable"),
+                SupplierSearch::Off => empty("off"),
+            })
+        },
+    )
+    .await
+}
+
+/// MG6·U4 (master plan §11) `GET /items/search/manager/image?q=&supplier_id=&which=`:
+/// `{data_url}` — a kept hit's preview or swatch as data, `null` when there is none.
+async fn items_search_manager_image(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    Query(params): Params,
+) -> Response {
+    use psm_core::services::work::ImageKind;
+    let query = params.get("q").cloned().unwrap_or_default();
+    let supplier_id = params.get("supplier_id").cloned().unwrap_or_default();
+    let which = params.get("which").cloned().unwrap_or_default();
+    api(
+        shared,
+        "/api/phone/v1/items/search/manager/image",
+        token_of(&headers, q.as_deref()),
+        move |h, _| {
+            let which = match which.as_str() {
+                "preview" => ImageKind::Preview,
+                "swatch" => ImageKind::Swatch,
+                _ => return Err(Error::InvalidData("which: preview or swatch".into())),
+            };
+            let data_url = h.work.image(&query, &supplier_id, which)?;
+            Ok(serde_json::json!({ "data_url": data_url }))
         },
     )
     .await

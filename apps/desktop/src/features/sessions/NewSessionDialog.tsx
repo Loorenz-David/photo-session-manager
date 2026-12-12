@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -10,6 +10,9 @@ import { freshRead, reads } from '@/lib/query';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import { createSession, ServiceError } from '@/services/sessions';
 import type { FormField } from '@/services/attributes';
+import { ManagerGroup, useManagerSearch, type FoldRow, type ManagerHit } from '@/features/manager/ManagerGroup';
+import { SEARCH } from '@/features/manager/texts';
+import { itemPickSupplier } from '@/services/work';
 import { ResultThumb } from './ResultThumb';
 import { SessionProperties } from './SessionProperties';
 import { usePictures } from './usePictures';
@@ -38,6 +41,15 @@ function inShop(item: Item): boolean {
 function foundByBarcode(item: Item, typed: string): boolean {
   return !!item.barcode && typed.trim() !== '' && item.barcode === typed.trim();
 }
+
+/** MG8 (MC-MG14 §2): a result row's key in the Manager fold: a Mac item by its id, a shop product by its shop id. */
+function foldKey(item: Item): string {
+  return item.id !== 0 ? `mac:${item.id}` : `shop:${item.external_id ?? ''}`;
+}
+function foldRows(items: Item[]): FoldRow[] {
+  return items.map(item => ({ key: foldKey(item), sku: item.sku, barcode: item.barcode }));
+}
+const NO_ITEMS: Item[] = [];
 
 function conflictText(check: SkuCheck): string | null {
   if (!check.conflict) return null;
@@ -69,6 +81,8 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   const [skuCheck, setSkuCheck] = useState<SkuCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<PropertiesStep | null>(null);
+  // MG8 (09D §5, card 5): the Manager hit being made into a new item (the new-item step, prefilled from it).
+  const [picked, setPicked] = useState<ManagerHit | null>(null);
   const skuInput = useRef<HTMLInputElement>(null);
   const currentTitle = useRef('');
 
@@ -94,6 +108,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     setSkuCheck(null);
     setError(null);
     setStep(null);
+    setPicked(null);
     let alive = true;
     nextSku()
       .then(proposal => alive && setSku(current => current || (proposal ?? '')))
@@ -162,7 +177,13 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
 
   const searchDone = title !== '' && searchedFor === title;
   const shopDone = debouncedShop === title && shopFor === title;
-  const results = [...(searchDone ? localResults : []), ...(shopDone ? shopResults : [])];
+  const macShown = searchDone ? localResults : NO_ITEMS;
+  const shopShown = shopDone ? shopResults : NO_ITEMS;
+  const results = [...macShown, ...shopShown];
+  // MG8 (09D §5): Manager's hits for the box's text, and which of them are these Mac and shop rows (decided by the Mac).
+  const macRows = useMemo(() => foldRows(macShown.filter(item => item.id !== 0)), [macShown]);
+  const shopRows = useMemo(() => foldRows(shopShown.filter(item => item.id === 0)), [shopShown]);
+  const manager = useManagerSearch({ open, title, debounced: debouncedShop, mac: macRows, shop: shopRows });
   const exactTitle = results.some(item => item.title.trim().toLowerCase() === title.toLowerCase());
   const showCreate = searchDone && !exactTitle;
   const checked = skuCheck !== null && skuCheck.sku === typedSku;
@@ -193,6 +214,17 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   const ruleKeysOf = (item: Item): Promise<string[]> => (item.item_type.trim() ? freshRead(reads.ruleKeys(item.item_type)).catch(() => []) : Promise.resolve([]));
 
   const openAction = useAction(async (item: Item) => {
+    // MG8 (MC-MG14 §3): a row Manager's hit folded into is picked through the Mac's pick (it reuses the Mac item or
+    // adopts the shop product, then adds the Manager link and the barcode); the session then opens as for that row.
+    const hit = manager.folded.get(foldKey(item));
+    if (hit) {
+      const folded = item.id !== 0 ? { kind: 'item' as const, item_id: item.id } : { kind: 'shop' as const, external_id: item.external_id ?? '' };
+      const local = await itemPickSupplier({ supplier_id: hit.supplier_id, folded, sku: item.sku, title: item.title, item_type: item.item_type, barcode: hit.barcode });
+      const refreshed = item.id !== 0 && local.origin === 'linked' ? refreshItem(local.id).catch(() => local) : null;
+      const keys = ruleKeysOf(local);
+      await proceed(local, (await createSession(local.id)).id, keys, refreshed);
+      return;
+    }
     if (item.id === 0 && item.external_id) {
       // A shop hit becomes a local item first (its id is what the session needs).
       const local = await adoptItem(item.external_id);
@@ -210,8 +242,22 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     void openAction.run(item);
   }
 
+  /** MG8 (card 5): an unfolded Manager hit opens the new-item step prefilled: its SKU (else the proposal), its type. */
+  function pickHit(hit: ManagerHit) {
+    setPicked(hit);
+    setCreating(true);
+    setError(null);
+    setItemType(hit.proposed_type ?? '');
+    if (hit.sku !== null) { setSku(hit.sku); return; }
+    nextSku().then(proposal => { if (proposal) setSku(proposal); }).catch(() => undefined);
+  }
+
   const createAction = useAction(async () => {
-    const item = await createItem({ sku: typedSku, title, itemType });
+    // MG8 (MC-MG14 §3): confirmed from a Manager hit, the Mac makes the item under 05B (no title of Manager's: the Mac
+    // names it by its SKU), with the Manager link and the article number as its barcode.
+    const item = picked
+      ? await itemPickSupplier({ supplier_id: picked.supplier_id, folded: null, sku: typedSku, title: '', item_type: itemType, barcode: picked.barcode })
+      : await createItem({ sku: typedSku, title, itemType });
     const keys = ruleKeysOf(item);
     await proceed(item, (await createSession(item.id)).id, keys);
   }, failure => setError(errorText(failure)));
@@ -232,6 +278,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
             onValueChange={value => {
               setQuery(value);
               setCreating(false);
+              setPicked(null);
               setError(null);
             }}
             placeholder="Title, SKU or barcode"
@@ -250,12 +297,13 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
                         {item.sku}
                         {item.item_type ? ` · ${item.item_type}` : ''} · {inShop(item) ? 'in the shop' : 'local item'}
                         {foundByBarcode(item, title) ? ` · barcode ${item.barcode}` : ''}
+                        {manager.folded.has(foldKey(item)) ? ` ${SEARCH.folded}` : ''}
                       </small>
                     </span>
                   </CommandItem>
                 ))}
                 {showCreate && (
-                  <CommandItem value="create" onSelect={() => setCreating(true)} disabled={openAction.busy} className="result-row">
+                  <CommandItem value="create" onSelect={() => { setPicked(null); setCreating(true); }} disabled={openAction.busy} className="result-row">
                     <span className="result-thumb" aria-hidden>
                       <Plus />
                     </span>
@@ -266,6 +314,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
                   </CommandItem>
                 )}
               </CommandGroup>
+              <ManagerGroup search={manager} onPick={pickHit} disabled={openAction.busy} />
             </CommandList>
           )}
         </Command>
@@ -296,6 +345,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
               <Button type="submit" disabled={!canCreate || createAction.busy} aria-busy={createAction.busy ? 'true' : undefined}>Create session{createAction.busy ? '…' : ''}</Button>
             </div>
             <ItemTypePicker id="new-item-type" value={itemType} onChange={setItemType} types={types} failed={typesFailed} />
+            {picked?.barcode && <p className="mg-note mg-picked-barcode">Barcode {picked.barcode} · from Manager</p>}
             {conflict && <p className="sku-message">{conflict}</p>}
           </form>
         )}

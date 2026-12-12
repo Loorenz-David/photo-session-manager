@@ -153,4 +153,11 @@ export const qk = {
   tape: () => ['tape'] as const,
   /** The tapes found nearby while Settings › Tape scans. */
   tapeCandidates: () => ['tape', 'candidates'] as const,
+  // MG2 — Manager (book 09D). Every key starts with `'work'`: `work_changed` marks the whole prefix changed.
+  /** Settings → Manager: the addresses, the photographers, who is shooting, the connection (never the key). */
+  workSettings: () => ['work', 'settings'] as const,
+  /** MG3: what the time indicator shows (MG5 draws it). */
+  workState: () => ['work', 'state'] as const,
+  /** MG8: whether a session's ⋯ menu offers "Time on this item was wrong…" (09D §8). */
+  workItem: (sessionId: number) => ['work', 'item', sessionId] as const,
 };
