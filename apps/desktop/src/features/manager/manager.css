@@ -11,5 +11,7 @@
 
 /* MG5 (09D §6.4, card 7): the header's time indicator. One line that may shrink; a long item ends in the kit's ellipsis. */
 .mg-indicator { display: inline-flex; align-items: center; min-width: 0; max-width: 340px; flex: 0 1 auto; }
+/* The kit's pill sizes its line to the text (a column that does not stretch); these pass the indicator's width down so the ellipsis can happen. */
+.mg-indicator .sk-status, .mg-indicator .sk-status-line { max-width: 100%; }
 .mg-indicator .sk-status-detail { white-space: nowrap; }
 .mg-indicator-link { display: inline-flex; min-width: 0; max-width: 100%; padding: 0; border-radius: 999px; }

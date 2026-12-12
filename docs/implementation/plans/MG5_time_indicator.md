@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MG5 — The time indicator (book `09D` §6.4, §6.7, card 7; master plan §4.1 `TrackerState`, §4.9)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-12, opus, review r1: perimeter = the 9 declared paths over `bf896754^..f274422b` + close `ad74de8b`; Review mode green (manager/shell/query 24 files 144 tests, kit 50, typecheck); implementer's full-suite stamp stands; 19 of 20 rows hold with a boundary test that fails on a wrong outcome; **B1 MG5-R1-F1**: C5(c)'s ellipsis does not happen in WebKit (a 60-character SKU's pill runs ~235 px past the 340 px indicator over the camera dot; the waking text overflows too), fix in `manager.css`; H1–H8 hold; no assumption contradicts 09D; 0 owner cards; 3 backlog notes in `backlog_manager/MG5_time_indicator.md`; handoff_MG5_time_indicator_review_r1.md)
+**Tracker:** IMPLEMENTED (2026-12-12, fable, fix 1: MG5-R1-F1 resolved as written, one rule in `manager.css` (`.mg-indicator .sk-status, .mg-indicator .sk-status-line { max-width: 100%; }`); WebKit measurement: the 60-character SKU's pill now ends at the indicator's edge (469, was 704) with an ellipsis, the waking sentence too (469, was 475), short texts and the action states unchanged; no test added or edited (the finding forbids a layout test); closing gate once: `npm run build` green, `npm run typecheck` green, `npm test` 303 files / 2173 tests green; 0 owner cards; handoff_MG5_time_indicator_fix_r2.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -219,3 +219,35 @@ with an ellipsis inside 340 px; short texts unchanged). Files: `apps/desktop/src
 **Notes** (`backlog_manager/MG5_time_indicator.md`): StrictMode (dev builds) keeps `Tracking resumed` forever when the
 indicator mounts while the kept state is `resumed` (probe-confirmed); the MG4 "FAILED bar after a passing Test
 connection" note is still open; plan lesson on layout rows and the DTO's `note` field.
+
+### 2026-12-12 — fix 1 (fable): MG5-R1-F1
+**Changed.** `apps/desktop/src/features/manager/manager.css` only: the finding's rule as written,
+`.mg-indicator .sk-status, .mg-indicator .sk-status-line { max-width: 100%; }`, with one comment line saying why
+(the kit's pill is a column that does not stretch its line, so the indicator's width has to be passed down). No
+component, test, kit or guide file changed; no test added (the finding says not to add a layout test).
+**Measured (WebKit 27.2, Playwright's build 2336; scratch page outside the repo that links the repo's own `kit.css`
+and `manager.css`; global `border-box`; a 1 000 px flex row, "Who's shooting?" before, a 10 px dot after; system
+font).** Indicator right edge 469 in the long rows, camera dot at 477.
+
+| Text | Pill right edge before → after | Ellipsis before → after |
+|---|---|---|
+| `Tracking · PSMT-` + 55 × `X` (60-character SKU) | 704 → **469** | no → **yes** |
+| the same + ` · Manager can't tell which item` | 880 → **469** | no → **yes** |
+| `Starting Manager… time tracking starts when it is ready` (spinner, detail `Starting the database`) | 475 → **469** | no → **yes** |
+| the 60-character SKU in a 300 px row (the indicator shrinks to 202 px) | 655 → **282** (= the indicator's edge) | no → **yes** |
+| `Tracking · PSMT-01`; `… · Manager can't tell which item`; `Tracking was stopped in Manager` + Continue; `Manager couldn't start` + Try again + detail; `Time tracking off` (link); `Time tracking unavailable` + Settings | unchanged (269, 447, 349, 288, 255, 303) | not needed |
+
+Every row is one line (pill height 23 px throughout). The built stylesheet (`dist/assets/main-*.css`) carries the rule.
+**Judgment calls.** None beyond the comment line. **Divergences.** None.
+**Observations for the reviewer.**
+- *The waking sentence is now always cut by a few pixels.* Its full width is 312 px of text in the system font; with
+  the spinner and the pill's padding it needs about 346 px, 6 px more than the indicator's 340 px (Assumption 8), so its
+  last letters give way to the ellipsis (text box 306 px for 312 px of text), with the full sentence as the `title`. Before the fix the same 6 px spilled out of the box.
+  This is the outcome the finding measured and asked for; widening the 340 px is outside this fix's perimeter.
+- *The font.* The app's font is Archivo, loaded from Google Fonts, and falls back to the system font. Like the r1
+  probe, this measurement used the system font (Archivo is not installed on this Mac and the probe made no network
+  call). Widths in Archivo differ by some pixels; the clamping does not depend on the font.
+- *Not looked at by eye in the running app* (no `tauri dev` run in this session).
+**Checks (the plan's Closing gate, once, one after the other, on `60812352` + this one-file diff).**
+`npm run build` green (vite's chunk-size warning only); `npm run typecheck` green; `npm test` 303 files / 2 173 tests
+passed (the `p33_split_grid` flake did not appear). No cargo command (no Rust file changed).
