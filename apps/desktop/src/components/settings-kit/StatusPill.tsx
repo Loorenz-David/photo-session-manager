@@ -14,7 +14,7 @@ export function StatusPill({ tone, children, action, detail }: {
 }) {
   return <span className="sk-status">
     <span className="sk-status-line">
-      <span className="sk-status-pill" role="status" data-tone={tone}>
+      <span className="sk-status-pill" role="status" aria-live="polite" data-tone={tone}>
         {tone === 'busy' ? <span className="sk-spinner" aria-hidden="true" /> : <span className="sk-status-dot" aria-hidden="true" />}
         <span className="sk-status-text">{children}</span>
       </span>

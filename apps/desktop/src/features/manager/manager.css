@@ -8,3 +8,8 @@
 .mg-field .sk-page-alert { margin: 0; font-size: 12px; }
 .mg-people { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .mg-people-add { display: flex; align-items: center; gap: 8px; padding-left: 8px; min-height: 28px; }
+
+/* MG5 (09D §6.4, card 7): the header's time indicator. One line that may shrink; a long item ends in the kit's ellipsis. */
+.mg-indicator { display: inline-flex; align-items: center; min-width: 0; max-width: 340px; flex: 0 1 auto; }
+.mg-indicator .sk-status-detail { white-space: nowrap; }
+.mg-indicator-link { display: inline-flex; min-width: 0; max-width: 100%; padding: 0; border-radius: 999px; }

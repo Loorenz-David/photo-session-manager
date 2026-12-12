@@ -4,7 +4,7 @@
  * shown as they come.
  */
 import type { StatusTone } from '@/components/settings-kit';
-import type { WorkSettings, WorkTest } from '@/services/work';
+import type { WorkSettings, WorkState, WorkTest } from '@/services/work';
 
 export const TEXTS = {
   page: 'Manager',
@@ -67,4 +67,78 @@ const OFF: Record<string, string> = {
 
 export function offText(off: string | null): string | undefined {
   return off === null ? undefined : OFF[off];
+}
+
+/**
+ * MG5 (book 09D §6.4, §6.7, wake §3.4; `master_plan_manager.md` §4.9): the header time indicator's exact words.
+ */
+export const INDICATOR = {
+  tracking: 'Tracking',
+  published: 'published',
+  noTask: 'no Photography task',
+  cannotTell: "Manager can't tell which item",
+  resumed: 'Tracking resumed',
+  stopped: 'Tracking was stopped in Manager',
+  superseded: 'Continued on another device',
+  unavailable: 'Time tracking unavailable',
+  offline: 'Time tracking offline',
+  notReady: 'Manager is not ready yet',
+  waking: 'Starting Manager… time tracking starts when it is ready',
+  wakeFailed: "Manager couldn't start",
+  operator: 'contact the Manager admin',
+  tooLong: 'Manager is taking too long to start',
+  managerUnavailable: 'Manager unavailable',
+  off: 'Time tracking off',
+  continue: 'Continue',
+  trackHere: 'Track here',
+  tryAgain: 'Try again',
+  settings: 'Settings',
+} as const;
+
+/** The wake's phase in words (wake §3.4); a phase the Mac does not name is `Starting…`. */
+const PHASES: Record<string, string> = {
+  database: 'Starting the database',
+  server: 'Starting the server',
+  application: 'Starting Manager',
+  health_check: 'Final checks',
+};
+const PHASE_UNKNOWN = 'Starting…';
+
+/** What the state offers: `continue` (Continue and Track here are one command, D3), `retry` (Try again), `settings`
+ *  (a button that opens Settings → Manager) or `link` (the indicator itself opens Settings → Manager, D4). */
+export type IndicatorAction = { kind: 'continue' | 'retry' | 'settings' | 'link'; label: string };
+export type IndicatorView = { text: string; detail?: string; tone: StatusTone; action?: IndicatorAction };
+
+/** Off because nothing is set up or the switch is off (D4); every other off reason is a refusal by Manager. */
+const OFF_QUIET = new Set(['disabled', 'not_configured']);
+
+/**
+ * The one mapping from the tracker's state to what the indicator shows (§4.9): its words, the quiet line under them,
+ * the tone and the action. `null`: nothing is shown (idle, no tracked item, or a state this window does not know).
+ * No time is computed or shown here (09D §6.4).
+ */
+export function stateView(state: WorkState): IndicatorView | null {
+  switch (state.state) {
+    case 'tracking': {
+      const item = `${INDICATOR.tracking} · ${state.sku ?? ''}`;
+      if (state.note === 'no_task') return { text: `${item} · ${INDICATOR.noTask}`, tone: 'warn' };
+      if (state.note === 'cannot_tell') return { text: `${item} · ${INDICATOR.cannotTell}`, tone: 'warn' };
+      return { text: state.kind === 'published' ? `${item} · ${INDICATOR.published}` : item, tone: 'ok' };
+    }
+    case 'resumed': return { text: INDICATOR.resumed, tone: 'ok' };
+    case 'stopped_in_manager': return { text: INDICATOR.stopped, tone: 'warn', action: { kind: 'continue', label: INDICATOR.continue } };
+    case 'superseded': return { text: INDICATOR.superseded, tone: 'warn', action: { kind: 'continue', label: INDICATOR.trackHere } };
+    case 'offline': return { text: INDICATOR.offline, tone: 'warn' };
+    case 'not_ready': return { text: INDICATOR.notReady, tone: 'warn' };
+    case 'waking': return { text: INDICATOR.waking, detail: (state.phase && PHASES[state.phase]) || PHASE_UNKNOWN, tone: 'busy' };
+    case 'wake_failed': return { text: INDICATOR.wakeFailed, detail: state.needs_operator ? INDICATOR.operator : undefined, tone: 'error', action: { kind: 'retry', label: INDICATOR.tryAgain } };
+    case 'wake_too_long': return { text: INDICATOR.tooLong, tone: 'error' };
+    case 'unavailable': return { text: INDICATOR.managerUnavailable, tone: 'error' };
+    case 'wake_refused': return { text: INDICATOR.unavailable, tone: 'error', action: { kind: 'settings', label: INDICATOR.settings } };
+    case 'off':
+      return state.note === null || OFF_QUIET.has(state.note)
+        ? { text: INDICATOR.off, tone: 'neutral', action: { kind: 'link', label: INDICATOR.off } }
+        : { text: INDICATOR.unavailable, tone: 'error', action: { kind: 'settings', label: INDICATOR.settings } };
+    default: return null;
+  }
 }
