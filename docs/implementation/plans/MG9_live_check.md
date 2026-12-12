@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG9 — Live check against a local Manager (book `09D` §14, §14.1, MC-MG13 §3 (the owed probe); M-MG1–M-MG4, M-MG2, M-MG6)
 
-**Tracker:** IMPLEMENTED
+**Tracker:** APPROVED (2026-12-12, opus, review r1 APPROVED_WITH_NOTES: perimeter = the declared paths over `f27250a3^..4b787e15` (second checkpoint formatting only); reviewer's own `tools/manager_local/run.sh live` (evidence redirected to a scratch file) 29 passed, 0 failed, 74 calls all to 127.0.0.1, Manager repo clean at `944cb02c`, database dropped; non-loopback `--server` refused (exit 2); `cargo fmt --check` clean; orchestrator's closing stamp (build, workspace 4412/0, clippy, typecheck, `npm test` 2206/307) stands; all 15 rows checked by the run at Manager's own records and would fail on a wrong outcome; no app file changed; H1–H8 hold; 0 blocking, 4 notes in backlog_manager/MG9; 0 owner cards; handoff_MG9_live_check_review_r1.md)
 
 > **Resume note (orchestrator, 2026-12-12).** The first implement session was cut off by a usage limit
 > mid-way through Unit 1. Its work is uncommitted in the working tree (tools/manager_local edits and
@@ -143,3 +143,52 @@ the evidence; no file under Manager's repository changed.
   run. Added the planned guide and launcher documentation. Assumption: the prior run's files
   are a useful checkpoint, but MG9 stays NOT_STARTED until the unit command and closing gate
   can run. No production app file was changed.
+
+### 2026-12-12 — review r1 (opus, pipeline-reviewer): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `f27250a3` (the unit, run blocked in the implementer's sandbox) and
+`4b787e15` (the orchestrator's completion: a complete 29/29 run outside the sandbox, the closing gate, `cargo fmt --all`)
+in `git log`; worktree clean.
+**Perimeter.** `git diff --stat f27250a3^ 4b787e15` = the handoff's declared files exactly: `crates/testkit/
+{src/test_app.rs, examples/manager_live.rs}`, `tools/manager_local/{run.sh, live.sh, manager_local.py, read.py,
+README.md}`, the evidence, two guide files, the plan and the handoff. `git diff -w f27250a3 4b787e15` on the example is
+line wrapping only. No app crate or UI file changed.
+**Checks (Review mode).** The reviewer ran `tools/manager_local/run.sh live` once with `PSM_LIVE_EVIDENCE` set to a
+scratch file, so the committed evidence was not rewritten. Result: **29 passed, 0 failed**, PSM_ROWS 25/0, 74 calls through the
+host guard, Manager's repository status empty before and after (`944cb02c`), `psm_local_manager` dropped.
+Changed input: `--server http://example.com` → "Refusing to run", exit 2. `cargo fmt --all -- --check` clean. The
+orchestrator's closing stamp stands (build, `cargo test --workspace` 4412/0, clippy, typecheck, `npm test` 2206/307).
+**Verified correct (by reading `manager_live.rs` against each row).**
+- Host guard (C6(b)). Every Manager call goes through the injected transport: activity, completion, correction,
+  search, pick, the wake calls and previews all use `self.http`. The guard parses the host and exits 3 with `PSM_ABORTED`
+  before sending anything not on `127.0.0.1`. `main` refuses non-loopback addresses before any call. `live.sh` fails the row on a
+  non-zero exit or `PSM_ABORTED`, and compares Manager's `git status --short` before and after.
+- C1(a) compares the seven `GET …/activity` readings to the exact list. The completion must be `200 completed`. Exactly
+  two heartbeats `unchanged`, and the quit sends nothing. C1(b) reads Manager's own tables (`read --json`). PSMT-01:
+  one Photography step `completed`, records > 0, time > 0, credited only `psm-test`, task `ready`. PSMT-02: one step
+  `paused`, credited `psm-test`.
+- C2(a): both launches' first PUT is `set`, sequence 1, 200. Manager's `ownerInstanceId` differs between the launches and
+  equals each sent `instanceId`. C2(b): the guard forwards the first `set`, then reports a timeout. The retry's body
+  equals the dropped body byte for byte, Manager answers `unchanged`/`stale_ignored` (the row allows both), and exactly
+  one working record exists, still `working`.
+- C3(a)/(b): the exact status and code of the refusal, then a 200 `non_task` `set`. For C3(a), Manager's current
+  activity carries the configured reason id. For C3(b), there is no item and the description is `photographing PSMA-02`.
+  C3(c): Manager's own `transition_step_state` pauses the step (no UI automation, H5). The next heartbeat is
+  `ended · changed_in_manager`, the state is `StoppedInManager`, and there is no PUT at all for 180 s with input. Continue
+  sends a `takeOver` `set`, Manager answers 200, and the current task is PSMT-01 again. C3(d): 409 `INSTANCE_SUPERSEDED`,
+  `Superseded`, then Track here makes this instance Manager's owner.
+- C4(a)/(b)/(c): the sent `markTimeInaccurate` (true / false / false), Manager's answer (`completed` / `completed` /
+  `already_completed`), and Manager's `recorded_time_marked_wrong` column read back (marked / not / not). C4(c) is read
+  before the later PSMT-01 correction. C5(a): `NoTime` + `NO_RECORDED_TIME`, then `[Done+marked, Done+already_marked]`.
+  C5(b): 5 PSMT hits; the stored `manager` link = the hit's `itemId`; barcode `PSMA-01`.
+- C6(a): the evidence has every row, the date and both commits. A scan finds none of the state file's key, reason id or
+  worker ids. The reviewer's id-pattern scan of both evidence files is empty.
+**Assumptions.** The test helper `with_manager_transport` is inside the plan's Core mechanisms. The prior session's
+29-PASS output was superseded by the orchestrator's complete run. The PSMT-05 reference was stored from an `open`
+status read before the correction. None contradicts 09D. The last one shows that the app offers no correction for a
+never-worked, unpublished item (note 1; told to the owner in the narrative).
+**H1–H8.** Hold. No app code changed. The publish runs through `confirm_as_shown` on the fake shop (H1). Fake RAWs are
+written only in the test app's temp capture root (H2). There is no pixel or UI automation (H3, H5). The test helper lives
+in testkit, not core (H7, H8). No production Manager, wake service or Shopify was called.
+**Notes (backlog_manager/MG9_live_check.md).** (1) No correction is offered for a never-worked, unpublished item.
+(2) C3(c) runs on PSMT-01 before the scripted day. (3) Two lenient checks (C5(b) status cross-check, C4(b) `paused`
+precondition). (4) The Review log lacked the orchestrator's completion.
