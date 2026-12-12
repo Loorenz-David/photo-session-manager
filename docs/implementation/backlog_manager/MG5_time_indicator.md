@@ -20,3 +20,18 @@
     plan row whose outcome is layout (ellipsis, one line, width) should name a WebKit measurement (Playwright WebKit on
     the kit CSS, or the manual try-out) as its evidence. The C3 rows wrote `off: '<reason>'`; `WorkStateDto` carries the
     reason in `note` (implementer Assumption 1). Route: coordinator, plan wording.
+- **MG5 reviewer r2 (note): the waking sentence is always cut by its last few letters.**
+  - `Starting Manager… time tracking starts when it is ready` needs about 346 px with the spinner and the pill's
+    padding (system font, WebKit 27.2); the indicator is at most 340 px (implementer Assumption 8), so after fix 1 it
+    reads `…when it is rea…` with the whole sentence as the `title`. This is the measured outcome F1 asked for, and
+    C5(c) allows an ellipsis. Archivo (the app's font) will move it by a few pixels either way. Route: owner look
+    question at the try-out (a slightly wider limit, e.g. 352 px, or shorter words in master plan §4.9), else nothing.
+- **MG5 reviewer r2 (note): when the header squeezes the indicator, an action button runs past it.**
+  - Reviewer WebKit probe (scratch page linking the repo's `kit.css` + `manager.css`, a 260 px flex row): the pill
+    shrinks to the indicator's edge with an ellipsis, but `Continue`, `Try again` and `Settings` end 72–77 px past the
+    indicator and over the camera dot's stand-in. At the normal width (1 000 px row) every action state fits with room
+    to spare. Not made worse by fix 1 (before it, the whole line was sized to its text). Not shown reachable: the
+    window's minimum width is 1 100 px and the real session header was not measured. The fix session saw the same
+    shape with a long text plus a button (its observation 2). Route: MG8 (same feature folder) or the kit
+    (`.sk-status-line` could let the pill shrink before the button, e.g. `flex: 0 1 auto` on the pill, `flex: none` on
+    the button), only if the try-out shows it.

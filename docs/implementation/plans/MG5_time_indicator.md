@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MG5 — The time indicator (book `09D` §6.4, §6.7, card 7; master plan §4.1 `TrackerState`, §4.9)
 
-**Tracker:** IMPLEMENTED (2026-12-12, fable, fix 1: MG5-R1-F1 resolved as written, one rule in `manager.css` (`.mg-indicator .sk-status, .mg-indicator .sk-status-line { max-width: 100%; }`); WebKit measurement: the 60-character SKU's pill now ends at the indicator's edge (469, was 704) with an ellipsis, the waking sentence too (469, was 475), short texts and the action states unchanged; no test added or edited (the finding forbids a layout test); closing gate once: `npm run build` green, `npm run typecheck` green, `npm test` 303 files / 2173 tests green; 0 owner cards; handoff_MG5_time_indicator_fix_r2.md)
+**Tracker:** APPROVED (2026-12-12, opus, re-review r2: APPROVED_WITH_NOTES; perimeter = `617f1bfd` touches only `manager.css` + its records; MG5-R1-F1 resolved as written, confirmed by a reviewer WebKit 27.2 run on the committed CSS (60-character SKU and waking sentence end at the indicator edge with the kit ellipsis, short and action states unchanged); manager vitest 6 files / 41 green, typecheck green, fix stamp (build, typecheck, `npm test` 303/2173) stands; no MUST; 2 new notes in `backlog_manager/MG5_time_indicator.md`; 0 owner cards; handoff_MG5_time_indicator_review_r2.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -251,3 +251,20 @@ Every row is one line (pill height 23 px throughout). The built stylesheet (`dis
 **Checks (the plan's Closing gate, once, one after the other, on `60812352` + this one-file diff).**
 `npm run build` green (vite's chunk-size warning only); `npm run typecheck` green; `npm test` 303 files / 2 173 tests
 passed (the `p33_split_grid` flake did not appear). No cargo command (no Rust file changed).
+
+### 2026-12-12 — re-review r2 (opus): APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat 617f1bfd`: `apps/desktop/src/features/manager/manager.css` (+2), the fix handoff, this
+plan (Tracker line, Review log). Exactly F1's allowed files. `6c454f1a` adds only the re-review prompt.
+**F1 resolved.** The rule is the correction verbatim (`.mg-indicator .sk-status, .mg-indicator .sk-status-line
+{ max-width: 100%; }`). Variation run by the reviewer (Playwright 1.65.1, WebKit 27.2, a scratch page linking the
+repo's own `kit.css` and `manager.css` at `617f1bfd`): rows A–I at 1 000 px reproduce the fix's table (60-character SKU
+and waking sentence: pill right 469 = indicator right, ellipsis yes, camera-dot stand-in at 477; short and action
+states unchanged); added a 260 px row for C, F, G, H, I and SKU+Continue: every pill ends at the indicator's edge with
+an ellipsis, one line (23 px).
+**Checks.** `npx vitest run src/features/manager` 6 files / 41 green; `npm run typecheck` green (both run as the prompt
+directs; code tree identical to the fix's stamp, which stands: build green, `npm test` 303 files / 2 173 tests). No Rust
+changed, so no cargo command.
+**Triage.** No blocking item remains, so no MUST.
+**Notes** (`backlog_manager/MG5_time_indicator.md`): the waking sentence is always cut by its last few letters at
+340 px (owner look question); in the 260 px probe row the `Continue` / `Try again` / `Settings` buttons end 72–77 px
+past the indicator (not made worse by the fix, and not shown reachable at the 1 100 px minimum window).
