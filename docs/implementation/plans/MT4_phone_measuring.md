@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MT4 — Measuring from the phone (book `10I` §The phone, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT11, MC-MT12; screens)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (opus, implement r1) — 2 units, 8 criteria / 25 rows tested at their boundaries (new: 3 test files, 28 tests); build, typecheck, `npm test` 320 files / 2283 tests green; no Rust file changed
+**Tracker:** APPROVED 2026-12-12 (opus) — review r1: APPROVED_WITH_NOTES. Perimeter = the declared paths (`4764ebe6^..fd63c826`, 21 files, no Rust); build, typecheck, `npm test` 2283/2283 green (reviewer run); 25/25 rows hold at their boundaries; no assumption contradicts 10I; H1–H8 hold; 6 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT3_phone_api.md`.)
@@ -161,3 +161,24 @@ both screens), `05_working.md` (trying the phone page with the development tape)
   note; not in U2's Files list); a test helper `phone/__tests__/mt4_helpers.ts` beside the three test homes; the page
   imports `useNotice` from `features/measuring/` (MT2's, shared, not copied). The old-container test
   (`lv3_drawers` C24) is unchanged: it is the older-Mac case (no `measuring` feature).
+- **2026-12-12 — review r1 (opus): APPROVED_WITH_NOTES.** **Perimeter:** `git diff --stat 4764ebe6^ fd63c826` = the
+  21 paths the handoff declares (U1 + U2; deviations `words.ts` `phoneDoneNote`, `mt4_helpers.ts`, the pinned
+  `cr30_read_guard` lists, all declared); closing checkpoint `441f8c20` = tracker + handoff. No Rust file. **Gate run by
+  the reviewer** (code tree `fd63c826`, clean): `npm run build` exit 0 (chunk-size warning only), `npm run typecheck`
+  exit 0, `npm test` 320 files / 2283 tests passed. **Verified correct:** all 25 rows have a test at their boundary
+  (the real `api.ts`/`socket.ts` against `FakeMac`/`FakeSocket`) that fails on a wrong outcome: C1(a) exact open body,
+  request id and one Properties GET; C1(b) leave body + drawer back at 0%; C1(c) `done` → drawer at 105% (photos),
+  `session_switched` → closed; C1(d) no request after the tap and the empty container; C2(a–c) drawer content, battery
+  hidden at `null`, reconnect with id, needs-action mark from a socket `tape` message; C3(a–d) kinds, exact field
+  bodies with distinct ids, − disabled at 0, item_type, continue; C4(a–b); C5(a) 20 → 20 → 21 (keepMeasuring's `>=`
+  drop); C5(b) one GET each after `drop`/`accept` with the new answers shown; C5(c) `1`/`12`/`121` at 60 ms steps and
+  the notice once for 1.6 s, same id ignored; C6(a) exact URL with `pair`, one lines GET, `data-zoom` = `zoomTo(line 9)`;
+  C6(b) image gone after its `error`, `Front` kept; C6(c) `2 of 4`, row order and values, exact choose bodies; C7(a–c)
+  keypad input focused with `inputmode=decimal`, `45,5` sent as typed, refusal text kept + notice 1.6 s, one count of 4
+  at 800 ms; C8(a–c). Layout read against the design file (390 / 44 / 358 r20 `#f5f5f3` / card r18, 26 / 40 px / 54 px
+  rows / 52 px pills and fields at 17 px / 56 px − +): matches. **Assumptions 1–12** read against 10I §The phone,
+  §The design, MC-MT6, MC-MT11, MC-MT12: none contradicts. **H1–H8**, secrets, no live services: hold (UI only; the
+  pairing token in the drawing URL as the phone's other images). **Notes** (6, `backlog_tape/MT4_phone_measuring.md`):
+  a run's lingering notice flashes at page open (shared `useNotice`, Mac too); half-typed card text lost when a tape
+  press moves the card; no resend of measuring actions after a lost answer; MT3 N2 (lines of a removed illustration)
+  still open; master plan §3's "cr30 unchanged" line contradicts its pinned lists; C6(b)'s 404 answer is decorative.
