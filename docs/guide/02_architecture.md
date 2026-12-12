@@ -1898,7 +1898,13 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `StatusPill` (`tone: neutral | ok | warn | error | busy`, the pill is the `role="status"` element, `busy` shows the
   small `.sk-spinner`, optional `action` button and `detail` line) and `SecretField` (a secret kept outside the
   window: `stored` draws eight dots with `Replace key` / `Remove key`, else a `type="password"` input; it never
-  receives or keeps a stored value). They wrap `components/ui/*` or Radix (`radix-ui`).
+  receives or keeps a stored value), and (MGCa; book `09D` §6.4, E37; `master_plan_manager.md` §12 KT-A) `Avatar`
+  (`{ name, dot? }`: a round `aria-hidden` mark with the name's first character upper-cased, a person mark while
+  there is no name, and one `.sk-avatar-dot` when `dot`) and the `Menu`'s optional additions: `header` (a block above
+  the items that is not an item), an item's `checked` (a checkbox item; the check is drawn by `kit.css`, so the item's
+  text stays its label), `heading` (a label before the item, after a separator unless it is first),
+  `separatorBefore`, and `bare` (the trigger is only its content, and its `aria-label` is its tooltip). Callers that
+  pass none of them render as before. They wrap `components/ui/*` or Radix (`radix-ui`).
   `features/settings/SettingsPage.tsx` renders the app header, then `SettingsShell` with the kit's `SettingsNav`:
   **Level 1** = `levelOne(showResearch)` from `features/settings/categories.tsx` (`CATEGORIES`, the 14 in order;
   Research, Writer, AI spending and Illustrator only when research is set up); **Level 2** = `levelTwo(category, ctx)`,
@@ -1921,34 +1927,47 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `key_stored`). Manager's lists are ON_DEMAND and asked only at a person's step: the pause reasons when the page
   opens (and again when the photographer they belong to changes, or after a Test connection that connected), the
   workers when `Add photographer` is pressed; a list that cannot be read shows the Mac's text and is not asked again
-  by itself (never a timer: a list never wakes Manager). The Time tracking switch is disabled, with its hint, until a
-  key, a photographer **chosen as shooting** and a pause reason exist (`WorkService::save` refuses otherwise).
-  `texts.ts` holds §4.9's page texts and the pill's state → text map. `PhotographerPicker.tsx` is the header's
-  picker, mounted in both variants of `features/shell/Header.tsx` before `CameraDot`: a kit `Menu` named by the
-  photographer shooting now, else `Who's shooting?`; items are the chosen photographers, then `Nobody`
-  (`workPhotographerSet`, remembered by the Mac); it renders nothing while Settings → Manager has no photographers.
-  **The time indicator (MG5; book `09D` §6.4, §6.7, card 7; `master_plan_manager.md` §4.9, §6 D3–D5).**
-  `features/manager/TimeIndicator.tsx`, mounted in both variants of `Header.tsx` after the picker and before
-  `CameraDot`, reads `reads.workState()` (`work_state`, key `['work','state']`; `work_changed` reads it again) and
-  draws it as the kit's `StatusPill` (the pill is the `role="status"`, `aria-live="polite"` element; the wake's phase
-  is its `detail`; a long text ends in the kit's ellipsis with the whole text as `title`). The words, the tone and the
-  action of every state come from one pure mapping, `stateView` in `features/manager/texts.ts` (`INDICATOR`): Continue
-  and Track here → `workContinue`, Try again → `workWakeRetry`, Settings → `openSettingsSection('manager')`; `Time
-  tracking off` is itself a kit button that opens Settings → Manager; idle (or a state the window does not know)
-  shows nothing. **The window computes and shows no time**: no `Date`, no interval, no duration in `features/manager/`;
-  the only timer keeps `Tracking resumed` for 4 s (D5).
+  by itself (never a timer: a list never wakes Manager). The Time tracking switch is disabled until a key, a
+  photographer **chosen as shooting** and a pause reason exist (`WorkService::save` refuses otherwise); its note, which
+  is also its `title`, names what is missing (`switchNote` in `texts.ts`, §12 SN: `Needs a key, a photographer and a
+  pause reason` down to one part, and `Choose who's shooting in the header` when photographers are listed and nobody
+  is chosen). `texts.ts` holds §4.9's page texts and the pill's state → text map.
+  **The header avatar (MGCa; book `09D` §6.4, E37; `master_plan_manager.md` §12 AV, DOT, D16–D24; it replaced MG2's
+  `PhotographerPicker` and MG5's `TimeIndicator`).** `features/manager/ManagerAvatar.tsx` is the header's **only**
+  Manager element, mounted once per variant of `features/shell/Header.tsx` as the **last** child of the header's
+  action area (the Sessions page after `New session`; a session after the ⋯ menu slot; Unassigned after `Assign
+  product`). It renders nothing without a stored key (`key_stored`); otherwise the kit's `Menu` (`bare`) whose trigger
+  is the kit's `Avatar` with the initial of the photographer shooting (the person mark when nobody is), named
+  `Who's shooting: <username>` / `Who's shooting?`. **The dot** shows only when `needsAttention(state, held)`
+  (`texts.ts`) is true: tracking off by a refusal, `wake_refused`, `offline`, `wake_failed`, `wake_too_long`,
+  `unavailable`, or at least one held completion; then the name ends in ` · Time tracking needs attention`. Never for
+  off by choice, `waking`, `idle`, `superseded`, `tracking` (any note), `resumed`, `stopped_in_manager`, `not_ready`.
+  **The panel**, top to bottom: the state block (the kit's `StatusPill`, `role="status"`, `aria-live="polite"`, with
+  `stateView`'s words, tone and detail, and `<n> completion(s) waiting` when completions are held; no block when idle
+  and none wait); the state's action as the first item (`Continue` / `Track here` → `workContinue`, `Try again` →
+  `workWakeRetry`); `Who's shooting?` over Settings' photographers, the current one checked, then `Nobody` when two or
+  more are listed (`workPhotographerSet`, its answer written to `qk.workSettings()`); `Manager settings` →
+  `openSettingsSection('manager')`. It reads `reads.workSettings()` and, through `features/manager/useTrackerView.ts`,
+  `reads.workState()` (`work_state`, key `['work','state']`); `work_changed` reads both again. The words, the tone and
+  the action of every state come from one pure mapping, `stateView` in `texts.ts` (`INDICATOR`); the panel offers its
+  `continue` and `retry` actions as items, and `Manager settings` stands for its `settings` and `link` actions.
+  **The window computes and shows no time**: no `Date`, no interval, no duration in `features/manager/`; the only
+  timer is `useTrackerView`'s, which keeps `Tracking resumed` for 4 s (D5; one effect starts and clears it).
   **Manager in the New session search, the correction and held completions (MG8; book `09D` §5, §7, §8, cards 5 and
   7; `master_plan_manager.md` §4.6, §4.9, D10, D11).** `features/manager/ManagerGroup.tsx` holds `useManagerSearch` and
   `ManagerGroup`, both used by `features/sessions/NewSessionDialog.tsx`: Manager is asked (`searchItemsSupplier`) at the
   shop search's debounce once the trimmed text has 3…128 characters; only the answer for the box's current text is
   shown or folded; **the fold is asked of the Mac** (`foldItemsSupplier`, with the dialog's Mac rows under `mac:<item
   id>` and shop rows under `shop:<external id>`) whenever the Mac, shop or Manager answer changes, and the window never
-  compares identifiers itself. A folded row reads `… · in Manager`; the group (heading `In Manager`, the dialog's own
-  result rows) lists the hits left, `More in Manager: type more`, `Nothing in Manager`, `Starting Manager…` (it listens
+  compares identifiers itself. A folded row reads `… · in Manager`; the group (heading `In Manager`) lists the hits left, each
+  on **the same card as every other result** (MGCa, E36: `features/sessions/ResultCard.tsx`, which the dialog's Mac
+  and shop rows render through too; title = the hit's SKU, else its article number; line = `resultLine`: SKU, proposed
+  type, `in Manager`, and `barcode <b>` when the typed text is its barcode; picture = `Thumb` with Manager's preview,
+  else the first letter of the type or the title; no category, upholstery or swatch is read), `More in Manager: type more`, `Nothing in Manager`, `Starting Manager…` (it listens
   to `work_search_ready` only while it waits and asks again for the box's text), or a `Manager unavailable` note in
-  place of the group; `off` (and a failed ask) shows nothing. **Images only as data:** a preview or swatch is asked
-  with `itemsSupplierImage` and put in an `<img>` only when the answer starts with `data:`; anything else leaves the
-  neutral tile. Picking an unfolded hit opens the dialog's new-item step prefilled (SKU, else `nextSku()`; the type
+  place of the group; `off` (and a failed ask) shows nothing. **Images only as data:** the preview (the only image
+  asked for, and only when the hit has one) comes from `itemsSupplierImage` and is put in an `<img>` only when the
+  answer starts with `data:`; anything else leaves the tile's letter. Picking an unfolded hit opens the dialog's new-item step prefilled (SKU, else `nextSku()`; the type
   proposed; the article number shown as the barcode) and Create session calls `itemPickSupplier` (`folded: null`,
   `title: ''`: the Mac names the item by its SKU); picking a folded row calls `itemPickSupplier` with `folded: {kind:
   'item', item_id}` or `{kind: 'shop', external_id}` (the Mac adopts; the window does not call `adoptItem`) and then
@@ -1967,8 +1986,11 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `waking` the same route is asked again every 3 s for as long as the box holds that text. The fold comes with each hit
   (`folded`, decided by the Mac): the phone only looks it up to mark the Mac or shop row `· in Manager` and to start it
   as `{kind: 'supplier', folded}`; an unfolded hit opens `NewItemSheet` prefilled (`barcode`, `proposedType`; the SKU is
-  the hit's, else `newItem`'s) and starts `{kind: 'supplier', folded: null, title: ''}`. Images through `managerImage`,
-  shown only when `data:`. Texts in `phone/state.ts` `TEXT`; look from `phone.css` only.
+  the hit's, else `newItem`'s) and starts `{kind: 'supplier', folded: null, title: ''}`. A hit is the start list's own
+  row (MGCa, E36: `phone/components/ItemRow.tsx`, which the Mac-item and shop rows use too): its SKU (else its article
+  number) as SKU and title, `in Manager` (`TEXT.managerWhere`), and Manager's preview as a `ph-session-cover` before the
+  text; no category, upholstery or swatch. The preview comes through `managerImage` (`which=preview` only), shown only
+  when `data:`. Texts in `phone/state.ts` `TEXT`; look from `phone.css` only.
   **The Dimensions category (VA2; book `08E` VA-D3, VA-D5, VA-D6; master plan settings §5 SH.3, SH.6, UD).**
   `SettingsPage` holds where Dimensions is (SH.1: `{itemType, subPage: 'measurements' | 'views', viewId, setId}`) and
   hides `LegacyPages` while Dimensions is shown (`LegacyPages` has no dimensions section any more).

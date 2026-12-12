@@ -11,8 +11,8 @@ import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import { createSession, ServiceError } from '@/services/sessions';
 import type { FormField } from '@/services/attributes';
 import { ManagerGroup, useManagerSearch, type FoldRow, type ManagerHit } from '@/features/manager/ManagerGroup';
-import { SEARCH } from '@/features/manager/texts';
 import { itemPickSupplier } from '@/services/work';
+import { ResultCard, resultLine } from './ResultCard';
 import { ResultThumb } from './ResultThumb';
 import { SessionProperties } from './SessionProperties';
 import { usePictures } from './usePictures';
@@ -35,11 +35,6 @@ type PropertiesStep = { item: Item; sessionId: number; fields: FormField[] };
 /** A search hit whose origin is not `local` comes from (or is linked to) the shop. */
 function inShop(item: Item): boolean {
   return item.origin !== 'local';
-}
-
-/** SH5 (CR17, §6 v9): a hit whose barcode equals the typed text (trimmed) says so. */
-function foundByBarcode(item: Item, typed: string): boolean {
-  return !!item.barcode && typed.trim() !== '' && item.barcode === typed.trim();
 }
 
 /** MG8 (MC-MG14 §2): a result row's key in the Manager fold: a Mac item by its id, a shop product by its shop id. */
@@ -289,18 +284,9 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
             <CommandList className="new-session-results">
               <CommandGroup heading={openAction.busy ? 'Opening session…' : heading}>
                 {results.map(item => (
-                  <CommandItem key={item.external_id ?? item.id} value={`item-${item.external_id ?? item.id}`} onSelect={() => openExisting(item)} disabled={openAction.busy} aria-busy={openAction.busy ? 'true' : undefined} className="result-row">
-                    <ResultThumb item={item} pictures={pictures} />
-                    <span className="result-text">
-                      <strong>{item.title}</strong>
-                      <small>
-                        {item.sku}
-                        {item.item_type ? ` · ${item.item_type}` : ''} · {inShop(item) ? 'in the shop' : 'local item'}
-                        {foundByBarcode(item, title) ? ` · barcode ${item.barcode}` : ''}
-                        {manager.folded.has(foldKey(item)) ? ` ${SEARCH.folded}` : ''}
-                      </small>
-                    </span>
-                  </CommandItem>
+                  <ResultCard key={item.external_id ?? item.id} value={`item-${item.external_id ?? item.id}`} onSelect={() => openExisting(item)} disabled={openAction.busy} busy={openAction.busy}
+                    thumb={<ResultThumb item={item} pictures={pictures} />} title={item.title}
+                    line={resultLine({ sku: item.sku, type: item.item_type, where: inShop(item) ? 'in the shop' : 'local item', barcode: item.barcode, typed: title, folded: manager.folded.has(foldKey(item)) })} />
                 ))}
                 {showCreate && (
                   <CommandItem value="create" onSelect={() => { setPicked(null); setCreating(true); }} disabled={openAction.busy} className="result-row">

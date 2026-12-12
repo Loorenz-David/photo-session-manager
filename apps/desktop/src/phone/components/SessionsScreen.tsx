@@ -3,6 +3,7 @@ import { coverUrl, type ItemHit, type ManagerHit, type NewItem, newItem, searchS
 import { loadDecoder } from '../barcode';
 import { phoneClient, phoneReads, pk, usePhoneQuery } from '../query';
 import { newItemHeading, TEXT } from '../state';
+import { ItemRow } from './ItemRow';
 import { ManagerGroup, useManagerSearch } from './ManagerGroup';
 import { NewItemSheet } from './NewItemSheet';
 
@@ -32,18 +33,6 @@ type OpenList = { rows: SessionRow[]; page: number; pages: number };
 type Found = { q: string; rows: SessionRow[] };
 type Hits = { q: string; hits: ItemHit[] };
 type Shop = { q: string; hits: ItemHit[]; failed: boolean };
-
-function ItemRow({ hit, onTap, inManager }: { hit: ItemHit; onTap: (hit: ItemHit) => void; inManager: boolean }) {
-  return <li>
-    <button type="button" className="ph-session-row" data-testid="item-row" onClick={() => onTap(hit)}>
-      <span className="ph-session-text">
-        <span className="ph-mono ph-session-sku">{hit.sku}</span>
-        <span className="ph-session-title">{hit.title}{inManager && <span className="ph-manager-mark"> {TEXT.managerFolded}</span>}</span>
-        {hit.kind === 'shop' && <span className="ph-session-meta">{TEXT.inTheShop}</span>}
-      </span>
-    </button>
-  </li>;
-}
 
 /** §6 v13: "<n> photos" / "1 photo". */
 const photosText = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
@@ -285,7 +274,8 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
           {showStart && !empty && <>
             <h2 className="ph-sessions-heading">{TEXT.startHeading}</h2>
             {hits.length > 0 && <ul className="ph-sessions-rows" data-testid="items-found">
-              {hits.map(hit => <ItemRow key={`${hit.kind}-${hit.item_id ?? hit.external_id}`} hit={hit} onTap={tapHit} inManager={managerOf(hit) !== undefined} />)}
+              {hits.map(hit => <ItemRow key={`${hit.kind}-${hit.item_id ?? hit.external_id}`} sku={hit.sku} title={hit.title} meta={hit.kind === 'shop' ? TEXT.inTheShop : null}
+                inManager={managerOf(hit) !== undefined} onTap={() => tapHit(hit)} />)}
             </ul>}
             {shopNow === null && <p className="ph-sessions-empty">{TEXT.searchingShop}</p>}
             {shopNow?.failed && <p className="ph-sessions-empty">{TEXT.shopUnavailable}</p>}

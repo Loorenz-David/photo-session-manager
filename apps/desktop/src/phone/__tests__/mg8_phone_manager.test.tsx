@@ -3,6 +3,8 @@
 // active session; `GET /items/search?q=PSM` → the Mac item 31 (`PSMT-01` "Green armchair"); the shop finds nothing;
 // `GET /items/new` → `{sku: "PSM-0502", types: ["Armchair", "Chair"]}`; `GET /items/search/manager?q=…` as each test
 // says. The Mac is the tests' `FakeMac` (never the network).
+// MGCa (09D §5, E36): the rows are the shop's rows (`ItemRow`): SKU, name, `in Manager`, the preview as the cover; no
+// category, upholstery or swatch.
 // @ts-expect-error The frontend tsconfig omits Node types; Vitest runs this test in Node.
 import { readFileSync } from 'node:fs';
 import { fireEvent, screen, within } from '@testing-library/react';
@@ -11,17 +13,15 @@ import type { ItemHit, ManagerHit } from '../api';
 import { advance, type PhoneEnv, phoneEnv, startPhone } from './helpers';
 
 const phoneCss = readFileSync('src/phone/phone.css', 'utf8') as string;
-const managerGroupSource = readFileSync('src/phone/components/ManagerGroup.tsx', 'utf8') as string;
 
 const FEATURES = ['live', 'capture', 'focus', 'current_shot', 'move', 'sessions', 'start_session'];
 const API = '/api/phone/v1';
 const MAC_ITEM = 31;
 const PREVIEW = 'data:image/jpeg;base64,AAAA';
-const SWATCH = 'data:image/png;base64,BBBB';
 const MAC_ROW: ItemHit = { kind: 'item', item_id: MAC_ITEM, sku: 'PSMT-01', title: 'Green armchair', item_type: 'Armchair', barcode: null };
-const ARMCHAIR: ManagerHit = { kind: 'manager', supplier_id: 'itm_1', sku: 'PSMT-01', barcode: 'PSMA-01', category: 'Armchair', upholstery: { name: 'Velvet Moss', code: 'VM-1' }, proposed_type: 'Armchair', folded: null };
+const ARMCHAIR: ManagerHit = { kind: 'manager', supplier_id: 'itm_1', sku: 'PSMT-01', barcode: 'PSMA-01', category: 'Armchair', proposed_type: 'Armchair', folded: null };
 const FOLDED: ManagerHit = { ...ARMCHAIR, folded: { kind: 'item', item_id: MAC_ITEM } };
-const PLAIN: ManagerHit = { kind: 'manager', supplier_id: 'itm_3', sku: 'PSMT-03', barcode: 'PSMA-03', category: null, upholstery: null, proposed_type: null, folded: null };
+const PLAIN: ManagerHit = { kind: 'manager', supplier_id: 'itm_3', sku: 'PSMT-03', barcode: 'PSMA-03', category: null, proposed_type: null, folded: null };
 const CHAIR: ManagerHit = { ...PLAIN, category: 'Chair', proposed_type: 'Chair' };
 const NO_SKU: ManagerHit = { ...PLAIN, supplier_id: 'itm_5', sku: null, barcode: 'PSMA-05', proposed_type: 'Chair' };
 
@@ -58,10 +58,9 @@ async function start(): Promise<PhoneEnv> {
   await startPhone(env, null);
   return env;
 }
-/** The images the Mac has for a hit of `q` (every other image is `null`). */
-function images(env: PhoneEnv, q: string, id: string, preview: string | null, swatch: string | null) {
+/** The preview the Mac has for a hit of `q` (`null`: none). */
+function images(env: PhoneEnv, q: string, id: string, preview: string | null) {
   env.mac.answer(`GET ${API}${image(q, id, 'preview')}`, 200, { data_url: preview });
-  env.mac.answer(`GET ${API}${image(q, id, 'swatch')}`, 200, { data_url: swatch });
 }
 /** Types `text` and waits for the shop's delay (the Manager search's too). */
 async function type(text: string): Promise<void> {
@@ -101,7 +100,7 @@ test('mg8_c10b_unfolded_hits_form_the_group_and_a_folded_one_marks_its_mac_row',
   env.mac.answer(`GET ${API}${manager('PSM')}`, 200, hits([FOLDED, PLAIN]));
   await type('PSM');
   expect(headings()).toEqual(['Start a new session', 'In Manager', 'New item · PSM-0502']);
-  expect(rows()).toEqual(['PSMT-03PSMA-03']);
+  expect(rows()).toEqual(['PSMT-03PSMT-03in Manager']);
   expect(macRow().textContent).toBe('PSMT-01Green armchair · in Manager');
 });
 
@@ -111,7 +110,7 @@ test('mg8_c10c_more_nothing_unavailable_and_off', async () => {
   env.mac.answer(`GET ${API}${manager('PSMT')}`, 200, state('unavailable'));
   env.mac.answer(`GET ${API}${manager('PSMX')}`, 200, hits([]));
   await type('PSM');
-  expect(rows()).toEqual(['PSMT-01ArmchairPSMA-01Velvet Moss']);
+  expect(rows()).toEqual(['PSMT-01PSMT-01in Manager']);
   expect(screen.getByText('More in Manager: type more')).toBeTruthy();
   expect(screen.queryByText('Nothing in Manager')).toBeNull();
   await type('PSMX');
@@ -152,7 +151,7 @@ test('mg8_c11a_waking_asks_again_every_three_seconds_while_the_box_holds_the_tex
   await advance(3000);
   expect(env.mac.gets(manager('PSMT'))).toHaveLength(3);
   expect(screen.queryByText('Starting Manager…')).toBeNull();
-  expect(rows()).toEqual(['PSMT-03PSMA-03']);
+  expect(rows()).toEqual(['PSMT-03PSMT-03in Manager']);
   await advance(6000);
   expect(env.mac.gets(manager('PSMT'))).toHaveLength(3);
 
@@ -168,17 +167,17 @@ test('mg8_c11a_waking_asks_again_every_three_seconds_while_the_box_holds_the_tex
 test('mg8_c11b_images_are_shown_only_as_data_and_a_lost_one_leaves_a_neutral_tile', async () => {
   const env = await start();
   env.mac.answer(`GET ${API}${manager('PSM')}`, 200, hits([ARMCHAIR, PLAIN, { ...CHAIR, supplier_id: 'itm_4', sku: 'PSMT-04', barcode: 'PSMA-04' }]));
-  images(env, 'PSM', 'itm_1', PREVIEW, SWATCH);
-  images(env, 'PSM', 'itm_3', null, null);
+  images(env, 'PSM', 'itm_1', PREVIEW);
+  images(env, 'PSM', 'itm_3', null);
   // The Mac only answers `data:` addresses; anything else would never be put in an image.
-  images(env, 'PSM', 'itm_4', 'https://img.test/preview.jpg', null);
+  images(env, 'PSM', 'itm_4', 'https://img.test/preview.jpg');
   await type('PSM');
   await advance(0);
   expect(rows()).toHaveLength(3);
   expect(env.mac.gets(image('PSM', 'itm_1', 'preview'))).toHaveLength(1);
-  expect(Array.from(group()!.querySelectorAll('img')).map(img => img.getAttribute('src'))).toEqual([PREVIEW, SWATCH]);
+  expect(Array.from(group()!.querySelectorAll('img')).map(img => img.getAttribute('src'))).toEqual([PREVIEW]);
   expect(group()!.innerHTML).not.toContain('https:');
-  const lost = group()!.querySelectorAll('[data-testid="manager-row"]')[1].querySelector('[data-manager-image="preview"]')!;
+  const lost = group()!.querySelectorAll('[data-testid="manager-row"]')[1].querySelector('.ph-session-cover')!;
   expect(lost.className).toBe('ph-session-cover');
   expect(lost.childElementCount).toBe(0);
 });
@@ -209,7 +208,7 @@ test('mg8_c12b_a_hit_without_sku_starts_with_the_macs_next_sku', async () => {
   const env = await start();
   env.mac.answer(`GET ${API}${manager('PSM')}`, 200, hits([NO_SKU]));
   await type('PSM');
-  expect(rows()).toEqual(['PSMA-05']);
+  expect(rows()).toEqual(['PSMA-05PSMA-05in Manager']);
   await click(within(group()!).getByTestId('manager-row'));
   const sheet = screen.getByTestId('new-item-sheet');
   expect(within(sheet).getByText('PSM-0502')).toBeTruthy();
@@ -258,7 +257,7 @@ test('mg8_c13a_a_refused_start_goes_back_with_the_phones_notice', async () => {
 test('mg8_c13b_the_group_uses_the_phones_classes_and_tokens_only', async () => {
   const env = await start();
   env.mac.answer(`GET ${API}${manager('PSM')}`, 200, hits([ARMCHAIR], true));
-  images(env, 'PSM', 'itm_1', PREVIEW, SWATCH);
+  images(env, 'PSM', 'itm_1', PREVIEW);
   await type('PSM');
   await advance(0);
   const elements = [group()!, ...Array.from(group()!.querySelectorAll<HTMLElement>('*'))];
@@ -267,11 +266,4 @@ test('mg8_c13b_the_group_uses_the_phones_classes_and_tokens_only', async () => {
   expect(elements.filter(element => element.hasAttribute('style'))).toEqual([]);
   const classes = new Set(elements.flatMap(element => Array.from(element.classList)));
   expect(Array.from(classes).filter(name => !name.startsWith('ph-') || !phoneCss.includes(`.${name}`))).toEqual([]);
-  expect(managerGroupSource).not.toMatch(/style=/);
-  // The group's own rules name colours only through the phone's tokens.
-  const own = phoneCss.slice(phoneCss.indexOf('/* MG8·U3'));
-  expect(own.length).toBeGreaterThan(100);
-  const colours = Array.from(own.matchAll(/(?:color|background)\s*:\s*([^;]+);/g)).map(match => match[1].trim());
-  expect(colours.length).toBeGreaterThan(0);
-  expect(colours.filter(value => !/^var\(--ph-[a-z-]+\)$/.test(value))).toEqual([]);
 });

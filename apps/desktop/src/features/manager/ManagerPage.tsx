@@ -9,7 +9,7 @@ import {
   type ManagerPauseReason, type ManagerPhotographer, type WorkSettings, type WorkSettingsPatch, type WorkTest,
 } from '@/services/work';
 import { HeldList } from './HeldList';
-import { IDLE_MAX, IDLE_MIN, TESTING, TEXTS, connectionPill, offText, testPill } from './texts';
+import { IDLE_MAX, IDLE_MIN, TESTING, TEXTS, connectionPill, offText, switchNote, testPill } from './texts';
 import './manager.css';
 
 function message(error: unknown): string {
@@ -71,7 +71,7 @@ type Listed<T> = { state: 'none' } | { state: 'asking' } | { state: 'rows'; rows
  * Settings → Manager (book 09D §4, card 7; MG2): the connection to Manager, who may shoot on this Mac, how
  * published-item work is booked, and the time tracking switch. Composed from the Settings kit only. Always saved: each
  * change is one `workSettingsSave` of that field, its answer written to the kept settings (`['work','settings']`),
- * which the header's picker shows too. The key goes in through the kit's `SecretField` and never comes back: the page
+ * which the header's avatar shows too. The key goes in through the kit's `SecretField` and never comes back: the page
  * only learns that one is stored. Manager's two lists are asked when the page opens (the pause reasons) and when
  * `Add photographer` is pressed (the workers); a list that cannot be read says why and is not asked again by itself.
  */
@@ -157,7 +157,9 @@ export function ManagerPage() {
   const listed = reasons.state === 'rows' ? reasons.rows : [];
   const reasonOptions = [...listed, ...(stored && !listed.some(reason => reason.id === stored.id) ? [stored] : [])];
 
-  const complete = keyStored && settings.current !== null && stored !== null;
+  // What the switch still needs, in words (§12 SN); nothing: it may turn on (the Mac's own rule, `WorkService::save`).
+  const needs = switchNote(settings);
+  const complete = needs === null;
   const pill = testing ? TESTING : tested ? testPill(tested) : connectionPill(settings.status.connection, settings.status.detail);
 
   return <div className="sk-page mg-page">
@@ -203,9 +205,9 @@ export function ManagerPage() {
           {reasons.state === 'rows' && reasonOptions.length === 0 && <p className="mg-note">Manager has no pause reason for this photographer</p>}
         </div> },
         { label: TEXTS.tracking, id: `${base}-tracking`, control: <div className="mg-field-line">
-          <Switch id={`${base}-tracking`} checked={settings.enabled} disabled={!complete && !settings.enabled} title={complete ? undefined : TEXTS.switchNeeds}
+          <Switch id={`${base}-tracking`} checked={settings.enabled} disabled={!complete && !settings.enabled} title={needs ?? undefined}
             onChange={enabled => change({ enabled })} />
-          {!complete && <span className="mg-note">{TEXTS.switchNeeds}</span>}
+          {needs !== null && <span className="mg-note">{needs}</span>}
         </div> },
         { label: TEXTS.idle, id: `${base}-idle`, control: <SavedField id={`${base}-idle`} narrow suffix={TEXTS.minutes} value={String(settings.idle_minutes)}
           check={text => (/^\d+$/.test(text) && Number(text) >= IDLE_MIN && Number(text) <= IDLE_MAX ? null : TEXTS.idleRange)}
