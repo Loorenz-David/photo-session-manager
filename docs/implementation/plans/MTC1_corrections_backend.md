@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MTC1 — Corrections after the hardware check, backend (book `10I` §Corrections after the hardware check 1, 2, 4, 5; changelog D46)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (opus) — fix 1: B1-1 resolved (a list step on its "How many?" question has count `None`, reports `measured = false` and counts in `empty_count`); C2(b) test asserts the asking state.
+**Tracker:** APPROVED 2026-12-12 (opus) — re-review r2: B1-1 resolved at `0ddb23a3` (perimeter = the allowed files); no blocking item left; notes N1–N4 stay in `backlog_tape/MTC1_corrections_backend.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT5_reekon_adapter.md`.) Written by the orchestrator 2026-12-12 from the owner's use of the
@@ -115,6 +115,22 @@ the command's registration in `apps/desktop/src-tauri/src/lib.rs` and the comman
 adjust the count order, then build C1(a)–(d), C2(b), C3 and run the closing gate.
 
 ## Review log
+
+- 2026-12-12 re-review r2 (opus, APPROVED). **Perimeter:** `git show --stat 0ddb23a3` = `crates/core/src/services/measuring.rs`,
+  `crates/testkit/tests/suite/tape/mtc1_corrections.rs` (both allowed by B1-1) and this plan file (Tracker + Review log);
+  `0ddb23a3..9dee96dc` adds only the runner's fix handoff and re-review prompt. **B1-1 resolved as its correction said:**
+  `step_views` gives the current step `run.current_count` alone, so a list step in `asking_count` has `count = None` and
+  `has_value` returns false (`mechanisms/measuring.rs` `has_value` DecimalList branch), so `measured = false` and
+  `empty_count` includes it. `mtc1_c2b` now asserts `count None`, `measured false`, `empty_count 4` while asked; the
+  pre-fix values (`Some(0)`, true, 3) were observed by the r1 probe, so the assertions can fail on the defect. **Changed seam
+  read:** non-current steps keep field → answer → non-empty stored length; a current `Ready` step keeps the count
+  `read_count` set on entering (`set_position` sets `AskingCount` only for a DecimalList with `current_count` None, so a
+  current list step in `Ready` always has `Some`); `entries` while asked are `shown = max(0, 0) = 0`, as before;
+  `next_empty` skips its own-list branch for `count None` and goes strictly forward, so it is unchanged; `CountQuestion` /
+  `PhoneCard` prefill `step.count ?? (stored > 0 ? stored : null)`, so there is no 0 prefill while asked. **Checks (clean tree
+  `9dee96dc`, one cargo command at a time):** `tape::` 131, `psm-core --lib` 321, clippy `-D warnings`, fmt, typecheck all
+  green. The fix's suite-`phone` 188 stamp is cited (same production tree). No triage items. Verdict APPROVED; N1–N4 are
+  unchanged in the backlog.
 
 - 2026-12-12 fix r2 (opus, fix 1). **B1-1:** `MeasuringService::step_views` no longer gives the current step in `asking_count` the stored list length; its count is `run.current_count` (`None` while asked), so the step reports `measured = false` and is counted in `empty_count` (MC-MT7, 10I §Corrections 4). `mtc1_c2b` now asserts, while asked, `count == None`, `measured == false`, `empty_count == 4`. Checks: `tape::` 131, suite `phone` 188, `psm-core --lib` 321, clippy, fmt, typecheck green. No divergences.
 
