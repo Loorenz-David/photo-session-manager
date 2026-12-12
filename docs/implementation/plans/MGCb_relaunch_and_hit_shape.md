@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MGCb — Crash relaunch, the hit shape, the single photographer (book `09D` §4, §5, §6.5; E36–E37; corrections MGC2, MGC1 backend, MGC3 backend)
 
-**Tracker:** IMPLEMENTED (2026-12-12, opus (U1 and most of U2 by codex gpt-6-sol before it ran out), 2 units / 25 rows: suite 2565 + desktop lib 158 green, live check 31/31 incl. MGCb·C5(a)(b); clippy, fmt, typecheck, npm test 309 files / 2232 green; handoff_MGCb_relaunch_and_hit_shape_implement_r1.md)
+**Tracker:** APPROVED (2026-12-12, opus, review r1 APPROVED_WITH_NOTES: perimeter `b8291072^..ebf1e841` = the declared paths (incl. the two disclosed table registries); review-mode `manager::` 236/236, desktop lib `work` 7/7, typecheck green (reviewer run, code tree `85035f40`); the implementer's full stamp stands (suite 2565, npm 309 / 2232); live check re-run by the reviewer on clean `85035f40`: 31/31, both MGCb·C5 rows PASS; all 25 rows have a boundary test that fails on a wrong outcome; `launch()` swaps first, `takeOver: true` at launch only through `launch_take_over`, no other cause changed; no upholstery/swatch left in core, integrations or src-tauri; H1–H8 hold; no assumption contradicts 09D; 3 backlog notes; 0 owner cards; handoff_MGCb_relaunch_and_hit_shape_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -287,3 +287,45 @@ in the declared `mg6_search.rs` (`assert!` for a bool). `fake_manager.rs` unchan
 **Notes for the reviewer.** Stale comments outside the perimeter: `apps/desktop/src/services/work.ts` (~92, ~109) still
 name `has_swatch` / "preview or swatch"; `apps/desktop/src/phone/__tests__/mgca_phone_cards.test.tsx` says the Mac sends
 upholstery "until MGCb" (its fixture's extra key is harmless).
+
+### Review r1 (2026-12-12, opus) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `b8291072`, `f204ad1a`, `b33203af`, `ebf1e841` in `git log`.
+**Perimeter.** `git diff --stat b8291072^ ebf1e841`: 33 paths = the handoff's declared list (plan files + declared
+re-derivations + the two disclosed table registries `cr32_query_plans.rs`, `p01_storage_identity.rs`, which only name
+the new table). `fake_manager.rs` unchanged.
+**Checks (Review mode, once, reviewer run on `85035f40`).** `cargo test -p psm-testkit --test suite -- manager::` →
+236 passed; `cargo test -p psm-desktop --lib work` → 7 passed; `npm run typecheck` → clean. Implementer's full stamp
+stands. C5: the evidence was written at 17:44 on `b8291072` + uncommitted changes, before U2's commit; production did
+not change after `b33203af`, and the reviewer re-ran `tools/manager_local/run.sh live` on the clean tree `85035f40`:
+**31 passed, 0 failed**, both MGCb·C5 rows PASS (`docs/intention/evidence/manager_live_check.md` rewritten by the run).
+**Verified correct (by reading).**
+- `launch()`: `swap_work_instance` is its first statement; an error logs `work.launch previous=unreadable` and counts
+  as no previous; an `Err` read returns before any `set`; the launch `set` is `new_set(…, Some(launch_take_over(…)),
+  Kind::Launch)`; no other line of the tracker changed, so no other `takeOver` cause moved.
+- `launch_take_over`: `current.is_some()` ∧ previous non-empty ∧ previous == `owner_instance_id`; unit table covers
+  each conjunct's false side. `swap_work_instance`: one transaction, read then upsert `id=1`, returns the old id;
+  `CHECK (id = 1)` keeps one row.
+- C1(a)–(c), C2(a)–(f), C3(a)(b), C4(a)(b): each test asserts the row's outcome at the fake's request log, the fake's
+  applied state (owner, `lastSequence`) or the SQLite row; each fails on the wrong outcome (always-false fails C2(a),
+  C3(a); always-true or "any previous ever" fails C2(b), C2(d), C2(e), C4; swap after the read fails C2(f), whose
+  call list covers the wake host too, since `FakeCall` records every host).
+- `shooting`: listed explicit choice wins, else the sole listed photographer, else none; applied in `config()` (every
+  settings read, incl. the tracker's `cached()`) and in `save_with` after the patch, before `complete`. C8(a)–(e) at
+  `settings()`, `save`'s answer and the stored slot, and the tracker's route. MGCa's panel offers Nobody only with two
+  or more photographers, so the rule leaves no dead option.
+- Hit shape: no `upholstery`/`swatch` left in `crates/core`, `crates/integrations` (Shopify fixtures' `upholstery`
+  metafield is unrelated) or `apps/desktop/src-tauri` (only C7(a)'s test literal); the wire simply no longer reads the
+  field. C6(a)(b) assert exact key sets; C6(c) the generated bindings; C7(a) the IPC enum; C7(b) swatch == other, no
+  request to the swatch image, preview still answers.
+- Declared re-derivations match the plan (`mg3_c19a` renamed with E36; `mg1_c11b` → `wrk-a`; mg6 expectations;
+  `mg6_c10d` deleted; two TS fixtures type-only). Guide 02/03/04 updated as the plan lists.
+- Assumptions 1–7: none contradicts 09D §4/§5/§6.5 or card MG3-1 (b). H1–H8 hold (no commerce write, nothing in core
+  names Manager's contract; commands only lost a variant).
+**Findings.** None blocking.
+**Notes** (`backlog_manager/MGCb_relaunch_and_hit_shape.md`): (1) stale swatch/upholstery comments in
+`services/work.ts` and `mgca_phone_cards.test.tsx`; (2) a launch interrupted between swap and `set` gives up the claim
+for the next launch (fail closed, falls back to Track here); (3) plan lesson: put a live row in the closing gate or
+have the reviewer run it.
+**Reviewer writes.** This entry and the tracker line; `backlog_manager/MGCb_relaunch_and_hit_shape.md` (new);
+one line in `backlog.md`; `narratives/MGCb_relaunch_and_hit_shape.md`; the review handoff;
+`docs/intention/evidence/manager_live_check.md` (regenerated by the live run). No production file touched.
