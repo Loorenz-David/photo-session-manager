@@ -448,7 +448,12 @@ pub async fn work_target_report(
 #[tauri::command]
 #[specta::specta]
 pub async fn work_input(state: State<'_, AppState>) -> Result<(), CommandError> {
-    blocking(state, |app| app.work.input()).await
+    // MT1A: through the one activity signal.
+    blocking(state, |app| {
+        app.work
+            .activity(psm_core::ports::activity::ActivitySource::WindowInput)
+    })
+    .await
 }
 
 /// `work_continue`: Continue (stopped in Manager) or Track here (superseded); D3.

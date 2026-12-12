@@ -11,10 +11,17 @@ use psm_core::{
     Result,
     domain::{
         measuring::{MeasuringSnapshot, View},
-        tape::{Received, TapeCandidate, TapeEvent, TapeSettings, TapeState, TapeStatus},
+        tape::{
+            ReadingOrigin, Received, TapeCandidate, TapeEvent, TapeSettings, TapeState, TapeStatus,
+        },
     },
     events::AppEvent,
-    ports::{clock::Clock, events::EventSink, tape::TapePort},
+    ports::{
+        activity::{ActivitySignal, ActivitySource},
+        clock::Clock,
+        events::EventSink,
+        tape::TapePort,
+    },
     services::{
         measuring::{MeasureCtx, MeasuringService},
         tape::TapeService,
@@ -227,6 +234,15 @@ impl MeasuringRuntime {
             Input::Tape(event, received) => {
                 let outcome = holder.tape.handle(event, received);
                 let mut result = Ok(());
+                // MT1A (MC-MG9 §1 (d)): a live press is the photographer at work, whether the
+                // run uses it or not; stored readings, repeats and malformed items are not.
+                if outcome
+                    .reading
+                    .as_ref()
+                    .is_some_and(|r| r.origin == ReadingOrigin::Live)
+                {
+                    (self.handles)()?.work.signal(ActivitySource::TapePress);
+                }
                 if let Some(reading) = outcome.reading {
                     result = self.with_ctx(holder, |run, ctx| run.reading(ctx, reading).map(drop));
                 }

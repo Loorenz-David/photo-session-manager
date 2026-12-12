@@ -630,11 +630,23 @@ pub fn create_item(
         .map(|(item, _)| item)
 }
 
+/// MT1A (MC-MG9 §1 (d)): a photographer edit of `item_id` that records no history step is an
+/// activity signal of the item's session (an item without a session is not tracked: nothing).
+pub fn edit_signal(h: &AppHandles, item_id: i64) {
+    use psm_core::ports::activity::{ActivitySignal, ActivitySource};
+    if let Ok(Some(session_id)) = h.store.session_for_item(item_id) {
+        h.work.signal(ActivitySource::Edit { session_id });
+    }
+}
+
 /// `item_type_set`'s body: the item's type, then its kept views are stale (CR28 review r1 B1-1:
 /// the write sends no change message; the set in use and the drawings follow the type).
 pub fn set_type(h: &AppHandles, item_id: i64, item_type: &str) -> Result<Item> {
     let item = items(h).set_type(item_id, item_type)?;
     h.kept.item_changed(item_id);
+    // MT1A (MC-MG9 §1 (d)): the photographer's type choice records no history step, so it sends
+    // the activity signal beside its write.
+    edit_signal(h, item_id);
     Ok(item)
 }
 

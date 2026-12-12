@@ -1355,6 +1355,8 @@ impl App {
         }
         // MG3 (MC-MG9 §1 (c)): a new photo of the tracked item is an activity signal.
         events.observe(Arc::new(work::PhotoSignal(work.clone())));
+        // MT1A (MC-MG9 §1 (d)): every photographer step, undo and redo is an activity signal.
+        history.set_activity(work.clone());
         // MG3 (TK.2): the activity lane, only with the startup work.
         let work_background =
             run_startup.then(|| work::start_activity_lane(stop.clone(), work.clone()));

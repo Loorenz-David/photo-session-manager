@@ -385,9 +385,9 @@ where
 /// MG3 (MC-MG9 §1 (b)): records a paired phone's action as an activity signal (it only records:
 /// the work tracker's lane sends).
 fn phone_signal(handles: &AppHandles) {
-    if let Err(error) = handles.work.phone_action() {
-        tracing::warn!(target: "psm::work", %error, "work.phone signal not recorded");
-    }
+    use psm_core::ports::activity::{ActivitySignal, ActivitySource};
+    // MT1A: through the one activity signal.
+    handles.work.signal(ActivitySource::PhoneAction);
 }
 
 /// SX7 (CR23): the `outcome=` of a remembered outcome (`ok` or `refused:<code>`).

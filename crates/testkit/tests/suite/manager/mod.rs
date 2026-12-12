@@ -13,3 +13,4 @@ mod mg6_search;
 mod mg7_hours;
 mod mg7_row;
 mod mg7_sender;
+mod mt1a_activity;

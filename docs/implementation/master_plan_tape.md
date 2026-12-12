@@ -354,6 +354,18 @@ mt2_popup, mt2_properties, mt2_dimensions, mt2_drawing}.test.tsx`; `apps/desktop
 check binary `crates/integrations/tests/tape_check_bin.rs` and its byte fixtures
 `crates/integrations/src/measuring/reekon/fixtures.rs`.
 
+### 4.12 MT1A — the one activity signal (09D MC-MG9 §1 (d), D41)
+- `crates/core/src/ports/activity.rs` (new; `pub mod activity;` in `ports/mod.rs`): `ActivitySource { WindowInput,
+  PhoneAction, PhotoCommitted { session_id: i64 }, Edit { session_id: i64 }, TapePress }` · `trait ActivitySignal:
+  Send + Sync { fn signal(&self, source: ActivitySource); }`.
+- `WorkService` implements it (`services/work/tracker.rs`); its fallible entry `WorkService::activity(source) -> Result<()>`;
+  `input()`, `phone_action()`, `photo_committed(s)` stay as thin calls of it.
+- `History::set_activity(Arc<dyn ActivitySignal>)` (set in `App::build` after the work tracker); `History::record_held`
+  gains `edit: bool`; `Act.not_an_edit` (attributes, `Fill defaults`).
+- `psm_integrations::session_actions::edit_signal(h, item_id)`: an edit that records no history step.
+- Log line: `work.activity signal not recorded` (warning, with the error and the source).
+- Test stem: `crates/testkit/tests/suite/manager/mt1a_activity.rs`.
+
 ## 5. Contract resolution (MC-MT* → milestone · unit)
 The repository has no architecture contract system (`architecture/` absent); the charter's standing rules and flow §4
 are the baseline. 10I's contracts are resolved as:

@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MT1A — One central activity signal (book `09D` MC-MG9 §1 (d), §15 entry 11; `10I` §Time in Manager; changelog D41)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (opus, implement r1) — one activity signal (`ActivitySignal`), every photographer edit, undo/redo and live tape press routed through it; gate green
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT1_tape_and_run.md`.) Written by the orchestrator 2026-12-12 after the Manager track
@@ -110,4 +110,13 @@ As U1 **Files**. Nothing under `apps/desktop/src/` (the window already reports i
 photographer input → call the activity signal, or record a history step).
 
 ## Review log
-(empty)
+- **2026-12-12 implement r1 (Claude Opus 5.5, pipeline-implementer).** Built U1: the port `ports/activity.rs`
+  (`ActivitySignal`, `ActivitySource`; registry `master_plan_tape.md` §4.12), implemented by `WorkService`
+  (`activity(source)`; `input`/`phone_action`/`photo_committed` now call it). `History` holds the signal
+  (`set_activity`, set in `App::build`) and sends `Edit` on every recorded step, undo and redo; `Fill defaults` is
+  recorded without it (`Act.not_an_edit`). Item type (`session_actions::set_type`) and SKU/barcode
+  (`item_update_identity`) send `Edit` beside their write (`session_actions::edit_signal`). The tape runtime sends
+  `TapePress` for each live reading. `work_input`, `phone_signal`, `PhotoSignal` moved onto the signal. MT3 §Goal has
+  its MT1A hook line. Tests `manager/mt1a_activity.rs` (7, one per row; C4 = the MG3 suite unchanged). Assumptions and
+  the write-path enumeration in the handoff; deviations: `session_actions.rs`, `commands/items.rs`,
+  `integrations/src/work/mod.rs` (the photo call site) and `master_plan_tape.md` §4.12 outside the U1 Files list.

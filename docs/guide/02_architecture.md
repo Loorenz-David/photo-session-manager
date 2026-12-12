@@ -1141,6 +1141,17 @@ of that folder (`variant_background` → `resync_folder`).
     `photo_committed(session)` (an `EventHub` observer on `PhotoAdded`, `work::PhotoSignal`; only for the tracked
     item), `idle_now()` (`apps/desktop/src-tauri/src/screen_lock.rs`: screen locked, Mac going to sleep),
     `continue_here()` (Continue / Track here). Idle starts true at launch; idle by `idle_minutes` against `mono`.
+  - *The one activity signal* (MT1A; 09D MC-MG9 §1 (d), D41): `ports/activity.rs` `ActivitySignal::signal(ActivitySource)`,
+    implemented by `WorkService` (`activity(source)`; it only records, never fails the caller). Sources: `WindowInput`
+    (`work_input`), `PhoneAction` (`phone/routes.rs` `phone_signal`), `PhotoCommitted { session_id }` (`PhotoSignal`;
+    only the tracked item), `Edit { session_id }` and `TapePress`. **Edits:** `History` holds the signal
+    (`History::set_activity`, set in `App::build` after the work tracker) and sends `Edit` from `record`/`record_held`
+    and from every undo and redo (`HistoryService`); `Fill defaults` is recorded without it (`Act.not_an_edit`). Edits
+    that record no step send it beside their write: the item type (`session_actions::set_type`, Mac, phone and the
+    measuring Properties) and SKU/barcode (`item_update_identity`), through `session_actions::edit_signal`. Never a
+    signal: `ai_suggest`, research fills, defaults, shop/Manager reads, the bring-back. **Tape:** the measuring runtime
+    sends `TapePress` for every reading with `origin = live`, whether the run uses it or not; stored readings, repeats,
+    refused (negative) and malformed items do not. With Manager off a signal changes nothing observable (M-MG5).
   - *D* (`mechanisms::work::desired`): `Off(reason)` · `Nothing` · `Task` · `Published` (published? from local facts:
     `published_at`, `cleared_at`, `restored_at`, the write-once `shop_pictures_at`; `Pending` while a linked item's
     first read is queued reports nothing). A tracked session whose row is gone becomes none (`Cause::Deleted`).

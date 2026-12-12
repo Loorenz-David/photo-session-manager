@@ -460,6 +460,9 @@ struct Act {
     resolutions: Vec<(String, Json)>,
     /// The held publish item this action released (MC-A10), if any.
     released: Option<crate::services::publish::Released>,
+    /// MT1A: the step is not the photographer's own edit (`Fill defaults`), so it sends no
+    /// activity signal.
+    not_an_edit: bool,
 }
 
 /// What an action's transaction knows before it starts.
@@ -699,6 +702,7 @@ impl<'a> AttributesService<'a> {
                     },
                 },
                 act.merge,
+                !act.not_an_edit,
             );
             // CR8 RU6: the session's views re-read, and the read chooses the rule again (a release
             // of the same session announces it already).
@@ -1710,6 +1714,8 @@ impl<'a> AttributesService<'a> {
             if !changes.is_empty() {
                 tx.set_item_activity(item_id, now)?;
                 act.label = "Fill defaults".into();
+                // MT1A (MC-MG9 §1 (d)): defaults are not the photographer's values.
+                act.not_an_edit = true;
             }
             count = act.fields.len();
             Ok(())

@@ -18,6 +18,9 @@ the Tracker line of `plans/MT2_mac_measuring.md`.)
 feature). Nothing new on screen; MT4 builds the phone page on these routes.
 **Not here:** the phone screens (MT4); any change to the run's semantics (MT1 owns them: a phone action calls the same
 `MeasuringRuntime` method the Mac command calls).
+**MT1A hook** (09D MC-MG9 §1 (d), D41): `POST /measuring/open` is a phone action on the run's session: it goes through the
+phone's `action` wrapper (which sends the activity signal, `ActivitySource::PhoneAction`) and reports the session as the
+phone's target the way the phone's `open` does (`WorkService::target(Some(session), Cause::Phone)`).
 
 ## How to work this plan (flow.md §10, master_plan_tape.md §3)
 One runner phase of 2 units, **in order**. After each unit, run its **Unit test commands**, then make a

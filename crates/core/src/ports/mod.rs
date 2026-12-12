@@ -1,3 +1,4 @@
+pub mod activity;
 pub mod camera;
 pub mod clock;
 pub mod commerce;
