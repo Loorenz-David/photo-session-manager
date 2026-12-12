@@ -163,13 +163,25 @@ fn mtc2_c6b_phone_route_refuses_nothing_and_applies_a_request_id_once() {
     // Measured: the same request id twice is applied once (one history step).
     t.runtime.type_value(id, 0, None, "78").unwrap();
     t.runtime.type_value(id, 1, None, "40").unwrap();
-    let first = post(&phone, &token, path, json!({"run_id": id}), Some("mtc2-start-over"));
+    let first = post(
+        &phone,
+        &token,
+        path,
+        json!({"run_id": id}),
+        Some("mtc2-start-over"),
+    );
     assert_eq!(first.0, 200, "{}", first.1);
     assert_eq!(
         first.1["measuring"]["run"]["position"],
         json!({"step": 0, "entry": null})
     );
-    let second = post(&phone, &token, path, json!({"run_id": id}), Some("mtc2-start-over"));
+    let second = post(
+        &phone,
+        &token,
+        path,
+        json!({"run_id": id}),
+        Some("mtc2-start-over"),
+    );
     assert_eq!(first, second);
     assert_eq!(stored(&a, item, "width"), None);
     assert_eq!(undo_label(&a, session).as_deref(), Some("Start over"));

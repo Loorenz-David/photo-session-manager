@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MTC2 — Corrections after the hardware check, Mac (book `10I` §Corrections after the hardware check 1–4; changelog D46)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (codex; run on Opus) — U1 built (round 1 cut by a network loss, continued from `e573dddf`); full §7.3 gate green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MTC1_corrections_backend.md`.) Written by the orchestrator 2026-12-12 (owner D46).
@@ -119,3 +119,12 @@ Continue from that checkpoint: read `git show --stat e573dddf`, run the unit tes
 finish what is missing, then the closing gate and the handoff.
 
 ## Review log
+- **2026-12-12 implement r1 (continued after the network cut; Opus).** Built U1: the run's drawings from one read
+  (`reads.measuringDrawings`, every file preloaded, the view's lines drawn over it as SVG, the previous drawing kept until
+  the next has loaded, the first view whole for a step without a line and Done, the missing-drawing words); the design's
+  zoom (`lib/measuring/zoom.ts` `zoomToLine`, 0.6 s `cubic-bezier(.22, 1, .36, 1)`); the "Not measured" mark; Keep as
+  guide removed (button, dialog, tests); the duplicate key (DimensionsStrip cards and `LeftOutLines` keys); Start over
+  (service, runtime, Mac command, phone route, ⋯ menu entry with confirm). Assumptions and deviations: see
+  `handoffs/implementer/handoff_MTC2_mac_corrections_implement_r1.md` (outside-perimeter files: `services/attributes.rs`
+  `clear_values`, `integrations/src/measuring/mod.rs`, `lib/query/readGuard.ts`, `lib/measuring/words.ts`, older tests
+  updated). Closing gate green (4588 Rust tests, clippy, fmt, typecheck, 2288 UI tests).
