@@ -2382,3 +2382,7 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
     `WebSocket` the test plays), so the request bodies and demand messages asserted are the real ones; the helper also
     supplies what jsdom lacks (pointer events with coordinates, `vibrate`, Fullscreen, `createImageBitmap`, a canvas
     drawer spy, a layout for the stage, viewport and dock).
+
+## Measuring tape (MT1)
+
+`TapePort` receives status, candidate, sync, battery and measurement events. `TapeService` owns duplicate memory and the sync window, and produces live or stored readings. `MeasuringRuntime` lives outside `App`, so its run survives an `App` rebuild. Each action resolves the current `AppHandles`; its observer only queues session events for the next pump. The runtime's pump handles tape and session events, and wake closes deadlines and reapplies Health after a rebuild. `MeasuringService` owns the run's page, position, notices and revisioned whole snapshot. Tauri emits whole `measuring_changed`, `tape_changed` and `tape_candidates_changed` payloads; the window bridge keeps the highest measuring revision.

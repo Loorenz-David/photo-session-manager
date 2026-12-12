@@ -7,6 +7,7 @@
  */
 import { queryOptions, skipToken, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
 import { commands } from '@/services/bindings';
+import { measuringGet, measuringProperties, tapeGet, tapeCandidates } from '@/services/measuring';
 import { cameraFingerprintPending, cameraFtpAddress, cameraHelperLog, cameraFtpPasswordGet, cameraStatus, cameraSupportGet, cameraTakeBackAvailability, type CameraStatus } from '@/services/camera';
 import type { SessionFilter } from '@/services/bindings';
 import { integrationKind } from '@/services/export';
@@ -204,6 +205,11 @@ export const reads = {
   itemTypes: (active: boolean) => queryOptions({ queryKey: qk.itemTypes(active), queryFn: () => listItemTypes() }),
   /** ID4: the dimension drawings field's status in the shop. */
   drawingsField: () => queryOptions({ queryKey: qk.drawingsField(), queryFn: async () => unwrap(await commands.dimensionDrawingsFieldStatus()) }),
+  /** MT1: the measuring run, its Properties page, the tape and the tapes nearby. */
+  measuring: () => queryOptions({ queryKey: qk.measuring(), queryFn: measuringGet }),
+  measuringProperties: (sessionId: number) => queryOptions({ queryKey: qk.measuringProperties(sessionId), queryFn: () => measuringProperties(sessionId) }),
+  tape: () => queryOptions({ queryKey: qk.tape(), queryFn: tapeGet }),
+  tapeCandidates: () => queryOptions({ queryKey: qk.tapeCandidates(), queryFn: tapeCandidates }),
 };
 
 /**

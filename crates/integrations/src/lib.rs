@@ -8,6 +8,7 @@ pub mod instant;
 pub mod item_pick;
 pub mod kept;
 pub mod labels;
+pub mod measuring;
 pub mod phone;
 pub mod photo_files;
 pub mod quit;
@@ -346,6 +347,7 @@ impl SettingsSetContext {
             "writer",
             "illustrator",
             "conversations",
+            "tape",
         ] {
             a[key] = serde_json::Value::Null;
             b[key] = serde_json::Value::Null;

@@ -94,6 +94,15 @@ pub enum AppEvent {
     PhoneOpenedSession {
         session_id: Option<i64>,
     },
+    MeasuringChanged {
+        snapshot: crate::domain::measuring::MeasuringSnapshot,
+    },
+    TapeChanged {
+        state: crate::domain::tape::TapeState,
+    },
+    TapeCandidatesChanged {
+        candidates: Vec<crate::domain::tape::TapeCandidate>,
+    },
 }
 
 /// `export_progress.state` (master plan §6.7).

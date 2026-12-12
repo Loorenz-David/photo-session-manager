@@ -143,4 +143,14 @@ export const qk = {
   writerNote: (sessionId: number) => ['writer', 'note', sessionId] as const,
   /** The research overview's key when no session is asked (nothing is read). */
   noOverview: () => ['research', 'overview', 'none'] as const,
+
+  // MT1 — the measuring run and the tape (MC-MT11: written whole by the bridge).
+  /** The one measuring run's snapshot (the highest `rev` kept). */
+  measuring: () => ['measuring'] as const,
+  /** The Properties page of the run's session (MC-MT12). */
+  measuringProperties: (sessionId: number) => ['measuring', 'properties', sessionId] as const,
+  /** The tape's whole state (MC-MT5). */
+  tape: () => ['tape'] as const,
+  /** The tapes found nearby while Settings › Tape scans. */
+  tapeCandidates: () => ['tape', 'candidates'] as const,
 };

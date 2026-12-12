@@ -887,6 +887,18 @@ impl<'a> AttributesService<'a> {
         raw: Json,
         provenance: Provenance,
     ) -> Result<Value> {
+        self.set_value_as(item_id, key, raw, provenance, "Edit")
+    }
+
+    /// The form and a measuring run share one write path, with distinct undo verbs.
+    pub fn set_value_as(
+        &self,
+        item_id: i64,
+        key: &str,
+        raw: Json,
+        provenance: Provenance,
+        action: &str,
+    ) -> Result<Value> {
         if key == PRODUCT_TITLE {
             if provenance != Provenance::Human {
                 return Err(Error::InvalidValue(format!(
@@ -901,7 +913,7 @@ impl<'a> AttributesService<'a> {
                 .map_err(|e| Error::InvalidValue(format!("{key}: {}", e.0)))?;
             let title: String = serde_json::from_str(&canonical.0)
                 .map_err(|e| Error::InvalidData(e.to_string()))?;
-            return self.write_title(item_id, Some(title), "Edit");
+            return self.write_title(item_id, Some(title), action);
         }
         let mut raw = Some(raw);
         // 10F Q3, MC-H3.8: a remote item (archived or shop-only) keeps only the attributes that
@@ -911,7 +923,7 @@ impl<'a> AttributesService<'a> {
         self.write(
             item_id,
             key,
-            Some("Edit"),
+            Some(action),
             feedback,
             &mut |definition, stored, now| {
                 if cleared && definition.core_type == CoreType::MediaList {
@@ -924,7 +936,35 @@ impl<'a> AttributesService<'a> {
                         "{key} holds a human value; only a human edit replaces it"
                     )));
                 }
-                let (value, valid) = stored_form(definition, raw.take().unwrap_or(Json::Null));
+                let (value, mut valid) = stored_form(definition, raw.take().unwrap_or(Json::Null));
+                if valid
+                    && matches!(action, "Measure" | "Type")
+                    && definition.core_type == CoreType::Decimal
+                {
+                    let number = serde_json::from_str::<String>(&value).ok();
+                    if let Some(number) = number.as_deref() {
+                        for (name, below) in [("min", true), ("max", false)] {
+                            if let Some(bound) =
+                                definition.validations.get(name).and_then(Json::as_str)
+                            {
+                                let order = crate::mechanisms::sameness::decimal(number)
+                                    .zip(crate::mechanisms::sameness::decimal(bound))
+                                    .and_then(|((n, nd), (b, bd))| {
+                                        Some(n.checked_mul(bd)?.cmp(&b.checked_mul(nd)?))
+                                    });
+                                if order.is_none_or(|o| {
+                                    if below {
+                                        o == std::cmp::Ordering::Less
+                                    } else {
+                                        o == std::cmp::Ordering::Greater
+                                    }
+                                }) {
+                                    valid = false;
+                                }
+                            }
+                        }
+                    }
+                }
                 Ok(Some(Value {
                     item_id,
                     key: key.to_owned(),

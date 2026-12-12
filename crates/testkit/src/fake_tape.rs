@@ -13,14 +13,14 @@ pub enum TapeCall {
 
 #[derive(Default)]
 pub struct FakeTape {
-    sink: Mutex<Option<TapeSink>>,
+    sink: Mutex<Vec<TapeSink>>,
     calls: Mutex<Vec<TapeCall>>,
 }
 
 impl FakeTape {
     fn emit(&self, event: TapeEvent) {
-        if let Some(sink) = self.sink.lock().unwrap().as_ref() {
-            sink(event);
+        for sink in self.sink.lock().unwrap().iter() {
+            sink(event.clone());
         }
     }
     pub fn item(&self, device_id: &str, uuid: u32, length_um: i64) {
@@ -74,7 +74,7 @@ impl FakeTape {
 
 impl TapePort for FakeTape {
     fn start(&self, sink: TapeSink) {
-        *self.sink.lock().unwrap() = Some(sink);
+        self.sink.lock().unwrap().push(sink);
     }
     fn use_device(&self, device_id: Option<String>) {
         self.calls

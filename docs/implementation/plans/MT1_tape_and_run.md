@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT1 — The tape and the measuring run (book `10I` MC-MT1…MC-MT12, MC-MT14; backend)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (codex; completed by the Opus relaunch) — U1 50679e3f, U2–U4 one checkpoint; gate green
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. MT1 depends on 10I being
 RATIFIED with its inventory ratified: header "RATIFIED 2026-12-11 … inventory done 2026-12-12 (D40)".)
@@ -335,4 +335,26 @@ manager; the run holder's observer queues, never locks), `04_change_impact.md` (
 `05_working.md` (`PSM_DEV_TAPE=1`, the tape test stem).
 
 ## Review log
-(empty)
+- **2026-12-12 · implement r1 (codex, then the Opus relaunch after codex's capacity limit).** Built: U1 tape service
+  (port, duplicate memory, sync window, live/stored readings, status text, Health `tape`); U2 the measuring run
+  (`MeasuringService`, mechanisms next-empty / acceptance table / review pause / forms, the count question, undo
+  verbs Measure/Type/Set, notices, whole revisioned snapshot, close reasons); U3 `MeasuringRuntime` outside `App`
+  (per-action handles, queued session events, pump/wake, Health re-applied after a rebuild), `NoTape`, `DevTape`
+  (`PSM_DEV_TAPE=1`, debug only), Properties (rule keys + count field, item type set); U4 the guide's count field
+  (`count_key` on dimensions and set changes, `dimension_count_field`, `set_dimension_count_field`, clearing on a
+  field change), the tape settings slot, the §4.5 commands (all `pub async fn`, typed DTO answers in the bindings),
+  events, the window bridge and its query keys. Tests: one per C1–C20 row in `tape::` (89), `mt_tests.rs` (C17(b,c),
+  C18(b), C20(a,b)), `mt1_bridge.test.ts` (C18(c)); unit tests for the measuring mechanisms (5).
+  Assumptions: `has_properties` callback kept (delegated); an untyped item arms on Properties (so the type can be
+  chosen); the pump continues past one failed input and returns the first error; `wake` advances the run only at a
+  deadline; a failed measured write becomes notice `write_failed` and the run moves on; `TestTape` keeps a shadow
+  `TapeService` for U1's reading rows; C19(a)–(c) asserted at the runtime the commands call (C20(a) covers the
+  command layer). Deviations: `set_value_as` checks a Decimal field's min/max for Measure/Type (MC-MT10 assumes
+  `set_value` already does; codebase MC-9 checks only list entries — fold-back candidate); C15(a) passes
+  `Some("shopify")` (with `None` there is no form, so the count field is refused); C11(c) per MC-6 a measured write
+  and a form edit both leave `change_seq`, so the test asserts equality with a form edit rather than "dirty";
+  `TestTape::start_following` takes `Arc<Mutex<TestApp>>`; codex's extra `SessionChanged` on an item write removed
+  (not in the contract); `tape_scan`/`tape_reconnect` answer `Result<(), _>` (async commands with `State` must);
+  registry entries appended at list ends (§3). Declared additions used: `count_key: None` in the research crates'
+  `GuideDimension` literals; `p01_storage_identity` columns; `id2_c29c` command list; the same column lists in
+  `ic2_sets` / `id2_guide` (same kind as p01's, not named in the plan).

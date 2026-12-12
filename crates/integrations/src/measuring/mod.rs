@@ -1,0 +1,391 @@
+//! One run holder outside `App`: every action resolves the current handles, including after a
+//! settings rebuild. Adapter callbacks and app events only enqueue; the pump owns the run lock.
+#[cfg(debug_assertions)]
+pub mod dev_tape;
+pub mod no_tape;
+pub mod properties;
+use properties::PropertiesView;
+
+use crate::{AppHandles, phone::server::HandlesFn, session_actions};
+use psm_core::{
+    Result,
+    domain::{
+        measuring::{MeasuringSnapshot, View},
+        tape::{Received, TapeCandidate, TapeEvent, TapeSettings, TapeState, TapeStatus},
+    },
+    events::AppEvent,
+    ports::{clock::Clock, events::EventSink, tape::TapePort},
+    services::{
+        measuring::{MeasureCtx, MeasuringService},
+        tape::TapeService,
+    },
+};
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Condvar, Mutex, Weak},
+    time::Duration,
+};
+
+enum Input {
+    Tape(TapeEvent, Received),
+    App(AppEvent),
+}
+struct Queue {
+    items: Mutex<VecDeque<Input>>,
+    wake: Condvar,
+}
+impl Queue {
+    fn push(&self, item: Input) {
+        self.items.lock().unwrap().push_back(item);
+        self.wake.notify_one();
+    }
+    fn pop(&self) -> Option<Input> {
+        self.items.lock().unwrap().pop_front()
+    }
+}
+struct Observer(Arc<Queue>);
+impl EventSink for Observer {
+    fn emit(&self, event: AppEvent) {
+        if matches!(
+            event,
+            AppEvent::SessionChanged { .. } | AppEvent::ActiveSessionChanged { .. }
+        ) {
+            self.0.push(Input::App(event));
+        }
+    }
+}
+struct Holder {
+    tape: TapeService,
+    run: MeasuringService,
+    last_health: Option<Arc<psm_core::services::health::HealthService>>,
+    last_events: Option<Arc<crate::EventHub>>,
+}
+
+pub struct MeasuringRuntime {
+    port: Arc<dyn TapePort>,
+    handles: HandlesFn,
+    clock: Arc<dyn Clock>,
+    queue: Arc<Queue>,
+    holder: Mutex<Holder>,
+}
+
+impl MeasuringRuntime {
+    pub fn manual(port: Arc<dyn TapePort>, handles: HandlesFn, clock: Arc<dyn Clock>) -> Arc<Self> {
+        let queue = Arc::new(Queue {
+            items: Mutex::new(VecDeque::new()),
+            wake: Condvar::new(),
+        });
+        let stamped = queue.clone();
+        let timer = clock.clone();
+        port.start(Arc::new(move |event| {
+            stamped.push(Input::Tape(
+                event,
+                Received {
+                    mono: timer.mono(),
+                    wall_ms: timer.now_ms(),
+                },
+            ))
+        }));
+        let runtime = Arc::new(Self {
+            port,
+            handles,
+            clock: clock.clone(),
+            queue: queue.clone(),
+            holder: Mutex::new(Holder {
+                tape: TapeService::new(),
+                run: MeasuringService::new(clock.now_ms()),
+                last_health: None,
+                last_events: None,
+            }),
+        });
+        if let Ok(h) = (runtime.handles)() {
+            runtime.follow_events(&h, &mut runtime.holder.lock().unwrap());
+        }
+        runtime
+    }
+    pub fn start(port: Arc<dyn TapePort>, handles: HandlesFn, clock: Arc<dyn Clock>) -> Arc<Self> {
+        let runtime = Self::manual(port, handles, clock);
+        let weak: Weak<Self> = Arc::downgrade(&runtime);
+        std::thread::Builder::new()
+            .name("psm-measuring".into())
+            .spawn(move || {
+                while let Some(runtime) = weak.upgrade() {
+                    let _ = runtime.pump();
+                    let _ = runtime.wake();
+                    let deadline = runtime.holder.lock().ok().and_then(|h| {
+                        [h.tape.next_deadline(), h.run.next_deadline()]
+                            .into_iter()
+                            .flatten()
+                            .min()
+                    });
+                    let timeout = deadline
+                        .map(|end| {
+                            end.saturating_duration_since(runtime.clock.mono())
+                                .min(Duration::from_secs(1))
+                        })
+                        .unwrap_or(Duration::from_secs(1));
+                    let lock = runtime.queue.items.lock().unwrap();
+                    if lock.is_empty() {
+                        let _ = runtime.queue.wake.wait_timeout(lock, timeout);
+                    }
+                }
+            })
+            .expect("measuring worker");
+        runtime
+    }
+
+    fn with_ctx<T>(
+        &self,
+        holder: &mut Holder,
+        f: impl FnOnce(&mut MeasuringService, &MeasureCtx<'_>) -> Result<T>,
+    ) -> Result<T> {
+        let h = (self.handles)()?;
+        self.follow_events(&h, holder);
+        let integration = h
+            .settings
+            .integration
+            .as_ref()
+            .and_then(|j| j.get("kind"))
+            .and_then(|j| j.as_str());
+        // MC-MT10: the same change notice the Mac form's write makes.
+        let item_changed = |id| h.kept.item_changed(id);
+        // MC-MT6/MC-MT12: Properties first when it has a field, or the item type still to choose.
+        let has_properties = |session| {
+            properties::fields(&h, session)
+                .is_ok_and(|f| !f.fields.is_empty() || f.item_type.trim().is_empty())
+        };
+        let ctx = MeasureCtx {
+            store: h.store.as_ref(),
+            clock: self.clock.as_ref(),
+            history: h.history.as_ref(),
+            integration,
+            item_changed: &item_changed,
+            has_properties: &has_properties,
+        };
+        let before = holder.run.snapshot().rev;
+        let answer = f(&mut holder.run, &ctx)?;
+        for snapshot in holder.run.take_intermediate() {
+            h.events.emit(AppEvent::MeasuringChanged { snapshot });
+        }
+        if holder.run.snapshot().rev != before {
+            h.events.emit(AppEvent::MeasuringChanged {
+                snapshot: holder.run.snapshot(),
+            });
+        }
+        Ok(answer)
+    }
+
+    fn health(&self, h: &AppHandles, holder: &mut Holder) {
+        self.follow_events(h, holder);
+        let new = holder
+            .last_health
+            .as_ref()
+            .is_none_or(|old| !Arc::ptr_eq(old, &h.health));
+        if new {
+            holder.last_health = Some(h.health.clone());
+        }
+        if let TapeStatus::NeedsAction { .. } = holder.tape.state().status {
+            h.health.set(
+                "tape",
+                format!("Measuring tape: {}", holder.tape.state().text),
+            );
+        } else {
+            h.health.clear("tape");
+        }
+    }
+
+    fn follow_events(&self, h: &AppHandles, holder: &mut Holder) {
+        if holder
+            .last_events
+            .as_ref()
+            .is_none_or(|old| !Arc::ptr_eq(old, &h.events))
+        {
+            h.events
+                .observe_carried(Arc::new(Observer(self.queue.clone())));
+            holder.last_events = Some(h.events.clone());
+        }
+    }
+
+    /// Process every queued tape event and app event in arrival order under the one run lock.
+    /// An input that fails is logged and the rest still run; the first error is returned.
+    pub fn pump(&self) -> Result<()> {
+        let mut first = Ok(());
+        while let Some(input) = self.queue.pop() {
+            let mut holder = self.holder.lock().unwrap();
+            if let Err(error) = self.handle(&mut holder, input) {
+                tracing::warn!("measuring.pump error={}", error.code());
+                if first.is_ok() {
+                    first = Err(error);
+                }
+            }
+        }
+        first
+    }
+
+    fn handle(&self, holder: &mut Holder, input: Input) -> Result<()> {
+        match input {
+            Input::Tape(event, received) => {
+                let outcome = holder.tape.handle(event, received);
+                let mut result = Ok(());
+                if let Some(reading) = outcome.reading {
+                    result = self.with_ctx(holder, |run, ctx| run.reading(ctx, reading).map(drop));
+                }
+                if outcome.negative {
+                    result =
+                        result.and(self.with_ctx(holder, |run, ctx| run.negative(ctx).map(drop)));
+                }
+                let h = (self.handles)()?;
+                if outcome.state_changed {
+                    h.events.emit(AppEvent::TapeChanged {
+                        state: holder.tape.state(),
+                    });
+                }
+                if outcome.candidates_changed {
+                    h.events.emit(AppEvent::TapeCandidatesChanged {
+                        candidates: holder.tape.candidates(),
+                    });
+                }
+                self.health(&h, holder);
+                result?;
+            }
+            Input::App(AppEvent::SessionChanged { session_id }) => {
+                self.with_ctx(holder, |run, ctx| run.session_changed(ctx, session_id))?;
+            }
+            Input::App(AppEvent::ActiveSessionChanged { session_id }) => {
+                self.with_ctx(holder, |run, ctx| run.active_changed(ctx, session_id))?;
+            }
+            Input::App(_) => {}
+        }
+        Ok(())
+    }
+    pub fn wake(&self) -> Result<()> {
+        let mut holder = self.holder.lock().unwrap();
+        if holder.tape.advance(self.clock.mono()) {
+            let h = (self.handles)()?;
+            h.events.emit(AppEvent::TapeChanged {
+                state: holder.tape.state(),
+            });
+        }
+        // Only a passed deadline moves the run (the pause); otherwise nothing is read.
+        let now = self.clock.mono();
+        if holder.run.next_deadline().is_some_and(|until| until <= now) {
+            self.with_ctx(&mut holder, |run, ctx| run.advance(ctx, now))?;
+        }
+        let h = (self.handles)()?;
+        self.health(&h, &mut holder);
+        Ok(())
+    }
+    pub fn open(&self, view: View, session: i64) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.attach(ctx, view, session))
+    }
+    pub fn leave(&self, view: View, run_id: u64) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.detach(ctx, view, run_id))
+    }
+    pub fn window_loaded(&self) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.forget_mac_view(ctx))
+    }
+    pub fn continue_to_dimensions(&self, id: u64) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.continue_to_dimensions(ctx, id))
+    }
+    pub fn back_to_properties(&self, id: u64) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.back_to_properties(ctx, id))
+    }
+    pub fn choose(&self, id: u64, step: u32, entry: Option<u32>) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.choose(ctx, id, step, entry))
+    }
+    pub fn type_value(
+        &self,
+        id: u64,
+        step: u32,
+        entry: Option<u32>,
+        text: &str,
+    ) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| {
+            run.type_value(ctx, id, step, entry, text)
+        })
+    }
+    pub fn answer_count(&self, id: u64, step: u32, count: i64) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.answer_count(ctx, id, step, count))
+    }
+    pub fn done(&self, id: u64) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.done(ctx, id))
+    }
+    pub fn snapshot(&self) -> MeasuringSnapshot {
+        self.holder.lock().unwrap().run.snapshot()
+    }
+    pub fn tape_state(&self) -> TapeState {
+        self.holder.lock().unwrap().tape.state()
+    }
+    pub fn candidates(&self) -> Vec<TapeCandidate> {
+        self.holder.lock().unwrap().tape.candidates()
+    }
+    pub fn use_device(&self, settings: TapeSettings) -> Result<TapeState> {
+        {
+            let mut holder = self.holder.lock().unwrap();
+            let before = holder.tape.state();
+            holder.tape.set_chosen(&settings);
+            let h = (self.handles)()?;
+            if holder.tape.state() != before {
+                h.events.emit(AppEvent::TapeChanged {
+                    state: holder.tape.state(),
+                });
+            }
+            self.health(&h, &mut holder);
+        }
+        self.port.use_device(settings.device_id.clone());
+        self.pump()?;
+        Ok(self.tape_state())
+    }
+    pub fn scan(&self, on: bool) {
+        self.port.scan(on);
+    }
+    pub fn reconnect(&self) {
+        self.port.reconnect();
+    }
+    pub fn phone_sockets(&self, pairing: i64, open: bool) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.phone_sockets(ctx, pairing, open))
+    }
+    pub fn properties(&self, session_id: i64) -> Result<PropertiesView> {
+        properties::fields(&(self.handles)()?, session_id)
+    }
+    pub fn field_set(
+        &self,
+        run_id: u64,
+        key: &str,
+        value: Option<serde_json::Value>,
+    ) -> Result<PropertiesView> {
+        let mut holder = self.holder.lock().unwrap();
+        let session = holder.run.session_id_for(run_id)?;
+        let view = properties::set(&(self.handles)()?, session, key, value)?;
+        self.with_ctx(&mut holder, |run, ctx| run.session_changed(ctx, session))?;
+        Ok(view)
+    }
+    pub fn item_type_set(&self, run_id: u64, item_type: &str) -> Result<PropertiesView> {
+        let mut holder = self.holder.lock().unwrap();
+        let session = holder.run.session_id_for(run_id)?;
+        let h = (self.handles)()?;
+        let item =
+            session_actions::item_of(&h, session)?.ok_or(psm_core::Error::NothingToMeasure)?;
+        session_actions::set_type(&h, item, item_type)?;
+        self.with_ctx(&mut holder, |run, ctx| run.session_changed(ctx, session))?;
+        properties::fields(&h, session)
+    }
+}
+
+/// Tell the port about a saved choice once when the application starts.
+pub fn startup(runtime: &MeasuringRuntime, settings: TapeSettings) -> Result<()> {
+    if settings.device_id.is_some() {
+        runtime.use_device(settings)?;
+    }
+    Ok(())
+}

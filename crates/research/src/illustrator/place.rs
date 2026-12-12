@@ -1456,6 +1456,7 @@ mod tests {
                 hint: None,
                 required: false,
                 field_missing: false,
+                count_key: None,
             });
         }
         let mk = |id, dimension_id, spec: Json| GuideLine {

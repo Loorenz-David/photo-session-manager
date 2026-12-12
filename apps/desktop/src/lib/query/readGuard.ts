@@ -40,6 +40,7 @@ export const CLASSES: ClassTable = {
     'sourceField', 'researchMatches', 'lensResults',
     // CR30·U4: a read QC8's list missed (the "What research saw" note, `ProductNote`); read through `lib/query` too.
     'writerNote',
+    'measuringGet', 'measuringProperties', 'tapeGet', 'tapeCandidates',
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -102,6 +103,10 @@ export const CLASSES: ClassTable = {
     'reorderContainers', 'setShootingOrder', 'setPresets', 'pickExampleFiles', 'setLabel',
     'writerLookAgain', 'writerRequest', 'writerRequestMany', 'writerFindingAnswer', 'writerFindingDismiss', 'writerSettingsSave',
     'writerSettingsExport', 'writerSettingsImport', 'writerInstructionReset',
+    'measuringOpen', 'measuringClose', 'measuringWindowLoaded', 'measuringContinue', 'measuringBack',
+    'measuringChoose', 'measuringType', 'measuringCount', 'measuringDone', 'measuringFieldSet',
+    'measuringItemTypeSet', 'tapeScan', 'tapeReconnect', 'tapeChoose', 'tapeForget', 'tapeDevPress',
+    'dimensionGuideCountFieldSet', 'dimensionGuideSetCountFieldSet',
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',
@@ -111,6 +116,7 @@ export const CLASSES: ClassTable = {
     'onSessionsChanged', 'onSessionRev', 'onResearchChanged', 'onCameraStatus', 'onCaptureNotTaken', 'onPhoneOpenedSession', 'onFingerprintPending',
     'onWorkspaceEvents', 'onPhotoAdded', 'onFileDrop', 'onConversationsChanged', 'onLabelsChanged', 'onPictureReady', 'onBringBack',
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',
+    'onMeasuringChanged', 'onTapeChanged', 'onTapeCandidatesChanged',
   ],
 };
 

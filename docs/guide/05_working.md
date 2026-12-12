@@ -471,3 +471,7 @@ command id. `cargo test -p psm-testkit --test suite lv1_frame_channel::` checks 
 `liveview.started`, `live.source … frames_10s= … via=`, the `liveview.stats` window (CR5) with its `final=true` line
 before `liveview.stopped`, `focus.request` and `focus.result` when an SDK
 helper and a camera are present.
+
+## Measuring tape checks (MT1)
+
+`PSM_DEV_TAPE=1` starts the development tape in debug builds (otherwise the app binds `NoTape`); the debug-only command `tape_dev_press(lengthUm, stored)` sends a live or a stored press (no screen yet in MT1). The backend test stem is `cargo test -p psm-testkit --test suite -- tape::`.

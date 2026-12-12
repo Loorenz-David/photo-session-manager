@@ -218,6 +218,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "label",
                 "hint",
                 "required",
+                "count_key",
             ],
         ),
         (
@@ -254,6 +255,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "left_out",
                 "container_id",
                 "spec",
+                "count_key",
+                "count_changed",
             ],
         ),
         (
@@ -266,6 +269,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "label",
                 "hint",
                 "required",
+                "count_key",
             ],
         ),
         (

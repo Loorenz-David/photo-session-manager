@@ -37,6 +37,12 @@ pub enum Error {
     ShotFilled,
     #[error("session_changed")]
     SessionChanged,
+    #[error("The measuring changed on another screen")]
+    RunChanged,
+    #[error("Type a number of 0 or more")]
+    InvalidNumber,
+    #[error("This session has no item to measure")]
+    NothingToMeasure,
     #[error("not_in_template")]
     NotInTemplate,
     #[error("pairing_unknown")]
@@ -238,6 +244,9 @@ impl Error {
             Error::NoTemplate => "no_template",
             Error::ShotFilled => "shot_filled",
             Error::SessionChanged => "session_changed",
+            Error::RunChanged => "run_changed",
+            Error::InvalidNumber => "invalid_number",
+            Error::NothingToMeasure => "nothing_to_measure",
             Error::NotInTemplate => "not_in_template",
             Error::PairingUnknown => "pairing_unknown",
             Error::PhonePortInvalid => "phone_port_invalid",

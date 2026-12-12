@@ -14,6 +14,7 @@ pub mod hook_payload;
 pub mod illustrations;
 pub mod labels;
 pub mod lengths;
+pub mod measuring;
 pub mod missing;
 pub mod name_key;
 pub mod naming;

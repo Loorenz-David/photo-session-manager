@@ -66,6 +66,14 @@ impl TapeService {
         }
     }
     fn set_status(&mut self, status: TapeStatus) {
+        if self.state.status != status {
+            let wire = serde_json::to_value(status).unwrap_or_default();
+            let name = wire.get("status").and_then(|v| v.as_str()).unwrap_or("");
+            match wire.get("reason").and_then(|v| v.as_str()) {
+                Some(reason) => tracing::info!("tape.status {name} reason={reason}"),
+                None => tracing::info!("tape.status {name}"),
+            }
+        }
         self.state.status = status;
         self.state.text = status_text(&status).into();
     }
@@ -116,7 +124,7 @@ impl TapeService {
                 }
             }
             TapeEvent::Malformed { detail } => {
-                tracing::warn!(detail, "tape.malformed");
+                tracing::warn!("tape.malformed {detail}");
                 self.state.note = Some("A tape message could not be read".into());
             }
             TapeEvent::Item(item) => {
@@ -146,11 +154,14 @@ impl TapeService {
                         origin,
                     };
                     tracing::debug!(
-                        "tape.reading device={} uuid={:08x} um={} origin={:?}",
+                        "tape.reading device={} uuid={:08x} um={} origin={}",
                         reading.device_id,
                         item.tape_uuid,
                         reading.length_um,
-                        reading.origin
+                        match reading.origin {
+                            crate::domain::tape::ReadingOrigin::Live => "live",
+                            crate::domain::tape::ReadingOrigin::Stored => "stored",
+                        }
                     );
                     outcome.reading = Some(reading);
                 }

@@ -38,6 +38,8 @@ pub struct GuideDimensionDto {
     pub required: bool,
     /// The field is no longer among the eligible dimension fields.
     pub field_missing: bool,
+    #[specta(optional)]
+    pub count_key: Option<String>,
 }
 
 #[derive(Serialize, Type)]
@@ -100,6 +102,7 @@ impl From<GuideDimension> for GuideDimensionDto {
             hint: d.hint,
             required: d.required,
             field_missing: d.field_missing,
+            count_key: d.count_key,
         }
     }
 }
@@ -388,6 +391,48 @@ pub async fn dimension_guide_set_dimension_field(
     guide_save(
         &state,
         move |s| s.set_dimension_field(set_id.0, id.0, &attribute_key),
+        |result| &result.guide.item_type,
+    )
+    .await
+    .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_count_field_set(
+    state: State<'_, AppState>,
+    id: CommandId,
+    count_key: Option<String>,
+) -> Result<DimensionGuideDto, CommandError> {
+    let integration = integration(&state.handles().map_err(CommandError::from)?);
+    guide_save(
+        &state,
+        move |s| s.dimension_count_field(id.0, count_key.as_deref(), integration.as_deref()),
+        |result| &result.item_type,
+    )
+    .await
+    .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_count_field_set(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    id: CommandId,
+    count_key: Option<String>,
+) -> Result<GuideSetViewDto, CommandError> {
+    let integration = integration(&state.handles().map_err(CommandError::from)?);
+    guide_save(
+        &state,
+        move |s| {
+            s.set_dimension_count_field(
+                set_id.0,
+                id.0,
+                count_key.as_deref(),
+                integration.as_deref(),
+            )
+        },
         |result| &result.guide.item_type,
     )
     .await

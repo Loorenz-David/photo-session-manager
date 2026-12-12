@@ -589,6 +589,39 @@ export const commands = {
 	phonePairingRevoke: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("phone_pairing_revoke", { id })),
 	/**  PH2: whether the phone server is switched on and listening, its port, and its bind error. */
 	phoneServerStatus: () => typedError<PhoneServerStatusDto_Serialize, CommandError>(__TAURI_INVOKE("phone_server_status")),
+	measuringGet: () => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_get")),
+	/**  Attaches the Mac view (arms or joins); a session that is not the active one → `session_changed`. */
+	measuringOpen: (sessionId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_open", { sessionId })),
+	/**  The popup's ×: the Mac view detaches. */
+	measuringClose: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_close", { runId })),
+	/**  MC-MT6: a (re)loaded window drops a Mac view left by an earlier load. */
+	measuringWindowLoaded: () => typedError<null, CommandError>(__TAURI_INVOKE("measuring_window_loaded")),
+	measuringContinue: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_continue", { runId })),
+	measuringBack: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_back", { runId })),
+	measuringChoose: (runId: CommandId, step: number, entry: number | null) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_choose", { runId, step, entry })),
+	measuringType: (runId: CommandId, step: number, entry: number | null, text: string) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_type", { runId, step, entry, text })),
+	measuringCount: (runId: CommandId, step: number, count: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_count", { runId, step, count })),
+	measuringDone: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_done", { runId })),
+	measuringProperties: (sessionId: CommandId) => typedError<MeasuringPropertiesDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_properties", { sessionId })),
+	measuringFieldSet: (runId: CommandId, key: string, value: JsonInput_Deserialize) => typedError<MeasuringPropertiesDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_field_set", { runId, key, value })),
+	measuringItemTypeSet: (runId: CommandId, itemType: string) => typedError<MeasuringPropertiesDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_item_type_set", { runId, itemType })),
+	tapeGet: () => typedError<TapeStateDto_Serialize, CommandError>(__TAURI_INVOKE("tape_get")),
+	tapeCandidates: () => typedError<TapeCandidateDto_Serialize[], CommandError>(__TAURI_INVOKE("tape_candidates")),
+	/**  Settings › Tape is shown (`true`) or left (`false`). */
+	tapeScan: (on: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("tape_scan", { on })),
+	/**  The menu's Reconnect tape. */
+	tapeReconnect: () => typedError<null, CommandError>(__TAURI_INVOKE("tape_reconnect")),
+	/**  Use this tape: saves `tape: {device_id, name}` (a simple key, no rebuild), then tells the port. */
+	tapeChoose: (deviceId: string, name: string) => typedError<TapeStateDto_Serialize, CommandError>(__TAURI_INVOKE("tape_choose", { deviceId, name })),
+	/**  Forget: saves `{null, null}`, then tells the port (no tape chosen). */
+	tapeForget: () => typedError<TapeStateDto_Serialize, CommandError>(__TAURI_INVOKE("tape_forget")),
+	dimensionGuideCountFieldSet: (id: CommandId, countKey: string | null) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_count_field_set", { id, countKey })),
+	dimensionGuideSetCountFieldSet: (setId: CommandId, id: CommandId, countKey: string | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_count_field_set", { setId, id, countKey })),
+	/**
+	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
+	 *  builds only; registered only in debug builds.
+	 */
+	tapeDevPress: (lengthUm: CommandId, stored: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("tape_dev_press", { lengthUm, stored })),
 };
 
 /* Types */
@@ -1785,6 +1818,7 @@ export type GuideDimensionDto_Deserialize = {
 	required: boolean,
 	/**  The field is no longer among the eligible dimension fields. */
 	field_missing: boolean,
+	count_key?: string | null,
 };
 
 export type GuideDimensionDto_Serialize = {
@@ -1795,6 +1829,7 @@ export type GuideDimensionDto_Serialize = {
 	required: boolean,
 	/**  The field is no longer among the eligible dimension fields. */
 	field_missing: boolean,
+	count_key?: string | null,
 };
 
 export type GuideLineDto = {
@@ -2173,6 +2208,15 @@ export type ItemStockDto_Serialize = {
 	choice: StockChoiceDto | null,
 };
 
+/**  A field value as the form sends it (any JSON; `null` clears). */
+export type JsonInput = JsonInput_Serialize | JsonInput_Deserialize;
+
+/**  A field value as the form sends it (any JSON; `null` clears). */
+export type JsonInput_Deserialize = any;
+
+/**  A field value as the form sends it (any JSON; `null` clears). */
+export type JsonInput_Serialize = any;
+
 export type KeepLinkDto = KeepLinkDto_Serialize | KeepLinkDto_Deserialize;
 
 export type KeepLinkDto_Deserialize = {
@@ -2511,6 +2555,210 @@ export type LineDraftDto_Serialize = {
 	reason: string | null,
 	history: string,
 	created_at: number,
+};
+
+export type MeasuringCloseReasonDto = "done" | "views_left" | "session_switched" | "rearmed" | "item_changed";
+
+export type MeasuringClosedDto = {
+	run_id: number,
+	why: MeasuringCloseReasonDto,
+};
+
+export type MeasuringDrawingDto = {
+	view_id: number,
+	view_name: string,
+	line_id: number,
+};
+
+export type MeasuringEntryDto = MeasuringEntryDto_Serialize | MeasuringEntryDto_Deserialize;
+
+export type MeasuringEntryDto_Deserialize = {
+	index: number,
+	value?: string | null,
+	beyond_count: boolean,
+};
+
+export type MeasuringEntryDto_Serialize = {
+	index: number,
+	value: string | null,
+	beyond_count: boolean,
+};
+
+/**  One Properties field, drawn by its kind (`session_actions::FieldView`). */
+export type MeasuringFieldDto = MeasuringFieldDto_Serialize | MeasuringFieldDto_Deserialize;
+
+/**  One Properties field, drawn by its kind (`session_actions::FieldView`). */
+export type MeasuringFieldDto_Deserialize = {
+	key: string,
+	label: string,
+	kind: string,
+	choices: string[],
+	unit?: string | null,
+	value?: any | null,
+};
+
+/**  One Properties field, drawn by its kind (`session_actions::FieldView`). */
+export type MeasuringFieldDto_Serialize = {
+	key: string,
+	label: string,
+	kind: string,
+	choices: string[],
+	unit: string | null,
+	value: any | null,
+};
+
+export type MeasuringHeaderDto = {
+	item_type: string,
+	id_line: string,
+};
+
+export type MeasuringLastWriteDto = MeasuringLastWriteDto_Serialize | MeasuringLastWriteDto_Deserialize;
+
+export type MeasuringLastWriteDto_Deserialize = {
+	step: number,
+	entry?: number | null,
+	value: string,
+	rev: number,
+};
+
+export type MeasuringLastWriteDto_Serialize = {
+	step: number,
+	entry: number | null,
+	value: string,
+	rev: number,
+};
+
+export type MeasuringNoticeCodeDto = "syncing" | "properties" | "count_needed" | "at_done" | "nothing_left" | "write_failed" | "negative" | "out_of_limits";
+
+export type MeasuringNoticeDto = {
+	id: number,
+	code: MeasuringNoticeCodeDto,
+	text: string,
+};
+
+export type MeasuringPageDto = "properties" | "dimensions";
+
+export type MeasuringPhaseDto = "ready" | "reviewing" | "asking_count" | "at_done";
+
+export type MeasuringPositionDto = MeasuringPositionDto_Serialize | MeasuringPositionDto_Deserialize;
+
+export type MeasuringPositionDto_Deserialize = {
+	step: number,
+	entry?: number | null,
+};
+
+export type MeasuringPositionDto_Serialize = {
+	step: number,
+	entry: number | null,
+};
+
+/**  MC-MT12's Properties page (`psm_integrations::measuring::properties::PropertiesView`). */
+export type MeasuringPropertiesDto = MeasuringPropertiesDto_Serialize | MeasuringPropertiesDto_Deserialize;
+
+/**  MC-MT12's Properties page (`psm_integrations::measuring::properties::PropertiesView`). */
+export type MeasuringPropertiesDto_Deserialize = {
+	item_type: string,
+	fields: MeasuringFieldDto_Deserialize[],
+	item_types: string[],
+};
+
+/**  MC-MT12's Properties page (`psm_integrations::measuring::properties::PropertiesView`). */
+export type MeasuringPropertiesDto_Serialize = {
+	item_type: string,
+	fields: MeasuringFieldDto_Serialize[],
+	item_types: string[],
+};
+
+export type MeasuringRunDto = MeasuringRunDto_Serialize | MeasuringRunDto_Deserialize;
+
+export type MeasuringRunDto_Deserialize = {
+	run_id: number,
+	session_id: number,
+	item_id: number,
+	header: MeasuringHeaderDto,
+	page: MeasuringPageDto,
+	phase?: MeasuringPhaseDto | null,
+	position?: MeasuringPositionDto_Deserialize | null,
+	steps: MeasuringStepDto_Deserialize[],
+	empty_count: number,
+	last_write?: MeasuringLastWriteDto_Deserialize | null,
+	notice?: MeasuringNoticeDto | null,
+	views: MeasuringViewsDto,
+};
+
+export type MeasuringRunDto_Serialize = {
+	run_id: number,
+	session_id: number,
+	item_id: number,
+	header: MeasuringHeaderDto,
+	page: MeasuringPageDto,
+	phase: MeasuringPhaseDto | null,
+	position: MeasuringPositionDto_Serialize | null,
+	steps: MeasuringStepDto_Serialize[],
+	empty_count: number,
+	last_write: MeasuringLastWriteDto_Serialize | null,
+	notice: MeasuringNoticeDto | null,
+	views: MeasuringViewsDto,
+};
+
+/**  MC-MT11's snapshot (`psm_core::domain::measuring::MeasuringSnapshot`). */
+export type MeasuringSnapshotDto = MeasuringSnapshotDto_Serialize | MeasuringSnapshotDto_Deserialize;
+
+/**  MC-MT11's snapshot (`psm_core::domain::measuring::MeasuringSnapshot`). */
+export type MeasuringSnapshotDto_Deserialize = {
+	rev: number,
+	run?: MeasuringRunDto_Deserialize | null,
+	closed?: MeasuringClosedDto | null,
+};
+
+/**  MC-MT11's snapshot (`psm_core::domain::measuring::MeasuringSnapshot`). */
+export type MeasuringSnapshotDto_Serialize = {
+	rev: number,
+	run: MeasuringRunDto_Serialize | null,
+	closed: MeasuringClosedDto | null,
+};
+
+export type MeasuringStepDto = MeasuringStepDto_Serialize | MeasuringStepDto_Deserialize;
+
+export type MeasuringStepDto_Deserialize = {
+	index: number,
+	dimension_id: number,
+	key: string,
+	label: string,
+	hint?: string | null,
+	required: boolean,
+	kind: MeasuringStepKindDto,
+	available: boolean,
+	reason?: string | null,
+	value?: string | null,
+	entries?: MeasuringEntryDto_Deserialize[] | null,
+	count?: number | null,
+	count_key?: string | null,
+	drawing?: MeasuringDrawingDto | null,
+};
+
+export type MeasuringStepDto_Serialize = {
+	index: number,
+	dimension_id: number,
+	key: string,
+	label: string,
+	hint: string | null,
+	required: boolean,
+	kind: MeasuringStepKindDto,
+	available: boolean,
+	reason: string | null,
+	value: string | null,
+	entries: MeasuringEntryDto_Serialize[] | null,
+	count: number | null,
+	count_key: string | null,
+	drawing: MeasuringDrawingDto | null,
+};
+
+export type MeasuringStepKindDto = "decimal" | "decimal_list" | "dimension" | "other";
+
+export type MeasuringViewsDto = {
+	mac: boolean,
+	phones: number[],
 };
 
 export type MessageDto = MessageDto_Serialize | MessageDto_Deserialize;
@@ -4333,6 +4581,53 @@ export type TakeBackResponse = {
 	completed_steps: number,
 	camera_held: boolean,
 };
+
+export type TapeCandidateDto = TapeCandidateDto_Serialize | TapeCandidateDto_Deserialize;
+
+export type TapeCandidateDto_Deserialize = {
+	device_id?: string | null,
+	name: string,
+	model?: string | null,
+	battery?: number | null,
+	keyboard_mode: boolean,
+};
+
+export type TapeCandidateDto_Serialize = {
+	device_id: string | null,
+	name: string,
+	model: string | null,
+	battery: number | null,
+	keyboard_mode: boolean,
+};
+
+export type TapeReasonDto = "not_chosen" | "away" | "bluetooth_off" | "bluetooth_denied" | "keyboard_mode" | "update_needed" | "protocol" | "not_found" | "connect_failed";
+
+/**  MC-MT5's whole tape state (`psm_core::domain::tape::TapeState`, its status flattened). */
+export type TapeStateDto = TapeStateDto_Serialize | TapeStateDto_Deserialize;
+
+/**  MC-MT5's whole tape state (`psm_core::domain::tape::TapeState`, its status flattened). */
+export type TapeStateDto_Deserialize = {
+	status: TapeStatusDto,
+	reason?: TapeReasonDto | null,
+	battery?: number | null,
+	name?: string | null,
+	device_id?: string | null,
+	note?: string | null,
+	text: string,
+};
+
+/**  MC-MT5's whole tape state (`psm_core::domain::tape::TapeState`, its status flattened). */
+export type TapeStateDto_Serialize = {
+	status: TapeStatusDto,
+	reason?: TapeReasonDto | null,
+	battery: number | null,
+	name: string | null,
+	device_id: string | null,
+	note: string | null,
+	text: string,
+};
+
+export type TapeStatusDto = "disconnected" | "connecting" | "syncing" | "connected" | "reconnecting" | "needs_action";
 
 export type TemplateDto = TemplateDto_Serialize | TemplateDto_Deserialize;
 

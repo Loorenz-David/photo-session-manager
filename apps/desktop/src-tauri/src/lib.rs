@@ -2,6 +2,8 @@
 mod a12_tests;
 mod alerts;
 mod commands;
+#[cfg(test)]
+mod mt_tests;
 pub mod search_window;
 mod state;
 
@@ -3295,6 +3297,18 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     PhoneOpenedSessionPayload { session_id },
                 );
             }
+            AppEvent::MeasuringChanged { snapshot } => {
+                let _ = self.app.emit("measuring_changed", snapshot);
+            }
+            AppEvent::TapeChanged { state } => {
+                let _ = self.app.emit("tape_changed", state);
+            }
+            AppEvent::TapeCandidatesChanged { candidates } => {
+                let _ = self.app.emit(
+                    "tape_candidates_changed",
+                    serde_json::json!({"candidates": candidates}),
+                );
+            }
         }
     }
     /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.
@@ -3304,10 +3318,38 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
             .emit("session_rev", SessionRevPayload { session_id, rev });
     }
 }
-use tauri_specta::{Builder, collect_commands};
+use tauri_specta::{Builder, Commands, collect_commands};
+
+#[cfg(debug_assertions)]
+fn with_debug_tape_command(base: Commands<tauri::Wry>) -> Commands<tauri::Wry> {
+    let dev = collect_commands![commands::measuring::tape_dev_press];
+    let (base_handler, base_types) = (base.0, base.1);
+    let (dev_handler, dev_types) = (dev.0, dev.1);
+    Commands(
+        std::sync::Arc::new(move |invoke| {
+            if invoke.message.command() == "tape_dev_press" {
+                dev_handler(invoke)
+            } else {
+                base_handler(invoke)
+            }
+        }),
+        std::sync::Arc::new(move |types| {
+            let mut all = base_types(types);
+            let more = dev_types(types);
+            all.functions.extend(more.functions);
+            all.accessor_names.extend(more.accessor_names);
+            all
+        }),
+    )
+}
+
+#[cfg(not(debug_assertions))]
+fn with_debug_tape_command(base: Commands<tauri::Wry>) -> Commands<tauri::Wry> {
+    base
+}
 
 fn specta_builder() -> Builder<tauri::Wry> {
-    Builder::<tauri::Wry>::new().commands(collect_commands![
+    Builder::<tauri::Wry>::new().commands(with_debug_tape_command(collect_commands![
         commands::health::health_get,
         commands::health::app_paths_get,
         commands::items::item_create,
@@ -3599,7 +3641,28 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::phone::phone_pairing_rename,
         commands::phone::phone_pairing_revoke,
         commands::phone::phone_server_status,
-    ])
+        commands::measuring::measuring_get,
+        commands::measuring::measuring_open,
+        commands::measuring::measuring_close,
+        commands::measuring::measuring_window_loaded,
+        commands::measuring::measuring_continue,
+        commands::measuring::measuring_back,
+        commands::measuring::measuring_choose,
+        commands::measuring::measuring_type,
+        commands::measuring::measuring_count,
+        commands::measuring::measuring_done,
+        commands::measuring::measuring_properties,
+        commands::measuring::measuring_field_set,
+        commands::measuring::measuring_item_type_set,
+        commands::measuring::tape_get,
+        commands::measuring::tape_candidates,
+        commands::measuring::tape_scan,
+        commands::measuring::tape_reconnect,
+        commands::measuring::tape_choose,
+        commands::measuring::tape_forget,
+        commands::dimension_guide::dimension_guide_count_field_set,
+        commands::dimension_guide::dimension_guide_set_count_field_set,
+    ]))
 }
 
 pub fn open_logged(
@@ -3742,6 +3805,20 @@ pub fn run() {
                     app.camera_runtime.live_hub(),
                 );
                 commands::phone::set_server(Arc::new(server));
+            }
+            {
+                let app = state.handles().expect("app state");
+                #[cfg(debug_assertions)]
+                let dev = (std::env::var("PSM_DEV_TAPE").ok().as_deref() == Some("1"))
+                    .then(|| Arc::new(psm_integrations::measuring::dev_tape::DevTape::default()));
+                #[cfg(debug_assertions)]
+                let port: Arc<dyn psm_core::ports::tape::TapePort> = dev.clone().map(|d| d as Arc<dyn psm_core::ports::tape::TapePort>).unwrap_or_else(|| Arc::new(psm_integrations::measuring::no_tape::NoTape::default()));
+                #[cfg(not(debug_assertions))]
+                let port: Arc<dyn psm_core::ports::tape::TapePort> = Arc::new(psm_integrations::measuring::no_tape::NoTape::default());
+                let app_handle = handle.handle().clone();
+                let runtime = psm_integrations::measuring::MeasuringRuntime::start(port, Arc::new(move || app_handle.state::<AppState>().handles()), app.clock.clone());
+                let _ = psm_integrations::measuring::startup(&runtime, app.settings.tape.clone());
+                handle.manage(commands::measuring::MeasuringState { runtime, #[cfg(debug_assertions)] dev });
             }
             // The workspace loads picture files through the asset protocol; only the folders of
             // `asset_scope_dirs` are readable (QP4 v9: one list, so a new picture folder cannot be forgotten).
@@ -5744,6 +5821,8 @@ mod w1_writer_command_tests {
                 commands::dimension_guide::dimension_guide_set_line_add,
                 commands::dimension_guide::dimension_guide_set_line_sum_add,
                 commands::dimension_guide::dimension_guide_set_line_set,
+                commands::dimension_guide::dimension_guide_count_field_set,
+                commands::dimension_guide::dimension_guide_set_count_field_set,
                 commands::dimension_guide::dimension_guide_shots,
                 commands::view_setup::view_example_get,
                 commands::view_setup::view_example_sources,
@@ -5878,6 +5957,15 @@ mod w1_writer_command_tests {
             (
                 "dimension_guide_set_line_set",
                 json!({"setId": 1, "viewId": 1, "dimensionId": 1, "spec": spec}),
+            ),
+            // MT1 (MC-MT9): the list dimension's count field, in the Original and in a set.
+            (
+                "dimension_guide_count_field_set",
+                json!({"id": 1, "countKey": "extensions"}),
+            ),
+            (
+                "dimension_guide_set_count_field_set",
+                json!({"setId": 1, "id": 1, "countKey": null}),
             ),
             ("dimension_guide_shots", json!({"itemType": "Chair"})),
             ("view_example_get", json!({"viewId":1,"containerId":1})),

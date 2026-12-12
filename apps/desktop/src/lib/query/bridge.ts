@@ -23,12 +23,17 @@
  * | (CR30) `camera_status_changed` | `cameraStatus()` | written (the message is the whole status) |
  * | (CR30) `history_changed {s, undo, redo}` | `history(s)` when kept | written (the message is the session's whole undo/redo state) |
  * | (CR30) `camera_fingerprint_pending {fingerprint, replace}` | `fingerprint()` | written (the message is the whole pending fingerprint) |
+ * | (MT1) `measuring_changed` (the whole snapshot) | `measuring()` | written only when its `rev` is higher than the kept one (MC-MT11) |
+ * | (MT1) `tape_changed` / `tape_candidates_changed` | `tape()` / `tapeCandidates()` | written (the whole state / the whole list) |
+ * | (MT1) `session_changed {s}` | `measuringProperties(s)` when kept | read now while shown, else marked stale |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
  */
 import type { QueryKey } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, type LabelsChanged, type PictureReady } from '@/services/events';
+import { onWorkspaceEvents } from '@/services/events';
+import { onMeasuringChanged, onTapeChanged, onTapeCandidatesChanged, type MeasuringSnapshot, type TapeCandidate, type TapeState } from '@/services/measuring';
 import type { CameraStatus } from '@/services/camera';
 import { onHistoryChanged } from '@/services/history';
 import { onPublishProgress } from '@/services/publish';
@@ -148,6 +153,23 @@ function writeOver<T>(key: QueryKey, value: T): void {
   const client = windowClient();
   void client.cancelQueries({ queryKey: key, exact: true });
   client.setQueryData<T>(key, value);
+}
+
+/** A run message may arrive after a later one when a window reloads or listeners overlap. */
+export function measuringChanged(snapshot: MeasuringSnapshot): void {
+  const key = qk.measuring();
+  const kept = windowClient().getQueryData<MeasuringSnapshot>(key);
+  if (!kept || snapshot.rev > kept.rev) writeOver(key, snapshot);
+}
+
+/** MC-MT5: the tape's whole state. */
+export function tapeChanged(state: TapeState): void {
+  writeOver(qk.tape(), state);
+}
+
+/** The tapes nearby, the whole list. */
+export function tapeCandidatesChanged(candidates: TapeCandidate[]): void {
+  writeOver(qk.tapeCandidates(), candidates);
 }
 
 /** KS4: the Sessions page records the key it shows; the bridge keeps it current while the page is away. */
@@ -324,6 +346,16 @@ export function ensureWindowBridge(): void {
   stops.push(onAnyRevision(sessionId => {
     detailsChanged(sessionId);
     sessionChanged(sessionId);
+  }));
+  // MT1 (MC-MT11): the run and the tape are written whole; a run message keeps the highest `rev`.
+  subscribe(() => onMeasuringChanged(measuringChanged));
+  subscribe(() => onTapeChanged(tapeChanged));
+  subscribe(() => onTapeCandidatesChanged(tapeCandidatesChanged));
+  // MC-MT12: a change to the session's item reads its Properties page again when it is kept.
+  subscribe(() => onWorkspaceEvents(event => {
+    if (event.kind === 'session_changed') {
+      void windowClient().invalidateQueries({ queryKey: qk.measuringProperties(event.session_id), exact: true, refetchType: 'active' });
+    }
   }));
 }
 

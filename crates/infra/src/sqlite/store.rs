@@ -117,6 +117,7 @@ impl SqliteStore {
         super::ensure::ensure_view_setup_tables(&conn)?;
         // LA6 (CR36): once ever, parts totals become sum lines.
         super::ensure::ensure_lines_across_and_sums(&conn)?;
+        super::ensure::ensure_tape_columns(&conn)?;
         // DB4 (a): SQLite's advice for a connection that lives long (`0x10002` needs ≥ 3.46).
         if rusqlite::version_number() >= 3_046_000 {
             conn.execute_batch("PRAGMA analysis_limit=1000; PRAGMA optimize=0x10002;")?;

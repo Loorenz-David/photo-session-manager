@@ -1,10 +1,11 @@
 //! Fake tape driven through the production tape service. The measuring run joins this harness in U2.
-use crate::{TestApp, clock::ManualClock, fake_tape::FakeTape};
+use crate::{TestApp, clock::ManualClock, fake_tape::FakeTape, test_app::CollectingEventSink};
 use psm_core::{
     domain::tape::{Received, TapeEvent, TapeReading, TapeState},
     ports::{clock::Clock, tape::TapePort},
     services::tape::TapeService,
 };
+use psm_integrations::measuring::MeasuringRuntime;
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex},
@@ -15,12 +16,54 @@ pub const DEVICE: &str = "a1b2c3d4e5f60708";
 pub struct TestTape {
     pub fake: Arc<FakeTape>,
     pub service: TapeService,
+    pub runtime: Arc<MeasuringRuntime>,
     clock: Arc<ManualClock>,
     queue: Arc<Mutex<VecDeque<(TapeEvent, Received)>>>,
     readings: Vec<TapeReading>,
+    events: Arc<CollectingEventSink>,
 }
 
 impl TestTape {
+    /// Resolve the App on each action so a settings rebuild supplies its new handles.
+    pub fn start_following(app: Arc<Mutex<TestApp>>) -> Self {
+        let clock = app.lock().unwrap().clock.clone();
+        let events = app.lock().unwrap().events.clone();
+        let fake = Arc::new(FakeTape::default());
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let q = queue.clone();
+        let stamp = clock.clone();
+        fake.start(Arc::new(move |event| {
+            q.lock().unwrap().push_back((
+                event,
+                Received {
+                    mono: stamp.mono(),
+                    wall_ms: stamp.now_ms(),
+                },
+            ));
+        }));
+        let following = app.clone();
+        let runtime = MeasuringRuntime::manual(
+            fake.clone(),
+            Arc::new(move || {
+                let mut handles = following.lock().unwrap().app.handles();
+                if handles.settings.integration.is_none() {
+                    handles.settings.integration = Some(serde_json::json!({"kind": "shopify"}));
+                }
+                Ok(handles)
+            }),
+            clock.clone(),
+        );
+        Self {
+            fake,
+            service: TapeService::new(),
+            runtime,
+            clock,
+            queue,
+            readings: Vec::new(),
+            events,
+        }
+    }
+
     pub fn start(a: &TestApp) -> Self {
         let fake = Arc::new(FakeTape::default());
         let queue = Arc::new(Mutex::new(VecDeque::new()));
@@ -35,12 +78,23 @@ impl TestTape {
                 },
             ));
         }));
+        let mut handles = a.app.handles();
+        if handles.settings.integration.is_none() {
+            handles.settings.integration = Some(serde_json::json!({"kind": "shopify"}));
+        }
+        let runtime = MeasuringRuntime::manual(
+            fake.clone(),
+            Arc::new(move || Ok(handles.clone())),
+            a.clock.clone(),
+        );
         Self {
             fake,
             service: TapeService::new(),
+            runtime,
             clock: a.clock.clone(),
             queue,
             readings: Vec::new(),
+            events: a.events.clone(),
         }
     }
     pub fn pump(&mut self) {
@@ -51,9 +105,11 @@ impl TestTape {
                 self.readings.push(reading);
             }
         }
+        self.runtime.pump().unwrap();
     }
     pub fn wake(&mut self) {
         self.service.advance(self.clock.mono());
+        self.runtime.wake().unwrap();
     }
     pub fn press(&mut self, uuid: u32, length_um: i64) {
         self.fake.item(DEVICE, uuid, length_um);
@@ -64,5 +120,8 @@ impl TestTape {
     }
     pub fn state(&self) -> TapeState {
         self.service.state()
+    }
+    pub fn events(&self) -> Vec<psm_core::events::AppEvent> {
+        self.events.0.lock().unwrap().clone()
     }
 }

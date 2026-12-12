@@ -19,10 +19,10 @@ impl DuplicateMemory {
             return true;
         }
         order.push_back(uuid);
-        if order.len() > DUPLICATE_MEMORY {
-            if let Some(oldest) = order.pop_front() {
-                keys.remove(&oldest);
-            }
+        if order.len() > DUPLICATE_MEMORY
+            && let Some(oldest) = order.pop_front()
+        {
+            keys.remove(&oldest);
         }
         false
     }

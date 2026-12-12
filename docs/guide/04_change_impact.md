@@ -359,3 +359,7 @@ emit `SessionChanged` so `phone/ws.rs` sends `session` and the phone re-reads th
 ### View setup agent (VA4a)
 
 A setup answer key changes `setup_schema()` and `accept_answer` together, then the Views card in VA4b. The shared `crates/illustrate/fixtures/snap_cases.json` binds Rust `setup::snap_end` to the page’s `snap.ts`. A changed draft field must preserve the confirmation log’s `proposed` and `changed` meanings.
+
+## Measuring tape change impact (MT1)
+
+Changing a guide dimension's shape requires updating its `count_key` literals in Original, set changes, effective views and bindings. Changing `AttributesService::set_value` also affects `set_value_as`, which records measuring verbs in History. Adding an App handle requires checking `MeasuringRuntime`: it resolves handles per action so a run continues through a rebuilt App.

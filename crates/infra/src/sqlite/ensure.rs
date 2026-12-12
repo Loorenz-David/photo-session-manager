@@ -19,6 +19,28 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<
     Ok(false)
 }
 
+/// MT1: a guide's optional list count, including an explicit set override to None.
+pub fn ensure_tape_columns(conn: &Connection) -> rusqlite::Result<()> {
+    for (table, column, definition) in [
+        ("dimension_guide_dimensions", "count_key", "TEXT"),
+        ("dimension_guide_set_dimensions", "count_key", "TEXT"),
+        ("dimension_guide_set_changes", "count_key", "TEXT"),
+        (
+            "dimension_guide_set_changes",
+            "count_changed",
+            "INTEGER NOT NULL DEFAULT 0",
+        ),
+    ] {
+        if !has_column(conn, table, column)? {
+            conn.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"),
+                [],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
     for (table, column, definition) in [
         ("attribute_values", "ai_prior", "TEXT"),
