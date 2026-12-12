@@ -74,3 +74,18 @@ export const START_OVER_ENTRY = 'Start over…';
 export const START_OVER_QUESTION = 'Clear all dimensions and start from the first? You can undo it.';
 export const START_OVER = 'Start over';
 export const CANCEL = 'Cancel';
+
+/**
+ * Orchestrator tidy-up after MTC3 (MTC2 N2): the "Not measured" mark shows only on rows the photographer has passed
+ * (before the current step, or before the current entry of the current list step) and on every empty row at Done; rows
+ * still ahead stay plain, so a fresh run is not a column of "Not measured".
+ */
+export function passedRow(
+  step: number, entry: number | null,
+  current: { step: number; entry: number | null } | null, atDone: boolean,
+): boolean {
+  if (atDone) return true;
+  if (!current) return false;
+  if (step !== current.step) return step < current.step;
+  return entry !== null && current.entry !== null && entry < current.entry;
+}

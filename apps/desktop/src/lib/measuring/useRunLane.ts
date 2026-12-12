@@ -58,25 +58,38 @@ export function useRunLane(stored: MeasuringSnapshot | null | undefined, transpo
   const latest = useRef({ run, rev, transport });
   latest.current = { run, rev, transport };
   const nextId = useMemo(() => requestIds(), []);
+  // Orchestrator tidy-up (MTC3 N2): actions are sent one after the other, each when the one before has answered, so a
+  // typed value and the row tapped right after it reach the Mac in that order. The prediction shows both at once.
+  const sending = useRef<Promise<unknown> | null>(null);
 
   const set = useCallback((next: readonly Entry[]) => {
     list.current = next;
     setPending(next);
   }, []);
   // A new run starts with an empty lane.
-  useEffect(() => { set([]); }, [runId, set]);
+  useEffect(() => { set([]); sending.current = null; }, [runId, set]);
   useEffect(() => { set(list.current.filter(entry => stays(entry, rev))); }, [rev, set]);
 
   const act = useCallback((action: RunAction) => {
     if (runId === null) return;
     const request_id = nextId();
     set([...list.current, { request_id, action, sent: true, answered_rev: null }]);
+    // Sent at once when nothing is waiting for an answer; otherwise after the one before has answered.
+    const send = () => latest.current.transport.send(action, request_id);
+    const before = sending.current;
     let answer: Promise<MeasuringSnapshot | null | undefined>;
-    try {
-      answer = Promise.resolve(latest.current.transport.send(action, request_id));
-    } catch (error) {
-      answer = Promise.reject(error);
+    if (before) answer = before.then(send);
+    else {
+      try {
+        answer = Promise.resolve(send());
+      } catch (error) {
+        answer = Promise.reject(error);
+      }
     }
+    const settled: Promise<unknown> = answer.catch(() => undefined).then(() => {
+      if (sending.current === settled) sending.current = null;
+    });
+    sending.current = settled;
     answer.then(
       snapshot => {
         const answered = snapshot && typeof snapshot.rev === 'number' ? snapshot.rev : 0;

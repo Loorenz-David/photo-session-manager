@@ -105,6 +105,25 @@ fn mtc1_c1a_run_drawings_are_view_examples_with_placed_lines() {
     assert_eq!(read.views[1].lines.len(), 1);
 }
 
+/// Orchestrator tidy-up (MTC1 N3): a damaged example file leaves only its own view without a drawing; the read still
+/// answers, with that view's lines.
+#[test]
+fn mtc1_c1e_a_damaged_example_blanks_only_its_view() {
+    let (a, t, session, [v1, _v2], _) = drawings_fixture();
+    t.runtime.open(View::Mac, session).unwrap();
+    let path = a.app.handles().measuring_drawings(session).unwrap().views[0]
+        .drawing
+        .as_ref()
+        .unwrap()
+        .path
+        .clone();
+    std::fs::write(&path, b"not a png").unwrap();
+    let read = a.app.handles().measuring_drawings(session).unwrap();
+    assert_eq!(read.views[0].view_id, v1);
+    assert!(read.views[0].drawing.is_none());
+    assert_eq!(read.views[0].lines.len(), 2);
+}
+
 #[test]
 fn mtc1_c1b_run_uses_the_items_guide_set_points() {
     let (a, t, session, [v1, _], template_id) = drawings_fixture();

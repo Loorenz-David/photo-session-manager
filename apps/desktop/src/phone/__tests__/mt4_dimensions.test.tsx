@@ -94,10 +94,10 @@ describe('MT4·C6 the drawing, the card and the list', () => {
     expect(card().querySelector('.pm-card-name')!.textContent).toBe('Depth');
     expect(cardValue()).toBe('60 cm');
     expect(rows().map(r => [r.querySelector('.pm-row-number')!.textContent, r.querySelector('.pm-row-name')!.textContent, (r.querySelector('.pm-row-value') ?? r.querySelector('.pm-row-missing'))!.textContent]))
-      .toEqual([['1', 'Width', '120 cm'], ['3', 'Height', 'Not measured'], ['4', 'Extensions 1', '45 cm'], ['', 'Extensions 2', 'Not measured']] /* MTC3·C5 */);
+      .toEqual([['1', 'Width', '120 cm'], ['3', 'Height', '—'], ['4', 'Extensions 1', '45 cm'], ['', 'Extensions 2', '—']] /* rows ahead are not marked (MTC3 tidy-up) */);
     // The list's order: Width, the card (Depth), Height, Extensions 1 and 2, then Done.
     const order = Array.from(document.querySelector('.pm-list')!.children).map(child => child.classList.contains('pm-card') ? 'card' : child.textContent);
-    expect(order).toEqual(['1Width120 cm', 'card', '3HeightNot measured', '4Extensions 145 cm', 'Extensions 2Not measured', 'Done', '2 not measured · next: session photos']);
+    expect(order).toEqual(['1Width120 cm', 'card', '3Height—', '4Extensions 145 cm', 'Extensions 2—', 'Done', '2 not measured · next: session photos']);
     row('Height').click();
     await advance(0);
     row('Extensions 2').click();

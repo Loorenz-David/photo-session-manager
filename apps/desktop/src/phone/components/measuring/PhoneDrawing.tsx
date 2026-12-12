@@ -68,7 +68,7 @@ export function PhoneDrawing({ token, runId, step, label }: { token: string; run
           label={shown.key === target?.key ? label : null} scale={zoom.scale} />}
       </svg>
     </div>}
-    {shown && shown.src === null && <div className="pm-stage-missing">{NO_DRAWING}</div>}
+    {(shown ? shown.src === null : drawings !== undefined) && <div className="pm-stage-missing">{NO_DRAWING}</div>}
     {name && <div className="pm-caps pm-stage-name">{name}</div>}
   </div>;
 }

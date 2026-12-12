@@ -30,7 +30,8 @@ const row = (name: string) => Array.from(document.querySelectorAll<HTMLButtonEle
 
 describe('MTC3·C3(c) instant in the Mac popup', () => {
   it('mtc3_c3c_a_chosen_row_and_a_typed_value_show_at_once_with_one_call_each', async () => {
-    vi.mocked(measuringChoose).mockImplementation(() => new Promise(() => undefined));
+    let answerChoose: () => void = () => undefined;
+    vi.mocked(measuringChoose).mockImplementation(() => new Promise(resolve => { answerChoose = () => resolve(dims({ steps: STEPS, position: { step: 1, entry: null }, empty_count: 3 })); }));
     vi.mocked(measuringType).mockImplementation(() => new Promise(() => undefined));
     render(<MeasuringHost />);
     await act(async () => { emitMeasuring(dims({ steps: STEPS, position: { step: 0, entry: null }, empty_count: 3 })); });
@@ -46,6 +47,9 @@ describe('MTC3·C3(c) instant in the Mac popup', () => {
     expect(cardName()).toBe('Height');
     expect(screen.getByLabelText('Type a value in cm')).toHaveValue('');
     expect(vi.mocked(measuringChoose).mock.calls).toEqual([[3, 1, null]]);
+    // Sent in order (MTC3 tidy-up): the type leaves when the choose has answered.
+    expect(vi.mocked(measuringType).mock.calls).toEqual([]);
+    await act(async () => { answerChoose(); });
     expect(vi.mocked(measuringType).mock.calls).toEqual([[3, 1, null, '45,5']]);
   });
 });

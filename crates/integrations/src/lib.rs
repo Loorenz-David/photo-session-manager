@@ -438,7 +438,7 @@ impl AppHandles {
         views.sort_by_key(|v| v.position);
         let mut answer = Vec::with_capacity(views.len());
         for view in views {
-            let drawing = if let Some(shot) = view.container_id {
+            let mut drawing = if let Some(shot) = view.container_id {
                 match (
                     api.example_get(view.id, shot)?,
                     api.example_path(view.id, shot)?,
@@ -446,22 +446,23 @@ impl AppHandles {
                     (Some(row), Some(path))
                         if row.state == psm_core::domain::dimension_guide::ExampleState::Ready =>
                     {
-                        if let Some(sha) = row.drawing_sha {
-                            let bytes = std::fs::read(&path)
-                                .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
-                            if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
-                                return Err(psm_core::Error::InvalidData(
-                                    "invalid example PNG".into(),
-                                ));
-                            }
-                            Some(MeasuringDrawingFile {
+                        // A missing or damaged file leaves only its own view without a drawing (MTC1 N3).
+                        match (row.drawing_sha, png_size(&path)) {
+                            (Some(sha), Some((width, height))) => Some(MeasuringDrawingFile {
                                 path,
                                 sha,
-                                width: u32::from_be_bytes(bytes[16..20].try_into().unwrap()),
-                                height: u32::from_be_bytes(bytes[20..24].try_into().unwrap()),
-                            })
-                        } else {
-                            None
+                                width,
+                                height,
+                            }),
+                            (Some(_), None) => {
+                                tracing::warn!(
+                                    "measuring.drawing unreadable view={} path={}",
+                                    view.id,
+                                    path.display()
+                                );
+                                None
+                            }
+                            _ => None,
                         }
                     }
                     _ => None,
@@ -469,21 +470,39 @@ impl AppHandles {
             } else {
                 None
             };
-            let lines = api
-                .lines_on_example(view.id, set_id)?
-                .into_iter()
-                .map(|line| {
-                    let (a, b) = line
-                        .ends
-                        .map_or((None, None), |ends| (Some(ends.a), Some(ends.b)));
-                    MeasuringPlacedLine {
-                        line_id: line.line_id,
-                        dimension_id: line.dimension_id,
-                        a,
-                        b,
-                    }
-                })
-                .collect();
+            // Placing the lines reads the example file; when it cannot, the view's lines are listed unplaced
+            // and the view shows no drawing (MTC1 N3), instead of the whole read failing.
+            let lines: Vec<MeasuringPlacedLine> = match api.lines_on_example(view.id, set_id) {
+                Ok(placed) => placed
+                    .into_iter()
+                    .map(|line| {
+                        let (a, b) = line
+                            .ends
+                            .map_or((None, None), |ends| (Some(ends.a), Some(ends.b)));
+                        MeasuringPlacedLine {
+                            line_id: line.line_id,
+                            dimension_id: line.dimension_id,
+                            a,
+                            b,
+                        }
+                    })
+                    .collect(),
+                Err(error) => {
+                    tracing::warn!("measuring.lines unplaced view={} error={error}", view.id);
+                    drawing = None;
+                    guide
+                        .lines
+                        .iter()
+                        .filter(|line| line.view_id == view.id)
+                        .map(|line| MeasuringPlacedLine {
+                            line_id: line.id,
+                            dimension_id: line.dimension_id,
+                            a: None,
+                            b: None,
+                        })
+                        .collect()
+                }
+            };
             answer.push(MeasuringViewDrawing {
                 view_id: view.id,
                 view_name: view.name,
@@ -2449,6 +2468,19 @@ fn build_research(parts: ResearchParts<'_>) -> Result<Arc<ResearchWiring>> {
         .events
         .observe(Arc::new(ResearchObserver(Arc::downgrade(&wiring))));
     Ok(wiring)
+}
+
+/// The pixel size of a PNG from its header (the first 24 bytes), or `None` when the file is missing or not a PNG.
+fn png_size(path: &std::path::Path) -> Option<(u32, u32)> {
+    use std::io::Read;
+    let mut head = [0u8; 24];
+    std::fs::File::open(path).ok()?.read_exact(&mut head).ok()?;
+    if &head[..8] != b"\x89PNG\r\n\x1a\n" {
+        return None;
+    }
+    let width = u32::from_be_bytes(head[16..20].try_into().ok()?);
+    let height = u32::from_be_bytes(head[20..24].try_into().ok()?);
+    Some((width, height))
 }
 
 #[cfg(test)]

@@ -105,7 +105,7 @@ export function StepDrawing({ run, step, label }: { run: RunView; step: Step | n
           label={shown.key === target?.key ? label : null} scale={zoom.scale} />}
       </svg>
     </div>}
-    {shown && shown.src === null && <div className="mt-drawing-missing">{NO_DRAWING}</div>}
+    {(shown ? shown.src === null : drawings !== undefined) && <div className="mt-drawing-missing">{NO_DRAWING}</div>}
     {name && <div className="mt-caps mt-drawing-name">{name}</div>}
     {import.meta.env.DEV && <button type="button" className="mt-press" onClick={devPress} title="Development tape: ⇧ sends a stored reading">Press tape</button>}
   </div>;

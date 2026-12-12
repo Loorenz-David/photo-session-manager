@@ -53,10 +53,14 @@ describe('MTC3·C1 a typed value is sent without Return', () => {
     await typeInCard('80');
     row('Height').click();
     await advance(0);
-    const posts = env.mac.allPosts().filter(([path]) => path === '/measuring/type' || path === '/measuring/choose');
-    expect(posts).toEqual([['/measuring/type', { run_id: RUN, step: 2, text: '80' }], ['/measuring/choose', { run_id: RUN, step: 0 }]]);
+    // Shown at once (the prediction), while the Mac has not answered.
     expect(rowValue('Depth')).toBe('80 cm');
     expect(cardName()).toBe('Height');
+    // In order, one after the other (MTC3 tidy-up): the choose leaves once the type has answered.
+    await env.mac.release();
+    await advance(0);
+    const posts = env.mac.allPosts().filter(([path]) => path === '/measuring/type' || path === '/measuring/choose');
+    expect(posts).toEqual([['/measuring/type', { run_id: RUN, step: 2, text: '80' }], ['/measuring/choose', { run_id: RUN, step: 0 }]]);
     // The keypad's blur after the choose sends nothing again.
     expect(postsTo(env, '/measuring/type')).toHaveLength(1);
   });
@@ -71,7 +75,7 @@ describe('MTC3·C1 a typed value is sent without Return', () => {
     expect(keypad().value).toBe('12,5x');
     expect(postsTo(env, '/measuring/type')).toEqual([]);
     expect(cardName()).toBe('Width');
-    expect(rowValue('Depth')).toBe(NOT_MEASURED);
+    expect(rowValue('Depth')).toBe('—'); // ahead of the card: not marked (MTC3 tidy-up)
   });
 });
 
@@ -117,6 +121,12 @@ describe('MTC3·C3 instant on the phone', () => {
     await advance(0);
     expect(rowValue('Depth')).toBe('45.5 cm');
     expect(cardName()).toBe('Height');
+    // Sent one after the other (orchestrator tidy-up, MTC3 N2): the type waits for the choose's answer.
+    expect(postsTo(env, '/measuring/type')).toEqual([]);
+    await env.mac.release();
+    await advance(0);
+    await env.mac.release();
+    await advance(0);
     const choose = postsTo(env, '/measuring/choose');
     const typed = postsTo(env, '/measuring/type');
     expect(choose.map(post => post.body)).toEqual([{ run_id: RUN, step: 1 }]);
@@ -136,7 +146,7 @@ describe('MTC3·C3 instant on the phone', () => {
     fireEvent.blur(keypad());
     await advance(0);
     expect(cardName()).toBe('Width');
-    expect(rowValue('Depth')).toBe(NOT_MEASURED);
+    expect(rowValue('Depth')).toBe('—'); // ahead of the card: not marked (MTC3 tidy-up)
     expect(screen.getByTestId('toast').textContent).toBe('The measuring changed on another screen');
     expect(env.mac.gets('/measuring').length).toBe(reads + 1);
   });
@@ -151,7 +161,8 @@ describe('MTC3·C5 the not-measured mark', () => {
       stepOf({ index: 2, label: 'Height', measured: false }),
       stepOf({ index: 3, label: 'Length', value: '80', measured: true }),
     ];
-    await measuringPhone(env, { snapshot: dims({ steps, position: { step: 1 }, empty_count: 2 }, 10) });
+    // Only rows already passed are marked (MTC3 tidy-up): the card stands after Height.
+    await measuringPhone(env, { snapshot: dims({ steps: [steps[0], steps[2], steps[1], steps[3]].map((s, i) => ({ ...s, index: i })), position: { step: 2 }, empty_count: 2 }, 10) });
     const marked = rows().filter(candidate => candidate.querySelector('.pm-row-missing')).map(candidate => candidate.querySelector('.pm-row-name')!.textContent);
     expect(marked).toEqual(['Height']);
     expect(rowValue('Height')).toBe(NOT_MEASURED);
@@ -183,8 +194,8 @@ describe('MTC3·C6 Start over on the phone', () => {
     expect(posts[0].request).not.toBeNull();
     expect(cardName()).toBe('Width');
     expect(screen.getByTestId('card-value').textContent).toBe('— cm');
-    expect(rowValue('Depth')).toBe(NOT_MEASURED);
-    expect(rowValue('Height')).toBe(NOT_MEASURED);
+    expect(rowValue('Depth')).toBe('—'); // ahead of the card: not marked (MTC3 tidy-up)
+    expect(rowValue('Height')).toBe('—');
   });
 
   test('mtc3_c6_start_over_is_disabled_with_nothing_measured', async () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import { doneNote, measuredLine, noGuide, NOT_MEASURED, withUnit } from '@/lib/measuring/words';
+import { doneNote, measuredLine, noGuide, NOT_MEASURED, passedRow, withUnit } from '@/lib/measuring/words';
 import { useTyping } from '@/lib/measuring/typing';
 import { useRunLane } from '@/lib/measuring/useRunLane';
 import { reads, useWindowQuery } from '@/lib/query';
@@ -88,6 +88,7 @@ export function DimensionsStep({ run: stored, notice }: { run: RunView; notice: 
     act({ kind: 'choose', step, entry });
   };
 
+  const here = currentStep ? { step: currentStep.index, entry: currentEntry } : null;
   const rows: ReactNode[] = [];
   for (const step of run.steps) {
     const number = step.available ? String(ordinal(step)) : '';
@@ -97,7 +98,7 @@ export function DimensionsStep({ run: stored, notice }: { run: RunView; notice: 
     const entries = step.kind === 'decimal_list' && step.entries && step.entries.length > 0 ? step.entries : null;
     if (!entries) {
       rows.push(isCurrent ? card(null) : <Row key={`row-${step.index}`} number={number} name={step.label} value={step.value ?? null} step={step}
-        missing={step.available && !step.measured} onChoose={() => choose(step.index, null)} />);
+        missing={step.available && !step.measured && passedRow(step.index, null, here, atDone)} onChoose={() => choose(step.index, null)} />);
       continue;
     }
     // A list step: its count question (when current without an entry), then one row per entry.
@@ -106,7 +107,7 @@ export function DimensionsStep({ run: stored, notice }: { run: RunView; notice: 
       const name = `${step.label} ${entry.index}`;
       if (isCurrent && currentEntry === entry.index) rows.push(card(entry.index));
       else rows.push(<Row key={`row-${step.index}-${entry.index}`} number={at === 0 ? number : ''} name={name} value={entry.value ?? null} step={step}
-        beyond={entry.beyond_count} missing={step.available && !step.measured && !entry.beyond_count && entry.value == null} onChoose={() => choose(step.index, entry.index)} />);
+        beyond={entry.beyond_count} missing={step.available && !step.measured && !entry.beyond_count && entry.value == null && passedRow(step.index, entry.index, here, atDone)} onChoose={() => choose(step.index, entry.index)} />);
     });
   }
 

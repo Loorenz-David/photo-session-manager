@@ -88,6 +88,16 @@ describe('MT2·C5 the list', () => {
     }));
     fireEvent.click(screen.getByRole('button', { name: /Height/ }));
     expect(measuringChoose).toHaveBeenLastCalledWith(3, 2, null);
+    cleanup();
+    // A second choose waits for the first's answer (MTC3 tidy-up), so it is tried on a fresh popup.
+    await show(dims({
+      position: { step: 0, entry: null }, empty_count: 3,
+      steps: [
+        stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' }), stepOf({ index: 2, label: 'Height' }),
+        stepOf({ index: 3, label: 'Extensions', kind: 'decimal_list', count: 2, entries: [{ index: 1, value: '45', beyond_count: false }, { index: 2, value: null, beyond_count: false }] }),
+        stepOf({ index: 4, label: 'Shelf', available: false, reason: 'Not a length field' }),
+      ],
+    }));
     fireEvent.click(screen.getByRole('button', { name: /Extensions 2/ }));
     expect(measuringChoose).toHaveBeenLastCalledWith(3, 3, 2);
     const shelf = screen.getByRole('button', { name: /Shelf/ });
