@@ -4,14 +4,15 @@ use psm_core::mechanisms::measuring::cm_from_um;
 pub struct CheckArgs {
     pub device: Option<String>,
     pub seconds: u64,
-    pub no_request: bool,
+    /// `--request-memory`: also ask the tape for its saved readings (off by default since D45).
+    pub request_memory: bool,
 }
 
 pub fn parse_args(args: &[&str]) -> Result<CheckArgs, String> {
     let mut out = CheckArgs {
         device: None,
         seconds: 120,
-        no_request: false,
+        request_memory: false,
     };
     let mut i = 0;
     while i < args.len() {
@@ -36,7 +37,9 @@ pub fn parse_args(args: &[&str]) -> Result<CheckArgs, String> {
                     return Err("--seconds must be at least 1".into());
                 }
             }
-            "--no-request" => out.no_request = true,
+            "--request-memory" => out.request_memory = true,
+            // Before D45 the default asked for the memory; `--no-request` is the default now.
+            "--no-request" => out.request_memory = false,
             other => return Err(format!("unknown argument {other}")),
         }
         i += 1;
@@ -131,7 +134,7 @@ mod tests {
             Ok(CheckArgs {
                 device: Some("0102030405060708".into()),
                 seconds: 30,
-                no_request: false
+                request_memory: false
             })
         );
     }

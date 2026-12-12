@@ -21,10 +21,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-const USAGE: &str = "Usage: psm-tape-check [--device <16 lowercase hex digits>] [--seconds <N, default 120>] [--no-request] [--help]
+const USAGE: &str = "Usage: psm-tape-check [--device <16 lowercase hex digits>] [--seconds <N, default 120>] [--request-memory] [--help]
   --device      the tape's id (default: the tape saved in the app's settings, else a 15 s scan)
   --seconds     how long to listen (at least 1)
-  --no-request  do not ask the tape for its unsynced readings (probe P3)";
+  --request-memory  also ask the tape for its saved readings (the app does not, since D45)";
 
 fn print_line(text: &str) {
     println!("{} {text}", Local::now().format("%H:%M:%S%.3f"));
@@ -87,8 +87,8 @@ fn run() -> Result<(), String> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let opts = check::parse_args(&words)?;
     let clock = Arc::new(SystemClock);
-    let tape = if opts.no_request {
-        ReekonTape::with_no_request(clock.clone())
+    let tape = if opts.request_memory {
+        ReekonTape::with_memory_request(clock.clone())
     } else {
         ReekonTape::new(clock.clone())
     };

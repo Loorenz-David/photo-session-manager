@@ -40,8 +40,19 @@ impl Rig {
         Self::on_clock(script, Arc::new(ManualClock::new(0)))
     }
     fn on_clock(script: Script, clock: Arc<ManualClock>) -> Self {
+        Self::built(script, clock, true)
+    }
+    /// Production's shape since D45: no Request Unsynced write.
+    fn without_memory(script: Script) -> Self {
+        Self::built(script, Arc::new(ManualClock::new(0)), false)
+    }
+    fn built(script: Script, clock: Arc<ManualClock>, request_memory: bool) -> Self {
         let script = Arc::new(Mutex::new(script));
-        let tape = ReekonTape::manual(factory(script.clone()), clock);
+        let tape = if request_memory {
+            ReekonTape::manual(factory(script.clone()), clock)
+        } else {
+            ReekonTape::manual_without_memory(factory(script.clone()), clock)
+        };
         let events = Arc::new(Mutex::new(Vec::new()));
         let kept = events.clone();
         tape.start(Arc::new(move |event| kept.lock().unwrap().push(event)));
@@ -116,6 +127,21 @@ fn mt5_c5a_connect_sequence() {
     let rig = Rig::new(Script::good());
     rig.choose_and_see();
     assert_eq!(rig.calls(), sequence_calls());
+    assert_eq!(rig.events(), ["status Connecting", "battery 82", "sync"]);
+}
+
+/// D45 (hardware check 2026-12-12): production asks the tape for no saved readings, still opens the
+/// sync window (anything sent unasked right after subscribing is `stored`), and accepts the owner's
+/// firmware V1.4.11.
+#[test]
+fn d45_production_connects_without_the_memory_request() {
+    let mut script = Script::good();
+    script.reads.insert(FIRMWARE_REVISION, b"V1.4.11".to_vec());
+    let rig = Rig::without_memory(script);
+    rig.choose_and_see();
+    let mut expected = sequence_calls();
+    expected.pop(); // no `write:…:0500000000000000`
+    assert_eq!(rig.calls(), expected);
     assert_eq!(rig.events(), ["status Connecting", "battery 82", "sync"]);
 }
 

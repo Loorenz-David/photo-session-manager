@@ -242,10 +242,12 @@ the run never calls Manager itself.
 - **Connect** without pairing. The tape accepts one app at a time and stops advertising while connected: if REEKON's
   phone app holds it, the Mac cannot find it; the status says so ("Not found — is another app connected?").
 - **Check** that the Sync service is present (absent = old firmware or recovery mode → `needs_action`: "Update the
-  tape in REEKON's app") and read the Protocol Version (3 on the T1M); the SDK describes T1M firmware V1.5.0, which
-  becomes the minimum.
-- **Subscribe** to notifications on the Comm characteristic, then **request unsynced measurements**. The tape sends
-  its saved readings, then each new one the moment it is saved.
+  tape in REEKON's app") and read the Protocol Version (3 on the T1M); the SDK describes T1M firmware V1.5.0; the
+  minimum is **V1.4.11**, the owner's tape, which behaved as the SDK describes in the hardware check (D45).
+- **Subscribe** to notifications on the Comm characteristic. The tape sends each new reading the moment it is saved.
+  **The saved readings are not requested** (owner 2026-12-12, D45: "the memory is something I will not use at all";
+  the hardware check showed live presses arrive without the request, and with it the tape resent its whole memory,
+  ~270 readings and ~7 s of loading, on every connection).
 - **Decode** only tape items (opcode 13); drop the legacy message (opcode 4) that precedes each item with the same
   id; ignore every opcode not recognised (the SDK says newer firmware adds opcodes). The length is `position_um`,
   integer micrometres, "the value the tool showed". Relative, center and measure-from-back modes are already applied
@@ -393,7 +395,7 @@ where an existing code path is meant, it is named with its file.
   | needs_action · bluetooth_off | Turn Bluetooth on |
   | needs_action · bluetooth_denied | Allow Bluetooth for Session Manager in System Settings › Privacy & Security › Bluetooth |
   | needs_action · keyboard_mode | Switch the tape to APP in its Bluetooth menu |
-  | needs_action · update_needed | Update the tape in REEKON's app (no Sync service, firmware below V1.5.0) |
+  | needs_action · update_needed | Update the tape in REEKON's app (no Sync service, firmware below V1.4.11) |
   | needs_action · protocol | This tape's software is newer than this app understands (Protocol Version ≠ 3) |
   | needs_action · not_found | Not found — is another app connected? |
   | needs_action · connect_failed | The tape would not connect — turn it off and on |
@@ -629,12 +631,12 @@ where an existing code path is meant, it is named with its file.
   MC-MT5.
 - **Connect sequence (each step's failure → the MC-MT5 status named):** connect (no pairing) → discover services →
   Sync service `43744f76-…` absent → `update_needed` → read Serial Number 0x2A25: ≠ device_id → disconnect, treat as
-  not seen → read Firmware Revision 0x2A26 ("V1.5.0"): parsed below 1.5.0 → `update_needed`, unparsable → logged,
+  not seen → read Firmware Revision 0x2A26 ("V1.5.0"): parsed below 1.4.11 → `update_needed` (D45), unparsable → logged,
   continue → read Protocol Version (uint32 LE) ≠ 3 → `protocol` → log `mtu()` (`tape.mtu`; below 45 is logged as a
   warning, not blocked: UNPROBED whether the value is the negotiated one) → subscribe to Battery Level and to Comm →
-  write Request Unsynced, the 8 bytes `05 00 00 00 00 00 00 00`, with response → emit `SyncRequested` (status
-  `syncing`, MC-MT4). If the hardware shows live items arrive without that request (M-MT5 probe), the request stays
-  (its stored readings are then still filtered by the window) — removing it is a later owner choice, not the adapter's.
+  emit `SyncRequested` (status `syncing`, MC-MT4: the 2 s window still opens, so anything the tape sends unasked right
+  after subscribing is `stored`). **No Request Unsynced write** (owner 2026-12-12, D45, after probe P3 showed live
+  items arrive without it; the hardware check's `--request-memory` still sends `05 00 00 00 00 00 00 00`).
 - **Decode (pure function of the notification bytes, unit-tested with byte fixtures built from the SDK figures):**
   message = opcode u32 LE ‖ data_len u32 LE ‖ data; `len < 8` or `data_len ≠ len − 8` → `Malformed`. Opcode 4
   (legacy twin) → dropped (never a reading: the T1M follows it with item 13; firmware that sends only 4 is below the

@@ -1024,3 +1024,12 @@ MT2's "always up"). After seeing the hardware check's readings the owner said: "
 up it rounds up". A reading is rounded to the display's whole millimetre (D43), then to the nearest whole centimetre:
 604 mm → 60, 605 mm → 61; `cm = ((length_um + 500) / 1 000 + 5) / 10`. Typed values stay as typed.
 
+D45. **2026-12-12 — Hardware check with the owner's T1M: no memory request; firmware V1.4.11 accepted** (10I §Device
+behaviour, MC-MT5, MC-MT13; supersedes inventory decision 13 of D40). The owner's tape runs firmware V1.4.11 and REEKON's
+app would not update it. With the minimum lowered for the check it behaved as the SDK Rev 1.5 describes for V1.5.0:
+protocol 3, MTU 498, 21 + 5 live presses with no loss or repeat, a press after 7 min asleep arrived, power-off →
+"Reconnecting…" → "Tape away" after 60 s → found on the next minute's scan → "Connected". With the memory request the
+tape resent its whole memory (~270 readings, ~7 s of "Loading tape memory…") on every connection; without it the 5 live
+presses arrived at once (probe P3). Owner: the memory is "something I will not use at all". Now: no Request Unsynced
+write (the 2 s window still opens after subscribing), and the firmware minimum is V1.4.11.
+

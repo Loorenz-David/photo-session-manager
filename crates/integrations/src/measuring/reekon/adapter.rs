@@ -116,7 +116,9 @@ pub struct ReekonTape {
     info: Mutex<Option<ConnectionInfo>>,
     factory: LinkFactory,
     clock: Arc<dyn Clock>,
-    no_request: bool,
+    /// Whether the connect sequence writes Request Unsynced (the tape's saved readings). Off in
+    /// production since the hardware check (owner 2026-12-12, D45): live presses arrive without it.
+    request_memory: bool,
     /// Only for `manual` (the caller steps); the worker owns its runtime.
     runtime: Option<tokio::runtime::Runtime>,
 }
@@ -136,8 +138,18 @@ fn text_of(bytes: &[u8]) -> String {
 }
 
 impl ReekonTape {
-    /// Tests: no thread; `step()` applies the commands, the link's events and due deadlines.
+    /// Tests: no thread; `step()` applies the commands, the link's events and due deadlines. Writes
+    /// Request Unsynced (the MT5 rows script it); [`ReekonTape::manual_without_memory`] is production's shape.
     pub fn manual(factory: LinkFactory, clock: Arc<dyn Clock>) -> Arc<Self> {
+        Arc::new(Self::build(
+            factory,
+            clock,
+            true,
+            Some(current_thread_runtime()),
+        ))
+    }
+    /// Tests: as [`ReekonTape::manual`], without the Request Unsynced write (production, D45).
+    pub fn manual_without_memory(factory: LinkFactory, clock: Arc<dyn Clock>) -> Arc<Self> {
         Arc::new(Self::build(
             factory,
             clock,
@@ -156,9 +168,9 @@ impl ReekonTape {
         Self::worker(&tape);
         tape
     }
-    /// The hardware check's `--no-request` (probe P3): the same, without the Request Unsynced
-    /// write; the tape is reported connected once subscribed.
-    pub fn with_no_request(clock: Arc<dyn Clock>) -> Arc<Self> {
+    /// The hardware check's `--request-memory`: production, plus the Request Unsynced write (the
+    /// tape's saved readings arrive, all `stored`).
+    pub fn with_memory_request(clock: Arc<dyn Clock>) -> Arc<Self> {
         let tape = Arc::new(Self::build(btleplug_factory(), clock, true, None));
         Self::worker(&tape);
         tape
@@ -166,7 +178,7 @@ impl ReekonTape {
     fn build(
         factory: LinkFactory,
         clock: Arc<dyn Clock>,
-        no_request: bool,
+        request_memory: bool,
         runtime: Option<tokio::runtime::Runtime>,
     ) -> Self {
         Self {
@@ -176,7 +188,7 @@ impl ReekonTape {
             info: Mutex::new(None),
             factory,
             clock,
-            no_request,
+            request_memory,
             runtime,
         }
     }
@@ -533,7 +545,7 @@ impl ReekonTape {
         try_step!("battery", link.subscribe(peer, BATTERY_LEVEL));
         let battery = try_step!("battery_read", link.read(peer, BATTERY_LEVEL));
         try_step!("comm", link.subscribe(peer, COMM));
-        if !self.no_request {
+        if self.request_memory {
             try_step!(
                 "request",
                 link.write_with_response(peer, COMM, &REQUEST_UNSYNCED)
@@ -573,13 +585,11 @@ impl ReekonTape {
                     self.battery(e, percent);
                 }
                 self.set_info(Some(info));
-                if self.no_request {
-                    self.status(e, TapeStatus::Connected);
-                } else {
-                    // The core shows `syncing` and later `connected` (MC-MT4).
-                    e.last_status = Some(TapeStatus::Syncing);
-                    self.emit(TapeEvent::SyncRequested);
-                }
+                // The sync window opens whether or not the memory was requested (D45): anything the
+                // tape sends unasked right after subscribing is `stored`, never a press. The core
+                // shows `syncing`, then `connected` after 2 s with nothing arriving (MC-MT4).
+                e.last_status = Some(TapeStatus::Syncing);
+                self.emit(TapeEvent::SyncRequested);
             }
             Outcome::Fault(reason) => {
                 let _ = link.disconnect(&peer).await;
@@ -654,9 +664,9 @@ impl TapePort for ReekonTape {
     }
 }
 
-/// The lowest firmware the adapter accepts: V1.5.0, the version REEKON's SDK Rev 1.5 describes (10I MC-MT13).
-/// Hardware check 2026-12-12: `PSM_TAPE_MIN_FIRMWARE=1.4.0` lowers it, to try a tape on older firmware
-/// (the owner's T1M runs V1.4.11 and would not update).
+/// The lowest firmware the adapter accepts: V1.4.11, the owner's T1M, proven by the hardware check
+/// (2026-12-12, D45: protocol 3, live presses, sleep and reconnect as the SDK Rev 1.5 describes for V1.5.0).
+/// `PSM_TAPE_MIN_FIRMWARE=<x.y.z>` overrides it for a diagnostic run.
 fn min_firmware() -> (u32, u32, u32) {
     std::env::var("PSM_TAPE_MIN_FIRMWARE")
         .ok()
@@ -672,5 +682,5 @@ fn min_firmware() -> (u32, u32, u32) {
                 parts.next().flatten().unwrap_or(0),
             ))
         })
-        .unwrap_or((1, 5, 0))
+        .unwrap_or((1, 4, 11))
 }
