@@ -2,7 +2,7 @@
 plan: MT3_phone_api
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-12
 actor: codex
 ---
