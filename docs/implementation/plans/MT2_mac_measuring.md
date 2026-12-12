@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MT2 — Measuring on the Mac (book `10I` §What the photographer gets, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT9, MC-MT11, MC-MT12, MC-MT14; screens)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (opus, implement r1) — 3 units, 13 criteria / 42 rows tested at their boundaries (new: 9 test files, 55 tests); build, typecheck, `npm test` 317 files / 2254 tests green; no Rust file changed
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT1A_activity_signal.md` (inserted 2026-12-12; MT1 before it).)
@@ -196,4 +196,27 @@ As each unit lists. No Rust file.
 its button).
 
 ## Review log
-(empty)
+- **2026-12-12 — implement r1 (opus).** Checkpoints: U1 `20270b63`, U2 `9b990d60`, U3 `7d85c41c` (this entry and the
+  tracker line in a last checkpoint). **Built:** `features/measuring/` (`MeasuringHost` mounted once in `App` inside every
+  route's tree; `MeasuringPopup` on Radix Dialog; `PropertiesStep`, `DimensionsStep`, `StepCard`, `CountQuestion`,
+  `StepDrawing`, `TapeMenu`, `TapeButton`, `measuring.css`, plus `runAction.ts` and `useNotice.ts`), `lib/measuring/`
+  (`words.ts`, `typing.ts`, `zoom.ts`), `features/settings/TapePage.tsx`, the `tape` category, the Count field on the
+  Measurements page, Health's `tape` name, the guide (02, 04, 05). Every run action's answer goes through the bridge's
+  `measuringChanged`, so the popup keeps the highest `rev` whichever arrives first. No Rust file changed; no new service
+  export (read guard unchanged and green). **Judgment calls** (each in the handoff's Assumptions): caps words are the
+  DOM text with CSS uppercase, as the design writes them (`Tape`, `Dimensions`, the view name); the popup's name is the item
+  type; no toast for any close; a notice shows in the card's value slot, beside Continue on Properties and beside Done at
+  Done; card and row numbers count available steps only; a list step shows one row per entry (number on the first),
+  entries beyond the count are not clickable, a list step with no entries is one row; the count question's Enter sends the
+  prefilled number too (leaving the field only after a change), 0…99; Properties: a decimal shows `cm` when its key is a
+  guide dimension's field, `choices` are toggles, `decimal_list` / `other` are read-only ("change this in the product
+  form"); the drawing uses the window's kept illustration list (else asks it), falls back to the reference drawing when
+  the render fails, and zooms / labels the line only when the session's illustration gives its points (margin 60 px);
+  Settings › Tape remembers a model seen this run for the chosen tape, never lists the chosen device under Nearby, and
+  renders nothing while hidden; in a set the Count field shows "Changed in this set" beside it (an Original measurement
+  changes in a set only by its count); the Count field's change is undoable from the page's undo stack. **Deviations:**
+  `MeasuringPopup.tsx` (U1) edited in U2 to mount Dimensions; `va1_shell.test.tsx` and `t1_settings_drawer.test.tsx`
+  gained `Tape` in their exact lists (declared) and `va1_c13b`'s mounted-section counts went 12 → 13 and 11 → 12 (the same
+  declared addition: one more one-page category); the strip button's style lives in `measuring.css`
+  (`.section-caps .dimensions-measure`), the Count field's row layout is an inline style. C13(b) does not apply (no kit
+  part added). The release bundle (`npm run build`) contains no "Press tape".
