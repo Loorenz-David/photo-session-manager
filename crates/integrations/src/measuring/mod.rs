@@ -4,6 +4,7 @@
 pub mod dev_tape;
 pub mod no_tape;
 pub mod properties;
+pub mod reekon;
 use properties::PropertiesView;
 
 use crate::{AppHandles, phone::server::HandlesFn, session_actions};
