@@ -31,6 +31,7 @@ pub mod shot_order;
 pub mod source_link;
 pub mod staleness;
 pub mod status;
+pub mod tape;
 pub mod template;
 pub mod time;
 pub mod upload_name;

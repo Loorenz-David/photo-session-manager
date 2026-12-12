@@ -19,6 +19,7 @@ pub mod remote;
 pub mod research;
 pub mod session;
 pub mod storage;
+pub mod tape;
 pub mod template;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
