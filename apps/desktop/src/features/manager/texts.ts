@@ -142,3 +142,13 @@ export function stateView(state: WorkState): IndicatorView | null {
     default: return null;
   }
 }
+
+/** MG8 (book 09D §5; `master_plan_manager.md` §4.9): the New session search's "In Manager" group, word for word. */
+export const SEARCH = {
+  group: 'In Manager',
+  more: 'More in Manager: type more',
+  nothing: 'Nothing in Manager',
+  unavailable: 'Manager unavailable',
+  folded: '· in Manager',
+  waking: 'Starting Manager…',
+} as const;
