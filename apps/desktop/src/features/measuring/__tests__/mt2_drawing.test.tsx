@@ -117,7 +117,7 @@ describe('MT2·C10 the development press', () => {
     const press = screen.getByRole('button', { name: 'Press tape' });
     expect(press).toHaveClass('mt-press');
     fireEvent.click(press);
-    expect(tapeDevPress).toHaveBeenLastCalledWith(1_203_500, false);
+    expect(tapeDevPress).toHaveBeenLastCalledWith(1_205_000, false);
     fireEvent.click(press, { shiftKey: true });
     expect(tapeDevPress).toHaveBeenLastCalledWith(455_000, true);
   });

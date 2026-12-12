@@ -1019,3 +1019,8 @@ the 21 one centimetre too long (61 for 60). Now the length is rounded to the dis
 then up to whole centimetres: all 21 match; 1 203.5 mm → 121 and 1 200.0 mm → 120 as before. Owner rule MT2
 ("10.25 cm rounds to 11 cm") unchanged. Fixed in `cm_from_um` with the 21 values as its test.
 
+D44. **2026-12-12 — Owner: round to the nearest centimetre** (10I §Writing the values, MC-MT3, M-MT3; supersedes card
+MT2's "always up"). After seeing the hardware check's readings the owner said: "from 0 to 4 it rounds down and from 5
+up it rounds up". A reading is rounded to the display's whole millimetre (D43), then to the nearest whole centimetre:
+604 mm → 60, 605 mm → 61; `cm = ((length_um + 500) / 1 000 + 5) / 10`. Typed values stay as typed.
+

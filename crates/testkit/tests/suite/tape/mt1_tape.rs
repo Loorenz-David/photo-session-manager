@@ -20,7 +20,7 @@ fn mt1_c1a_live_reading_has_the_tapes_identity_units_flags_and_arrival_time() {
     t.fake.item_with(
         DEVICE,
         42,
-        1_203_500,
+        1_205_000,
         TapeModes {
             relative: true,
             center: false,
@@ -39,7 +39,7 @@ fn mt1_c1a_live_reading_has_the_tapes_identity_units_flags_and_arrival_time() {
         ),
         (
             &format!("{DEVICE}:0000002a"),
-            1_203_500,
+            1_205_000,
             ReadingOrigin::Live,
             wall
         )

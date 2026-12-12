@@ -98,7 +98,7 @@ mod tests {
                 um: 1_203_500,
                 stored: true
             }),
-            "reading uuid=0000002a um=1203500 cm=121 origin=stored"
+            "reading uuid=0000002a um=1203500 cm=120 origin=stored"
         );
         assert_eq!(
             line(ReportEvent::Repeat { uuid: 0x2a }),

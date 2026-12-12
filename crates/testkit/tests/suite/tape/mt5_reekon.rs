@@ -294,7 +294,7 @@ fn mt5_c5d_item_sent_during_the_request_comes_after_sync_and_writes_nothing() {
     script.on_write = Some(LinkEvent::Notification {
         peer: PEER.into(),
         characteristic: COMM,
-        value: tape_item(7, 1_203_500, 0),
+        value: tape_item(7, 1_205_000, 0),
     });
     let rig = Rig::new(script);
     rig.choose_and_see();
@@ -305,7 +305,7 @@ fn mt5_c5d_item_sent_during_the_request_comes_after_sync_and_writes_nothing() {
             "status Connecting".to_string(),
             "battery 82".into(),
             "sync".into(),
-            format!("item {DEVICE} 00000007 1203500"),
+            format!("item {DEVICE} 00000007 1205000"),
         ]
     );
 
@@ -315,7 +315,7 @@ fn mt5_c5d_item_sent_during_the_request_comes_after_sync_and_writes_nothing() {
     script.on_write = Some(LinkEvent::Notification {
         peer: PEER.into(),
         characteristic: COMM,
-        value: tape_item(7, 1_203_500, 0),
+        value: tape_item(7, 1_205_000, 0),
     });
     let r = run_rig(script);
     r.connect();
@@ -335,7 +335,7 @@ fn mt5_c6a_legacy_twin_then_item_gives_one_reading() {
     r.a.clock.advance(2_000);
     r.step();
     r.rig.notify(COMM, legacy());
-    r.rig.notify(COMM, tape_item(7, 1_203_500, 0));
+    r.rig.notify(COMM, tape_item(7, 1_205_000, 0));
     r.step();
     assert_eq!(r.stored("width"), Some(json!("121")));
     assert_eq!(r.stored("depth"), None);

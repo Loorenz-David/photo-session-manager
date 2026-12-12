@@ -4,13 +4,13 @@ use crate::{
 };
 use serde_json::{Value as Json, json};
 
-/// MC-MT3 (D43, hardware check 2026-12-12): the tape's micrometres are first rounded to the whole
-/// millimetre its display shows (half up), then rounded **up** to whole centimetres. The T1M sends
-/// fractions of a millimetre the display never shows (600 062 µm while it reads 600 mm); a plain
-/// ceiling turned those into an extra centimetre. Integer arithmetic; `um ≥ 0` (MC-MT1).
+/// MC-MT3 (owner 2026-12-12, D44; hardware check D43): the tape's micrometres are first rounded to the
+/// whole millimetre its display shows (half up), then to the **nearest** whole centimetre — a
+/// millimetre digit of 0–4 rounds down, 5–9 up (605 mm → 61, 604 mm → 60). The T1M sends fractions of a
+/// millimetre the display never shows (600 062 µm while it reads 600 mm). Integer arithmetic; `um ≥ 0`.
 pub fn cm_from_um(um: i64) -> i64 {
     let mm = (um + 500) / 1_000;
-    (mm + 9) / 10
+    (mm + 5) / 10
 }
 
 /// MC-MT10's value forms: the JSON handed to the attribute service for `value` (a reading's
@@ -384,10 +384,14 @@ mod tests {
 
     #[test]
     fn forms_and_numbers() {
-        // D43: rounded to the display's whole millimetre first, then up to whole centimetres.
+        // D44: rounded to the display's whole millimetre first, then to the nearest whole centimetre
+        // (0–4 mm down, 5–9 mm up).
         assert_eq!(
-            [1_203_500, 1_200_000, 600_500, 600_499, 1, 0].map(cm_from_um),
-            [121, 120, 61, 60, 0, 0]
+            [
+                1_203_500, 1_200_000, 605_000, 604_000, 604_500, 600_500, 1, 0
+            ]
+            .map(cm_from_um),
+            [120, 120, 61, 60, 61, 60, 0, 0]
         );
         // The owner's hardware check (T1M V1.4.11, 2026-12-12): what the tape sent → what was measured.
         assert_eq!(

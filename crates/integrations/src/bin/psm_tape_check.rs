@@ -207,6 +207,14 @@ fn report(service: &mut TapeService, event: TapeEvent, received: Received, count
 }
 
 fn main() {
+    // Hardware check (2026-12-12): `PSM_TAPE_TRACE=1` prints the adapter's own log lines (each connect step,
+    // the firmware, protocol and MTU it read) to stderr, to see which step a real tape stops at.
+    if std::env::var_os("PSM_TAPE_TRACE").is_some() {
+        let _ = tracing_subscriber::fmt()
+            .with_writer(std::io::stderr)
+            .with_max_level(tracing::Level::DEBUG)
+            .try_init();
+    }
     if let Err(error) = run() {
         eprintln!("{error}");
         eprintln!("{USAGE}");

@@ -49,13 +49,15 @@ fn limits(a: &TestApp, key: &str, validations: serde_json::Value) {
 }
 
 #[test]
-fn mt1_c11a_readings_round_up_to_whole_centimetres() {
+fn mt1_c11a_readings_round_to_the_nearest_centimetre() {
     let (a, mut t, session, item) = table();
     let id = open(&t, session);
     for (uuid, um, expected) in [
-        (1, 1_203_500, "121"),
+        (1, 1_205_000, "121"),
         (2, 1_200_000, "120"),
-        (3, 1, "1"),
+        (3, 1, "0"),
+        (5, 604_000, "60"),
+        (6, 605_000, "61"),
         (4, 0, "0"),
     ] {
         t.runtime.choose(id, 0, None).unwrap();
@@ -80,7 +82,7 @@ fn mt1_c11b_a_dimension_field_gets_the_value_and_cm() {
         .unwrap();
     let id = open(&t, session);
     t.runtime.choose(id, 4, None).unwrap();
-    t.press(1, 1_203_500);
+    t.press(1, 1_205_000);
     assert_eq!(
         stored(&a, item, "legacy_size"),
         Some(json!({"value":"121","unit":"cm"}))
@@ -134,7 +136,7 @@ fn mt1_c11d_a_value_outside_the_limits_is_kept_invalid_and_counts_as_empty() {
     let (a, mut t, session, item) = table();
     limits(&a, "width", json!({"max": "100"}));
     open(&t, session);
-    t.press(1, 1_203_500);
+    t.press(1, 1_205_000);
     let value = a
         .attributes(Some("shopify"))
         .values(item)

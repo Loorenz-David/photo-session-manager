@@ -502,7 +502,7 @@ impl ReekonTape {
             return Outcome::Mismatch;
         }
         let firmware = text_of(&try_step!("firmware", link.read(peer, FIRMWARE_REVISION)));
-        match firmware_at_least(&firmware, (1, 5, 0)) {
+        match firmware_at_least(&firmware, min_firmware()) {
             Some(true) => tracing::info!("tape.firmware {firmware}"),
             Some(false) => {
                 tracing::warn!("tape.firmware {firmware}");
@@ -652,4 +652,25 @@ impl TapePort for ReekonTape {
             marks_origin: false,
         }
     }
+}
+
+/// The lowest firmware the adapter accepts: V1.5.0, the version REEKON's SDK Rev 1.5 describes (10I MC-MT13).
+/// Hardware check 2026-12-12: `PSM_TAPE_MIN_FIRMWARE=1.4.0` lowers it, to try a tape on older firmware
+/// (the owner's T1M runs V1.4.11 and would not update).
+fn min_firmware() -> (u32, u32, u32) {
+    std::env::var("PSM_TAPE_MIN_FIRMWARE")
+        .ok()
+        .and_then(|v| {
+            let mut parts = v
+                .trim()
+                .trim_start_matches(['V', 'v'])
+                .split('.')
+                .map(|p| p.parse::<u32>().ok());
+            Some((
+                parts.next()??,
+                parts.next()??,
+                parts.next().flatten().unwrap_or(0),
+            ))
+        })
+        .unwrap_or((1, 5, 0))
 }

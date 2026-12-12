@@ -136,11 +136,11 @@ registry at planning.
   never blocked** by a missing step, matching "the form never blocks publishing" (chapter 08). Shaper decision.
 
 ## Writing the values (fits MC-9, no competing persistence)
-- **Rounding (owner 2026-12-11, card MT2): whole centimetres, always up.** "10.25 cm rounds to 11 cm." A reading of
-  1 203.5 mm is saved as 121; exactly 1 200.0 mm stays 120. The rounding up applies to what the tape's display shows
-  (whole millimetres), never to the fractions of a millimetre the tape sends beyond it: 600.06 mm (display 600) is 60
-  (hardware check 2026-12-12, D43). MC-MT3.
-- **Shaper decision:** rounding up applies to **tape readings** only. A value the photographer types (in the panel or
+- **Rounding (owner 2026-12-12 after the hardware check, D44; replaces card MT2's "always up"): whole centimetres,
+  to the nearest** — on what the tape's display shows (whole millimetres), a millimetre digit of 0–4 rounds down and
+  5–9 rounds up: 60.4 cm → 60, 60.5 cm → 61. The fractions of a millimetre the tape sends beyond its display never
+  count: 600.06 mm (display 600) is 60 (D43). MC-MT3.
+- **Shaper decision:** this rounding applies to **tape readings** only. A value the photographer types (in the panel or
   the form) is kept as typed, as today. Open to the owner.
 - **Each accepted reading is written at once** (owner design comment 2026-12-11) through the existing attribute write
   path (`AttributeService::set_value`, `crates/core/src/services/attributes.rs`) with provenance `human` (the
@@ -327,8 +327,8 @@ run · stored reading · tape memory loading · before arming · step already fi
 
 ### MC-MT3 — Reading to field value
 - **Decimal field (a guide length, cm) and each entry of a list of decimals:** the length rounded to the whole
-  millimetre the display shows (half up), then up to whole centimetres: `mm = (length_um + 500) / 1 000`,
-  `cm = (mm + 9) / 10` (D43; was `ceil(length_um / 10 000)`, which made 600 062 µm 61 cm) whole centimetres, written as a decimal string without decimals (`"121"`). Exact integer arithmetic; never a float.
+  millimetre the display shows (half up), then to the nearest whole centimetre: `mm = (length_um + 500) / 1 000`,
+  `cm = (mm + 5) / 10` (D43, D44; was `ceil(length_um / 10 000)`, which made 600 062 µm 61 cm) whole centimetres, written as a decimal string without decimals (`"121"`). Exact integer arithmetic; never a float.
 - **Legacy Dimension field:** the same whole-centimetre number with unit `cm` (unit lengths as the commerce adapter
   declares them, 05A MC-9 and 08D MC-DI1).
 - Text fields are never targets (card MT1).
@@ -554,8 +554,8 @@ where an existing code path is meant, it is named with its file.
 
 ### MC-MT10 — Writing a value (MC-MT3 made exact)
 - **Value forms (exact JSON handed to the attribute service):** a reading of `length_um ≥ 0` gives
-  `cm = ((length_um + 500) / 1 000 + 9) / 10` in integer arithmetic (`i64`; 1 203 500 µm → 121; 1 200 000 → 120;
-  600 062 → 60; 600 500 → 61; 0 → 0; D43).
+  `cm = ((length_um + 500) / 1 000 + 5) / 10` in integer arithmetic (`i64`; 1 203 500 µm → 120; 1 205 000 → 121;
+  1 200 000 → 120; 600 062 → 60; 0 → 0; D43, D44).
   `decimal` field → `"121"` (JSON string); `decimal_list` → the whole list as JSON strings with entry `i` set
   (MC-MT8); `dimension` field → `{"value": "121", "unit": "cm"}`. A typed value is the person's number normalised as the
   form does (comma → dot) and canonicalised by MC-9 (`"45.5"`), never rounded; for a Dimension field with unit `cm`.
@@ -688,9 +688,9 @@ authority for IDs; this table is their origin).
 |---|---|---|---|
 | **M-MT1** | MC-MT1, MC-MT4, MC-MT7 rows 1–6, 10 | A reading changes no attribute value of any item when: no run is open; the run is on Properties, asking a count or at Done; the reading is `stored` (it arrived before the sync window closed: `ManualClock` +1999 ms after the last item → stored, +2000 → live); its `(device_id, uuid)` was seen before in this process; or it was received before arming or before the current step became ready. A run only ever writes the item it was armed for. | a stray press or a memory sync silently editing an item |
 | **M-MT2** | MC-MT7 rows 7–11, choosing | A reading writes only the step (entry) the acceptance table names: in `ready(p)` it writes p; inside the review pause (`ManualClock` < 500 ms after the press) it writes next-empty(p), never p, and with nothing left it writes nothing; a step (entry) that holds a value is written by a reading only after it is chosen; choosing writes nothing. | a quick second press overwriting the wrong dimension |
-| **M-MT3** | MC-MT3, MC-MT10, MC-30, 07 | Each written reading stores exactly `((length_um + 500) / 1 000 + 9) / 10` cm (the display's whole millimetre, then up; D43) in the step's mapped field in the form its kind takes (`"121"`; a list with entry i set; `{"value": "121", "unit": "cm"}`): 1 203 500 µm → 121, 1 200 000 → 120, 1 → 1, 0 → 0; typed values are stored as typed; provenance `human`; each reading, typed value or count answer is its own undo step ("Measure …", "Type …", "Set …", never merged), and undo restores the field's previous value; no integration call is made by any of it. | wrong field, wrong rounding, ghost writes, undo that swallows two readings |
+| **M-MT3** | MC-MT3, MC-MT10, MC-30, 07 | Each written reading stores exactly `((length_um + 500) / 1 000 + 5) / 10` cm (the display's whole millimetre, then the nearest cm; D43, D44) in the step's mapped field in the form its kind takes (`"121"`; a list with entry i set; `{"value": "121", "unit": "cm"}`): 1 203 500 µm → 121, 1 200 000 → 120, 1 → 1, 0 → 0; typed values are stored as typed; provenance `human`; each reading, typed value or count answer is its own undo step ("Measure …", "Type …", "Set …", never merged), and undo restores the field's previous value; no integration call is made by any of it. | wrong field, wrong rounding, ghost writes, undo that swallows two readings |
 | **M-MT4** | MC-MT5, MC-MT6 | Tape status changes (disconnect, sleep, reconnect, sync) and an App rebuild by a settings save leave the run's item, page, position and values unchanged; the reconnect policy, as a pure function over time, makes at most 5 connect attempts in a fast phase of at most 60 s and then at most one 10 s scan per 60 s; typed values are written with no tape chosen. | losing work when the tape sleeps; reconnect storms |
-| **M-MT5** | MC-MT13 (hardware acceptance, operational; not a CI row) | Recorded on the work Mac with the real T1M (`evidence/reekon_t1m.md` §Probes P1–P9): 100 presses give exactly 100 readings, each equal to the tape's display rounded up; a sync burst after power-on fills nothing; sleep/wake, out-of-range and power-cycle reconnect; the macOS MTU and live-without-sync observed. Decided by the owner's recorded result, never assumed. | a protocol reading that passes every fake-based test |
+| **M-MT5** | MC-MT13 (hardware acceptance, operational; not a CI row) | Recorded on the work Mac with the real T1M (`evidence/reekon_t1m.md` §Probes P1–P9): 100 presses give exactly 100 readings, each equal to the tape's display rounded to the nearest cm (D44); a sync burst after power-on fills nothing; sleep/wake, out-of-range and power-cycle reconnect; the macOS MTU and live-without-sync observed. Decided by the owner's recorded result, never assumed. | a protocol reading that passes every fake-based test |
 | **M-MT6** | MC-MT6, MC-MT11 | Every run change emits one full snapshot with a `rev` higher than every earlier one, and the Mac event and the phone socket carry the same snapshot; a phone that reopens its socket gets, by one `GET`, a snapshot equal to the Mac's latest; an action from either screen naming a run that is not current is refused (`run_changed`, 409) and changes nothing; a phone request id sent twice is applied once. | two screens disagreeing about the item |
 | **M-MT7** | MC-MT6 | A run closes on Done, the last view leaving (a phone with no open socket for 60 s counts as left), a session switch, arming another item, or its session's item changing; after it closes, readings and actions naming it write nothing. | a forgotten armed run editing an item later |
 | **M-MT8** | MC-MT13 (decode on SDK-derived fixtures, rule 17) | On byte fixtures built from the SDK's figures: a tape item (opcode 13) gives exactly its uuid, `position_um` (offset 8, signed) and flags (offset 16, item masks); opcode 4, opcodes 14–24 and unknown opcodes give no reading and no `Malformed`; a short or length-inconsistent message gives `Malformed` and no reading; REEKON manufacturer data (company ID removed) gives `device_type` and the device_id as 16 lowercase hex digits most significant byte first. | lengths read from the wrong bytes, the wrong tape recognised |
@@ -711,7 +711,7 @@ run (card MT9).
 
 ## Owner decisions (none open)
 
-Answered 2026-12-11: **MT1** the guide's fields (decimal cm, lists, legacy Dimension) · **MT2** whole cm, always up ·
+Answered 2026-12-11: **MT1** the guide's fields (decimal cm, lists, legacy Dimension) · **MT2** whole cm, always up (superseded 2026-12-12 by D44: to the nearest cm on the display's millimetres) ·
 **MT3** second press per dimension: Retake or Next (superseded by MT9) · **MT4** no keyboard mode, SDK in hand · **MT5** REEKON allows
 publishing the adapter · **MT6** the phone measures in this build, beside the set properties · **MT7** a list's
 entries = its count field (the template's set question; it may be empty, then the step asks) · **MT8** round and square tables

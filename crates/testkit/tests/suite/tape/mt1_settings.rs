@@ -19,7 +19,7 @@ fn mt1_c16a_rebuild_keeps_the_run_and_writes_through_new_handles() {
     let app = Arc::new(Mutex::new(a));
     let mut t = TestTape::start_following(app.clone());
     t.runtime.open(View::Mac, session).unwrap();
-    t.press(1, 1_203_500);
+    t.press(1, 1_205_000);
     app.lock().unwrap().clock.advance(500);
     t.wake();
     let before = t.runtime.snapshot().run.unwrap();

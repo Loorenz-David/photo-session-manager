@@ -9,6 +9,7 @@ name = "psm-tape-check"
 path = "src/bin/psm_tape_check.rs"
 
 [dependencies]
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
 psm-research = { path = "../research" }
 psm-illustrate = { path = "../illustrate" }
 psm-core = { path = "../core" }

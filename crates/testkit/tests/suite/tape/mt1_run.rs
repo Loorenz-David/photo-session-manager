@@ -538,7 +538,7 @@ fn mt1_c8g_a_reading_received_before_the_step_was_chosen_is_ignored() {
 fn mt1_c9a_a_press_writes_the_ready_step() {
     let (a, mut t, session, item) = table();
     open(&t, session);
-    t.press(1, 1_203_500);
+    t.press(1, 1_205_000);
     assert_eq!(stored(&a, item, "width"), Some(json!("121")));
     let snapshot = t.runtime.snapshot();
     let run = snapshot.run.unwrap();
@@ -556,7 +556,7 @@ fn mt1_c9a_a_press_writes_the_ready_step() {
 fn mt1_c9b_the_review_pause_ends_at_500_ms() {
     let (a, mut t, session, _) = table();
     open(&t, session);
-    t.press(1, 1_203_500);
+    t.press(1, 1_205_000);
     a.clock.advance(499);
     t.wake();
     let run = t.runtime.snapshot().run.unwrap();
@@ -577,7 +577,7 @@ fn mt1_c9b_the_review_pause_ends_at_500_ms() {
 fn mt1_c9c_a_second_press_inside_the_pause_fills_the_next_step() {
     let (a, mut t, session, item) = table();
     open(&t, session);
-    t.press(1, 1_203_500);
+    t.press(1, 1_205_000);
     a.clock.advance(300);
     t.press(2, 455_000);
     assert_eq!(stored(&a, item, "width"), Some(json!("121")));
@@ -683,7 +683,7 @@ fn mt1_c10a_choosing_a_step_is_retake_and_writes_nothing() {
     assert_eq!(values(&a, item), before);
     assert_eq!(a.history().state(session), history);
     a.clock.advance(1);
-    t.press(3, 1_203_500);
+    t.press(3, 1_205_000);
     assert_eq!(stored(&a, item, "width"), Some(json!("121")));
     assert_eq!(stored(&a, item, "depth"), Some(json!("46")));
 }
@@ -775,7 +775,7 @@ fn mt1_c10f_an_equal_value_adds_no_history_step_and_moves_on() {
     let id = open(&t, session);
     let before = a.history().state(session);
     t.runtime.choose(id, 0, None).unwrap();
-    t.press(2, 1_203_500);
+    t.press(2, 1_205_000);
     assert_eq!(a.history().state(session), before);
     assert_eq!(stored(&a, item, "width"), Some(json!("121")));
     let run = t.runtime.snapshot().run.unwrap();

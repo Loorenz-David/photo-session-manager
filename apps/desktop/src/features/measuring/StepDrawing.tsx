@@ -12,7 +12,7 @@ export const DRAWING_SIZE = 520;
 /** The room kept around the line when the frame zooms to it, px. */
 export const ZOOM_MARGIN = 60;
 /** The development button's presses, in turn (the plan's delegated choice), µm. */
-export const DEV_PRESSES = [1_203_500, 455_000, 760_000, 600_000];
+export const DEV_PRESSES = [1_205_000, 455_000, 760_000, 600_000];
 
 type Step = RunView['steps'][number];
 type Shown = { key: string; src: string | null; line: { a: Point; b: Point } | null };
