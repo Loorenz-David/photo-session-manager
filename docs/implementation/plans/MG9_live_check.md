@@ -10,6 +10,13 @@ blocked_on: none
 
 **Tracker:** NOT_STARTED
 
+> **Resume note (orchestrator, 2026-12-12).** The first implement session was cut off by a usage limit
+> mid-way through Unit 1. Its work is uncommitted in the working tree (tools/manager_local edits and
+> live.sh, crates/testkit/src/test_app.rs, crates/testkit/examples/, the evidence draft
+> docs/intention/evidence/manager_live_check.md): read `git status` / `git diff`, keep what is right,
+> finish the unit (re-run the live checks so the evidence reflects one complete run), checkpoint it,
+> then close the phase as usual.
+
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
 
