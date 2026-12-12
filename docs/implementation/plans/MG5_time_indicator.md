@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MG5 — The time indicator (book `09D` §6.4, §6.7, card 7; master plan §4.1 `TrackerState`, §4.9)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-12, fable, implement r1: U1 `bf896754`, U2 `f274422b`; 20 rows → 20 vitest tests (16 `mg5_indicator`, 4 `mg5_header`); closing gate: build and typecheck green, `npm test` 2172/2173 with the known `p33_split_grid` C4(d) flake, green alone on re-run; 2 declared files beyond the plan's list (`StatusPill.tsx` one attribute, `manager.css` layout); 0 owner cards; handoff_MG5_time_indicator_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -140,3 +140,57 @@ With the local Manager up and the dev app configured as in MG2:
 5. Leave the Mac alone past the idle pause: the indicator goes quiet; touch the window: it shows the item again.
 
 ## Review log
+
+### 2026-12-12 — implement r1 (fable)
+**Built.** `features/manager/TimeIndicator.tsx`: reads `reads.workState()` and draws the kit `StatusPill` from one pure
+mapping, `stateView` (`features/manager/texts.ts`, with the words in `INDICATOR` and the wake phases in `PHASES`).
+Actions: Continue / Track here → `workContinue`, Try again → `workWakeRetry`, Settings → `openSettingsSection('manager')`;
+`Time tracking off` is a kit `QuietButton` around the pill that opens Settings → Manager. `Tracking resumed` is held
+4 000 ms by the component's only timer (a `setTimeout`), then the kept state shows. Mounted in both `Header.tsx`
+variants between `PhotographerPicker` and `CameraDot`. Guide: `02_architecture.md` (the indicator paragraph),
+`04_change_impact.md` (the `TrackerState ↔` row). Checkpoints: U1 `bf896754`, U2 `f274422b`.
+
+**Assumptions (smallest option; each for the narrative).**
+1. *The off reason arrives in `note`.* The plan's rows write `off: 'key_refused'`; `WorkStateDto` (MG3) has no `off`
+   field and carries the reason in `note`. The tests use the DTO's real shape.
+2. *Tones the plan does not name:* `resumed` is `ok`; `wake_refused` is `error` (it shows `Time tracking unavailable`).
+3. *A note wins over the kind:* `tracking` with `note: no_task|cannot_tell` shows the note's words whatever `kind` says
+   (the backend sends these as published-item work; §4.9 has no `· published · no Photography task`).
+4. *`off` with no reason, or a reason this window does not know:* no reason → `Time tracking off`; an unknown reason →
+   `Time tracking unavailable · Settings` (a refusal is the safer reading). An unknown `state` shows nothing.
+5. *`Time tracking off` as a link:* the whole pill is inside a kit `QuietButton` (KT.1: no page-local button), named by
+   its text; no separate `Settings` button, as C3(c) says "clicking it".
+6. *A failed action* (the command itself refused) shows a toast (`Could not continue tracking: …`, `Could not start
+   Manager: …`), as the picker does; §4.9 has no text for it.
+7. *`Tracking resumed` while the kept state is still `resumed` after 4 s* stays (the window cannot know what follows);
+   a second `resumed` inside the 4 s does not restart the timer.
+8. *Width:* the indicator may shrink and is at most 340 px wide; longer text ends in the kit's ellipsis with the whole
+   text as `title` (on the indicator's wrapper). The wake phase is the pill's `detail`, a second quiet line under it,
+   as the plan's "Look" says.
+9. *D4 as written:* a Mac that never set Manager up (`not_configured`) shows `Time tracking off` in the header.
+
+**Deviations (declared).**
+1. `components/settings-kit/StatusPill.tsx` (not in the plan's file list): one attribute, `aria-live="polite"`, on
+   the pill's `role="status"` element. C7(a) asks for `role="status"` and `aria-live="polite"` on the indicator, C8(a)
+   says the indicator *is* the kit pill; a wrapper carrying them would nest two live regions (announced twice). 09D §4
+   "Look": a need the kit lacks is added to the kit, generic. `role="status"` already implies polite, so Settings →
+   Manager's pill behaves as before; `mg2_kit` stays green unchanged.
+2. `features/manager/manager.css` (not in the plan's file list): three layout rules (`.mg-indicator`,
+   `.mg-indicator-link`), no colour. The alternative was inline style, which C8(a) forbids in spirit.
+3. `reads.ts` / `keys.ts` not edited: MG3 already added `workState` there.
+4. C7(b): `@testing-library/user-event` is not installed and jsdom does not turn Enter on a focused button into a
+   click. The test proves the button is a native, enabled `<button>` in the tab order that takes focus, then sends
+   the key and the click a browser derives from it. No dependency added.
+5. Tracker actor is `fable` (the plan's `implementer: fable`), not the prompt template's `codex`.
+
+**Observations for the reviewer.**
+- No red baseline was captured: the row tests were written after the component and passed at first run. Each asserts
+  exact text, tone, buttons and calls for its own input.
+- No header test counts the header's children in a way the indicator changes (`cr1_header_steady` counts after
+  `details`); no existing test was edited. Header tests that do not mock `workState` leave the read failed, and the
+  indicator renders nothing there (as the picker does without settings).
+- C5(b) asserts `vi.getTimerCount() === 0` after 5 minutes and that `setInterval` was never called, over 16 inputs
+  covering all 13 kinds except `idle`.
+- `p33_split_grid` C4(d) failed once in the full `npm test` and passed alone (the flake recorded in
+  `backlog_corrections/` and `backlog_live/`); it renders nothing of this phase.
+
