@@ -12,6 +12,11 @@ Rules of the launch:
   finish everything that does not depend on it.
 - **A blocked command is a finding.** If the sandbox refuses a command you need, record the exact
   command and error in the handoff and report `STATE: BLOCKED`. Do not route around it.
+  **Known sandbox-only failures (orchestrator 2026-12-12) are not blockers:** in the closing gate, the `cr18_` process
+  tests fail with `operation not permitted: /bin/ps`, and the `psm-illustrate` engine tests fail to load Apple's Vision
+  (ANE) model. If those are the only failures (an occasional socket/timing flake that passes when its file is rerun
+  counts with them), list them under **Stamp** as `SANDBOX-ONLY` with their names, report `STATE: DONE`, and the
+  orchestrator runs the full gate outside the sandbox before the review.
 - **Do not delegate.** No sub-agents.
 - **Fresh session.** Nothing from earlier runs is in your context; use only the artifacts named.
 - **Git.** When done, make one commit with subject starting `CHECKPOINT (not approved):` that
