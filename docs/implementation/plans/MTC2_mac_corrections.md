@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MTC2 — Corrections after the hardware check, Mac (book `10I` §Corrections after the hardware check 1–4; changelog D46)
 
-**Tracker:** IMPLEMENTED 2026-12-12 (codex; run on Opus) — U1 built (round 1 cut by a network loss, continued from `e573dddf`); full §7.3 gate green.
+**Tracker:** APPROVED 2026-12-12 (opus) — review r1 APPROVED_WITH_NOTES: all 13 rows have a boundary test that fails on a wrong outcome; tape:: 134, UI 341, clippy, fmt, typecheck green (reviewer run); H1–H8 hold; notes N1–N7 in `backlog_tape/MTC2_mac_corrections.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MTC1_corrections_backend.md`.) Written by the orchestrator 2026-12-12 (owner D46).
@@ -128,3 +128,39 @@ finish what is missing, then the closing gate and the handoff.
   `handoffs/implementer/handoff_MTC2_mac_corrections_implement_r1.md` (outside-perimeter files: `services/attributes.rs`
   `clear_values`, `integrations/src/measuring/mod.rs`, `lib/query/readGuard.ts`, `lib/measuring/words.ts`, older tests
   updated). Closing gate green (4588 Rust tests, clippy, fmt, typecheck, 2288 UI tests).
+- **2026-12-12 review r1 (opus): APPROVED_WITH_NOTES.**
+  - **Gate:** Tracker IMPLEMENTED; checkpoints `e573dddf` and `4f0ba229` exist.
+  - **Perimeter:** the range `e573dddf^..4f0ba229` equals the handoff's Files list plus its declared deviations
+    (`attributes.rs` `clear_values`, `MeasuringRuntime::start_over`, `readGuard.ts`, `words.ts`, older tests). The
+    plan-listed `StepCard.tsx` and `domain/measuring.rs` were unchanged, which is fine. The runner's `aaea5d8c` holds the
+    `KeepAsGuideDialog.tsx` deletion and the §4.13 registry (N1).
+  - **Checks run once:**
+    - `cargo test -p psm-testkit --test suite tape::`: 134 passed;
+    - `npx vitest run src/features/measuring src/lib/measuring src/features/workspace src/lib/query`: 341 passed;
+    - `npm run typecheck`, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`:
+      clean;
+    - the implementer's full §7.3 stamp stands.
+  - **Verified correct, row by row:**
+    - **C1(a)–(d):** `StepDrawing` reads `reads.measuringDrawings` once and preloads each file. It keeps the shown
+      drawing until `ready` holds the next src. With no own line it takes the first view with a drawing, `WHOLE`, with
+      no highlight. A `null` drawing shows `NO_DRAWING` and the name. No `illustrationRender` import is left. The tests
+      fire `load` on an `Image` double and assert the src, the SVG line ends through the letterbox, the transform and the
+      call counts.
+    - **C2:** `zoomToLine` was re-derived against 10I §Corrections 3 and the design's `renderVals`. The tests assert the
+      exact formula, the 1.35 floor, the 2.5 cap with centring, and `{1, 0, 0}` for a 90 % line.
+    - **C3:** the mark is only on available, non-current rows with `measured = false`, which settles MTC1 N4. The test
+      asserts exactly one mark and Done's note.
+    - **C4:** the button, the action and the dialog are gone, and the backend is untouched. The test asserts no control
+      in any state, card or large view.
+    - **C5:** the keys of `DimensionsStrip` and `LeftOutLines` are fixed. The `console.error` test would fail on the old
+      `key={card.view_id}`, because its fixture repeats views 1 and 2.
+    - **C6:** `start_over` resolves the keys from the available steps and clears them in one `act` (one history step,
+      `Edit` signal). It refuses on 0 cleared before touching the run, then clears the answers and `last_write` and
+      enters `first_empty`. The phone route goes through `action_by`. The tests assert the cleared values, the property
+      kept, one undo restoring 78 and `[16, 25]`, the signal, the refusal recording nothing, and a repeated request id
+      applied once. The ⋯ entry asks first, calls once, is disabled with nothing measured, and is absent on Properties.
+  - **Assumptions:** none contradicts 10I; each is in the narrative.
+  - **Constraints:** H1–H8 hold (no external write; the command and the route are thin; the logic is in the core
+    service).
+  - **Guide:** 02 and 04 are updated.
+  - **Notes:** N1–N7 in `backlog_tape/MTC2_mac_corrections.md`.
