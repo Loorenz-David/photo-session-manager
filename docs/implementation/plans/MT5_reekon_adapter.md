@@ -2,7 +2,7 @@
 phase: MT5_reekon_adapter
 title: The REEKON T1M Bluetooth adapter — the byte decoder and the advert reader on fixtures built from the SDK's figures, the reconnect policy over the clock, the connect sequence and runtime events on a scripted Bluetooth link, lazy Bluetooth, the macOS usage text, binding the adapter in the app, and the owner's hardware check command
 difficulty: high
-projection: yes
+projection: done
 depends_on: [MT4_phone_measuring]
 blocked_on: none
 ---
@@ -184,6 +184,81 @@ The formatting is a pure function (`check_report::line(event)`, `check_report::s
 `cargo test -p psm-desktop mt_tests`
 
 ---
+
+## Projection amendments (round 0 → orchestrator, 2026-12-12) — these override any conflicting text above and `master_plan_tape.md` §4.4/§4.10
+Source: `docs/implementation/handoffs/reviewer/handoff_MT5_reekon_adapter_projection_r0.md` (ledger L1–L32). Each
+recommendation there is adopted as written unless stated otherwise here. Criteria stay **8**; rows become **32** (C5(d)
+added; U2 has 11).
+
+**Reconnect policy (U2, C4):**
+- **L1** 5 connect attempts in all: the first at sight, then retries after 1, 2, 4, 8 s; `connect_failed` at once on
+  the 5th failure. `RETRY_MS = [1_000, 2_000, 4_000, 8_000]` (book 10I MC-MT5 amended, D42). C4(a) reads accordingly.
+- **L2** A failure is reported at the attempt's instant (`on_connect_failed(now)` with now = the attempt's start), so
+  with the tape seen at t+3 s the attempts are at t+3, t+4, t+6, t+10, t+18 and `connect_failed` at t+18. No attempt
+  starts at or after phase start + 60 s; a phase that saw the tape and ends unconnected ends in `connect_failed`.
+- **L3** Slow scans start at `fast_end + k × 60 s` (k ≥ 1), each 10 s; C4(b) lists the exact start instants over 10
+  minutes.
+- **L4** `on_keyboard_seen(now)`. `keyboard_mode` holds from the sighting until the next connect attempt or the next
+  phase start; a phase that saw only a keyboard-mode advertiser ends in `keyboard_mode`. C4(c) asserts the exact scan
+  start instants (minutes 1–6, then a fast phase at 7).
+- **L28** While Bluetooth is powered off, `Disconnected` changes no status and starts no phase; `PoweredOn` starts a
+  fast phase only when a tape is chosen and not connected.
+
+**The link and the adapter (U2, C5, C6):**
+- **L6** `use_device(Some)` starts a fast phase and emits `Status(Connecting)` once, at that moment. After a
+  disconnect, `Reconnecting` holds through the connect until `SyncRequested` (no `Connecting`). C5(a)'s sink list is the
+  **whole** sequence.
+- **L7** The advert in C5(a) carries no service data. Connect order: `…, mtu, subscribe(BatteryLevel),
+  read(BatteryLevel), subscribe(Comm), write_with_response(…)`. `Candidate` events only while `scan(true)` is on;
+  advert battery → `Battery(n)` only for the chosen device while it is not connected.
+- **L8** The link scans while (Settings scan on) OR (the policy wants a scan). At the first sighting of the chosen
+  device `stop_scan()` comes before `connect` unless the Settings scan is on; C5(a)'s order includes it.
+- **L9 (silent-failure risk, M-MT1)** Comm notifications received before `SyncRequested` is emitted are held and
+  emitted right after it (inside the sync window, so `stored`). **New row C5(d):** the scripted `write_with_response`
+  answer pushes one Comm tape item → the sink order ends `…, SyncRequested, Item(…)`, and with a run armed on a ready
+  step that item writes nothing.
+- **L10** On `update_needed` / `protocol` the adapter disconnects and makes no further `start_scan`/`connect` until
+  `reconnect()` or `use_device`; C5(b) asserts `disconnect` called and no later `connect` after a second pushed advert.
+- **L11** Serial mismatch: that peer is ignored for the rest of the phase; after the disconnect no new status event; a
+  second advert of the same peer gives no second `connect` (C5(b)).
+- **L12 (real tape never connecting)** Serial Number and Firmware Revision are decoded as UTF-8 with trailing `0x00`
+  and whitespace trimmed; the serial is compared **case-insensitively**. C5(a) scripts the serial as uppercase
+  `A1B2C3D4E5F60708` against testkit's `DEVICE` `a1b2c3d4e5f60708`. The hardware check's `tape …` line prints the raw
+  serial.
+- **L13** `Malformed` detail is exactly `opcode=<n> len=<data_len> hex=<≤64 bytes, lowercase>`, `-` for a field the
+  bytes do not hold (no `why=` suffix); C2(c) lists the four exact strings; §4.10's log line is the same text.
+- **L14** C3(c): case 1 `TapeCandidate { device_id: None, name: "REEKON T1M [HID]", model: None, battery: None,
+  keyboard_mode: true }`; case 2 `name: "REEKON T1M"`.
+- **L25** C3(a) uses the NUL-free name `REEKON T1M` as the production shape; the NUL-padded variant may stay as an
+  extra input of the same row.
+- **L26** C6(a): the legacy message is opcode 4, data_len 24, 24 zero bytes (the decoder never reads its body); the
+  outcome is `width = "121"` and `depth` still empty.
+
+**Binding, Info.plist, the check (U3, C7, C8):**
+- **L16** Extract the binding `run()` uses: `measuring::bind_port(kind, factory, clock) -> Arc<dyn TapePort>`.
+  C7(d) = `bind_port(Reekon, counting, clock)` + `MeasuringRuntime::manual` + `measuring::startup(&rt,
+  TapeSettings::default())` → 0 factory calls.
+- **L17** The registry name is `ReekonTape::manual(link_factory, clock)` with `step()` (master plan §4.4 follows).
+- **L18** U3 Files add `apps/desktop/src-tauri/src/mt_tests.rs`; U2 Files add `crates/testkit/Cargo.toml` (and
+  `crates/testkit/src/tape.rs` if L32's second option is taken).
+- **L19** C8(b) asserts `com.psm.tape-check` or the XML `<key>NSBluetoothAlwaysUsageDescription</key>`;
+  `#[cfg(target_os = "macos")]`.
+- **L20** C8(a): exit 0 and the usage lists the three flags (help returning before any link is a reading check).
+- **L22** `check::parse_args(&[&str]) -> Result<CheckArgs, String>`; C8(d) asserts `Err`, `Err`, `Ok(CheckArgs{device:
+  Some("0102030405060708"), seconds: 30, no_request: false})`.
+- **L23** `BtleplugLink`: after creating the adapter, call `adapter.adapter_state()` once and emit `LinkEvent::State(..)`
+  before anything else.
+- **L24** The factory calls `manager.adapters()` (where `PermissionDenied` arises). A first-time deny shows
+  `bluetooth_denied` only after a restart (10I MC-MT5, D42; evidence P8). No CI row.
+- **L27** C7(a): the test calls `step()` after each command; counts 0 / 1 / 1.
+- **L30** Retrace: C1(d), C3(e) → MC-MT13, M-MT8; C8(a)–(d) → MC-MT13 and M-MT5.
+- **L31** C7(c) names the existing keys `NSAppleEventsUsageDescription` and `NSLocalNetworkUsageDescription` with their
+  current strings, unchanged.
+
+**Added to Delegated choices:** L5 (`PolicyAction` shape and a next-deadline accessor; C4 rows assert through it), L15
+(an advert with REEKON data but no name → the model words, e.g. `T1M 16 ft`), L21 (`pub mod check` under
+`measuring/reekon/` in the lib; an inherent `ReekonTape` accessor for firmware/protocol/MTU), L29 (other link errors in
+the connect sequence → disconnect + `on_connect_failed(now)`), L32 (C6 harness: either option, recorded).
 
 ## Files expected to change
 As each unit lists.

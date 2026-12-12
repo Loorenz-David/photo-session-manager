@@ -88,7 +88,7 @@ with the date, the tape's Firmware Revision and the app build.
 | P5 | 100 presses → 100 readings equal to the display | 100 presses with the Dimensions page open on a 100-step scratch guide or by retaking; compare the log with the display | M-MT5 |
 | P6 | Sleep keeps the connection; a press wakes it | Leave 5 min idle (no disconnect event logged), then press: the reading arrives | MC-MT5 sleep rule |
 | P7 | Out of range / power-off → back: reconnect within the policy | Walk out of range 2 min, return; power off 2 min, on; time to `connected` | MC-MT5 reconnect phases |
-| P8 | Bluetooth privacy prompt on an ad-hoc re-signed build | Install a re-signed build after granting the earlier one; note whether macOS asks again | MC-MT13 macOS |
+| P8 | Bluetooth privacy prompt on an ad-hoc re-signed build; a first-time "Don't Allow" | Install a re-signed build after granting the earlier one; note whether macOS asks again. Also deny once: expected status `not_found` until the app restarts, then `bluetooth_denied` (btleplug maps `Unauthorized` to `Unknown`) | MC-MT13 macOS |
 | P9 | Accuracy against a conventional metric tape | 10 lengths 10–250 cm; the stored cm is the tape's mm rounded up | M-MT5 |
 
 ## Open questions (answered from the SDK 2026-12-11; what remains is checked on the hardware)

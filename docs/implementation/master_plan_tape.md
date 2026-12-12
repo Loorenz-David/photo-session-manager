@@ -209,13 +209,13 @@ this file; a phase plan is never patched into divergence.
   pairing still at 0 sockets 60 000 ms later is detached by `advance`, MC-MT6); `phone/ws.rs` `AppEventsBridge` maps the two events to
   the messages of §4.6; `phone/wire.rs` `FEATURES` gains `"measuring"` (last) and `error_code` maps §4.1's errors.
 - `measuring/reconnect.rs` (new, MT5): `ReconnectPolicy` — the pure policy of MC-MT5 over `Instant`s
-  (`FAST_PHASE_MS = 60_000`, `CONNECT_TIMEOUT_MS = 10_000`, `RETRY_MS = [1_000, 2_000, 4_000, 8_000, 16_000]`,
+  (`FAST_PHASE_MS = 60_000`, `CONNECT_TIMEOUT_MS = 10_000`, `RETRY_MS = [1_000, 2_000, 4_000, 8_000]` (D42),
   `SLOW_EVERY_MS = 60_000`, `SLOW_SCAN_MS = 10_000`).
 - `measuring/reekon/` (new, MT5): `mod.rs`, `decode.rs` (`decode(bytes) -> Decoded { Item(TapeItem-like fields), Ignored, Malformed(String) }`,
   `REQUEST_UNSYNCED: [u8; 8] = [5, 0, 0, 0, 0, 0, 0, 0]`), `advert.rs` (`candidate_of(advert) -> Option<TapeCandidate>`,
   `is_keyboard_mode`, `firmware_at_least(text, (1, 5, 0)) -> Option<bool>`), `uuids.rs` (the S7–S9, S21 UUIDs as consts),
   `link.rs` (`BleLink` — our seam over btleplug, §7.4; `BtleplugLink` its implementation; `Advert`), `adapter.rs`
-  (`ReekonTape`: `TapePort`; `ReekonTape::new(clock)` lazy, `ReekonTape::with_link(factory, clock)` for tests).
+  (`ReekonTape`: `TapePort`; `ReekonTape::new(clock)` lazy, `ReekonTape::manual(link_factory, clock) + step()` for tests).
 - `bin/psm_tape_check.rs` (new, MT5) with `[[bin]] name = "psm-tape-check"` in `crates/integrations/Cargo.toml`: the
   owner's hardware check (§MT5 plan); `crates/integrations/build.rs` (new) embeds `crates/integrations/tape_check_Info.plist`
   (new) into that binary only, so macOS shows the Bluetooth usage text when the check runs from Terminal.

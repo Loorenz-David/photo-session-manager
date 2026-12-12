@@ -1004,3 +1004,11 @@ not as a window event, so the idle timer could pause Manager's time while the ph
 photographer edit (any form, Mac or phone, undo/redo) and every live tape press is an activity signal, all through
 one backend entry that features call instead of their own rules. Built as the tape track's milestone MT1A before the
 screens.
+
+D42. **2026-12-12 — MT5 projection settles the reconnect wording** (10I MC-MT5). The pre-implementation projection of
+the REEKON adapter milestone found MC-MT5's "retried after 1, 2, 4, 8, 16 s (5 attempts)" self-contradictory; the
+ledger row M-MT4 ("at most 5 connect attempts") decides: 5 attempts in all, retries after 1, 2, 4, 8 s. Also written
+into MC-MT5: no attempt starts after the fast phase's 60 s; how a phase that saw the tape, or only a keyboard-mode
+advertiser, ends; when slow scans start; and that a first-time Bluetooth deny shows as `bluetooth_denied` only after a
+restart (btleplug maps macOS's "unauthorized" to an unknown state). Orchestrator, under the owner's delegation.
+

@@ -398,8 +398,12 @@ where an existing code path is meant, it is named with its file.
   is done. Only the platform's disconnect event moves to `reconnecting`.
 - **Reconnecting (bounded, inventory decision).** After a disconnect, or on Reconnect tape: a **fast phase** of at most
   60 s scanning for the chosen device_id (service filter Battery 0x180F, which the tape advertises); at first sight it
-  connects (10 s timeout per attempt); failed attempts are retried after 1, 2, 4, 8, 16 s (5 attempts), then
-  `needs_action · connect_failed`. A fast phase that never sees the tape ends in `needs_action · not_found` when the
+  connects (10 s timeout per attempt); failed attempts are retried after 1, 2, 4, 8 s (5 attempts in all: the first
+  at sight and 4 retries; M-MT4 decides, D42), then `needs_action · connect_failed`. No attempt starts at or after the
+  phase's 60 s; a phase that saw the tape and ends unconnected ends in `connect_failed`; one that saw only a
+  keyboard-mode advertiser ends in `keyboard_mode`. Slow-phase scans start at the fast phase's end + k × 60 s (k ≥ 1).
+  A first-time "Don't Allow" of the Bluetooth prompt is reported by macOS as an unknown state, so the status shows
+  `bluetooth_denied` only after the app restarts (known limitation; observed in the hardware check, probe P8). A fast phase that never sees the tape ends in `needs_action · not_found` when the
   tape was never seen since the app started, else `disconnected · away`; then a **slow phase**: one 10 s scan every
   60 s for as long as the tape is chosen (the tape advertises ~3 min after a press or power-on, S6/S19, so a returning
   tape is found within a minute). Reconnect tape restarts the fast phase at once. While a keyboard-mode advertiser
