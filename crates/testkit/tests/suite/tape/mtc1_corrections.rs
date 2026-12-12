@@ -299,6 +299,10 @@ fn mtc1_c2b_answer_survives_step_changes_and_partial_list() {
         asking.phase,
         Some(psm_core::domain::measuring::PhaseName::AskingCount)
     );
+    // While asked, the count is unknown: the step has no value and counts as empty.
+    assert_eq!(asking.steps[3].count, None);
+    assert!(!asking.steps[3].measured);
+    assert_eq!(asking.empty_count, 4);
     let ready = t.runtime.answer_count(id, 3, 2).unwrap().run.unwrap();
     assert_eq!(ready.steps[3].count, Some(2));
     put(&a, item, "extension_lengths", json!(["16"]));

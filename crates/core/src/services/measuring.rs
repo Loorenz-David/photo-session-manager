@@ -244,9 +244,8 @@ impl MeasuringService {
                     .unwrap_or_default();
                 let field_count = Self::count_of_field(&fields, d.count_key.as_deref());
                 let count = if run.position.is_some_and(|p| p.step as usize == index) {
-                    run.current_count.or_else(|| {
-                        (run.phase == PhaseName::AskingCount).then_some(list.len() as u32)
-                    })
+                    // While the step asks "How many?" its count is unknown (MC-MT7).
+                    run.current_count
                 } else {
                     field_count
                         .or_else(|| run.answered_counts.get(&(index as u32)).copied())

@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MTC1 — Corrections after the hardware check, backend (book `10I` §Corrections after the hardware check 1, 2, 4, 5; changelog D46)
 
-**Tracker:** CHANGES_REQUESTED 2026-12-12 (opus) — review r1: one B1 (a list step on its "How many?" question reports `measured = true` and is left out of `empty_count`); 10 of 11 rows hold; reviewer checks green; 4 notes in `backlog_tape/MTC1_corrections_backend.md`.
+**Tracker:** IMPLEMENTED 2026-12-12 (opus) — fix 1: B1-1 resolved (a list step on its "How many?" question has count `None`, reports `measured = false` and counts in `empty_count`); C2(b) test asserts the asking state.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT5_reekon_adapter.md`.) Written by the orchestrator 2026-12-12 from the owner's use of the
@@ -115,6 +115,8 @@ the command's registration in `apps/desktop/src-tauri/src/lib.rs` and the comman
 adjust the count order, then build C1(a)–(d), C2(b), C3 and run the closing gate.
 
 ## Review log
+
+- 2026-12-12 fix r2 (opus, fix 1). **B1-1:** `MeasuringService::step_views` no longer gives the current step in `asking_count` the stored list length; its count is `run.current_count` (`None` while asked), so the step reports `measured = false` and is counted in `empty_count` (MC-MT7, 10I §Corrections 4). `mtc1_c2b` now asserts, while asked, `count == None`, `measured == false`, `empty_count == 4`. Checks: `tape::` 131, suite `phone` 188, `psm-core --lib` 321, clippy, fmt, typecheck green. No divergences.
 
 - 2026-12-12 review r1 (opus, CHANGES_REQUESTED). **Verified:** perimeter `1d2502f5^..29d35ae4` = the declared files
   (deviations `mt_tests.rs`, `tape_check_bin.rs`, `fixtures.ts`, `master_plan_tape.md`, the `mt1_writes.rs` C14 and
