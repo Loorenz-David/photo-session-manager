@@ -81,6 +81,14 @@ pub const GROWING: &[(&str, &str)] = &[
     ("research_stage_outputs", "outputs of every run's stages"),
     ("research_feedback", "a row per value the owner corrected"),
     ("writer_findings", "a row per writer finding of every item"),
+    (
+        "work_items",
+        "a row per item a photographer's task work was booked on (MG3)",
+    ),
+    (
+        "work_completions",
+        "a row per publish commit owed to the work tracker; finals kept 30 days (MG7)",
+    ),
     ("illustration_drawings", "a row per drawing made"),
     ("illustrations", "a row per drawn view of every session"),
     ("illustration_links", "a row per drawing shown on a photo"),
@@ -181,6 +189,12 @@ pub enum AllowKind {
 
 /// DB1 (g): (file, text the statement contains, kind, reason).
 pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
+    (
+        "crates/infra/src/sqlite/ensure.rs",
+        "UPDATE item_retention SET shop_pictures_at = remote_checked_at",
+        AllowKind::Start,
+        "App open: MG3's shop-pictures fact backfill (MC-MG10 (c)), once ever: only in the open that adds the column",
+    ),
     (
         "crates/infra/src/sqlite/conversations.rs",
         "SELECT i.sku, (SELECT s.id FROM sessions s WHERE s.item_id=i.id",

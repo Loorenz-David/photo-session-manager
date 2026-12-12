@@ -358,6 +358,19 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
     )
     .map_err(db)?;
 
+    // MG7 (master plan §5 ST.3): a completion still owed to the work tracker outlives the
+    // session: pending and held rows are detached (their references kept); final rows go.
+    tx.execute(
+        "DELETE FROM work_completions WHERE state='final' AND session_id=?1",
+        [session_id],
+    )
+    .map_err(db)?;
+    tx.execute(
+        "UPDATE work_completions SET session_id=NULL, item_id=NULL \
+         WHERE state IN ('pending','held') AND session_id=?1",
+        [session_id],
+    )
+    .map_err(db)?;
     tx.execute("DELETE FROM sessions WHERE id=?1", [session_id])
         .map_err(db)?;
     // The item and what hangs off it.
@@ -371,6 +384,8 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
             "item_retention",
             "archived_images",
             "saved_pages",
+            // MG3 (`master_plan_manager.md` §4.4): the item's accepted task work.
+            "work_items",
         ] {
             tx.execute(&format!("DELETE FROM {table} WHERE item_id=?1"), [item_id])
                 .map_err(db)?;

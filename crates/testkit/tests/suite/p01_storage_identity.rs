@@ -430,6 +430,9 @@ fn c1a_open_creates_all_domain_columns() {
                 "pending_conflicts",
                 "resolved_attributes",
                 "released_at",
+                // MG7 (`ensure_work_tables`, which runs before the illustrator's step): the
+                // photographer frozen at confirmation (R-MG8).
+                "frozen_worker",
                 // ID4 (`ensure_illustrator_tables`): the drawings a confirmed publish sends.
                 "frozen_illustrations",
             ],
@@ -516,6 +519,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "blocked_reason",
                 "blocked_seq",
                 "blocked_missing",
+                // MG3 (`ensure_work_tables`): the write-once shop-pictures fact (MC-MG10 (c)).
+                "shop_pictures_at",
             ],
         ),
         (
@@ -893,6 +898,38 @@ fn c1a_open_creates_all_domain_columns() {
                 "attachments",
                 "created_at",
                 "edited_at",
+            ],
+        ),
+        // MG3 (`ensure_work_tables`): accepted task work and the stored work reference.
+        (
+            "work_items",
+            &[
+                "item_id",
+                "task_first_at",
+                "task_last_at",
+                "work_ref",
+                "work_ref_at",
+            ],
+        ),
+        // MG7 (`ensure_work_tables`): the completion outbox (MC-MG12 §3).
+        (
+            "work_completions",
+            &[
+                "id",
+                "session_id",
+                "item_id",
+                "session_ref",
+                "worker_id",
+                "item_ref",
+                "work_ref",
+                "untracked",
+                "state",
+                "attempts",
+                "next_at",
+                "held_reason",
+                "result",
+                "final_at",
+                "created_at",
             ],
         ),
         (

@@ -227,7 +227,7 @@ fn h1_c8a_record_round_trip() {
     condition.url = "u2".into();
     // Handed condition first: the store answers gallery first.
     a.store()
-        .set_remote_record(item, &[condition.clone(), gallery.clone()], 77)
+        .set_remote_record(item, &[condition.clone(), gallery.clone()], 77, false)
         .unwrap();
     assert_eq!(
         a.store().archived_images(item).unwrap(),

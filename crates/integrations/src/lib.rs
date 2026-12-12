@@ -16,6 +16,7 @@ pub mod session_actions;
 pub mod session_delete;
 pub mod session_switch;
 pub mod views;
+pub mod work;
 
 use psm_research::{api::ResearchApi, illustrator::api::IllustratorApi, writer::api::WriterApi};
 
@@ -148,6 +149,8 @@ pub struct App {
     pub prepare_masters: Arc<PrepareMastersService>,
     /// C1 (09B): conversations with Pricing; always present (H6: silent without a key or shop).
     pub conversations: Arc<ConversationsService>,
+    /// MG1 (09D): the work tracker (Manager); always present (silent without a key).
+    pub work: Arc<psm_core::services::work::WorkService>,
     /// L1 (09C): price labels from the labels provider; always present (H6: without a ready
     /// connection it answers `Off` and makes no request).
     pub labels: Arc<LabelsService>,
@@ -172,6 +175,11 @@ pub struct App {
     conversations_background: Option<thread::JoinHandle<()>>,
     /// H1: `RemoteItems::run_pending`, sleeping 250 ms when idle or waiting for the call budget.
     remote_background: Option<thread::JoinHandle<()>>,
+    /// MG3 (master plan §5 TK.2): the work tracker's activity lane (`WorkService::tick` every
+    /// 250 ms).
+    work_background: Option<thread::JoinHandle<()>>,
+    /// MG7 (TK.2): the completion outbox's lane (`WorkService::outbox_tick` every 1 s).
+    outbox_background: Option<thread::JoinHandle<()>>,
     /// KV1 (CR28): the views of every unpublished session, kept ready.
     pub kept: Arc<kept::KeptViews>,
     /// DB4 (CR32): `db-housekeeping`, started after the kept views when `run_startup`.
@@ -206,6 +214,8 @@ pub struct AppHandles {
     pub storage: Arc<StorageService>,
     /// C1: conversations with Pricing.
     pub conversations: Arc<ConversationsService>,
+    /// MG1: the work tracker.
+    pub work: Arc<psm_core::services::work::WorkService>,
     /// L1: price labels.
     pub labels: Arc<LabelsService>,
     /// H1: remote items.
@@ -229,6 +239,8 @@ pub struct Lanes {
     pub disk: Arc<editing::capture_one::adapter::DiskSpace>,
     /// C1 (MC-C1 "lane"): one provider request and its apply at a time, across rebuilds.
     pub conversations: Arc<ConversationsLane>,
+    /// MG1 (master plan §5 TK.4): the process's work runtime (its `instanceId`), across rebuilds.
+    pub work: Arc<work::WorkRuntime>,
 }
 
 pub struct SettingsSetContext {
@@ -264,6 +276,8 @@ impl SettingsSetContext {
             current.illustrator = on_disk.illustrator;
             // C1: and the conversations slot (written by its own commands).
             current.conversations = on_disk.conversations;
+            // MG1: and the work tracker's slot (written by its own commands).
+            current.work_tracker = on_disk.work_tracker;
         }
         let previous = settings_value(&current)?;
         // R7·U1: a `research` patch passes the engine's validation first; its text is the refusal.
@@ -346,6 +360,7 @@ impl SettingsSetContext {
             "writer",
             "illustrator",
             "conversations",
+            "work_tracker",
         ] {
             a[key] = serde_json::Value::Null;
             b[key] = serde_json::Value::Null;
@@ -550,6 +565,7 @@ impl App {
             history: self.history.clone(),
             storage: self.storage.clone(),
             conversations: self.conversations.clone(),
+            work: self.work.clone(),
             labels: self.labels.clone(),
             remote: self.remote.clone(),
             hooks_compiled: self.hooks_compiled,
@@ -635,6 +651,7 @@ impl App {
                 start_order,
                 disk: Arc::new(editing::capture_one::adapter::DiskSpace::default()),
                 conversations: Arc::new(ConversationsLane::new()),
+                work: Arc::new(work::WorkRuntime::new()),
             },
             clock,
             run_startup,
@@ -1319,6 +1336,38 @@ impl App {
                 events: events.clone(),
                 lane: lanes.conversations.clone(),
             });
+        // MG1 (09D §4): the work tracker's settings service over the Manager adapter (no call here).
+        let work = work::build_work(work::WorkParts {
+            paths: paths.clone(),
+            secrets: camera_runtime.secret_store(),
+            clock: clock.clone(),
+            events: events.clone(),
+            health: health.clone(),
+            store: store.clone(),
+            remote: remote.clone(),
+            runtime: lanes.work.clone(),
+        });
+        // MG7 (MC-MG12): a publish freezes the photographer and commits its completion row.
+        if let Some(publish) = &publish {
+            publish.set_work(work.clone());
+        }
+        // MG3 (MC-MG9 §1 (c)): a new photo of the tracked item is an activity signal.
+        events.observe(Arc::new(work::PhotoSignal(work.clone())));
+        // MG3 (TK.2): the activity lane, only with the startup work.
+        let work_background =
+            run_startup.then(|| work::start_activity_lane(stop.clone(), work.clone()));
+        // MG7 (TK.2): the outbox lane, only with the startup work.
+        let outbox_background = if run_startup {
+            match work::start_outbox_lane(stop.clone(), work.clone()) {
+                Ok(handle) => Some(handle),
+                Err(error) => {
+                    tracing::warn!(target: "psm::work", %error, "work.outbox lane not started");
+                    None
+                }
+            }
+        } else {
+            None
+        };
         // L1: the labels service over the same adapter, told by the conversations service.
         let labels = labels::build_service(labels::ServiceParts {
             conversations: conversations.clone(),
@@ -1407,6 +1456,7 @@ impl App {
             storage,
             prepare_masters,
             conversations,
+            work,
             labels,
             remote,
             scripting,
@@ -1424,6 +1474,8 @@ impl App {
             research_background,
             conversations_background,
             remote_background,
+            work_background,
+            outbox_background,
             kept,
             housekeeping_background: None,
         };
@@ -1565,6 +1617,28 @@ impl App {
             // C1 (master plan §4 Service): a thread inside a request (up to 20 s) is not waited
             // for; it leaves after its apply, and the lane keeps it from interleaving with the
             // next App's thread.
+            let end = std::time::Instant::now() + BACKGROUND_JOIN_BOUND;
+            while !bg.is_finished() && std::time::Instant::now() < end {
+                thread::sleep(Duration::from_millis(5));
+            }
+            if bg.is_finished() {
+                let _ = bg.join();
+            }
+        }
+        if let Some(bg) = self.work_background.take() {
+            // MG3: a thread inside an activity call (up to 15 s) is not waited for longer than
+            // the bound; it leaves after the call (it checks `stop` first).
+            let end = std::time::Instant::now() + BACKGROUND_JOIN_BOUND;
+            while !bg.is_finished() && std::time::Instant::now() < end {
+                thread::sleep(Duration::from_millis(5));
+            }
+            if bg.is_finished() {
+                let _ = bg.join();
+            }
+        }
+        if let Some(bg) = self.outbox_background.take() {
+            // MG7: a thread inside a delivery (up to two 15 s calls) is not waited for longer
+            // than the bound; it leaves after the call (it checks `stop` first).
             let end = std::time::Instant::now() + BACKGROUND_JOIN_BOUND;
             while !bg.is_finished() && std::time::Instant::now() < end {
                 thread::sleep(Duration::from_millis(5));

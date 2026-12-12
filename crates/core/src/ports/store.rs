@@ -637,7 +637,15 @@ pub trait Store: Send + Sync {
         at: i64,
     ) -> Result<Vec<PhotoLink>>;
     fn photo_links_for_item(&self, item_id: i64) -> Result<Vec<PhotoLink>>;
-    fn complete_publish_item(&self, item_id: i64, at: i64, text: &str) -> Result<()>;
+    /// The publish item's success commit. MG7 (MC-MG12 §1): `completion`, when given, is inserted
+    /// as a pending completion row in the same transaction (`next_at` and `created_at` = `at`).
+    fn complete_publish_item(
+        &self,
+        item_id: i64,
+        at: i64,
+        text: &str,
+        completion: Option<&crate::domain::work::NewCompletion>,
+    ) -> Result<()>;
     fn notifications(&self, session_id: Option<i64>) -> Result<Vec<Notification>>;
     fn record_hook(
         &self,
@@ -714,13 +722,51 @@ pub trait Store: Send + Sync {
     fn archived_images(&self, item_id: i64) -> Result<Vec<ArchivedImage>>;
     // Remote items (10H §3, §6; H1).
     /// MC-H3.2, one transaction: replaces the item's record of remote pictures with `images` and
-    /// sets `remote_checked_at`; the pin, `cleared_at` and `restored_at` stay as they are.
+    /// sets `remote_checked_at`; the pin, `cleared_at` and `restored_at` stay as they are. With
+    /// `first_read` (the first-open read, never Refresh), an `origin = linked` item with at least
+    /// one picture and no shop-pictures fact gets the fact `checked_at` in the same transaction
+    /// (MC-MG10 (c), master plan §5 ST.2).
     fn set_remote_record(
         &self,
         item_id: i64,
         images: &[ArchivedImage],
         checked_at: i64,
+        first_read: bool,
     ) -> Result<()>;
+    // Work tracking (book 09D; master plan §4.4).
+    /// One read: what the tracker needs about the session (`None` when the session row is gone).
+    fn work_facts(&self, session_id: i64) -> Result<Option<crate::domain::work::WorkFacts>>;
+    /// MC-MG13 §1–§2: the item's accepted task work and stored work reference, if any.
+    fn work_item(&self, item_id: i64) -> Result<Option<crate::domain::work::WorkItem>>;
+    /// MC-MG13 §1: accepted task work at `at` (first kept, last moved); a non-null `work_ref`
+    /// becomes the stored one (§2). Never cleared but with the item's session.
+    fn record_task_work(&self, item_id: i64, at: i64, work_ref: Option<&str>) -> Result<()>;
+    /// MC-MG13 §2: the most recent non-null work reference of a 200 about the item.
+    fn set_work_ref(&self, item_id: i64, work_ref: &str, at: i64) -> Result<()>;
+    /// MC-MG12 §4: the lowest-id `pending` completion row when its `next_at` is at or before
+    /// `now` (`None` also when that row is not due yet: later rows wait behind it).
+    fn work_completion_due(&self, now: i64) -> Result<Option<crate::domain::work::Completion>>;
+    /// A delivery's outcome: the row's `work_ref`, `state`, `attempts`, `next_at`,
+    /// `held_reason`, `result` and `final_at` become `row`'s.
+    fn work_completion_update(&self, row: &crate::domain::work::Completion) -> Result<()>;
+    /// MC-MG12 §7: every `held` row becomes `pending`, due at `now` (its reason cleared).
+    /// Returns how many.
+    fn work_completions_release_held(&self, now: i64) -> Result<usize>;
+    /// The `held` rows, in id order.
+    fn work_completions_held(&self) -> Result<Vec<crate::domain::work::Completion>>;
+    /// MC-MG12 §9: deletes the `final` rows whose final answer came before `before`. Returns how
+    /// many.
+    fn work_completions_prune(&self, before: i64) -> Result<usize>;
+    /// MC-MG14 §3, one transaction: the item's link to the item supplier becomes `supplier_id`
+    /// when it has none, and its barcode becomes `barcode_if_empty` when it has none (empty after
+    /// trimming). Returns the different link the item already had, which is kept.
+    fn link_supplier_item(
+        &self,
+        item_id: i64,
+        supplier_id: &str,
+        barcode_if_empty: Option<&str>,
+        at: i64,
+    ) -> Result<Option<String>>;
     /// MC-H1.4, one transaction: each `(media_id, url, bytes)` updates that picture's URL (a
     /// `None` URL stores the empty string: gone) and, when given, its size.
     fn update_remote_urls(

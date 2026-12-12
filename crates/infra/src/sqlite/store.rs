@@ -92,6 +92,9 @@ const CLEAR_JOBS: &str = "DELETE FROM jobs WHERE id IN (SELECT j.id FROM jobs j 
        WHERE p.raw_path=j.target \
        AND NOT (s.published_at IS NOT NULL AND s.change_seq<=s.published_seq))))";
 
+/// The `item_links.integration` of the item supplier (book 09D §5: an item picked from Manager).
+pub const WORK_SUPPLIER_LINK: &str = "manager";
+
 impl SqliteStore {
     pub fn open(paths: &AppPaths) -> rusqlite_migration::Result<Self> {
         Self::open_with_default_shape(paths, "1:1")
@@ -110,6 +113,8 @@ impl SqliteStore {
         super::ensure::ensure_template_columns(&conn)?;
         super::ensure::ensure_template_rule_tables(&conn)?;
         super::ensure::ensure_retention_columns(&conn)?;
+        // MG3 (book 09D): the shop-pictures fact (backfilled once) and `work_items`.
+        super::ensure::ensure_work_tables(&conn)?;
         super::ensure::ensure_quick_pictures(&conn)?;
         super::ensure::ensure_held_framings(&conn)?;
         super::ensure::ensure_illustrator_tables(&conn)?;
@@ -1318,11 +1323,11 @@ fn publish_item(conn: &Connection, id: i64) -> Result<PublishItem> {
         |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)),
     ).map_err(db)?;
     // ID4 (PB.3): absent on items confirmed before the column existed.
-    let frozen_illustrations: Option<String> = conn
+    let (frozen_illustrations, frozen_worker): (Option<String>, Option<String>) = conn
         .query_row(
-            "SELECT frozen_illustrations FROM publish_items WHERE id=?1",
+            "SELECT frozen_illustrations, frozen_worker FROM publish_items WHERE id=?1",
             [id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .map_err(db)?;
     Ok(PublishItem {
@@ -1349,7 +1354,52 @@ fn publish_item(conn: &Connection, id: i64) -> Result<PublishItem> {
         export_run_id: row.15,
         details_only,
         frozen_illustrations: from_json(frozen_illustrations.as_deref().unwrap_or("[]"))?,
+        frozen_worker,
     })
+}
+
+/// MG7: the columns `completion_row` reads, in order.
+const COMPLETION_COLUMNS: &str = "id, session_id, item_id, session_ref, worker_id, item_ref, \
+     work_ref, untracked, state, attempts, next_at, held_reason, result, final_at, created_at";
+
+type CompletionRow = (psm_core::domain::work::Completion, String, String);
+
+/// One `work_completions` row (its item reference and state still text).
+fn completion_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<CompletionRow> {
+    Ok((
+        psm_core::domain::work::Completion {
+            id: r.get(0)?,
+            session_id: r.get(1)?,
+            item_id: r.get(2)?,
+            session_ref: r.get(3)?,
+            worker_id: r.get(4)?,
+            item: psm_core::domain::work::ItemRef {
+                supplier_id: None,
+                barcode: None,
+                sku: None,
+            },
+            work_ref: r.get(6)?,
+            untracked: r.get(7)?,
+            state: psm_core::domain::work::CompletionState::Pending,
+            attempts: r.get(9)?,
+            next_at: r.get(10)?,
+            held_reason: r.get(11)?,
+            result: r.get(12)?,
+            final_at: r.get(13)?,
+            created_at: r.get(14)?,
+        },
+        r.get(5)?,
+        r.get(8)?,
+    ))
+}
+
+fn map_completion(
+    (mut row, item_ref, state): CompletionRow,
+) -> Result<psm_core::domain::work::Completion> {
+    row.item = from_json(&item_ref)?;
+    row.state = psm_core::domain::work::CompletionState::parse(&state)
+        .ok_or_else(|| Error::InvalidData(format!("completion state {state}")))?;
+    Ok(row)
 }
 
 /// The columns `photo_link_row` reads, in order.
@@ -2348,8 +2398,8 @@ impl StoreTx for SqliteTx<'_> {
         Ok(self.tx.last_insert_rowid())
     }
     fn insert_publish_item(&mut self, item: &PublishItem) -> Result<i64> {
-        self.tx.execute("INSERT INTO publish_items(run_id,session_id,create_item,title,frozen_main,frozen_condition,frozen_attributes,announced_removals,confirmed_change_seq,step,uploaded,total,frozen_item_type,frozen_attribute_origin,pending_conflicts,resolved_attributes,released_at,details_only,frozen_illustrations) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,0,?11,?12,?13,?14,?15,?16,?17,?18)",
-            params![item.run_id,item.session_id,item.create_item,item.title,to_json(&item.frozen_main)?,to_json(&item.frozen_condition)?,to_json(&item.frozen_attributes)?,to_json(&item.announced_removals)?,item.confirmed_change_seq,step_name(item.step),item.total,item.frozen_item_type,to_json(&item.frozen_attribute_origin)?,to_json(&item.pending_conflicts)?,to_json(&item.resolved_attributes)?,item.released_at,item.details_only,to_json(&item.frozen_illustrations)?]).map_err(db)?;
+        self.tx.execute("INSERT INTO publish_items(run_id,session_id,create_item,title,frozen_main,frozen_condition,frozen_attributes,announced_removals,confirmed_change_seq,step,uploaded,total,frozen_item_type,frozen_attribute_origin,pending_conflicts,resolved_attributes,released_at,details_only,frozen_illustrations,frozen_worker) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,0,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
+            params![item.run_id,item.session_id,item.create_item,item.title,to_json(&item.frozen_main)?,to_json(&item.frozen_condition)?,to_json(&item.frozen_attributes)?,to_json(&item.announced_removals)?,item.confirmed_change_seq,step_name(item.step),item.total,item.frozen_item_type,to_json(&item.frozen_attribute_origin)?,to_json(&item.pending_conflicts)?,to_json(&item.resolved_attributes)?,item.released_at,item.details_only,to_json(&item.frozen_illustrations)?,item.frozen_worker]).map_err(db)?;
         Ok(self.tx.last_insert_rowid())
     }
     fn illustrations_approve_for_publish(
@@ -4499,7 +4549,13 @@ impl Store for SqliteStore {
             .map(map_photo_link)
             .collect()
     }
-    fn complete_publish_item(&self, item_id: i64, at: i64, text: &str) -> Result<()> {
+    fn complete_publish_item(
+        &self,
+        item_id: i64,
+        at: i64,
+        text: &str,
+        completion: Option<&psm_core::domain::work::NewCompletion>,
+    ) -> Result<()> {
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         tx.execute("UPDATE publish_items SET step='done',failed_step=NULL,error=NULL,finished_at=?1 WHERE id=?2",params![at,item_id]).map_err(db)?;
@@ -4512,6 +4568,25 @@ impl Store for SqliteStore {
             [format!("publish_export:{item_id}")],
         )
         .map_err(db)?;
+        // MG7 (MC-MG12 §1, §3): the completion row rides on this commit, or nothing does.
+        if let Some(row) = completion {
+            tx.execute(
+                "INSERT INTO work_completions(session_id, item_id, session_ref, worker_id, item_ref, \
+                 work_ref, untracked, state, attempts, next_at, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', 0, ?8, ?8)",
+                params![
+                    row.session_id,
+                    row.item_id,
+                    row.session_ref,
+                    row.worker_id,
+                    to_json(&row.item)?,
+                    row.work_ref,
+                    row.untracked,
+                    at
+                ],
+            )
+            .map_err(db)?;
+        }
         tx.commit().map_err(db)
     }
     fn notifications(&self, session_id: Option<i64>) -> Result<Vec<Notification>> {
@@ -4834,6 +4909,7 @@ impl Store for SqliteStore {
         item_id: i64,
         images: &[ArchivedImage],
         checked_at: i64,
+        first_read: bool,
     ) -> Result<()> {
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
@@ -4843,8 +4919,213 @@ impl Store for SqliteStore {
             params![item_id, checked_at],
         )
         .map_err(db)?;
+        // MC-MG10 (c), ST.2: the first-open read of an adopted item with pictures sets the
+        // shop-pictures fact once; nothing ever clears it.
+        if first_read && !images.is_empty() {
+            tx.execute(
+                "UPDATE item_retention SET shop_pictures_at=?2 WHERE item_id=?1 AND shop_pictures_at IS NULL \
+                 AND EXISTS (SELECT 1 FROM items i WHERE i.id=?1 AND i.origin='linked')",
+                params![item_id, checked_at],
+            )
+            .map_err(db)?;
+        }
         replace_archived_images(&tx, item_id, images)?;
         tx.commit().map_err(db)
+    }
+    fn work_facts(&self, session_id: i64) -> Result<Option<psm_core::domain::work::WorkFacts>> {
+        let conn = self.locked()?;
+        conn.query_row(
+            "SELECT s.item_id, i.sku, i.barcode, \
+                (SELECT m.external_id FROM item_links m WHERE m.item_id=i.id AND m.integration=?2), \
+                s.published_at, r.cleared_at, r.restored_at, r.shop_pictures_at, \
+                EXISTS(SELECT 1 FROM item_links l WHERE l.item_id=i.id AND l.integration=?3), \
+                i.origin='linked', \
+                (SELECT COUNT(*) FROM photos p WHERE p.session_id=s.id), \
+                r.remote_checked_at IS NOT NULL, \
+                (SELECT COUNT(*) FROM archived_images a WHERE a.item_id=i.id) \
+             FROM sessions s LEFT JOIN items i ON i.id=s.item_id \
+             LEFT JOIN item_retention r ON r.item_id=i.id WHERE s.id=?1",
+            params![
+                session_id,
+                WORK_SUPPLIER_LINK,
+                psm_core::services::retention::INTEGRATION
+            ],
+            |r| {
+                let cleared_at: Option<i64> = r.get(5)?;
+                Ok(psm_core::domain::work::WorkFacts {
+                    session_id,
+                    item_id: r.get(0)?,
+                    sku: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                    barcode: r.get(2)?,
+                    supplier_id: r.get(3)?,
+                    published_at: r.get(4)?,
+                    cleared_at,
+                    restored_at: r.get(6)?,
+                    shop_pictures_at: r.get(7)?,
+                    remote: RemoteInput {
+                        cleared: cleared_at.is_some(),
+                        linked: r.get::<_, Option<bool>>(8)?.unwrap_or(false),
+                        adopted: r.get::<_, Option<bool>>(9)?.unwrap_or(false),
+                        photo_rows: r.get::<_, i64>(10)? as usize,
+                        checked: r.get::<_, Option<bool>>(11)?.unwrap_or(false),
+                        pictures: r.get::<_, i64>(12)? as usize,
+                    },
+                })
+            },
+        )
+        .optional()
+        .map_err(db)
+    }
+    fn work_item(&self, item_id: i64) -> Result<Option<psm_core::domain::work::WorkItem>> {
+        let conn = self.locked()?;
+        conn.query_row(
+            "SELECT task_first_at, task_last_at, work_ref, work_ref_at FROM work_items WHERE item_id=?1",
+            [item_id],
+            |r| {
+                Ok(psm_core::domain::work::WorkItem {
+                    item_id,
+                    task_first_at: r.get(0)?,
+                    task_last_at: r.get(1)?,
+                    work_ref: r.get(2)?,
+                    work_ref_at: r.get(3)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(db)
+    }
+    fn record_task_work(&self, item_id: i64, at: i64, work_ref: Option<&str>) -> Result<()> {
+        let conn = self.locked()?;
+        conn.execute(
+            "INSERT INTO work_items(item_id, task_first_at, task_last_at, work_ref, work_ref_at) \
+             VALUES (?1, ?2, ?2, ?3, CASE WHEN ?3 IS NULL THEN NULL ELSE ?2 END) \
+             ON CONFLICT(item_id) DO UPDATE SET \
+               task_first_at=COALESCE(task_first_at, ?2), task_last_at=?2, \
+               work_ref=COALESCE(?3, work_ref), \
+               work_ref_at=CASE WHEN ?3 IS NULL THEN work_ref_at ELSE ?2 END",
+            params![item_id, at, work_ref],
+        )
+        .map_err(db)?;
+        Ok(())
+    }
+    fn work_completion_due(&self, now: i64) -> Result<Option<psm_core::domain::work::Completion>> {
+        let conn = self.locked()?;
+        let head = conn
+            .query_row(
+                &format!(
+                    "SELECT {COMPLETION_COLUMNS} FROM work_completions \
+                     WHERE state='pending' ORDER BY id LIMIT 1"
+                ),
+                [],
+                completion_row,
+            )
+            .optional()
+            .map_err(db)?;
+        head.map(map_completion)
+            .transpose()
+            .map(|row| row.filter(|r| r.next_at <= now))
+    }
+    fn work_completion_update(&self, row: &psm_core::domain::work::Completion) -> Result<()> {
+        let conn = self.locked()?;
+        conn.execute(
+            "UPDATE work_completions SET work_ref=?1, state=?2, attempts=?3, next_at=?4, \
+             held_reason=?5, result=?6, final_at=?7 WHERE id=?8",
+            params![
+                row.work_ref,
+                row.state.as_str(),
+                row.attempts,
+                row.next_at,
+                row.held_reason,
+                row.result,
+                row.final_at,
+                row.id
+            ],
+        )
+        .map_err(db)?;
+        Ok(())
+    }
+    fn work_completions_release_held(&self, now: i64) -> Result<usize> {
+        let conn = self.locked()?;
+        conn.execute(
+            "UPDATE work_completions SET state='pending', held_reason=NULL, next_at=?1 \
+             WHERE state='held'",
+            [now],
+        )
+        .map_err(db)
+    }
+    fn work_completions_held(&self) -> Result<Vec<psm_core::domain::work::Completion>> {
+        let conn = self.locked()?;
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT {COMPLETION_COLUMNS} FROM work_completions WHERE state='held' ORDER BY id"
+            ))
+            .map_err(db)?;
+        stmt.query_map([], completion_row)
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(db)?
+            .into_iter()
+            .map(map_completion)
+            .collect()
+    }
+    fn work_completions_prune(&self, before: i64) -> Result<usize> {
+        let conn = self.locked()?;
+        conn.execute(
+            "DELETE FROM work_completions WHERE state='final' AND final_at < ?1",
+            [before],
+        )
+        .map_err(db)
+    }
+    fn set_work_ref(&self, item_id: i64, work_ref: &str, at: i64) -> Result<()> {
+        let conn = self.locked()?;
+        conn.execute(
+            "INSERT INTO work_items(item_id, work_ref, work_ref_at) VALUES (?1, ?2, ?3) \
+             ON CONFLICT(item_id) DO UPDATE SET work_ref=?2, work_ref_at=?3",
+            params![item_id, work_ref, at],
+        )
+        .map_err(db)?;
+        Ok(())
+    }
+    fn link_supplier_item(
+        &self,
+        item_id: i64,
+        supplier_id: &str,
+        barcode_if_empty: Option<&str>,
+        at: i64,
+    ) -> Result<Option<String>> {
+        let mut conn = self.locked()?;
+        let tx = conn.transaction().map_err(db)?;
+        let existing: Option<String> = tx
+            .query_row(
+                "SELECT external_id FROM item_links WHERE item_id=?1 AND integration=?2",
+                params![item_id, WORK_SUPPLIER_LINK],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?;
+        let kept = match existing {
+            None => {
+                tx.execute(
+                    "INSERT INTO item_links(item_id,integration,external_id,external_url,create_pending) \
+                     VALUES (?1,?2,?3,NULL,0)",
+                    params![item_id, WORK_SUPPLIER_LINK, supplier_id],
+                )
+                .map_err(db)?;
+                None
+            }
+            Some(same) if same == supplier_id => None,
+            Some(other) => Some(other),
+        };
+        if let Some(barcode) = barcode_if_empty.map(str::trim).filter(|b| !b.is_empty()) {
+            tx.execute(
+                "UPDATE items SET barcode=?2,updated_at=?3 \
+                 WHERE id=?1 AND (barcode IS NULL OR trim(barcode)='')",
+                params![item_id, barcode, at],
+            )
+            .map_err(db)?;
+        }
+        tx.commit().map_err(db)?;
+        Ok(kept)
     }
     fn update_remote_urls(
         &self,

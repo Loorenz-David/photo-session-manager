@@ -268,7 +268,18 @@ export type ItemHit = { kind: 'item' | 'shop'; item_id?: number; external_id?: s
 export type StartFrom =
   | { kind: 'shop'; external_id: string }
   | { kind: 'item'; item_id: number }
-  | { kind: 'new'; sku: string; title: string; item_type: string };
+  | { kind: 'new'; sku: string; title: string; item_type: string }
+  /** MG8 (master plan §11): a Manager hit, picked as the Mac's New session picks it (`folded`: the row it is). */
+  | { kind: 'supplier'; supplier_id: string; folded: ManagerFolded | null; sku: string; title: string; item_type: string; barcode: string | null };
+/** MG8 (master plan §11): the Mac item or shop product a Manager hit is the same piece as (decided by the Mac). */
+export type ManagerFolded = { kind: 'item'; item_id: number } | { kind: 'shop'; external_id: string };
+/** MG8 (master plan §11): one of Manager's hits; never an address (its images come from `managerImage`). */
+export type ManagerHit = {
+  kind: 'manager'; supplier_id: string; sku: string | null; barcode: string | null; category: string | null;
+  upholstery: { name: string; code: string | null } | null; proposed_type: string | null; folded: ManagerFolded | null;
+};
+/** MG8: the Manager search's answer (`state`: hits, waking, unavailable or off; `phase` while waking). */
+export type ManagerAnswer = { state: string; items: ManagerHit[]; truncated: boolean; phase: string | null };
 /** CR24 SX10: one set field (`kind`: choice, choices, boolean, integer, decimal, text, other); `value` the item's (`null`: none). */
 export type FieldView = { key: string; label: string; kind: string; choices: string[]; unit: string | null; value: unknown };
 /** CR24 SX9: what a start did (`opened: false`: the set-fields step shows `fields` and `set_in_use`). */
@@ -281,6 +292,12 @@ export const searchItems = (token: string, q: string, signal?: AbortSignal) =>
 /** CR24 SX8, SH5: the shop's products (by SKU, title or barcode) not yet on the Mac. */
 export const searchShop = (token: string, q: string, signal?: AbortSignal) =>
   request<{ items: ItemHit[] }>('GET', `/items/search/shop?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
+/** MG8 (master plan §11, 09D §5): Manager's items for `q` (3…128 characters), each with the row the Mac folded it into. */
+export const searchManager = (token: string, q: string, signal?: AbortSignal) =>
+  request<ManagerAnswer>('GET', `/items/search/manager?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
+/** MG8 (MC-MG14 §4): a kept hit's preview or swatch as a `data:` URL from the Mac's memory (`null`: none). */
+export const managerImage = (token: string, q: string, supplier_id: string, which: 'preview' | 'swatch') =>
+  request<{ data_url: string | null }>('GET', `/items/search/manager/image?q=${encodeURIComponent(q)}&supplier_id=${encodeURIComponent(supplier_id)}&which=${which}`, token);
 /** CR24 SX8: the next free SKU and the shop's types. */
 export const newItem = (token: string, signal?: AbortSignal) => request<NewItem>('GET', '/items/new', token, undefined, undefined, signal);
 /** CR24 SX9: a session started for `from` (opened at once when no set field is needed). */

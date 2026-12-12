@@ -27,6 +27,8 @@ import type { ArrangeOnLane, LaneAction } from '@/features/workspace/useWorkspac
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
 import { LabelPill } from '@/features/labels/LabelPill';
 import { useSessionLabels } from '@/features/labels/useSessionLabels';
+import { PhotographerPicker } from '@/features/manager/PhotographerPicker';
+import { TimeIndicator } from '@/features/manager/TimeIndicator';
 import type { PublishedChanges } from '@/services/sessions';
 
 type HeaderProps = {
@@ -187,6 +189,8 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
     return (
       <PageHeader title={<h1 className="app-title">Session Manager</h1>}>
           <DiskWarning />
+          <PhotographerPicker />
+          <TimeIndicator />
           <CameraDot />
           <ConversationsButton />
           {bell}{drawer}
@@ -220,6 +224,8 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
       </>}>
         {sessionId !== 1 && publish.label?.kind === 'publishing' && <PublishProgress value={publish.label.value} sessionId={sessionId} />}
         <DiskWarning />
+        <PhotographerPicker />
+        <TimeIndicator />
         <CameraDot />
         <span className="header-divider" aria-hidden />
         <HistoryButtons sessionId={sessionId} />

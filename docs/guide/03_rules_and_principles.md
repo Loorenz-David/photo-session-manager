@@ -14,6 +14,41 @@ Each rule names its source. When a rule here and the source disagree, the source
 | H7 | Device-, app- and platform-specific concepts never appear in core modules or core tables; they live in adapters and link tables | `item_links`, `photo_links`, `attribute_definition_links`; known debts listed in `backlog.md` ("H7 family": `"shopify"` literals, Capture One error-number heuristics, Sony sentences in core) — do not add more |
 | H8 | Business logic is independent of Tauri, of any HTTP server and of the UI; commands and events are thin | `psm-core` has no Tauri dependency; commands call services inside `spawn_blocking`; the phone remote (post-MVP) reuses the services |
 
+**Manager (book `09D` MC-MG16, H7; MG1):** Manager's key is sent only as `X-API-KEY`, only to the configured server address (never to the wake address, never with a redirect: the transport uses `Policy::none()`), and never appears in `settings.json`, a log, an event, an error text or the window. Contract words (`itemId`, `articleNumber`, `photography_task`, the refusal codes, `X-Beyo-Activity`) live only in `crates/integrations/src/work/manager/` (`wire.rs`; headers in `mod.rs`); core holds none (`mg1_c4c`). Tests run on `FakeManager` and never call production Manager or its wake service; live checks go to the local Manager (`tools/manager_local/`). **The item supplier (MG6, MC-MG14 §4, MC-MG6):** a supplier's preview or swatch never reaches the disk or the webview as a URL (the backend fetches the bytes and hands out a `data:` URL from memory; no DTO field holds a supplier address), and only the item reference (`itemId` as the `manager` link, `articleNumber` as the barcode, `sku`) crosses from the supplier into the tracker: no other hit field is stored on a session or an item.
+
+**The photographer's time (book `09D` §6, MC-MG8–MC-MG11; M-MG1, M-MG3, M-MG5, M-MG9, M-MG10; MG3):**
+- **Time follows the screen, not the camera target.** The tracked session is the window's own capture target or the
+  phone's last switch (in arrival order); the tracker never reads `Store::active_session_id` (an archived item on screen
+  is tracked although Capture One never switches to it).
+- **One activity sender, no debounce timer.** One request in flight; changes made meanwhile end in one `set` naming the
+  state current when the sender is free; nothing in `services/work/` sleeps or owns a timer (waits are instants compared
+  at tick time).
+- **`takeOver` only from photographer actions** (window target, phone action, leaving idle, Continue / Track here, a new
+  photographer, deleting the tracked session, switching off); launch, publish, idle, first reads, recoveries and
+  settings saves never take over. A latch (stopped in Manager, continued on another device) holds every request until a
+  photographer acts.
+- **Launch and quit never wake Manager** (no wake call, no retry); quit sends at most one `set` nothing and waits at most
+  2 s.
+- **No timed calls to Manager** (09D §6.7, wake §2.3; MG4): the only repeating calls are heartbeats while an activity is
+  applied, status checks while a wake flow runs, and the outbox's backoff (MG7). No keep-alive, refresh, prefetch or
+  scheduled check.
+- **Who may wake** (MC-MG15 §1, MC-MG16): a `set`, a heartbeat, Test connection (search and correction in MG6), all
+  through the one `WakeFlow`; never the launch, the quit, Settings' lists or the outbox; a `set` naming nothing never
+  waits for a wake.
+- **A failed wake never wakes again by itself** (R-MG6, MC-MG15 §4): after `FAILED` only Try again; after 15 minutes,
+  a refused wake address or an unknown answer only the photographer's next call; retries and heartbeats stay silent.
+- **A completion is written in the publish success commit or not at all** (MC-MG12 §1; MG7): the `work_completions`
+  row is inserted inside `complete_publish_item`'s transaction, only with tracking on, a stored key and a photographer
+  frozen at confirmation; nothing else creates one. Deleting a session detaches its waiting rows, never deletes them.
+- **The outbox never wakes Manager and never joins a wake** (MC-MG12 §5; MG7): asleep outside the always-awake hours it
+  waits for their next start (or for Manager to show itself awake); it never knocks at night.
+- **`markTimeInaccurate` only for an open, pending step this Mac never tracked** (MC-MG13 §3,
+  `mechanisms::work::mark_wanted`): status `open` + stepState `pending` and the row `untracked`; never otherwise.
+- **The shop-pictures fact is write-once** (`item_retention.shop_pictures_at`): only the first-open read sets it, nothing
+  clears it.
+- **Manager off changes nothing else** (M-MG5): no key, a refused key, an undeployed route or no network never alters
+  capture, search or publish, and no command waits on Manager (the input commands only record; the activity lane sends).
+
 ## 10H invariants M-H1–M-H5 (book `10H` §9; `docs/implementation/master_plan_archive.md` §5)
 | # | Rule | Where it bites in code |
 |---|---|---|
@@ -365,6 +400,9 @@ panel, the browser stays on the right (`10D`).
 - A Settings page **composes the kit** (`components/settings-kit/`) and defines no variant of its parts: no second
   button, select, list row, floating card, segmented control, switch or menu in a page module. A new need extends the
   kit part.
+- **A part the kit lacks is added to the kit** (book `09D` card 7, MG2): generic, named for what it is and not for
+  the page that needed it, exported from `index.ts`, styled in `kit.css` with tokens, with its own test in
+  `components/settings-kit/__tests__/`; never page-local (`StatusPill` and `SecretField` name nothing of Manager).
 - **One primary per context:** a page or a card shows at most one `PrimaryButton` at a time.
 - **Redesigned pages have no Save button:** every change saves by itself, `SaveStatus` says so, ⌘Z undoes the last
   change (`useSaveStatus`, `useUndoStack`; a failed save stays on screen with Retry). Pages not redesigned yet

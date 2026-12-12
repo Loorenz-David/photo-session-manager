@@ -10,6 +10,7 @@ import { levelOne, levelTwo } from './categories';
 import { MeasurementsPage } from './dimensions/MeasurementsPage';
 import { useDimensionsNav, type DimensionsMove, type DimensionsParams } from './dimensions/useDimensionsNav';
 import { ViewsPage } from './dimensions/ViewsPage';
+import { ManagerPage } from '@/features/manager/ManagerPage';
 import { LegacyPages } from './LegacyPages';
 import { SETTINGS_SECTION_EVENT, takeRequestedSection, type SettingsSection } from './SettingsNav';
 
@@ -17,7 +18,7 @@ export { DRAWINGS_KEY_REFUSED, STYLES_UNREADABLE } from './LegacyPages';
 
 /** Settings (ch12; book 08E VA-D2, SH): the app's header, then the Settings shell: the drawer of categories and the
  *  page slot. A category with a Level 2 (`levelTwo`) drills down in the drawer and shows its sub-page in the slot
- *  (Dimensions: Measurements and the Views page); the others show their old page (`LegacyPages`), unchanged. The category, the sub-page and its params live here (SH.1). The theme stays on the header toggle. */
+ *  (Dimensions: Measurements and the Views page); Manager is one kit page (MG2); the others show their old page (`LegacyPages`), unchanged. The category, the sub-page and its params live here (SH.1). The theme stays on the header toggle. */
 export function SettingsPage() {
   const [section, setSection] = useState<SettingsSection>(() => takeRequestedSection() ?? 'capture-one');
   // SH.3: "‹ Settings" shows Level 1 again while the category's page stays in the slot; choosing a category drills in.
@@ -44,6 +45,8 @@ export function SettingsPage() {
   const openSet = useCallback((setId: number | null) => setDimensions(current => ({ ...current, setId })), []);
   const back = useCallback(() => setAtLevelOne(true), []);
   const onDimensions = section === 'dimensions';
+  // MG2 (09D §4): Settings → Manager is a kit page of its own (no old section).
+  const onManager = section === 'manager';
   const dimensionsNav = useDimensionsNav({ itemType: dimensions.itemType, subPage: dimensions.subPage, viewId: dimensions.viewId, setId: dimensions.setId, go, onBack: back }, onDimensions && Boolean(page.data));
 
   const header = <AppHeader title={<h1 className="health-title">Settings</h1>} escapeGoesBack>
@@ -57,7 +60,8 @@ export function SettingsPage() {
   const itemType = dimensionsNav.itemType;
   return <SettingsShell header={header} nav={nav}>
     {/* The old pages stay mounted (their form and its leave guard); hidden while a redesigned page is shown. */}
-    <div className="sk-legacy-slot" hidden={onDimensions}><LegacyPages section={section} /></div>
+    <div className="sk-legacy-slot" hidden={onDimensions || onManager}><LegacyPages section={section} /></div>
+    {onManager && <ManagerPage />}
     {onDimensions && dimensionsNav.ready && (dimensions.subPage === 'views' && itemType !== ''
       ? <ViewsPage itemType={itemType} viewId={dimensions.viewId} setId={dimensions.setId} newView={dimensions.newView} onNewViewOpened={newViewOpened}
         onView={viewId => go({ viewId })} onSet={openSet} onOpenTemplates={() => open('shooting-templates')} />

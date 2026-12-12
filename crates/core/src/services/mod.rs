@@ -37,3 +37,4 @@ pub mod template_comparisons;
 pub mod template_placement;
 pub mod template_rules;
 pub mod templates;
+pub mod work;

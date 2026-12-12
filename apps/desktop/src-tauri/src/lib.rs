@@ -2,6 +2,7 @@
 mod a12_tests;
 mod alerts;
 mod commands;
+mod screen_lock;
 pub mod search_window;
 mod state;
 
@@ -3078,6 +3079,11 @@ struct PictureReadyPayload {
 struct CaptureNotTakenPayload {
     capture_id: String,
 }
+/// MG6 (D11): `work_search_ready {query}`.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+struct WorkSearchReadyPayload {
+    query: String,
+}
 /// L1 (`master_plan_labels.md` §4 Event): `labels_changed {product_ids, access}`.
 #[derive(serde::Serialize, Clone, Debug, PartialEq)]
 struct LabelsChangedPayload {
@@ -3268,6 +3274,16 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                         self.alerts.banner(alerts::BANNER_TITLE, &body);
                     }
                 }
+            }
+            // MG1 (master plan §4.1): the tracker view, the settings, held rows or a correction.
+            AppEvent::WorkChanged => {
+                let _ = self.app.emit("work_changed", ());
+            }
+            // MG6 (D11): a supplier search that waited for a wake has its answer.
+            AppEvent::WorkSearchReady { query } => {
+                let _ = self
+                    .app
+                    .emit("work_search_ready", WorkSearchReadyPayload { query });
             }
             // L1 (`master_plan_labels.md` §4 Event): the markers' products, or the access.
             AppEvent::LabelsChanged {
@@ -3489,6 +3505,30 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::conversations::conversations_settings_save,
         commands::conversations::conversations_key_set,
         commands::conversations::conversations_test,
+        // MG1 (09D §4): Settings → Manager.
+        commands::work::work_settings_get,
+        commands::work::work_settings_save,
+        commands::work::work_key_set,
+        commands::work::work_key_clear,
+        commands::work::work_test,
+        commands::work::work_workers,
+        commands::work::work_pause_reasons,
+        commands::work::work_photographer_set,
+        commands::work::work_state,
+        commands::work::work_target_report,
+        commands::work::work_input,
+        commands::work::work_continue,
+        commands::work::work_wake_retry,
+        commands::work::work_test_stop,
+        commands::work::items_search_supplier,
+        commands::work::items_search_supplier_stop,
+        commands::work::items_supplier_fold,
+        commands::work::items_supplier_image,
+        commands::work::item_pick_supplier,
+        commands::work::work_item,
+        commands::work::work_correct,
+        commands::work::work_correction_get,
+        commands::work::work_correction_stop,
         commands::labels::labels_status,
         commands::labels::labels_list,
         commands::labels::labels_summary,
@@ -3747,6 +3787,17 @@ pub fn run() {
             // `asset_scope_dirs` are readable (QP4 v9: one list, so a new picture folder cannot be forgotten).
             for dir in scope {
                 handle.asset_protocol_scope().allow_directory(dir, true)?;
+            }
+            // MG3 (MC-MG9 §2): a locked screen or a sleeping Mac is idle at once.
+            {
+                let app_handle = handle.handle().clone();
+                screen_lock::install(move || {
+                    if let Ok(handles) = app_handle.state::<AppState>().handles()
+                        && let Err(error) = handles.work.idle_now()
+                    {
+                        tracing::warn!(target: "psm::work", %error, "work.idle not recorded");
+                    }
+                });
             }
             if let Some(window) = handle.get_webview_window("main") {
                 let app_handle = handle.handle().clone();

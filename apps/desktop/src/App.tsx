@@ -20,6 +20,8 @@ import { useKeyboard } from './lib/keyboard';
 import { leaveThen } from './lib/routes';
 export { parentRoute, routeLabel } from './lib/routes';
 import { activateSession, deactivateSession } from './services/sessions';
+import { workTargetReport } from './services/work';
+import { useWorkInput } from './features/manager/useWorkInput';
 import { activeSessionSwitched, keptOrRead, reads } from './lib/query/reads';
 import { useReviewFromSearch } from './features/search/useReviewFromSearch';
 import { useReviewQueue } from './features/sessions/reviewQueue';
@@ -108,6 +110,8 @@ function useCaptureTarget(sessionId: number | undefined, canActivate: boolean): 
   const previous = useRef(sessionId);
   // CR23 MF2 (c): a target the phone already switched to (`null`: no session), consumed by the next target change.
   const followed = useRef<{ target: number | null } | null>(null);
+  // MG3 (WR.1): the first target after mount is reported too.
+  const reported = useRef(false);
   // CR23 MF2 (b): the window's own unanswered switches, and who waits for none.
   const inFlight = useRef(0);
   const waiters = useRef<(() => void)[]>([]);
@@ -119,19 +123,25 @@ function useCaptureTarget(sessionId: number | undefined, canActivate: boolean): 
     });
   }, []);
   useEffect(() => {
+    const target = sessionId === undefined || sessionId === 1 ? null : sessionId;
     if (previous.current !== sessionId) {
       previous.current = sessionId;
       activated.current = undefined;
       const marked = followed.current;
       followed.current = null;
-      const target = sessionId === undefined || sessionId === 1 ? null : sessionId;
       if (marked !== null && marked.target === target) {
-        // CR23 MF2 (c): the phone already switched to this target; the window only follows.
+        // CR23 MF2 (c): the phone already switched to this target; the window only follows (and reports nothing:
+        // the phone's action already told the tracker, MC-MG8 §3).
         activated.current = target ?? undefined;
         active.current = target !== null;
+        reported.current = true;
         return;
       }
+      reportWorkTarget(target);
+    } else if (!reported.current) {
+      reportWorkTarget(target);
     }
+    reported.current = true;
     if (sessionId !== undefined && sessionId !== 1) {
       if (!canActivate || activated.current === sessionId) return;
       activated.current = sessionId;
@@ -165,6 +175,15 @@ function useCaptureTarget(sessionId: number | undefined, canActivate: boolean): 
 }
 
 /**
+ * MG3 (WR.1, MC-MG8 §3): the window's own capture target goes to the time tracker before the activatable gate, so an
+ * archived or shop-only item on screen is reported too. It is only recorded: nothing here waits on Manager, and a
+ * failure never reaches the photographer (the tracker is never in photography's way, 09D §1).
+ */
+function reportWorkTarget(target: number | null) {
+  workTargetReport(target).catch(() => undefined);
+}
+
+/**
  * At launch the backend re-applies the capture folder of the session that was active last time (P04 startup), so the
  * window must show that session; otherwise shots would land in a session the screen does not show (ch04 S-E).
  * Reading the stored id (not writing it) leaves nothing to race with the startup re-apply. A route the user has
@@ -195,6 +214,8 @@ export default function App() {
   const health = nav.route.kind === 'health';
   const settings = nav.route.kind === 'settings';
   useResumeActiveSession(navigate);
+  // MG3 (WR.2): the photographer's input in the window is the time tracker's activity signal.
+  useWorkInput();
   const [theme, setTheme] = useTheme();
   const [newSessionOpen, setNewSessionOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);

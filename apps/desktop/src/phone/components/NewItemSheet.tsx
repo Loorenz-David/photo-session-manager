@@ -9,14 +9,18 @@ type Props = {
   /** Start shooting with the chosen type. */
   onStart: (item_type: string) => void;
   onClose: () => void;
+  /** MG8 (09D §5, card 5): from a Manager hit: its article number, shown as the item's barcode. */
+  barcode?: string | null;
+  /** MG8: the type proposed from Manager's category (chosen already when it is one of the shop's types). */
+  proposedType?: string | null;
 };
 
 /**
  * CR24 PS9 (book 10J LV-D26 (1), (4)): the New item sheet, from "New item · <SKU>": the SKU the Mac proposes, the
  * shop's types (a text box when they could not be read), Start shooting.
  */
-export function NewItemSheet({ sku, types, typesFailed, onStart, onClose }: Props) {
-  const [type, setType] = useState('');
+export function NewItemSheet({ sku, types, typesFailed, onStart, onClose, barcode = null, proposedType = null }: Props) {
+  const [type, setType] = useState(proposedType ?? '');
   const ready = typesFailed || types.length === 0 || types.includes(type);
   return <div className="ph-new-item" role="dialog" aria-label={TEXT.newItem} data-testid="new-item-sheet">
     <div className="ph-step-head">
@@ -25,6 +29,10 @@ export function NewItemSheet({ sku, types, typesFailed, onStart, onClose }: Prop
     </div>
     <p className="ph-step-label">{TEXT.sku}</p>
     <p className="ph-mono ph-new-item-sku">{sku}</p>
+    {barcode !== null && <>
+      <p className="ph-step-label">{TEXT.barcode}</p>
+      <p className="ph-mono ph-new-item-sku" data-testid="new-item-barcode">{barcode}</p>
+    </>}
     <p className="ph-step-label" id="ph-new-item-type">{TEXT.type}</p>
     {typesFailed || types.length === 0
       ? <input className="ph-step-input" type="text" aria-labelledby="ph-new-item-type" autoComplete="off" value={type}

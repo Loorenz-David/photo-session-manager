@@ -20,6 +20,7 @@ pub mod research;
 pub mod session;
 pub mod storage;
 pub mod template;
+pub mod work;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HealthItem {

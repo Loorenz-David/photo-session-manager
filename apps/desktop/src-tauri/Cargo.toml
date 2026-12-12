@@ -32,6 +32,10 @@ tracing-appender = "0.2"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+# MG3 (master plan §4.3): the screen-lock and sleep observers (`screen_lock.rs`).
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSNotification", "NSDistributedNotificationCenter", "NSString", "NSOperation"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace"] }
+block2 = "0.6"
 
 [dev-dependencies]
 rusqlite = { version = "0.40", features = ["bundled"] }

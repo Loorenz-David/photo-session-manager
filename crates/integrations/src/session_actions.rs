@@ -135,9 +135,16 @@ fn logged<T>(
     result
 }
 
-/// SX7: the Mac window follows a phone's switch (never a Mac's own).
+/// SX7: the Mac window follows a phone's switch (never a Mac's own). MG3 (MC-MG8 §1, §3): the
+/// phone's switch also sets the tracked session (the window's follow is not reported).
 fn tell_the_mac(h: &AppHandles, origin: RequestOrigin, session_id: Option<i64>) {
     if matches!(origin, RequestOrigin::Phone(_)) {
+        if let Err(error) = h
+            .work
+            .target(session_id, psm_core::services::work::Cause::Phone)
+        {
+            tracing::warn!(target: "psm::work", %error, "work.target not recorded");
+        }
         h.events.emit(AppEvent::PhoneOpenedSession { session_id });
     }
 }
@@ -371,6 +378,19 @@ pub enum StartFrom {
         #[serde(default)]
         item_type: String,
     },
+    /// MG6·U4 (master plan §11): a supplier hit, picked as `item_pick_supplier` picks it.
+    Supplier {
+        supplier_id: String,
+        #[serde(default)]
+        folded: Option<Folded>,
+        sku: String,
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        item_type: String,
+        #[serde(default)]
+        barcode: Option<String>,
+    },
 }
 
 /// SX10: one set field as the phone's set-fields step shows it. `kind` is `choice`, `choices`,
@@ -456,6 +476,124 @@ pub fn search_shop(h: &AppHandles, query: &str) -> Result<Vec<ItemHit>> {
         out.push(ItemHit::of("shop", result.item, picture, None));
     }
     Ok(out)
+}
+
+/// MG6 (`items_search_supplier`'s body, 09D §5): the item supplier's hits for `query`, each with
+/// its item type proposed from the shop's product types (read only when a hit has a category; a
+/// failed read proposes none).
+pub fn search_supplier(
+    h: &AppHandles,
+    query: &str,
+) -> Result<psm_core::services::work::SupplierSearch> {
+    h.work.search(query, &|| item_types(h).unwrap_or_default())
+}
+
+/// MG6·U4 (master plan §11): the phone's supplier search — the same `WorkService` search as
+/// `items_search_supplier` (a phone ask keeps a waking search for 10 s), each hit with the row it
+/// folds into among this query's own Mac items without a session and shop products (MC-MG14 §2;
+/// a shop that cannot be read folds nothing).
+pub fn search_supplier_folded(
+    h: &AppHandles,
+    query: &str,
+) -> Result<(
+    psm_core::services::work::SupplierSearch,
+    Vec<Option<Folded>>,
+)> {
+    use psm_core::{
+        domain::work::SupplierHit,
+        mechanisms::work::{FoldRow, FoldTarget, fold},
+        services::work::SupplierSearch,
+    };
+    let answer = h
+        .work
+        .search_from_phone(query, &|| item_types(h).unwrap_or_default())?;
+    let SupplierSearch::Hits { hits, .. } = &answer else {
+        return Ok((answer, Vec::new()));
+    };
+    if hits.is_empty() {
+        return Ok((answer, Vec::new()));
+    }
+    let mac: Vec<ItemHit> = search_items(h, query)?
+        .into_iter()
+        .filter(|hit| hit.session_id.is_none())
+        .collect();
+    let shop = search_shop(h, query).unwrap_or_default();
+    let rows = |list: &[ItemHit]| -> Vec<FoldRow> {
+        list.iter()
+            .map(|hit| FoldRow {
+                sku: Some(hit.sku.clone()),
+                barcode: hit.barcode.clone(),
+            })
+            .collect()
+    };
+    let wire: Vec<SupplierHit> = hits
+        .iter()
+        .map(|hit| SupplierHit {
+            supplier_id: hit.supplier_id.clone(),
+            sku: hit.sku.clone(),
+            barcode: hit.barcode.clone(),
+            category: None,
+            upholstery: None,
+            preview: None,
+        })
+        .collect();
+    let mut folded = vec![None; hits.len()];
+    for (target, index) in fold(&wire, &rows(&mac), &rows(&shop)).folded {
+        folded[index] = match target {
+            FoldTarget::Mac(i) => mac[i].item_id.map(|item_id| Folded::Item { item_id }),
+            FoldTarget::Shop(i) => shop[i]
+                .external_id
+                .clone()
+                .map(|external_id| Folded::Shop { external_id }),
+        };
+    }
+    Ok((answer, folded))
+}
+
+/// MG6 (MC-MG14 §2): the row of this Mac or of the shop a supplier hit folded into.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Folded {
+    Item { item_id: i64 },
+    Shop { external_id: String },
+}
+
+/// MG6 (MC-MG14 §3, card 5): a supplier hit picked, with the fields the photographer confirmed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SupplierPick {
+    pub supplier_id: String,
+    pub folded: Option<Folded>,
+    pub sku: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub item_type: String,
+    pub barcode: Option<String>,
+}
+
+/// MG6 (`item_pick_supplier`'s body; also the phone's `start` from a supplier hit): a folded
+/// Mac row reuses its item, a folded shop row is adopted as `item_adopt` adopts, an unfolded hit
+/// creates a local item under 05B (title, else the SKU; a taken SKU is refused and nothing is
+/// created). Then, in one transaction, the supplier link (a different existing one is kept) and
+/// the barcode when the item has none (MC-MG14 §3). Only the reference crosses (MC-MG6).
+pub fn pick_supplier(h: &AppHandles, pick: &SupplierPick) -> Result<Item> {
+    let item = match &pick.folded {
+        Some(Folded::Item { item_id }) => h.store.item(*item_id)?,
+        Some(Folded::Shop { external_id }) => adopt(h, external_id)?,
+        None => {
+            let title = pick.title.trim();
+            let title = if title.is_empty() {
+                pick.sku.as_str()
+            } else {
+                title
+            };
+            create_item(h, &pick.sku, title, &pick.item_type, None)?
+        }
+    };
+    h.work
+        .link_pick(item.id, &pick.supplier_id, pick.barcode.as_deref())?;
+    h.kept.item_changed(item.id);
+    h.store.item(item.id)
 }
 
 /// SX8 (`items_next_sku`'s body, MC-22): the next free SKU with the settings' prefix.
@@ -700,6 +838,24 @@ pub fn start(
                 };
                 create_item(h, &sku, title, &item_type, None)?
             }
+            StartFrom::Supplier {
+                supplier_id,
+                folded,
+                sku,
+                title,
+                item_type,
+                barcode,
+            } => pick_supplier(
+                h,
+                &SupplierPick {
+                    supplier_id,
+                    folded,
+                    sku,
+                    title,
+                    item_type,
+                    barcode,
+                },
+            )?,
         };
         let session_id = create_session(h, item.id)?.session.id;
         let Fields { fields, set_in_use } = fields(h, session_id)?;

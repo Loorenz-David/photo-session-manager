@@ -838,3 +838,68 @@ were drawn above the taps (the drawing letterboxed in its frame, the stored poin
 on reopening (a part was listed as placed only once every part was), and Done closed without saying Extension 2 was
 still missing. Now: handles follow the drawing as shown, a stored part shows as placed, Done stays open on what is
 missing and says so, and the Settings crossing note names lines by their names, not field keys. Fixed as CR43.
+
+E27. **2026-12-11 — Owner: the Manager integration (draft)** (new chapter 09D). Manager (the owner's operations app)
+published its side: item search by SKU or article number (transitional, until Central Domain), the photographer's
+current activity (one state-setting call, heartbeats, several instances), completion after every successful
+publication with an accurate-time mark, and a later correction (contract v2 and story in
+`docs/integration-manager-application/`, never edited here). Shaped against the repo: time follows the active session,
+Manager hits join the New session search, a durable outbox written in the publish's own transaction, Photography never
+blocked by Manager. DRAFT with eight owner cards (photographer per Mac, the active-session rule, idle pauses, what
+"published" means, items picked from Manager, H1's reach, design, a live check against a local Manager).
+
+E28. **2026-12-11 — Owner: 09D cards 1–8 answered** ("1-7 yes recommendation is the correct approach"; "8 it is now
+live, i can provide the api key"). Cards 1–7 as recommended (header photographer picker; time follows the active
+session; idle pause; "published" from local facts; Manager picks become local items with the barcode; H1 covers the
+shop only; the owner designs the header indicator and the search group). Manager is live: a read-only check with the
+owner's key is next; new card 9 asks whether the check may write. 09D COLLABORATING until the design and card 9.
+
+E29. **2026-12-11 — Owner: Manager's wake addendum, design and test items** (09D §4, §6.7, §14). The owner added
+`SESSION_MANAGER_WAKE_AND_ACTIVITY_v1_20261211.md` (Manager's server sleeps outside its hours; an activity header on
+every call; one shared wake flow; no timed calls; the outbox never wakes). Card 7 revised: no Claude Design, the
+Settings layout and kit, minimal and modern, new parts made reusable in the kit. Card 9: the owner creates five test
+items `PSMT-01…05` and a test worker for the live write check. The read-only live check passed
+(`evidence/manager_api.md`). Shaper's resolutions: the launch reconciliation never wakes; the outbox waits for
+Manager's hours when it is asleep. 09D READY_FOR_RATIFICATION.
+
+E30. **2026-12-11 — Owner: live write checks against a local Manager** (09D §14). Not production: a local Manager
+(Manager's own simulator machinery: isolated database, server, key, sweeper workers) seeded with the scenario items,
+or the owner's staging as an optional last run. Manager's simulator ran on the dev Mac, 55/55.
+
+E31. **2026-12-11 — Owner: 09D ratified** ("local it is. approved"). Surface: the outcome, M-MG1…M-MG7 (entered in
+chapter 14), the scope ladder with its non-goals (no backfill), no open decisions, the shaper's resolutions (launch
+never wakes; the outbox waits for Manager's hours), live writes against a local Manager (E30). Decision R47.
+Mechanism inventory next.
+
+E32. **2026-12-11 — 09D mechanism inventory** (inventory role, Opus; 09D §10A, §15 entry 6). Contracts MC-MG8…MC-MG16
+deepen MC-MG1…MC-MG7: the tracked session follows the screen (archived and shop-only items included), idle signals,
+published? from three stored facts (a new write-once shop-pictures fact), one activity sender (coalescing, causes,
+retry identity, a 60 s takeover window, latches, quit), the completion row inside `complete_publish_item`'s
+transaction with the worker frozen at confirmation, accepted task work and `photographyRef`, item reference and the
+fold, wake joiners, headers and the key. Ledger M-MG8…M-MG12 added; M-MG1, M-MG2, M-MG3, M-MG5, M-MG7 reworded so a
+test can decide them (intent unchanged). Probes on a local Manager (Manager's simulator machinery, isolated database,
+dropped afterwards): a late takeover retry from a superseded instance takes the time back; a republish without a
+reference marks a tracked step inaccurate. Resolutions R-MG1…R-MG8 for the owner's ratification; owner card I1 open
+(what a republish may mark). No material semantic change: 09D stays RATIFIED.
+
+E33. **2026-12-11 — Owner: 09D card I1 = (b), inventory resolutions ratified** ("about card I1: b"; "eight calls are
+fine"). A publish never marks Manager time that was recorded; only a step it closes that was never worked on, for an
+item this Mac never tracked, is marked. Carried out as R-MG9 (09D MC-MG13 §3): the sender reads the item status and
+puts the mark on the completion itself, because Manager refuses a separate mark on a never-worked step
+(`NO_RECORDED_TIME`). M-MG2 reworded. Decision R48. Planning next.
+
+E34. **2026-12-11 — 09D planned; two fold-backs** (09D §4, MC-MG15 §2, §15 entry 8). Nine milestones MG1…MG9
+(`master_plan_manager.md`, `phases_manager.txt`). The server address accepts http only to this Mac's own address, for
+the local Manager; a `set` naming nothing never joins a wake. Neither changes what the owner ratified.
+
+E35. **2026-12-11 — Owner: Manager search on the phone; categories are product types** (09D §5, §11, §15 entry 9).
+"The phone should be capable of searching in manager results just like the pc": the phone's New session search gets
+the "In Manager" group and the same pick. Manager's categories are the shop's product types ("the same system"): the
+type is proposed by name, no mapping table. Added to the plan as MG6·U4 (backend) and MG8·U3 (phone screen).
+
+E36. **2026-12-12 — Owner corrections after the Manager build** (09D §2, §5, §6.5, §15 entry 10, §16 card MG3-1).
+"I want the same cards as shopify cards display, that search shouldn't show differences on the found items; upholstery
+was a property left for item properties … not a first class identity": the "In Manager" hits use the shop result's
+card, no upholstery or swatch. Card MG3-1 "yes b": after a crash the Mac takes back its own leftover activity at
+launch, never another Mac's. Recorded as corrections MGC1–MGC2 (`docs/implementation/corrections_manager.md`), not
+started until the owner returns with more.

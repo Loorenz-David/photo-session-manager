@@ -352,6 +352,71 @@ export const commands = {
 	conversationsSettingsSave: (patch: ConversationsSettingsPatchDto_Deserialize) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_settings_save", { patch })),
 	conversationsKeySet: (key: string) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_key_set", { key })),
 	conversationsTest: () => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_test")),
+	workSettingsGet: () => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_settings_get")),
+	workSettingsSave: (patch: WorkSettingsPatchDto_Deserialize) => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_settings_save", { patch })),
+	workKeySet: (key: string) => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_key_set", { key })),
+	workKeyClear: () => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_key_clear")),
+	workTest: () => typedError<WorkTestDto_Serialize, CommandError>(__TAURI_INVOKE("work_test")),
+	workWorkers: () => typedError<PhotographerDto[], CommandError>(__TAURI_INVOKE("work_workers")),
+	workPauseReasons: (workerId: string) => typedError<PauseReasonDto[], CommandError>(__TAURI_INVOKE("work_pause_reasons", { workerId })),
+	workPhotographerSet: (workerId: string | null) => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_photographer_set", { workerId })),
+	/**  `work_state`: what the time indicator shows. */
+	workState: () => typedError<WorkStateDto_Serialize, CommandError>(__TAURI_INVOKE("work_state")),
+	/**
+	 *  `work_target_report` (WR.1): the window's own capture target (`null`: none, or Unassigned).
+	 *  It only records the input; the activity lane sends (TK.3).
+	 */
+	workTargetReport: (sessionId: CommandId | null) => typedError<null, CommandError>(__TAURI_INVOKE("work_target_report", { sessionId })),
+	/**  `work_input` (WR.2): a key-down, pointer-down or wheel event in the window. */
+	workInput: () => typedError<null, CommandError>(__TAURI_INVOKE("work_input")),
+	/**  `work_continue`: Continue (stopped in Manager) or Track here (superseded); D3. */
+	workContinue: () => typedError<null, CommandError>(__TAURI_INVOKE("work_continue")),
+	/**
+	 *  `work_wake_retry`: Try again after Manager couldn't start (MC-MG15 §4). It only records the
+	 *  request; the activity lane sends the wake (TK.3). Without a failed wake it does nothing.
+	 */
+	workWakeRetry: () => typedError<null, CommandError>(__TAURI_INVOKE("work_wake_retry")),
+	/**
+	 *  `work_test_stop`: Settings → Manager closed; Test connection stops waiting for a wake
+	 *  (MC-MG15 §2).
+	 */
+	workTestStop: () => typedError<null, CommandError>(__TAURI_INVOKE("work_test_stop")),
+	/**
+	 *  `items_search_supplier` (09D §5): the item supplier's hits for the box's text (3…128
+	 *  characters; `user`). Asleep, it answers `waking` at once and `work_search_ready` follows.
+	 */
+	itemsSearchSupplier: (query: string) => typedError<SupplierSearchDto_Serialize, CommandError>(__TAURI_INVOKE("items_search_supplier", { query })),
+	/**
+	 *  `items_search_supplier_stop`: the New session dialog closed; the kept answer and its images
+	 *  are dropped and a wait for Manager ends (MC-MG15 §2).
+	 */
+	itemsSearchSupplierStop: () => typedError<null, CommandError>(__TAURI_INVOKE("items_search_supplier_stop")),
+	/**
+	 *  `items_supplier_fold` (MC-MG14 §2): which supplier hits fold into the box's Mac and shop rows.
+	 *  The rule lives once, here in Rust; the window calls it with the three lists it holds.
+	 */
+	itemsSupplierFold: (input: FoldInputDto_Deserialize) => typedError<FoldDto, CommandError>(__TAURI_INVOKE("items_supplier_fold", { input })),
+	/**
+	 *  `items_supplier_image` (MC-MG14 §4): the hit's preview or swatch as a `data:` URL from memory
+	 *  (`null`: not the kept answer's query, no such image, or it could not be fetched).
+	 */
+	itemsSupplierImage: (query: string, supplierId: string, which: SupplierImageDto) => typedError<string | null, CommandError>(__TAURI_INVOKE("items_supplier_image", { query, supplierId, which })),
+	/**
+	 *  `item_pick_supplier` (MC-MG14 §3): reuse, adopt or create the item, then its supplier link
+	 *  and barcode in one transaction. 05B's refusals as `item_create`'s.
+	 */
+	itemPickSupplier: (input: SupplierPickInputDto_Deserialize) => typedError<ItemDto_Serialize, CommandError>(__TAURI_INVOKE("item_pick_supplier", { input })),
+	/**
+	 *  `work_item` (09D §8): the correction is offered when tracking is configured and Manager gave
+	 *  a reference for the session's item.
+	 */
+	workItem: (sessionId: CommandId) => typedError<WorkItemDto, CommandError>(__TAURI_INVOKE("work_item", { sessionId })),
+	/**  `work_correct` (09D §8): "Mark time as wrong" pressed (`user`; may wake Manager). */
+	workCorrect: (sessionId: CommandId) => typedError<CorrectionDto_Serialize, CommandError>(__TAURI_INVOKE("work_correct", { sessionId })),
+	/**  `work_correction_get`: the correction's state after `work_changed`. */
+	workCorrectionGet: (sessionId: CommandId) => typedError<CorrectionDto_Serialize, CommandError>(__TAURI_INVOKE("work_correction_get", { sessionId })),
+	/**  `work_correction_stop`: the dialog closed; nothing more is sent for it (MC-MG15 §2). */
+	workCorrectionStop: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("work_correction_stop", { sessionId })),
 	/**
 	 *  The label markers of `session_ids` (in that order), with the labels access. `refresh` asks
 	 *  Pricing for products without a fresh answer; without it only what this Mac already knows is
@@ -1400,6 +1465,30 @@ export type ConversationsSettingsPatchDto_Serialize = {
 };
 
 /**
+ *  A correction's state: `done`, `no_time`, `waking` (with `phase`), `failed`, or `idle` (none
+ *  asked, or not answered yet: a 5xx being retried while the dialog waits).
+ */
+export type CorrectionDto = CorrectionDto_Serialize | CorrectionDto_Deserialize;
+
+/**
+ *  A correction's state: `done`, `no_time`, `waking` (with `phase`), `failed`, or `idle` (none
+ *  asked, or not answered yet: a 5xx being retried while the dialog waits).
+ */
+export type CorrectionDto_Deserialize = {
+	state: string,
+	phase?: string | null,
+};
+
+/**
+ *  A correction's state: `done`, `no_time`, `waking` (with `phase`), `failed`, or `idle` (none
+ *  asked, or not answered yet: a 5xx being retried while the dialog waits).
+ */
+export type CorrectionDto_Serialize = {
+	state: string,
+	phase: string | null,
+};
+
+/**
  *  XG8 (CR40): two lines that cross on a drawing; `side` is `"top"`, `"bottom"`, `"left"` or
  *  `"right"` when another side would shorten `first`'s guide lines.
  */
@@ -1641,6 +1730,65 @@ export type FilesFixedResponse = {
 export type FingerprintDto = {
 	fingerprint: string,
 	replace: boolean,
+};
+
+/**  The fold's answer: each folded hit with its row's key; the hits left, in Manager's order. */
+export type FoldDto = {
+	folded: FoldedRowDto[],
+	left: string[],
+};
+
+/**  A hit as the fold needs it (MC-MG14 §2). */
+export type FoldHitDto = FoldHitDto_Serialize | FoldHitDto_Deserialize;
+
+/**  A hit as the fold needs it (MC-MG14 §2). */
+export type FoldHitDto_Deserialize = {
+	supplier_id: string,
+	sku?: string | null,
+	barcode?: string | null,
+};
+
+/**  A hit as the fold needs it (MC-MG14 §2). */
+export type FoldHitDto_Serialize = {
+	supplier_id: string,
+	sku: string | null,
+	barcode: string | null,
+};
+
+export type FoldInputDto = FoldInputDto_Serialize | FoldInputDto_Deserialize;
+
+export type FoldInputDto_Deserialize = {
+	hits: FoldHitDto_Deserialize[],
+	mac: FoldRowDto_Deserialize[],
+	shop: FoldRowDto_Deserialize[],
+};
+
+export type FoldInputDto_Serialize = {
+	hits: FoldHitDto_Serialize[],
+	mac: FoldRowDto_Serialize[],
+	shop: FoldRowDto_Serialize[],
+};
+
+/**  A Mac or shop row of the box, under the window's own key. */
+export type FoldRowDto = FoldRowDto_Serialize | FoldRowDto_Deserialize;
+
+/**  A Mac or shop row of the box, under the window's own key. */
+export type FoldRowDto_Deserialize = {
+	key: string,
+	sku?: string | null,
+	barcode?: string | null,
+};
+
+/**  A Mac or shop row of the box, under the window's own key. */
+export type FoldRowDto_Serialize = {
+	key: string,
+	sku: string | null,
+	barcode: string | null,
+};
+
+export type FoldedRowDto = {
+	row_key: string,
+	supplier_id: string,
 };
 
 export type FormDto = FormDto_Serialize | FormDto_Deserialize;
@@ -1898,6 +2046,12 @@ export type HeldFramingDto = {
 	frame: FrameDto,
 	values: CompositionValuesDto,
 	revision: number,
+};
+
+/**  A completion held for the owner (MG7). */
+export type HeldRowDto = {
+	sku: string,
+	reason: string,
 };
 
 export type HistoryDirectionDto = "undone" | "redone";
@@ -2699,6 +2853,11 @@ export type PairingDto_Serialize = {
 	connected: boolean,
 };
 
+export type PauseReasonDto = {
+	id: string,
+	name: string,
+};
+
 /**  A photo of a reply not yet confirmed; `preview_path` when this Mac has the photo. */
 export type PendingAttachmentDto = PendingAttachmentDto_Serialize | PendingAttachmentDto_Deserialize;
 
@@ -2858,6 +3017,11 @@ export type PhotoResponse_Serialize = {
 	 *  picture's exposure to its photo, QF8).
 	 */
 	exposure_id: number | null,
+};
+
+export type PhotographerDto = {
+	worker_id: string,
+	username: string,
 };
 
 /**  ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced. */
@@ -4318,6 +4482,116 @@ export type StyleExampleDto = {
 	path: string,
 };
 
+/**  The row a picked hit folded into (`null`: none). */
+export type SupplierFoldedDto = { kind: "item"; item_id: CommandId } | { kind: "shop"; external_id: string };
+
+/**
+ *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  `items_supplier_image` has an image for it (MC-MG14 §4).
+ */
+export type SupplierHitDto = SupplierHitDto_Serialize | SupplierHitDto_Deserialize;
+
+/**
+ *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  `items_supplier_image` has an image for it (MC-MG14 §4).
+ */
+export type SupplierHitDto_Deserialize = {
+	supplier_id: string,
+	sku?: string | null,
+	barcode?: string | null,
+	category?: string | null,
+	upholstery?: SupplierUpholsteryDto_Deserialize | null,
+	has_preview: boolean,
+	has_swatch: boolean,
+	proposed_type?: string | null,
+};
+
+/**
+ *  One supplier hit. Never an address: `has_preview` / `has_swatch` say whether
+ *  `items_supplier_image` has an image for it (MC-MG14 §4).
+ */
+export type SupplierHitDto_Serialize = {
+	supplier_id: string,
+	sku: string | null,
+	barcode: string | null,
+	category: string | null,
+	upholstery: SupplierUpholsteryDto_Serialize | null,
+	has_preview: boolean,
+	has_swatch: boolean,
+	proposed_type: string | null,
+};
+
+/**  Which image of a hit. */
+export type SupplierImageDto = "preview" | "swatch";
+
+/**  A supplier hit picked in New session, with the fields the photographer confirmed (card 5). */
+export type SupplierPickInputDto = SupplierPickInputDto_Serialize | SupplierPickInputDto_Deserialize;
+
+/**  A supplier hit picked in New session, with the fields the photographer confirmed (card 5). */
+export type SupplierPickInputDto_Deserialize = {
+	supplier_id: string,
+	folded?: SupplierFoldedDto | null,
+	sku: string,
+	title: string,
+	item_type: string,
+	barcode?: string | null,
+};
+
+/**  A supplier hit picked in New session, with the fields the photographer confirmed (card 5). */
+export type SupplierPickInputDto_Serialize = {
+	supplier_id: string,
+	folded: SupplierFoldedDto | null,
+	sku: string,
+	title: string,
+	item_type: string,
+	barcode: string | null,
+};
+
+/**
+ *  `items_search_supplier`'s answer: `state` is `hits`, `waking` (with `phase`), `unavailable`
+ *  or `off`.
+ */
+export type SupplierSearchDto = SupplierSearchDto_Serialize | SupplierSearchDto_Deserialize;
+
+/**
+ *  `items_search_supplier`'s answer: `state` is `hits`, `waking` (with `phase`), `unavailable`
+ *  or `off`.
+ */
+export type SupplierSearchDto_Deserialize = {
+	state: string,
+	hits: SupplierHitDto_Deserialize[],
+	truncated: boolean,
+	/**  Waking: `database`, `server`, `application`, `health_check` (none while unknown). */
+	phase?: string | null,
+};
+
+/**
+ *  `items_search_supplier`'s answer: `state` is `hits`, `waking` (with `phase`), `unavailable`
+ *  or `off`.
+ */
+export type SupplierSearchDto_Serialize = {
+	state: string,
+	hits: SupplierHitDto_Serialize[],
+	truncated: boolean,
+	/**  Waking: `database`, `server`, `application`, `health_check` (none while unknown). */
+	phase: string | null,
+};
+
+/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
+export type SupplierUpholsteryDto = SupplierUpholsteryDto_Serialize | SupplierUpholsteryDto_Deserialize;
+
+/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
+export type SupplierUpholsteryDto_Deserialize = {
+	name: string,
+	code?: string | null,
+};
+
+/**  A hit's upholstery as shown (name and code only: never its swatch's address). */
+export type SupplierUpholsteryDto_Serialize = {
+	name: string,
+	code: string | null,
+};
+
 export type TakeBackAvailability = TakeBackAvailability_Serialize | TakeBackAvailability_Deserialize;
 
 export type TakeBackAvailability_Deserialize = {
@@ -4542,6 +4816,159 @@ export type VisualMatchDto_Serialize = {
 	source: string,
 	thumbnail: string | null,
 };
+
+export type WorkConnectionDto = WorkConnectionDto_Serialize | WorkConnectionDto_Deserialize;
+
+export type WorkConnectionDto_Deserialize = {
+	connection: WorkConnectionStateDto,
+	detail?: string | null,
+	/**
+	 *  Why tracking is off (MG3): `disabled`, `not_configured`, `key_refused`, `worker_refused`,
+	 *  `reason_refused`, `invalid_request`.
+	 */
+	off?: string | null,
+	wake_refused: boolean,
+};
+
+export type WorkConnectionDto_Serialize = {
+	connection: WorkConnectionStateDto,
+	detail: string | null,
+	/**
+	 *  Why tracking is off (MG3): `disabled`, `not_configured`, `key_refused`, `worker_refused`,
+	 *  `reason_refused`, `invalid_request`.
+	 */
+	off: string | null,
+	wake_refused: boolean,
+};
+
+/**  The connection pill's state. */
+export type WorkConnectionStateDto = "not_connected" | "configured" | "connected" | "key_refused" | "not_ready" | "waking" | "network";
+
+/**  `work_item`'s answer: whether the session's ⋯ menu offers the correction. */
+export type WorkItemDto = {
+	correctable: boolean,
+};
+
+export type WorkSettingsDto = WorkSettingsDto_Serialize | WorkSettingsDto_Deserialize;
+
+export type WorkSettingsDto_Deserialize = {
+	enabled: boolean,
+	server: string,
+	wake_server: string,
+	photographers: PhotographerDto[],
+	current?: string | null,
+	pause_reason?: PauseReasonDto | null,
+	idle_minutes: number,
+	key_stored: boolean,
+	status: WorkConnectionDto_Deserialize,
+	held: HeldRowDto[],
+};
+
+export type WorkSettingsDto_Serialize = {
+	enabled: boolean,
+	server: string,
+	wake_server: string,
+	photographers: PhotographerDto[],
+	current: string | null,
+	pause_reason: PauseReasonDto | null,
+	idle_minutes: number,
+	key_stored: boolean,
+	status: WorkConnectionDto_Serialize,
+	held: HeldRowDto[],
+};
+
+/**
+ *  A save of Settings → Manager: only the fields present change; `current` and `pause_reason`
+ *  are cleared by `null`.
+ */
+export type WorkSettingsPatchDto = WorkSettingsPatchDto_Serialize | WorkSettingsPatchDto_Deserialize;
+
+/**
+ *  A save of Settings → Manager: only the fields present change; `current` and `pause_reason`
+ *  are cleared by `null`.
+ */
+export type WorkSettingsPatchDto_Deserialize = {
+	enabled?: boolean | null,
+	server?: string | null,
+	wake_server?: string | null,
+	photographers?: PhotographerDto[] | null,
+	current?: string | null,
+	pause_reason?: PauseReasonDto | null,
+	idle_minutes?: number | null,
+};
+
+/**
+ *  A save of Settings → Manager: only the fields present change; `current` and `pause_reason`
+ *  are cleared by `null`.
+ */
+export type WorkSettingsPatchDto_Serialize = {
+	enabled: boolean | null,
+	server: string | null,
+	wake_server: string | null,
+	photographers: PhotographerDto[] | null,
+	current: string | null,
+	pause_reason: PauseReasonDto | null,
+	idle_minutes: number | null,
+};
+
+/**  What the time indicator shows (master plan §4.1, §4.6; MG5 draws it). */
+export type WorkStateDto = WorkStateDto_Serialize | WorkStateDto_Deserialize;
+
+/**  What the time indicator shows (master plan §4.1, §4.6; MG5 draws it). */
+export type WorkStateDto_Deserialize = {
+	/**
+	 *  `off`, `idle`, `tracking`, `resumed`, `stopped_in_manager`, `superseded`, `offline`,
+	 *  `not_ready`, `waking`, `wake_failed`, `wake_too_long`, `wake_refused`, `unavailable`.
+	 */
+	state: string,
+	sku?: string | null,
+	/**  `task` or `published` (tracking only). */
+	kind?: string | null,
+	/**
+	 *  Tracking: `no_task` or `cannot_tell`; off: why (`disabled`, `not_configured`,
+	 *  `key_refused`, `worker_refused`, `reason_refused`, `invalid_request`).
+	 */
+	note?: string | null,
+	/**  Waking (MG4): `database`, `server`, `application`, `health_check`. */
+	phase?: string | null,
+	needs_operator: boolean,
+	photographer?: PhotographerDto | null,
+};
+
+/**  What the time indicator shows (master plan §4.1, §4.6; MG5 draws it). */
+export type WorkStateDto_Serialize = {
+	/**
+	 *  `off`, `idle`, `tracking`, `resumed`, `stopped_in_manager`, `superseded`, `offline`,
+	 *  `not_ready`, `waking`, `wake_failed`, `wake_too_long`, `wake_refused`, `unavailable`.
+	 */
+	state: string,
+	sku: string | null,
+	/**  `task` or `published` (tracking only). */
+	kind: string | null,
+	/**
+	 *  Tracking: `no_task` or `cannot_tell`; off: why (`disabled`, `not_configured`,
+	 *  `key_refused`, `worker_refused`, `reason_refused`, `invalid_request`).
+	 */
+	note: string | null,
+	/**  Waking (MG4): `database`, `server`, `application`, `health_check`. */
+	phase: string | null,
+	needs_operator: boolean,
+	photographer: PhotographerDto | null,
+};
+
+export type WorkTestDto = WorkTestDto_Serialize | WorkTestDto_Deserialize;
+
+export type WorkTestDto_Deserialize = {
+	result: WorkTestResultDto,
+	detail?: string | null,
+};
+
+export type WorkTestDto_Serialize = {
+	result: WorkTestResultDto,
+	detail: string | null,
+};
+
+export type WorkTestResultDto = "connected" | "key_refused" | "not_ready" | "waking" | "network";
 
 /**  The post-check of one call. */
 export type WriterAttemptDto = {

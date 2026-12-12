@@ -40,6 +40,9 @@ export const CLASSES: ClassTable = {
     'sourceField', 'researchMatches', 'lensResults',
     // CR30·U4: a read QC8's list missed (the "What research saw" note, `ProductNote`); read through `lib/query` too.
     'writerNote',
+    'workSettingsGet', // MG1: Settings → Manager (key `['work','settings']`)
+    'workState', // MG3: the time indicator's state (key `['work','state']`)
+    'workItem', // MG6: whether the correction is offered (key `['work','item',sessionId]`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -53,6 +56,10 @@ export const CLASSES: ClassTable = {
     'writerPreview', // the writer's preview, made at the person's request
     'cameraTestConnection', // a test of the camera's connection, fresh each time
     'conversationsTest', // a test of Pricing's connection, fresh each time
+    'workTest', 'workWorkers', 'workPauseReasons', // MG1: Manager's answers, fresh each time
+    'searchItemsSupplier', // MG6: Manager's items for the box's text (only the asking dialog shows them)
+    'foldItemsSupplier', 'itemsSupplierImage', // MG6: the fold of the box's lists; a hit's image from memory
+    'workCorrectionGet', // MG6: the correction's state (only its dialog shows it)
     'illustrationRender', // a drawing rendered for the asking view
     'illustrationReferenceRender', // a reference drawing rendered for the asking view
   ],
@@ -66,6 +73,12 @@ export const CLASSES: ClassTable = {
     'setComposition', 'resetComposition', 'setExposureComposition', 'resetExposureComposition', 'applyComposition', 'composePreview',
     'conversationsSettingsSave', 'conversationsKeySet', 'conversationMarkRead', 'conversationReply', 'conversationRetry', 'conversationDiscard',
     'conversationMarkAnswered',
+    'workSettingsSave', 'workKeySet', 'workKeyClear', 'workPhotographerSet', // MG1: Settings → Manager
+    'workTargetReport', 'workInput', 'workContinue', // MG3: the window's two reports (WR), Continue / Track here
+    'workWakeRetry', 'workTestStop', // MG4: Try again; Test connection's page closed
+    'searchItemsSupplierStop', // MG6: the New session dialog closed (drops the kept answer)
+    'itemPickSupplier', // MG6: a Manager hit picked (an item reused, adopted or created, then linked)
+    'workCorrect', 'workCorrectionStop', // MG6: "Mark time as wrong" pressed; its dialog closed
     'dimensionGuideDimensionAdd', 'dimensionGuideDimensionUpdate', 'dimensionGuideDimensionRemove', 'dimensionGuideDimensionsReorder',
     'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',
@@ -108,6 +121,8 @@ export const CLASSES: ClassTable = {
   ],
   EVENT: [
     'onGuideExampleChanged', 'onGuideDraftsChanged',
+    'onWorkChanged', // MG2: `work_changed` (the `['work']` keys)
+    'onWorkSearchReady', // MG6: `work_search_ready` (the asking dialog asks again)
     'onSessionsChanged', 'onSessionRev', 'onResearchChanged', 'onCameraStatus', 'onCaptureNotTaken', 'onPhoneOpenedSession', 'onFingerprintPending',
     'onWorkspaceEvents', 'onPhotoAdded', 'onFileDrop', 'onConversationsChanged', 'onLabelsChanged', 'onPictureReady', 'onBringBack',
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',
@@ -277,6 +292,7 @@ export const PHONE_CLASSES: ClassTable = {
     'hello', // the handshake (the Mac's start), asked again at each socket open
     'searchShop', // the shop's search, answered only to the asking box
     'newItem', // a new item's SKU must be fresh each time (two new items never share one)
+    'searchManager', 'managerImage', // MG8: Manager's hits and their images, answered only to the asking box (never kept)
   ],
   ACTION: [
     'capture', 'focus', 'focusClear', 'setCurrent', 'retake', 'movePhoto', 'classifyPhoto', 'deletePhoto', 'saveComposition',

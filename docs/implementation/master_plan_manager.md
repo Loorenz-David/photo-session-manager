@@ -1,0 +1,550 @@
+# Manager: finding items and the photographer's time — master plan (v1, 2026-12-11)
+
+Short on purpose. It adds to `docs/implementation/master_plan.md` (roles, standing rules §3, environment §7) and wins
+over it on a name listed here. Process: `docs/process/flow.md` §10 (milestones of units) with the deltas of §3. Planner:
+Claude Opus 5.5 (`pipeline-planner`), from book `docs/intention/book/09D_manager_items_and_time.md` (RATIFIED
+2026-12-11, changelog E31; inventory §10A E32–E33, R48). Branch `feature/manager-integration`, worktree
+`../Photo-Session-Manager-manager`. Running log: `docs/implementation/STATUS_manager.md` (the orchestrator's).
+Planning prompt: `docs/implementation/prompts/reviewer/manager_plan_r1.md`.
+
+## 1. Goal
+Build book `09D`: **Settings → Manager** (address, wake address, key, Test connection, photographers, the pause reason,
+on/off, idle minutes; §4) and the header's **"Who's shooting?"** picker (card 1); the **activity tracker** that tells
+Manager, moment to moment, what the photographer works on (§6, MC-MG8–MC-MG11); the **wake flow** for a sleeping Manager
+(§6.7, MC-MG15); the header **time indicator** (§6.4); **finding items in Manager** in the New session search and
+picking one (§5, MC-MG14); the durable **completion outbox** after every successful publish (§7, MC-MG12, MC-MG13);
+**"Time on this item was wrong…"** (§8); and a **live check against a local Manager** (§14, §14.1). Photography never
+depends on Manager (§1, M-MG5). Semantics live in 09D. **Where 09D and this file differ, 09D wins and this file is
+amended** (charter fold-back rule; a phase plan is never patched into divergence).
+
+**Not in this track** (09D §11): Central Domain as a supplier; writing Manager's upholstery into a form field;
+backfill of completions for items published before this track; any time computed or shown from our clock; Manager's
+task or step states in the UI; the measuring tape and shooting templates (untouched). From the "only if cheap" column:
+the **Health row** for held completions ships (one `HealthService::set`, MG7); the **item status line** in the session
+header and the **category → item type mapping table** do not (recorded in §6 D9; the owner can ask for them later).
+The phone's item search **does** gain "In Manager" (owner 2026-12-11, 09D §5, E35): MG6·U4 (routes, the shared pick in `start`) and MG8·U3 (the phone's group). No category mapping table: Manager's categories are the shop's product types (09D §5).
+
+## 2. Sources of truth
+| Content | Where |
+|---|---|
+| What the track must do (§1–§9), contracts MC-MG1…MC-MG16, resolutions R-MG1…R-MG9, ledger M-MG1…M-MG12, scope §11, scenario items §14.1 | book `09D` |
+| Manager's API (the authority on calls, fields, codes) | `docs/integration-manager-application/SESSION_MANAGER_INTEGRATION_v2_20261211.md` ("contract §n"; never edited) |
+| Waking Manager, `X-Beyo-Activity`, always-awake hours, the status body, its test table | `docs/integration-manager-application/SESSION_MANAGER_WAKE_AND_ACTIVITY_v1_20261211.md` ("wake §n") |
+| A day in the studio (explanatory) | `docs/integration-manager-application/SESSION_MANAGER_INTEGRATION_STORY_20261211.md` |
+| Live answers already observed (read-only production check; local simulator 55/55; probes P1–P4) | `docs/intention/evidence/manager_api.md` |
+| Manager's own code (read-only; never edited, staged or committed) | `~/Desktop/Developer/BeyoApps_2025/ManagerBeyo-app/backend/app/` (`scripts/session_manager_simulator.py`; `beyo_manager/services/commands/photography_activity/`) |
+| The Settings kit and shell (parts, tokens, the shell's category list) | `apps/desktop/src/components/settings-kit/` (`index.ts`, `kit.css`), `apps/desktop/src/styles/tokens.css`; book `08E`; `master_plan_settings.md` §4.1, §5 KT, SH |
+| One query client for the window | book `11` rule 7 (E14); `apps/desktop/src/lib/query/{keys.ts, reads.ts, readGuard.ts, bridge.ts}` |
+| The capture target, visits, the phone's actions | book `09B` MC-C3.2; `10J`, CR23 MF1–MF4; guide `02_architecture.md` §Capture target switches |
+| Publish, remote items, bring back | book `07`, `10H` MC-H3.1–MC-H3.6, `08B` MC-A10; guide `02_architecture.md` §Publish, §Remote items |
+| Exact rules this plan adds (threads, adapter mapping, storage, the wake join, the window report) | §5 of this file |
+| Names (files, types, commands, DTOs, tables, settings keys, events, log lines, test stems, texts) | §4 of this file |
+| Phase-local tasks, criteria, Review log | `plans/MG1_connection.md` … `plans/MG9_live_check.md` |
+| Run order | `docs/implementation/phases_manager.txt` |
+| Owner narratives (drafts from planning; the reviewer rewrites each at approval) | `docs/implementation/narratives/MG*.md` |
+
+Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
+this file; a phase plan is never patched into divergence.
+
+## 3. Process deltas (flow §10 applies; these add to it)
+- **Milestones of units** (flow §10): one implementer session per milestone works its units in order, a
+  `CHECKPOINT (not approved):` commit of that unit's paths after each; one review, one fix budget (flow §5), one
+  narrative per milestone. Every unit has at most 8 criteria. Strictly sequential: each milestone's `depends_on` is
+  the one before, APPROVED (gate = the **Tracker** line of that plan file).
+- **The cut** (owner's suggestion, changed with reasons): (1) the suggested "ports, adapter, Settings storage" stays
+  as MG1 and **gains the local-Manager launcher**, so every later try-out runs against a local Manager (the owner asked
+  for a try-out per milestone "against the local Manager"); the suggested last milestone keeps the scripted live check
+  and the readback (MG9). (2) Settings page and picker = MG2 (fable). (3) The suggested "activity tracker + wake flow"
+  is **split** into MG3 (tracker) and MG4 (wake): together they exceed one review's attention (over 40 rows of
+  silent-failure rules); MG3 handles "asleep" as an ordinary retry until MG4 replaces it (stated in MG3). (4) The
+  suggested "indicator, search group and pick, correction" mixes backend and screens: split by the owner's rule into
+  MG5 (indicator, fable), MG6 (search, pick and correction backend), MG8 (search group and correction screens, fable).
+  (5) Outbox = MG7. (6) Live check = MG9. Nine milestones; each leaves something usable (§9).
+- **Implementers:** `implementer: fable` on MG2, MG5, MG8 (screens); the runner default (Codex; Claude Opus when Codex
+  is out) on MG1, MG3, MG4, MG6, MG7, MG9. MG3 also adds two small window hooks without any visual (the target report
+  and the input signal, MC-MG8 §3, MC-MG9 §1 (a)): plumbing that MG3's tracker needs to work at all, tested by vitest;
+  no rendering changes.
+- **Projection off** (`projection: no`, owner). `difficulty: high` on MG3, MG4, MG7 (silent-failure mechanisms:
+  desired state, sequence, takeOver, latches; the shared wake; the outbox in the publish transaction).
+- **Tests** (flow §4): one behaviour test per criterion row at its boundary. Rust rows on `TestApp` in
+  `crates/testkit/tests/suite/manager/` (new folder, one `mod manager;` line in `suite/main.rs` and a `mod.rs`), pure
+  rows in the crate's own unit tests, window rows in vitest. The **fake Manager** is HTTP-level (§5 AD.6): it sits
+  behind the adapter's `ManagerHttp` trait, so every row runs the real adapter (envelope, codes, headers, key) and only
+  the wire is fake. Time, the 60 s rhythm, the 15 minutes and Stockholm's hours run on `ManualClock`. **No test calls
+  production Manager, its wake service or Shopify**; the live check (MG9) runs only against the local Manager and only
+  when its launcher is up (it is not part of `cargo test --workspace`).
+- **Perimeter rule** (as `master_plan_corrections.md` §3): a session edits only the files its plan lists, plus the
+  declared additions its plan names; an existing test changes only where its plan declares a re-derivation.
+- **Persistence by ensure step, not a numbered migration.** `ensure_work_tables` (§4.4) beside the other `ensure_*`
+  steps. Reason: the measuring-tape branch (`feature/measuring-tape`) builds in parallel and either branch taking
+  `024_*.sql` would collide at merge; ensure steps are idempotent and order-free (`ensure_retention_columns` is the
+  pattern).
+- **Guide** (flow §7A): every milestone updates `docs/guide/02_architecture.md` and `04_change_impact.md`, and
+  `03_rules_and_principles.md` when it adds a rule; each plan names the sections.
+- **Manual try-out**: each plan ends with plain steps the owner follows on the dev app against the local Manager
+  (`tools/manager_local/run.sh up`, MG1·U4), with scratch data (`PSM_DATA_DIR=$HOME/psm-manager-dev`). Production
+  Manager is never written by a try-out: the try-outs set **both** addresses to the local launcher's (§8).
+- **Security** (charter rule 8; 09D MC-MG16): the key is never written to a document, a log, a test fixture, an event,
+  `settings.json` or an error text; worker ids, usernames and item data of production are never recorded in this
+  repository (public). Fixtures use made-up values (§4.8).
+
+## 4. Names (registry; exact)
+
+### 4.1 Core (`crates/core/`; no Manager word, id prefix or contract code: H7)
+- `src/domain/work.rs` (new; `pub mod work;` in `domain/mod.rs`):
+  - `pub const KEY_ACCOUNT: &str = "work-tracker-api-key";` (Keychain account, under the app's service as
+    `conversation::KEY_ACCOUNT` is).
+  - `WorkSettings { enabled: bool, server: String, wake_server: String, photographers: Vec<Photographer>,
+    current: Option<String> /* worker id */, pause_reason: Option<PauseReasonChoice>, idle_minutes: u32 }`;
+    `Photographer { worker_id: String, username: String }`; `PauseReasonChoice { id: String, name: String }`;
+    `IDLE_MINUTES_DEFAULT = 10`, `IDLE_MINUTES_MIN = 1`, `IDLE_MINUTES_MAX = 120`. The prefilled addresses (09D §4)
+    are the adapter's (`integrations/src/work/manager/address.rs` `DEFAULT_SERVER =
+    "https://api-manager.beyoworkaroundtheclock.com"`, `DEFAULT_WAKE_SERVER =
+    "https://manager.beyoworkaroundtheclock.com"`); the slot fills them when absent. Core never holds a contract
+    identifier (MG1·C4(c)); user-facing texts may name Manager (as `mechanisms/backoff.rs` names Capture One).
+  - `ItemRef { supplier_id: Option<String>, barcode: Option<String>, sku: Option<String> }` (the adapter names them
+    `itemId`, `articleNumber`, `sku`).
+  - `WorkKind { Task, Published }`; `Activity { kind: WorkKind, item: Option<ItemRef>, description: Option<String> }`
+    (`Published` with `item: None` is published-item work without an item, MC-MG11 §1).
+  - `Desired { Off(OffReason), Nothing, Task { session_id, item: ItemRef }, Published { session_id, item: ItemRef },
+    PublishedUnlinked { session_id, description: String } }`; `OffReason { Disabled, NotConfigured, KeyRefused,
+    WorkerRefused, ReasonRefused, InvalidRequest }`.
+  - `Intent { Set, Heartbeat }`; `ActivityRequest { instance_id, sequence: u64, intent, take_over: bool,
+    session_ref: Option<String>, observed_at_ms: i64, activity: Option<Activity>, worker_id: String }`.
+  - `Applied { Started, Resumed, Switched, Paused, Unchanged, StaleIgnored, Ended }`; `EndedReason { ConnectionLost,
+    ChangedInManager, Completed }`; `CurrentActivity { kind: WorkKind, supplier_id: Option<String>,
+    work_ref: Option<String>, session_ref: Option<String> }`; `ActivityState { owner_instance_id: Option<String>,
+    current: Option<CurrentActivity>, ended: Option<EndedReason> }`; `ActivityAnswer { applied: Applied,
+    state: ActivityState }`.
+  - `CallKind { User, Background }` (the activity header, MC-MG16).
+  - `WorkError { Refused, NotDeployed, Asleep, Server(u16), Rejected { status: u16, refusal: Refusal }, BadReply(String),
+    NotConfigured }`; `Refusal { WorkerUnknown, WorkerNotAllowed, ReasonInvalid, ItemUnknown, ItemUnclear, NoTask,
+    Superseded, RefMismatch, StepNotOpen, NoRecordedTime, InvalidRequest, Other(String) }` (§5 AD.3).
+  - `StepStatus { Open, Addable, Unavailable }`; `StepState { Pending, Working, Paused }`; `ItemStatus { status:
+    StepStatus, step_state: Option<StepState>, work_ref: Option<String>, completed_before: bool }`.
+  - `CompletionRequest { worker_id, item: ItemRef, work_ref: Option<String>, mark_inaccurate: bool, instance_id,
+    session_ref }`; `CompletionAnswer { already: bool, work_ref: Option<String>, marked: bool }`;
+    `MarkRequest { worker_id, item: ItemRef, work_ref: Option<String> }`; `MarkAnswer { already: bool,
+    work_ref: Option<String> }`.
+  - `SupplierHit { supplier_id: String, sku: Option<String>, barcode: Option<String>, category: Option<String>,
+    upholstery: Option<Upholstery>, preview: Option<PreviewRef> }`; `Upholstery { name: String, code: Option<String>,
+    swatch_url: Option<String> }`; `PreviewRef { url: String }`; `SupplierPage { hits: Vec<SupplierHit>,
+    truncated: bool }`.
+  - `WakeStatus { Ready, Starting { phase: Option<WakePhase>, retry_after_s: u32 }, Sleeping, Failed {
+    needs_operator: bool }, Unknown }`; `WakePhase { Database, Server, Application, HealthCheck }`;
+    `WakeError { RateLimited, Unavailable, Refused(u16) }`.
+  - What the indicator shows (§4.6 `WorkStateDto` mirrors it; 13 kinds): `TrackerState { Off(OffReason), Idle,
+    Tracking { sku: String, kind: WorkKind, note: Option<TrackNote> }, Resumed, StoppedInManager, Superseded, Offline,
+    NotReady, Waking { phase: Option<WakePhase> }, WakeFailed { needs_operator: bool }, WakeTooLong, WakeRefused,
+    Unavailable }`; `TrackNote { NoTask, CannotTell }`. `Idle` (idle, or no tracked item) shows no text.
+- `src/ports/work.rs` (new; `pub mod work;` in `ports/mod.rs`):
+  - `trait WorkTracker: Send + Sync` — `put_activity(&self, req: &ActivityRequest, kind: CallKind) ->
+    Result<ActivityAnswer, WorkError>`; `read_activity(&self, worker_id: &str, kind: CallKind) ->
+    Result<ActivityState, WorkError>`; `complete(&self, req: &CompletionRequest) -> Result<CompletionAnswer,
+    WorkError>` (always `background`); `mark_inaccurate(&self, req: &MarkRequest, kind: CallKind) ->
+    Result<MarkAnswer, WorkError>`; `item_status(&self, item: &ItemRef, kind: CallKind) -> Result<ItemStatus,
+    WorkError>`; `workers(&self, kind: CallKind) -> Result<Vec<Photographer>, WorkError>`; `pause_reasons(&self,
+    worker_id: &str, kind: CallKind) -> Result<Vec<PauseReasonChoice>, WorkError>`; `wake(&self) ->
+    Result<WakeStatus, WakeError>`; `wake_status(&self) -> Result<WakeStatus, WakeError>`; `awake_hours(&self,
+    now_ms: i64) -> AwakeHours` (`AwakeHours { inside: bool, next_start_ms: i64 }`; Stockholm lives in the adapter).
+  - `trait ItemSupplier: Send + Sync` — `search(&self, text: &str) -> Result<SupplierPage, WorkError>`;
+    `preview(&self, preview: &PreviewRef) -> Result<Vec<u8>, WorkError>` (bytes in memory, never disk).
+  - `trait WorkSettingsSlot: Send + Sync` — `read(&self) -> Option<serde_json::Value>`; `write(&self, settings:
+    &WorkSettings) -> Result<()>` (the `ConversationSettingsSlot` pattern).
+  - `trait PublishWork: Send + Sync` — `frozen_worker(&self) -> Option<String>` (the photographer to freeze into a
+    confirmed publish item); `completion_wanted(&self) -> bool` (switch on and a key stored, MC-MG12 §2);
+    `completion_ref(&self, item_id: i64) -> Result<CompletionRow>` (builds the row's item reference, stored
+    `work_ref` and `untracked` at the commit, MC-MG13 §3). Set on `PublishService` through a `OnceLock` setter
+    `set_work(Arc<dyn PublishWork>)` (as `set_drawings`).
+- `src/mechanisms/work.rs` (new; pure; `pub mod work;` in `mechanisms/mod.rs`): `published(facts: &PublishedFacts) ->
+  Published` (`Published { Yes, No, Pending }`; MC-MG10); `desired(inputs: &DesiredInputs) -> Desired` (MC-MG11 §1);
+  `item_ref(sku: &str, barcode: Option<&str>, supplier_id: Option<&str>) -> ItemRef` (MC-MG14 §1);
+  `unlinked_description(barcode: Option<&str>, sku: &str) -> String` (`photographing <barcode, else sku>`);
+  `fold(hits: &[SupplierHit], mac: &[FoldRow], shop: &[FoldRow]) -> FoldResult` (MC-MG14 §2);
+  `set_retry_delay_s(attempt: u32) -> u32` (1, 2, 4, 8, 16, 30, 30 …; MC-MG11 §6); `outbox_backoff_ms(attempt: u32)
+  -> i64` (1 000 doubling, cap 600 000; MC-MG12 §5); `mark_wanted(status: &ItemStatus, untracked: bool) -> bool`
+  (MC-MG13 §3); `search_text(text: &str) -> Option<&str>` (trimmed, 3…128 chars, MC-MG14 §4).
+- `src/services/work/` (new folder; `pub mod work;` in `services/mod.rs`): `mod.rs` (`WorkService`: settings, key,
+  Test connection, lists, photographer; owns the parts below), `tracker.rs` (inputs, D, the sender, answers,
+  heartbeats, latches, launch and quit; MG3), `wake.rs` (`WakeFlow`, MG4), `supplier.rs` (search, pick, preview;
+  MG6), `correction.rs` (MG6), `outbox.rs` (MG7). Every part is **tick-driven** (§5 TK).
+- `src/events.rs`: `AppEvent::WorkChanged` (the tracker view, the settings, held rows or a correction changed) and
+  `AppEvent::WorkSearchReady { query: String }` (a search that waited for a wake has its answer). Each with its
+  `TauriEvents` match arm (`work_changed`, `work_search_ready`).
+
+### 4.2 Integrations (`crates/integrations/src/work/`, new folder; `pub mod work;` in `lib.rs`)
+- `work/mod.rs`: `WorkRuntime` (created once per process in `open_with_adapter_bind`, `bind`-ed on every `App::build`,
+  owns the `instance_id` and the two threads, §5 TK.2); `SettingsFileSlot` over the `work_tracker` slot of
+  `settings.json`; `build_work(parts) -> Arc<WorkService>`; `with_test_manager(paths, transport)` (the
+  `with_test_conversations` pattern: a registry keyed by data folder).
+- `work/manager/mod.rs` (the Manager adapter: `ManagerAdapter` implements `WorkTracker` and `ItemSupplier`),
+  `work/manager/transport.rs` (`trait ManagerHttp: Send + Sync { fn send(&self, req: HttpCall) -> Result<HttpReply,
+  NetError> }`, `HttpCall { method, url, headers: Vec<(String, String)>, body: Option<Vec<u8>>, timeout_s: u32 }`,
+  `ReqwestManager` (private thread + tokio runtime as `beyo_pricing::transport::ReqwestPricing`;
+  `redirect::Policy::none()`; 15 s total timeout), `NoTransport`), `work/manager/wire.rs` (serde shapes of the
+  contract; the only place contract field names and codes exist), `work/manager/hours.rs` (Stockholm's always-awake
+  hours with `chrono-tz`), `work/manager/address.rs` (`checked_server`: https, or http to a loopback host; no path,
+  query or credentials; §5 AD.1).
+- `crates/integrations/Cargo.toml`: `chrono-tz = "0.10"` (already in `Cargo.lock` through `psm-research`; no new crate).
+- Hooks: `phone/routes.rs` (`action`, `action_by` and the capture route: an activity signal, MC-MG9 §1 (b));
+  `session_actions.rs` (`open`, `leave`, `finish`, `start` from the phone: the tracked session, MC-MG8 §1);
+  `lib.rs` (`App` field `work: Arc<WorkService>`, `Lanes` field `work: Arc<WorkRuntime>`, `shutdown`);
+  `quit.rs` (`app_steps` gains the step `"work"`, MC-MG11 §10).
+
+### 4.3 Desktop (`apps/desktop/src-tauri/`)
+- `src/commands/work.rs` (new; thin, H8), registered in `lib.rs` `collect_commands!`.
+- `src/screen_lock.rs` (new, beside `lib.rs`; macOS observers for `com.apple.screenIsLocked`
+  (`NSDistributedNotificationCenter`) and `NSWorkspaceWillSleepNotification` (`NSWorkspace.notificationCenter`), each
+  calling `WorkService::idle_now`; `objc2-foundation` features `NSDistributedNotificationCenter`, `NSNotification`;
+  `objc2-app-kit` feature `NSWorkspace`; `block2`; all already in `Cargo.lock`, added as direct dependencies of
+  `apps/desktop/src-tauri/Cargo.toml` under the macOS target).
+
+### 4.4 Storage (`crates/infra/src/sqlite/ensure.rs`, new fn `ensure_work_tables(conn)`, called in `store.rs`
+`open_with_default_shape` after `ensure_retention_columns`)
+- `item_retention.shop_pictures_at INTEGER` (nullable; MG3). Added with `has_column`; **in the same step that adds
+  the column**, the backfill (MC-MG10 (c)): `UPDATE item_retention SET shop_pictures_at = remote_checked_at WHERE
+  remote_checked_at IS NOT NULL AND item_id IN (SELECT id FROM items WHERE origin='linked') AND EXISTS (SELECT 1 FROM
+  archived_images a WHERE a.item_id = item_retention.item_id)`. Runs once (only when the column was just added).
+- `publish_items.frozen_worker TEXT` (nullable; MG7).
+- `work_items(item_id INTEGER PRIMARY KEY, task_first_at INTEGER, task_last_at INTEGER, work_ref TEXT,
+  work_ref_at INTEGER)` (MG3; MC-MG13 §1–§2).
+- `work_completions(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER, item_id INTEGER, session_ref TEXT NOT
+  NULL, worker_id TEXT NOT NULL, item_ref TEXT NOT NULL /* JSON of ItemRef */, work_ref TEXT, untracked INTEGER NOT
+  NULL, state TEXT NOT NULL /* pending|held|final */, attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL,
+  held_reason TEXT, result TEXT, final_at INTEGER, created_at INTEGER NOT NULL)`; indexes
+  `work_completions_due ON work_completions(state, id)`, `work_completions_final ON work_completions(state, final_at)`
+  (MG7; MC-MG12 §3).
+- Store port (`crates/core/src/ports/store.rs`) additions: `work_facts(session_id) -> Result<Option<WorkFacts>>`
+  (item id, sku, barcode, `manager` link, `origin`, `published_at`, `cleared_at`, `restored_at`, `shop_pictures_at`,
+  remote state known?; one query, MG3); `set_remote_record(item_id, images, checked_at, first_read: bool)` (gains
+  `first_read`; `RemoteService::ensure_record` passes `true`, `refresh` `false`; MG3); `work_item(item_id)`,
+  `record_task_work(item_id, at, work_ref)`, `set_work_ref(item_id, work_ref, at)` (MG3); `complete_publish_item(
+  item_id, at, text, completion: Option<&NewCompletion>)` (gains the row, MG7); `work_completion_due(now)`,
+  `work_completion_update(…)`, `work_completions_release_held()`, `work_completions_held()`,
+  `work_completions_prune(before)` (MG7). `StoreTx::insert_publish_item` carries `frozen_worker` (MG7).
+- `crates/infra/src/sqlite/session_delete.rs` `delete_session_rows`: deletes the `work_items` row of the session's
+  item; deletes `final` `work_completions` rows of the session; **detaches** `pending` and `held` rows of the session
+  (`session_id`, `item_id` set to NULL; `session_ref` and `item_ref` kept): a completion is still owed to Manager after
+  a local delete (§5 ST.3).
+
+### 4.5 Settings (`settings.json`)
+- Slot `work_tracker` (new `pub work_tracker: Option<serde_json::Value>` in `crates/infra/src/settings_file.rs`
+  `Settings`): `{ "enabled": bool, "server": string, "wake_server": string, "photographers": [{ "worker_id",
+  "username" }], "current": string|null, "pause_reason": { "id", "name" }|null, "idle_minutes": int }`. Never the key.
+  Excluded from `App::build`'s rebuild diff (as `conversations`): a save never rebuilds the app.
+
+### 4.6 Commands, DTOs, services, reads (`apps/desktop/src-tauri/src/commands/work.rs`; `apps/desktop/src/services/work.ts`, new)
+| Command | DTO in → out | TS export | Read-guard class | Query key | Milestone |
+|---|---|---|---|---|---|
+| `work_settings_get` | → `WorkSettingsDto` (the settings of §4.5, `key_stored: bool`, `status: WorkConnectionDto { connection: not_connected\|configured\|connected\|key_refused\|not_ready\|waking\|network, detail, off: Option<off reason>, wake_refused: bool }`, `held: Vec<HeldRowDto { sku, reason }>`) | `workSettingsGet` | READ | `['work','settings']` | MG1 (off MG3, wake MG4, held MG7) |
+| `work_settings_save` | `WorkSettingsPatch` → `WorkSettingsDto` | `workSettingsSave` | ACTION | — | MG1 |
+| `work_key_set` | `key: String` → `WorkSettingsDto` | `workKeySet` | ACTION | — | MG1 |
+| `work_key_clear` | → `WorkSettingsDto` | `workKeyClear` | ACTION | — | MG1 |
+| `work_test` | → `WorkTestDto` (`result`: `connected`\|`key_refused`\|`not_ready`\|`waking`\|`network`, `detail`) | `workTest` | ON_DEMAND | — | MG1 (waking MG4) |
+| `work_workers` | → `Vec<PhotographerDto>` | `workWorkers` | ON_DEMAND | — | MG1 |
+| `work_pause_reasons` | `worker_id` → `Vec<PauseReasonDto>` | `workPauseReasons` | ON_DEMAND | — | MG1 |
+| `work_photographer_set` | `worker_id: Option<String>` → `WorkSettingsDto` | `workPhotographerSet` | ACTION | — | MG1 (the pair MG3) |
+| `work_state` | → `WorkStateDto` (`state`, `sku`, `kind`, `note`, `phase`, `needs_operator`, `photographer`) | `workState` | READ | `['work','state']` | MG3 (wake fields MG4) |
+| `work_target_report` | `session_id: Option<i64>` → `()` | `workTargetReport` | ACTION | — | MG3 |
+| `work_input` | → `()` | `workInput` | ACTION | — | MG3 |
+| `work_continue` | → `()` (Continue and Track here: one command; the latch decides, MC-MG11 §8) | `workContinue` | ACTION | — | MG3 |
+| `work_wake_retry` | → `()` | `workWakeRetry` | ACTION | — | MG4 |
+| `work_test_stop` | → `()` (Test connection's page closed: it stops waiting in a wake) | `workTestStop` | ACTION | — | MG4 |
+| `items_search_supplier` | `query: String` → `SupplierSearchDto` (`state`: `hits`\|`waking`\|`unavailable`\|`off`, `hits` (`supplier_id`, `sku`, `barcode`, `category`, `upholstery {name, code}`, `has_preview`, `has_swatch`, `proposed_type`), `truncated`, `phase`; never a URL) | `searchItemsSupplier` | ON_DEMAND | — | MG6 |
+| `items_search_supplier_stop` | → `()` | `searchItemsSupplierStop` | ACTION | — | MG6 |
+| `items_supplier_fold` | `FoldInput { hits, mac: [{key, sku, barcode}], shop: [{key, sku, barcode}] }` → `FoldDto { folded: [{row_key, supplier_id}], left: [supplier_id] }` (pure, no I/O) | `foldItemsSupplier` | ON_DEMAND | — | MG6 |
+| `items_supplier_image` | `query, supplier_id, which: "preview"\|"swatch"` → `Option<String>` (a `data:` URL) | `itemsSupplierImage` | ON_DEMAND | — | MG6 |
+| `item_pick_supplier` | `SupplierPickInput { supplier_id, folded: none\|mac(item_id)\|shop(external_id), sku, title, item_type, barcode }` → `ItemDto` | `itemPickSupplier` | ACTION | — | MG6 |
+| `work_item` | `session_id` → `WorkItemDto` (`correctable: bool`) | `workItem` | READ | `['work','item',sessionId]` | MG6 |
+| `work_correct` | `session_id` → `CorrectionDto` (`state`: `done`\|`no_time`\|`waking`\|`failed`\|`idle`, `phase`) | `workCorrect` | ACTION | — | MG6 |
+| `work_correction_get` | `session_id` → `CorrectionDto` | `workCorrectionGet` | ON_DEMAND | — | MG6 |
+| `work_correction_stop` | `session_id` → `()` | `workCorrectionStop` | ACTION | — | MG6 |
+- `services/events.ts`: `onWorkChanged`, `onWorkSearchReady` (EVENT). `lib/query/bridge.ts`: `work_changed` →
+  invalidate the `['work']` prefix; `work_search_ready` → the asking dialog re-asks (`searchItemsSupplier` is
+  ON_DEMAND, not kept).
+- Bindings regenerate (`cargo test -p psm-desktop export_bindings`); every new export lands in `CLASSES`.
+
+### 4.7 Log lines (never a key, never a body)
+`work.settings saved enabled=<bool> photographers=<n>` · `work.key set` / `work.key cleared` ·
+`work.call <route> kind=<user|background> status=<code|asleep|net> ms=<n>` (route = the path template, never the
+query or ids) · `work.set seq=<n> take_over=<bool> activity=<nothing|task|published|unlinked> causes=<list>` ·
+`work.heartbeat seq=<n>` · `work.answer seq=<n> applied=<…>|refusal=<…>` · `work.off reason=<…>` (once per cause) ·
+`work.request_shape <field list>` (an `INVALID_REQUEST`: field names only, MC-MG11 §1) · `work.item_unclear
+item_id=<local id>` (owner to fix the identifiers) · `work.link_kept item_id=<n>` (MC-MG14 §3) ·
+`work.wake start` / `work.wake status state=<…> phase=<…>` / `work.wake end outcome=<ready|failed|too_long|refused|
+unknown|nobody>` · `work.outbox row=<id> attempt=<n> outcome=<…> mark=<bool>` · `work.outbox held row=<id>
+reason=<…>` · `work.quit sent=<bool> ms=<n>`.
+
+### 4.8 Test stems and fixtures
+- Suite folder `crates/testkit/tests/suite/manager/` (new): `mg1_adapter.rs`, `mg1_settings.rs`, `mg3_inputs.rs`,
+  `mg3_sender.rs`, `mg3_answers.rs`, `mg3_lifecycle.rs`, `mg4_wake.rs`, `mg4_joiners.rs`, `mg6_search.rs`,
+  `mg6_pick.rs`, `mg6_correction.rs`, `mg7_row.rs`, `mg7_sender.rs`, `mg7_hours.rs`; `mod.rs` lists them.
+- Tests are named `mg<n>_c<k><row>_<slug>` after their row (`MG3·C4(b)` → `mg3_c4b_…`).
+- The fake: `crates/testkit/src/fake_manager.rs` (new; §5 AD.6), constants in it: `MANAGER_KEY = "mk-test-1"`,
+  `WORKER_A = "wrk-a"` (username `photographer-a`), `WORKER_B = "wrk-b"` (`photographer-b`), `REASON =
+  "rsn-photos"` (name `Product photos`), `SERVER = "https://manager.test"`, `WAKE = "https://wake.test"` (made-up).
+- `TestApp::with_manager()` (new constructor): the fake shop (as `with_pricing`) and the fake Manager on
+  `SERVER`/`WAKE`, `MANAGER_KEY` accepted, no key saved, `settings.json`'s `work_tracker` absent. `TestApp::tick` also
+  ticks the work service's two lanes. MG9 adds a way to pass any `ManagerHttp` (the real transport for the live run).
+- Window tests: `apps/desktop/src/features/manager/__tests__/mg<n>_*.test.tsx`,
+  `apps/desktop/src/components/settings-kit/__tests__/mg2_kit.test.tsx`, `apps/desktop/src/lib/query/__tests__/
+  mg3_bridge.test.ts`.
+
+### 4.9 Texts (exact; UI and refusals)
+- **Settings → Manager** (category label `Manager`, after `Pricing`): page title `Manager`; fields `Server address`,
+  `Wake address`, `API key`, `Photographers`, `Published-item work is booked as`, `Time tracking`, `Idle pause after`
+  (suffix `minutes`); buttons `Test connection`, `Add photographer`, `Remove`, `Replace key`, `Remove key`; connection
+  pill: `Not connected` (no key), `Connected`, `Key refused`, `Manager is not ready yet`, `Starting Manager…`,
+  `Network error: <detail>`; off reasons on the page: `Manager refused the key`, `Manager does not know this
+  photographer`, `This photographer is not in Photography in Manager`, `Manager refused the pause reason`, `Manager
+  refused a request (logged)`; the switch's hint while it cannot be on: `Needs a key, a photographer and a pause
+  reason`; address refusal: `Use an https address (http only for this Mac)`. Lists while Manager sleeps: `Manager is
+  asleep · Test connection wakes it`.
+- **Refusals from the settings commands** (core `InvalidValue` texts): `Idle pause after must be 1 to 120 minutes` ·
+  `Use an https address (http only for this Mac)` · `Unknown photographer` · `Needs a key, a photographer and a pause
+  reason` · lists without a key `Not connected` · lists asleep `Manager is asleep · Test connection wakes it` · Test
+  connection's network detail `Manager did not answer` (and, after a failed wake, `Manager couldn't start`). Settings'
+  status when the wake address was refused: `The wake address was refused (<status>)`.
+- **Header**: picker label `Who's shooting?`; picker empty choice `Nobody`.
+- **Indicator** (09D §6.4, §6.7; wake §3.4): `Tracking · <SKU>` · `Tracking · <SKU> · published` ·
+  `Tracking resumed` (4 s, then the state) · `Tracking was stopped in Manager` + action `Continue` ·
+  `Continued on another device` + action `Track here` · `Tracking · <SKU> · no Photography task` ·
+  `Tracking · <SKU> · Manager can't tell which item` · `Time tracking unavailable` + action `Settings` (Off by a
+  refusal, and a refused wake address) · `Time tracking offline` · `Manager is not ready yet` · `Starting Manager…
+  time tracking starts when it is ready` with the phase below it: `Starting the database` · `Starting the server` ·
+  `Starting Manager` · `Final checks` · `Starting…` · `Manager couldn't start` + action `Try again` (with
+  `needs_operator`, the line `contact the Manager admin`) · `Manager is taking too long to start` · `Manager unavailable` · `Time tracking off` (Off for missing
+  configuration or switched off; the indicator links to Settings → Manager). Idle or no tracked item: no text.
+- **Search** (09D §5): group `In Manager`; `More in Manager: type more`; `Nothing in Manager`; `Manager unavailable`;
+  folded row suffix `· in Manager`; while waking `Starting Manager…`.
+- **Correction** (09D §8): menu item `Time on this item was wrong…`; dialog title `Time on this item was wrong?`; body
+  `Manager will stop using the photography time it recorded for <SKU> and use the typical time instead. This can't be
+  undone.`; buttons `Mark time as wrong`, `Cancel`; answers `Manager will use the typical time` · `Manager has no time
+  for this item` · while waking `Starting Manager…` · failure `Manager unavailable`.
+- **Held completions** (Settings → Manager; MC-MG12 §7): section `Completions waiting`; row `<SKU> · <reason>`;
+  reasons `key_refused` → `Manager refused the key` · `invalid_request` → `Manager refused the request` ·
+  `worker_unknown` → `Manager does not know this photographer` · `worker_not_allowed` → `This photographer is not in
+  Photography in Manager` · `item_unclear` → `Manager can't tell which item` · `not_deployed` → `Manager is not ready
+  yet`; footnote `Saving this page sends them again.` Health item code `work_completions_held` (Health's name `Manager
+  completions`), detail `<n> completion(s) to Manager waiting · Settings → Manager`.
+
+## 5. Contracts this plan adds (the book's MC-MG8…MC-MG16 stand; these only fill what the book leaves to planning)
+
+### TK — Threads and ticks
+1. Every part of `WorkService` advances only in `tick(now_ms, mono)` calls and in its input methods; no part sleeps or
+   owns a timer. All waits (60 s heartbeat, retry delays, 15 minutes, outbox `next_at`, Stockholm's next start) are
+   instants compared at tick time against `Clock::mono()` (rhythms, the 15 minutes, the 60 s takeover window) or
+   `Clock::now_ms()` (outbox `next_at`, Stockholm hours, `observedAt`).
+2. `WorkRuntime` runs **two lanes**, each a thread started only when `run_startup` (as conversations): the **activity
+   lane** (tracker + wake + supplier waits + correction; tick every 250 ms) and the **outbox lane** (tick every 1 s).
+   Two lanes so an outbox delivery's 15 s timeout never delays a `set` (09D §1: photography never waits). Calls are
+   synchronous inside a lane; each lane has at most one call in flight. Tests call `tick` directly (`TestApp::tick`).
+3. Input methods (`target(…)`, `input()`, `idle_now()`, `continue_here()`, `photographer(…)`, settings saves) only
+   record inputs and recompute D; the lane's next tick sends. A command never waits on Manager (M-MG5).
+4. `WorkRuntime` survives `App::build` rebuilds (it lives in `Lanes`); `instance_id = "psm-" + uuid v4`, made when the
+   process opens (`kill_and_restart` / `restart_with_startup` in tests = a new instance; `bind` after a settings rebuild keeps it).
+
+### AD — The adapter
+1. **Addresses.** `checked_server(text)`: trimmed; scheme `https`, or `http` only when the host is `localhost`,
+   `127.0.0.1` or `[::1]`; no path other than `/`, no query, no user info; stored without a trailing `/`. API calls go
+   to `<server>/api/v1/<path>`; wake calls to `<wake_server>/system/wake` and `/system/status`. *Planning resolution
+   (not an owner card):* 09D §4 says "https only"; the owner's own route for live writes is a local Manager (§14),
+   which serves `http://127.0.0.1`. Loopback http keeps the key on this Mac; production stays https. Proposed fold-back
+   to 09D §4 for the orchestrator.
+2. **Headers.** Every API call: `X-API-KEY: <key>` (read through the redacting secrets, §4.2), `X-Beyo-Activity:
+   user|background` per MC-MG16 (always explicit), `Accept: application/json`. Wake calls: no key, no
+   `X-Beyo-Activity`. The key is attached only when the call's URL starts with the configured server address; the
+   transport never follows a redirect (`Policy::none()`): a 3xx is `BadReply("redirect")`.
+3. **Answers → core.** 200 with `{"ok": true, "data": …}` → the data. 401 → `Refused`. 404 whose body is
+   `{"detail": "Not Found"}` (no `ok`) → `NotDeployed`. 404/409/422 with `{"ok": false, "error": "CODE: message"}` →
+   `Rejected { status, refusal }`, the code being the text before the first `:` mapped: `WORKER_NOT_FOUND` →
+   `WorkerUnknown`, `WORKER_NOT_PHOTOGRAPHER` → `WorkerNotAllowed`, `PAUSE_REASON_INVALID` → `ReasonInvalid`,
+   `ITEM_NOT_FOUND` → `ItemUnknown`, `ITEM_REF_CONFLICT` and `ITEM_AMBIGUOUS` → `ItemUnclear`, `NO_PHOTOGRAPHY_TASK` →
+   `NoTask`, `INSTANCE_SUPERSEDED` → `Superseded`, `PHOTOGRAPHY_REF_MISMATCH` → `RefMismatch`, `STEP_NOT_OPEN` →
+   `StepNotOpen`, `NO_RECORDED_TIME` → `NoRecordedTime`, `INVALID_REQUEST` → `InvalidRequest`, any other →
+   `Other(code)`. A 422 without the envelope (FastAPI's `{"detail": [...]}`, Manager
+   `routers/http/validation_logging.py`) → `Rejected { 422, InvalidRequest }`. 502/503/504 (body not read), a
+   connection error, or the 15 s timeout → `Asleep`. Any other 5xx → `Server(status)`. Anything else, or a 200 body
+   that does not parse → `BadReply`.
+4. **Bodies.** Activity: `instanceId`, `sequence`, `intent`, `takeOver`, `sessionRef` (the session id in decimal,
+   e.g. `"42"`), `observedAt` (RFC 3339 UTC with milliseconds), `activity` (`null`, or `kind` `photography_task` with
+   `item`; or `non_task` with `pauseReasonId`, `item` when known, `description` when unlinked). `ItemRef` keys are sent
+   only when present (MC-MG14 §1). The serialised bytes of a request are built once and kept for its retries (MC-MG11
+   §5).
+5. **Wake service.** `POST /system/wake`, `GET /system/status`: 200 with `version` 1 → `WakeStatus` by `state`
+   (`READY`, `STARTING` with `phase` and `retry_after_seconds`, `SLEEPING`, `FAILED` with `needs_operator`); a version
+   other than 1, or an unknown `state` → `Unknown`; 429, 5xx, connection error or timeout → `WakeError::RateLimited`
+   (all "wait 5 s and continue", wake §3.5); 403/404 → `WakeError::Refused(status)`; anything else → `Unavailable`.
+6. **The fake** (`crates/testkit/src/fake_manager.rs`): implements `ManagerHttp`. Records every call as
+   `FakeCall { method, host, path, query, activity_header: Option<String>, key_sent: bool, body: Option<Json> }`
+   (never the key's value). Answers, per route, from a script queue first (`script(route, answers)`, each answer a
+   status and a raw body, or `Hang` = a timeout, or `Refuse` = a connection error), else from a small **model**: the
+   workers and reasons of §4.8; an activity per worker (`owner_instance_id`, `last_sequence`, `current`, `ended`)
+   applying contract §6.2 and §6.6 with the observed quirks (a `takeOver` retry from a superseded instance is applied
+   as a fresh takeover, probe P1; a heartbeat after a leave answers `ended` with `ended: null`, probe P3; a non-owner
+   `set` without `takeOver` → 409 `INSTANCE_SUPERSEDED`, probe P4); items `PSMT-01…05` (article numbers
+   `PSMA-01…05`, ids `itm_1…itm_5`) mirroring §14.1's five behaviours (status, complete, mark; made-up test values,
+   the same names as the local seed); a search over them by prefix; image bytes on `https://img.test/…` when scripted. Wake routes answer only from the script (no
+   model). Helpers: `calls()`, `calls_to(route)`, `set_current(worker, …)` (a change made "in Manager"), `end(worker,
+   reason)`.
+
+### ST — Storage rules
+1. `work_items` rows are written only by the tracker (accepted task work, stored `work_ref`) and by the outbox and the
+   correction (stored `work_ref`); never cleared except with the item's session (ST.3).
+2. The shop-pictures fact is written only by `set_remote_record` with `first_read = true`, for an `origin = linked`
+   item, when the images are not empty and the fact is NULL, in the same transaction (MC-MG10 (c)).
+3. Deleting a session: §4.4's three rules. A detached row is still delivered; its 200 stores no `work_ref` (no item).
+
+### WJ — The wake join (MC-MG15's mechanics)
+1. `WakeFlow` is one value inside `WorkService` (one per app). A caller that got `Asleep` and may wake calls
+   `join(Joiner)`; `Joiner { Set(seq), Heartbeat, Search(query), Test, Correction(session_id) }`. Joining starts the
+   flow if none runs and none is barred (MC-MG15 §4).
+2. Each tick: drop joiners no longer waiting (MC-MG15 §2); none left → the flow ends `nobody`. Otherwise follow the
+   status machine (wake §3.5): `POST /system/wake` once at start; `GET /system/status` when `retry_after_s` has passed;
+   `SLEEPING` → `POST /system/wake` again; `READY` → every joiner is re-sent with its same bytes, up to 3 times 3 s
+   apart while it gets 502/503/504 (none of these starts a wake); `FAILED` → end `failed` (barred until Try again);
+   `RateLimited` → next check in 5 s; `Refused` → end `refused` (settings error); `Unknown` → end `unknown`; 15 minutes
+   of `mono` since the first wake → end `too_long`.
+3. Any non-asleep answer to any Manager call of this app, and `READY`, also release the outbox's asleep wait (MC-MG12
+   §6 (a)): `WorkService` keeps `last_awake_mono`, which the outbox lane reads.
+
+4. **A `set` naming nothing never joins a flow** (it got `Asleep`, or it replaces a waiting `set`): a sleeping
+   Manager has already stopped all time (its sweeper; 09D §6.5's reasoning for the launch). The applied activity
+   becomes null and the request is done; with nobody else waiting the flow ends (09D §6.7 "the flow stops when nobody
+   waits (session left …)").
+5. **Replacement.** While a `set` waits in a flow, a change of D builds the new `set` at once (new sequence) and it
+   waits in the old one's place (09D §6.7 "a newer `set` replaces an older waiting one"); MC-MG11 §3's coalescing
+   applies to a `set` in flight or waiting for a retry.
+
+### WR — The window's two reports (MC-MG8 §3, MC-MG9 §1 (a))
+1. `useCaptureTarget` (`apps/desktop/src/App.tsx`) calls `workTargetReport(target)` on every change of its
+   `sessionId` argument **that is not a follow** (the branch where `marked.target === target` reports nothing), before
+   the activatable gate, so archived and shop-only items are reported; session 1 and `undefined` are reported as
+   `null`. The first value after mount is reported too (launch, MC-MG8 §5).
+2. `useWorkInput` (new, `apps/desktop/src/features/manager/useWorkInput.ts`, mounted once in `App.tsx`): one
+   capture-phase listener each for `keydown`, `pointerdown`, `wheel` on `window`; calls `workInput()` at once, then at
+   most once per 15 000 ms (leading edge).
+
+## 6. Delegated choices decided once (each one sentence in a narrative's "Choices made for you")
+- **D1** Loopback http allowed for the server and wake addresses (AD.1) so the local Manager can be used; production
+  stays https.
+- **D2** The local launcher's key is made once and kept in `~/.psm-local-manager/` (outside the repo), so the owner
+  pastes it into Settings → Manager once; the launcher prints the file path, never the key.
+- **D3** Continue and Track here are one backend command; the latch held decides which one it is.
+- **D4** With no key the indicator shows `Time tracking off`, a link to Settings → Manager (M-MG5 "the indicator says
+  why tracking is off"); idle or no session shows nothing.
+- **D5** "Tracking resumed" shows for 4 s, then the current state.
+- **D6** Every non-read phone request (every POST under `/api/phone/v1/`) counts as an activity signal; reads,
+  previews and live-view frames never (MC-MG9 §1 (b) lists the actions; the other POSTs, e.g. focus or moving a
+  photo, are a photographer at work too).
+- **D7** The header photographer picker is a save of the Manager settings: it clears an Off latch and releases held
+  rows, as a save of the page does.
+- **D8** The shop's search stays on the commerce port; the item supplier has one adapter (Manager). Moving the shop
+  behind the supplier would touch the shop search's tested behaviour for no gain now.
+- **D9** "Only if cheap" (09D §11): the Health row ships (MG7); the item status line and the category mapping table do
+  not.
+- **D10** Correction answers other than `marked`/`already_marked`/`NO_RECORDED_TIME`/`NO_PHOTOGRAPHY_TASK` show
+  `Manager unavailable` and are logged.
+- **D11** A search that waited for a wake answers through `work_search_ready`; the box shows `Starting Manager…` in the
+  group meanwhile.
+- **D12** Two lanes (activity, outbox) so a slow outbox call never delays a `set` (TK.2).
+
+## 7. Tracker and milestones
+Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current: all nine
+`NOT_STARTED` (2026-12-11). Counts derived from the plan files (`grep -cE '^\| MG[0-9]+·C[0-9]+\([a-z]\)'` for rows;
+distinct `MG…·C<n>` for criteria), 2026-12-11:
+| Id | Builds | Units | Criteria | Rows | Implementer | Difficulty | depends_on | Useful on its own |
+|---|---|---|---|---|---|---|---|---|
+| `MG1_connection` | ports, adapter, fake, settings + key, Settings commands, local launcher | 4 | 18 | 48 | default | normal | — | the local Manager starts; the backend talks to it (no screen yet) |
+| `MG2_settings_page` | Settings → Manager, kit status pill + secret field, "Who's shooting?" | 3 | 10 | 24 | fable | normal | MG1 | connect, test, pick photographers and the reason |
+| `MG3_activity_tracker` | tracked session, idle, published?, the sender, answers, latches, launch/quit, window reports | 4 | 25 | 68 | default | high | MG2 | Manager books the photographer's time (asleep = retry) |
+| `MG4_wake_flow` | one shared wake flow, joiners, Try again, no night knocking | 2 | 13 | 30 | default | high | MG3 | a sleeping Manager is woken |
+| `MG5_time_indicator` | the header indicator, every state and phase, Continue / Track here / Try again | 2 | 8 | 20 | fable | normal | MG4 | the photographer sees the tracking state |
+| `MG6_manager_search` | supplier search with wake, fold, pick, images in memory, correction backend | 3 | 14 | 36 | default | normal | MG5 | no screen change |
+| `MG7_completion_outbox` | the row in the publish commit, the sender, status read and mark, Stockholm hours, held rows | 3 | 20 | 48 | default | high | MG6 | Manager hears of every publish |
+| `MG8_search_and_correction_screens` | "In Manager" group, pick, correction dialog, held rows | 2 | 9 | 23 | fable | normal | MG7 | find pieces in Manager; correct a wrong time |
+| `MG9_live_check` | the scripted run against the local Manager and its readback | 1 | 6 | 15 | default | normal | MG8 | the end-to-end evidence |
+| **Total** | | **24** | **123** | **312** | | | | |
+
+## 8. Environment (verified on this Mac, 2026-12-11, this worktree, HEAD `78c47a0a`)
+| What | Command (repo root unless stated) | Measured |
+|---|---|---|
+| Manager's local Postgres and Redis | `docker ps` | `app-postgres-1` healthy on `0.0.0.0:5433`, `app-redis-1` healthy on `0.0.0.0:6380` |
+| Manager's Python | `~/Desktop/Developer/BeyoApps_2025/ManagerBeyo-app/backend/app/.venv/bin/python` | present; Manager's `app/.env` points at `localhost:5433` / `localhost:6380` |
+| Manager's simulator, once | `cd ~/Desktop/Developer/BeyoApps_2025/ManagerBeyo-app/backend/app && .venv/bin/python -m scripts.session_manager_simulator --only canonical_flow` | **12 passed, 0 failed**, ≈ 5 s; server on `http://127.0.0.1:<free port>/api/v1`; its database dropped afterwards; Manager's `git status --short` empty (HEAD `944cb02c`) |
+| The simulator's reusable parts (read, not run separately) | `scripts/session_manager_simulator.py` | `SIM_DB` (module global, read at call time), `_configure_environment()` (refuses a non-localhost `DATABASE_URL`; sets its own DB, key, Redis prefix, `SLEEP_MODE_ENABLED=false`), `_recreate_database`, `_drop_database`, `_migrate`, `Processes`, `_seed` (the pattern for our seed), `_step_states`, `_task_state`, `_open_declaration`, `_working_records`, `_last_heartbeat`; workers `beyo_manager.workers.{recurring_scheduler_runner, task_router_process, tasks_worker}` started with `-m`; importable without editing Manager (the inventory's probe script imported it) |
+| Local launcher (MG1·U4) | `tools/manager_local/run.sh up` / `read` / `sleep` / `key` | — (built in MG1) |
+| Rust | not run by planning | the suite's measured values in `master_plan_illustrator.md` §8 stand (one stem ≈ 13 s incl. build; full suite ≈ 9 min warm); one cargo at a time (flow §4A) |
+| Behaviour tests, one stem | `cargo test -p psm-testkit --test suite -- manager::mg3_sender::` | per §4.8 |
+| Bindings | `cd apps/desktop && npm run build && cd ../.. && cargo test -p psm-desktop export_bindings` | regenerates `apps/desktop/src/services/bindings.ts` |
+| UI tests | `cd apps/desktop && npx vitest run src/features/manager src/components/settings-kit src/lib/query` | — |
+| Dev app on scratch data (try-outs) | `cd apps/desktop && PSM_DATA_DIR=$HOME/psm-manager-dev npm run tauri -- dev` | — (the Keychain is shared with the installed app; §3 Security) |
+Closing gate of every backend milestone (MG1, MG3, MG4, MG6, MG7, MG9), once, one command after the other, never in
+the background, never piped into `head`: `cd apps/desktop && npm run build` · `cargo test --workspace` ·
+`cargo clippy --workspace --all-targets -- -D warnings` · `cargo fmt --all -- --check` · `cd apps/desktop && npm run
+typecheck` · `npm test`. Of the screen milestones (MG2, MG5, MG8): `cd apps/desktop && npm run build` · `npm run
+typecheck` · `npm test` · and `cargo test -p psm-desktop --lib` if a Rust file changed. If reality disagrees with this
+table, the session updates it.
+
+## 9. Sequencing
+`MG1_connection` → `MG2_settings_page` → `MG3_activity_tracker` → `MG4_wake_flow` → `MG5_time_indicator` →
+`MG6_manager_search` → `MG7_completion_outbox` → `MG8_search_and_correction_screens` → `MG9_live_check`, strictly.
+MG1 needs a green baseline on this branch. A run that stops: after MG1, the local Manager starts and the backend can
+reach it (no screen change; tracking cannot be switched on without a page); after MG2, Settings → Manager connects and
+lists photographers and reasons, the header names who's shooting; after MG3, Manager books time for what is on screen
+(a sleeping Manager is retried, not woken); after MG4, a sleeping Manager is woken; after MG5, the header shows the
+state; after MG6, nothing new on screen; after MG7, every publish tells Manager; after MG8, Manager's pieces are found
+and picked in New session, and a wrong time can be corrected; after MG9, the end-to-end evidence. Manager off (no key,
+refused, not deployed, no network) never changes the app's other behaviour at any stop (M-MG5; each backend milestone
+has a row for it).
+
+**Contract resolution** (where each contract is carried out; every MC-MG and M-MG has a home):
+| Contract / measure | Milestone · unit |
+|---|---|
+| MC-MG1, MC-MG2, MC-MG3, MC-MG11 | MG3·U2–U3 (sender, answers), U4 (quit); asleep MG4 |
+| MC-MG4, MC-MG12 | MG7·U1–U3 |
+| MC-MG5, MC-MG10 | MG3·U1 |
+| MC-MG6, MC-MG14 | MG1·U1 (`item_ref`), MG6·U1–U2 |
+| MC-MG7, MC-MG15 | MG4·U1–U2; search joiner MG6·U1; correction joiner MG6·U3; outbox never MG7·U3 |
+| MC-MG8, MC-MG9 | MG3·U1, U4 (window reports, lock/sleep) |
+| MC-MG13 | MG3·U3 (accepted task work, stored ref), MG7·U2 (status read, mark), MG6·U3 (correction) |
+| MC-MG16 | MG1·U2 (headers, key, timeout, redirects), each call's milestone (its header row) |
+| M-MG1 | MG3·U2 (scripted day on the fake), MG9 (live) |
+| M-MG2 | MG7·U1–U2, MG9 (live probe) |
+| M-MG3 | MG3·U2 |
+| M-MG4 | MG3·U3, MG5 (states), MG9 (live) |
+| M-MG5 | MG3·U4 (no key / 401 / 404 / no network: capture, search, publish unchanged), MG6·U1, MG7·U1 |
+| M-MG6 | MG6·U1–U2, MG8·U1 |
+| M-MG7 | MG4·U1–U2 (wake §5's 13 rows: 12 there; row 3's search half MG6·C3(b); the outbox row MG7·C13(b)) |
+| M-MG8 | MG3·U1 |
+| M-MG9 | MG3·U1 |
+| M-MG10 | MG3·U2–U4 |
+| M-MG11 | MG7·U1–U3, MG3·U3 |
+| M-MG12 | MG1·U1–U2, MG6·U1–U2 |
+
+## 10. Log
+- v1 2026-12-11 — planned from 09D (RATIFIED, inventory E32–E33). Nine milestones; launcher moved into MG1; tracker and
+  wake split; loopback http (AD.1) proposed as a fold-back to 09D §4.
+
+## 11. The phone's Manager search (owner 2026-12-11, 09D §5, E35) — MG6·U4, MG8·U3
+Names (exact; new):
+- `GET /api/phone/v1/items/search/manager?q=` → `{ state: "hits"|"waking"|"unavailable"|"off", items: PhoneSupplierHit[],
+  truncated, phase }`; `PhoneSupplierHit = { kind: "manager", supplier_id, sku, barcode, category, upholstery: {name, code}|null,
+  proposed_type, folded: null | {kind: "item", item_id} | {kind: "shop", external_id} }`. It calls the same
+  `WorkService` search as `items_search_supplier` (header `user`, joins a wake) and the same `fold` against the phone's
+  own Mac and shop answers for that query (`session_actions::search_items` / `search_shop`); never a URL.
+- `GET /api/phone/v1/items/search/manager/image?q=&supplier_id=&which=preview|swatch` → `{ data_url: string|null }`
+  (`items_supplier_image`'s bytes, from memory).
+- `StartFrom::Supplier { supplier_id, folded, sku, title, item_type, barcode }` (serde `kind: "supplier"`) in
+  `session_actions::start`: runs the MG6·U2 pick (`item_pick_supplier`'s service) and then `start`'s usual session
+  step; a pick refusal answers as `start` refuses today (05B texts, `sku_collision` / `sku_in_shop`).
+- Phone `api.ts`: `searchManager(token, q, signal)`, `managerImage(token, q, supplier_id, which)`; `StartFrom` gains
+  `{ kind: 'supplier', … }`; `ItemHit`-like rows rendered by `apps/desktop/src/phone/components/ManagerGroup.tsx` (new)
+  inside `SessionsScreen.tsx`'s start list.
+- Waking on the phone: the route answers `waking` with `phase`; the phone asks the same route again every 3 s while the
+  box still holds that text and the answer is `waking` (a call to this Mac only: a waiting search joins the one wake
+  flow and sends nothing to Manager, MC-MG15); a phone search counts as "still waiting" (MC-MG15 §2) while it was
+  asked within the last 10 s.
+- Texts: as §4.9's Mac group (`In Manager`, `More in Manager: type more`, `Nothing in Manager`, `Manager unavailable`,
+  `Starting Manager…`, `· in Manager`).
+

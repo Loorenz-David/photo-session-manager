@@ -564,6 +564,66 @@ pub fn ensure_retention_columns(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// MG3 (book 09D MC-MG10 (c), MC-MG13; master plan §4.4): the write-once shop-pictures fact on
+/// `item_retention` and the `work_items` table. The fact is backfilled once, in the step that adds
+/// the column: an adopted item (`origin = linked`) whose pictures were read and that has at least
+/// one recorded picture. Later opens find the column and change nothing.
+pub fn ensure_work_tables(conn: &Connection) -> rusqlite::Result<()> {
+    if !has_column(conn, "item_retention", "shop_pictures_at")? {
+        let tx = conn.unchecked_transaction()?;
+        tx.execute(
+            "ALTER TABLE item_retention ADD COLUMN shop_pictures_at INTEGER",
+            [],
+        )?;
+        tx.execute(
+            "UPDATE item_retention SET shop_pictures_at = remote_checked_at \
+             WHERE remote_checked_at IS NOT NULL \
+             AND item_id IN (SELECT id FROM items WHERE origin='linked') \
+             AND EXISTS (SELECT 1 FROM archived_images a WHERE a.item_id = item_retention.item_id)",
+            [],
+        )?;
+        tx.commit()?;
+    }
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS work_items (
+            item_id INTEGER PRIMARY KEY,
+            task_first_at INTEGER,
+            task_last_at INTEGER,
+            work_ref TEXT,
+            work_ref_at INTEGER
+        );",
+    )?;
+    // MG7 (MC-MG12 §2–§3, R-MG8): the photographer frozen at confirmation, and the completion
+    // outbox (the id is the delivery order).
+    if !has_column(conn, "publish_items", "frozen_worker")? {
+        conn.execute(
+            "ALTER TABLE publish_items ADD COLUMN frozen_worker TEXT",
+            [],
+        )?;
+    }
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS work_completions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER,
+            item_id INTEGER,
+            session_ref TEXT NOT NULL,
+            worker_id TEXT NOT NULL,
+            item_ref TEXT NOT NULL,
+            work_ref TEXT,
+            untracked INTEGER NOT NULL,
+            state TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            next_at INTEGER NOT NULL,
+            held_reason TEXT,
+            result TEXT,
+            final_at INTEGER,
+            created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS work_completions_due ON work_completions(state, id);
+        CREATE INDEX IF NOT EXISTS work_completions_final ON work_completions(state, final_at);",
+    )
+}
+
 /// CR8 ET1, ET3: the property rules of shooting templates (five tables, `IF NOT EXISTS`, on every
 /// open; no numbered migration). An older build never reads them. `template_rule_shots` ids start
 /// at `RULE_SHOT_ID_BASE` (2^40): `sqlite_sequence` is seeded once, so an added shot's id is never

@@ -2,6 +2,7 @@ use crate::clock::ManualClock;
 use crate::fake_capture_one::FakeCaptureOneScripting;
 use crate::fake_commerce::FakeCommerce;
 use crate::fake_label_files::FakeLabelFiles;
+use crate::fake_manager::FakeManager;
 use crate::fake_pricing::FakePricing;
 use crate::fake_processes::FakeProcessList;
 use crate::fake_secrets::FakeSecrets;
@@ -50,10 +51,15 @@ pub struct TestApp {
     pub trash: Arc<FakeTrash>,
     /// C1: the fake Pricing server behind the conversations adapter (`with_pricing…` only).
     pub pricing: Option<Arc<FakePricing>>,
+    /// MG1: the fake Manager behind the Manager adapter (`with_manager` only).
+    pub manager: Option<Arc<FakeManager>>,
     /// L3: the label files (previews and saved PDFs, under the test's own folder; never `sips`
     /// nor `open`), installed in every constructor.
     pub label_files: Arc<FakeLabelFiles>,
     next_hook: AtomicU64,
+    /// MG7: whether [`TestApp::tick`] leaves the completion outbox alone (rows that must be
+    /// looked at as their publish committed them).
+    outbox_paused: std::sync::atomic::AtomicBool,
 }
 
 /// C1: the connected shop of [`TestApp::with_pricing`] (a fake domain).
@@ -760,8 +766,10 @@ impl TestApp {
             research,
             trash,
             pricing,
+            manager: None,
             label_files,
             next_hook: AtomicU64::new(1),
+            outbox_paused: std::sync::atomic::AtomicBool::new(false),
         })
     }
     /// C1: the wired app with a fake shop on [`PRICING_SHOP`] and the fake Pricing server, which
@@ -778,6 +786,41 @@ impl TestApp {
             None,
             Some(Self::fake_pricing_server()),
         )
+    }
+    /// MG1 (master plan §4.8): the wired app with the fake shop (as [`Self::with_pricing`]) and
+    /// the fake Manager behind the Manager adapter: it accepts
+    /// [`crate::fake_manager::MANAGER_KEY`]; no key is saved and `settings.json` has no
+    /// `work_tracker` slot. The app is reopened once so the fake is the transport from the start.
+    pub fn with_manager() -> Result<Self> {
+        let mut app = Self::with_fake_shop()?;
+        let fake = Arc::new(FakeManager::default());
+        psm_integrations::work::with_test_manager(&app.app.paths, fake.clone());
+        app.manager = Some(fake);
+        app.kill_and_restart()?;
+        Ok(app)
+    }
+    /// MG9 (live check): [`Self::with_fake_shop`] with `transport` behind the Manager adapter
+    /// (the live run passes the real `ReqwestManager` behind its host guard); capture and commerce
+    /// stay fake. No key is saved; reopened once so the transport is used from the start.
+    pub fn with_manager_transport(
+        transport: Arc<dyn psm_integrations::work::manager::transport::ManagerHttp>,
+    ) -> Result<Self> {
+        let mut app = Self::with_fake_shop()?;
+        psm_integrations::work::with_test_manager(&app.app.paths, transport);
+        app.kill_and_restart()?;
+        Ok(app)
+    }
+    /// MG7: [`TestApp::tick`] stops ticking the completion outbox (its rows stay as committed).
+    pub fn pause_outbox(&self) {
+        self.outbox_paused.store(true, Ordering::SeqCst);
+    }
+    /// MG7: [`TestApp::tick`] ticks the completion outbox again.
+    pub fn resume_outbox(&self) {
+        self.outbox_paused.store(false, Ordering::SeqCst);
+    }
+    /// MG1: the fake Manager (`with_manager` apps only).
+    pub fn fake_manager(&self) -> &FakeManager {
+        self.manager.as_deref().expect("fake Manager configured")
     }
     /// C1: [`Self::with_pricing`] without a commerce integration (the connected shop is none).
     pub fn with_pricing_no_shop() -> Result<Self> {
@@ -869,6 +912,13 @@ impl TestApp {
         // R7·U1: one turn of the research runner (skipped while another thread is in one).
         self.app.research_tick(self.clock.now_ms())?;
         self.app.camera_runtime.tick(self.clock.mono());
+        // MG3 (master plan §4.8): the work service's activity lane…
+        self.app.work.tick()?;
+        // …and MG7's outbox lane (after it: a completion leaves after the `set` its commit
+        // caused, as two lanes would usually order them).
+        if !self.outbox_paused.load(Ordering::SeqCst) {
+            self.app.work.outbox_tick()?;
+        }
         Ok(count)
     }
     pub fn camera_runtime(&self) -> Arc<psm_integrations::camera::runtime::CameraRuntime> {

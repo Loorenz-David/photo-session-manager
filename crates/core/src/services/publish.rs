@@ -113,6 +113,9 @@ pub struct PublishService {
     remote: std::sync::OnceLock<Arc<crate::services::remote::RemoteItems>>,
     /// ID4: the illustrator's side of publishing the dimension drawings.
     drawings: std::sync::OnceLock<Arc<dyn PublishDrawings>>,
+    /// MG7 (09D §7): the work tracker's side of a publish (the frozen photographer, the
+    /// completion row); `None` in bare services (no row is ever written).
+    work: std::sync::OnceLock<Arc<dyn crate::ports::work::PublishWork>>,
 }
 
 /// The integration whose links and stock this service writes.
@@ -272,7 +275,13 @@ impl PublishService {
             stock_locations: Mutex::new(None),
             remote: std::sync::OnceLock::new(),
             drawings: std::sync::OnceLock::new(),
+            work: std::sync::OnceLock::new(),
         }
+    }
+
+    /// MG7 (MC-MG12): where the photographer to freeze and the completion row come from.
+    pub fn set_work(&self, work: Arc<dyn crate::ports::work::PublishWork>) {
+        let _ = self.work.set(work);
     }
 
     /// ID4: where the illustrator's approval setting and WebP files are read.
@@ -953,6 +962,8 @@ impl PublishService {
                 stocks.insert(p.session_id, choice);
             }
         }
+        // MG7 (R-MG8): the photographer chosen on this Mac now is frozen into every item.
+        let frozen_worker = self.work.get().and_then(|work| work.frozen_worker());
         let at = self.clock.now_ms();
         let mut run_id = 0;
         let mut item_ids = Vec::new();
@@ -1076,6 +1087,7 @@ impl PublishService {
                     export_run_id: None,
                     details_only: p.details_only,
                     frozen_illustrations: approved.kept,
+                    frozen_worker: frozen_worker.clone(),
                 };
                 let held = row.step == PublishStep::Held;
                 item_ids.push((tx.insert_publish_item(&row)?, p.session_id, held));
@@ -1219,6 +1231,7 @@ impl PublishService {
                             return Ok(());
                         }
                     }
+                    let local_item_id = self.store.session(item.session_id)?.session.item_id;
                     let mut text = String::from("Published");
                     if self.condition_key()?.is_none() && !item.frozen_condition.is_empty() {
                         text.push_str(&format!(
@@ -1231,8 +1244,23 @@ impl PublishService {
                             ". Dimension drawings were not published: {sentence}"
                         ));
                     }
-                    self.store
-                        .complete_publish_item(item.id, self.clock.now_ms(), &text)?;
+                    // MG7 (MC-MG12 §1): the completion row, built by core, committed with
+                    // the success or not at all.
+                    let completion = match (self.work.get(), local_item_id) {
+                        (Some(work), Some(local)) => crate::services::work::outbox::new_completion(
+                            work.as_ref(),
+                            item.frozen_worker.as_deref(),
+                            item.session_id,
+                            local,
+                        )?,
+                        _ => None,
+                    };
+                    self.store.complete_publish_item(
+                        item.id,
+                        self.clock.now_ms(),
+                        &text,
+                        completion.as_ref(),
+                    )?;
                     self.log_timing(&item);
                     self.with_live(item.id, |live| {
                         live.error = None;
