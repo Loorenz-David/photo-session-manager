@@ -1861,6 +1861,16 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   picker, mounted in both variants of `features/shell/Header.tsx` before `CameraDot`: a kit `Menu` named by the
   photographer shooting now, else `Who's shooting?`; items are the chosen photographers, then `Nobody`
   (`workPhotographerSet`, remembered by the Mac); it renders nothing while Settings → Manager has no photographers.
+  **The time indicator (MG5; book `09D` §6.4, §6.7, card 7; `master_plan_manager.md` §4.9, §6 D3–D5).**
+  `features/manager/TimeIndicator.tsx`, mounted in both variants of `Header.tsx` after the picker and before
+  `CameraDot`, reads `reads.workState()` (`work_state`, key `['work','state']`; `work_changed` reads it again) and
+  draws it as the kit's `StatusPill` (the pill is the `role="status"`, `aria-live="polite"` element; the wake's phase
+  is its `detail`; a long text ends in the kit's ellipsis with the whole text as `title`). The words, the tone and the
+  action of every state come from one pure mapping, `stateView` in `features/manager/texts.ts` (`INDICATOR`): Continue
+  and Track here → `workContinue`, Try again → `workWakeRetry`, Settings → `openSettingsSection('manager')`; `Time
+  tracking off` is itself a kit button that opens Settings → Manager; idle (or a state the window does not know)
+  shows nothing. **The window computes and shows no time**: no `Date`, no interval, no duration in `features/manager/`;
+  the only timer keeps `Tracking resumed` for 4 s (D5).
   **The Dimensions category (VA2; book `08E` VA-D3, VA-D5, VA-D6; master plan settings §5 SH.3, SH.6, UD).**
   `SettingsPage` holds where Dimensions is (SH.1: `{itemType, subPage: 'measurements' | 'views', viewId, setId}`) and
   hides `LegacyPages` while Dimensions is shown (`LegacyPages` has no dimensions section any more).
