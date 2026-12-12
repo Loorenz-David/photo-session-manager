@@ -102,8 +102,8 @@ Docs: `docs/implementation/plans/MT1A_activity_signal.md` (Tracker line, Review 
 No tool-recorded state (no archgraph in this repo). No mutation-probe files (flow §4: none).
 
 ## Checkpoint SHA
-One unit, one commit: see the `CHECKPOINT (not approved): MT1A_activity_signal U1` commit (its SHA is in the final
-chat line of the session; `git log --grep "CHECKPOINT (not approved): MT1A"`).
+U1: `a046d335` (`CHECKPOINT (not approved): MT1A_activity_signal U1 — …`). This SHA line was added after the
+commit; the runner commits the handoff.
 
 ## Stamp
 | Command | Result |
