@@ -217,15 +217,32 @@ fn mt1_c20c_dev_tape_connects_scans_and_reconnects() {
         .unwrap();
     assert_eq!(runtime.tape_state().status, TapeStatus::Connected);
     assert_eq!(runtime.tape_state().battery, Some(100));
+    assert_eq!(
+        runtime.tape_state().name.as_deref(),
+        Some("Development tape")
+    );
     runtime.scan(true);
     runtime.pump().unwrap();
     let candidates = runtime.candidates();
     assert_eq!(candidates.len(), 1);
     assert_eq!(candidates[0].device_id.as_deref(), Some("00000000000000d1"));
     assert_eq!(candidates[0].model.as_deref(), Some("T1M 16 ft"));
+    assert_eq!(candidates[0].name, "Development tape");
+    let seen = a.events.0.lock().unwrap().len();
     runtime.reconnect();
     runtime.pump().unwrap();
     assert_eq!(runtime.tape_state().status, TapeStatus::Connected);
+    let statuses = a.events.0.lock().unwrap()[seen..]
+        .iter()
+        .filter_map(|e| match e {
+            psm_core::events::AppEvent::TapeChanged { state } => Some(state.status),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        statuses,
+        vec![TapeStatus::Reconnecting, TapeStatus::Connected]
+    );
 }
 
 #[test]
