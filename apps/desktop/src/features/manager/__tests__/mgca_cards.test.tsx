@@ -7,7 +7,7 @@ import type { SupplierFold, SupplierFoldInput, SupplierSearch } from '@/services
 // MGCa·U3 (plan MGCa_header_avatar_and_cards; book 09D §5, E36; master_plan_manager.md §12 SC, D20): Manager's hits on
 // the same card as the other results of the New session search. Rows MGCa·C10, at `<NewSessionDialog />`; the commands
 // are mocked at `services/work.ts` and `services/items.ts` (the harness of `mg8_search_group.test.tsx`; never the
-// network). The Mac still sends a hit's upholstery and swatch flag (until MGCb): the window reads neither.
+// network). The hit carries the preview and identity fields only.
 
 vi.mock('@/services/work', () => ({
   searchItemsSupplier: vi.fn(), searchItemsSupplierStop: vi.fn(async () => undefined), foldItemsSupplier: vi.fn(),
@@ -26,9 +26,9 @@ import { foldItemsSupplier, itemsSupplierImage, searchItemsSupplier } from '@/se
 type Hit = SupplierSearch['hits'][number];
 const PREVIEW = 'data:image/jpeg;base64,AAAA';
 const SWATCH = 'data:image/png;base64,BBBB';
-const ARMCHAIR: Hit = { supplier_id: 'itm_1', sku: 'PSMT-01', barcode: 'PSMA-01', category: 'Armchair', upholstery: { name: 'Velvet Moss', code: 'VM-1' }, has_preview: true, has_swatch: true, proposed_type: 'Armchair' };
-const PLAIN: Hit = { supplier_id: 'itm_3', sku: 'PSMT-03', barcode: 'PSMA-03', category: null, upholstery: null, has_preview: false, has_swatch: false, proposed_type: null };
-const NO_SKU: Hit = { supplier_id: 'itm_5', sku: null, barcode: 'PSMA-05', category: 'Dining', upholstery: null, has_preview: false, has_swatch: false, proposed_type: null };
+const ARMCHAIR: Hit = { supplier_id: 'itm_1', sku: 'PSMT-01', barcode: 'PSMA-01', category: 'Armchair', has_preview: true, proposed_type: 'Armchair' };
+const PLAIN: Hit = { supplier_id: 'itm_3', sku: 'PSMT-03', barcode: 'PSMA-03', category: null, has_preview: false, proposed_type: null };
+const NO_SKU: Hit = { supplier_id: 'itm_5', sku: null, barcode: 'PSMA-05', category: 'Dining', has_preview: false, proposed_type: null };
 const OAK: Item = { id: 9, sku: 'PSMT-09', title: 'Oak chair', item_type: 'Chair', folder_key: 'PSMT-09', barcode: null, origin: 'local', external_id: null, created_at: 0, updated_at: 0 };
 
 const hits = (found: Hit[]): SupplierSearch => ({ state: 'hits', hits: found, truncated: false, phase: null });

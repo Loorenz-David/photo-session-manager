@@ -1,6 +1,7 @@
 //! Pure work-tracking rules.
 use crate::domain::work::{
     ActivityState, Desired, ItemRef, ItemStatus, OffReason, StepState, StepStatus, SupplierHit,
+    WorkSettings,
 };
 
 /// A launch may claim only a running activity left by this database's previous launch.
@@ -8,6 +9,18 @@ pub fn launch_take_over(state: &ActivityState, previous: Option<&str>) -> bool {
     state.current.is_some()
         && previous
             .is_some_and(|id| !id.is_empty() && state.owner_instance_id.as_deref() == Some(id))
+}
+
+/// A sole listed photographer shoots automatically; a valid explicit choice wins.
+pub fn shooting(settings: &WorkSettings) -> Option<String> {
+    if let Some(chosen) = settings
+        .current
+        .as_ref()
+        .filter(|id| settings.photographers.iter().any(|p| p.worker_id == **id))
+    {
+        return Some(chosen.clone());
+    }
+    (settings.photographers.len() == 1).then(|| settings.photographers[0].worker_id.clone())
 }
 
 fn clean(value: Option<&str>) -> Option<String> {
@@ -276,6 +289,42 @@ pub fn desired(inputs: &DesiredInputs) -> Desired {
 mod tests {
     use super::*;
     #[test]
+    fn mgcb_c8_shooting_value_table() {
+        use crate::domain::work::Photographer;
+        let a = Photographer {
+            worker_id: "wrk-a".into(),
+            username: "A".into(),
+        };
+        let b = Photographer {
+            worker_id: "wrk-b".into(),
+            username: "B".into(),
+        };
+        let base = WorkSettings {
+            enabled: false,
+            server: String::new(),
+            wake_server: String::new(),
+            photographers: vec![],
+            current: None,
+            pause_reason: None,
+            idle_minutes: 10,
+        };
+        for (listed, current, expected) in [
+            (vec![], None, None),
+            (vec![a.clone()], None, Some("wrk-a")),
+            (vec![a.clone(), b.clone()], None, None),
+            (vec![a.clone(), b.clone()], Some("wrk-b"), Some("wrk-b")),
+            (vec![a.clone()], Some("wrk-b"), Some("wrk-a")),
+            (vec![a.clone(), b.clone()], Some("unknown"), None),
+        ] {
+            let settings = WorkSettings {
+                photographers: listed,
+                current: current.map(str::to_owned),
+                ..base.clone()
+            };
+            assert_eq!(shooting(&settings).as_deref(), expected, "{current:?}");
+        }
+    }
+    #[test]
     fn mgcb_c2_launch_take_over_value_table() {
         use crate::domain::work::{CurrentActivity, WorkKind};
         let current = CurrentActivity {
@@ -441,7 +490,6 @@ mod tests {
             sku: sku.map(Into::into),
             barcode: code.map(Into::into),
             category: None,
-            upholstery: None,
             preview: None,
         }
     }

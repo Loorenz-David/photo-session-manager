@@ -210,14 +210,7 @@ pub struct SupplierHit {
     pub sku: Option<String>,
     pub barcode: Option<String>,
     pub category: Option<String>,
-    pub upholstery: Option<Upholstery>,
     pub preview: Option<PreviewRef>,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Upholstery {
-    pub name: String,
-    pub code: Option<String>,
-    pub swatch_url: Option<String>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PreviewRef {

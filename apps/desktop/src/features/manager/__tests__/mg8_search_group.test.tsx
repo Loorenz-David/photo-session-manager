@@ -31,8 +31,8 @@ import { foldItemsSupplier, itemPickSupplier, itemsSupplierImage, searchItemsSup
 type Hit = SupplierSearch['hits'][number];
 const PREVIEW = 'data:image/jpeg;base64,AAAA';
 const SWATCH = 'data:image/png;base64,BBBB';
-const ARMCHAIR: Hit = { supplier_id: 'itm_1', sku: 'PSMT-01', barcode: 'PSMA-01', category: 'Armchair', upholstery: { name: 'Velvet Moss', code: 'VM-1' }, has_preview: true, has_swatch: true, proposed_type: 'Armchair' };
-const PLAIN: Hit = { supplier_id: 'itm_3', sku: 'PSMT-03', barcode: 'PSMA-03', category: null, upholstery: null, has_preview: false, has_swatch: false, proposed_type: null };
+const ARMCHAIR: Hit = { supplier_id: 'itm_1', sku: 'PSMT-01', barcode: 'PSMA-01', category: 'Armchair', has_preview: true, proposed_type: 'Armchair' };
+const PLAIN: Hit = { supplier_id: 'itm_3', sku: 'PSMT-03', barcode: 'PSMA-03', category: null, has_preview: false, proposed_type: null };
 const CHAIR: Hit = { ...PLAIN, category: 'Chair', proposed_type: 'Chair' };
 const NO_SKU: Hit = { ...PLAIN, supplier_id: 'itm_5', sku: null, barcode: 'PSMA-05' };
 

@@ -14,3 +14,4 @@ mod mg7_hours;
 mod mg7_row;
 mod mg7_sender;
 mod mgcb_relaunch;
+mod mgcb_shape;

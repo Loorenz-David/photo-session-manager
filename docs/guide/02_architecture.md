@@ -1125,7 +1125,7 @@ of that folder (`variant_background` → `resync_folder`).
 - **Settings and key:** the `work_tracker` slot of `settings.json` (`SettingsFileSlot` in `integrations/src/work/mod.rs`
   fills the defaults; excluded from `App::build`'s rebuild diff, so a save never rebuilds the App); the key in the
   Keychain account `work-tracker-api-key` through a second `RedactingSecrets` (registered for log redaction on set and
-  first read). `Lanes.work` (`WorkRuntime`) holds the process's `instanceId` (`psm-<uuid>`) across rebuilds.
+  first read). `Lanes.work` (`WorkRuntime`) holds the process's `instanceId` (`psm-<uuid>`) across rebuilds; `work_instance` keeps the last reconciled launch's id in SQLite.
 - **Tests:** `crates/testkit/src/fake_manager.rs` (`FakeManager`, an HTTP-level fake behind `ManagerHttp` with a small
   contract model and script queues; registered per data folder by `work::with_test_manager`), `TestApp::with_manager()`;
   rows in `crates/testkit/tests/suite/manager/`. No test reaches the network or production Manager.
@@ -1155,8 +1155,8 @@ of that folder (`variant_background` → `resync_folder`).
     a target change or a photographer change; fallbacks per (item, item reference): no task → `non_task` with the pause
     reason and the item; can't tell which item → `non_task` without the item; Off answers (401, worker, reason, invalid
     request) last until the next save of Settings → Manager; accepted task work is stored in `work_items`.
-  - *Launch* (§6.5): the first tick after the window's first report or 5 s: `GET` the activity (`user`), then one `set`
-    of D (`takeOver: false`); never wakes, never retried. *Photographer change* (§9): `set` nothing for the old worker,
+  - *Launch* (§6.5): the first tick after the window's first report or 5 s swaps the id in `work_instance`, then `GET`s the activity (`user`) and sends one `set`
+    of D. It takes over only a running activity owned by this Mac's previous launch; never wakes or retries. *Photographer change* (§9): `set` nothing for the old worker,
     then D for the new. *Switching off*: one `set` nothing.
   - *The activity lane* (TK.2): `work::start_activity_lane` in `App::build` (only with `run_startup`) ticks
     `WorkService::tick` every 250 ms; joined in `shutdown` within `BACKGROUND_JOIN_BOUND`. Tests tick it through
@@ -1190,7 +1190,7 @@ of that folder (`variant_background` → `resync_folder`).
     asked (and, for the phone, asked within 10 s); after `READY` the lane re-sends it and says `work_search_ready
     {query}` (`AppEvent::WorkSearchReady`); `items_search_supplier_stop` (the dialog closed) drops the kept answer and
     its images. 401 also turns tracking Off (`KeyRefused`); any other non-hit answer → `unavailable`. The hits handed
-    out (`SupplierHitView`) never hold an address: `has_preview` / `has_swatch` only; `proposed_type` is the shop type
+    out (`SupplierHitView`) never hold an address: `has_preview` only; no upholstery or swatch; `proposed_type` is the shop type
     equal to the category (trimmed, any case; `mechanisms::work::proposed_type`).
   - *Images* (`WorkService::image`, `items_supplier_image`): fetched by the backend through `ItemSupplier::preview`
     (no key, no `X-Beyo-Activity`, the 15 s time-out), turned into a `data:` URL (`mechanisms::work::data_url`) and
@@ -1928,7 +1928,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   opens (and again when the photographer they belong to changes, or after a Test connection that connected), the
   workers when `Add photographer` is pressed; a list that cannot be read shows the Mac's text and is not asked again
   by itself (never a timer: a list never wakes Manager). The Time tracking switch is disabled until a key, a
-  photographer **chosen as shooting** and a pause reason exist (`WorkService::save` refuses otherwise); its note, which
+  photographer **chosen as shooting** and a pause reason exist (`WorkService::save` refuses otherwise); a sole listed photographer is chosen automatically by `shooting` on reads and saves; its note, which
   is also its `title`, names what is missing (`switchNote` in `texts.ts`, §12 SN: `Needs a key, a photographer and a
   pause reason` down to one part, and `Choose who's shooting in the header` when photographers are listed and nobody
   is chosen). `texts.ts` holds §4.9's page texts and the pill's state → text map.

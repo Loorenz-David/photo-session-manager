@@ -22,18 +22,18 @@ use std::time::{Duration, Instant};
 const MANAGER: &str = "/api/phone/v1/items/search/manager";
 const START: &str = "/api/phone/v1/sessions/start";
 
-struct Phone {
+pub(super) struct Phone {
     phone: TestPhone,
     token: String,
 }
 
 impl Phone {
-    fn new(a: &TestApp) -> Self {
+    pub(super) fn new(a: &TestApp) -> Self {
         let phone = TestPhone::start(a);
         let token = phone.pair(a);
         Self { phone, token }
     }
-    fn send(&self, method: &str, path: &str, body: Option<Json>) -> (u16, Json) {
+    pub(super) fn send(&self, method: &str, path: &str, body: Option<Json>) -> (u16, Json) {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -56,7 +56,7 @@ impl Phone {
                 (status, json)
             })
     }
-    fn search(&self, q: &str) -> Json {
+    pub(super) fn search(&self, q: &str) -> Json {
         let (status, body) = self.send("GET", &format!("{MANAGER}?q={q}"), None);
         assert_eq!(status, 200, "{body}");
         body
@@ -131,7 +131,6 @@ fn mg6_c15a_same_search_as_the_mac() {
     assert_eq!(items[0]["sku"], "PSMT-01");
     assert_eq!(items[0]["barcode"], "PSMA-01");
     assert_eq!(items[0]["category"], "Armchair");
-    assert_eq!(items[0]["upholstery"], Json::Null);
     assert_eq!(items[0]["folded"], json!({"kind": "item", "item_id": mac}));
     assert_eq!(items[1]["supplier_id"], "itm_3");
     assert_eq!(items[1]["sku"], "PSMT-03");
@@ -165,10 +164,6 @@ fn mg6_c15c_no_url_ever() {
     let phone = Phone::new(&a);
     let body = phone.search("PSMT");
     assert_eq!(body["items"].as_array().unwrap().len(), 1);
-    assert_eq!(
-        body["items"][0]["upholstery"],
-        json!({"name": "Velvet Moss", "code": "VM-22"})
-    );
     let text = body.to_string();
     assert!(!text.contains("http"), "{text}");
 }
