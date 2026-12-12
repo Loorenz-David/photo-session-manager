@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MGCa — The header avatar, the same cards, the switch's note (book `09D` §4, §5, §6.4; E36–E37; corrections MGC1, MGC3, MGC4)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-12, fable, implement r1: 3 units, checkpoints `c1d016c0` (U1), `94b87cc6` (U2), `9597870b` (U3); 51 rows → 51 new tests (`mgca_kit` 8, `mgca_avatar` 30, `mgca_cards` 4, `mgca_switch_note` 6, `mgca_phone_cards` 3); closing gate once on `9597870b`: build ok, typecheck ok, `npm test` 309 files / 2232 tests, 0 failed; no Rust file changed; 0 owner cards; handoff_MGCa_header_avatar_and_cards_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -340,3 +340,67 @@ configured as in MG2 (addresses `http://127.0.0.1:8765` / `http://127.0.0.1:8766
    (`tools/manager_local/run.sh key` prints it) and open a session: the avatar is back without a dot.
 
 ## Review log
+
+### Implement r1 (2026-12-12, fable)
+**Built.** U1: the kit's `Avatar` (initial or person mark, optional dot) and the `Menu`'s optional `header`, `checked`,
+`heading`, `separatorBefore`, plus `bare` (D22). U2: `ManagerAvatar` (+ `useTrackerView`, `needsAttention`, `avatarName`,
+`heldCount`, `AVATAR` in `texts.ts`) mounted last in the three header cases; `PhotographerPicker`, `TimeIndicator` and
+their three test files deleted. U3: `ResultCard` + `resultLine`, `Thumb`; the dialog's rows and Manager's hits through
+`ResultCard`; the phone's `ItemRow` moved out and used by the phone's Manager group; `switchNote`; the two `mg8_*` files
+re-derived; guide 02 and 04. `stateView` is unchanged.
+**Gate.** Once, on `9597870b` (clean tree): `npm run build` ok · `npm run typecheck` ok · `npm test` 309 files, 2232
+tests, 0 failed (before: 307 / 2206; −3 files −25 tests deleted, +5 files +51 tests). No Rust file changed, so no cargo
+command was run. Not checked in a real WebKit window: the look (sizes, the dot's place, the wrapped pill) is CSS only
+and jsdom does no layout; the Manual try-out is the first look.
+**Assumptions.**
+1. D22: the kit's `Menu` gets one more optional prop, `bare` (the trigger keeps the kit button, without its padding and
+   fill; hover and open show a ring). A bare trigger has no words, so its `aria-label` is also its `title` (the
+   try-out's "hovering names the new one").
+2. The avatar is 26 px, the kit's fill and ink tokens; the dot is `--danger` ("something is wrong"; no new colour) with
+   a ring of `--color-bg`.
+3. A checked item's check is drawn by `kit.css` (`.sk-menu-check-mark::before`), inside Radix's `ItemIndicator`, so
+   the item's text and accessible name stay its label.
+4. `Nobody` is a checkbox item that is never checked (AV: "the current one checked"); with nobody chosen no item is
+   checked.
+5. With an action item present, `Who's shooting?` follows a separator (KT-A's heading rule); `Manager settings` has a
+   separator before it only when an item precedes it.
+6. Idle with held completions: the state block holds only the held line (AV: "no block when idle and none wait").
+7. In the panel the kit pill's words wrap (two layout rules in `manager.css`), so the long waking sentence is readable
+   in a 280 px menu instead of ending in an ellipsis.
+8. `useTrackerView()` answers `{ state, view }`: the dot needs the raw state, the block the view. While "Tracking
+   resumed" is held for its 4 s the dot follows the real state.
+9. `resultLine` leaves out an empty SKU (the plan's rule). The old shop line began with ` · ` for an item whose SKU is
+   empty; that one case now reads without the leading separator.
+10. Manager's rows carry `aria-busy` while a session is opening, as the shop's rows do (same card, same props).
+11. The `data-manager-image` attribute is gone from both Manager groups (the tile is the shop's `span.result-thumb`,
+    the phone's `span.ph-session-cover`); the phone asks for the preview of every hit, as before (its hit has no
+    `has_preview`).
+12. `switchNote` decides the switch (`complete` = no note). It differs from the old test only for settings no save can
+    produce (a `current` with no photographer listed). `TEXTS.switchNeeds` is removed; `TEXTS.choose` added.
+13. C11(b) "before the New item facts arrived" is played as `GET /items/new` failing (the facts never arrive).
+14. The tracker line names the actor `fable` (the plan's implementer), not `codex` as the prompt template says.
+**Deviations.**
+- **C7(c).** The row says "Enter opens the panel, ArrowDown to Continue, Enter". Radix puts the focus on the first item
+  when the menu is opened by the keyboard, and Continue is the first item, so an ArrowDown would leave it. The test
+  does: focus the trigger, Enter, the focus is on Continue (asserted), Enter → `workContinue()` once. The row's outcome
+  is unchanged; its input has one key fewer. Plan wording, for the coordinator.
+- **C10(a).** The row's tree lists two children of the row; the list's own item part (`components/ui/command`) appends
+  its check mark to every row, shop and Manager alike. The test asserts the two spans in order and that the whole
+  element and class tree equals the Mac row's.
+- **U2's commit holds one kit line** (`Menu.tsx`: the bare trigger's `title`), written while building the avatar.
+**Declared re-derivations (old → new).**
+- Deleted: `mg2_picker.test.tsx` (5 tests), `mg5_header.test.tsx` (4), `mg5_indicator.test.tsx` (16); rows moved as
+  the plan lists (→ C3–C9).
+- `mg8_search_group.test.tsx`: helper `rows()` reads each row's `.result-text` (title + line) instead of the whole
+  row; `mg8_c1b` `['PSMT-01PSMA-01ArmchairVelvet Moss', 'PSMT-03PSMA-03']` → `['PSMT-01PSMT-01 · Armchair · in Manager',
+  'PSMT-03PSMT-03 · in Manager']`, preview from `.result-thumb img`, image calls exactly `[['PSM','itm_1','preview']]`
+  (was: preview and swatch); `mg8_c2a`, `mg8_c2b`, `mg8_c3b` `['PSMT-03PSMA-03']` → `['PSMT-03PSMT-03 · in Manager']`;
+  `mg8_c5a` images `[PREVIEW, SWATCH]` → `[PREVIEW]`; `mg8_c5b` (renamed `…_leaves_the_letter_tile`) the empty
+  `[data-manager-image="preview"]` tile → `.result-thumb` with the text `A`.
+- `mg8_phone_manager.test.tsx`: fixtures without `upholstery`; `images()` answers the preview only; `mg8_c10b`,
+  `mg8_c11a` `['PSMT-03PSMA-03']` → `['PSMT-03PSMT-03in Manager']`; `mg8_c10c` `['PSMT-01ArmchairPSMA-01Velvet Moss']` →
+  `['PSMT-01PSMT-01in Manager']`; `mg8_c11b` images `[PREVIEW, SWATCH]` → `[PREVIEW]`, the lost tile found by
+  `.ph-session-cover`; `mg8_c12b` `['PSMA-05']` → `['PSMA-05PSMA-05in Manager']`; `mg8_c13b` keeps its DOM half, its two
+  source-text assertions are gone.
+- No shell header test needed the avatar added (none stores a key).
+
