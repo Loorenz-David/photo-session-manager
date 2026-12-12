@@ -3848,13 +3848,14 @@ pub fn run() {
             }
             {
                 let app = state.handles().expect("app state");
+                let tape_kind = psm_integrations::measuring::port_kind(cfg!(debug_assertions), std::env::var("PSM_DEV_TAPE").ok().as_deref());
                 #[cfg(debug_assertions)]
-                let dev = (std::env::var("PSM_DEV_TAPE").ok().as_deref() == Some("1"))
+                let dev = (tape_kind == psm_integrations::measuring::PortKind::Dev)
                     .then(|| Arc::new(psm_integrations::measuring::dev_tape::DevTape::default()));
                 #[cfg(debug_assertions)]
-                let port: Arc<dyn psm_core::ports::tape::TapePort> = dev.clone().map(|d| d as Arc<dyn psm_core::ports::tape::TapePort>).unwrap_or_else(|| Arc::new(psm_integrations::measuring::no_tape::NoTape::default()));
+                let port: Arc<dyn psm_core::ports::tape::TapePort> = dev.clone().map(|d| d as Arc<dyn psm_core::ports::tape::TapePort>).unwrap_or_else(|| psm_integrations::measuring::bind_port(tape_kind, psm_integrations::measuring::reekon::adapter::btleplug_factory(), app.clock.clone()));
                 #[cfg(not(debug_assertions))]
-                let port: Arc<dyn psm_core::ports::tape::TapePort> = Arc::new(psm_integrations::measuring::no_tape::NoTape::default());
+                let port: Arc<dyn psm_core::ports::tape::TapePort> = psm_integrations::measuring::bind_port(tape_kind, psm_integrations::measuring::reekon::adapter::btleplug_factory(), app.clock.clone());
                 let app_handle = handle.handle().clone();
                 let runtime = psm_integrations::measuring::MeasuringRuntime::start(port, Arc::new(move || app_handle.state::<AppState>().handles()), app.clock.clone());
                 let _ = psm_integrations::measuring::startup(&runtime, app.settings.tape.clone());

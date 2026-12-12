@@ -403,3 +403,5 @@ export (classified in `PHONE_CLASSES`, and the pinned lists in `cr30_read_guard.
 `useMeasuringProperties`). Changing `closed.why` values changes where the phone page closes to (`done` → the session's
 photos). The `measuring` / `tape` socket messages are kept by `PhoneApp`'s `onMessage` whether or not the page is open.
 Tests: `npx vitest run src/phone/__tests__/mt4_*`.
+
+**The REEKON adapter (MT5).** A btleplug upgrade changes `BleLink`'s grounded shapes: re-read `master_plan_tape.md` §7.4 and update the scripted link and tests together. Changing the Bluetooth permission wording requires both the app's `Info.plist` and the hardware check's embedded plist. Decoder changes must use byte fixtures derived from the recorded SDK figures (`reekon/fixtures.rs`, shared with testkit through the `test-fixtures` feature). Reconnect timings live in `measuring/reconnect.rs` (constants per book 10I MC-MT5, D42); changing them changes `mt5_c4*` and M-MT4. Tests: `cargo test -p psm-integrations reekon`, `… reconnect`, `--test tape_check_bin`, `cargo test -p psm-testkit --test suite -- tape::mt5_reekon::`, `cargo test -p psm-desktop mt_tests`.

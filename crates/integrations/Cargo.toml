@@ -2,6 +2,11 @@
 name = "psm-integrations"
 version.workspace = true
 edition.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "psm-tape-check"
+path = "src/bin/psm_tape_check.rs"
 
 [dependencies]
 psm-research = { path = "../research" }
@@ -29,6 +34,10 @@ qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 libc = "0.2"
 btleplug = "=0.13.5"
 async-trait = "0.1"
+
+[features]
+# MT5: the REEKON byte fixtures (`measuring::reekon::fixtures`) for testkit's adapter rows.
+test-fixtures = []
 
 [dev-dependencies]
 tempfile = "3"

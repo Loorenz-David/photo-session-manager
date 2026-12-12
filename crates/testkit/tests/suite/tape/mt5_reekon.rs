@@ -1,93 +1,455 @@
-use std::sync::{Arc, Mutex};
-use psm_core::{domain::{measuring::View, tape::{TapeEvent, NeedsActionReason}}, ports::tape::TapePort};
-use psm_integrations::measuring::{MeasuringRuntime, reekon::{adapter::ReekonTape, advert::Advert, link::{LinkEvent, LinkState}, uuids::*}};
-use psm_testkit::fake_ble::{factory, Script, DEVICE, PEER};
+//! MT5 adapter rows (C5–C7): `ReekonTape::manual` on `ScriptedLink`, stepped on the test thread;
+//! the run rows through `MeasuringRuntime::manual` with that port on the `table()` app (L32).
+//! No Bluetooth: every link is scripted.
+use super::{stored, table};
+use psm_core::{
+    domain::{
+        measuring::{Page, View},
+        tape::{NeedsActionReason, TapeEvent, TapeStatus},
+    },
+    ports::tape::TapePort,
+};
+use psm_integrations::measuring::{
+    MeasuringRuntime,
+    reekon::{
+        adapter::ReekonTape,
+        fixtures::{legacy, tape_item},
+        link::{LinkError, LinkEvent, LinkState},
+        uuids::*,
+    },
+};
+use psm_testkit::{
+    TestApp,
+    clock::ManualClock,
+    fake_ble::{DEVICE, PEER, Script, advert, counting_factory, factory, failing_factory},
+};
+use serde_json::json;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 
-fn advert() -> Advert {
-    let mut a = Advert { peer: PEER.into(), local_name: Some("REEKON T1M".into()), ..Default::default() };
-    a.manufacturer.insert(0x0df4, vec![2,0x08,0x07,0xf6,0xe5,0xd4,0xc3,0xb2,0xa1]);
-    a
+/// A `ReekonTape` on a scripted link, with every sink event kept in order.
+struct Rig {
+    tape: Arc<ReekonTape>,
+    script: Arc<Mutex<Script>>,
+    events: Arc<Mutex<Vec<TapeEvent>>>,
 }
-fn setup(script: Script) -> (Arc<ReekonTape>, Arc<Mutex<Script>>, Arc<Mutex<Vec<TapeEvent>>>) {
-    let s = Arc::new(Mutex::new(script)); let events = Arc::new(Mutex::new(Vec::new()));
-    let tape = ReekonTape::manual(factory(s.clone()), Arc::new(psm_testkit::clock::ManualClock::new(0)));
-    let q = events.clone(); tape.start(Arc::new(move |ev| q.lock().unwrap().push(ev)));
-    (tape, s, events)
-}
-fn connect(tape: &ReekonTape, script: &Arc<Mutex<Script>>) {
-    tape.use_device(Some(DEVICE.into())); tape.step();
-    script.lock().unwrap().events.push_back(LinkEvent::Advert(advert())); tape.step();
-}
-fn event_names(events: &[TapeEvent]) -> Vec<String> { events.iter().map(|ev| match ev {
-    TapeEvent::Status(s) => format!("status:{s:?}"), TapeEvent::Battery(n) => format!("battery:{n}"),
-    TapeEvent::SyncRequested => "sync".into(), TapeEvent::Item(item) => format!("item:{}:{}", item.tape_uuid, item.length_um),
-    TapeEvent::Malformed{detail} => format!("malformed:{detail}"), TapeEvent::Candidate(c) => format!("candidate:{:?}", c.device_id),
-}).collect() }
-
-#[test] fn mt5_c5a_connect_sequence() {
-    let (t,s,events)=setup(Script::good()); connect(&t,&s);
-    let calls=&s.lock().unwrap().calls;
-    assert_eq!(calls, &vec![format!("start_scan:{BATTERY_SERVICE}"), "stop_scan".into(), format!("connect:{PEER}"), format!("discover:{PEER}"), format!("read:{PEER}:{SERIAL_NUMBER}"), format!("read:{PEER}:{FIRMWARE_REVISION}"), format!("read:{PEER}:{PROTOCOL_VERSION}"), format!("mtu:{PEER}"), format!("subscribe:{PEER}:{BATTERY_LEVEL}"), format!("read:{PEER}:{BATTERY_LEVEL}"), format!("subscribe:{PEER}:{COMM}"), format!("write:{PEER}:{COMM}:0500000000000000")]);
-    assert_eq!(event_names(&events.lock().unwrap()), ["status:Connecting", "battery:82", "sync"]);
-}
-#[test] fn mt5_c5b_reject_incompatible_tapes() {
-    for (kind, expected) in [("sync", NeedsActionReason::UpdateNeeded), ("firmware", NeedsActionReason::UpdateNeeded), ("protocol", NeedsActionReason::Protocol)] {
-        let mut script=Script::good(); match kind { "sync"=>script.services.clear(), "firmware"=>{script.reads.insert(FIRMWARE_REVISION,b"V1.4.0".to_vec());}, _=>{script.reads.insert(PROTOCOL_VERSION,4u32.to_le_bytes().to_vec());} }
-        let (t,s,events)=setup(script); connect(&t,&s);
-        assert!(event_names(&events.lock().unwrap()).contains(&format!("status:NeedsAction {{ reason: {expected:?} }}")));
-        s.lock().unwrap().events.push_back(LinkEvent::Advert(advert())); t.step();
-        assert_eq!(s.lock().unwrap().calls.iter().filter(|x| x.starts_with("connect:")).count(),1);
-        assert!(s.lock().unwrap().calls.contains(&format!("disconnect:{PEER}")));
+impl Rig {
+    fn new(script: Script) -> Self {
+        Self::on_clock(script, Arc::new(ManualClock::new(0)))
     }
-    let mut script=Script::good(); script.reads.insert(SERIAL_NUMBER,b"not-this-tape".to_vec());
-    let (t,s,events)=setup(script); connect(&t,&s); s.lock().unwrap().events.push_back(LinkEvent::Advert(advert())); t.step();
-    assert_eq!(s.lock().unwrap().calls.iter().filter(|x| x.starts_with("connect:")).count(),1);
-    assert_eq!(event_names(&events.lock().unwrap()), ["status:Connecting"]);
+    fn on_clock(script: Script, clock: Arc<ManualClock>) -> Self {
+        let script = Arc::new(Mutex::new(script));
+        let tape = ReekonTape::manual(factory(script.clone()), clock);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let kept = events.clone();
+        tape.start(Arc::new(move |event| kept.lock().unwrap().push(event)));
+        Self {
+            tape,
+            script,
+            events,
+        }
+    }
+    fn push(&self, event: LinkEvent) {
+        self.script.lock().unwrap().events.push_back(event);
+    }
+    fn notify(&self, characteristic: uuid::Uuid, value: Vec<u8>) {
+        self.push(LinkEvent::Notification {
+            peer: PEER.into(),
+            characteristic,
+            value,
+        });
+    }
+    /// The tape is chosen, then advertises once.
+    fn choose_and_see(&self) {
+        self.tape.use_device(Some(DEVICE.into()));
+        self.tape.step();
+        self.push(LinkEvent::Advert(advert()));
+        self.tape.step();
+    }
+    fn calls(&self) -> Vec<String> {
+        self.script.lock().unwrap().calls.clone()
+    }
+    fn events(&self) -> Vec<String> {
+        self.events.lock().unwrap().iter().map(name).collect()
+    }
 }
-#[test] fn mt5_c5c_nonblocking_firmware_and_mtu() {
-    let mut script=Script::good(); script.mtu=23; script.reads.insert(FIRMWARE_REVISION,b"Vx".to_vec());
-    let (t,s,events)=setup(script); connect(&t,&s);
-    assert!(s.lock().unwrap().calls.contains(&format!("write:{PEER}:{COMM}:0500000000000000")));
-    assert!(event_names(&events.lock().unwrap()).contains(&"sync".into()));
+
+fn name(event: &TapeEvent) -> String {
+    match event {
+        TapeEvent::Status(status) => format!("status {status:?}"),
+        TapeEvent::Battery(n) => format!("battery {n}"),
+        TapeEvent::SyncRequested => "sync".into(),
+        TapeEvent::Item(item) => format!(
+            "item {} {:08x} {}",
+            item.device_id, item.tape_uuid, item.length_um
+        ),
+        TapeEvent::Malformed { detail } => format!("malformed {detail}"),
+        TapeEvent::Candidate(c) => format!("candidate {:?}", c.device_id),
+    }
 }
-#[test] fn mt5_c5d_notification_during_request_follows_sync() {
-    let mut script=Script::good(); script.on_write=Some(LinkEvent::Notification { peer:PEER.into(), characteristic:COMM, value:item(7,1_203_500) });
-    let (t,s,events)=setup(script); connect(&t,&s); t.step();
-    let names=event_names(&events.lock().unwrap()); assert_eq!(&names[names.len()-2..], ["sync", "item:7:1203500"]);
+fn needs(reason: NeedsActionReason) -> String {
+    format!("status {:?}", TapeStatus::NeedsAction { reason })
 }
-#[test] fn mt5_c6a_legacy_twin_does_not_write_a_dimension() {
-    let (a,_old,session,item_id)=super::table();
-    let script=Arc::new(Mutex::new(Script::good()));
-    let tape=ReekonTape::manual(factory(script.clone()),a.clock.clone());
-    let mut handles=a.app.handles(); handles.settings.integration=Some(serde_json::json!({"kind":"shopify"}));
-    let runtime=MeasuringRuntime::manual(tape.clone(),Arc::new(move || Ok(handles.clone())),a.clock.clone());
-    let run=runtime.open(View::Mac,session).unwrap().run.unwrap();
-    if run.page == psm_core::domain::measuring::Page::Properties { runtime.continue_to_dimensions(run.run_id).unwrap(); }
-    connect(&tape,&script); tape.step(); runtime.pump().unwrap(); a.clock.advance(2000); runtime.wake().unwrap();
-    let mut legacy=vec![0;32]; legacy[0]=4; legacy[4]=24;
-    { let mut s=script.lock().unwrap(); s.events.push_back(LinkEvent::Notification{peer:PEER.into(),characteristic:COMM,value:legacy}); s.events.push_back(LinkEvent::Notification{peer:PEER.into(),characteristic:COMM,value:item(7,1_203_500)}); }
-    tape.step(); runtime.pump().unwrap();
-    let values=a.attributes(Some("shopify")).values(item_id).unwrap();
-    assert_eq!(values.iter().find(|v| v.key=="width").map(|v|v.value.as_str()),Some("\"121\""));
-    assert!(values.iter().all(|v| v.key!="depth"));
+
+/// The connect sequence's calls after the first sighting (MT5·C5(a), L7, L8).
+fn sequence_calls() -> Vec<String> {
+    vec![
+        format!("start_scan:{BATTERY_SERVICE}"),
+        "stop_scan".into(),
+        format!("connect:{PEER}"),
+        format!("discover:{PEER}"),
+        format!("read:{PEER}:{SERIAL_NUMBER}"),
+        format!("read:{PEER}:{FIRMWARE_REVISION}"),
+        format!("read:{PEER}:{PROTOCOL_VERSION}"),
+        format!("mtu:{PEER}"),
+        format!("subscribe:{PEER}:{BATTERY_LEVEL}"),
+        format!("read:{PEER}:{BATTERY_LEVEL}"),
+        format!("subscribe:{PEER}:{COMM}"),
+        format!("write:{PEER}:{COMM}:0500000000000000"),
+    ]
 }
-#[test] fn mt5_c6b_disconnect_reconnects_without_closing_run() {
-    let (t,s,events)=setup(Script::good()); connect(&t,&s); let before=event_names(&events.lock().unwrap()).len();
-    s.lock().unwrap().events.push_back(LinkEvent::Disconnected(PEER.into())); t.step();
-    assert!(event_names(&events.lock().unwrap())[before..].contains(&"status:Reconnecting".into()));
-    assert_eq!(s.lock().unwrap().calls.last().unwrap(),&format!("start_scan:{BATTERY_SERVICE}"));
+
+#[test]
+fn mt5_c5a_connect_sequence() {
+    let rig = Rig::new(Script::good());
+    rig.choose_and_see();
+    assert_eq!(rig.calls(), sequence_calls());
+    assert_eq!(rig.events(), ["status Connecting", "battery 82", "sync"]);
 }
-#[test] fn mt5_c6c_power_and_permission() {
-    let (t,s,events)=setup(Script::good()); t.use_device(Some(DEVICE.into())); t.step();
-    s.lock().unwrap().events.push_back(LinkEvent::State(LinkState::PoweredOff)); t.step();
-    assert!(event_names(&events.lock().unwrap()).contains(&"status:NeedsAction { reason: BluetoothOff }".into()));
-    s.lock().unwrap().events.push_back(LinkEvent::State(LinkState::PoweredOn)); t.step();
-    assert!(event_names(&events.lock().unwrap()).contains(&"status:Reconnecting".into()));
+
+#[test]
+fn mt5_c5b_incompatible_tape_and_serial_mismatch() {
+    let cases: [(&str, fn(&mut Script), NeedsActionReason, &str); 3] = [
+        (
+            "no Sync service",
+            |s| s.services = vec![BATTERY_SERVICE],
+            NeedsActionReason::UpdateNeeded,
+            "discover",
+        ),
+        (
+            "firmware V1.4.0",
+            |s| {
+                s.reads.insert(FIRMWARE_REVISION, b"V1.4.0".to_vec());
+            },
+            NeedsActionReason::UpdateNeeded,
+            "read-firmware",
+        ),
+        (
+            "protocol 4",
+            |s| {
+                s.reads
+                    .insert(PROTOCOL_VERSION, 4u32.to_le_bytes().to_vec());
+            },
+            NeedsActionReason::Protocol,
+            "read-protocol",
+        ),
+    ];
+    for (case, fault, reason, last) in cases {
+        let mut script = Script::good();
+        fault(&mut script);
+        let rig = Rig::new(script);
+        rig.choose_and_see();
+        let upto = match last {
+            "discover" => 4,
+            "read-firmware" => 6,
+            _ => 7,
+        };
+        let mut expected = sequence_calls()[..upto].to_vec();
+        expected.push(format!("disconnect:{PEER}"));
+        assert_eq!(rig.calls(), expected, "{case}");
+        assert_eq!(
+            rig.events(),
+            ["status Connecting".to_string(), needs(reason)],
+            "{case}"
+        );
+        // L10: no scan and no connect until Reconnect tape or a new choice.
+        rig.push(LinkEvent::Advert(advert()));
+        rig.tape.step();
+        assert_eq!(rig.calls(), expected, "{case}: a later advert");
+    }
+
+    // Serial Number of another tape: disconnect, no status change, the phase scans on, and that
+    // peer is not tried again (L11).
+    let mut script = Script::good();
+    script
+        .reads
+        .insert(SERIAL_NUMBER, b"FFFFFFFFFFFFFFFF".to_vec());
+    let rig = Rig::new(script);
+    rig.choose_and_see();
+    let mut expected = sequence_calls()[..5].to_vec();
+    expected.push(format!("disconnect:{PEER}"));
+    expected.push(format!("start_scan:{BATTERY_SERVICE}"));
+    assert_eq!(rig.calls(), expected);
+    assert_eq!(rig.events(), ["status Connecting"]);
+    rig.push(LinkEvent::Advert(advert()));
+    rig.tape.step();
+    assert_eq!(rig.calls(), expected);
+    assert_eq!(rig.events(), ["status Connecting"]);
 }
-#[test] fn mt5_c6d_battery_and_malformed() {
-    let (t,s,events)=setup(Script::good()); connect(&t,&s);
-    { let mut s=s.lock().unwrap(); s.events.push_back(LinkEvent::Notification{peer:PEER.into(),characteristic:BATTERY_LEVEL,value:vec![64]}); s.events.push_back(LinkEvent::Notification{peer:PEER.into(),characteristic:COMM,value:vec![13,0,0,0,34,0,0]}); }
-    t.step(); let names=event_names(&events.lock().unwrap());
-    assert!(names.contains(&"battery:64".into())); assert!(names.contains(&"malformed:opcode=13 len=- hex=0d000000220000".into()));
+
+/// Runs `f` with this thread's log lines collected.
+fn logged(f: impl FnOnce()) -> String {
+    #[derive(Clone)]
+    struct Bytes(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Bytes {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let buffer = Arc::new(Mutex::new(Vec::new()));
+    let out = Bytes(buffer.clone());
+    psm_testkit::logs::keep_log_sites_interested();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || out.clone())
+        .without_time()
+        .with_ansi(false)
+        .with_target(false)
+        .finish();
+    tracing::subscriber::with_default(subscriber, f);
+    String::from_utf8(buffer.lock().unwrap().clone()).unwrap()
 }
-fn item(uuid:u32,pos:i32)->Vec<u8>{ let mut data=[0u8;34]; data[0]=1; data[1..5].copy_from_slice(&uuid.to_le_bytes()); data[8..12].copy_from_slice(&pos.to_le_bytes()); let mut b=Vec::from(13u32.to_le_bytes()); b.extend(34u32.to_le_bytes()); b.extend(data); b }
+
+#[test]
+fn mt5_c5c_low_mtu_and_unreadable_firmware_are_logged_not_blocking() {
+    let mut script = Script::good();
+    script.mtu = 23;
+    let rig = Rig::new(script);
+    let log = logged(|| rig.choose_and_see());
+    assert!(
+        log.lines()
+            .any(|l| l.trim_start().starts_with("WARN") && l.ends_with("tape.mtu 23")),
+        "{log}"
+    );
+    assert_eq!(rig.calls(), sequence_calls());
+    assert_eq!(rig.events(), ["status Connecting", "battery 82", "sync"]);
+
+    let mut script = Script::good();
+    script.reads.insert(FIRMWARE_REVISION, b"Vx".to_vec());
+    let rig = Rig::new(script);
+    let log = logged(|| rig.choose_and_see());
+    assert!(
+        log.lines().any(|l| l.ends_with("tape.firmware Vx")),
+        "{log}"
+    );
+    assert_eq!(rig.calls(), sequence_calls());
+    assert_eq!(rig.events(), ["status Connecting", "battery 82", "sync"]);
+}
+
+/// A measuring run on the `table()` item, viewed by the Mac and on its Dimensions page (Width
+/// ready), over a `ReekonTape` on `script`.
+struct RunRig {
+    a: TestApp,
+    item: i64,
+    rig: Rig,
+    runtime: Arc<MeasuringRuntime>,
+}
+fn run_rig(script: Script) -> RunRig {
+    let (a, _fake, session, item) = table();
+    let rig = Rig::on_clock(script, a.clock.clone());
+    let mut handles = a.app.handles();
+    handles.settings.integration = Some(json!({"kind": "shopify"}));
+    let runtime = MeasuringRuntime::manual(
+        rig.tape.clone(),
+        Arc::new(move || Ok(handles.clone())),
+        a.clock.clone(),
+    );
+    // The sink that kept events for `Rig` is replaced by the runtime's (start is called once).
+    let run = runtime.open(View::Mac, session).unwrap().run.unwrap();
+    if run.page == Page::Properties {
+        runtime.continue_to_dimensions(run.run_id).unwrap();
+    }
+    a.clock.advance(5_000);
+    runtime.wake().unwrap();
+    RunRig {
+        a,
+        item,
+        rig,
+        runtime,
+    }
+}
+impl RunRig {
+    fn step(&self) {
+        self.rig.tape.step();
+        self.runtime.pump().unwrap();
+        self.runtime.wake().unwrap();
+    }
+    fn connect(&self) {
+        self.rig.tape.use_device(Some(DEVICE.into()));
+        self.step();
+        self.rig.push(LinkEvent::Advert(advert()));
+        self.step();
+    }
+    fn stored(&self, key: &str) -> Option<serde_json::Value> {
+        stored(&self.a, self.item, key)
+    }
+}
+
+#[test]
+fn mt5_c5d_item_sent_during_the_request_comes_after_sync_and_writes_nothing() {
+    // The sink order, on the adapter alone.
+    let mut script = Script::good();
+    script.on_write = Some(LinkEvent::Notification {
+        peer: PEER.into(),
+        characteristic: COMM,
+        value: tape_item(7, 1_203_500, 0),
+    });
+    let rig = Rig::new(script);
+    rig.choose_and_see();
+    rig.tape.step();
+    assert_eq!(
+        rig.events(),
+        [
+            "status Connecting".to_string(),
+            "battery 82".into(),
+            "sync".into(),
+            format!("item {DEVICE} 00000007 1203500"),
+        ]
+    );
+
+    // With a run on a ready Width step: the item is stored (inside the window) and writes
+    // nothing; a press after the window writes.
+    let mut script = Script::good();
+    script.on_write = Some(LinkEvent::Notification {
+        peer: PEER.into(),
+        characteristic: COMM,
+        value: tape_item(7, 1_203_500, 0),
+    });
+    let r = run_rig(script);
+    r.connect();
+    r.step();
+    assert_eq!(r.stored("width"), None);
+    r.a.clock.advance(2_000);
+    r.step();
+    r.rig.notify(COMM, tape_item(8, 905_000, 0));
+    r.step();
+    assert_eq!(r.stored("width"), Some(json!("91")));
+}
+
+#[test]
+fn mt5_c6a_legacy_twin_then_item_gives_one_reading() {
+    let r = run_rig(Script::good());
+    r.connect();
+    r.a.clock.advance(2_000);
+    r.step();
+    r.rig.notify(COMM, legacy());
+    r.rig.notify(COMM, tape_item(7, 1_203_500, 0));
+    r.step();
+    assert_eq!(r.stored("width"), Some(json!("121")));
+    assert_eq!(r.stored("depth"), None);
+}
+
+#[test]
+fn mt5_c6b_disconnect_starts_the_fast_phase_and_keeps_the_run() {
+    let r = run_rig(Script::good());
+    r.connect();
+    r.a.clock.advance(2_000);
+    r.step();
+    let before = r.runtime.snapshot().run;
+    assert!(before.is_some());
+    let calls = r.rig.calls().len();
+    r.rig.push(LinkEvent::Disconnected(PEER.into()));
+    r.step();
+    assert_eq!(r.runtime.tape_state().status, TapeStatus::Reconnecting);
+    assert_eq!(
+        r.rig.calls()[calls..],
+        [format!("start_scan:{BATTERY_SERVICE}")]
+    );
+    assert_eq!(r.runtime.snapshot().run, before);
+}
+
+#[test]
+fn mt5_c6c_bluetooth_off_on_and_denied() {
+    let rig = Rig::new(Script::good());
+    rig.choose_and_see();
+    let (calls, events) = (rig.calls().len(), rig.events().len());
+    rig.push(LinkEvent::State(LinkState::PoweredOff));
+    rig.tape.step();
+    assert_eq!(
+        rig.events()[events..],
+        [needs(NeedsActionReason::BluetoothOff)]
+    );
+    // L28: a disconnect while Bluetooth is off changes nothing.
+    rig.push(LinkEvent::Disconnected(PEER.into()));
+    rig.tape.step();
+    assert_eq!(
+        rig.events()[events..],
+        [needs(NeedsActionReason::BluetoothOff)]
+    );
+    assert_eq!(rig.calls()[calls..], [] as [String; 0]);
+    rig.push(LinkEvent::State(LinkState::PoweredOn));
+    rig.tape.step();
+    assert_eq!(
+        rig.events()[events..],
+        [
+            needs(NeedsActionReason::BluetoothOff),
+            "status Reconnecting".into()
+        ]
+    );
+    assert_eq!(
+        rig.calls()[calls..],
+        [format!("start_scan:{BATTERY_SERVICE}")]
+    );
+
+    let tape = ReekonTape::manual(
+        failing_factory(LinkError::PermissionDenied),
+        Arc::new(ManualClock::new(0)),
+    );
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let kept = seen.clone();
+    tape.start(Arc::new(move |event| kept.lock().unwrap().push(event)));
+    tape.use_device(Some(DEVICE.into()));
+    tape.step();
+    tape.step();
+    let names: Vec<String> = seen.lock().unwrap().iter().map(name).collect();
+    assert_eq!(names, [needs(NeedsActionReason::BluetoothDenied)]);
+}
+
+#[test]
+fn mt5_c6d_battery_notification_and_malformed_message() {
+    let rig = Rig::new(Script::good());
+    rig.choose_and_see();
+    let events = rig.events().len();
+    rig.notify(BATTERY_LEVEL, vec![0x40]);
+    rig.notify(COMM, vec![0x0d, 0, 0, 0, 0x22, 0, 0]);
+    rig.tape.step();
+    assert_eq!(
+        rig.events()[events..],
+        ["battery 64", "malformed opcode=13 len=- hex=0d000000220000"]
+    );
+}
+
+#[test]
+fn mt5_c7a_bluetooth_link_is_made_lazily_and_reused() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let script = Arc::new(Mutex::new(Script::good()));
+    let tape = ReekonTape::manual(
+        counting_factory(script, count.clone()),
+        Arc::new(ManualClock::new(0)),
+    );
+    tape.start(Arc::new(|_| {}));
+    tape.use_device(None);
+    tape.step();
+    tape.scan(false);
+    tape.step();
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+    tape.scan(true);
+    tape.step();
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+    tape.use_device(Some(DEVICE.into()));
+    tape.step();
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn mt5_c7b_development_tape_only_in_a_debug_build() {
+    use psm_integrations::measuring::{PortKind, port_kind};
+    assert_eq!(port_kind(true, Some("1")), PortKind::Dev);
+    assert_eq!(port_kind(true, None), PortKind::Reekon);
+    assert_eq!(port_kind(false, Some("1")), PortKind::Reekon);
+}

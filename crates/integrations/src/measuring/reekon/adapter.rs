@@ -1,166 +1,654 @@
-use std::{collections::{HashSet, VecDeque}, sync::{Arc, Mutex}};
-use psm_core::{domain::tape::{DisconnectedReason, NeedsActionReason, TapeCapabilities, TapeEvent, TapeItem, TapeStatus}, ports::{clock::Clock, tape::{TapePort, TapeSink}}};
+//! `ReekonTape`: the REEKON T1M behind `TapePort` (book 10I MC-MT4, MC-MT5, MC-MT13).
+//!
+//! One engine owns the Bluetooth link (made lazily by the factory: only when a tape is chosen or
+//! Settings › Tape scans), the reconnect policy and the connect sequence. Commands from the port
+//! are queued and applied by `step`, which then reads the link's events and performs the policy's
+//! due actions, emitting `TapeEvent`s to the sink in order from that one thread. The adapter only
+//! reports: live/stored and repeats are the tape service's (MC-MT4).
+//!
+//! `ReekonTape::manual` (tests) is stepped by the caller on its own thread. `ReekonTape::new` /
+//! `started` run a worker thread with a current-thread tokio runtime that steps every `POLL_MS`
+//! and sleeps *inside* the runtime, so btleplug's spawned tasks (its event forwarding) run
+//! between steps.
+use super::{
+    advert::{candidate_of, firmware_at_least},
+    decode::{Decoded, REQUEST_UNSYNCED, decode},
+    link::{BleLink, LinkError, LinkEvent, LinkState, PeerId},
+    uuids::*,
+};
 use crate::measuring::reconnect::{CONNECT_TIMEOUT_MS, PolicyAction, ReconnectPolicy};
-use super::{advert::candidate_of, decode::{decode, Decoded, REQUEST_UNSYNCED}, link::{BleLink, LinkError, LinkEvent, LinkState, PeerId}, uuids::*};
+use psm_core::{
+    domain::tape::{
+        DisconnectedReason, NeedsActionReason, TapeCapabilities, TapeEvent, TapeItem, TapeStatus,
+    },
+    ports::{
+        clock::Clock,
+        tape::{TapePort, TapeSink},
+    },
+};
+use std::{
+    collections::{HashSet, VecDeque},
+    future::Future,
+    pin::Pin,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
-pub type LinkFactory = Arc<dyn Fn() -> Result<Box<dyn BleLink>, LinkError> + Send + Sync>;
-
-enum Command { Use(Option<String>), Scan(bool), Reconnect }
-struct Engine {
-    link: Option<Box<dyn BleLink>>, chosen: Option<String>, peer: Option<PeerId>, last_peer: Option<PeerId>,
-    scanning: bool, scan_on: bool, powered_off: bool, stopped: bool,
-    ignored: HashSet<PeerId>, policy: ReconnectPolicy,
-    queue: VecDeque<Command>, sink: Option<TapeSink>,
+/// Makes the Bluetooth link. Production: `btleplug_factory` (creating btleplug's adapter is what
+/// shows the macOS Bluetooth prompt, and where `PermissionDenied` arises).
+pub type LinkFactory = Arc<
+    dyn Fn() -> Pin<Box<dyn Future<Output = Result<Box<dyn BleLink>, LinkError>> + Send>>
+        + Send
+        + Sync,
+>;
+pub fn btleplug_factory() -> LinkFactory {
+    Arc::new(|| {
+        Box::pin(async {
+            super::link::BtleplugLink::new()
+                .await
+                .map(|l| Box::new(l) as Box<dyn BleLink>)
+        })
+    })
 }
-impl Default for Engine {
-    fn default() -> Self { Self { link: None, chosen: None, peer: None, last_peer: None, scanning: false, scan_on: false, powered_off: false, stopped: false, ignored: HashSet::new(), policy: ReconnectPolicy::default(), queue: VecDeque::new(), sink: None } }
+
+/// How often the production worker steps.
+pub const POLL_MS: u64 = 50;
+/// The lowest MTU at which a T1M item fits (S10, S29); below it is logged as a warning.
+pub const MIN_MTU: u16 = 45;
+
+/// What the connect sequence read, for the hardware check's `tape …` line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectionInfo {
+    pub device_id: String,
+    pub name: String,
+    /// The Serial Number as the tape sent it (lossy UTF-8, untrimmed).
+    pub serial_raw: String,
+    pub firmware: String,
+    pub protocol: u32,
+    pub mtu: u16,
+    pub battery: Option<u8>,
+}
+
+enum Command {
+    Use(Option<String>),
+    Scan(bool),
+    Reconnect,
+}
+
+enum Outcome {
+    Connected(ConnectionInfo),
+    Fault(NeedsActionReason),
+    Mismatch,
+    Failed(LinkError),
+}
+
+#[derive(Default)]
+struct Engine {
+    link: Option<Box<dyn BleLink>>,
+    /// The factory failed since the last command; it is tried again on the next command.
+    link_failed: bool,
+    chosen: Option<String>,
+    /// The connected tape's peer.
+    peer: Option<PeerId>,
+    /// The peer of the chosen tape's last sighting (the one to connect to).
+    target: Option<PeerId>,
+    name: Option<String>,
+    settings_scan: bool,
+    scanning: bool,
+    power: Option<LinkState>,
+    denied: bool,
+    /// `update_needed` / `protocol`: no scan or connect until Reconnect tape or a new choice.
+    stopped: bool,
+    ignored: HashSet<PeerId>,
+    policy: ReconnectPolicy,
+    /// `Connecting` for a fresh choice, `Reconnecting` otherwise; shown again at an attempt that
+    /// follows another status.
+    phase_status: Option<TapeStatus>,
+    last_status: Option<TapeStatus>,
+    last_battery: Option<u8>,
 }
 
 pub struct ReekonTape {
-    engine: Mutex<Engine>, factory: LinkFactory, clock: Arc<dyn Clock>,
-    runtime: tokio::runtime::Runtime,
+    engine: Mutex<Engine>,
+    commands: Mutex<VecDeque<Command>>,
+    sink: Mutex<Option<TapeSink>>,
+    info: Mutex<Option<ConnectionInfo>>,
+    factory: LinkFactory,
+    clock: Arc<dyn Clock>,
     no_request: bool,
+    /// Only for `manual` (the caller steps); the worker owns its runtime.
+    runtime: Option<tokio::runtime::Runtime>,
 }
+
+fn current_thread_runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("tape runtime")
+}
+
+/// Text of a Device Information string (S21): UTF-8, trailing `0x00` and whitespace trimmed.
+fn text_of(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes)
+        .trim_end_matches(|c: char| c == '\0' || c.is_whitespace())
+        .to_string()
+}
+
 impl ReekonTape {
-    pub fn manual(factory: LinkFactory, clock: Arc<dyn Clock>) -> Arc<Self> { Self::build(factory, clock, false) }
+    /// Tests: no thread; `step()` applies the commands, the link's events and due deadlines.
+    pub fn manual(factory: LinkFactory, clock: Arc<dyn Clock>) -> Arc<Self> {
+        Arc::new(Self::build(
+            factory,
+            clock,
+            false,
+            Some(current_thread_runtime()),
+        ))
+    }
+    /// Production with the btleplug link (lazy: nothing is made until a tape is chosen or
+    /// Settings › Tape scans).
     pub fn new(clock: Arc<dyn Clock>) -> Arc<Self> {
-        Self::build(Arc::new(|| super::link::BtleplugLink::new().map(|l| Box::new(l) as Box<dyn BleLink>)), clock, false)
+        Self::started(btleplug_factory(), clock)
     }
+    /// Production with a given factory (`measuring::bind_port`).
+    pub fn started(factory: LinkFactory, clock: Arc<dyn Clock>) -> Arc<Self> {
+        let tape = Arc::new(Self::build(factory, clock, false, None));
+        Self::worker(&tape);
+        tape
+    }
+    /// The hardware check's `--no-request` (probe P3): the same, without the Request Unsynced
+    /// write; the tape is reported connected once subscribed.
     pub fn with_no_request(clock: Arc<dyn Clock>) -> Arc<Self> {
-        Self::build(Arc::new(|| super::link::BtleplugLink::new().map(|l| Box::new(l) as Box<dyn BleLink>)), clock, true)
+        let tape = Arc::new(Self::build(btleplug_factory(), clock, true, None));
+        Self::worker(&tape);
+        tape
     }
-    fn build(factory: LinkFactory, clock: Arc<dyn Clock>, no_request: bool) -> Arc<Self> {
-        Arc::new(Self { engine: Mutex::new(Engine::default()), factory, clock, runtime: tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tape runtime"), no_request })
-    }
-    fn emit(e: &Engine, event: TapeEvent) { if let Some(sink) = &e.sink { sink(event); } }
-    fn status(e: &Engine, status: TapeStatus) { Self::emit(e, TapeEvent::Status(status)); }
-    fn error_status(e: &Engine, error: &LinkError) {
-        if *error == LinkError::PermissionDenied { Self::status(e, TapeStatus::NeedsAction { reason: NeedsActionReason::BluetoothDenied }); }
-    }
-    fn ensure_link(&self, e: &mut Engine) -> bool {
-        if e.link.is_none() {
-            match (self.factory)() { Ok(link) => e.link = Some(link), Err(err) => { Self::error_status(e, &err); return false; } }
-        }
-        true
-    }
-    fn scan(&self, e: &mut Engine, on: bool) {
-        if e.scanning == on { return; }
-        if on && (!self.ensure_link(e) || e.powered_off) { return; }
-        if let Some(link) = &mut e.link {
-            let result = if on { self.runtime.block_on(link.start_scan(vec![BATTERY_SERVICE])) } else { self.runtime.block_on(link.stop_scan()) };
-            if let Err(err) = result { Self::error_status(e, &err); }
-            else { e.scanning = on; }
+    fn build(
+        factory: LinkFactory,
+        clock: Arc<dyn Clock>,
+        no_request: bool,
+        runtime: Option<tokio::runtime::Runtime>,
+    ) -> Self {
+        Self {
+            engine: Mutex::new(Engine::default()),
+            commands: Mutex::new(VecDeque::new()),
+            sink: Mutex::new(None),
+            info: Mutex::new(None),
+            factory,
+            clock,
+            no_request,
+            runtime,
         }
     }
-    fn handle_command(&self, e: &mut Engine, command: Command) {
-        let now = self.clock.mono();
-        match command {
-            Command::Use(id) => {
-                if let Some(peer) = e.peer.take() { if let Some(link) = &mut e.link { let _ = self.runtime.block_on(link.disconnect(&peer)); } }
-                e.chosen = id; e.ignored.clear(); e.stopped = false; e.last_peer = None;
-                if e.chosen.is_some() {
-                    e.policy.on_reconnect(now);
-                    Self::status(e, TapeStatus::Connecting);
-                } else {
-                    if !e.scan_on { self.scan(e, false); }
-                    Self::status(e, TapeStatus::Disconnected { reason: DisconnectedReason::NotChosen });
-                }
-            }
-            Command::Scan(on) => { e.scan_on = on; if on { self.scan(e, true); } else if e.chosen.is_none() || e.stopped { self.scan(e, false); } }
-            Command::Reconnect => { if e.chosen.is_some() && !e.powered_off { e.stopped = false; e.ignored.clear(); e.policy.on_reconnect(now); Self::status(e, TapeStatus::Reconnecting); } }
+    fn worker(tape: &Arc<Self>) {
+        let weak = Arc::downgrade(tape);
+        std::thread::Builder::new()
+            .name("psm-reekon".into())
+            .spawn(move || {
+                current_thread_runtime().block_on(async move {
+                    while let Some(tape) = weak.upgrade() {
+                        tape.step_async().await;
+                        drop(tape);
+                        tokio::time::sleep(Duration::from_millis(POLL_MS)).await;
+                    }
+                });
+            })
+            .expect("reekon worker");
+    }
+    /// Tests (`manual` only): apply queued commands, then the link's events, then due policy
+    /// actions, on the calling thread.
+    pub fn step(&self) {
+        self.runtime
+            .as_ref()
+            .expect("step() is for ReekonTape::manual")
+            .block_on(self.step_async());
+    }
+    /// What the last successful connect sequence read (`None` while not connected).
+    pub fn connection_info(&self) -> Option<ConnectionInfo> {
+        self.info.lock().unwrap().clone()
+    }
+
+    fn emit(&self, event: TapeEvent) {
+        let sink = self.sink.lock().unwrap().clone();
+        if let Some(sink) = sink {
+            sink(event);
         }
     }
-    fn connect(&self, e: &mut Engine, peer: PeerId) {
-        let now = self.clock.mono();
-        let Some(link) = &mut e.link else { return };
-        let result = self.runtime.block_on(async {
-            link.connect(&peer, CONNECT_TIMEOUT_MS).await?;
-            let services = link.discover(&peer).await?;
-            if !services.contains(&SYNC) { return Err(LinkError::Other("update_needed".into())); }
-            let serial = String::from_utf8_lossy(&link.read(&peer, SERIAL_NUMBER).await?).trim_end_matches(['\0', ' ', '\t', '\r', '\n']).to_string();
-            if !serial.eq_ignore_ascii_case(e.chosen.as_deref().unwrap_or("")) { return Err(LinkError::Other("serial_mismatch".into())); }
-            let firmware = String::from_utf8_lossy(&link.read(&peer, FIRMWARE_REVISION).await?).trim_end_matches(['\0', ' ', '\t', '\r', '\n']).to_string();
-            match super::advert::firmware_at_least(&firmware, (1,5,0)) { Some(false) => return Err(LinkError::Other("update_needed".into())), None => tracing::warn!("tape.firmware {}", firmware), _ => {} }
-            let protocol = link.read(&peer, PROTOCOL_VERSION).await?;
-            if protocol.get(..4).map(|p| u32::from_le_bytes(p.try_into().unwrap())) != Some(3) { return Err(LinkError::Other("protocol".into())); }
-            let mtu = link.mtu(&peer).await?;
-            if mtu < 45 { tracing::warn!("tape.mtu {}", mtu); } else { tracing::info!("tape.mtu {}", mtu); }
-            link.subscribe(&peer, BATTERY_LEVEL).await?;
-            let battery = link.read(&peer, BATTERY_LEVEL).await?;
-            link.subscribe(&peer, COMM).await?;
-            if !self.no_request { link.write_with_response(&peer, COMM, &REQUEST_UNSYNCED).await?; }
-            Ok::<_, LinkError>((battery, serial, firmware, protocol, mtu))
-        });
-        match result {
-            Ok((battery, _serial, _firmware, _protocol, _mtu)) => {
-                e.peer = Some(peer);
-                e.policy.on_connected();
-                if let Some(n) = battery.first() { Self::emit(e, TapeEvent::Battery(*n)); }
-                if !self.no_request { Self::emit(e, TapeEvent::SyncRequested); }
+    fn status(&self, e: &mut Engine, status: TapeStatus) {
+        if e.last_status != Some(status) {
+            e.last_status = Some(status);
+            self.emit(TapeEvent::Status(status));
+        }
+    }
+    fn battery(&self, e: &mut Engine, percent: u8) {
+        if e.last_battery != Some(percent) {
+            e.last_battery = Some(percent);
+            self.emit(TapeEvent::Battery(percent));
+        }
+    }
+    fn set_info(&self, info: Option<ConnectionInfo>) {
+        *self.info.lock().unwrap() = info;
+    }
+
+    async fn ensure_link(&self, e: &mut Engine) -> bool {
+        if e.link.is_some() {
+            return true;
+        }
+        if e.link_failed {
+            return false;
+        }
+        match (self.factory)().await {
+            Ok(link) => {
+                e.link = Some(link);
+                true
             }
             Err(error) => {
-                if let Some(link) = &mut e.link { let _ = self.runtime.block_on(link.disconnect(&peer)); }
-                match &error {
-                    LinkError::Other(s) if s == "serial_mismatch" => { e.ignored.insert(peer); }
-                    LinkError::Other(s) if s == "update_needed" || s == "protocol" => {
-                        e.stopped = true;
-                        let reason = if s == "protocol" { NeedsActionReason::Protocol } else { NeedsActionReason::UpdateNeeded };
-                        Self::status(e, TapeStatus::NeedsAction { reason });
+                e.link_failed = true;
+                tracing::warn!("tape.link error={error:?}");
+                if error == LinkError::PermissionDenied {
+                    e.denied = true;
+                    e.policy.stop();
+                    if e.chosen.is_some() {
+                        self.status(
+                            e,
+                            TapeStatus::NeedsAction {
+                                reason: NeedsActionReason::BluetoothDenied,
+                            },
+                        );
                     }
-                    _ => { Self::error_status(e, &error); e.policy.on_connect_failed(now); }
                 }
+                false
             }
         }
     }
-    fn handle_event(&self, e: &mut Engine, event: LinkEvent) {
+    /// The link scans while Settings › Tape scans or the policy wants a scan (MT5 L8), never
+    /// while Bluetooth is off or denied.
+    async fn reconcile_scan(&self, e: &mut Engine) {
+        let want = (e.settings_scan || e.policy.wants_scan())
+            && e.power != Some(LinkState::PoweredOff)
+            && !e.denied;
+        if want == e.scanning {
+            return;
+        }
+        if want && !self.ensure_link(e).await {
+            return;
+        }
+        let Some(link) = e.link.as_mut() else {
+            return;
+        };
+        let result = if want {
+            link.start_scan(vec![BATTERY_SERVICE]).await
+        } else {
+            link.stop_scan().await
+        };
+        match result {
+            Ok(()) => e.scanning = want,
+            Err(error) => tracing::warn!("tape.scan on={want} error={error:?}"),
+        }
+    }
+    async fn drop_peer(&self, e: &mut Engine) {
+        if let Some(peer) = e.peer.take() {
+            if let Some(link) = e.link.as_mut() {
+                let _ = link.disconnect(&peer).await;
+            }
+        }
+        self.set_info(None);
+    }
+
+    async fn command(&self, e: &mut Engine, command: Command) {
+        let now = self.clock.mono();
+        e.link_failed = false;
+        match command {
+            Command::Use(id) => {
+                self.drop_peer(e).await;
+                e.chosen = id;
+                e.ignored.clear();
+                e.stopped = false;
+                e.denied = false;
+                e.target = None;
+                e.name = None;
+                e.last_battery = None;
+                e.policy.stop();
+                if e.chosen.is_none() {
+                    e.phase_status = None;
+                    self.status(
+                        e,
+                        TapeStatus::Disconnected {
+                            reason: DisconnectedReason::NotChosen,
+                        },
+                    );
+                    return;
+                }
+                // Without a link the policy still runs (its scans do nothing), so the phase ends
+                // in `not_found`; a denied Bluetooth stops here with `bluetooth_denied`.
+                if !self.ensure_link(e).await && e.denied {
+                    return;
+                }
+                if e.power == Some(LinkState::PoweredOff) {
+                    self.status(
+                        e,
+                        TapeStatus::NeedsAction {
+                            reason: NeedsActionReason::BluetoothOff,
+                        },
+                    );
+                    return;
+                }
+                e.policy.on_reconnect(now);
+                e.phase_status = Some(TapeStatus::Connecting);
+                self.status(e, TapeStatus::Connecting);
+            }
+            Command::Scan(on) => {
+                e.settings_scan = on;
+                if on {
+                    self.ensure_link(e).await;
+                }
+            }
+            Command::Reconnect => {
+                if e.chosen.is_none() || e.power == Some(LinkState::PoweredOff) {
+                    return;
+                }
+                e.denied = false;
+                if !self.ensure_link(e).await && e.denied {
+                    return;
+                }
+                self.drop_peer(e).await;
+                e.stopped = false;
+                e.ignored.clear();
+                e.target = None;
+                e.policy.on_reconnect(now);
+                e.phase_status = Some(TapeStatus::Reconnecting);
+                self.status(e, TapeStatus::Reconnecting);
+            }
+        }
+    }
+
+    fn looking(e: &Engine) -> bool {
+        e.chosen.is_some()
+            && e.peer.is_none()
+            && !e.stopped
+            && !e.denied
+            && e.power != Some(LinkState::PoweredOff)
+    }
+
+    async fn event(&self, e: &mut Engine, event: LinkEvent) {
+        let now = self.clock.mono();
         match event {
             LinkEvent::Advert(advert) => {
-                if let Some(candidate) = candidate_of(&advert) {
-                    if e.scan_on { Self::emit(e, TapeEvent::Candidate(candidate.clone())); }
-                    if candidate.keyboard_mode && e.chosen.is_some() { e.policy.on_keyboard_seen(self.clock.mono()); }
-                    if candidate.device_id.as_deref() == e.chosen.as_deref() && e.chosen.is_some() && !e.ignored.contains(&advert.peer) && !e.stopped && e.peer.is_none() {
-                        e.last_peer = Some(advert.peer);
-                        e.policy.on_seen(self.clock.mono());
-                    } else if e.chosen.as_deref() == candidate.device_id.as_deref() && e.chosen.is_some() {
-                        if let Some(battery) = candidate.battery { Self::emit(e, TapeEvent::Battery(battery)); }
+                let Some(candidate) = candidate_of(&advert) else {
+                    return;
+                };
+                if e.settings_scan {
+                    self.emit(TapeEvent::Candidate(candidate.clone()));
+                }
+                if candidate.keyboard_mode {
+                    if Self::looking(e) {
+                        e.policy.on_keyboard_seen(now);
+                    }
+                    return;
+                }
+                if e.chosen.is_none() || candidate.device_id != e.chosen || e.peer.is_some() {
+                    return;
+                }
+                if let Some(percent) = candidate.battery {
+                    self.battery(e, percent);
+                }
+                if Self::looking(e) && !e.ignored.contains(&advert.peer) {
+                    e.name = Some(candidate.name);
+                    e.target = Some(advert.peer);
+                    e.policy.on_seen(now);
+                }
+            }
+            LinkEvent::State(state) => {
+                let before = e.power.replace(state);
+                match state {
+                    LinkState::PoweredOff => {
+                        e.peer = None;
+                        self.set_info(None);
+                        e.policy.stop();
+                        if e.chosen.is_some() {
+                            self.status(
+                                e,
+                                TapeStatus::NeedsAction {
+                                    reason: NeedsActionReason::BluetoothOff,
+                                },
+                            );
+                        }
+                    }
+                    LinkState::PoweredOn => {
+                        if before.is_some() && before != Some(LinkState::PoweredOn) {
+                            // The platform dropped any scan while Bluetooth was not on.
+                            e.scanning = false;
+                            if Self::looking(e) {
+                                e.policy.on_reconnect(now);
+                                if before == Some(LinkState::PoweredOff) {
+                                    e.phase_status = Some(TapeStatus::Reconnecting);
+                                    self.status(e, TapeStatus::Reconnecting);
+                                }
+                            }
+                        }
+                    }
+                    LinkState::Unknown => {}
+                }
+            }
+            LinkEvent::Disconnected(peer) => {
+                if e.peer.as_ref() != Some(&peer) {
+                    return;
+                }
+                e.peer = None;
+                self.set_info(None);
+                tracing::info!("tape.disconnected");
+                if e.power != Some(LinkState::PoweredOff) {
+                    e.policy.on_disconnect(now);
+                    e.phase_status = Some(TapeStatus::Reconnecting);
+                    self.status(e, TapeStatus::Reconnecting);
+                }
+            }
+            LinkEvent::Notification {
+                peer,
+                characteristic,
+                value,
+            } => {
+                if e.peer.as_ref() != Some(&peer) {
+                    return;
+                }
+                if characteristic == BATTERY_LEVEL {
+                    if let Some(percent) = value.first() {
+                        self.battery(e, *percent);
+                    }
+                } else if characteristic == COMM {
+                    match decode(&value) {
+                        Decoded::Item(item) => self.emit(TapeEvent::Item(TapeItem {
+                            device_id: e.chosen.clone().unwrap_or_default(),
+                            tape_uuid: item.tape_uuid,
+                            length_um: item.length_um,
+                            flags: item.flags,
+                        })),
+                        Decoded::Malformed(detail) => self.emit(TapeEvent::Malformed { detail }),
+                        Decoded::Ignored => tracing::debug!(
+                            "tape.opcode {} ignored",
+                            value
+                                .get(..4)
+                                .map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()))
+                        ),
                     }
                 }
             }
-            LinkEvent::State(LinkState::PoweredOff) => { e.powered_off = true; self.scan(e, false); Self::status(e, TapeStatus::NeedsAction { reason: NeedsActionReason::BluetoothOff }); }
-            LinkEvent::State(LinkState::PoweredOn) => { if e.powered_off { e.powered_off = false; if e.chosen.is_some() && e.peer.is_none() { e.policy.on_reconnect(self.clock.mono()); Self::status(e, TapeStatus::Reconnecting); } } }
-            LinkEvent::State(LinkState::Unknown) => {}
-            LinkEvent::Disconnected(peer) => { if e.peer.as_ref() == Some(&peer) { e.peer = None; if !e.powered_off { e.policy.on_disconnect(self.clock.mono()); Self::status(e, TapeStatus::Reconnecting); } } }
-            LinkEvent::Notification { peer, characteristic, value } => {
-                if e.peer.as_ref() != Some(&peer) { return; }
-                if characteristic == BATTERY_LEVEL { if let Some(n) = value.first() { Self::emit(e, TapeEvent::Battery(*n)); } }
-                if characteristic == COMM { match decode(&value) {
-                    Decoded::Item(item) => Self::emit(e, TapeEvent::Item(TapeItem { device_id: e.chosen.clone().unwrap_or_default(), tape_uuid: item.tape_uuid, length_um: item.length_um, flags: item.flags })),
-                    Decoded::Malformed(detail) => Self::emit(e, TapeEvent::Malformed { detail }),
-                    Decoded::Ignored => {},
-                } }
+        }
+    }
+
+    /// The connect sequence of MC-MT13, exactly, on one peer.
+    async fn sequence(&self, link: &mut dyn BleLink, peer: &str, chosen: &str) -> Outcome {
+        fn step<T>(name: &str, result: Result<T, LinkError>) -> Result<T, LinkError> {
+            tracing::info!("tape.connect step={name} ok={}", result.is_ok());
+            result
+        }
+        macro_rules! try_step {
+            ($name:expr, $call:expr) => {
+                match step($name, $call.await) {
+                    Ok(value) => value,
+                    Err(error) => return Outcome::Failed(error),
+                }
+            };
+        }
+        try_step!("connect", link.connect(peer, CONNECT_TIMEOUT_MS));
+        let services = try_step!("discover", link.discover(peer));
+        if !services.contains(&SYNC) {
+            tracing::warn!("tape.connect step=sync_service ok=false");
+            return Outcome::Fault(NeedsActionReason::UpdateNeeded);
+        }
+        let serial_raw = try_step!("serial", link.read(peer, SERIAL_NUMBER));
+        if !text_of(&serial_raw).eq_ignore_ascii_case(chosen) {
+            tracing::warn!("tape.connect step=serial_match ok=false");
+            return Outcome::Mismatch;
+        }
+        let firmware = text_of(&try_step!("firmware", link.read(peer, FIRMWARE_REVISION)));
+        match firmware_at_least(&firmware, (1, 5, 0)) {
+            Some(true) => tracing::info!("tape.firmware {firmware}"),
+            Some(false) => {
+                tracing::warn!("tape.firmware {firmware}");
+                return Outcome::Fault(NeedsActionReason::UpdateNeeded);
+            }
+            None => tracing::warn!("tape.firmware {firmware}"),
+        }
+        let protocol = try_step!("protocol", link.read(peer, PROTOCOL_VERSION));
+        let Some(protocol) = protocol
+            .get(..4)
+            .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+        else {
+            return Outcome::Failed(LinkError::Other(format!(
+                "protocol version of {} bytes",
+                protocol.len()
+            )));
+        };
+        tracing::info!("tape.protocol {protocol}");
+        if protocol != 3 {
+            return Outcome::Fault(NeedsActionReason::Protocol);
+        }
+        let mtu = try_step!("mtu", link.mtu(peer));
+        if mtu < MIN_MTU {
+            tracing::warn!("tape.mtu {mtu}");
+        } else {
+            tracing::info!("tape.mtu {mtu}");
+        }
+        try_step!("battery", link.subscribe(peer, BATTERY_LEVEL));
+        let battery = try_step!("battery_read", link.read(peer, BATTERY_LEVEL));
+        try_step!("comm", link.subscribe(peer, COMM));
+        if !self.no_request {
+            try_step!(
+                "request",
+                link.write_with_response(peer, COMM, &REQUEST_UNSYNCED)
+            );
+        }
+        Outcome::Connected(ConnectionInfo {
+            device_id: chosen.into(),
+            name: String::new(),
+            serial_raw: String::from_utf8_lossy(&serial_raw).into_owned(),
+            firmware,
+            protocol,
+            mtu,
+            battery: battery.first().copied(),
+        })
+    }
+
+    async fn connect(&self, e: &mut Engine, started: Instant) {
+        let (Some(peer), Some(chosen)) = (e.target.clone(), e.chosen.clone()) else {
+            return;
+        };
+        if let Some(phase) = e.phase_status {
+            self.status(e, phase);
+        }
+        let Some(link) = e.link.as_mut() else {
+            return;
+        };
+        // Notifications are read only by `events()`, after this sequence: an item the tape
+        // sends during it is emitted after `SyncRequested`, inside the sync window (MT5 L9).
+        let outcome = self.sequence(link.as_mut(), &peer, &chosen).await;
+        match outcome {
+            Outcome::Connected(mut info) => {
+                info.name = e.name.clone().unwrap_or_else(|| "REEKON T1M".into());
+                e.peer = Some(peer);
+                e.target = None;
+                e.policy.on_connected();
+                if let Some(percent) = info.battery {
+                    self.battery(e, percent);
+                }
+                self.set_info(Some(info));
+                if self.no_request {
+                    self.status(e, TapeStatus::Connected);
+                } else {
+                    // The core shows `syncing` and later `connected` (MC-MT4).
+                    e.last_status = Some(TapeStatus::Syncing);
+                    self.emit(TapeEvent::SyncRequested);
+                }
+            }
+            Outcome::Fault(reason) => {
+                let _ = link.disconnect(&peer).await;
+                e.stopped = true;
+                e.target = None;
+                e.policy.stop();
+                self.status(e, TapeStatus::NeedsAction { reason });
+            }
+            Outcome::Mismatch => {
+                let _ = link.disconnect(&peer).await;
+                e.ignored.insert(peer);
+                e.target = None;
+                e.policy.on_serial_mismatch(started);
+            }
+            Outcome::Failed(error) => {
+                tracing::warn!("tape.connect failed error={error:?}");
+                let _ = link.disconnect(&peer).await;
+                e.policy.on_connect_failed(started);
             }
         }
     }
-    pub fn step(&self) {
-        let mut e = self.engine.lock().unwrap();
-        while let Some(command) = e.queue.pop_front() { self.handle_command(&mut e, command); }
-        if let Some(link) = &mut e.link { let events = self.runtime.block_on(link.events()); for event in events { self.handle_event(&mut e, event); } }
-        if e.chosen.is_none() || e.powered_off || e.stopped || e.peer.is_some() { return; }
-        for _ in 0..8 {
-            match e.policy.next(self.clock.mono()) {
-                PolicyAction::ScanStart => self.scan(&mut e, true),
-                PolicyAction::ScanStop => { if !e.scan_on { self.scan(&mut e, false); } },
-                PolicyAction::Connect => { if let Some(peer) = e.last_peer.clone() { self.connect(&mut e, peer); } },
-                PolicyAction::Status(status) => Self::status(&e, status),
-                PolicyAction::None => break,
+
+    async fn step_async(&self) {
+        let commands: Vec<Command> = self.commands.lock().unwrap().drain(..).collect();
+        let mut guard = self.engine.lock().unwrap();
+        let e = &mut *guard;
+        for command in commands {
+            self.command(e, command).await;
+        }
+        if let Some(link) = e.link.as_mut() {
+            for event in link.events().await {
+                self.event(e, event).await;
             }
         }
+        for _ in 0..64 {
+            let now = self.clock.mono();
+            match e.policy.next(now) {
+                PolicyAction::Wait => break,
+                PolicyAction::StartScan | PolicyAction::StopScan => {}
+                PolicyAction::Connect => {
+                    self.reconcile_scan(e).await;
+                    self.connect(e, now).await;
+                }
+                PolicyAction::Status(status) => self.status(e, status),
+            }
+            self.reconcile_scan(e).await;
+        }
+        self.reconcile_scan(e).await;
     }
 }
+
 impl TapePort for ReekonTape {
-    fn start(&self, sink: TapeSink) { self.engine.lock().unwrap().sink = Some(sink); }
-    fn use_device(&self, id: Option<String>) { self.engine.lock().unwrap().queue.push_back(Command::Use(id)); }
-    fn scan(&self, on: bool) { self.engine.lock().unwrap().queue.push_back(Command::Scan(on)); }
-    fn reconnect(&self) { self.engine.lock().unwrap().queue.push_back(Command::Reconnect); }
-    fn capabilities(&self) -> TapeCapabilities { TapeCapabilities { marks_origin: false } }
+    fn start(&self, sink: TapeSink) {
+        *self.sink.lock().unwrap() = Some(sink);
+    }
+    fn use_device(&self, device_id: Option<String>) {
+        self.commands
+            .lock()
+            .unwrap()
+            .push_back(Command::Use(device_id));
+    }
+    fn scan(&self, on: bool) {
+        self.commands.lock().unwrap().push_back(Command::Scan(on));
+    }
+    fn reconnect(&self) {
+        self.commands.lock().unwrap().push_back(Command::Reconnect);
+    }
+    fn capabilities(&self) -> TapeCapabilities {
+        TapeCapabilities {
+            marks_origin: false,
+        }
+    }
 }

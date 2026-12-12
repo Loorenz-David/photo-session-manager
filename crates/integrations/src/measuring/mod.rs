@@ -6,6 +6,7 @@ pub mod no_tape;
 pub mod properties;
 pub mod reconnect;
 pub mod reekon;
+
 use properties::PropertiesView;
 
 use crate::{AppHandles, phone::server::HandlesFn, session_actions};
@@ -397,6 +398,38 @@ impl MeasuringRuntime {
         session_actions::set_type(&h, item, item_type)?;
         self.with_ctx(&mut holder, |run, ctx| run.session_changed(ctx, session))?;
         properties::fields(&h, session)
+    }
+}
+
+/// Which tape port `run()` binds (MC-MT14, master plan §4.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PortKind {
+    /// The development tape: a debug build with `PSM_DEV_TAPE=1`.
+    Dev,
+    /// The REEKON adapter (lazy: no Bluetooth until a tape is chosen or Settings › Tape scans).
+    Reekon,
+}
+/// `run()`'s choice: a release build never binds the development tape.
+pub fn port_kind(debug_build: bool, psm_dev_tape: Option<&str>) -> PortKind {
+    if debug_build && psm_dev_tape == Some("1") {
+        PortKind::Dev
+    } else {
+        PortKind::Reekon
+    }
+}
+/// The binding `run()` uses (MT5 L16): the REEKON adapter on `factory` with its worker thread,
+/// or (debug builds) the development tape.
+pub fn bind_port(
+    kind: PortKind,
+    factory: reekon::adapter::LinkFactory,
+    clock: Arc<dyn Clock>,
+) -> Arc<dyn TapePort> {
+    match kind {
+        #[cfg(debug_assertions)]
+        PortKind::Dev => Arc::new(dev_tape::DevTape::default()),
+        #[cfg(not(debug_assertions))]
+        PortKind::Dev => reekon::adapter::ReekonTape::started(factory, clock),
+        PortKind::Reekon => reekon::adapter::ReekonTape::started(factory, clock),
     }
 }
 

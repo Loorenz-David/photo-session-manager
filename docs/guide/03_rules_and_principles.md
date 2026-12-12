@@ -417,3 +417,5 @@ panel, the browser stays on the right (`10D`).
 ## Measuring tape rules (MT1)
 
 Tests and sessions never start a Bluetooth scan or create a BLE manager. Only the tape Settings action starts a scan. The run holder's event observer queues and wakes; it never takes the run lock from an event callback. Every run action resolves the current App handles, including after a settings rebuild.
+
+MT5's protocol fixtures are constructed byte by byte from the REEKON SDK facts recorded in `docs/intention/evidence/reekon_t1m.md` (S1–S33). Automated tests exercise `ScriptedLink`; only the owner's hardware check creates a real Bluetooth manager.

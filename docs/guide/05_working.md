@@ -482,7 +482,9 @@ helper and a camera are present.
 
 **Phone API (MT3).** `cargo test -p psm-testkit --test suite -- tape::mt3_phone::` exercises paired reads, actions, socket messages and the 60 second view grace with the fake tape and manual clock. With MT2's development app running, a paired phone can call `GET /api/phone/v1/measuring` and `GET /api/phone/v1/tape`; MT4 adds the visible phone page.
 
-`PSM_DEV_TAPE=1` starts the development tape in debug builds (otherwise the app binds `NoTape`); the debug-only command `tape_dev_press(lengthUm, stored)` sends a live or a stored press (no screen yet in MT1). The backend test stem is `cargo test -p psm-testkit --test suite -- tape::`.
+`PSM_DEV_TAPE=1` starts the development tape in debug builds (otherwise the app binds the REEKON adapter); the debug-only command `tape_dev_press(lengthUm, stored)` sends a live or a stored press. The backend test stem is `cargo test -p psm-testkit --test suite -- tape::`.
+
+**Hardware check (MT5, owner only).** With the T1M in APP mode, run `cargo run -p psm-integrations --bin psm-tape-check -- --seconds 30` from the repository root. Allow Terminal's Bluetooth request. If several tapes are listed, rerun with `--device <16 lowercase hex>`. Use `--seconds 300` for sleep and reconnect checks; `--no-request --seconds 60` checks live notifications without asking for saved readings. Record results in `docs/intention/evidence/reekon_t1m.md` §Probes. Automated tests and pipeline sessions do not run the binary beyond `--help`.
 
 **The development tape on screen (MT2).** `cd apps/desktop && PSM_DEV_TAPE=1 PSM_DATA_DIR=$HOME/psm-tape-dev npm run tauri
 -- dev` (a scratch library). Settings › Tape lists **Development tape**; **Use this tape** connects it (100%). In the

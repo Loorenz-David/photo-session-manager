@@ -1,6 +1,7 @@
 //! MT1 command rows (master_plan_tape §4.5): the measuring and tape commands through Tauri's IPC,
 //! over the real `MeasuringRuntime` with the fake tape (or the development tape).
 use super::*;
+
 use psm_core::{
     domain::{
         attribute::{AttributeGroup, CoreType, Definition},
@@ -405,4 +406,67 @@ fn mt1_c20b_the_development_press_writes_live_and_a_stored_one_nothing() {
     .unwrap();
     assert_eq!(stored(store.as_ref(), item, "width"), Some(json!("121")));
     assert_eq!(runtime.tape_state().status, TapeStatus::Syncing);
+}
+
+/// The `<key>…</key> <string>…</string>` pairs of a plist dictionary, in order.
+fn plist_pairs(text: &str) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    let mut rest = text;
+    while let Some(k) = rest.find("<key>") {
+        let after = &rest[k + 5..];
+        let key_end = after.find("</key>").unwrap();
+        let key = after[..key_end].to_string();
+        let after = &after[key_end..];
+        let v = after.find("<string>").unwrap() + 8;
+        let value_end = after[v..].find("</string>").unwrap();
+        pairs.push((key, after[v..v + value_end].to_string()));
+        rest = &after[v + value_end..];
+    }
+    pairs
+}
+
+#[test]
+fn mt5_c7c_info_plist_bluetooth_usage_and_existing_keys() {
+    let pairs = plist_pairs(include_str!("../Info.plist"));
+    let pairs: Vec<(&str, &str)> = pairs
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            (
+                "NSAppleEventsUsageDescription",
+                "Session Manager controls Capture One to manage photo sessions and receive capture events."
+            ),
+            (
+                "NSLocalNetworkUsageDescription",
+                "Session Manager talks to your camera over the local network to control it and receive photos."
+            ),
+            (
+                "NSBluetoothAlwaysUsageDescription",
+                "Session Manager connects to your Bluetooth measuring tape to fill in dimensions."
+            ),
+        ]
+    );
+}
+
+#[test]
+fn mt5_c7d_startup_without_a_saved_tape_makes_no_bluetooth_link() {
+    use psm_integrations::measuring::{PortKind, bind_port, reekon::adapter::POLL_MS, startup};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let count = Arc::new(AtomicUsize::new(0));
+    let script = Arc::new(std::sync::Mutex::new(psm_testkit::fake_ble::Script::good()));
+    let factory = psm_testkit::fake_ble::counting_factory(script, count.clone());
+    let a = TestApp::new().unwrap();
+    // The binding `run()` uses, with its worker thread.
+    let port = bind_port(PortKind::Reekon, factory, a.clock.clone());
+    let handles = a.app.handles();
+    let runtime =
+        MeasuringRuntime::manual(port, Arc::new(move || Ok(handles.clone())), a.clock.clone());
+    startup(&runtime, psm_core::domain::tape::TapeSettings::default()).unwrap();
+    runtime.pump().unwrap();
+    // Several of the worker's steps.
+    std::thread::sleep(std::time::Duration::from_millis(POLL_MS * 6));
+    assert_eq!(count.load(Ordering::SeqCst), 0);
 }

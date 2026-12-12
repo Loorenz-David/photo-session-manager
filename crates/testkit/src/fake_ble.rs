@@ -1,41 +1,160 @@
-use std::{collections::{HashMap, VecDeque}, sync::{Arc, Mutex}};
-use psm_integrations::measuring::reekon::{adapter::LinkFactory, link::{BleLink, LinkError, LinkEvent}};
-use psm_integrations::measuring::reekon::uuids::*;
+//! `ScriptedLink` (MT5): the `BleLink` seam answered from a script, with every call recorded in
+//! order. A test pushes `LinkEvent`s (only shapes btleplug 0.13.5 produces, master plan §7.4) and
+//! steps `ReekonTape::manual`. No Bluetooth.
 use async_trait::async_trait;
+use psm_integrations::measuring::reekon::{
+    adapter::LinkFactory,
+    advert::Advert,
+    fixtures::tape_advert,
+    link::{BleLink, LinkError, LinkEvent},
+    uuids::*,
+};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 use uuid::Uuid;
 
+/// The scripted tape's device id (S4: 16 lowercase hex digits, most significant byte first).
 pub const DEVICE: &str = "a1b2c3d4e5f60708";
+/// The same id as the advert carries it, least significant byte first (S2, S31).
+pub const DEVICE_LE: [u8; 8] = [0x08, 0x07, 0xf6, 0xe5, 0xd4, 0xc3, 0xb2, 0xa1];
 pub const PEER: &str = "peer-1";
 
-#[derive(Default)] pub struct Script {
-    pub calls: Vec<String>, pub events: VecDeque<LinkEvent>, pub reads: HashMap<Uuid, Vec<u8>>,
-    pub services: Vec<Uuid>, pub mtu: u16, pub fail: Option<String>, pub on_write: Option<LinkEvent>,
+/// The chosen tape's scan result in APP mode, without battery service data (MT5 L7).
+pub fn advert() -> Advert {
+    tape_advert(PEER, 2, DEVICE_LE, None)
 }
+
+#[derive(Default)]
+pub struct Script {
+    /// Every call, in order: `start_scan:<uuids>`, `stop_scan`, `connect:<peer>`,
+    /// `discover:<peer>`, `read:<peer>:<uuid>`, `mtu:<peer>`, `subscribe:<peer>:<uuid>`,
+    /// `write:<peer>:<uuid>:<hex>`, `disconnect:<peer>`.
+    pub calls: Vec<String>,
+    /// Handed out by the next `events()`.
+    pub events: VecDeque<LinkEvent>,
+    pub reads: HashMap<Uuid, Vec<u8>>,
+    pub services: Vec<Uuid>,
+    pub mtu: u16,
+    /// A call whose recorded text starts with this fails with `TimedOut`.
+    pub fail: Option<String>,
+    /// Pushed to `events` when the Request Unsynced write is answered.
+    pub on_write: Option<LinkEvent>,
+}
+
 impl Script {
+    /// A T1M that answers every step well (MT5·C5(a)): Sync service present, Serial Number the
+    /// device id in upper case with a trailing NUL (MT5 L12), firmware `V1.5.0`, protocol 3, MTU
+    /// 185, battery 82 %.
     pub fn good() -> Self {
-        let mut s = Self { services: vec![SYNC], mtu: 185, ..Self::default() };
-        s.reads.insert(SERIAL_NUMBER, b"A1B2C3D4E5F60708\0".to_vec());
-        s.reads.insert(FIRMWARE_REVISION, b"V1.5.0\0".to_vec());
-        s.reads.insert(PROTOCOL_VERSION, 3u32.to_le_bytes().to_vec());
-        s.reads.insert(BATTERY_LEVEL, vec![82]); s
+        let mut s = Self {
+            services: vec![BATTERY_SERVICE, SYNC],
+            mtu: 185,
+            ..Self::default()
+        };
+        s.reads
+            .insert(SERIAL_NUMBER, b"A1B2C3D4E5F60708\0".to_vec());
+        s.reads.insert(FIRMWARE_REVISION, b"V1.5.0".to_vec());
+        s.reads
+            .insert(PROTOCOL_VERSION, 3u32.to_le_bytes().to_vec());
+        s.reads.insert(BATTERY_LEVEL, vec![0x52]);
+        s
     }
     fn call(&mut self, name: String) -> Result<(), LinkError> {
-        self.calls.push(name.clone());
-        if self.fail.as_deref() == Some(&name) { Err(LinkError::TimedOut) } else { Ok(()) }
+        let fails = self.fail.as_deref().is_some_and(|f| name.starts_with(f));
+        self.calls.push(name);
+        if fails {
+            Err(LinkError::TimedOut)
+        } else {
+            Ok(())
+        }
     }
 }
-pub struct ScriptedLink(pub Arc<Mutex<Script>>);
-pub fn factory(script: Arc<Mutex<Script>>) -> LinkFactory { Arc::new(move || Ok(Box::new(ScriptedLink(script.clone())))) }
 
-#[async_trait] impl BleLink for ScriptedLink {
-    async fn events(&mut self) -> Vec<LinkEvent> { self.0.lock().unwrap().events.drain(..).collect() }
-    async fn start_scan(&mut self, services: Vec<Uuid>) -> Result<(), LinkError> { self.0.lock().unwrap().call(format!("start_scan:{}", services.iter().map(Uuid::to_string).collect::<Vec<_>>().join(","))) }
-    async fn stop_scan(&mut self) -> Result<(), LinkError> { self.0.lock().unwrap().call("stop_scan".into()) }
-    async fn connect(&mut self, peer: &str, _timeout_ms: u64) -> Result<(), LinkError> { self.0.lock().unwrap().call(format!("connect:{peer}")) }
-    async fn discover(&mut self, peer: &str) -> Result<Vec<Uuid>, LinkError> { let mut s=self.0.lock().unwrap(); s.call(format!("discover:{peer}"))?; Ok(s.services.clone()) }
-    async fn read(&mut self, peer: &str, characteristic: Uuid) -> Result<Vec<u8>, LinkError> { let mut s=self.0.lock().unwrap(); s.call(format!("read:{peer}:{characteristic}"))?; Ok(s.reads.get(&characteristic).cloned().unwrap_or_default()) }
-    async fn write_with_response(&mut self, peer: &str, characteristic: Uuid, bytes: &[u8]) -> Result<(), LinkError> { let mut s=self.0.lock().unwrap(); s.call(format!("write:{peer}:{characteristic}:{}", bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()))?; if let Some(ev)=s.on_write.take() { s.events.push_back(ev); } Ok(()) }
-    async fn subscribe(&mut self, peer: &str, characteristic: Uuid) -> Result<(), LinkError> { self.0.lock().unwrap().call(format!("subscribe:{peer}:{characteristic}")) }
-    async fn mtu(&mut self, peer: &str) -> Result<u16, LinkError> { let mut s=self.0.lock().unwrap(); s.call(format!("mtu:{peer}"))?; Ok(s.mtu) }
-    async fn disconnect(&mut self, peer: &str) -> Result<(), LinkError> { self.0.lock().unwrap().call(format!("disconnect:{peer}")) }
+pub struct ScriptedLink(pub Arc<Mutex<Script>>);
+
+/// A factory that hands out a `ScriptedLink` over `script`.
+pub fn factory(script: Arc<Mutex<Script>>) -> LinkFactory {
+    counting_factory(script, Arc::new(AtomicUsize::new(0)))
+}
+/// The same, counting its calls (lazy Bluetooth rows).
+pub fn counting_factory(script: Arc<Mutex<Script>>, calls: Arc<AtomicUsize>) -> LinkFactory {
+    Arc::new(move || {
+        calls.fetch_add(1, Ordering::SeqCst);
+        let script = script.clone();
+        Box::pin(async move { Ok(Box::new(ScriptedLink(script)) as Box<dyn BleLink>) })
+    })
+}
+/// A factory whose link creation fails with `error` (for example `PermissionDenied`).
+pub fn failing_factory(error: LinkError) -> LinkFactory {
+    Arc::new(move || {
+        let error = error.clone();
+        Box::pin(async move { Err(error) })
+    })
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[async_trait]
+impl BleLink for ScriptedLink {
+    async fn events(&mut self) -> Vec<LinkEvent> {
+        self.0.lock().unwrap().events.drain(..).collect()
+    }
+    async fn start_scan(&mut self, services: Vec<Uuid>) -> Result<(), LinkError> {
+        let list = services
+            .iter()
+            .map(Uuid::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        self.0.lock().unwrap().call(format!("start_scan:{list}"))
+    }
+    async fn stop_scan(&mut self) -> Result<(), LinkError> {
+        self.0.lock().unwrap().call("stop_scan".into())
+    }
+    async fn connect(&mut self, peer: &str, _timeout_ms: u64) -> Result<(), LinkError> {
+        self.0.lock().unwrap().call(format!("connect:{peer}"))
+    }
+    async fn discover(&mut self, peer: &str) -> Result<Vec<Uuid>, LinkError> {
+        let mut s = self.0.lock().unwrap();
+        s.call(format!("discover:{peer}"))?;
+        Ok(s.services.clone())
+    }
+    async fn read(&mut self, peer: &str, characteristic: Uuid) -> Result<Vec<u8>, LinkError> {
+        let mut s = self.0.lock().unwrap();
+        s.call(format!("read:{peer}:{characteristic}"))?;
+        Ok(s.reads.get(&characteristic).cloned().unwrap_or_default())
+    }
+    async fn write_with_response(
+        &mut self,
+        peer: &str,
+        characteristic: Uuid,
+        bytes: &[u8],
+    ) -> Result<(), LinkError> {
+        let mut s = self.0.lock().unwrap();
+        s.call(format!("write:{peer}:{characteristic}:{}", hex(bytes)))?;
+        if let Some(event) = s.on_write.take() {
+            s.events.push_back(event);
+        }
+        Ok(())
+    }
+    async fn subscribe(&mut self, peer: &str, characteristic: Uuid) -> Result<(), LinkError> {
+        self.0
+            .lock()
+            .unwrap()
+            .call(format!("subscribe:{peer}:{characteristic}"))
+    }
+    async fn mtu(&mut self, peer: &str) -> Result<u16, LinkError> {
+        let mut s = self.0.lock().unwrap();
+        s.call(format!("mtu:{peer}"))?;
+        Ok(s.mtu)
+    }
+    async fn disconnect(&mut self, peer: &str) -> Result<(), LinkError> {
+        self.0.lock().unwrap().call(format!("disconnect:{peer}"))
+    }
 }
