@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MGCb — Crash relaunch, the hit shape, the single photographer (book `09D` §4, §5, §6.5; E36–E37; corrections MGC2, MGC1 backend, MGC3 backend)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-12, opus (U1 and most of U2 by codex gpt-6-sol before it ran out), 2 units / 25 rows: suite 2565 + desktop lib 158 green, live check 31/31 incl. MGCb·C5(a)(b); clippy, fmt, typecheck, npm test 309 files / 2232 green; handoff_MGCb_relaunch_and_hit_shape_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -262,3 +262,28 @@ tracking on:
 5. New session, type `PSMT`: the "In Manager" cards still show their pictures; nothing else about them changed.
 
 ## Review log
+
+### Implement r1 (2026-12-12, codex gpt-6-sol → opus)
+**Built.** U1 (`b8291072` Codex; `f204ad1a` Opus): table `work_instance` (one row, `ensure_work_tables`);
+`Store::swap_work_instance` (one transaction, returns the previous id); pure `mechanisms::work::launch_take_over`;
+`launch()` swaps first (error → `work.launch previous=unreadable`, no previous), then on an `Ok` read sends the launch
+`set` with `takeOver = launch_take_over(&state, previous)` and logs `work.launch own_leftover=<bool>`; nothing else in
+the tracker changed. `TestApp::with_shared_manager`. Tests C1–C4 in `mgcb_relaunch.rs` (the follow-up commit made every
+"answered 200" explicit through the fake's applied owner and `lastSequence`); `mg3_c19a` re-derived and renamed. C5:
+the live scenario in `manager_live.rs`; `tools/manager_local/run.sh live` ran in this session: **31 passed, 0 failed**
+(both MGCb·C5 rows PASS; `docs/intention/evidence/manager_live_check.md`). U2 (`b33203af`): upholstery and the swatch
+removed from the domain hit, the wire (Manager's field ignored), the view, the DTO, the bindings (regenerated), the
+phone JSON and the image kinds; `mechanisms::work::shooting` applied in `config()` and in `save_with` before
+`complete`; tests C6–C8 in `mgcb_shape.rs`, C7(a) in `commands/work.rs`; declared re-derivations done; guide 02/03/04.
+**Assumptions.** (1) "Answered 200" is asserted via the fake's applied state (its call log has no statuses).
+(2) C2(f) "the row holds the new instance" is asserted as "the row changed" (no request carries the new id when the
+read fails). (3) `shooting` drops a choice no longer listed. (4) A legacy slot is not rewritten on read; the next save
+stores `current`. (5) C6(a)'s boundary is the serialized `SupplierHitView`. (6) The phone's refusal text for an unknown
+`which` is `which: preview`. (7) The swap-error path has no test (no seam to fail SQLite there).
+**Deviations.** Two inherited table registries named every table and went red on `work_instance`; they now list it
+(outside the declared files, not re-derivations of an outcome): `cr32_query_plans.rs` `SETTLED` ("one row: the last
+launch's instance id") and `p01_storage_identity.rs` `c1a` (columns `id`, `instance_id`, `launched_at`). A clippy fix
+in the declared `mg6_search.rs` (`assert!` for a bool). `fake_manager.rs` unchanged.
+**Notes for the reviewer.** Stale comments outside the perimeter: `apps/desktop/src/services/work.ts` (~92, ~109) still
+name `has_swatch` / "preview or swatch"; `apps/desktop/src/phone/__tests__/mgca_phone_cards.test.tsx` says the Mac sends
+upholstery "until MGCb" (its fixture's extra key is harmless).

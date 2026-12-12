@@ -179,7 +179,7 @@ fn mg6_c2a_the_answer() {
     b.fake_manager()
         .script(SEARCH, vec![page(vec![with_images], false)]);
     let got = hits(ask(&b, "PSMT"));
-    assert_eq!(got[0].has_preview, true, "{got:?}");
+    assert!(got[0].has_preview, "{got:?}");
     let shown = serde_json::to_string(&got).unwrap();
     assert!(!shown.contains("http"), "{shown}");
 }
