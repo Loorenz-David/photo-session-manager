@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { doneNote, measuredLine, noGuide, withUnit } from '@/lib/measuring/words';
+import { doneNote, measuredLine, noGuide, NOT_MEASURED, withUnit } from '@/lib/measuring/words';
 import { useTyping } from '@/lib/measuring/typing';
 import { measuringChoose, measuringClose, measuringDone, type RunView } from '@/services/measuring';
 import { openSettingsSection } from '@/features/settings/SettingsNav';
@@ -88,7 +88,8 @@ export function DimensionsStep({ run, notice }: { run: RunView; notice: Notice }
       typed={typedFor(step.index, entry)} notice={notice.text} flash={notice.flash} moved={moved} />;
     const entries = step.kind === 'decimal_list' && step.entries && step.entries.length > 0 ? step.entries : null;
     if (!entries) {
-      rows.push(isCurrent ? card(null) : <Row key={`row-${step.index}`} number={number} name={step.label} value={step.value ?? null} step={step} onChoose={() => choose(step.index, null)} />);
+      rows.push(isCurrent ? card(null) : <Row key={`row-${step.index}`} number={number} name={step.label} value={step.value ?? null} step={step}
+        missing={step.available && !step.measured} onChoose={() => choose(step.index, null)} />);
       continue;
     }
     // A list step: its count question (when current without an entry), then one row per entry.
@@ -97,14 +98,14 @@ export function DimensionsStep({ run, notice }: { run: RunView; notice: Notice }
       const name = `${step.label} ${entry.index}`;
       if (isCurrent && currentEntry === entry.index) rows.push(card(entry.index));
       else rows.push(<Row key={`row-${step.index}-${entry.index}`} number={at === 0 ? number : ''} name={name} value={entry.value ?? null} step={step}
-        beyond={entry.beyond_count} onChoose={() => choose(step.index, entry.index)} />);
+        beyond={entry.beyond_count} missing={step.available && !step.measured && !entry.beyond_count && entry.value == null} onChoose={() => choose(step.index, entry.index)} />);
     });
   }
 
   const label = currentStep ? (typedFor(currentStep.index, currentEntry) ?? valueOf(currentStep, currentEntry)) : null;
   const doneText = atDone && notice.text !== null ? notice.text : doneNote(run.empty_count);
   return <div className="mt-dimensions">
-    <StepDrawing sessionId={run.session_id} step={currentStep} label={label} />
+    <StepDrawing run={run} step={currentStep} label={label} />
     <div className="mt-list-column">
       <div className="mt-list-head">
         <span className="mt-caps">Dimensions</span>
@@ -131,14 +132,22 @@ function valueOf(step: Step, entry: number | null): string | null {
   return (entry === null ? step.value : step.entries?.find(e => e.index === entry)?.value) ?? null;
 }
 
-/** One even row: number, name, value with " cm" (empty: —). An unavailable step is dimmed, says why, and is not chosen. */
-function Row({ number, name, value, step, beyond = false, onChoose }: { number: string; name: string; value: string | null; step: Step; beyond?: boolean; onChoose: () => void }) {
+/**
+ * One even row: number, name, value with " cm" (empty: —). An unavailable step is dimmed, says why, and is not chosen.
+ * MTC2 (10I §Corrections 4): a row of a step not measured (`measured = false`) that is not the current one shows "Not
+ * measured" with a small warning dot in its value slot, so "6 of 7" always shows which one is missing.
+ */
+function Row({ number, name, value, step, beyond = false, missing = false, onChoose }: { number: string; name: string; value: string | null; step: Step; beyond?: boolean; missing?: boolean; onChoose: () => void }) {
   const shown = value === null ? null : withUnit(value);
   const off = !step.available || beyond;
   return <button type="button" className="mt-row" disabled={off} data-unavailable={step.available ? undefined : 'true'}
     title={step.available ? undefined : step.reason ?? undefined} onClick={onChoose}>
     <span className="mt-row-number">{number}</span>
     <span className="mt-row-name">{name}{beyond && <span className="mt-row-beyond"> beyond the count</span>}</span>
-    <span className="mt-row-value mt-mono">{shown ? <>{shown.number}<span className="mt-row-unit">{shown.unit}</span></> : '—'}</span>
+    {shown
+      ? <span className="mt-row-value mt-mono">{shown.number}<span className="mt-row-unit">{shown.unit}</span></span>
+      : missing
+        ? <span className="mt-row-missing"><span className="mt-row-missing-dot" aria-hidden="true" />{NOT_MEASURED}</span>
+        : <span className="mt-row-value mt-mono">—</span>}
   </button>;
 }

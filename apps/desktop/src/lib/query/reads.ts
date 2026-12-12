@@ -7,7 +7,7 @@
  */
 import { queryOptions, skipToken, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
 import { commands } from '@/services/bindings';
-import { measuringGet, measuringProperties, tapeGet, tapeCandidates } from '@/services/measuring';
+import { measuringDrawingsGet, measuringGet, measuringProperties, tapeGet, tapeCandidates } from '@/services/measuring';
 import { cameraFingerprintPending, cameraFtpAddress, cameraHelperLog, cameraFtpPasswordGet, cameraStatus, cameraSupportGet, cameraTakeBackAvailability, type CameraStatus } from '@/services/camera';
 import type { SessionFilter } from '@/services/bindings';
 import { integrationKind } from '@/services/export';
@@ -217,6 +217,8 @@ export const reads = {
   workState: () => queryOptions({ queryKey: qk.workState(), queryFn: () => workState() }),
   /** MG8 (09D §8): whether the session's time can be corrected (tracking configured and Manager knows the item). */
   workItem: (sessionId: number) => queryOptions({ queryKey: qk.workItem(sessionId), queryFn: () => workItem(sessionId) }),
+  /** MTC2 (10I §Corrections 2): the run's drawings, fetched once when the run opens; a run's files do not change under it. */
+  measuringDrawings: (runId: number) => queryOptions({ queryKey: qk.measuringDrawings(runId), queryFn: () => measuringDrawingsGet(runId) }),
 };
 
 /**

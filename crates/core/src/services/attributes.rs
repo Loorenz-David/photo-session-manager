@@ -1258,6 +1258,56 @@ impl<'a> AttributesService<'a> {
         Ok(())
     }
 
+    /// MTC2 (book 10I §Corrections 8, Start over): clears the live value of every key in `keys`
+    /// as **one** undo step labelled `label` (one undo puts every value back, MC-30), each row as
+    /// [`Self::clear`] clears it. Returns how many values were cleared; nothing is recorded when
+    /// none of the keys holds a live value.
+    pub fn clear_values(&self, item_id: i64, keys: &[String], label: &str) -> Result<usize> {
+        let mut count = 0;
+        self.act(item_id, &mut |tx, ctx, act| {
+            count = 0;
+            tx.item(item_id)?;
+            let stored = tx.attribute_values(item_id)?;
+            for key in keys {
+                if key == PRODUCT_TITLE {
+                    continue;
+                }
+                let Some(before) = stored.iter().find(|v| &v.key == key && v.is_live()) else {
+                    continue;
+                };
+                let after = Value {
+                    ai_status: Some(AiStatus::Cleared),
+                    ai_prior: None,
+                    updated_at: ctx.now,
+                    ..before.clone()
+                };
+                tx.put_attribute_value(&after)?;
+                note_action(
+                    tx,
+                    ctx,
+                    act,
+                    item_id,
+                    key,
+                    Some(before),
+                    &after,
+                    FeedbackAction::Cleared,
+                )?;
+                act.fields.push(FieldChange {
+                    key: key.clone(),
+                    before: FieldState::Row(Some(before.clone())),
+                    after: FieldState::Row(Some(after)),
+                });
+                count += 1;
+            }
+            if !act.fields.is_empty() {
+                tx.set_item_activity(item_id, ctx.now)?;
+                act.label = label.to_owned();
+            }
+            Ok(())
+        })?;
+        Ok(count)
+    }
+
     /// Clear on the title (WC4.7). A writer suggestion on display is dismissed: its row becomes
     /// `cleared` (feedback `cleared`) and `items.title` is left as it is. Otherwise the item's
     /// title is emptied, and a live `product.title` row (an accepted suggestion) is cleared with

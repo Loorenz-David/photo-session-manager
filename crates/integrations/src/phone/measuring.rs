@@ -151,6 +151,8 @@ macro_rules! run_action {
 }
 run_action!(back, back_to_properties);
 run_action!(done, done);
+// MTC2 (10I §Corrections 8): Start over, through `action_by` with its request id as `/measuring/type`.
+run_action!(start_over, start_over);
 pub(crate) async fn r#continue(
     State(shared): State<Arc<Shared>>,
     headers: HeaderMap,

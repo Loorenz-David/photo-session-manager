@@ -66,3 +66,11 @@ export const MEASURE_ARIA = 'Measure with the tape';
 export function withUnit(value: string): { number: string; unit: string } {
   return /^-?\d+(\.\d+)?$/.test(value) ? { number: value, unit: ' cm' } : { number: value, unit: '' };
 }
+
+/** MTC2 (10I §Corrections 4): a row whose step is not measured (Mac and phone). */
+export const NOT_MEASURED = 'Not measured';
+/** MTC2 (10I §Corrections 8): Start over in the measuring screen's ⋯ menu, its confirm question and buttons. */
+export const START_OVER_ENTRY = 'Start over…';
+export const START_OVER_QUESTION = 'Clear all dimensions and start from the first? You can undo it.';
+export const START_OVER = 'Start over';
+export const CANCEL = 'Cancel';

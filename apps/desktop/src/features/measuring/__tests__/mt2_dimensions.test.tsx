@@ -59,7 +59,7 @@ describe('MT2·C5 the list', () => {
     }));
     expect(screen.getByText('Dimensions')).toHaveClass('mt-caps');
     expect(screen.getByText('2 of 4 measured')).toBeInTheDocument();
-    expect(rows().map(row => row.textContent)).toEqual(['1Width120 cm', '2Depth60 cm', 'Shelf—', '3Height—', '4Leg gap—']);
+    expect(rows().map(row => row.textContent)).toEqual(['1Width120 cm', '2Depth60 cm', 'Shelf—', '3HeightNot measured', '4Leg gapNot measured'] /* MTC2·C3: the mark */);
     const shelf = rows()[2];
     expect(shelf).toHaveAttribute('data-unavailable', 'true');
     expect(shelf).toHaveAttribute('title', 'This field is not in the shop');
@@ -73,7 +73,7 @@ describe('MT2·C5 the list', () => {
         { index: 4, value: '55', beyond_count: true },
       ] })],
     }));
-    expect(rows().map(row => row.textContent)).toEqual(['1Extensions 160 cm', 'Extensions 2—', 'Extensions 3—', 'Extensions 4 beyond the count55 cm']);
+    expect(rows().map(row => row.textContent)).toEqual(['1Extensions 160 cm', 'Extensions 2Not measured', 'Extensions 3Not measured', 'Extensions 4 beyond the count55 cm'] /* MTC2·C3 */);
   });
 
   it('mt2_c5c_choosing_a_row_or_an_entry_makes_it_current', async () => {

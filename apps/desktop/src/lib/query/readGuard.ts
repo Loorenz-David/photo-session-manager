@@ -44,6 +44,7 @@ export const CLASSES: ClassTable = {
     'workSettingsGet', // MG1: Settings → Manager (key `['work','settings']`)
     'workState', // MG3: the time indicator's state (key `['work','state']`)
     'workItem', // MG6: whether the correction is offered (key `['work','item',sessionId]`)
+    'measuringDrawingsGet', // MTC2: the run's drawings, read once per run
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -120,6 +121,7 @@ export const CLASSES: ClassTable = {
     'measuringChoose', 'measuringType', 'measuringCount', 'measuringDone', 'measuringFieldSet',
     'measuringItemTypeSet', 'tapeScan', 'tapeReconnect', 'tapeChoose', 'tapeForget', 'tapeDevPress',
     'dimensionGuideCountFieldSet', 'dimensionGuideSetCountFieldSet',
+    'measuringStartOver', // MTC2: Start over
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',

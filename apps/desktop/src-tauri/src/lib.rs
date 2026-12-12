@@ -3703,6 +3703,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::measuring::tape_forget,
         commands::dimension_guide::dimension_guide_count_field_set,
         commands::dimension_guide::dimension_guide_set_count_field_set,
+        commands::measuring::measuring_start_over,
     ]))
 }
 

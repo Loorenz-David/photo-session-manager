@@ -684,6 +684,8 @@ export const commands = {
 	tapeForget: () => typedError<TapeStateDto_Serialize, CommandError>(__TAURI_INVOKE("tape_forget")),
 	dimensionGuideCountFieldSet: (id: CommandId, countKey: string | null) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_count_field_set", { id, countKey })),
 	dimensionGuideSetCountFieldSet: (setId: CommandId, id: CommandId, countKey: string | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_count_field_set", { setId, id, countKey })),
+	/**  MTC2 (10I §Corrections 8): Start over — every dimension cleared as one history step, the run on its first step. */
+	measuringStartOver: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_start_over", { runId })),
 	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.

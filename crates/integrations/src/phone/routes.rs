@@ -82,6 +82,10 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
         .route("/api/phone/v1/measuring/back", post(super::measuring::back))
         .route("/api/phone/v1/measuring/done", post(super::measuring::done))
         .route(
+            "/api/phone/v1/measuring/start_over",
+            post(super::measuring::start_over),
+        )
+        .route(
             "/api/phone/v1/measuring/choose",
             post(super::measuring::choose),
         )

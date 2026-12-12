@@ -23,7 +23,7 @@ function card(extra: Partial<IllustrationCard> = {}): IllustrationCard {
 }
 const handlers: DimensionHandlers = {
   sessionId: 9, needsApproval: true, busy: false, run: action => { void action(); },
-  onRemove: () => undefined, reload: () => undefined, onPlace: () => undefined, onKeep: () => undefined,
+  onRemove: () => undefined, reload: () => undefined, onPlace: () => undefined,
 };
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 

@@ -745,6 +745,50 @@ impl MeasuringService {
         self.refresh(ctx)
     }
 
+    /// MTC2 (book 10I §Corrections 8): Start over. Clears the value of every dimension field of
+    /// the run's guide (a list to no entries) and the run's kept count answers as one history
+    /// step of the session ("Start over"), through the run's write path (provenance kept human,
+    /// an edit for the activity signal), and moves the run to the first step. Properties (a count
+    /// field is one) are not touched. Refused, with nothing recorded, when no dimension has a value.
+    pub fn start_over(&mut self, ctx: &MeasureCtx<'_>, run_id: u64) -> Result<MeasuringSnapshot> {
+        self.advance(ctx, ctx.clock.mono())?;
+        let run = self
+            .run
+            .as_mut()
+            .filter(|r| r.id == run_id)
+            .ok_or(Error::RunChanged)?;
+        if run.page != Page::Dimensions {
+            return Err(Error::InvalidValue("start over from the dimensions".into()));
+        }
+        // Every dimension field the run writes; one without a live value is skipped by the clear
+        // (a list with some entries is cleared too, though it does not count as measured).
+        let keys: Vec<String> = Self::step_views(ctx, run)?
+            .into_iter()
+            .filter(|s| s.available)
+            .map(|s| s.key)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let cleared = AttributesService::new(ctx.store, ctx.clock, ctx.integration)
+            .with_history(ctx.history)
+            .clear_values(run.item_id, &keys, "Start over")?;
+        if cleared == 0 {
+            return Err(Error::InvalidValue("nothing to clear".into()));
+        }
+        (ctx.item_changed)(run.item_id);
+        tracing::info!(
+            "measuring.start_over run={} cleared={}",
+            run.id,
+            keys.join(",")
+        );
+        run.answered_counts.clear();
+        run.last_write = None;
+        run.notice = None;
+        let first = measuring::first_empty(&Self::step_views(ctx, run)?);
+        Self::enter(ctx, run, first, ctx.clock.mono())?;
+        self.refresh(ctx)
+    }
+
     pub fn done(&mut self, ctx: &MeasureCtx<'_>, run_id: u64) -> Result<MeasuringSnapshot> {
         self.advance(ctx, ctx.clock.mono())?;
         if self.run.as_ref().is_none_or(|r| r.id != run_id) {

@@ -17,6 +17,7 @@ export function measuringMock() {
     measuringProperties: vi.fn(() => new Promise(() => undefined)), measuringFieldSet: vi.fn(), measuringItemTypeSet: vi.fn(),
     tapeGet: vi.fn(() => new Promise(() => undefined)), tapeCandidates: vi.fn(() => new Promise(() => undefined)),
     tapeScan: vi.fn(async () => undefined), tapeReconnect: vi.fn(async () => undefined), tapeChoose: vi.fn(), tapeForget: vi.fn(), tapeDevPress: vi.fn(async () => undefined),
+    measuringDrawingsGet: vi.fn(async () => ({ views: [] })), measuringStartOver: vi.fn(),
     onMeasuringChanged: vi.fn(async (handler: (snapshot: MeasuringSnapshot) => void) => { measuringEvents.measuring.push(handler); return () => undefined; }),
     onTapeChanged: vi.fn(async (handler: (state: TapeState) => void) => { measuringEvents.tape.push(handler); return () => undefined; }),
     onTapeCandidatesChanged: vi.fn(async (handler: (candidates: TapeCandidate[]) => void) => { measuringEvents.candidates.push(handler); return () => undefined; }),

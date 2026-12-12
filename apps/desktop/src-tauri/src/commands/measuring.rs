@@ -464,6 +464,16 @@ pub async fn measuring_done(
     run(&state, move |r| snapshot(r.done(run_id.0 as u64))).await
 }
 
+/// MTC2 (10I §Corrections 8): Start over — every dimension cleared as one history step, the run on its first step.
+#[tauri::command]
+#[specta::specta]
+pub async fn measuring_start_over(
+    state: State<'_, MeasuringState>,
+    run_id: CommandId,
+) -> Result<MeasuringSnapshotDto, CommandError> {
+    run(&state, move |r| snapshot(r.start_over(run_id.0 as u64))).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn measuring_properties(

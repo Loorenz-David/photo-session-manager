@@ -14,15 +14,14 @@ export type DimensionHandlers = {
   /** Reloads the strip after something a card's own popover did. */
   reload: () => void;
   onPlace: (card: IllustrationCard) => void;
-  onKeep: (card: IllustrationCard) => void;
   /** IC4 (TP4): Send back's "Tap the piece on the photo": the large view on Photo in tap mode, with the typed note. */
   onTapPiece?: (card: IllustrationCard, note: string | null) => void;
 };
 
-export type DimensionAction = 'approve' | 'unapprove' | 'use_other' | 'place' | 'not_on_piece' | 'send_back' | 'redraw' | 'keep' | 'remove' | 'cancel' | 'draw';
+export type DimensionAction = 'approve' | 'unapprove' | 'use_other' | 'place' | 'not_on_piece' | 'send_back' | 'redraw' | 'remove' | 'cancel' | 'draw';
 const LABEL: Record<DimensionAction, string> = {
   approve: 'Approve', unapprove: 'Unapprove', use_other: 'Use other attempt', place: 'Place points', send_back: 'Send back', redraw: 'Redraw',
-  keep: 'Keep as guide', remove: 'Remove', cancel: 'Cancel', draw: 'Draw',
+  remove: 'Remove', cancel: 'Cancel', draw: 'Draw',
   not_on_piece: 'Not on this piece',
 };
 
@@ -65,7 +64,7 @@ export function actionsOf(card: IllustrationCard, needsApproval: boolean): Dimen
     case 'needs_points': return card.offer_not_on_piece ? ['place', 'not_on_piece', 'remove'] : ['place', 'remove'];
     // Both hand and publishing approvals can be undone here.
     case 'needs_check': return [card.approved ? 'unapprove' : 'approve', ...(card.other_attempt ? ['use_other' as const] : []), 'send_back', 'redraw', 'remove'];
-    case 'to_check': return [...(card.approved ? ['unapprove' as const] : needsApproval ? ['approve' as const] : []), 'place', 'send_back', 'redraw', 'remove', 'keep'];
+    case 'to_check': return [...(card.approved ? ['unapprove' as const] : needsApproval ? ['approve' as const] : []), 'place', 'send_back', 'redraw', 'remove'];
     case 'out_of_date':
     case 'failed': return ['redraw', 'remove'];
     default: return [];
@@ -92,7 +91,6 @@ export function DimensionActions({ card, handlers, primary = false, className }:
       case 'place': return handlers.onPlace(card);
       case 'not_on_piece': return handlers.run(() => illustrationNotOnPiece(id!, card.offer_not_on_piece!.line_id));
       case 'send_back': return undefined;
-      case 'keep': return handlers.onKeep(card);
     }
   };
   const actions = actionsOf(card, handlers.needsApproval);
@@ -108,8 +106,8 @@ export function DimensionActions({ card, handlers, primary = false, className }:
 
 export function LeftOutLines({ card, handlers }: { card: IllustrationCard; handlers: DimensionHandlers }) {
   if (!['to_check', 'needs_check', 'needs_points'].includes(card.state)) return null;
-  return <>{(card.left_out ?? []).map(line =>
-    <p key={line.line_id} className="dimension-left-out">{line.name} is left out · <button type="button" disabled={handlers.busy} onClick={() => handlers.run(() => illustrationShowAgain(card.illustration_id!, line.line_id))}>Show it again</button></p>
+  return <>{(card.left_out ?? []).map((line, at) =>
+    <p key={`${line.line_id}:${at}`} className="dimension-left-out">{line.name} is left out · <button type="button" disabled={handlers.busy} onClick={() => handlers.run(() => illustrationShowAgain(card.illustration_id!, line.line_id))}>Show it again</button></p>
   )}</>;
 }
 

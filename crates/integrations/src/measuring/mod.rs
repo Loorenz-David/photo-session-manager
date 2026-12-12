@@ -338,6 +338,11 @@ impl MeasuringRuntime {
         let mut h = self.holder.lock().unwrap();
         self.with_ctx(&mut h, |run, ctx| run.done(ctx, id))
     }
+    /// MTC2 (10I §Corrections 8): Start over, one history step.
+    pub fn start_over(&self, id: u64) -> Result<MeasuringSnapshot> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.start_over(ctx, id))
+    }
     pub fn snapshot(&self) -> MeasuringSnapshot {
         self.holder.lock().unwrap().run.snapshot()
     }

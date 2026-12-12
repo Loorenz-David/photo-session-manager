@@ -1692,7 +1692,7 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
 - **After the run** (`actions.rs`): value redraws (no call; a value that comes later places its line: a rule line at
   once, a spots or example line by one `place` run, CR37), out of date on a source change, the card actions (Not on this
   piece and Show it again recompose with no call; CR37, book `08D` §22),
-  corrections per local day, keep as guide, render. The wiring (`integrations/src/lib.rs`) notes a session on
+  corrections per local day, keep as guide (backend only: the cards' button is gone since MTC2), render. The wiring (`integrations/src/lib.rs`) notes a session on
   `PhotoAdded`, `PhotoChanged`, `SessionChanged`, `HistoryChanged` (a form save), `ResearchChanged`, and tells the
   engine at the runner's next turn with the time it heard it. Delete session and retention drop the session's
   illustration rows and their unreferenced files (KG.3); references stay.
@@ -2630,9 +2630,17 @@ phone's Done, an item change) empties `run` and hides it. Every action's answer 
 first. `App` calls `measuring_window_loaded` once per load of the window's script (`measuringWindowLoadedOnce`, safe under
 StrictMode). The popup draws only the snapshot: Properties (`measuring_properties`, its field writes answer the page,
 `writeAnswer(qk.measuringProperties(s))`), then Dimensions (`DimensionsStep`: the list, the current `StepCard`, the
-`CountQuestion` while `asking_count`, Done), the drawing (`StepDrawing`: the session's illustration of the step's
-`drawing.view_id` rendered with the line highlighted, else the view's reference drawing, else a plain square; zoomed with
-`lib/measuring/zoom.ts`), the ⋯ menu (`TapeMenu`, `qk.tape()`). `lib/measuring/typing.ts` types `last_write` in at 60 ms
+`CountQuestion` while `asking_count`, Done; a row of a step with `measured = false` that is not current shows "Not
+measured" with a warning dot, MTC2), the drawing (`StepDrawing`, MTC2: the **view's example drawing** from the run's one
+read `measuring_drawings_get` → `qk.measuringDrawings(runId)`, every file preloaded with `new Image()`, the previous
+drawing kept until the next has loaded; all the view's placed lines drawn over it as SVG, the current one highlighted
+with its value; a step with no line and Done show the first view's drawing whole; a view with no ready example says
+"No drawing for this view yet — make one in Settings › Views"; zoomed with `lib/measuring/zoom.ts` `zoomToLine`, the
+design's context box, shared with the phone), the ⋯ menu (`TapeMenu`, `qk.tape()`; on Dimensions "Start over…", a
+confirm, then `measuring_start_over`: `MeasuringService::start_over` clears every dimension of the run's guide and the
+run's kept count answers as one "Start over" history step through `AttributesService::clear_values`, the run on its first
+step; the phone's route is `POST /measuring/start_over`). Keep as guide is gone from the dimension cards (MTC2, 10I
+§Corrections 1); kept reference drawings stay in the database. `lib/measuring/typing.ts` types `last_write` in at 60 ms
 a digit once per `rev`, shared by the card and the drawing's line; `useNotice` shows each `notice.id` once for 1.6 s where
 the value would be. `lib/measuring/words.ts` holds the screens' words (MT4's phone page reuses `lib/measuring/`).
 Settings › Tape (`features/settings/TapePage`, category `tape` after Dimensions) scans only while shown (`tape_scan`);

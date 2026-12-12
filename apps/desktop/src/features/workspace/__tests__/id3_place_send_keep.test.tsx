@@ -21,7 +21,6 @@ vi.mock('@/services/sessions', async importOriginal => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { toast } from 'sonner';
 import { illustrationKeepAsGuide, illustrationPointsGet, illustrationPointsReset, illustrationPointsSet, illustrationSendBack, illustrationsList } from '@/services/illustrations';
 import { PhotoPanel } from '../PhotoPanel';
 import { toNormalised } from '../PlacePoints';
@@ -287,51 +286,16 @@ it('id3_c27b_another_failure_keeps_the_note_and_shows_the_error', async () => {
   expect(within(popover).getByRole('button', { name: 'Send back' })).toBeEnabled();
 });
 
-const keep = async (shown: IllustrationCard) => fireEvent.click(within(await panel([shown])).getByRole('button', { name: 'Keep as guide' }));
-
-it('id3_c28a_first_keep_says_so', async () => {
-  vi.mocked(illustrationKeepAsGuide).mockResolvedValue({ kind: 'kept', kept_at: 1 });
-  await keep(front());
-  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Kept as the Front guide for Dining tables'));
-  expect(illustrationKeepAsGuide).toHaveBeenCalledTimes(1);
-  expect(illustrationKeepAsGuide).toHaveBeenCalledWith(21, false);
-  expect(screen.queryByRole('dialog')).toBeNull();
-});
-
-it('id3_c28b_existing_reference_asks_before_replacing', async () => {
-  vi.mocked(illustrationKeepAsGuide).mockResolvedValue({ kind: 'needs_confirm', kept_at: 1 });
-  await keep(front());
-  const dialog = await screen.findByRole('dialog', { name: 'Replace the reference drawing for Front?' });
-  expect(within(dialog).getByRole('button', { name: 'Keep current' })).toBeInTheDocument();
-  expect(within(dialog).getByRole('button', { name: 'Replace' })).toBeInTheDocument();
-  expect(toast.success).not.toHaveBeenCalled();
-});
-
-it('id3_c28c_replace_keeps_it_and_says_so', async () => {
-  vi.mocked(illustrationKeepAsGuide).mockResolvedValueOnce({ kind: 'needs_confirm', kept_at: 1 }).mockResolvedValue({ kind: 'kept', kept_at: 2 });
-  await keep(front());
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Replace the reference drawing for Front?' })).getByRole('button', { name: 'Replace' }));
-  await waitFor(() => expect(illustrationKeepAsGuide).toHaveBeenCalledTimes(2));
-  expect(illustrationKeepAsGuide).toHaveBeenLastCalledWith(21, true);
-  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Kept as the Front guide for Dining tables'));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-});
-
-it('id3_c28d_keep_current_makes_no_second_call', async () => {
-  vi.mocked(illustrationKeepAsGuide).mockResolvedValue({ kind: 'needs_confirm', kept_at: 1 });
-  await keep(front());
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Replace the reference drawing for Front?' })).getByRole('button', { name: 'Keep current' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(illustrationKeepAsGuide).toHaveBeenCalledTimes(1);
-  expect(toast.success).not.toHaveBeenCalled();
-});
-
-it('id3_c28e_keep_as_guide_not_offered_on_needs_check_or_removed', async () => {
-  for (const shown of [front({ state: 'needs_check', reason: 'One leg may be missing' }), front({ state: 'removed' })]) {
+/** MTC2·C4 (book 10I §Corrections 1): Keep as guide is removed — no control on a card or in the large view, in any state. */
+it('mtc2_c4_no_keep_as_guide_control_anywhere', async () => {
+  for (const shown of [front(), front({ approved: true }), front({ state: 'needs_check', reason: 'One leg may be missing' }), front({ state: 'removed' })]) {
     const article = await panel([shown]);
     expect(within(article).queryByRole('button', { name: 'Keep as guide' })).toBeNull();
     fireEvent.click(within(article).getByRole('button', { name: 'Open Front' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Front drawing' })).queryByRole('button', { name: 'Keep as guide' })).toBeNull();
+    const large = await screen.findByRole('dialog', { name: 'Front drawing' });
+    expect(within(large).queryByRole('button', { name: 'Keep as guide' })).toBeNull();
+    expect(screen.queryByText(/Keep as guide/)).toBeNull();
     cleanup();
   }
+  expect(illustrationKeepAsGuide).not.toHaveBeenCalled();
 });
