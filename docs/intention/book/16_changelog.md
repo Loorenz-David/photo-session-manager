@@ -911,3 +911,5 @@ implementation) … same goes in here, we should place that user avatar in the r
 shooting?" text and the time indicator pill leave both headers; a round initial avatar sits right-most and opens a
 panel with who is shooting, the tracking state and Manager settings. With MGC1–MGC3 this starts the Manager
 corrections track (MGC1–MGC4).
+Owner, same day: "yes small dot on the avatar" — a small dot on the avatar only when something is wrong (tracking
+refused or offline, completions held), 09D §6.4.

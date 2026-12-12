@@ -150,7 +150,11 @@ only Manager element in either header is a **round avatar with the initial** of 
 **right-most** place: after the ⋯ menu in a session's header, after New session on the Sessions page. It is shown once
 a key is stored; with nobody chosen it shows an empty person mark. Tapping it opens a small panel with the rest: who is
 shooting (pick another of Settings' photographers), the tracking state in words (the texts in the table below, or
-"Time tracking off"), and "Manager settings". No other Manager text, pill or picker is in the header. The window never
+"Time tracking off"), and "Manager settings". **A small dot on the avatar** (owner 2026-12-12: "yes small dot on the
+avatar") appears only when something is wrong: tracking is on but refused ("Time tracking unavailable · Settings") or
+offline (Manager unreachable, the wake failed or gave up), or completions are held because Manager refused them. Not
+for tracking off by choice, starting Manager, idle, or another Mac tracking. No other Manager text, pill or picker is
+in the header. The window never
 computes time.
 | Answer | State shown | Session Manager then |
 |---|---|---|
@@ -652,7 +656,8 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
 
 11. 2026-12-12 — Owner at the try-out, "the header is super cluttered": the header's "Who's shooting?" text and the
    time indicator pill are replaced by one round avatar with the initial, right-most (after ⋯ in a session, after New
-   session on the Sessions page); tapping it shows who is shooting, the tracking state and Manager settings (§6.4).
+   session on the Sessions page); tapping it shows who is shooting, the tracking state and Manager settings (§6.4); a small dot on it only when
+   something is wrong.
    The tracking switch's note names what is missing, and a single listed photographer is the one shooting (MGC3).
    Correction MGC4; changelog E37.
 
