@@ -79,3 +79,9 @@ From the repository root, run `cargo test -p psm-testkit --test suite -- tape::m
 
 ## ⚠ OWNER DECISIONS REQUIRED (0)
 None. The sandbox process restriction and Vision model-load failure need an environment where the closing Rust suite can complete before review approval.
+
+## Orchestrator (2026-12-12 11:30)
+BLOCKED only by the implementer's sandbox (`/bin/ps` denied; Apple's Vision model not loadable). The orchestrator ran
+the closing gate on the Mac outside the sandbox at `1e3ea5f0`: `cargo fmt --all -- --check` PASS; `cargo test
+--workspace` PASS (4 547 passed, 0 failed), CR18 and `psm-illustrate` included. State set to DONE; the run resumes at
+the review (`RESUME=1`).
