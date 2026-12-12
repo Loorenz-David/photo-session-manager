@@ -109,7 +109,8 @@ struct Engine {
 }
 
 pub struct ReekonTape {
-    engine: Mutex<Engine>,
+    /// Held for a whole step, across the link's awaits (only `step` takes it).
+    engine: tokio::sync::Mutex<Engine>,
     commands: Mutex<VecDeque<Command>>,
     sink: Mutex<Option<TapeSink>>,
     info: Mutex<Option<ConnectionInfo>>,
@@ -169,7 +170,7 @@ impl ReekonTape {
         runtime: Option<tokio::runtime::Runtime>,
     ) -> Self {
         Self {
-            engine: Mutex::new(Engine::default()),
+            engine: tokio::sync::Mutex::new(Engine::default()),
             commands: Mutex::new(VecDeque::new()),
             sink: Mutex::new(None),
             info: Mutex::new(None),
@@ -286,10 +287,10 @@ impl ReekonTape {
         }
     }
     async fn drop_peer(&self, e: &mut Engine) {
-        if let Some(peer) = e.peer.take() {
-            if let Some(link) = e.link.as_mut() {
-                let _ = link.disconnect(&peer).await;
-            }
+        if let Some(peer) = e.peer.take()
+            && let Some(link) = e.link.as_mut()
+        {
+            let _ = link.disconnect(&peer).await;
         }
         self.set_info(None);
     }
@@ -603,7 +604,7 @@ impl ReekonTape {
 
     async fn step_async(&self) {
         let commands: Vec<Command> = self.commands.lock().unwrap().drain(..).collect();
-        let mut guard = self.engine.lock().unwrap();
+        let mut guard = self.engine.lock().await;
         let e = &mut *guard;
         for command in commands {
             self.command(e, command).await;

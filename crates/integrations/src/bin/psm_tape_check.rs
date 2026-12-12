@@ -158,11 +158,11 @@ fn listen(
                 counts.disconnects += 1;
                 away_since = Some(Instant::now());
             }
-            if shown == TapeStatus::Connected {
-                if let Some(since) = away_since.take() {
-                    counts.reconnects += 1;
-                    counts.longest_s = counts.longest_s.max(since.elapsed().as_secs_f64());
-                }
+            if shown == TapeStatus::Connected
+                && let Some(since) = away_since.take()
+            {
+                counts.reconnects += 1;
+                counts.longest_s = counts.longest_s.max(since.elapsed().as_secs_f64());
             }
         }
     }

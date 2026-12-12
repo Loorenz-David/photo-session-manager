@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT5 — The REEKON T1M adapter (book `10I` MC-MT4, MC-MT5, MC-MT13; evidence `reekon_t1m.md` S1–S33, P1–P9)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED 2026-12-12 (claude-opus; Codex drafted U1–U3 then ran out of usage) — 32/32 rows tested at their boundaries; gate green: `cargo test --workspace` 4579 passed / 0 failed, clippy, fmt, typecheck, `npm test` 2283/2283; no Bluetooth used.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT4_phone_measuring.md`. `projection: yes`: a projection session reads this plan first and
@@ -303,4 +303,30 @@ only with `--help`.
 hardware check).
 
 ## Review log
-(empty)
+- **2026-12-12 implement r1 (Claude Opus 5.5, pipeline-implementer; handoff
+  `handoffs/implementer/handoff_MT5_reekon_adapter_implement_r1.md`).** Codex (gpt-6-sol) built a first draft of U1–U3,
+  committed U1 (`aeb1cab2`) and U2 (`d78e47d8`), and ran out of usage mid-U3. This session reviewed every row against the
+  plan and its amendments, revised U1 (`2f85bc8e`) and U2 with U3 (`065d6e9d`), and closed the gate.
+  - **Built:** `decode` / `REQUEST_UNSYNCED` / `candidate_of` / `is_keyboard_mode` / `firmware_at_least` on byte fixtures
+    derived from S-facts (`reekon/fixtures.rs`, shared with testkit by the `test-fixtures` feature); `ReconnectPolicy`
+    (exact MC-MT5/D42: 5 attempts at sight +1, 2, 4, 8 s, phase-end statuses, slow scans at `fast_end + k×60 s`,
+    `keyboard_mode` once per phase); `BleLink` / `BtleplugLink` (first state reported, L23); `ReekonTape` (`manual` +
+    `step()`, `new` / `started` with a worker); `ScriptedLink`; `measuring::{PortKind, port_kind, bind_port}` used by
+    `run()`; Info.plist usage text; `psm-tape-check` with `reekon/check.rs` and its embedded plist.
+  - **Defects found in the draft and fixed:** the production worker slept outside its tokio runtime, so btleplug's
+    spawned event task (`corebluetooth/adapter.rs:59`) would never have run and no advert would have arrived from the
+    real tape; a tape returning in the slow phase was never reconnected (P7); a serial mismatch stopped scanning for
+    good; the keyboard status was re-sent on every advert; advert battery was sent in the wrong branch; a denied
+    factory would be retried every 50 ms; commands shared the engine lock with a 10 s connect (UI could block); several
+    rows asserted `contains` instead of the exact outcome; C5(c) checked no log; C6(b) checked no run.
+  - **Judgment calls** (each in the handoff's Assumptions): a slow-phase sighting starts a new fast phase; the slow
+    scans continue after `connect_failed`; a mismatched peer is skipped until the next choice / Reconnect tape; the
+    adapter deduplicates consecutive equal statuses and battery values; `bluetooth_off` only with a tape chosen;
+    `PoweredOn` after `Unknown` restarts the phase silently; a non-denial link failure lets the phase end `not_found`;
+    Reconnect tape while connected drops and reconnects; L29 errors → a failed attempt; the check line appends
+    `serial "<raw>"`.
+  - **Deviations:** `ReekonTape::started` and `with_no_request` added beside `new` / `manual`; `pub mod fake_ble;` sits
+    alphabetically in `testkit/src/lib.rs` (rustfmt sorts `mod` lines, so an appended line fails the fmt gate); U2's
+    and U3's shared files are in one checkpoint (no interactive staging).
+  - **For the reviewer:** the check binary prints no `tape.*` log lines (no subscriber; `tracing-subscriber` is not a
+    dependency of `psm-integrations`); the hardware facts stay UNPROBED until the owner's check (M-MT5).

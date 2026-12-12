@@ -121,12 +121,14 @@ fn mt5_c5a_connect_sequence() {
 
 #[test]
 fn mt5_c5b_incompatible_tape_and_serial_mismatch() {
-    let cases: [(&str, fn(&mut Script), NeedsActionReason, &str); 3] = [
+    // (case, the fault, the notice, how many sequence calls run before the disconnect)
+    type Fault = fn(&mut Script);
+    let cases: [(&str, Fault, NeedsActionReason, usize); 3] = [
         (
             "no Sync service",
             |s| s.services = vec![BATTERY_SERVICE],
             NeedsActionReason::UpdateNeeded,
-            "discover",
+            4, // … discover
         ),
         (
             "firmware V1.4.0",
@@ -134,7 +136,7 @@ fn mt5_c5b_incompatible_tape_and_serial_mismatch() {
                 s.reads.insert(FIRMWARE_REVISION, b"V1.4.0".to_vec());
             },
             NeedsActionReason::UpdateNeeded,
-            "read-firmware",
+            6, // … read(Firmware)
         ),
         (
             "protocol 4",
@@ -143,19 +145,14 @@ fn mt5_c5b_incompatible_tape_and_serial_mismatch() {
                     .insert(PROTOCOL_VERSION, 4u32.to_le_bytes().to_vec());
             },
             NeedsActionReason::Protocol,
-            "read-protocol",
+            7, // … read(Protocol)
         ),
     ];
-    for (case, fault, reason, last) in cases {
+    for (case, fault, reason, upto) in cases {
         let mut script = Script::good();
         fault(&mut script);
         let rig = Rig::new(script);
         rig.choose_and_see();
-        let upto = match last {
-            "discover" => 4,
-            "read-firmware" => 6,
-            _ => 7,
-        };
         let mut expected = sequence_calls()[..upto].to_vec();
         expected.push(format!("disconnect:{PEER}"));
         assert_eq!(rig.calls(), expected, "{case}");
