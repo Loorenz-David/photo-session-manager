@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MT3 — The phone's measuring API (book `10I` §The phone, MC-MT6, MC-MT11, MC-MT12; `10J` RQ, SY)
 
-**Tracker:** CHANGES_REQUESTED 2026-12-12 (opus) — review r1: one B1. The drawing route answers 500 for a view whose session drawing has no picture (failed); it should serve the kept reference or 404. 24 other rows hold; 8 backlog notes.
+**Tracker:** APPROVED 2026-12-12 (opus) — re-review r2: APPROVED_WITH_NOTES. B1-1 resolved (a failed session drawing falls back to the kept reference, else 404); 25/25 rows hold; 9 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT2_mac_measuring.md`.)
@@ -165,3 +165,19 @@ stem).
   load failures, and one unrelated LV2 socket timeout; `npm test` also has one unrelated split-grid
   stage-bar failure. Tracker remains `CHANGES_REQUESTED` pending a green closing gate and review.
   Details: `handoffs/implementer/handoff_MT3_phone_api_fix_r2.md`.
+- **2026-12-12 — re-review r2 (opus): APPROVED_WITH_NOTES.**
+  - **Gate.** The tracker read `CHANGES_REQUESTED`: the fix's gate was red only in the sandbox. The orchestrator's
+    out-of-sandbox gate at `1891da32` was green (4 547/0; npm 2 255), and it set the fix handoff to DONE. Taken as met.
+  - **Perimeter.** `1891da32` touches `phone/measuring.rs`, `tape/mt3_phone.rs`, this Review log and the fix handoff:
+    exactly B1-1's allowance. `..HEAD` adds pipeline files only.
+  - **B1-1 resolved.**
+    - `drawing` now falls back to `reference_render` when `render` refuses (`IllustrationActionRefused`, the case with no
+      drawing row). Other errors pass through.
+    - C8(c) gained a failed illustration with no reference. It asserts 404 `not_found`, which the r1 code answered 500,
+      so the test discriminates.
+    - Not taken: the optional "failed + kept reference" test (same call as the proven `else` branch) and N2.
+  - **Checks** (HEAD `295872d3`, clean): `tape::mt3_phone::` 25/25; `psm-integrations --lib` 173/173; clippy, fmt and
+    typecheck green.
+  - **Triage.** Nothing blocking remains.
+  - **Note N9** (backlog): the phone falls back only on "no picture", while the Mac falls back on any render failure. A
+    missing drawing file still gives 500 on the phone. Destination: N1.

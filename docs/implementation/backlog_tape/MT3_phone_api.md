@@ -40,3 +40,12 @@ Notes never block (flow §5). Each: what, why it matters, where it should land.
 - **N8 · `runtime()` unset answers `run_changed`.** Without `set_measuring`, `GET /measuring` and `/tape` answer 409
   `run_changed`, which is misleading. This never happens in production, because the desktop always sets it. Destination:
   backlog.
+
+## Re-review r2 (opus, 2026-12-12)
+
+- **N9 · The phone falls back to the reference only when the session drawing has no picture.**
+  - The fix for B1-1 matches `Err(Error::IllustrationActionRefused)` only. Any other `illustration_render` failure still
+    answers 500 `internal`, for example the drawing's PNG missing or unreadable on disk (`InvalidData`). The Mac popup
+    (`StepDrawing.tsx`) falls back to the reference on any failure.
+  - Reachable only with damaged app data.
+  - Destination: the N1 correction. One shared drawing-choice function removes the asymmetry.
