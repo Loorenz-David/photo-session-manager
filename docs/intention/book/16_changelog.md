@@ -703,6 +703,37 @@ is required before measuring (10I item 6, MC-MT2; 08D §5.1 wording). And, with 
 draw each field from the attribute schema by its kind, handle an item with no item type, and show the article
 number when there is no SKU; a supplier's prefill stays out of this chapter.
 
+D40. **2026-12-11/12 — Mechanism inventory of 10I (round 1, finished in round 1b after a usage limit).** Gate:
+10I RATIFIED (D38–D39). Every load-bearing mechanism of the chapter now has a contract-grade definition in
+§Inventory additions (MC-MT4…MC-MT14): the tape port and the core tape service that holds the duplicate memory
+(4 096 pairs per tape, in memory) and the 2 s sync window through the clock port (MC-MT4); status values, texts,
+the bounded reconnect policy, Health and Settings › Tape (MC-MT5); the run's views, arming, joining and closing,
+one holder that survives an App rebuild, one lock and the `run_id` check (MC-MT6); the order computed when the run
+enters Dimensions, the forward-only next-empty rule, the 0.5 s pause as a clock deadline and the total acceptance
+table (MC-MT7); list steps with contiguous entries and the count question (MC-MT8); the count field's storage and
+validation in Settings › Dimensions and the tape setting (MC-MT9); the exact value forms, the write call with its
+own undo verbs and limits (MC-MT10); the full-snapshot `rev` stream to the Mac and the phone (MC-MT11); the
+Properties fields (MC-MT12); the REEKON adapter with `btleplug` 0.13.5, the connect sequence and the byte decoder
+(MC-MT13); the fake tape and the debug-only press (MC-MT14). SDK facts S21–S33 and pages for S1–S20 recorded in
+`evidence/reekon_t1m.md`, with hardware probes P1–P9 (all UNPROBED; no Bluetooth scan was started). Ledger:
+M-MT1…M-MT6 reworded so a test can decide them, M-MT7 (run closing), M-MT8 (decoder on SDK fixtures) and M-MT9
+(lists and count field) added; all nine registered in chapter 14. **Inventory decisions for ratification** (none
+changes the owner's design or answers MT1–MT11): (1) the duplicate memory and the sync window live in the core
+service, not the adapter (amends the layer table); (2) the duplicate memory is not persisted; (3) "snapshot at
+arming" means the moment the run enters Dimensions, so a Shape chosen on Properties applies to the Dimensions that
+follow; (4) next-empty is forward only, no wrap-around; (5) a list's entries are contiguous (no gaps), entries beyond
+the count are kept; (6) a count answer with no count field is kept by the run until it closes; (7) the current list
+step keeps the count it read for the visit; (8) a phone with no open socket for 60 s leaves the run, and a reloaded
+Mac window drops its earlier view; (9) a run closes when its session's item changes; (10) the run's writes get their
+own undo labels ("Measure", "Type", "Set") so two readings are never merged into one undo step; (11) a value outside
+the field's limits is kept invalid as typing would and the screens say so; (12) the reconnect timings (60 s fast
+phase, 5 attempts at 1–16 s, then one 10 s scan a minute); (13) the adapter keeps the sync request even if the probe
+shows live items arrive without it; (14) keyboard mode is recognised by " [HID]" in the name, or the HID service with
+a "REEKON" name; (15) firmware below V1.5.0 or Protocol Version ≠ 3 is `needs_action`. Next: planning.
+**Ratified 2026-12-12 by the orchestrator** under the owner's delegation (2026-12-11: resolve the clarifications and
+questions that come up during the process): the 15 decisions stand; the owner may change any of them on reading, as a
+correction.
+
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
 and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
 where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and

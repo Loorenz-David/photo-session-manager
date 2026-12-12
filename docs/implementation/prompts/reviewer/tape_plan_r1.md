@@ -14,8 +14,8 @@ material semantic change.
 
 ## Gate and read order
 Gate: `docs/intention/book/10I_measuring_tape.md` reads **RATIFIED** (owner 2026-12-11, D38–D39) with its mechanism
-inventory done and ratified (its "Inventory additions", changelog {{INVENTORY_D}}; no open card). Its contracts
-MC-MT1…{{LAST_MC}} are contract grade: plans implement them verbatim and cite them; do not restate product semantics.
+inventory done and ratified (its "Inventory additions", changelog D40, ratified 2026-12-12 by the orchestrator under the owner’s delegation; no open card). Its contracts
+MC-MT1…MC-MT14 are contract grade: plans implement them verbatim and cite them; do not restate product semantics.
 
 Read, in order:
 1. `docs/process/flow.md` (process authority; **§10 milestones of units** applies to this track), `docs/guide/README.md`,
@@ -58,7 +58,11 @@ Read, in order:
 - **UI:** the owner's design is the authority for the measuring popup and the phone page; Settings pages are composed
   from `components/settings-kit/` (a part the kit lacks is added to the kit, generic, with its own test). No
   explanation line under the reading on either screen (owner). No Save/Skip/Retake/Confirm buttons.
-- **Projection off. `difficulty: high`** on the run-service milestone and the BLE adapter milestone.
+- **Projection off, except `projection: yes` on the milestone holding the REEKON byte decoder** (its fixtures come
+  from the SDK's figures; the inventory asks for it). **`difficulty: high`** on the run-service milestone and the BLE
+  adapter milestone. Ledger rows to trace: M-MT1…M-MT9 (chapter 14, section "Measuring tape").
+- **Time:** the owner wants to try this as soon as possible. Keep the number of milestones small (5–6), units lean,
+  and put the Mac popup with typed entry and the debug injection early, so a part-way stop still gives a usable screen.
 - **Tests (flow §4):** one behaviour test per criterion row at its boundary. The fake tape in `crates/testkit` drives
   every run row (live/stored readings, repeats, a sync burst of 1000, malformed items, disconnect/reconnect, sleep);
   the review pause and the sync window through the clock port. The BLE adapter's message decoding is a named core
