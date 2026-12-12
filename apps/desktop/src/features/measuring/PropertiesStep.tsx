@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
 import { oneFewer, oneMore, propertiesSub } from '@/lib/measuring/words';
@@ -10,7 +10,7 @@ type Field = MeasuringProperties['fields'][number];
 /**
  * MT2·U1 (book 10I §The design "Properties", MC-MT12): the fields that choose the item's set and the list counts, in two
  * columns, drawn by kind — choice and boolean as dropdowns, integer as a whole number with − / + (never below 0),
- * decimal as a number (with "cm" when it is a guide length). Every change is written at once (the start step's path);
+ * decimal as a number (with "cm" when it is a guide length), a list as one box per entry with Add and remove. Every change is written at once (the start step's path);
  * nothing is required to Continue. With no item type, only the item type choice.
  */
 export function PropertiesStep({ run, notice }: { run: RunView; notice: string | null }) {
@@ -99,10 +99,53 @@ function FieldInput({ field, cm, onSet }: { field: Field; cm: boolean; onSet: (v
   }
   if (field.kind === 'integer') return <WholeNumber id={id} field={field} onSet={onSet} />;
   if (field.kind === 'decimal' || field.kind === 'text') return <TypedBox id={id} field={field} cm={cm && field.kind === 'decimal'} onSet={onSet} />;
-  // decimal_list and other: shown, changed in the product form.
+  if (field.kind === 'decimal_list') return <ListBoxes id={id} field={field} cm={cm} onSet={onSet} />;
+  // other: shown, changed in the product form (as the phone's start step).
   return <Labelled id={id} label={field.label}>
     <div id={id} className="mt-readonly">{shown(field.value) || '—'} <span className="mt-muted">· change this in the product form</span></div>
   </Labelled>;
+}
+
+/** A list's boxes as the value sent (comma as dot, blanks dropped; none → `null`), or `undefined` while a box is not a number. */
+function listValue(entries: string[]): string[] | null | undefined {
+  const kept = entries.map(entry => entry.trim().replace(',', '.')).filter(entry => entry !== '');
+  if (kept.some(entry => !Number.isFinite(Number(entry)))) return undefined;
+  return kept.length === 0 ? null : kept;
+}
+
+/**
+ * MC-MT12 `decimal_list`, drawn as the phone's start step draws it (CR34 LC8): one box per stored entry, Add, and a
+ * remove button per entry. The list is sent when a changed box is left, and at once on remove.
+ */
+function ListBoxes({ id, field, cm, onSet }: { id: string; field: Field; cm: boolean; onSet: (value: unknown) => void }) {
+  const base = JSON.stringify(field.value ?? null);
+  // The boxes as edited, kept while the stored value they started from is unchanged.
+  const [draft, setDraft] = useState<{ base: string; entries: string[] } | null>(null);
+  const dirty = useRef(false);
+  const stored = Array.isArray(field.value) ? (field.value as unknown[]).map(String) : [];
+  const entries = draft && draft.base === base ? draft.entries : stored;
+  const edit = (next: string[]) => setDraft({ base, entries: next });
+  const send = (next: string[]) => {
+    dirty.current = false;
+    const value = listValue(next);
+    if (value !== undefined) onSet(value);
+  };
+  return <div className="mt-field">
+    <span className="mt-label">{field.label}</span>
+    <div id={id} className="mt-list" role="group" aria-label={field.label}>
+      {entries.map((entry, index) => <div key={index} className="mt-box mt-list-entry">
+        <input className="mt-input" type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
+          aria-label={`${field.label} entry ${index + 1}`} value={entry}
+          onChange={event => { const next = [...entries]; next[index] = event.target.value; dirty.current = true; edit(next); }}
+          onBlur={() => { if (dirty.current) send(entries); }} />
+        {cm && <span className="mt-box-unit">cm</span>}
+        <button type="button" className="mt-list-remove" aria-label={`Remove entry ${index + 1} of ${field.label}`}
+          onClick={() => { const next = entries.filter((_, at) => at !== index); edit(next); send(next); }}>×</button>
+      </div>)}
+      <button type="button" className="mt-toggle mt-list-add" aria-label={`Add an entry to ${field.label}`}
+        onClick={() => edit([...entries, ''])}>Add</button>
+    </div>
+  </div>;
 }
 
 /** A decimal (comma as dot) or a text, sent when the box is left or on Enter; empty clears it. */

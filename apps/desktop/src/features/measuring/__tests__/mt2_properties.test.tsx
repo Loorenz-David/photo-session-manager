@@ -95,3 +95,37 @@ it('mt2_c3d_continue_to_measure', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Continue to measure' }));
   expect(measuringContinue).toHaveBeenCalledWith(3);
 });
+
+// Candidate row MT2·C3(e) (review r1 B1-1; book 10I MC-MT12 "Drawn by kind": `decimal_list` as the phone's start step).
+it('mt2_c3e_a_list_field_is_edited_per_entry', async () => {
+  const LEAVES = (value: unknown) => propertiesOf({ item_type: 'table', fields: [field('leaf_lengths', 'Leaf lengths', 'decimal_list', value)] });
+  vi.mocked(measuringFieldSet).mockImplementation(async (_run, _key, value) => LEAVES(value));
+  page(LEAVES(['60', '55']));
+  const group = await screen.findByRole('group', { name: 'Leaf lengths' });
+  expect(within(group).getAllByRole('textbox').map(box => (box as HTMLInputElement).value)).toEqual(['60', '55']);
+
+  const second = screen.getByLabelText('Leaf lengths entry 2');
+  fireEvent.change(second, { target: { value: 'abc' } });
+  fireEvent.blur(second);
+  expect(measuringFieldSet).not.toHaveBeenCalled();
+  fireEvent.change(second, { target: { value: '50,5' } });
+  fireEvent.blur(second);
+  expect(measuringFieldSet).toHaveBeenLastCalledWith(3, 'leaf_lengths', ['60', '50.5']);
+  await waitFor(() => expect(screen.getByLabelText('Leaf lengths entry 2')).toHaveValue('50.5'));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove entry 1 of Leaf lengths' }));
+  expect(measuringFieldSet).toHaveBeenLastCalledWith(3, 'leaf_lengths', ['50.5']);
+  await waitFor(() => expect(screen.getAllByRole('textbox')).toHaveLength(1));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add an entry to Leaf lengths' }));
+  const added = screen.getByLabelText('Leaf lengths entry 2');
+  fireEvent.change(added, { target: { value: '45' } });
+  fireEvent.blur(added);
+  expect(measuringFieldSet).toHaveBeenLastCalledWith(3, 'leaf_lengths', ['50.5', '45']);
+  await waitFor(() => expect(screen.getAllByRole('textbox')).toHaveLength(2));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove entry 2 of Leaf lengths' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove entry 1 of Leaf lengths' }));
+  expect(measuringFieldSet).toHaveBeenLastCalledWith(3, 'leaf_lengths', null);
+  expect(screen.queryByText(/change this in the product form/)).not.toBeInTheDocument();
+});

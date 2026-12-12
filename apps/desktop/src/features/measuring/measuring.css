@@ -73,6 +73,9 @@
 .mt-toggles { display: flex; flex-wrap: wrap; gap: 6px; }
 .mt-toggle { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--hair-strong); background: #fff; color: #201e1d; cursor: pointer; font-size: 13px; }
 .mt-toggle[aria-pressed='true'] { border-color: #201e1d; font-weight: 600; }
+.mt-list { display: flex; flex-direction: column; gap: 6px; }
+.mt-list-remove { width: 40px; height: 100%; border: none; border-left: 1px solid rgba(32, 30, 29, .14); background: none; font-size: 16px; color: #201e1d; cursor: pointer; }
+.mt-list-add { align-self: flex-start; }
 .mt-readonly { min-height: 40px; display: flex; align-items: center; font-size: 14px; }
 .mt-properties-foot { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
 .mt-dark-button {

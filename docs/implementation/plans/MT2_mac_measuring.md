@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MT2 — Measuring on the Mac (book `10I` §What the photographer gets, §The design, MC-MT5, MC-MT7, MC-MT8, MC-MT9, MC-MT11, MC-MT12, MC-MT14; screens)
 
-**Tracker:** CHANGES_REQUESTED 2026-12-12 (opus, review r1) — one B1: a `decimal_list` set field on the popup's Properties is read-only where MC-MT12 draws it as the phone's start step does (entries, Add, remove); gate green (build, typecheck, 2254 tests); 42 rows otherwise verified
+**Tracker:** IMPLEMENTED 2026-12-12 (opus, fix 1) — B1-1 fixed: a `decimal_list` Properties field is drawn as the phone's start step draws it (one box per entry, Add, remove); candidate row MT2·C3(e) added; gate green (build, typecheck, 2255 tests)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/MT1A_activity_signal.md` (inserted 2026-12-12; MT1 before it).)
@@ -246,3 +246,14 @@ its button).
   when above 0); N2 reopening the popup on the same run types the last value / shows the last notice again; N3 the
   Health row reads "Measuring tape" above "Measuring tape: …"; N4 MT1's N3 settled for the Mac (no Type field during the
   count question); MT1's N2 and N7 carried to MT3.
+- **2026-12-12 — fix 1 (opus).** B1-1 resolved in `PropertiesStep.tsx`: `FieldInput` now draws `decimal_list` with
+  `ListBoxes` (one box per stored entry, a remove × per entry, Add), following `phone/components/StartStep.tsx` (CR34 LC8):
+  the list is sent with `measuringFieldSet(run, key, list)` when a changed box is left and at once on remove; comma → dot,
+  blank boxes dropped, an empty list → `null`, nothing sent while a box is not a number; edited boxes are kept while the
+  stored value they started from is unchanged. A guide-length list shows `cm` in each box. `other` stays read-only
+  (as on the phone). CSS: `.mt-list`, `.mt-list-remove`, `.mt-list-add`. **Candidate criterion MT2·C3(e)** (serves MC-MT12
+  "Drawn by kind", `decimal_list`): `mt2_c3e_a_list_field_is_edited_per_entry` in `mt2_properties.test.tsx` — `["60","55"]`,
+  entry 2 → `abc` sends nothing, → `50,5` on leaving sends `(3, "leaf_lengths", ["60","50.5"])`; remove entry 1 →
+  `["50.5"]`; Add + `45` → `["50.5","45"]`; removing both → `null`. No helper file added (the conversion is local, like the
+  phone's). Backlog N1 not taken (the fix prompt: add nothing beyond the findings). Gate: `npm run build` green (no "Press
+  tape" in `dist/assets/*.js`), `npm run typecheck` green, `npm test` 317 files / 2255 passed.
