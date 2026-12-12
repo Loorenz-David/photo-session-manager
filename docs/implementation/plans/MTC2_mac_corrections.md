@@ -44,8 +44,16 @@ The Mac popup's Dimensions page (`apps/desktop/src/features/measuring/`) after M
    `key={card.view_id}`, `DimensionCard.tsx:112`, `ResearchPanel.tsx:193`, `WriterPanel.tsx:57`), make its key unique
    and add a test that fails on the warning (spy on `console.error`).
 
-**Not here:** the phone (MTC3); the instant lane (MTC3); any backend change (a needed one is a declared deviation and
-then the full gate runs).
+7. **Start over** (10I §Corrections 8, added by the owner 2026-12-12 while MTC1 ran) — **backend and Mac**: a run
+   action `start_over` in `MeasuringService` (one history step through the run's write path: every dimension field of
+   the run's guide cleared, lists to empty, the run's kept count answers cleared, the run on step 1; refused with nothing
+   to clear), a thin Mac command and the phone route (`POST /api/phone/v1/measuring/start_over`, through the phone's
+   `action` wrapper with a request id, like `/measuring/type`), the snapshot sent after it; on the Mac, "Start over…" in
+   the popup's three-dot menu on the Dimensions page, with the confirm dialog of the book, disabled when nothing is
+   measured. The phone's menu entry is MTC3's.
+
+**Not here:** the phone's screens (MTC3); the instant lane (MTC3); backend changes other than Start over (a needed one
+is a declared deviation). Because of Start over this milestone changes Rust: its closing gate is the full §7.3 gate.
 
 ## How to work this plan (flow.md §10, master_plan_tape.md §3)
 One runner phase, one unit; run the **Unit test commands**, then a `CHECKPOINT (not approved):` commit.
@@ -62,7 +70,7 @@ One runner phase, one unit; run the **Unit test commands**, then a `CHECKPOINT (
 **Files:** `apps/desktop/src/features/measuring/{StepDrawing.tsx,DimensionsStep.tsx,StepCard.tsx,MeasuringPopup.tsx,measuring.css}`,
 `apps/desktop/src/lib/measuring/zoom.ts` (+ tests), `apps/desktop/src/services/measuring.ts`, `apps/desktop/src/lib/query/{keys.ts,reads.ts}`
 (the run's drawings read), `apps/desktop/src/features/workspace/{DimensionsStrip.tsx,DimensionCard.tsx,KeepAsGuideDialog.tsx}`
-and their tests, the component the duplicate key comes from, `docs/guide/{02_architecture.md,04_change_impact.md}`.
+and their tests, the component the duplicate key comes from, for Start over: `crates/core/src/services/measuring.rs`, `crates/core/src/domain/measuring.rs`, `apps/desktop/src-tauri/src/{commands/measuring.rs,lib.rs}`, `crates/integrations/src/phone/{measuring.rs,routes.rs}`, `apps/desktop/src/services/bindings.ts` (regenerated), `crates/testkit/tests/suite/tape/{mod.rs,mtc2_start_over.rs}`, `apps/desktop/src/features/measuring/TapeMenu.tsx` (or the popup's menu), `docs/guide/{02_architecture.md,04_change_impact.md}`.
 
 **Criteria**
 | Row | Boundary | Input | Exact outcome | Trace |
@@ -77,9 +85,12 @@ and their tests, the component the duplicate key comes from, `docs/guide/{02_arc
 | MTC2·C3 | `DimensionsStep` | snapshot with one non-current step `measured = false`, the others true | exactly that row shows "Not measured" with the dot; Done shows "1 not measured" | 10I §Corrections 4 |
 | MTC2·C4 | the workspace strip | a session with a drawing | no "Keep as guide" control anywhere; `KeepAsGuideDialog` gone; workspace suite green | 10I §Corrections 1 |
 | MTC2·C5 | the popup over a workspace with view ids 1 and 2 | open, measure one step | no "same key" warning (`console.error` spy) | owner log 2026-12-12 |
+| MTC2·C6(a) | `MeasuringService` (testkit, `tape/mtc2_start_over.rs`) | run on a guide with a single field (78), a list `[16, 25]`, a kept count answer, the run on step 5; `start_over` | every dimension field empty / `[]`; no kept answer; the run on step 1; **one** history step; one undo restores 78 and `[16, 25]`; properties unchanged; an `Edit` activity signal |
+| MTC2·C6(b) | same + phone route | nothing measured; `start_over` (Mac command and `POST …/start_over`) | refused (nothing to clear), nothing recorded; a repeated request id answers once |
+| MTC2·C6(c) | the popup | ⋯ → "Start over…" → Start over | the confirm dialog's text; the command called once; the first step is the card; with nothing measured the entry is disabled |
 
 **Unit test commands:** `cd apps/desktop && npx vitest run src/features/measuring src/lib/measuring src/features/workspace` ·
-`npm run typecheck`.
+`npm run typecheck` · `cargo test -p psm-testkit --test suite tape::`.
 
 ## Files expected to change
 As U1 **Files**.
@@ -95,8 +106,7 @@ As U1 **Files**.
 4. "n of m measured": a step left empty shows "Not measured" on its row.
 
 ## Closing gate
-`master_plan_tape.md` §3 Closing gate for screens (`npm run build`, `typecheck`, `npm test`); the full §7.3 gate if a
-Rust file changed.
+The full `master_plan_tape.md` §7.3 gate (Start over changes Rust).
 
 ## Guide files
 `docs/guide/02_architecture.md`, `04_change_impact.md` (the measuring drawing comes from Views; the zoom helper is shared

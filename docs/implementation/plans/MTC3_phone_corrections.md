@@ -43,6 +43,9 @@ On the phone's Fill item properties page (`apps/desktop/src/phone/components/mea
    yet" text — the same rules as the Mac (MTC2 Goal 1–3).
 5. **The not-measured mark** on the phone's rows (`PhoneDimensions.tsx`), as the Mac's (MTC2 Goal 4), in the phone's
    styles.
+6. **Start over on the phone** (10I §Corrections 8): "Start over…" in the phone page's three-dot drawer on the Dimensions
+   page, with the book's confirm (the phone's sheet), calling MTC2's `POST /api/phone/v1/measuring/start_over` through
+   the run's lane (the prediction: every row empty, the first step the card); disabled when nothing is measured.
 
 **Not here:** backend changes (a needed one is a declared deviation; then the full gate runs); the Mac drawing (MTC2).
 
@@ -75,6 +78,7 @@ One runner phase, one unit; run the **Unit test commands**, then a `CHECKPOINT (
 | MTC3·C3(c) | Mac popup (service mocked, never resolving) | choose a row; type a value | shown at once; one call each with a request id | 10I §Corrections 7 |
 | MTC3·C4 | `PhoneDrawing` | run views as MTC2·C1(a); step d1 → d3 (V2 not loaded) → a step without a line → Done | one drawings read; V1 kept until V2 loads; then the first view unzoomed without highlight; the zoom equals `zoom.ts` for the phone's frame | 10I §Corrections 1–3 |
 | MTC3·C5 | `PhoneDimensions` | one non-current step `measured = false` | that row alone shows the mark | 10I §Corrections 4 |
+| MTC3·C6 | phone page | ⋯ → Start over… → Start over (POST never resolving) | the confirm text; every row empty and step 1 the card at once; one call with a request id; disabled with nothing measured |
 
 **Unit test commands:** `cd apps/desktop && npx vitest run src/phone src/features/measuring src/lib/measuring src/lib/instant` ·
 `npm run typecheck`.

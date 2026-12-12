@@ -734,6 +734,13 @@ The owner used the build with the real tape on the Mac and the phone. What chang
 7. **Instant on the phone** (book D31, guide 05_working "How to make an action instant"): choosing a row, a typed value
    and a count answer show at once through one lane per run (`measuring:<run>`), folded over the kept snapshot and
    replaced by the answer; the Mac's own actions use the same lane.
+8. **Start over** (owner 2026-12-12: "the user might have messed it up and wants to start fresh"). In the three-dot menu
+   of the measuring screen (Mac popup and phone page), on the Dimensions page: "Start over…" asks "Clear all dimensions
+   and start from the first? You can undo it." (Start over / Cancel). It clears the value of every dimension field of
+   the run's guide (lists to empty) and the run's kept count answers, as **one** history step of the session (one undo
+   puts every value back, MC-30), written like the run's other writes (provenance human, an edit for Manager's activity
+   signal), and the run moves to the first step. Properties are not touched (a count field is a property). Disabled when
+   no dimension has a value.
 
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the

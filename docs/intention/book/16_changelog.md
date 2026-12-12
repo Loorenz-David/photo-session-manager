@@ -1041,5 +1041,4 @@ visible missing step and a "How many extensions?" that never stayed answered (a 
 answer on leaving the step), the phone's typed values were never sent (no Return key on its keypad), taps on the phone
 waited for the Mac, and a quick first press after connecting hit the 2 s window. Owner on the drawing: use the view's
 drawing made on Settings › Views, "the simple fact of making one on the view already makes it the preview one"; Keep as
-guide is no longer needed. Owner on zoom: automatic, as designed ("yes we can try that"). Built as MTC1–MTC3.
-
+guide is no longer needed. Owner on zoom: automatic, as designed ("yes we can try that"). Built as MTC1–MTC3. Added the same day: **Start over** on the Dimensions page (10I §Corrections 8; owner: start fresh after a mess), in MTC2 (backend + Mac) and MTC3 (phone).
