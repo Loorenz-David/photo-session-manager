@@ -157,7 +157,9 @@ fn mtc1_c1b_run_uses_the_items_guide_set_points() {
         .unwrap();
     let item = a.store().session(session).unwrap().session.item_id.unwrap();
     put(&a, item, "shape", json!("round"));
-    t.runtime.open(View::Mac, session).unwrap();
+    let opened = t.runtime.open(View::Mac, session).unwrap();
+    // The snapshot names the rule in use, so the screens key its drawings by it (owner 2026-12-13).
+    assert_eq!(opened.run.as_ref().unwrap().rule_id, Some(set));
     let expected = a
         .app
         .illustrator
@@ -187,6 +189,7 @@ fn mtc1_c1b_run_uses_the_items_guide_set_points() {
 fn mtc1_c1c_steps_point_to_their_view_and_line() {
     let (a, t, session, [v1, v2], _) = drawings_fixture();
     let run = t.runtime.open(View::Mac, session).unwrap().run.unwrap();
+    assert_eq!(run.rule_id, None); // no rule: the type's own guide
     let lines = a.app.handles().measuring_drawings(session).unwrap();
     for index in 0..3 {
         let step = run.steps[index].drawing.as_ref().unwrap();

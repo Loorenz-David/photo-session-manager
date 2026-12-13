@@ -741,6 +741,13 @@ The owner used the build with the real tape on the Mac and the phone. What chang
    puts every value back, MC-30), written like the run's other writes (provenance human, an edit for Manager's activity
    signal), and the run moves to the first step. Properties are not touched (a count field is a property). Disabled when
    no dimension has a value.
+9. **The drawings follow the rule** (owner 2026-12-13). The run's guide is the item type's guide with the template rule
+   the item's properties select now (08D sets: a rule can move a view to another shot, change or add lines and views),
+   so the drawing of each view is that rule's example and its lines are that rule's. The run snapshot carries the rule
+   in use (`rule_id`); both screens key the run's drawings by it, so a property changed on the Properties page that
+   switches the rule shows that rule's drawings at once.
+10. **No "Press tape" button** (owner 2026-12-13: "not useful at all"): the development build's dashed button in the
+    drawing's corner is removed (MC-MT14's development tape stays for tests and `PSM_DEV_TAPE`).
 
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the

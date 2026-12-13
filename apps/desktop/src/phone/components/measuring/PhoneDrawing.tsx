@@ -22,8 +22,8 @@ type Shown = DrawingTarget & { src: string | null };
  * drawing stays until the next one has loaded (never an empty square); a step without a line, and Done, show the first
  * view whole without a highlight; a view without a drawing says so. The view's name sits in the top-left corner.
  */
-export function PhoneDrawing({ token, runId, step, label }: { token: string; runId: number; step: MeasuringStep | null; label: string | null }) {
-  const drawings = useMeasuringDrawings(token, runId);
+export function PhoneDrawing({ token, runId, ruleId = null, step, label }: { token: string; runId: number; ruleId?: number | null; step: MeasuringStep | null; label: string | null }) {
+  const drawings = useMeasuringDrawings(token, runId, ruleId);
   const views = drawings?.views ?? [];
 
   // Every view's file preloaded once per read; a file counts as ready once it loaded (or failed: never wait forever).

@@ -106,7 +106,7 @@ export function PhoneDimensions({ measure, run, notice }: { measure: Measure; ru
   const label = currentStep ? (typedFor(currentStep.index, currentEntry) ?? valueOf(currentStep, currentEntry)) : null;
   const doneText = atDone && notice.text !== null ? notice.text : phoneDoneNote(run.empty_count);
   return <div className="pm-dimensions" data-testid="measuring-dimensions">
-    <PhoneDrawing token={measure.token} runId={run.run_id} step={currentStep} label={label} />
+    <PhoneDrawing token={measure.token} runId={run.run_id} ruleId={run.rule_id ?? null} step={currentStep} label={label} />
     <div className="pm-list" ref={list} onTouchStart={userScrolls} onTouchMove={userScrolls} onWheel={userScrolls}>
       {run.steps.length === 0 && <div className="pm-no-guide">{noGuide(run.header.item_type)}</div>}
       {rows}

@@ -1,15 +1,11 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { toast } from 'sonner';
+import { useEffect, useRef, useState } from 'react';
 import { reads, useWindowQuery } from '@/lib/query';
 import { WHOLE, inFrame, letterbox, zoomToLine, zoomTransform, type Point, type Zoom } from '@/lib/measuring/zoom';
 import { illustrationUrl } from '@/services/illustrations';
-import { tapeDevPress, type MeasuringViewDrawing, type RunView } from '@/services/measuring';
-import { errorText } from './runAction';
+import { type MeasuringViewDrawing, type RunView } from '@/services/measuring';
 
 /** The square frame (the design's 520 px); a drawing keeps its own aspect inside it (letterboxed). */
 export const DRAWING_SIZE = 520;
-/** The development button's presses, in turn (the plan's delegated choice), µm. */
-export const DEV_PRESSES = [1_205_000, 455_000, 760_000, 600_000];
 /** What a view without a ready example drawing says (book 10I §Corrections 1). */
 export const NO_DRAWING = 'No drawing for this view yet — make one in Settings › Views';
 /** Half the length of the ticks at a line's ends, frame px before the zoom (the design's 7). */
@@ -47,11 +43,11 @@ function targetOf(views: MeasuringViewDrawing[], step: Step | null): Shown | nul
  * current step's view drawing is shown with **all** of the view's placed lines drawn over it (SVG): the current one
  * highlighted with ticks and its value typing in at its side, the others faint. The frame glides to the design's
  * context box (`zoomToLine`). The previous drawing stays until the next one has loaded (never an empty frame). The view's
- * name sits in the top-left corner. In development builds a dashed "Press tape" button presses the development tape
+ * name sits in the top-left corner.
  * (MC-MT14; ⇧ sends a stored reading).
  */
 export function StepDrawing({ run, step, label }: { run: RunView; step: Step | null; label: string | null }) {
-  const drawings = useWindowQuery(reads.measuringDrawings(run.run_id)).data;
+  const drawings = useWindowQuery(reads.measuringDrawings(run.run_id, run.rule_id ?? null)).data;
   const views = drawings?.views ?? [];
 
   // Every view's file preloaded once per read; a file counts as ready once it loaded (or failed: never wait forever).
@@ -85,13 +81,6 @@ export function StepDrawing({ run, step, label }: { run: RunView; step: Step | n
   const zoom: Zoom = shown?.line && size ? zoomToLine(shown.line, size, DRAWING_SIZE) : WHOLE;
   const name = shown?.view.view_name ?? step?.drawing?.view_name ?? null;
 
-  const press = useRef(0);
-  const devPress = (event: MouseEvent) => {
-    const length = DEV_PRESSES[press.current % DEV_PRESSES.length];
-    press.current += 1;
-    tapeDevPress(length, event.shiftKey).catch(error => toast.error(errorText(error)));
-  };
-
   return <div className="mt-drawing">
     {shown && shown.src !== null && box && <div className="mt-drawing-layer" data-zoom={`${zoom.scale},${zoom.x},${zoom.y}`} style={{ transform: zoomTransform(zoom) }}>
       <img className="mt-drawing-image" src={shown.src} alt={`${shown.view.view_name} drawing`} draggable={false} />
@@ -107,7 +96,6 @@ export function StepDrawing({ run, step, label }: { run: RunView; step: Step | n
     </div>}
     {(shown ? shown.src === null : drawings !== undefined) && <div className="mt-drawing-missing">{NO_DRAWING}</div>}
     {name && <div className="mt-caps mt-drawing-name">{name}</div>}
-    {import.meta.env.DEV && <button type="button" className="mt-press" onClick={devPress} title="Development tape: ⇧ sends a stored reading">Press tape</button>}
   </div>;
 }
 

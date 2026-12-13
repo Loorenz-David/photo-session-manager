@@ -407,6 +407,11 @@ impl MeasuringService {
                     mac: run.mac,
                     phones: run.phones.iter().copied().collect(),
                 },
+                rule_id: crate::services::template_placement::session_view(
+                    ctx.store,
+                    run.session_id,
+                )?
+                .rule_id,
             })
         } else {
             None

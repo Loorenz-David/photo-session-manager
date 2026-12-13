@@ -4,7 +4,7 @@
  * 1–2): their rows are now `mtc2_drawing.test.tsx`. The popup host with the measuring services mocked.
  */
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/measuring', async () => (await import('./serviceMock')).measuringMock());
@@ -14,7 +14,7 @@ vi.mock('@/services/illustrations', async importOriginal => ({
 }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
 
-import { measuringDrawingsGet, tapeDevPress, type MeasuringDrawings, type MeasuringSnapshot } from '@/services/measuring';
+import { measuringDrawingsGet, type MeasuringDrawings, type MeasuringSnapshot } from '@/services/measuring';
 import { inFrame, letterbox } from '@/lib/measuring/zoom';
 import { MeasuringHost } from '../MeasuringHost';
 import { DRAWING_SIZE } from '../StepDrawing';
@@ -67,20 +67,9 @@ describe('MT2·C9 the value at the line', () => {
   });
 });
 
-describe('MT2·C10 the development press', () => {
-  it('mt2_c10a_in_development_a_dashed_press_tape_button_presses_the_development_tape', async () => {
+describe('MT2·C10 the development press (removed by the owner 2026-12-13)', () => {
+  it('mt2_c10_no_press_tape_button_even_in_development', async () => {
     vi.stubEnv('DEV', true);
-    await show(dims());
-    const press = screen.getByRole('button', { name: 'Press tape' });
-    expect(press).toHaveClass('mt-press');
-    fireEvent.click(press);
-    expect(tapeDevPress).toHaveBeenLastCalledWith(1_205_000, false);
-    fireEvent.click(press, { shiftKey: true });
-    expect(tapeDevPress).toHaveBeenLastCalledWith(455_000, true);
-  });
-
-  it('mt2_c10b_a_release_build_has_no_press_tape_button', async () => {
-    vi.stubEnv('DEV', false);
     await show(dims());
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Press tape' })).toBeNull();

@@ -218,7 +218,7 @@ export const reads = {
   /** MG8 (09D §8): whether the session's time can be corrected (tracking configured and Manager knows the item). */
   workItem: (sessionId: number) => queryOptions({ queryKey: qk.workItem(sessionId), queryFn: () => workItem(sessionId) }),
   /** MTC2 (10I §Corrections 2): the run's drawings, fetched once when the run opens; a run's files do not change under it. */
-  measuringDrawings: (runId: number) => queryOptions({ queryKey: qk.measuringDrawings(runId), queryFn: () => measuringDrawingsGet(runId) }),
+  measuringDrawings: (runId: number, ruleId: number | null) => queryOptions({ queryKey: qk.measuringDrawings(runId, ruleId), queryFn: () => measuringDrawingsGet(runId) }),
 };
 
 /**

@@ -53,6 +53,10 @@ pub struct RunView {
     pub last_write: Option<LastWrite>,
     pub notice: Option<Notice>,
     pub views: Views,
+    /// The template rule the item's properties select now (`None`: the type's own guide). The screens key the run's
+    /// drawings by it, so a property that switches the rule shows that rule's drawings (owner 2026-12-13).
+    #[serde(default)]
+    pub rule_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

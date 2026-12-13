@@ -2889,6 +2889,7 @@ export type MeasuringRunDto_Deserialize = {
 	last_write?: MeasuringLastWriteDto_Deserialize | null,
 	notice?: MeasuringNoticeDto | null,
 	views: MeasuringViewsDto,
+	rule_id?: number | null,
 };
 
 export type MeasuringRunDto_Serialize = {
@@ -2904,6 +2905,7 @@ export type MeasuringRunDto_Serialize = {
 	last_write: MeasuringLastWriteDto_Serialize | null,
 	notice: MeasuringNoticeDto | null,
 	views: MeasuringViewsDto,
+	rule_id: number | null,
 };
 
 /**  MC-MT11's snapshot (`psm_core::domain::measuring::MeasuringSnapshot`). */

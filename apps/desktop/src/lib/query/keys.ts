@@ -161,5 +161,5 @@ export const qk = {
   /** MG8: whether a session's ⋯ menu offers "Time on this item was wrong…" (09D §8). */
   workItem: (sessionId: number) => ['work', 'item', sessionId] as const,
   /** MTC2: the run's drawings (every view's example drawing and its placed lines), one read per run. */
-  measuringDrawings: (runId: number) => ['measuring', 'drawings', runId] as const,
+  measuringDrawings: (runId: number, ruleId: number | null) => ['measuring', 'drawings', runId, ruleId] as const,
 };

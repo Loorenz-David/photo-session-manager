@@ -141,3 +141,18 @@ describe('MTC2·C1 the drawing from the run\'s one read', () => {
     expect(image()).toBeNull();
   });
 });
+
+describe('the rule in use (owner 2026-12-13)', () => {
+  it('rule_switch_reads_that_rules_drawings', async () => {
+    vi.mocked(measuringDrawingsGet).mockResolvedValue(drawings());
+    await show(at(0, { rule_id: null }));
+    expect(measuringDrawingsGet).toHaveBeenCalledTimes(1);
+    // The same run, the same rule: no new read.
+    await move(at(1, { rule_id: null }));
+    expect(measuringDrawingsGet).toHaveBeenCalledTimes(1);
+    // A property switched the rule: that rule's drawings are read.
+    await move(at(1, { rule_id: 7 }));
+    await act(async () => undefined);
+    expect(measuringDrawingsGet).toHaveBeenCalledTimes(2);
+  });
+});

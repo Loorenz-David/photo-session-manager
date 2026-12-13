@@ -40,7 +40,7 @@ export const pk = {
   /** MT4: the Properties page of session `s` (MC-MT12). */
   measuringProperties: (s: number) => ['measuring', 'properties', s] as const,
   /** MTC3: run `runId`'s drawings (every view's example drawing and its placed lines), read once per run. */
-  measuringDrawings: (runId: number) => ['measuring', 'drawings', runId] as const,
+  measuringDrawings: (runId: number, ruleId: number | null) => ['measuring', 'drawings', runId, ruleId] as const,
 };
 
 /** QC9: a new client with QC1's settings. */
@@ -239,6 +239,7 @@ export function measuringSessionChanged(s: number | null): void {
  * MTC3 (10I §Corrections 1–2): the run's drawings, read once per run (kept for the page's life: a view's file changes
  * only with a new example drawing, and its address carries the file's sha).
  */
-export function useMeasuringDrawings(token: string, runId: number | null): MeasuringDrawings | undefined {
-  return usePhoneQuery<MeasuringDrawings>({ queryKey: pk.measuringDrawings(runId ?? 0), queryFn: () => measuringDrawings(token), enabled: runId !== null }).data;
+/** Keyed by the run and the rule its properties select now, so switching the rule reads that rule's drawings. */
+export function useMeasuringDrawings(token: string, runId: number | null, ruleId: number | null = null): MeasuringDrawings | undefined {
+  return usePhoneQuery<MeasuringDrawings>({ queryKey: pk.measuringDrawings(runId ?? 0, ruleId), queryFn: () => measuringDrawings(token), enabled: runId !== null }).data;
 }

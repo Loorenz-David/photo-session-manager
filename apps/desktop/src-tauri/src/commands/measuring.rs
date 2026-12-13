@@ -44,6 +44,9 @@ pub struct MeasuringRunDto {
     pub last_write: Option<MeasuringLastWriteDto>,
     pub notice: Option<MeasuringNoticeDto>,
     pub views: MeasuringViewsDto,
+    #[serde(default)]
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub rule_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
