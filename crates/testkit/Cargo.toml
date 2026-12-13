@@ -17,7 +17,9 @@ path = "tests/suite/main.rs"
 [dependencies]
 psm-core = { path = "../core" }
 psm-infra = { path = "../infra" }
-psm-integrations = { path = "../integrations" }
+psm-integrations = { path = "../integrations", features = ["test-fixtures"] }
+async-trait = "0.1"
+uuid = "1"
 psm-research = { path = "../research" }
 tempfile = "3"
 tokio.workspace = true

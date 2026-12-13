@@ -11,6 +11,9 @@ pub fn error_code(error: &Error) -> (u16, &'static str) {
         Error::InvalidValue(_) => (400, "invalid_value"),
         Error::NotFound(_) => (404, "not_found"),
         Error::SessionChanged => (409, "session_changed"),
+        Error::RunChanged => (409, "run_changed"),
+        Error::InvalidNumber => (400, "invalid_number"),
+        Error::NothingToMeasure => (409, "nothing_to_measure"),
         Error::ShotFilled => (409, "shot_filled"),
         Error::NotInTemplate => (409, "not_in_template"),
         Error::NoTemplate => (409, "no_template"),
@@ -233,7 +236,7 @@ pub struct PairingRef {
 /// LV-D18: what this server offers (later additions append). CR23 PS1: `sessions` (the phone's
 /// Sessions screen, its session routes, Done and the Menu's rows). CR24 PS1: `start_session`
 /// (starting a session from the phone: the item routes, start, the set fields, the scan).
-pub const FEATURES: [&str; 7] = [
+pub const FEATURES: [&str; 8] = [
     "live",
     "capture",
     "focus",
@@ -241,6 +244,7 @@ pub const FEATURES: [&str; 7] = [
     "move",
     "sessions",
     "start_session",
+    "measuring",
 ];
 
 /// PH4: the web app manifest; the installed app starts with its token.

@@ -190,7 +190,9 @@ fn ic2_c1a_schema_and_reopen() {
                 "target_id",
                 "left_out",
                 "container_id",
-                "spec"
+                "spec",
+                "count_key",
+                "count_changed"
             ],
             vec![
                 "id",
@@ -199,7 +201,8 @@ fn ic2_c1a_schema_and_reopen() {
                 "attribute_key",
                 "label",
                 "hint",
-                "required"
+                "required",
+                "count_key"
             ],
             vec![
                 "id",
@@ -224,7 +227,7 @@ fn ic2_c1a_schema_and_reopen() {
     let reopened = SqliteStore::open(&a.app.paths).unwrap();
     drop(reopened);
     let conn = Connection::open(path).unwrap();
-    assert_eq!(columns(&conn, "dimension_guide_set_changes").len(), 6);
+    assert_eq!(columns(&conn, "dimension_guide_set_changes").len(), 8);
 }
 #[test]
 fn ic2_c1b_added_ids_do_not_overlap_original() {

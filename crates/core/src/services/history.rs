@@ -12,6 +12,7 @@ use crate::mechanisms::{
     position, template,
 };
 use crate::ports::{
+    activity::{ActivitySignal, ActivitySource},
     clock::Clock,
     events::EventSink,
     store::{Store, StoreTx},
@@ -34,6 +35,9 @@ pub struct History {
     store: HistoryStore,
     events: Arc<dyn EventSink>,
     operation: Mutex<()>,
+    /// MT1A (MC-MG9 §1 (d)): the activity signal every recorded photographer step, undo and redo
+    /// sends; set once the App has built its work tracker (`set_activity`), absent in unit tests.
+    activity: Mutex<Option<Arc<dyn ActivitySignal>>>,
 }
 
 #[derive(Debug, Clone)]
@@ -251,17 +255,31 @@ impl History {
             store,
             events,
             operation: Mutex::new(()),
+            activity: Mutex::new(None),
         }
     }
     pub fn store(&self) -> HistoryStore {
         self.store.clone()
     }
+    /// MT1A: the activity signal recorded steps, undo and redo send (the App's work tracker).
+    pub fn set_activity(&self, activity: Arc<dyn ActivitySignal>) {
+        *self.activity.lock().unwrap() = Some(activity);
+    }
+    /// MT1A (MC-MG9 §1 (d)): a photographer edit of `session_id` is activity. Sent after the
+    /// operation lock is dropped (the tracker only records).
+    pub(crate) fn signal_edit(&self, session_id: i64) {
+        let activity = self.activity.lock().unwrap().clone();
+        if let Some(activity) = activity {
+            activity.signal(ActivitySource::Edit { session_id });
+        }
+    }
+    /// Records a photographer's step (an edit: the activity signal is sent).
     pub fn record(&self, session_id: i64, step: Step) {
         let op = self.operation.lock().unwrap();
         let merge = self
             .last_step(session_id)
             .is_some_and(|last| coalesces(&last, &step));
-        self.record_held(op, session_id, step, merge);
+        self.record_held(op, session_id, step, merge, true);
     }
     /// Takes the history's operation lock: no undo, redo or record runs until the guard is
     /// dropped. An attribute action takes it **before** its store transaction (order: operation →
@@ -280,13 +298,16 @@ impl History {
         list.undo.back().cloned()
     }
     /// Records `step` under the held operation lock. `merge` is the caller's coalescing decision,
-    /// taken once in the action's transaction (R5·U1 Q2); it is not re-decided here.
+    /// taken once in the action's transaction (R5·U1 Q2); it is not re-decided here. `edit`:
+    /// the photographer made the step, so it is an activity signal (MT1A); `Fill defaults` is
+    /// recorded without one.
     pub(crate) fn record_held(
         &self,
         op: MutexGuard<'_, ()>,
         session_id: i64,
         step: Step,
         merge: bool,
+        edit: bool,
     ) {
         {
             let mut all = self.store.lock().unwrap();
@@ -307,6 +328,9 @@ impl History {
         }
         drop(op);
         self.emit(session_id);
+        if edit {
+            self.signal_edit(session_id);
+        }
     }
     /// P66 (changelog 46 (2)): runs `act` while no undo or redo can run; when it returns `true`
     /// (the denied photo's files were deleted), every undo and redo step that names the photo is
@@ -531,6 +555,8 @@ impl<'a> HistoryService<'a> {
         drop(op);
         if result.is_ok() || matches!(result, Err(Error::StepCannotApply { .. })) {
             self.history.emit(session_id);
+            // MT1A: an undo or redo the photographer made is activity.
+            self.history.signal_edit(session_id);
         }
         result?;
         if let Some(released) = released {

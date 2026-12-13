@@ -19,6 +19,13 @@ pub fn effective(original: &DimensionGuide, diff: Option<&GuideSetDiff>) -> Dime
     guide
         .dimensions
         .retain(|d| !hidden(GuideEntity::Dimension, d.id));
+    for dimension in &mut guide.dimensions {
+        if let Some(change) = diff.changes.iter().find(|c| {
+            c.entity == GuideEntity::Dimension && c.target_id == dimension.id && c.count_changed
+        }) {
+            dimension.count_key = change.count_key.clone();
+        }
+    }
     guide.views.retain(|v| !hidden(GuideEntity::View, v.id));
     guide.lines.retain(|l| !hidden(GuideEntity::Line, l.id));
     for view in &mut guide.views {
@@ -112,7 +119,13 @@ pub fn marked(original: &DimensionGuide, diff: &GuideSetDiff) -> GuideSetView {
             if hidden {
                 GuideMark::LeftOut
             } else {
-                GuideMark::Original
+                if diff.changes.iter().any(|c| {
+                    c.entity == GuideEntity::Dimension && c.target_id == d.id && c.count_changed
+                }) {
+                    GuideMark::Changed
+                } else {
+                    GuideMark::Original
+                }
             },
         ));
     }
@@ -238,6 +251,7 @@ mod tests {
                 hint: None,
                 required: true,
                 field_missing: false,
+                count_key: None,
             });
         }
         for (i, name) in ["Front", "Side"].iter().enumerate() {
@@ -280,6 +294,8 @@ mod tests {
             left_out,
             container_id,
             spec,
+            count_key: None,
+            count_changed: false,
         }
     }
     #[test]
@@ -346,6 +362,7 @@ mod tests {
             hint: None,
             required: true,
             field_missing: false,
+            count_key: None,
         });
         d.lines.push(GuideLine {
             id: 1001,
@@ -424,6 +441,7 @@ mod tests {
             hint: None,
             required: true,
             field_missing: false,
+            count_key: None,
         });
         d.lines.push(GuideLine {
             id: 1001,

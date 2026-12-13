@@ -6,6 +6,7 @@ use psm_core::{
         live::PhoneSettings,
         output::OutputFormat,
         storage::{ExportSettings, StorageSettings},
+        tape::TapeSettings,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -57,6 +58,7 @@ pub struct Settings {
     pub commerce: CommerceSettings,
     /// LV2 (`master_plan_live.md` §4.5): the phone server's switch and port.
     pub phone: PhoneSettings,
+    pub tape: TapeSettings,
 }
 
 /// Changelog 45 (P65): `{"inventory_default": null | {"location_id", "location_name", "quantity"}}`.
@@ -113,6 +115,7 @@ impl Default for Settings {
             export: ExportSettings::default(),
             commerce: CommerceSettings::default(),
             phone: PhoneSettings::default(),
+            tape: TapeSettings::default(),
         }
     }
 }

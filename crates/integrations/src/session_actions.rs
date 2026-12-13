@@ -434,7 +434,7 @@ fn items(h: &AppHandles) -> ItemsService<'_> {
 }
 
 /// The configured integration's kind, whose definitions are the active set (none without one).
-fn integration(h: &AppHandles) -> Option<String> {
+pub(crate) fn integration(h: &AppHandles) -> Option<String> {
     h.settings
         .integration
         .as_ref()
@@ -629,11 +629,23 @@ pub fn create_item(
         .map(|(item, _)| item)
 }
 
+/// MT1A (MC-MG9 §1 (d)): a photographer edit of `item_id` that records no history step is an
+/// activity signal of the item's session (an item without a session is not tracked: nothing).
+pub fn edit_signal(h: &AppHandles, item_id: i64) {
+    use psm_core::ports::activity::{ActivitySignal, ActivitySource};
+    if let Ok(Some(session_id)) = h.store.session_for_item(item_id) {
+        h.work.signal(ActivitySource::Edit { session_id });
+    }
+}
+
 /// `item_type_set`'s body: the item's type, then its kept views are stale (CR28 review r1 B1-1:
 /// the write sends no change message; the set in use and the drawings follow the type).
 pub fn set_type(h: &AppHandles, item_id: i64, item_type: &str) -> Result<Item> {
     let item = items(h).set_type(item_id, item_type)?;
     h.kept.item_changed(item_id);
+    // MT1A (MC-MG9 §1 (d)): the photographer's type choice records no history step, so it sends
+    // the activity signal beside its write.
+    edit_signal(h, item_id);
     Ok(item)
 }
 
@@ -662,7 +674,7 @@ fn attributes<'a>(h: &'a AppHandles, integration: Option<&'a str>) -> Attributes
 }
 
 /// SX10: the phone's kind of a definition (`kindOf`'s mapping folded to the phone's kinds).
-fn kind_of(definition: &Definition) -> &'static str {
+pub(crate) fn kind_of(definition: &Definition) -> &'static str {
     let choices = !definition.choices.is_empty();
     match definition.core_type {
         CoreType::Choice if choices => "choice",
@@ -676,7 +688,7 @@ fn kind_of(definition: &Definition) -> &'static str {
     }
 }
 
-fn field_view(field: &FormField) -> FieldView {
+pub(crate) fn field_view(field: &FormField) -> FieldView {
     let value = field
         .value
         .as_ref()
@@ -698,7 +710,7 @@ fn field_view(field: &FormField) -> FieldView {
 }
 
 /// The item of a session (`None` for the Unassigned session); unknown → `not_found`.
-fn item_of(h: &AppHandles, session_id: i64) -> Result<Option<i64>> {
+pub(crate) fn item_of(h: &AppHandles, session_id: i64) -> Result<Option<i64>> {
     if h.store.session_list_record(session_id)?.is_none() {
         return Err(Error::NotFound(format!("session {session_id}")));
     }
@@ -763,16 +775,7 @@ pub fn set_field(
         }
         let item_id = item_of(h, session_id)?
             .ok_or_else(|| Error::NotFound(format!("item of session {session_id}")))?;
-        let integration = integration(h);
-        let service = attributes(h, integration.as_deref());
-        match value {
-            Some(value) if !value.is_null() => {
-                service.set_value(item_id, key, value, Provenance::Human)?;
-            }
-            _ => service.clear(item_id, key)?,
-        }
-        // CR28 review r1 B1-1: the value (and the set in use) changed; no change message says so.
-        h.kept.item_changed(item_id);
+        write_field(h, item_id, key, value)?;
         let after = fields(h, session_id)?;
         let field = after
             .fields
@@ -784,6 +787,27 @@ pub fn set_field(
             set_in_use: after.set_in_use,
         })
     })
+}
+
+/// The form's established human write path, shared with the measuring Properties page.
+pub(crate) fn write_field(
+    h: &AppHandles,
+    item_id: i64,
+    key: &str,
+    value: Option<serde_json::Value>,
+) -> Result<()> {
+    let integration = integration(h);
+    let service = attributes(h, integration.as_deref());
+    match value {
+        Some(value) if !value.is_null() => {
+            service.set_value(item_id, key, value, Provenance::Human)?;
+        }
+        _ => {
+            service.clear(item_id, key)?;
+        }
+    }
+    h.kept.item_changed(item_id);
+    Ok(())
 }
 
 /// SX9: a session started for an item from the shop, from this Mac or new. The item: a shop

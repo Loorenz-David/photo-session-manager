@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone — Measure</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+@keyframes caret{0%,49%{opacity:1}50%,100%{opacity:0}}
+.ms-caret{display:inline-block;width:.08em;height:.9em;margin-left:.04em;background:#111111;vertical-align:-.06em;animation:caret .8s step-end infinite}
+.ms-list{scrollbar-width:none;overscroll-behavior:contain}
+.ms-list::-webkit-scrollbar{display:none}
+@media (pointer:fine){.ms-list{scrollbar-width:thin;scrollbar-color:rgba(17,17,17,.28) transparent}.ms-list::-webkit-scrollbar{display:block;width:6px}.ms-list::-webkit-scrollbar-thumb{background:rgba(17,17,17,.28);border-radius:3px}}
+.ms-row{transition:opacity .35s ease, transform .35s ease}
+.ms-zoom{transition:transform .6s cubic-bezier(.22,1,.36,1)}
+#ms-extn::-webkit-outer-spin-button,#ms-extn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #ffffff; color: #111111; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; overflow: hidden; position: relative">
+
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px">
+    <button onClick="{{back}}" aria-label="{{backLabel}}" style="width: 44px; height: 44px; border: none; background: none; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+    </button>
+    <div style="flex: 1; min-width: 0; text-align: center">
+      <div style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Dining table</div>
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #555555; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">4412</div>
+    </div>
+    <button onClick="{{openMenu}}" aria-label="More options" style="width: 44px; height: 44px; border: none; background: none; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="#111" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>
+    </button>
+  </div>
+
+  <sc-if value="{{onMeasure}}" hint-placeholder-val="{{ true }}">
+    <div style="margin: 4px 16px 0; height: {{stageH}}px; border-radius: 20px; background: #f5f5f3; position: relative; overflow: hidden; flex-shrink: 0">
+      <svg width="358" height="{{stageH}}" viewBox="0 0 358 {{stageH}}" role="img" aria-label="Drawing of the table with the line being measured">
+        <g class="ms-zoom" style="transform: {{zoom}}; transform-origin: 0 0">
+          <g fill="none" stroke="#111" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+            <path vector-effect="non-scaling-stroke" d="M60 120 H540 V140 H60 Z"></path>
+            <path vector-effect="non-scaling-stroke" d="M80 140 V162 H520 V140"></path>
+            <path vector-effect="non-scaling-stroke" d="M95 162 V360 H113 V162 M487 162 V360 H505 V162"></path>
+            <path vector-effect="non-scaling-stroke" stroke-dasharray="4 4" stroke="#8a8a87" d="M240 121 V139 M300 121 V139 M360 121 V139"></path>
+            <path vector-effect="non-scaling-stroke" d="M720 120 H940 V140 H720 Z"></path>
+            <path vector-effect="non-scaling-stroke" d="M735 140 V162 H925 V140"></path>
+            <path vector-effect="non-scaling-stroke" d="M745 162 V360 H763 V162 M897 162 V360 H915 V162"></path>
+            <path vector-effect="non-scaling-stroke" stroke="#cfcfcc" d="M30 361 H590 M690 361 H970"></path>
+          </g>
+          <sc-for list="{{lines}}" as="ln" hint-placeholder-count="6">
+            <g stroke="{{ln.color}}" opacity="{{ln.opacity}}" stroke-width="{{ln.width}}" stroke-linecap="round">
+              <line vector-effect="non-scaling-stroke" x1="{{ln.x1}}" y1="{{ln.y1}}" x2="{{ln.x2}}" y2="{{ln.y2}}"></line>
+              <line vector-effect="non-scaling-stroke" x1="{{ln.ta.x1}}" y1="{{ln.ta.y1}}" x2="{{ln.ta.x2}}" y2="{{ln.ta.y2}}"></line>
+              <line vector-effect="non-scaling-stroke" x1="{{ln.tb.x1}}" y1="{{ln.tb.y1}}" x2="{{ln.tb.x2}}" y2="{{ln.tb.y2}}"></line>
+            </g>
+            <sc-if value="{{ln.showLabel}}" hint-placeholder-val="{{ false }}">
+              <text x="{{ln.lx}}" y="{{ln.ly}}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="{{ln.fs}}" fill="{{ln.color}}" opacity="{{ln.opacity}}" style="paint-order: stroke; stroke: #f5f5f3; stroke-width: {{ln.halo}}">{{ln.label}}</text>
+            </sc-if>
+          </sc-for>
+        </g>
+      </svg>
+      <div style="position: absolute; left: 14px; top: 12px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #555555">{{viewName}}</div>
+      <button onClick="{{press}}" style="position: absolute; right: 10px; top: 8px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1.5px dashed #8a8a87; background: #ffffff; font-size: 12px; color: #555555; cursor: pointer">Demo · press tape</button>
+    </div>
+
+    <sc-if value="{{fadeMode}}" hint-placeholder-val="{{ true }}">
+      <div class="ms-list" ref="{{setListRef}}" style="flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+          <sc-if value="{{r.focused}}" hint-placeholder-val="{{ false }}">
+            <div data-focus="true" class="ms-row" style="padding: 16px 18px 14px; border-radius: 18px; background: #f1f1ef; margin: 6px 0">
+              <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px">
+                <div style="min-width: 0">
+                  <div style="font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #555555">{{r.num}} of {{total}}</div>
+                  <div style="font-size: 26px; font-weight: 600; margin-top: 4px; white-space: nowrap">{{r.name}} <span style="font-size: 16px; font-weight: 400; color: #555555">{{r.part}}</span></div>
+                </div>
+                <div style="font-family: 'IBM Plex Mono', monospace; font-size: 40px; font-weight: 500; line-height: 1; white-space: nowrap">{{r.display}}<sc-if value="{{r.typing}}" hint-placeholder-val="{{ false }}"><span class="ms-caret"></span></sc-if><span style="font-size: 15px; color: #555555"> cm</span></div>
+              </div>
+              <div style="font-size: 14px; color: #555555; margin-top: 8px">{{r.hint}}</div>
+            </div>
+          </sc-if>
+          <sc-if value="{{r.plain}}" hint-placeholder-val="{{ true }}">
+            <button onClick="{{r.pick}}" class="ms-row" style="display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 18px; border: none; background: none; text-align: left; cursor: pointer; opacity: {{r.opacity}}">
+              <span style="width: 18px; font-size: 12px; color: #555555">{{r.num}}</span>
+              <span style="flex: 1; font-size: 17px">{{r.name}} <span style="color: #555555; font-size: 14px">{{r.part}}</span></span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 17px">{{r.display}}<span style="font-size: 12px; color: #555555"> {{r.unit}}</span></span>
+            </button>
+          </sc-if>
+        </sc-for>
+        <button onClick="{{done}}" data-focus="{{doneFocus}}" style="height: 52px; flex-shrink: 0; margin-top: 16px; border-radius: 999px; border: none; background: #111111; color: #ffffff; font-size: 15px; font-weight: 600; cursor: pointer">Done</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{fullMode}}" hint-placeholder-val="{{ false }}">
+      <div style="flex: 1; min-height: 0; padding: 18px 20px 30px; display: flex; flex-direction: column; justify-content: center; gap: 10px">
+        <button onClick="{{prev}}" style="border: none; background: none; text-align: left; padding: 0; font-size: 15px; color: #8a8a87; cursor: pointer">{{prevLabel}}</button>
+        <div style="font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #555555">{{cur.num}} of {{total}}</div>
+        <div style="font-size: 34px; font-weight: 600">{{cur.name}} <span style="font-size: 18px; font-weight: 400; color: #555555">{{cur.part}}</span></div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 72px; font-weight: 500; line-height: 1">{{cur.display}}<sc-if value="{{cur.typing}}" hint-placeholder-val="{{ false }}"><span class="ms-caret"></span></sc-if><span style="font-size: 22px; color: #555555"> cm</span></div>
+        <button onClick="{{next}}" style="border: none; background: none; text-align: left; padding: 0; font-size: 15px; color: #8a8a87; cursor: pointer">{{nextLabel}}</button>
+        <sc-if value="{{isLast}}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{done}}" style="height: 52px; margin-top: 12px; border-radius: 999px; border: none; background: #111111; color: #ffffff; font-size: 15px; font-weight: 600; cursor: pointer">Done</button>
+        </sc-if>
+      </div>
+    </sc-if>
+  </sc-if>
+
+  <sc-if value="{{onProps}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; padding: 8px 20px 120px; display: flex; flex-direction: column; gap: 20px">
+      <label style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #555555">Shape
+        <span style="position: relative; display: block">
+          <select value="{{shape}}" onChange="{{setShape}}" style="width: 100%; height: 52px; appearance: none; -webkit-appearance: none; border-radius: 12px; border: 1.5px solid #e2e2e0; background: #ffffff; padding: 0 44px 0 16px; font: inherit; font-size: 17px; color: #111111; cursor: pointer">
+            <sc-for list="{{shapeOpts}}" as="o" hint-placeholder-count="3"><option value="{{o}}">{{o}}</option></sc-for>
+          </select>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 16px; top: 17px; pointer-events: none"><path d="M6 9l6 6 6-6"/></svg>
+        </span>
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #555555">Extension type
+        <span style="position: relative; display: block">
+          <select value="{{ext}}" onChange="{{setExt}}" style="width: 100%; height: 52px; appearance: none; -webkit-appearance: none; border-radius: 12px; border: 1.5px solid #e2e2e0; background: #ffffff; padding: 0 44px 0 16px; font: inherit; font-size: 17px; color: #111111; cursor: pointer">
+            <sc-for list="{{extOpts}}" as="o" hint-placeholder-count="2"><option value="{{o}}">{{o}}</option></sc-for>
+          </select>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 16px; top: 17px; pointer-events: none"><path d="M6 9l6 6 6-6"/></svg>
+        </span>
+      </label>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <label for="ms-extn" style="font-size: 13px; color: #555555">Extensions</label>
+        <div style="display: flex; align-items: stretch; height: 52px; border-radius: 12px; border: 1.5px solid #e2e2e0; background: #ffffff; overflow: hidden">
+          <button onClick="{{extLess}}" aria-label="One fewer extension" style="width: 56px; border: none; border-right: 1.5px solid #ececea; background: none; font-size: 22px; cursor: pointer; opacity: {{lessOp}}">−</button>
+          <input id="ms-extn" type="number" inputmode="numeric" pattern="[0-9]*" min="0" step="1" value="{{extNStr}}" onChange="{{typeExtN}}" style="flex: 1; min-width: 0; border: none; background: none; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 18px; color: #111111; -moz-appearance: textfield">
+          <button onClick="{{extMore}}" aria-label="One more extension" style="width: 56px; border: none; border-left: 1.5px solid #ececea; background: none; font-size: 22px; cursor: pointer">+</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{onProps}}" hint-placeholder-val="{{ false }}">
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 30px; background: linear-gradient(rgba(255,255,255,0), #ffffff 30%); display: flex">
+    <button onClick="{{showMeasure}}" style="height: 52px; flex: 1; border-radius: 999px; border: none; background: #111111; color: #ffffff; font-size: 15px; font-weight: 600; cursor: pointer">Continue to measure</button>
+  </div>
+  </sc-if>
+
+
+  <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+    <button onClick="{{closeMenu}}" aria-label="Close menu" style="position: absolute; inset: 0; border: none; padding: 0; background: rgba(17,17,17,.32); cursor: pointer"></button>
+    <div role="dialog" aria-label="More options" style="position: absolute; left: 0; right: 0; bottom: 0; background: #ffffff; border-radius: 24px 24px 0 0; padding: 10px 20px 34px; display: flex; flex-direction: column; gap: 4px">
+      <div style="width: 36px; height: 4px; border-radius: 2px; background: #cfcfcc; align-self: center; margin-bottom: 14px"></div>
+      <div style="font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #555555; margin-bottom: 6px">Measuring tape</div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 52px; border-bottom: 1px solid #ececea">
+        <span style="font-size: 17px">Status</span>
+        <span style="display: flex; align-items: center; gap: 8px; font-size: 15px; color: #555555"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{tapeDot}}"></span>{{tapeStatus}}</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 52px; border-bottom: 1px solid #ececea">
+        <span style="font-size: 17px">Battery</span>
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; color: #555555">{{tapeBattery}}</span>
+      </div>
+      <button onClick="{{reconnect}}" style="display: flex; align-items: center; justify-content: space-between; height: 52px; border: none; background: none; padding: 0; text-align: left; font-size: 17px; cursor: pointer">
+        <span>Reconnect tape</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+      </button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 50%; top: 96px; transform: translateX(-50%); background: #111111; color: #ffffff; font-size: 14px; padding: 10px 16px; border-radius: 999px; white-space: nowrap">{{toast}}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"focusStyle":{"editor":"enum","options":["Fade rows","One at a time"],"default":"Fade rows"},"$preview":{"width":390,"height":844}}'>
+const STEPS = [
+  { k: 'width', name: 'Width', part: '', view: 'Front', hint: 'Across the top, end to end.', box: [30, 40, 560, 340], l: [60, 70, 540, 70], reading: 181 },
+  { k: 'depth', name: 'Depth', part: '', view: 'Side', hint: 'Across the top, front to back.', box: [690, 40, 280, 340], l: [720, 90, 940, 90], reading: 90 },
+  { k: 'height', name: 'Height', part: '', view: 'Front', hint: 'From the floor to the top of the tabletop.', box: [420, 90, 210, 290], l: [575, 120, 575, 360], reading: 76 },
+  { k: 'ext1', name: 'Extension', part: '1 of 2', view: 'Front · extensions', hint: 'One leaf, along the length of the table.', box: [190, 60, 220, 120], l: [240, 100, 300, 100], reading: 45, rule: 'next' },
+  { k: 'ext2', name: 'Extension', part: '2 of 2', view: 'Front · extensions', hint: 'The second leaf.', box: [190, 60, 220, 120], l: [300, 100, 360, 100], reading: 45 },
+  { k: 'gap', name: 'Leg gap', part: '', view: 'Front', hint: 'Between the legs, inside edges.', box: [60, 250, 480, 140], l: [113, 330, 487, 330], reading: 139 }
+];
+const CHAR_MS = 60;     // each digit types in quickly
+const ADVANCE_MS = 500; // then the next dimension opens 0.5 s after the press
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: 'measure', shape: 'Rectangular', ext: 'Inside', extN: 2, focus: 2, values: { width: 181, depth: 90 }, fresh: {}, reviewing: false, pressId: 0, presses: 0, toast: '', listH: 0 };
+    this.setListRef = (el) => this.attachList(el);
+    this.onUser = () => { this.lastUser = Date.now(); };
+  }
+  componentDidUpdate(pp, ps) {
+    if (ps.focus !== this.state.focus) { this.maybeCenter(this.forceCenter); this.forceCenter = false; }
+    else if (ps.listH !== this.state.listH) this.centerFocus(false);
+  }
+  // Scrolling: native scroll, the list alone scrolls; we only steer it.
+  attachList(el) {
+    if (el === this.listEl) return;
+    if (this.ro) { this.ro.disconnect(); this.ro = null; }
+    const ev = ['wheel', 'touchstart', 'touchmove', 'keydown'];
+    if (this.listEl) ev.forEach((t) => this.listEl.removeEventListener(t, this.onUser));
+    this.listEl = el;
+    if (!el) return;
+    ev.forEach((t) => el.addEventListener(t, this.onUser, { passive: true }));
+    if (window.ResizeObserver) {
+      this.ro = new ResizeObserver(() => { const h = el.clientHeight; if (h !== this.state.listH) this.setState({ listH: h }); });
+      this.ro.observe(el);
+    }
+    requestAnimationFrame(() => this.centerFocus(false));
+  }
+  centerFocus(smooth) {
+    const list = this.listEl;
+    if (!list) return;
+    const el = list.querySelector('[data-focus="true"]');
+    if (!el) return;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const top = el.offsetTop + el.offsetHeight / 2 - list.clientHeight / 2;
+    list.scrollTo({ top: Math.max(0, top), behavior: smooth && !reduce ? 'smooth' : 'auto' });
+  }
+  // Never yank the list while the person is scrolling it: wait until they've been idle 1 s.
+  maybeCenter(force) {
+    clearTimeout(this.rc);
+    const idle = Date.now() - (this.lastUser || 0);
+    if (!force && idle < 1000) { this.rc = setTimeout(() => this.maybeCenter(false), 1000 - idle); return; }
+    this.centerFocus(true);
+  }
+  nextEmpty(from, values) {
+    for (let i = from + 1; i < STEPS.length; i++) if (values[STEPS[i].k] == null) return i;
+    return STEPS.length;
+  }
+  press() {
+    const s = this.state;
+    if (s.tab !== 'measure') return;
+    let target = s.focus;
+    if (s.reviewing && STEPS[s.focus] && STEPS[s.focus].rule === 'next') {
+      const n = s.focus + 1;
+      if (n < STEPS.length && s.values[STEPS[n].k] == null) target = n;
+    }
+    if (target >= STEPS.length) return;
+    const st = STEPS[target];
+    const v = st.reading + (s.presses % 2 ? -1 : 0);
+    const values = { ...s.values, [st.k]: v };
+    const fresh = { ...s.fresh, [st.k]: true };
+    clearTimeout(this.t);
+    clearInterval(this.ti);
+    const str = String(v);
+    this.setState({ values, fresh, focus: target, reviewing: true, pressId: s.pressId + 1, presses: s.presses + 1, typing: { k: st.k, n: 0 } });
+    this.ti = setInterval(() => {
+      this.setState((cur) => {
+        if (!cur.typing) return null;
+        const n = cur.typing.n + 1;
+        if (n > str.length) { clearInterval(this.ti); return { typing: null }; }
+        return { typing: { k: cur.typing.k, n } };
+      });
+    }, CHAR_MS);
+    this.t = setTimeout(() => {
+      this.setState((cur) => ({ reviewing: false, focus: this.nextEmpty(cur.focus, cur.values) }));
+    }, ADVANCE_MS);
+  }
+  renderVals() {
+    const s = this.state;
+    const full = (this.props.focusStyle ?? 'Fade rows') === 'One at a time';
+    const stageH = 358; // 1:1 — the dimension illustrations are square
+    const f = Math.min(s.focus, STEPS.length - 1);
+    const [bx, by, bw, bh] = STEPS[f].box;
+    const sc = Math.min(358 / bw, stageH / bh);
+    const tx = (358 - bw * sc) / 2 - bx * sc;
+    const ty = (stageH - bh * sc) / 2 - by * sc;
+    const shown = (k, v) => (s.typing && s.typing.k === k ? String(v).slice(0, s.typing.n) : String(v));
+    const lines = STEPS.map((st, i) => {
+      const [x1, y1, x2, y2] = st.l;
+      const hor = y1 === y2;
+      const t = 7;
+      const on = i === s.focus;
+      const v = s.values[st.k];
+      return {
+        x1, y1, x2, y2,
+        ta: hor ? { x1, y1: y1 - t, x2: x1, y2: y1 + t } : { x1: x1 - t, y1, x2: x1 + t, y2: y1 },
+        tb: hor ? { x1: x2, y1: y2 - t, x2, y2: y2 + t } : { x1: x2 - t, y1: y2, x2: x2 + t, y2 },
+        color: on ? '#111111' : '#8a8a87',
+        opacity: on ? 1 : (v != null ? 0.55 : 0.25),
+        width: on ? 2.6 : 1.2,
+        showLabel: on || v != null,
+        label: v != null ? (shown(st.k, v) || ' ') : '?',
+        lx: hor ? (x1 + x2) / 2 : x1 + 30 / sc,
+        ly: hor ? y1 - 9 / sc : (y1 + y2) / 2,
+        fs: (on ? 15 : 11) / sc,
+        halo: 5 / sc
+      };
+    });
+    const rows = STEPS.map((st, i) => {
+      const v = s.values[st.k];
+      const d = Math.abs(i - s.focus);
+      return {
+        num: i + 1, name: st.name, part: st.part, hint: st.hint,
+        display: v != null ? shown(st.k, v) : '—', unit: v != null ? 'cm' : '',
+        typing: !!(s.typing && s.typing.k === st.k),
+        focused: i === s.focus, plain: i !== s.focus,
+        opacity: 0.6,
+        pick: () => { clearTimeout(this.t); this.forceCenter = true; this.setState({ focus: i, reviewing: false }); }
+      };
+    });
+    const cur = rows[f];
+    const doneCount = STEPS.filter((st) => s.values[st.k] != null).length;
+    const freshCount = Object.keys(s.fresh).length;
+    const step = STEPS[f];
+    const statusLine = s.reviewing
+      ? 'Taken.'
+      : (s.values[step.k] != null ? 'Press the tape to measure again.' : 'Press the tape when the blade is in place.');
+    const connected = true;
+    return {
+      tapeDot: connected ? 'oklch(0.62 0.15 150)' : '#cfcfcc',
+      tapeStatus: connected ? 'Connected' : 'Not connected',
+      tapeBattery: '82%',
+      menuOpen: !!s.menu,
+      openMenu: () => this.setState({ menu: true }),
+      closeMenu: () => this.setState({ menu: false }),
+      reconnect: () => { this.setState({ menu: false, toast: 'Reconnecting tape…' }); setTimeout(() => this.setState({ toast: '' }), 1800); },
+      onMeasure: s.tab === 'measure', onProps: s.tab === 'props',
+      shape: s.shape, ext: s.ext, extNStr: String(s.extN),
+      shapeOpts: ['Rectangular', 'Round', 'Oval'], extOpts: ['Inside', 'Outside'],
+      setShape: (e) => this.setState({ shape: e.target.value }),
+      setExt: (e) => this.setState({ ext: e.target.value }),
+      typeExtN: (e) => { const v = parseInt(e.target.value, 10); this.setState({ extN: Number.isFinite(v) && v >= 0 ? v : 0 }); },
+      extLess: () => this.setState({ extN: Math.max(0, s.extN - 1) }),
+      extMore: () => this.setState({ extN: s.extN + 1 }),
+      lessOp: s.extN > 0 ? 1 : 0.35,
+      showMeasure: () => this.setState({ tab: 'measure' }),
+      back: () => { if (s.tab === 'measure') { clearTimeout(this.t); this.setState({ tab: 'props', reviewing: false }); } },
+      backLabel: s.tab === 'measure' ? 'Back to properties' : 'Back to the item',
+      subtitle: s.tab === 'measure' ? 'Measured ' + doneCount + ' of ' + STEPS.length : 'Properties',
+      doneCount, total: STEPS.length,
+      stageH, zoom: 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')',
+      viewName: step.view, lines, rows, cur,
+      fadeMode: !full, fullMode: full,
+      allDone: s.focus >= STEPS.length,
+      reviewing: s.reviewing, pressId: s.pressId, 
+      statusLine,
+      setListRef: this.setListRef,
+      spacer: Math.max(0, Math.round((s.listH || 0) / 2 - 40)),
+      doneFocus: s.focus >= STEPS.length ? 'true' : 'false',
+      press: () => this.press(),
+      retake: () => { clearTimeout(this.t); const v = { ...s.values }; delete v[step.k]; this.setState({ values: v, reviewing: false, focus: f }); },
+      skip: () => { clearTimeout(this.t); this.setState({ reviewing: false, focus: Math.min(f + 1, STEPS.length) }); },
+      prev: () => this.setState({ focus: Math.max(0, f - 1), reviewing: false }),
+      next: () => this.setState({ focus: Math.min(STEPS.length - 1, f + 1), reviewing: false }),
+      prevLabel: f > 0 ? '↑ ' + STEPS[f - 1].name + ' ' + STEPS[f - 1].part + '  ' + (s.values[STEPS[f - 1].k] ?? '—') : ' ',
+      nextLabel: f < STEPS.length - 1 ? '↓ ' + STEPS[f + 1].name + ' ' + STEPS[f + 1].part : ' ',
+      saveLabel: freshCount ? 'Save ' + freshCount : 'Save',
+      isLast: f === STEPS.length - 1,
+      done: () => { clearTimeout(this.t); this.setState({ reviewing: false, toast: 'Next: session photos' }); setTimeout(() => this.setState({ toast: '' }), 1800); },
+      save: () => { this.setState({ toast: freshCount ? 'Saved ' + freshCount + ' to 4412' : 'Nothing new to save', fresh: {} }); setTimeout(() => this.setState({ toast: '' }), 1800); },
+      toast: s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

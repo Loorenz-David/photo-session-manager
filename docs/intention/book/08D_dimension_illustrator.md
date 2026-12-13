@@ -76,6 +76,9 @@ package reusable in other apps.
 Per item type (same list as Shooting templates):
 - **Dimensions list:** add a dimension by picking a field — only fields of the shop's **Dimension** type (Shopify `dimension`, core type `Dimension`; owner card 2 = a, 2026-12-06; *E17 §19: also decimal fields and lists of decimals, read as centimetres, and a dimension's field can be changed*), edit label and hint,
   required/optional, drag to order. Removing one that a view's line uses asks first and removes those lines.
+  The list's order is also the tape's measuring order (10I card MT10). A list dimension (§19) has a **count field**:
+  a whole-number field of the item type holding its number of entries (Extensions → Extensions Quantity; none by
+  default; it may be empty, then the tape's list step asks for the number); a set may change it (10I cards MT7, MT8; amended by 10I's ratification, D38).
 - **Views:** add a view, name it, pick its source container from the item type's template (shows the container's
   black-and-white example). A container may be the source of several views (a main view and its detail views); the drawing is made once per source photo and shared.
 - **Line editor** on the view's example picture (the template's example photo, black and white): choose a
@@ -217,6 +220,8 @@ draw. At most `max_corrections` per illustration per day; the record keeps every
 number (HD1).
 
 ## 8. Keep as guide (the tape's help page, 10I)
+**Superseded for measuring by 10I D46 (owner 2026-12-12):** the tape's measuring panel shows the view's example
+drawing (08E MC-VA1) and Keep as guide is removed; kept reference drawings remain and are still offered on Views (VA-D9).
 **Keep as guide** copies the illustration's drawing layer and its resolved line geometry (no numbers) into the
 guide of its item type as that view's **reference drawing**, in the guide's own folder outside the session, so
 session retention (10F) and session deletion never remove it. When the view already has one, the app warns and

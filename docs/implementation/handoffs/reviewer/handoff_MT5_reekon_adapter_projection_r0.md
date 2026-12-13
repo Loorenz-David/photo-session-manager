@@ -1,0 +1,118 @@
+---
+plan: MT5_reekon_adapter
+role: projection
+round: 0
+verdict: AMENDMENTS_REQUIRED
+date: 2026-12-12
+actor: pipeline-projectionist (Claude Opus 5.5)
+---
+# Projection of MT5_reekon_adapter (round 0)
+
+The byte decoder and the advert reader are sound: I rebuilt every byte fixture by hand from REEKON's figures and each gives the outcome the plan says. Where the plan falls short is the timing and ordering of the live connection. The reconnect rule says "five attempts" but lists six waits. The connect check leaves out the battery read and the scan stop, and does not say what happens to the tape's messages that arrive while the app asks for its memory. That last gap could let an old reading from the tape's memory fill a field. Nothing here needs you personally: every point can be settled from the book's own measurement rules or by the plan's author. The orchestrator applies the amendments below, and then the implementer starts.
+
+## ⚠ OWNER DECISIONS REQUIRED (0)
+Nothing needs the owner: every ledger row below is settled by the book's measurement ledger, by the plan's author, or by an explicit delegation.
+
+## Gate check
+- Intention `docs/intention/intention.md` header: **Status: RATIFIED** (owner, 2026-10-24); chapter 10I RATIFIED 2026-12-11 (D38–D39), inventory D40 ratified 2026-12-12 under the owner's delegation (`master_plan_tape.md:7–8`). Pass.
+- `depends_on: [MT4_phone_measuring]`: its Tracker line reads `APPROVED 2026-12-12` (`plans/MT4_phone_measuring.md:12`). Pass.
+- No upstream gate handoff for MT5 in `OWNER_DECISIONS_PENDING`. Pass.
+- Tree: `05b82dfa`, `git status` clean at session start.
+- Derived counts: rows C1 a–d, C2 a–d, C3 a–e = 13; C4 a–c, C5 a–c, C6 a–d = 10; C7 a–d, C8 a–d = 8; total **31**, criteria **8**. These match the plan's table and `master_plan_tape.md` §8.
+
+## Decision ledger
+Classes: **IG** intention gap (route to the book's home section) · **PG** plan gap (amend the plan / `master_plan_tape.md`) · **FC** free choice (record the delegation in the plan's *Delegated choices*).
+
+| # | Decision point (where the artifacts stop determining the next step) | Class | Proposed routing |
+|---|---|---|---|
+| L1 | **Retry count is self-contradictory.** 10I MC-MT5 (`10I:401`): "retried after 1, 2, 4, 8, 16 s (5 attempts)". M-MT4 (`10I:684`, ch.14:116): "at most 5 connect attempts in a fast phase". The first attempt is at first sight, so five retry waits make **six** attempts. C4(a) says both "1, 2, 4, 8, 16 s after each failure" and "after the 5th failure → connect_failed; no 6th attempt", so the 16 s wait can never be followed by an attempt. One exact test cannot be written. `master_plan_tape.md:212` registers `RETRY_MS = [1_000, 2_000, 4_000, 8_000, 16_000]`. | IG | Orchestrator amends 10I MC-MT5's inventory-decision wording. The ledger M-MT4 is the measured authority, so it decides. **Recommended:** 5 attempts in total (first sight + 4 retries after 1, 2, 4, 8 s); `connect_failed` at once on the 5th failure; `RETRY_MS = [1_000, 2_000, 4_000, 8_000]` in §4.4; C4(a) reworded to match. |
+| L2 | **The 60 s fast-phase bound against in-flight retries, and when failures happen in C4(a).** With 10 s connect timeouts, the sequence t+3 → fail t+13 → … runs past t+60. The row does not say when each failure is reported, and MC-MT5 does not say what ends a phase that saw the tape but is still retrying at 60 s. | PG | Amend C4(a): failures are reported at the attempt instant (`on_connect_failed(now)` = start), so the attempts land at t+3, t+4, t+6, t+10, t+18 and `connect_failed` at t+18. Add one sentence to U2: no attempt starts at or after phase start + 60 s; a phase that saw the tape and ends without a connection ends in `connect_failed`. |
+| L3 | **When the slow-phase scans start** (C4(b), C4(c)). "One 10 s scan every 60 s" gives no first instant (at fast-phase end, or 60 s after it). | PG | Amend U2/§4.4: slow scans start at `fast_end + k × 60 s` (k ≥ 1), each 10 s long. C4(b) lists the exact start instants over 10 minutes. |
+| L4 | **C4(c) is not exact, and keyboard-mode status has no lifetime.** "≤ 1 scan start per 60 s" accepts several outcomes (charter rule 2). `on_keyboard_seen()` takes no `now`, so "while the keyboard advertiser is seen" cannot be decided. MC-MT5 does not say what status a phase ends in if it saw only a keyboard-mode advertiser. | PG | C4(c) asserts the exact scan-start instants (minutes 1–6, then a fast phase at 7). The API becomes `on_keyboard_seen(now)`. **Recommended rule:** `keyboard_mode` holds from the sighting until the next connect attempt or the next phase start, and a phase that saw a keyboard-mode advertiser but not the tape ends in `keyboard_mode` (not away/not_found). |
+| L5 | **`PolicyAction` shape and the policy's next deadline** are undefined. `step()` and the production thread need "the next due instant", which the listed API lacks. | FC | Delegate in writing: the implementer defines `PolicyAction` (e.g. `Scan`/`StopScan`/`Connect`/`Status(..)`/`Wait{until}`) and a deadline accessor. C4 rows assert through it. |
+| L6 | **Status between `use_device(Some)` and the first sighting, and at connect after a disconnect.** `TapeService::set_chosen(Some)` keeps the status `disconnected · not_chosen` (`services/tape.rs:58–67`), so "No tape chosen" would show while a tape is chosen until the adapter speaks. The plan never says which policy entry `use_device(Some)` calls. C5(a)'s sink list (`Status(Connecting)` first) only works with one particular choice, and it is not said whether the list is the whole sequence. | PG | Amend U2: `use_device(Some)` starts a fast phase and emits `Status(Connecting)` once, at that moment. After a disconnect, `Reconnecting` holds through the connect until `SyncRequested` (no `Connecting`). C5(a)'s sink list is the **whole** sequence. |
+| L7 | **Where Battery(82) comes from.** U2 text and MC-MT5 say "Battery Level read once and notified", but C5(a)'s exact call order has no `read(BatteryLevel)`. The pushed advert's service data is unspecified, so `Battery` could also come from the advert. It is also unstated whether adverts emit `Candidate` while only reconnect-scanning, which would add events to C5(a)'s list. | PG | Amend C5(a): the advert carries no service data. The order is `…, mtu, subscribe(BatteryLevel), read(BatteryLevel), subscribe(Comm), write_with_response(…)`. Add to U2: `Candidate` events only while `scan(true)` is on; advert battery → `Battery(n)` only for the chosen device while it is not connected. |
+| L8 | **`stop_scan` placement** and two scan reasons (Settings › Tape and reconnect). C5(a)'s exact order has no `stop_scan`. A correct implementation that stops scanning before connecting fails the row as written. | PG | Amend U2: the link scans while (Settings scan on) OR (the policy wants a scan). At the first sighting of the chosen device, `stop_scan()` comes before `connect` unless the Settings scan is on. Insert `stop_scan` into C5(a)'s order. |
+| L9 | **Silent-failure gap (M-MT1 family): Comm notifications that arrive before `SyncRequested` is emitted.** The sequence emits `SyncRequested` only after the write's response (MC-MT13). The runtime stamps `received_at` when the adapter emits (`measuring/mod.rs:87–95`), and the window opens at `SyncRequested`. A stored item notified between `subscribe(Comm)` and the end of the write, or after subscribing if the tape sends without the request (P3, unprobed), would come out **live** and write into an armed run. | PG | Amend U2: Comm notifications received before `SyncRequested` is emitted are held and emitted right after it (inside the window, so stored). Add row **C5(d)**: the scripted `write_with_response` answer pushes one Comm tape item, and the sink order is `…, SyncRequested, Item(…)`. Criteria stay 8, rows 32 (U2 11). |
+| L10 | **What follows `update_needed` / `protocol`.** The book names the status but not whether the adapter disconnects and whether the policy retries. If it disconnects and the policy reacts with a fast phase, the tape is seen again and the connect runs again, in a loop. That is the reconnect-storm family M-MT4 guards. | PG | Amend U2 and C5(b): on `update_needed`/`protocol` the adapter disconnects and makes no further `start_scan`/`connect` until `reconnect()` or `use_device`. C5(b) asserts `disconnect` called and no later `connect` after a second pushed advert. |
+| L11 | **Serial mismatch:** "no status change" is ambiguous (`Connecting` was already emitted before the read). "Treat as not seen" does not stop the next advert of the same peer, and scans allow duplicates, so the adapter would connect again at the advert rate. | PG | Amend C5(b): that peer is ignored for the rest of the phase. After the disconnect no new status event is emitted. A second advert of the same peer gives no second `connect`. |
+| L12 | **Text of the Serial Number and Firmware Revision bytes** (rule 17: device-owned shape). S4/S21 say the serial is "device_id as 16 hex digits" but not its letter case. device_id is lowercase (S4/S31). If the tape sends uppercase, an exact comparison treats every connect as "not seen", and the real tape never connects while all CI rows stay green. Trailing NULs/whitespace are also unknown. | PG | Amend U2: decode both as UTF-8, trim trailing `0x00`/whitespace, and compare the serial **case-insensitively**. C5(a) scripts the serial as uppercase ASCII of a device id with a–f digits (for example `A1B2C3D4E5F60708`; testkit's `DEVICE` is `a1b2c3d4e5f60708`). Add to the hardware check: the `tape …` line prints the raw serial. |
+| L13 | **`Malformed` detail.** C2(c) "a detail naming the reason" is not an exact outcome. `TapeService` logs `tape.malformed {detail}` (`services/tape.rs:127`), and §4.10 registers `tape.malformed opcode=<n> len=<n> hex=<≤64 bytes>`, so the detail *is* that log tail. A 7-byte message has no readable `data_len`. | PG | Amend §4.10/C2(c): the detail is exactly `opcode=<n> len=<data_len> hex=<≤64 bytes, lowercase>`, with `-` for a field the bytes do not hold, plus a suffix ` why=<short\|length\|item_short\|item_type>` if the orchestrator wants the reason. C2(c) lists the four exact strings. |
+| L14 | **C3(c)'s exact candidate.** "name trimmed" does not say whether " [HID]" stays. Model and battery are not given. | PG | Amend C3(c): `TapeCandidate { device_id: None, name: "REEKON T1M [HID]", model: None, battery: None, keyboard_mode: true }` for case 1; `name: "REEKON T1M"` for case 2. |
+| L15 | Candidate name when an advert has REEKON manufacturer data but no local name. | FC | Delegate. Recommended: the model words (`T1M 16 ft`). |
+| L16 | **C7(d) has no boundary.** `run()` builds its port inline (`src-tauri/src/lib.rs:3849–3864`) and cannot take a counting factory. `ReekonTape::new` hard-wires `BtleplugLink`. As written the row cannot be tested, or it gets tested on something else. | PG | Amend U3/C7(d): extract the binding `run()` uses, e.g. `measuring::bind_port(kind, factory, clock) -> Arc<dyn TapePort>`. C7(d) = `bind_port(Reekon, counting, clock)` + `MeasuringRuntime::manual` + `measuring::startup(&rt, TapeSettings::default())` → 0 factory calls. `ReekonTape::new` itself never calls the factory (reviewer reads it). |
+| L17 | **Name divergence.** `master_plan_tape.md:218` registers `ReekonTape::with_link(factory, clock)`; the plan uses `ReekonTape::manual(link_factory, clock)` with `step()`. | PG | Amend §4.4 to the plan's `manual` + `step()` (the master plan is the name registry). |
+| L18 | **Perimeter omissions.** C7(c)/(d) live in `apps/desktop/src-tauri/src/mt_tests.rs`, which U3's Files list does not name. The `test-fixtures` feature that C6(a)/(d) need (Comm bytes built in testkit) requires `crates/testkit/Cargo.toml`, which no unit lists. | PG | Add `apps/desktop/src-tauri/src/mt_tests.rs` to U3, and `crates/testkit/Cargo.toml` (and `crates/testkit/src/tape.rs` if the harness of L32 extends `TestTape`) to U2. |
+| L19 | **C8(b) has two sufficient causes** (charter rule 2 companion). Any literal `NSBluetoothAlwaysUsageDescription` in the binary (e.g. help text, a constant) satisfies "contain `NSBluetoothAlwaysUsageDescription`" without the embedded plist. | PG | Amend C8(b): assert `com.psm.tape-check` (present only in the plist) or the XML form `<key>NSBluetoothAlwaysUsageDescription</key>`; the test is `#[cfg(target_os = "macos")]`. |
+| L20 | **C8(a): "no Bluetooth" cannot be observed** by a test that runs the binary. | PG | Reword: the outcome is exit 0 + the usage lists the three flags. "The help path returns before any link is made" is a reviewer reading-check, not part of the assertion. |
+| L21 | **Check binary internals the plan does not fix:** no `TapeEvent` carries firmware/protocol/MTU, so the `tape …` line has no source. Also: where `check_report` and argument parsing live (bin or lib); the candidate-list line; how the loop calls `TapeService::advance` at `next_deadline()` so `status Connected` prints. | FC | Delegate in writing. Recommended: a `pub mod check` under `measuring/reekon/` in the lib (so `cargo test -p psm-integrations` runs C8(c)/(d)), and an inherent `ReekonTape` accessor for the connection facts. |
+| L22 | **C8(d) has no named function**, and "refused" does not say whether the message is asserted. | PG | Name it (e.g. `check::parse_args(&[&str]) -> Result<CheckArgs, String>`): C8(d) asserts `Err`, `Err`, `Ok(CheckArgs{device: Some("0102030405060708"), seconds: 30, no_request: false})`. Messages are free. |
+| L23 | **btleplug shape (rule 17): the first power state is swallowed.** `Adapter::new` waits for and consumes the first `DidUpdateState` (`btleplug-0.13.5/src/corebluetooth/adapter.rs:39–48`), so no `StateUpdate` event reports the state at creation. If Bluetooth is off when a tape is chosen, the link sees nothing and the status ends `not_found` instead of `bluetooth_off`. | PG | Amend U3 `BtleplugLink` and §7.4: after creation, call `adapter.adapter_state()` (`api/mod.rs:598`, `corebluetooth/adapter.rs:255`) once and emit `LinkEvent::State(..)` before anything else. |
+| L24 | **btleplug shape (rule 17): where the permission error arises.** `Error::PermissionDenied` is raised by `manager.adapters()` → `Adapter::new` → `run_corebluetooth_thread` (`internal.rs:2016–2025`), not by `Manager::new()` (`manager.rs:17–19`, a no-op). A first-time "Don't Allow" arrives as `CBManagerState::Unauthorized`, which btleplug maps to `CentralState::Unknown` (`adapter.rs:30–36`). So in that process the status ends `not_found` ("is another app connected?") until the app restarts. MC-MT5's "PermissionDenied at adapter creation → bluetooth_denied" covers only the restart case. | IG | Orchestrator: add both facts to §7.4. Add to 10I MC-MT5 / evidence §Probes (P8) that a first-time deny shows `bluetooth_denied` only after a restart (known limitation, to observe in the hardware check). The factory calls `adapters()`. No CI row (ScriptedLink cannot model it faithfully). |
+| L25 | **Fixture producibility (rule 17), minor.** btleplug reads the advertised name through `CStr::from_ptr(UTF8String())` (`corebluetooth/utils/mod.rs:30–36`), which stops at the first NUL. Names with trailing `0x00` (C3(a), C3(c)) therefore never reach our boundary. `REEKON T1M [HID]` is exactly 16 bytes, so S28's padding cannot follow it anyway. | PG | Keep the trim (harmless, S28). In C3(a) use the NUL-free name `REEKON T1M` as the production shape. The NUL-padded variant may stay as one extra input of the same row. |
+| L26 | **C6(a) fixture and observable.** "uuid 7" cannot be placed in the legacy message from the S-facts: S14/S27/S32 give only the 24-byte size and flags @4, not where the uuid sits. "Exactly one reading" is not a named boundary. | PG | Amend C6(a): the legacy message is opcode 4, data_len 24, 24 zero bytes (comment: the decoder never reads its body). The outcome is `width = "121"` and `depth` still empty (no second write). |
+| L27 | C7(a): whether the factory is called synchronously in `scan(true)` or at the next `step()`. | PG | Amend C7(a): the test calls `step()` after each command. The counts 0 / 1 / 1 are then the same either way. |
+| L28 | **Bluetooth-state precedence.** A `Disconnected` that arrives after `PoweredOff` would replace `bluetooth_off` with `Reconnecting`. `PoweredOn` at link creation, with no chosen tape, would start a fast phase. | PG | Amend U2: while powered off, `Disconnected` changes no status and starts no phase. `PoweredOn` starts a fast phase only when a tape is chosen and not connected. |
+| L29 | Link errors in the connect sequence other than the named outcomes (`discover`/`read` fail, a Protocol Version read shorter than 4 bytes). | FC | Delegate. Recommended: disconnect + `on_connect_failed(now)` (counts as a failed attempt). |
+| L30 | **Trace cells that resolve to no ledger entry or contract:** C1(d) "S16, S27", C3(e) "S7, S9, S21" (evidence facts); C8(a), C8(d) "§4.4"; C8(b) "U3 build.rs" (the plan's own unit, the void-symbol shape); C8(c) "M-MT5 support". | PG | Retrace: C1(d), C3(e) → MC-MT13, M-MT8; C8(a)–(d) → MC-MT13 (macOS / hardware check) and M-MT5 (its instrument). |
+| L31 | C7(c): "the existing keys unchanged" does not list them. | PG | Name them: `NSAppleEventsUsageDescription` and `NSLocalNetworkUsageDescription`, with their current strings (`src-tauri/Info.plist:4–7`). |
+| L32 | **C6 harness.** `tape/mod.rs` `table()` builds a `TestTape` bound to `FakeTape` (`testkit/src/tape.rs:65–96`). C6 needs the same fixture with a `ReekonTape` port. | FC | Delegate. Either build `MeasuringRuntime::manual(reekon, handles, clock)` in `mt5_reekon.rs` on the `table()` app (as `mt_tests.rs:83–87` does), or add a port-taking `TestTape` constructor (then L18 adds `testkit/src/tape.rs`). |
+
+## Reality checks
+- **Paths.** Every "new" path is absent today: `crates/integrations/src/measuring/{reconnect.rs, reekon/}`, `src/bin/`, `build.rs`, `tape_check_Info.plist`, `crates/integrations/tests/` (no tests dir exists yet), `crates/testkit/src/fake_ble.rs`, `tape/mt5_reekon.rs`. Every existing one exists: `measuring/mod.rs`, `testkit/src/lib.rs`, `tape/mod.rs`, `src-tauri/src/lib.rs`, `src-tauri/Info.plist`, `crates/integrations/Cargo.toml`, the four guide files. Missing from the lists: L18.
+- **Prior-phase outputs used by MT5, verified in code:** `TapePort` (`core/src/ports/tape.rs:6–12`), `TapeEvent`/`TapeCandidate`/`TapeStatus`/`NeedsActionReason` with all seven reasons (`core/src/domain/tape.rs`), `MeasuringRuntime::manual` with sink stamping (`measuring/mod.rs:80–112`), `measuring::startup` (`:402`), `NoTape`/`DevTape` and the current inline binding in `run()` (`lib.rs:3849–3864`), `cm_from_um` (`core/src/mechanisms/measuring.rs:7`), `AppPaths` (`infra/src/paths.rs:8`), `ManualClock::mono` (`testkit/src/clock.rs`), and the thread-scoped log capture pattern C5(c) needs (`testkit/src/logs.rs`, used by e.g. `suite/cr14_quick_picture.rs`).
+- **Package names / commands:** `psm-integrations`, `psm-testkit` (`--test suite`), `psm-desktop` all resolve. Workspace tokio has `rt-multi-thread` (includes `rt`, so a current-thread runtime is available). `uuid` 1.29.0 is in the lock, the same major as btleplug's.
+- **btleplug 0.13.5 citations (§7.4, MC-MT13):** confirmed: `StateUpdate` (`api/mod.rs:510`), manufacturer-id split and removal (`central_delegate.rs:452–465`), `mtu()` from `maximumWriteValueLength` (`internal.rs:573`, `peripheral.rs:396`), `connect_with_timeout` (`api/mod.rs:371`), `adapter_state` (`:598`). Inaccurate or incomplete: L23, L24, L25.
+- **Byte fixtures, rebuilt by hand (projection's focus):** C1(a): `0D000000 22000000 | 01 78563412 00 0000 2C5D1200 00000000 0500 …0` → uuid 0x12345678, 1 203 500, REL|BACK. Correct (S12, S15, S16, S26, S27). C1(b): −2500 = `3CF6FFFF`, flags `0200` → center only. Correct. C1(c): 48 bytes, data_len 40 = len − 8. Consistent. C2(c)'s four inputs fail on four different predicates (len<8; data_len≠len−8; data_len<34; type≠1). Correct. C2(d) = S24. C3(a): reversed bytes[1..9] = `0102030405060708`, type 2 → `T1M 16 ft`, `0x52` = 82. Correct (S2, S3, S31). C3(e)'s UUIDs match S7/S9/S21 character for character.
+- **Info.plist today** holds two keys (L31). No plist parser is a dependency, so a text-level check is the only option; the implementer must not add a crate for it.
+- **Test-run cost (note, not a gap):** `crates/integrations/tests/tape_check_bin.rs` adds a test program, and the check binary is a new executable spawned by it. Each pays macOS's first-start check once (flow §4A: 45–170 s).
+
+## Criteria decidability (Q1: can the test be written now with one exact outcome at the named boundary? · Q2: can the system produce the fixture?)
+| Row | Q1 | Q2 | Ledger |
+|---|---|---|---|
+| C1(a) | yes | yes (S12/S15/S26) | — |
+| C1(b) | yes | yes | — |
+| C1(c) | yes | yes (S26 tolerance) | — |
+| C1(d) | yes | yes (S16 masks) | L30 |
+| C2(a) | yes | yes | — |
+| C2(b) | yes | yes | — |
+| C2(c) | **no**: detail not exact | yes | L13 |
+| C2(d) | yes | ours | — |
+| C3(a) | yes | NUL padding unproducible through btleplug | L25 |
+| C3(b) | yes | yes | — |
+| C3(c) | **no**: candidate not exact | as C3(a) | L14, L25 |
+| C3(d) | yes | firmware bytes → text unspecified | L12 |
+| C3(e) | yes | ours | L30 |
+| C4(a) | **no**: contradiction | n/a (pure) | L1, L2, L5 |
+| C4(b) | **no**: slow-scan instants | n/a | L3, L5 |
+| C4(c) | **no**: "≤ 1"; keyboard lifetime | n/a | L4, L5 |
+| C5(a) | **no**: call order and sink list undetermined | serial case unknown | L6, L7, L8, L12 |
+| C5(b) | **no**: post-fault behaviour | yes | L10, L11 |
+| C5(c) | yes (log capture on the calling thread) | yes | — |
+| C6(a) | partly: observable unnamed | legacy uuid unplaceable | L26, L32 |
+| C6(b) | yes once L6 is fixed | yes (`DeviceDisconnected`) | L6 |
+| C6(c) | yes once L28 is fixed | PoweredOff yes; initial state needs L23; first-time deny never gives PermissionDenied | L23, L24, L28 |
+| C6(d) | yes | yes | — |
+| C7(a) | yes once L27 is fixed | ours | L27 |
+| C7(b) | yes | ours | — |
+| C7(c) | yes once L31 is fixed | ours | L31 |
+| C7(d) | **no**: no boundary | — | L16 |
+| C8(a) | partly | ours | L20 |
+| C8(b) | weak: two causes | yes (macOS) | L19 |
+| C8(c) | yes: the line excludes the time stamp, as the expected strings show; `longest` with one decimal | ours | — |
+| C8(d) | **no**: no named function | ours | L22 |
+| *(new)* C5(d) | proposed | ScriptedLink pushes during the write | L9 |
+
+## Trace verification
+- Rows → trace: 25 of 31 resolve to MC-MT4/MT5/MT13/MT14 or M-MT1/4/8. Six do not (L30).
+- Claimed entries → rows: MC-MT13 (C1–C8), M-MT8 (C1–C3), M-MT4 (C4, C6(b)), MC-MT5 (C4–C6), MC-MT4 (C6(d)), MC-MT14 (C7(b)) are each served. M-MT5 is served by the Manual try-out (operational, not a CI row, as §5 declares). No unserved claim.
+
+## Routing summary for the orchestrator
+- **Upstream (book / evidence), no owner needed:** L1 (MC-MT5 retry wording; ledger M-MT4 decides), L24 (MC-MT5 note + evidence P8; §7.4).
+- **Plan / master-plan amendments:** L2–L4, L6–L14, L16–L20, L22, L23, L25–L28, L30, L31, plus new row C5(d) (L9).
+- **Delegations to write into *Delegated choices*:** L5, L15, L21, L29, L32.
+- The deepest risks, in order: **L9** (a stored reading written as live), **L12** (the real tape never connects while CI is green), **L1/L2** (reconnect bound), **L10/L11** (connect loops).
+
+## Write perimeter of this session
+- Created: `docs/implementation/handoffs/reviewer/handoff_MT5_reekon_adapter_projection_r0.md` (this file).
+- Nothing else: no plan, intention, code, tracker or archgraph change; no commit; no Bluetooth (only source files were read).

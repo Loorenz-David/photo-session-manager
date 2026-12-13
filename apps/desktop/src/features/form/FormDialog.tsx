@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/ui/action-button';
 import { SkeletonFields } from '@/components/pending/SkeletonFields';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { TapeButton } from '@/features/measuring/TapeButton';
 import { Progress } from '@/components/ui/progress';
 import {
   PRODUCT_TITLE,
@@ -424,6 +425,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
           {SAVE_LABEL[state.saveState]}
         </span>
         <div className="ml-auto flex items-center gap-2">
+          {/* MT2 (10I §What the photographer gets item 2): the tape button opens the measuring popup for this item. */}
+          {sessionId !== undefined && <TapeButton sessionId={sessionId} itemType={savedType} />}
           <ReviewList
             count={reviewEntries.length}
             onOpen={() => {

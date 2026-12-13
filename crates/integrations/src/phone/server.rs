@@ -179,6 +179,7 @@ pub(crate) struct Shared {
     pub requests: RecentRequests,
     /// SA2 (CR15): the last session view built, reused per revision.
     pub view_cache: crate::phone::view_cache::ViewCache,
+    pub measuring: std::sync::OnceLock<Arc<crate::measuring::MeasuringRuntime>>,
 }
 
 /// RQ4: 8 random bytes as 16 lowercase hex characters (`getrandom`; the clock if it fails, so a
@@ -250,6 +251,7 @@ impl PhoneServer {
                 boot: draw_boot(now_ms),
                 requests: RecentRequests::default(),
                 view_cache: Default::default(),
+                measuring: std::sync::OnceLock::new(),
             }),
             state: Mutex::new(State {
                 enabled: config.enabled,
@@ -340,6 +342,10 @@ impl PhoneServer {
     /// The pairings with an open WebSocket now.
     pub fn connected_pairings(&self) -> HashSet<i64> {
         self.shared.sockets.pairings()
+    }
+
+    pub fn set_measuring(&self, runtime: Arc<crate::measuring::MeasuringRuntime>) {
+        let _ = self.shared.measuring.set(runtime);
     }
 
     /// PH1: closes every open socket of `pairing` (code 4401); its token no longer verifies.

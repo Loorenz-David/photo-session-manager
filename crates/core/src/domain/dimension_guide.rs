@@ -12,6 +12,8 @@ pub struct GuideDimension {
     pub required: bool,
     #[serde(default)]
     pub field_missing: bool,
+    #[serde(default)]
+    pub count_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -713,6 +715,10 @@ pub struct GuideSetChange {
     pub left_out: bool,
     pub container_id: Option<i64>,
     pub spec: Option<GuideLineSpec>,
+    #[serde(default)]
+    pub count_key: Option<String>,
+    #[serde(default)]
+    pub count_changed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

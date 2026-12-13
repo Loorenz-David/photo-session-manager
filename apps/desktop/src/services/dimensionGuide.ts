@@ -28,6 +28,12 @@ export async function dimensionGuideDimensionUpdate(id: number, label: string | 
 export async function dimensionGuideDimensionField(id: number, attributeKey: string): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideDimensionField(id, attributeKey));
 }
+export async function dimensionGuideCountFieldSet(id: number, countKey: string | null): Promise<DimensionGuide> {
+  return unwrap(await commands.dimensionGuideCountFieldSet(id, countKey));
+}
+export async function dimensionGuideSetCountFieldSet(setId: number, id: number, countKey: string | null): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetCountFieldSet(setId, id, countKey));
+}
 /** The names of the views whose lines use the dimension. */
 export async function dimensionGuideDimensionUsage(id: number): Promise<string[]> {
   return unwrap(await commands.dimensionGuideDimensionUsage(id));

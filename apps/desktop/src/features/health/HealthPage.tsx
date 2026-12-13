@@ -27,6 +27,8 @@ const names: Record<string, string> = {
   preview_not_rendered: 'Previews', disk_space_low: 'Disk space', file_missing: 'Deleted files',
   retention_not_cleared: 'Storage clean-up',
   work_completions_held: 'Manager completions',
+  // MT2 (MC-MT5): the measuring tape's entry (set while it needs action).
+  tape: 'Measuring tape',
 };
 
 export function HealthPage() {

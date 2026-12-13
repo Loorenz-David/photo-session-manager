@@ -460,6 +460,9 @@ struct Act {
     resolutions: Vec<(String, Json)>,
     /// The held publish item this action released (MC-A10), if any.
     released: Option<crate::services::publish::Released>,
+    /// MT1A: the step is not the photographer's own edit (`Fill defaults`), so it sends no
+    /// activity signal.
+    not_an_edit: bool,
 }
 
 /// What an action's transaction knows before it starts.
@@ -699,6 +702,7 @@ impl<'a> AttributesService<'a> {
                     },
                 },
                 act.merge,
+                !act.not_an_edit,
             );
             // CR8 RU6: the session's views re-read, and the read chooses the rule again (a release
             // of the same session announces it already).
@@ -887,6 +891,18 @@ impl<'a> AttributesService<'a> {
         raw: Json,
         provenance: Provenance,
     ) -> Result<Value> {
+        self.set_value_as(item_id, key, raw, provenance, "Edit")
+    }
+
+    /// The form and a measuring run share one write path, with distinct undo verbs.
+    pub fn set_value_as(
+        &self,
+        item_id: i64,
+        key: &str,
+        raw: Json,
+        provenance: Provenance,
+        action: &str,
+    ) -> Result<Value> {
         if key == PRODUCT_TITLE {
             if provenance != Provenance::Human {
                 return Err(Error::InvalidValue(format!(
@@ -901,7 +917,7 @@ impl<'a> AttributesService<'a> {
                 .map_err(|e| Error::InvalidValue(format!("{key}: {}", e.0)))?;
             let title: String = serde_json::from_str(&canonical.0)
                 .map_err(|e| Error::InvalidData(e.to_string()))?;
-            return self.write_title(item_id, Some(title), "Edit");
+            return self.write_title(item_id, Some(title), action);
         }
         let mut raw = Some(raw);
         // 10F Q3, MC-H3.8: a remote item (archived or shop-only) keeps only the attributes that
@@ -911,7 +927,7 @@ impl<'a> AttributesService<'a> {
         self.write(
             item_id,
             key,
-            Some("Edit"),
+            Some(action),
             feedback,
             &mut |definition, stored, now| {
                 if cleared && definition.core_type == CoreType::MediaList {
@@ -924,7 +940,35 @@ impl<'a> AttributesService<'a> {
                         "{key} holds a human value; only a human edit replaces it"
                     )));
                 }
-                let (value, valid) = stored_form(definition, raw.take().unwrap_or(Json::Null));
+                let (value, mut valid) = stored_form(definition, raw.take().unwrap_or(Json::Null));
+                if valid
+                    && matches!(action, "Measure" | "Type")
+                    && definition.core_type == CoreType::Decimal
+                {
+                    let number = serde_json::from_str::<String>(&value).ok();
+                    if let Some(number) = number.as_deref() {
+                        for (name, below) in [("min", true), ("max", false)] {
+                            if let Some(bound) =
+                                definition.validations.get(name).and_then(Json::as_str)
+                            {
+                                let order = crate::mechanisms::sameness::decimal(number)
+                                    .zip(crate::mechanisms::sameness::decimal(bound))
+                                    .and_then(|((n, nd), (b, bd))| {
+                                        Some(n.checked_mul(bd)?.cmp(&b.checked_mul(nd)?))
+                                    });
+                                if order.is_none_or(|o| {
+                                    if below {
+                                        o == std::cmp::Ordering::Less
+                                    } else {
+                                        o == std::cmp::Ordering::Greater
+                                    }
+                                }) {
+                                    valid = false;
+                                }
+                            }
+                        }
+                    }
+                }
                 Ok(Some(Value {
                     item_id,
                     key: key.to_owned(),
@@ -1212,6 +1256,56 @@ impl<'a> AttributesService<'a> {
             },
         )?;
         Ok(())
+    }
+
+    /// MTC2 (book 10I §Corrections 8, Start over): clears the live value of every key in `keys`
+    /// as **one** undo step labelled `label` (one undo puts every value back, MC-30), each row as
+    /// [`Self::clear`] clears it. Returns how many values were cleared; nothing is recorded when
+    /// none of the keys holds a live value.
+    pub fn clear_values(&self, item_id: i64, keys: &[String], label: &str) -> Result<usize> {
+        let mut count = 0;
+        self.act(item_id, &mut |tx, ctx, act| {
+            count = 0;
+            tx.item(item_id)?;
+            let stored = tx.attribute_values(item_id)?;
+            for key in keys {
+                if key == PRODUCT_TITLE {
+                    continue;
+                }
+                let Some(before) = stored.iter().find(|v| &v.key == key && v.is_live()) else {
+                    continue;
+                };
+                let after = Value {
+                    ai_status: Some(AiStatus::Cleared),
+                    ai_prior: None,
+                    updated_at: ctx.now,
+                    ..before.clone()
+                };
+                tx.put_attribute_value(&after)?;
+                note_action(
+                    tx,
+                    ctx,
+                    act,
+                    item_id,
+                    key,
+                    Some(before),
+                    &after,
+                    FeedbackAction::Cleared,
+                )?;
+                act.fields.push(FieldChange {
+                    key: key.clone(),
+                    before: FieldState::Row(Some(before.clone())),
+                    after: FieldState::Row(Some(after)),
+                });
+                count += 1;
+            }
+            if !act.fields.is_empty() {
+                tx.set_item_activity(item_id, ctx.now)?;
+                act.label = label.to_owned();
+            }
+            Ok(())
+        })?;
+        Ok(count)
     }
 
     /// Clear on the title (WC4.7). A writer suggestion on display is dismissed: its row becomes
@@ -1670,6 +1764,8 @@ impl<'a> AttributesService<'a> {
             if !changes.is_empty() {
                 tx.set_item_activity(item_id, now)?;
                 act.label = "Fill defaults".into();
+                // MT1A (MC-MG9 §1 (d)): defaults are not the photographer's values.
+                act.not_an_edit = true;
             }
             count = act.fields.len();
             Ok(())

@@ -121,7 +121,8 @@ fn id2_c1a_fresh_and_second_open_keep_six_tables() {
                 "attribute_key",
                 "label",
                 "hint",
-                "required"
+                "required",
+                "count_key"
             ],
             vec![
                 "id",

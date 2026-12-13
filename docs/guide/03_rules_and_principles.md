@@ -413,3 +413,9 @@ panel, the browser stays on the right (`10D`).
 - A navigation row's `›` is CSS, so the row's name is the category's label (tests and screen readers read it).
 - Nothing overflows sideways at 924 × 640: the nav is `clamp(190px, 17vw, 230px)`, the page column
   `flex: 1; min-width: 0`, the page header wraps (LY; checked by reading the CSS and by hand, jsdom has no layout).
+
+## Measuring tape rules (MT1)
+
+Tests and sessions never start a Bluetooth scan or create a BLE manager. Only the tape Settings action starts a scan. The run holder's event observer queues and wakes; it never takes the run lock from an event callback. Every run action resolves the current App handles, including after a settings rebuild.
+
+MT5's protocol fixtures are constructed byte by byte from the REEKON SDK facts recorded in `docs/intention/evidence/reekon_t1m.md` (S1–S33). Automated tests exercise `ScriptedLink`; only the owner's hardware check creates a real Bluetooth manager.

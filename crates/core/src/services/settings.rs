@@ -55,6 +55,7 @@ impl SettingsService {
                 "illustrator",
                 "conversations",
                 "phone",
+                "tape",
             ]
             .contains(&key.as_str())
             {

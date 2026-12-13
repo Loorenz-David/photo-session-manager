@@ -11,6 +11,7 @@ pub mod illustration;
 pub mod item;
 pub mod label;
 pub mod live;
+pub mod measuring;
 pub mod output;
 pub mod photo;
 pub mod property_rule;
@@ -19,6 +20,7 @@ pub mod remote;
 pub mod research;
 pub mod session;
 pub mod storage;
+pub mod tape;
 pub mod template;
 pub mod work;
 

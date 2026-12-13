@@ -177,6 +177,8 @@ pub async fn item_update_identity(
             .update_identity(item_id.0, sku.as_deref(), barcode.as_deref())
             // CR28 review r1 B1-1: the kept views of the item's session are stale.
             .inspect(|_| app.kept.item_changed(item_id.0))
+            // MT1A: the photographer's SKU or barcode edit records no step; it is activity.
+            .inspect(|_| psm_integrations::session_actions::edit_signal(&app, item_id.0))
             .map(Into::into)
             .map_err(Into::into)
     })
