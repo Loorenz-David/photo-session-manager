@@ -22,6 +22,7 @@ use crate::{
             published, set_retry_delay_s,
         },
     },
+    ports::activity::{ActivitySignal, ActivitySource},
 };
 use std::{
     collections::{BTreeSet, HashMap},
@@ -365,6 +366,16 @@ impl Default for Inner {
     }
 }
 
+/// MT1A: the work tracker is the activity signal. A signal that cannot be recorded (the settings
+/// unreadable) is logged; the photographer's action itself never fails for it.
+impl ActivitySignal for WorkService {
+    fn signal(&self, source: ActivitySource) {
+        if let Err(error) = self.activity(source) {
+            tracing::warn!(target: "psm::work", %error, ?source, "work.activity signal not recorded");
+        }
+    }
+}
+
 impl WorkService {
     pub(super) fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.tracker.inner.lock().unwrap_or_else(|e| e.into_inner())
@@ -516,7 +527,7 @@ impl WorkService {
     }
 
     /// An activity signal (MC-MG9 §1): `last_activity` is now; leaving idle is `LeftIdle`.
-    fn signal(&self, inner: &mut Inner) -> Result<()> {
+    fn mark_active(&self, inner: &mut Inner) -> Result<()> {
         inner.last_activity = Some(self.clock.mono());
         inner.idle_forced = false;
         self.recompute(inner, Some(Cause::LeftIdle))?;
@@ -539,35 +550,47 @@ impl WorkService {
         Ok(())
     }
 
-    /// MC-MG9 §1 (a): a key-down, pointer-down or wheel event in the window.
-    pub fn input(&self) -> Result<()> {
+    /// MT1A (MC-MG9 §1 (a)–(d), D41): the one activity entry. `PhotoCommitted` is a signal only
+    /// for the tracked session's item; every other source is a signal. It only records: the
+    /// activity lane sends.
+    pub fn activity(&self, source: ActivitySource) -> Result<()> {
         let mut inner = self.inner();
-        self.signal(&mut inner)?;
+        let counts = match source {
+            ActivitySource::PhotoCommitted { session_id } => match inner.tracked {
+                None => false,
+                Some(tracked) => {
+                    tracked == session_id || {
+                        let theirs = self.store.work_facts(session_id)?.and_then(|f| f.item_id);
+                        theirs.is_some() && theirs == inner.seen.as_ref().map(|s| s.item_id)
+                    }
+                }
+            },
+            ActivitySource::WindowInput
+            | ActivitySource::PhoneAction
+            | ActivitySource::Edit { .. }
+            | ActivitySource::TapePress => true,
+        };
+        if counts {
+            self.mark_active(&mut inner)?;
+        }
         self.settle(inner);
         Ok(())
     }
 
+    /// MC-MG9 §1 (a): a key-down, pointer-down or wheel event in the window.
+    pub fn input(&self) -> Result<()> {
+        self.activity(ActivitySource::WindowInput)
+    }
+
     /// MC-MG9 §1 (b): a phone request that is an action.
     pub fn phone_action(&self) -> Result<()> {
-        self.input()
+        self.activity(ActivitySource::PhoneAction)
     }
 
     /// MC-MG9 §1 (c): a photo row committed to `session_id`; a signal only for the tracked
     /// session's item.
     pub fn photo_committed(&self, session_id: i64) -> Result<()> {
-        let mut inner = self.inner();
-        let Some(tracked) = inner.tracked else {
-            return Ok(());
-        };
-        let same_item = tracked == session_id || {
-            let theirs = self.store.work_facts(session_id)?.and_then(|f| f.item_id);
-            theirs.is_some() && theirs == inner.seen.as_ref().map(|s| s.item_id)
-        };
-        if same_item {
-            self.signal(&mut inner)?;
-        }
-        self.settle(inner);
-        Ok(())
+        self.activity(ActivitySource::PhotoCommitted { session_id })
     }
 
     /// MC-MG9 §2: the screen locked or the Mac goes to sleep: idle at once, until the next

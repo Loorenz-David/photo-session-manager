@@ -16,7 +16,7 @@ import { ItemDrawer } from './components/ItemDrawer';
 import type { LiveCanvasHandle } from './components/LiveCanvas';
 import { PhotoDrawer } from './components/PhotoDrawer';
 import { Preview } from './components/Preview';
-import { PropertiesPage } from './components/PropertiesPage';
+import { type CloseTo, PropertiesPage } from './components/PropertiesPage';
 import { ReframeEditor, type ReframeResult } from './components/ReframeEditor';
 import { SessionsScreen } from './components/SessionsScreen';
 import { Stage } from './components/Stage';
@@ -26,7 +26,7 @@ import { isRotated, type Point } from './geometry';
 import { buzz, DRAG, HAPTIC } from './gestures';
 import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage } from './socket';
 import { isSessionAction, type PendingAction, type PhoneAction, predict, type SessionAction, shownOf, STARTING } from './predict';
-import { publishPhoneShown, readPhoneSession } from './query';
+import { keepMeasuring, keepTape, measuringSessionChanged, publishPhoneShown, readPhoneSession } from './query';
 import { targetOf, targetSku, ViewCache } from './sessions';
 import { SessionSync, type SyncView } from './sync';
 import { nextToSend, requestIds } from '@/lib/instant/lane';
@@ -454,6 +454,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   /** CR23 PS5: the highest `rev` a `session` message told, and the count of new ones (the Sessions screen reads per one). */
   const seenRev = useRef(-Infinity);
   const [sessionsStamp, setSessionsStamp] = useState(0);
+  /** MT4 (MC-MT11): the socket's opens, counted; the measuring page reads the run and the tape again at each. */
+  const [socketOpens, setSocketOpens] = useState(0);
 
   const onMessage = useRef<(message: ServerMessage) => void>(() => undefined);
   onMessage.current = message => {
@@ -463,6 +465,16 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       if (message.rev === undefined || message.rev > known) setSessionsStamp(n => n + 1);
       if (message.rev !== undefined) seenRev.current = Math.max(seenRev.current, message.rev);
       sync.message(message.rev);
+      // MT4: a change of the session (a write on the Mac) reads the measuring page's Properties again while it shows them.
+      measuringSessionChanged(message.session_id);
+    }
+    // MT4 (MC-MT11, MC-MT5): the whole run snapshot (kept under the highest `rev`) and the tape's whole state.
+    else if (message.type === 'measuring') {
+      const { type: _type, ...snapshot } = message;
+      keepMeasuring(snapshot);
+    } else if (message.type === 'tape') {
+      const { type: _type, ...tape } = message;
+      keepTape(tape);
     }
     else if (message.type === 'camera') dispatch({ type: 'camera', camera: message });
     else if (message.type === 'capture') {
@@ -505,6 +517,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       onOpen: () => {
         void sync.opened();
         void opened.current();
+        setSocketOpens(n => n + 1);
       },
       onRevoked: onRemoved,
     });
@@ -778,6 +791,13 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     buzz(HAPTIC.select);
     actSession({ kind: 'open', session_id: row.id, sku: row.sku });
   };
+  // ---- MT4 (book 10I §The phone): the Fill item properties page measures when the Mac has the `measuring` feature ----
+  const measuringOn = state.hello?.features.includes('measuring') ?? false;
+  /** MC-MT6: back (or a run that ended elsewhere) → the item drawer; Done → the session's photos. */
+  const closeMeasuring = useCallback((to: CloseTo) => {
+    dispatch({ type: 'props', open: false });
+    if (to === 'photos') dispatch({ type: 'menu', open: false });
+  }, []);
   // ---- CR24 PS9, PS10: starting a session ----
   const startingOn = sessionsOn && (state.hello?.features.includes('start_session') ?? false);
   /** PS9: a tap on an item (or New item's Start shooting): `start` on the lane; at once the skeleton with "‹ <SKU>". */
@@ -896,7 +916,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       if (confirming.dropped) drop(confirming.photo_id, { kind: 'to_main' });
       else if (subject?.image.photo_id === confirming.photo_id) swipe('main');
     }} />
-    {state.propsOpen && <PropertiesPage onBack={() => dispatch({ type: 'props', open: false })} />}
+    {state.propsOpen && (!measuringOn || view) && <PropertiesPage onBack={() => dispatch({ type: 'props', open: false })}
+      measuring={measuringOn && view ? { token, sessionId: view.id, stamp: socketOpens, onNotice: toast, onClose: closeMeasuring } : null} />}
     <ConnectingOverlay connected={isConnected} macName={state.hello?.mac_name ?? null} itemName={view?.item.name ?? null} />
   </div>;
 }

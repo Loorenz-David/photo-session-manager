@@ -12,6 +12,7 @@ import { CaptureToasts } from './features/shell/CaptureToasts';
 import { usePhoneFollow, type CaptureTargetControl } from './features/shell/usePhoneFollow';
 import { WriterToasts } from './features/sessions/ResearchPill';
 import { WorkspacePage } from './features/workspace/WorkspacePage';
+import { MeasuringHost, measuringWindowLoadedOnce } from './features/measuring/MeasuringHost';
 import { REVIEW_STEP, type Step } from './features/form/StepTabs';
 import type { FormFieldJump } from './features/form/FormDialog';
 import { useHistory } from './features/history/useHistory';
@@ -214,6 +215,8 @@ export default function App() {
   const health = nav.route.kind === 'health';
   const settings = nav.route.kind === 'settings';
   useResumeActiveSession(navigate);
+  // MC-MT6: a loaded window drops a Mac view of the run left by an earlier load (once per load).
+  useEffect(() => { measuringWindowLoadedOnce(); }, []);
   // MG3 (WR.2): the photographer's input in the window is the time tracker's activity signal.
   useWorkInput();
   const [theme, setTheme] = useTheme();
@@ -265,6 +268,8 @@ export default function App() {
         </AssistantProvider>
         <ConversationsPanel />
         <ConversationToasts />
+        {/* MT2 (MC-MT6): the measuring popup, shown while the backend holds the Mac's view of the run. */}
+        <MeasuringHost />
       </RemoteItemContext.Provider>
     </ConversationsContext.Provider>
   );

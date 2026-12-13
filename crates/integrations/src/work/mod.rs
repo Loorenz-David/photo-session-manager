@@ -266,10 +266,10 @@ pub struct PhotoSignal(pub Arc<WorkService>);
 
 impl psm_core::ports::events::EventSink for PhotoSignal {
     fn emit(&self, event: psm_core::events::AppEvent) {
-        if let psm_core::events::AppEvent::PhotoAdded { session_id, .. } = event
-            && let Err(error) = self.0.photo_committed(session_id)
-        {
-            tracing::warn!(target: "psm::work", %error, "work.photo signal not recorded");
+        use psm_core::ports::activity::{ActivitySignal, ActivitySource};
+        if let psm_core::events::AppEvent::PhotoAdded { session_id, .. } = event {
+            // MT1A: through the one activity signal.
+            self.0.signal(ActivitySource::PhotoCommitted { session_id });
         }
     }
 }

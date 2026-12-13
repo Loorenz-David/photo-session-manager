@@ -1,3 +1,4 @@
+pub mod activity;
 pub mod camera;
 pub mod clock;
 pub mod commerce;
@@ -11,5 +12,6 @@ pub mod secrets;
 pub mod storage;
 pub mod store;
 pub mod system;
+pub mod tape;
 pub mod trash;
 pub mod work;

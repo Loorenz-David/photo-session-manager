@@ -40,9 +40,11 @@ export const CLASSES: ClassTable = {
     'sourceField', 'researchMatches', 'lensResults',
     // CR30·U4: a read QC8's list missed (the "What research saw" note, `ProductNote`); read through `lib/query` too.
     'writerNote',
+    'measuringGet', 'measuringProperties', 'tapeGet', 'tapeCandidates',
     'workSettingsGet', // MG1: Settings → Manager (key `['work','settings']`)
     'workState', // MG3: the time indicator's state (key `['work','state']`)
     'workItem', // MG6: whether the correction is offered (key `['work','item',sessionId]`)
+    'measuringDrawingsGet', // MTC2: the run's drawings, read once per run
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -115,6 +117,11 @@ export const CLASSES: ClassTable = {
     'reorderContainers', 'setShootingOrder', 'setPresets', 'pickExampleFiles', 'setLabel',
     'writerLookAgain', 'writerRequest', 'writerRequestMany', 'writerFindingAnswer', 'writerFindingDismiss', 'writerSettingsSave',
     'writerSettingsExport', 'writerSettingsImport', 'writerInstructionReset',
+    'measuringOpen', 'measuringClose', 'measuringWindowLoaded', 'measuringContinue', 'measuringBack',
+    'measuringChoose', 'measuringType', 'measuringCount', 'measuringDone', 'measuringFieldSet',
+    'measuringItemTypeSet', 'tapeScan', 'tapeReconnect', 'tapeChoose', 'tapeForget', 'tapeDevPress',
+    'dimensionGuideCountFieldSet', 'dimensionGuideSetCountFieldSet',
+    'measuringStartOver', // MTC2: Start over
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',
@@ -126,6 +133,7 @@ export const CLASSES: ClassTable = {
     'onSessionsChanged', 'onSessionRev', 'onResearchChanged', 'onCameraStatus', 'onCaptureNotTaken', 'onPhoneOpenedSession', 'onFingerprintPending',
     'onWorkspaceEvents', 'onPhotoAdded', 'onFileDrop', 'onConversationsChanged', 'onLabelsChanged', 'onPictureReady', 'onBringBack',
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',
+    'onMeasuringChanged', 'onTapeChanged', 'onTapeCandidatesChanged',
   ],
 };
 
@@ -287,7 +295,10 @@ export const PHONE_API = 'phone/api';
  * open; the shop's search is answered only to the asking box; a new item's SKU must be fresh each time, QC9 (g)).
  */
 export const PHONE_CLASSES: ClassTable = {
-  READ: ['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields'],
+  READ: ['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields',
+    'measuring', 'tapeState', 'measuringProperties', // MT4: the run snapshot, the tape, the Properties page (keys in `phone/query.ts`)
+    'measuringDrawings', // MTC3: the run's drawings, read once per run (`pk.measuringDrawings`)
+  ],
   ON_DEMAND: [
     'hello', // the handshake (the Mac's start), asked again at each socket open
     'searchShop', // the shop's search, answered only to the asking box
@@ -298,8 +309,14 @@ export const PHONE_CLASSES: ClassTable = {
     'capture', 'focus', 'focusClear', 'setCurrent', 'retake', 'movePhoto', 'classifyPhoto', 'deletePhoto', 'saveComposition',
     'resetComposition', 'exposureCompositionSave', 'exposureCompositionReset', 'openSession', 'leaveSession', 'finishSession',
     'startSession', 'setField',
+    // MT4: the measuring run's actions (each with its request id)
+    'measuringOpen', 'measuringLeave', 'measuringContinue', 'measuringBack', 'measuringChoose', 'measuringType', 'measuringCount',
+    'measuringDone', 'measuringField', 'measuringItemType', 'tapeReconnect',
+    'measuringStartOver', // MTC3: Start over from the phone
   ],
-  HELPER: ['takeToken', 'forgetToken', 'coverUrl', 'previewUrl', 'exampleUrl', 'quickUrl', 'waitingUrl', 'socketUrl'],
+  HELPER: ['takeToken', 'forgetToken', 'coverUrl', 'previewUrl', 'exampleUrl', 'quickUrl', 'waitingUrl', 'socketUrl',
+    'measuringViewDrawingUrl', // MTC3: a view drawing's file address (an image source, like `previewUrl`)
+  ],
   EVENT: [],
 };
 

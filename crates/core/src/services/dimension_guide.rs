@@ -598,6 +598,8 @@ impl<'a> DimensionGuideService<'a> {
                     left_out: true,
                     container_id: None,
                     spec: None,
+                    count_key: None,
+                    count_changed: false,
                 });
             }
             Ok(())
@@ -647,6 +649,7 @@ impl<'a> DimensionGuideService<'a> {
                 hint: None,
                 required: true,
                 field_missing: false,
+                count_key: None,
             });
             Ok(())
         })
@@ -746,6 +749,8 @@ impl<'a> DimensionGuideService<'a> {
                     left_out: false,
                     container_id,
                     spec: None,
+                    count_key: None,
+                    count_changed: false,
                 });
             }
             Ok(())
@@ -847,6 +852,8 @@ impl<'a> DimensionGuideService<'a> {
                         left_out: false,
                         container_id: None,
                         spec: Some(spec),
+                        count_key: None,
+                        count_changed: false,
                     });
                 }
                 return Ok(());
@@ -950,6 +957,7 @@ impl<'a> DimensionGuideService<'a> {
                 hint: None,
                 required: true,
                 field_missing: false,
+                count_key: None,
             });
             Ok(())
         })
@@ -972,6 +980,138 @@ impl<'a> DimensionGuideService<'a> {
             dimension.label = label;
             dimension.hint = hint;
             dimension.required = required;
+            Ok(())
+        })
+    }
+
+    fn count_field_allowed(
+        &self,
+        item_type: &str,
+        dimension: &GuideDimension,
+        count_key: Option<&str>,
+        integration: Option<&str>,
+    ) -> Result<()> {
+        let length = self
+            .fields()?
+            .into_iter()
+            .find(|f| f.key == dimension.attribute_key);
+        if length
+            .as_ref()
+            .is_none_or(|f| f.core_type != CoreType::DecimalList)
+        {
+            return Err(Error::InvalidValue(
+                "a count field needs a list measurement".into(),
+            ));
+        }
+        let Some(key) = count_key else {
+            return Ok(());
+        };
+        let mut allowed = false;
+        self.store.transaction(&mut |tx| {
+            let definition = integration
+                .and_then(|name| tx.attribute_definitions(name).ok())
+                .unwrap_or_default()
+                .into_iter()
+                .find(|d| d.key == key);
+            if let Some(definition) = definition
+                && definition.core_type == CoreType::Integer
+            {
+                allowed = tx
+                    .attribute_preset(item_type, definition.group)?
+                    .is_none_or(|preset| preset.layout.iter().any(|f| f.key == key));
+            }
+            Ok(())
+        })?;
+        if allowed {
+            Ok(())
+        } else {
+            Err(Error::InvalidValue(
+                "the count field must be a whole-number field of this item type".into(),
+            ))
+        }
+    }
+
+    pub fn dimension_count_field(
+        &self,
+        id: i64,
+        count_key: Option<&str>,
+        integration: Option<&str>,
+    ) -> Result<DimensionGuide> {
+        let item_type = self.owner(GuideEntity::Dimension, id)?;
+        let guide = self.get(&item_type)?;
+        let dimension = guide
+            .dimensions
+            .iter()
+            .find(|d| d.id == id)
+            .ok_or_else(|| Error::NotFound("dimension".into()))?;
+        self.count_field_allowed(&item_type, dimension, count_key, integration)?;
+        self.mutate(&item_type, |guide| {
+            guide
+                .dimensions
+                .iter_mut()
+                .find(|d| d.id == id)
+                .ok_or_else(|| Error::NotFound("dimension".into()))?
+                .count_key = count_key.map(str::to_owned);
+            Ok(())
+        })
+    }
+
+    pub fn set_dimension_count_field(
+        &self,
+        set_id: i64,
+        id: i64,
+        count_key: Option<&str>,
+        integration: Option<&str>,
+    ) -> Result<GuideSetView> {
+        let (template, _) = self.set_context(set_id)?;
+        let original = self.get(&template.item_type)?;
+        let diff = self
+            .store
+            .dimension_guide_set_get(set_id, &template.item_type)?;
+        let effective = effective_guide(&original, Some(&diff));
+        let dimension = effective
+            .dimensions
+            .iter()
+            .find(|d| d.id == id)
+            .ok_or_else(|| Error::NotFound("dimension".into()))?;
+        self.count_field_allowed(&template.item_type, dimension, count_key, integration)?;
+        self.mutate_set(set_id, |original, diff, _, _| {
+            if let Some(added) = diff.dimensions.iter_mut().find(|d| d.id == id) {
+                added.count_key = count_key.map(str::to_owned);
+            } else {
+                let base = original
+                    .dimensions
+                    .iter()
+                    .find(|d| d.id == id)
+                    .ok_or_else(|| Error::NotFound("dimension".into()))?;
+                let index = diff
+                    .changes
+                    .iter()
+                    .position(|c| c.entity == GuideEntity::Dimension && c.target_id == id);
+                if count_key == base.count_key.as_deref() {
+                    if let Some(index) = index {
+                        diff.changes[index].count_changed = false;
+                        diff.changes[index].count_key = None;
+                        if !diff.changes[index].left_out {
+                            diff.changes.remove(index);
+                        }
+                    }
+                } else if let Some(index) = index {
+                    diff.changes[index].count_changed = true;
+                    diff.changes[index].count_key = count_key.map(str::to_owned);
+                } else {
+                    diff.changes.push(GuideSetChange {
+                        set_id,
+                        entity: GuideEntity::Dimension,
+                        target_id: id,
+                        left_out: false,
+                        container_id: None,
+                        spec: None,
+                        count_key: count_key.map(str::to_owned),
+                        count_changed: true,
+                    });
+                }
+            }
             Ok(())
         })
     }

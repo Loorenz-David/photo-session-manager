@@ -607,7 +607,8 @@ fn cr23_c7a_hello_offers_sessions() {
             "current_shot",
             "move",
             "sessions",
-            "start_session"
+            "start_session",
+            "measuring"
         ])
     );
 }

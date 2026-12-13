@@ -1141,6 +1141,17 @@ of that folder (`variant_background` → `resync_folder`).
     `photo_committed(session)` (an `EventHub` observer on `PhotoAdded`, `work::PhotoSignal`; only for the tracked
     item), `idle_now()` (`apps/desktop/src-tauri/src/screen_lock.rs`: screen locked, Mac going to sleep),
     `continue_here()` (Continue / Track here). Idle starts true at launch; idle by `idle_minutes` against `mono`.
+  - *The one activity signal* (MT1A; 09D MC-MG9 §1 (d), D41): `ports/activity.rs` `ActivitySignal::signal(ActivitySource)`,
+    implemented by `WorkService` (`activity(source)`; it only records, never fails the caller). Sources: `WindowInput`
+    (`work_input`), `PhoneAction` (`phone/routes.rs` `phone_signal`), `PhotoCommitted { session_id }` (`PhotoSignal`;
+    only the tracked item), `Edit { session_id }` and `TapePress`. **Edits:** `History` holds the signal
+    (`History::set_activity`, set in `App::build` after the work tracker) and sends `Edit` from `record`/`record_held`
+    and from every undo and redo (`HistoryService`); `Fill defaults` is recorded without it (`Act.not_an_edit`). Edits
+    that record no step send it beside their write: the item type (`session_actions::set_type`, Mac, phone and the
+    measuring Properties) and SKU/barcode (`item_update_identity`), through `session_actions::edit_signal`. Never a
+    signal: `ai_suggest`, research fills, defaults, shop/Manager reads, the bring-back. **Tape:** the measuring runtime
+    sends `TapePress` for every reading with `origin = live`, whether the run uses it or not; stored readings, repeats,
+    refused (negative) and malformed items do not. With Manager off a signal changes nothing observable (M-MG5).
   - *D* (`mechanisms::work::desired`): `Off(reason)` · `Nothing` · `Task` · `Published` (published? from local facts:
     `published_at`, `cleared_at`, `restored_at`, the write-once `shop_pictures_at`; `Pending` while a linked item's
     first read is queued reports nothing). A tracked session whose row is gone becomes none (`Cause::Deleted`).
@@ -1681,7 +1692,7 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
 - **After the run** (`actions.rs`): value redraws (no call; a value that comes later places its line: a rule line at
   once, a spots or example line by one `place` run, CR37), out of date on a source change, the card actions (Not on this
   piece and Show it again recompose with no call; CR37, book `08D` §22),
-  corrections per local day, keep as guide, render. The wiring (`integrations/src/lib.rs`) notes a session on
+  corrections per local day, keep as guide (backend only: the cards' button is gone since MTC2), render. The wiring (`integrations/src/lib.rs`) notes a session on
   `PhotoAdded`, `PhotoChanged`, `SessionChanged`, `HistoryChanged` (a form save), `ResearchChanged`, and tells the
   engine at the runner's next turn with the time it heard it. Delete session and retention drop the session's
   illustration rows and their unreferenced files (KG.3); references stay.
@@ -2619,3 +2630,72 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
     `WebSocket` the test plays), so the request bodies and demand messages asserted are the real ones; the helper also
     supplies what jsdom lacks (pointer events with coordinates, `vibrate`, Fullscreen, `createImageBitmap`, a canvas
     drawer spy, a layout for the stage, viewport and dock).
+
+## Measuring tape (MT1)
+
+**REEKON adapter (MT5).** `measuring/reekon/` holds the T1M adapter behind `TapePort`: `decode.rs` (Comm bytes → item / ignored / malformed), `advert.rs` (scan result → `TapeCandidate`, keyboard mode, firmware text), `link.rs` (`BleLink`, our seam over btleplug 0.13.5, and `BtleplugLink`), `adapter.rs` (`ReekonTape`: the connect sequence, notifications, Bluetooth state, battery). `measuring/reconnect.rs` is the pure reconnect policy (fast phase, 5 attempts, slow scans) the adapter feeds with `clock.mono()`. Port commands are queued under their own lock and applied by `step()`, so a 10 s connect never blocks a command; production runs `step()` every 50 ms on a worker thread whose current-thread tokio runtime also drives btleplug's spawned tasks between steps (`ReekonTape::started` / `new`); tests step `ReekonTape::manual` on `ScriptedLink` (`testkit/src/fake_ble.rs`). The Bluetooth link (and so the macOS prompt) is made only when a tape is chosen or Settings › Tape scans. Production subscribes and emits Connected directly, with no memory sync window. The explicit memory-request mode still emits `SyncRequested`, so the service's stored-reading guard stays available. `run()` binds the port through `measuring::bind_port(port_kind(...), btleplug_factory(), clock)`: the development tape in a debug build with `PSM_DEV_TAPE=1`, else the REEKON adapter. `psm-tape-check` (`src/bin/psm_tape_check.rs`, formatting and arguments in `reekon/check.rs`) runs the same adapter and `TapeService` for the owner's hardware probes; `build.rs` embeds `tape_check_Info.plist` into that binary only.
+
+**Phone API (MT3).** `phone/measuring.rs` serves paired GETs of the full measuring snapshot and tape state, action routes that call the same `MeasuringRuntime` methods as the Mac, and the run's view drawings (MTC1: one read per run, the files by view; the old per-line drawing and lines reads are gone). Action answers nest the snapshot under `measuring` because the phone action wrapper adds the session feed's own `rev` at the top level. `phone/ws.rs` forwards full `measuring` and `tape` events. The server holds one measuring runtime across App rebuilds; open socket counts feed the run's 60 second per pairing grace deadline. The phone page itself is MT4.
+
+`TapePort` receives status, candidate, sync, battery and measurement events. `TapeService` owns duplicate memory and the sync window, and produces live or stored readings. `MeasuringRuntime` lives outside `App`, so its run survives an `App` rebuild. Each action resolves the current `AppHandles`; its observer only queues session events for the next pump. The runtime's pump handles tape and session events, and wake closes deadlines and reapplies Health after a rebuild. `MeasuringService` owns the run's page, position, notices and revisioned whole snapshot. Tauri emits whole `measuring_changed`, `tape_changed` and `tape_candidates_changed` payloads; the window bridge keeps the highest measuring revision.
+
+A list count with no valid count field comes from the answer held for that step in the open run, then the stored list length when it has entries (10I §Corrections 4). The current step freezes its count for that visit.
+
+### The Mac measuring popup (MT2)
+
+`features/measuring/MeasuringHost` is mounted once in `App` (inside every route's tree). It shows `MeasuringPopup` while the
+window's kept snapshot (`qk.measuring()`) has a run whose `views.mac` is true, so **the popup follows the Mac view the
+backend holds**: the tape button (`TapeButton`, in the product form's header and the Dimensions strip's heading) calls
+`measuring_open`, × and Escape call `measuring_close`, Done calls `measuring_done`, and any close (session switch, the
+phone's Done, an item change) empties `run` and hides it. Every action's answer is written through the bridge's
+`measuringChanged`, so the screen keeps the **highest `rev`** whether the answer or the `measuring_changed` message comes
+first. `App` calls `measuring_window_loaded` once per load of the window's script (`measuringWindowLoadedOnce`, safe under
+StrictMode). The popup draws only the snapshot: Properties (`measuring_properties`, its field writes answer the page,
+`writeAnswer(qk.measuringProperties(s))`), then Dimensions (`DimensionsStep`: the list, the current `StepCard`, the
+`CountQuestion` while `asking_count`, Done; a row of a step with `measured = false` that is not current shows "Not
+measured" with a warning dot, MTC2), the drawing (`StepDrawing`, MTC2: the **view's example drawing** from the run's one
+read `measuring_drawings_get` → `qk.measuringDrawings(runId)`, every file preloaded with `new Image()`, the previous
+drawing kept until the next has loaded; all the view's placed lines drawn over it as SVG, the current one highlighted
+with its value; a step with no line and Done show the first view's drawing whole; a view with no ready example says
+"No drawing for this view yet — make one in Settings › Views"; zoomed with `lib/measuring/zoom.ts` `zoomToLine`, the
+design's context box, shared with the phone), the ⋯ menu (`TapeMenu`, `qk.tape()`; on Dimensions "Start over…", a
+confirm, then `measuring_start_over`: `MeasuringService::start_over` clears every dimension of the run's guide and the
+run's kept count answers as one "Start over" history step through `AttributesService::clear_values`, the run on its first
+step; the phone's route is `POST /measuring/start_over`). Keep as guide is gone from the dimension cards (MTC2, 10I
+§Corrections 1); kept reference drawings stay in the database. `lib/measuring/typing.ts` types `last_write` in at 60 ms
+a digit once per `rev`, shared by the card and the drawing's line; `useNotice` shows each `notice.id` once for 1.6 s where
+the value would be. `lib/measuring/words.ts` holds the screens' words (MT4's phone page reuses `lib/measuring/`).
+Settings › Tape (`features/settings/TapePage`, category `tape` after Dimensions) scans only while shown (`tape_scan`);
+Settings › Dimensions › Measurements shows a list measurement's **Count field** (`dimension_guide_count_field_set`, or
+the set's `dimension_guide_set_count_field_set`), offering the type's whole-number form fields (`template_rule_fields`).
+
+### The phone's measuring page (MT4)
+MTC1 gives the measuring run a separate `measuring_drawings_get` read on the Mac and
+`GET /measuring/drawings` on the phone. It returns each guide view in order, its ready example
+PNG and the lines placed on that example for the run's guide set. The phone loads the PNG through
+`GET /measuring/view_drawing` with its sha for immutable caching. Step snapshots name the view and
+line to highlight and carry `measured` from the same rule as the run's empty count. The old
+per-step `/measuring/drawing` and `/measuring/lines` routes are retired; MTC2/MTC3 update the screens.
+
+`phone/components/PropertiesPage.tsx` is the item drawer's **Fill item properties** page. When the Mac's `hello.features`
+has `measuring` it is the measuring page (`MeasuringPage`); an older Mac gets the empty LV-D17 container. At open it
+attaches this phone's view (`POST /measuring/open`, with an `X-PSM-Request` id) and shows only the run that answer names;
+it **follows the snapshot**: when the kept snapshot no longer holds that run it closes, to the session's photos after
+`closed.why = done`, else to the item drawer (`PhoneApp`'s `closeMeasuring`). Back on Properties sends `leave` and closes at
+once. The phone's client keeps the run under `['measuring']` (`phone/query.ts` `keepMeasuring`: the **highest `rev`**
+wins, whether a socket `measuring` message, a `GET /measuring` or an action's nested `measuring` answer comes first), the
+tape under `['tape']` (`keepTape`, whole state) and Properties under `['measuring','properties',s]` (read at each page open,
+re-read on a `session` message for `s`; a write is shown at once and replaced by its `properties` answer). `PhoneApp`
+counts socket opens (`socketOpens`); the page reads `GET /measuring` and `GET /tape` at open and at each reopen. Parts
+under `components/measuring/`: `PhoneProperties` (fields by kind, full width; "cm" on a decimal field the run's steps
+measure), `PhoneDimensions` (the list, Done and its note), `PhoneCard` (the value types in with `lib/measuring/typing.ts`;
+tapping it opens an `inputmode="decimal"` field, Enter sends `type`; the count question sends 800 ms after the last
+− / +), `PhoneDrawing` (MTC3 moves its image and line read to the MTC1 example drawing routes) and `TapeDrawer`. The
+measuring actions are sent directly with their own request ids (not on the shooting send queue); a refusal is a toast,
+`run_changed` reads the snapshot again, `invalid_number` shows in the card's notice slot (`useNotice`, shared with the Mac).
+
+**Measuring tidy-up after MTC3 (orchestrator, 2026-12-12).** The run's lane (`lib/measuring/useRunLane.ts`) sends its
+actions one after the other (at once when nothing waits for an answer), so a typed value and the row tapped right after
+it reach the Mac in that order; the "Not measured" mark shows only on rows already passed and, at Done, on every empty
+row (`passedRow`, `lib/measuring/words.ts`); a missing or damaged example file leaves only its own view without a drawing
+(`png_size`, unplaced lines) and a frame with no drawing at all says so.

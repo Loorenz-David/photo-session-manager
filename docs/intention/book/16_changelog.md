@@ -642,6 +642,98 @@ the photo as stored, never refused for that. A set condition on a measured field
 converting the typed numbers when the unit changes. The Sideboards set did not apply because its second condition
 (height under 70 cm) was false for a 76 cm sideboard: correct behaviour, explained to the owner.
 
+D34. **2026-12-11 — Owner: 10I resumed with the tape and REEKON's SDK in hand (cards MT1–MT6).** MT1: the tape fills
+the fields of the Dimension guide (08D): decimal fields in cm, lists of decimals, legacy Dimension fields; never text.
+MT2: "round values to full [numbers] and always round up, so 10.25 cm rounds to 11 cm" (tape readings; typed values as
+typed, shaper). MT3: a second press during the review pause follows a per-dimension setting, Retake (default) or Next
+("I could double tap round tables for depth and width, or extensions which measure the same … but a double tap on a
+square table on width is certainly a retake"). Lists are measured one entry per press ("i want the system to remain
+general and configurable"). MT4: no keyboard mode ("it takes control over the device keyboard"); SDK Rev 1.5 received.
+MT5: REEKON allows publishing the adapter. MT6: the phone's Fill item properties page measures in this build ("it is
+practical to use the phone for treating an item"); one run, two views. Shaper from the SDK: readings are integer µm
+(MC-MT1); the T1M does not mark synced readings, so readings in the sync window (until 2 s of quiet) are stored and
+fill nothing; repeats by device_id + uuid ignored; the draft's default measuring order dropped (the guide is the one
+home). Open: MT7 (how many entries a list step takes), MT8 (round and square tables of one item type), and the
+owner's design for desktop and phone before ratification. Evidence `reekon_t1m.md` S1–S20.
+
+D35. **2026-12-11 — Owner: cards MT7, MT8 and the phone page (10I).** The phone's Fill item properties page holds the
+properties that choose the item's set ("the form fields for the other item properties needed to classify a product
+for a shooting template") and the measuring. MT7: a list's number of entries comes from its count field, filled in
+advance ("the shooting template asks how many extensions, the user places two … then moves to measuring"); the
+dimension names its count field in Settings › Dimensions. Asked whether the tape has a next button: the SDK reports
+only saved readings, so Next/Back/Retake are on screen. MT8: "the user creates a shooting template for dining tables
+that have shape of rectangular and one for circle": round and square tables are sets (10G §11), and a set of the
+Dimension guide (08D §16 item 6) may change a dimension's second press and count field. No card open; ratification
+waits for the owner's desktop and phone design.
+
+D36. **2026-12-11 — Owner, comments on the first design canvas (10I).** The phone's Fill item properties page is a
+sequence, Properties → Dimensions → the session's photos, with the header's back arrow (no tab switch). No Retake
+button: "the user moves to the measurement for re-taking". No Save: "placing the measurement is placing the
+measurement on the field", so each accepted reading is written at once, one undo step each; the chapter's Confirm,
+Cancel and in-memory drafts are dropped (the armed run and current step stay the safeguard, M-MT1). No Skip: "if the
+user moves to the next dimension it already skipped the current one". Done at the end of the list moves on (phone: the
+session's photos; Mac: back to the session), never blocked. Tape status and battery leave the header for a three-dot
+menu (drawer on the phone) with Reconnect tape, the home for later options. The review pause has no visible timer: the reading types
+itself in quickly (about 60 ms a digit) and the next empty dimension opens a fixed 0.8 s after the press (no longer a
+setting); the drawing sits in a square
+frame (1:1 illustrations). On the Mac the measuring panel is a popup over the session with the phone's sequence,
+Properties → Dimensions.
+
+D37. **2026-12-11 — Owner, design finished (10I).** The owner's Mac and phone design is in: copies in
+`evidence/design/10I_measuring_phone.dc.html` and `10I_measuring_mac.dc.html`, folded into 10I §The design. Later
+comments: the next empty step opens **0.5 s** after the press (was 0.8 s); the reading types in at 60 ms a digit **in
+the card and on the drawing's line**; no explanation line under the value; Properties uses **dropdowns** for choice
+fields and a whole-number field with − / + for counts, in **two columns** on the Mac and full width, touch-sized, on the
+phone; the list has no blank space and scrolls straight to Done. Open before ratification: cards **MT9** (drop the
+per-dimension second-press rule?), **MT10** (measuring order = the guide's order?), **MT11** (typing a value on the
+phone).
+
+D38. **2026-12-11 — Owner, cards MT9–MT11; 10I RATIFIED.** **MT9** yes: the per-dimension second-press rule (MT3's
+Retake | Next) is dropped; a second press within the 0.5 s review pause fills the next empty step (entry), never the
+step just taken; a retake is choosing the row. **MT10** "for now only one order": the Dimensions list's order in
+Settings › Dimensions is the measuring order. **MT11**: on the phone, tapping the current value opens the number
+keypad to type it. Neither screen shows an explanation line under the value (the Mac design's line is not built).
+08D §5.1 amended: the list's order is the measuring order, and a list dimension has a count field (cards MT7, MT8).
+Owner ratified 10I the same day; next the mechanism inventory.
+
+D39. **2026-12-11 — Owner, after ratification (10I).** Correction: the count of a list (Extensions Quantity) is not
+filled in advance; **every property may be empty**. An empty count is asked when the list's step is reached; nothing
+is required before measuring (10I item 6, MC-MT2; 08D §5.1 wording). And, with Manager items coming in parallel
+(09D), 10I gains §Items from any source: the Properties and Dimensions forms are origin-blind, read no supplier,
+draw each field from the attribute schema by its kind, handle an item with no item type, and show the article
+number when there is no SKU; a supplier's prefill stays out of this chapter.
+
+D40. **2026-12-11/12 — Mechanism inventory of 10I (round 1, finished in round 1b after a usage limit).** Gate:
+10I RATIFIED (D38–D39). Every load-bearing mechanism of the chapter now has a contract-grade definition in
+§Inventory additions (MC-MT4…MC-MT14): the tape port and the core tape service that holds the duplicate memory
+(4 096 pairs per tape, in memory) and the 2 s sync window through the clock port (MC-MT4); status values, texts,
+the bounded reconnect policy, Health and Settings › Tape (MC-MT5); the run's views, arming, joining and closing,
+one holder that survives an App rebuild, one lock and the `run_id` check (MC-MT6); the order computed when the run
+enters Dimensions, the forward-only next-empty rule, the 0.5 s pause as a clock deadline and the total acceptance
+table (MC-MT7); list steps with contiguous entries and the count question (MC-MT8); the count field's storage and
+validation in Settings › Dimensions and the tape setting (MC-MT9); the exact value forms, the write call with its
+own undo verbs and limits (MC-MT10); the full-snapshot `rev` stream to the Mac and the phone (MC-MT11); the
+Properties fields (MC-MT12); the REEKON adapter with `btleplug` 0.13.5, the connect sequence and the byte decoder
+(MC-MT13); the fake tape and the debug-only press (MC-MT14). SDK facts S21–S33 and pages for S1–S20 recorded in
+`evidence/reekon_t1m.md`, with hardware probes P1–P9 (all UNPROBED; no Bluetooth scan was started). Ledger:
+M-MT1…M-MT6 reworded so a test can decide them, M-MT7 (run closing), M-MT8 (decoder on SDK fixtures) and M-MT9
+(lists and count field) added; all nine registered in chapter 14. **Inventory decisions for ratification** (none
+changes the owner's design or answers MT1–MT11): (1) the duplicate memory and the sync window live in the core
+service, not the adapter (amends the layer table); (2) the duplicate memory is not persisted; (3) "snapshot at
+arming" means the moment the run enters Dimensions, so a Shape chosen on Properties applies to the Dimensions that
+follow; (4) next-empty is forward only, no wrap-around; (5) a list's entries are contiguous (no gaps), entries beyond
+the count are kept; (6) a count answer with no count field is kept by the run until it closes; (7) the current list
+step keeps the count it read for the visit; (8) a phone with no open socket for 60 s leaves the run, and a reloaded
+Mac window drops its earlier view; (9) a run closes when its session's item changes; (10) the run's writes get their
+own undo labels ("Measure", "Type", "Set") so two readings are never merged into one undo step; (11) a value outside
+the field's limits is kept invalid as typing would and the screens say so; (12) the reconnect timings (60 s fast
+phase, 5 attempts at 1–16 s, then one 10 s scan a minute); (13) the adapter keeps the sync request even if the probe
+shows live items arrive without it; (14) keyboard mode is recognised by " [HID]" in the name, or the HID service with
+a "REEKON" name; (15) firmware below V1.5.0 or Protocol Version ≠ 3 is `needs_action`. Next: planning.
+**Ratified 2026-12-12 by the orchestrator** under the owner's delegation (2026-12-11: resolve the clarifications and
+questions that come up during the process): the 15 decisions stand; the owner may change any of them on reading, as a
+correction.
+
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
 and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
 where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and
@@ -913,3 +1005,50 @@ panel with who is shooting, the tracking state and Manager settings. With MGC1�
 corrections track (MGC1–MGC4).
 Owner, same day: "yes small dot on the avatar" — a small dot on the avatar only when something is wrong (tracking
 refused or offline, completions held), 09D §6.4.
+
+D41. **2026-12-12 — Any input the photographer makes is Manager activity, through one central signal** (09D MC-MG9
+§1 (d), §15 entry 12; 10I §Time in Manager). Owner, after the Manager track (PR #41) merged into the tape branch:
+"the whole form (property and measurement) counts as start recording time for the task in manager … any form of input
+the user fills counts towards activity, a general and central reusable action". A tape press arrives over Bluetooth,
+not as a window event, so the idle timer could pause Manager's time while the photographer measures. Now every
+photographer edit (any form, Mac or phone, undo/redo) and every live tape press is an activity signal, all through
+one backend entry that features call instead of their own rules. Built as the tape track's milestone MT1A before the
+screens.
+
+D42. **2026-12-12 — MT5 projection settles the reconnect wording** (10I MC-MT5). The pre-implementation projection of
+the REEKON adapter milestone found MC-MT5's "retried after 1, 2, 4, 8, 16 s (5 attempts)" self-contradictory; the
+ledger row M-MT4 ("at most 5 connect attempts") decides: 5 attempts in all, retries after 1, 2, 4, 8 s. Also written
+into MC-MT5: no attempt starts after the fast phase's 60 s; how a phase that saw the tape, or only a keyboard-mode
+advertiser, ends; when slow scans start; and that a first-time Bluetooth deny shows as `bluetooth_denied` only after a
+restart (btleplug maps macOS's "unauthorized" to an unknown state). Orchestrator, under the owner's delegation.
+
+D43. **2026-12-12 — Hardware check: round up what the display shows, not the micrometres** (10I §Writing the values,
+MC-MT3, MC-MT10, M-MT3). The owner's T1M (firmware V1.4.11) sent 21 presses at 70, 65 … 5 and 6 … 0 cm; the tape
+sends micrometres beyond its display (600 062 µm while it reads 600 mm), and `ceil(length_um / 10 000)` wrote 9 of
+the 21 one centimetre too long (61 for 60). Now the length is rounded to the display's whole millimetre (half up),
+then up to whole centimetres: all 21 match; 1 203.5 mm → 121 and 1 200.0 mm → 120 as before. Owner rule MT2
+("10.25 cm rounds to 11 cm") unchanged. Fixed in `cm_from_um` with the 21 values as its test.
+
+D44. **2026-12-12 — Owner: round to the nearest centimetre** (10I §Writing the values, MC-MT3, M-MT3; supersedes card
+MT2's "always up"). After seeing the hardware check's readings the owner said: "from 0 to 4 it rounds down and from 5
+up it rounds up". A reading is rounded to the display's whole millimetre (D43), then to the nearest whole centimetre:
+604 mm → 60, 605 mm → 61; `cm = ((length_um + 500) / 1 000 + 5) / 10`. Typed values stay as typed.
+
+D45. **2026-12-12 — Hardware check with the owner's T1M: no memory request; firmware V1.4.11 accepted** (10I §Device
+behaviour, MC-MT5, MC-MT13; supersedes inventory decision 13 of D40). The owner's tape runs firmware V1.4.11 and REEKON's
+app would not update it. With the minimum lowered for the check it behaved as the SDK Rev 1.5 describes for V1.5.0:
+protocol 3, MTU 498, 21 + 5 live presses with no loss or repeat, a press after 7 min asleep arrived, power-off →
+"Reconnecting…" → "Tape away" after 60 s → found on the next minute's scan → "Connected". With the memory request the
+tape resent its whole memory (~270 readings, ~7 s of "Loading tape memory…") on every connection; without it the 5 live
+presses arrived at once (probe P3). Owner: the memory is "something I will not use at all". Now: no Request Unsynced
+write (the 2 s window still opens after subscribing), and the firmware minimum is V1.4.11.
+
+D46. **2026-12-12 — Corrections after the hardware check: the view's example drawing is the measuring drawing; fast
+drawing and the design's zoom; counts without a count field; no sync window; the phone's typed values and instant taps**
+(10I §Corrections after the hardware check; 08D §8 superseded for measuring). The owner used the build with the real
+tape: drawings loaded in ~3 s per step (re-rendered per line), the zoom was barely visible, "6 of 7 measured" without a
+visible missing step and a "How many extensions?" that never stayed answered (a list without a count field forgot the
+answer on leaving the step), the phone's typed values were never sent (no Return key on its keypad), taps on the phone
+waited for the Mac, and a quick first press after connecting hit the 2 s window. Owner on the drawing: use the view's
+drawing made on Settings › Views, "the simple fact of making one on the view already makes it the preview one"; Keep as
+guide is no longer needed. Owner on zoom: automatic, as designed ("yes we can try that"). Built as MTC1–MTC3. Added the same day: **Start over** on the Dimensions page (10I §Corrections 8; owner: start fresh after a mess), in MTC2 (backend + Mac) and MTC3 (phone). 2026-12-13: the run's drawings follow the template rule the properties select (`rule_id` in the snapshot; 10I §Corrections 9) and the development "Press tape" button is removed (§Corrections 10), both owner.

@@ -20,7 +20,7 @@ const base: IllustrationCard = {
 };
 const handlers: DimensionHandlers = {
   sessionId: 7, needsApproval: true, busy: false, run: action => { void action(); },
-  onRemove: () => undefined, reload: () => undefined, onPlace: () => undefined, onKeep: () => undefined,
+  onRemove: () => undefined, reload: () => undefined, onPlace: () => undefined,
 };
 const card = (partial: Partial<IllustrationCard> = {}) => ({ ...base, ...partial });
 const showCard = (shown: IllustrationCard) => render(<DimensionCard card={shown} handlers={handlers} onOpen={() => undefined} />);

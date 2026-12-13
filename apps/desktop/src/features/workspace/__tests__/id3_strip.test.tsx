@@ -115,7 +115,7 @@ it('id3_c17d_needs_check_card', async () => {
 it('id3_c18a_to_check_card', async () => {
   const shown = await showCard(front());
   expect(within(shown).getByText('To check')).toHaveClass('dimension-pill');
-  expect(actions(shown)).toEqual(['Approve', 'Place points', 'Send back', 'Redraw', 'Remove', 'Keep as guide']);
+  expect(actions(shown)).toEqual(['Approve', 'Place points', 'Send back', 'Redraw', 'Remove']);
 });
 
 it('id3_c18b_approved_card', async () => {
@@ -124,7 +124,7 @@ it('id3_c18b_approved_card', async () => {
   expect(pill).toHaveClass('dimension-pill');
   expect(pill.querySelector('svg')).not.toBeNull();
   expect(within(shown).queryByText('To check')).toBeNull();
-  expect(actions(shown)).toEqual(['Unapprove', 'Place points', 'Send back', 'Redraw', 'Remove', 'Keep as guide']);
+  expect(actions(shown)).toEqual(['Unapprove', 'Place points', 'Send back', 'Redraw', 'Remove']);
 });
 
 it('id3_c18c_out_of_date_card', async () => {
@@ -203,7 +203,7 @@ it('id3_c20c_large_view_buttons_and_the_one_primary', async () => {
   let shown = await showCard(front());
   fireEvent.click(within(shown).getByRole('button', { name: 'Open Front' }));
   let view = await large('Front');
-  expect([...actions(view)].sort()).toEqual(['Approve', 'Keep as guide', 'Place points', 'Redraw', 'Remove', 'Send back']);
+  expect([...actions(view)].sort()).toEqual(['Approve', 'Place points', 'Redraw', 'Remove', 'Send back']);
   expect(Array.from(view.querySelectorAll('[data-primary]')).map(button => button.textContent)).toEqual(['Approve']);
   fireEvent.click(within(view).getByRole('button', { name: 'Approve' }));
   await waitFor(() => expect(illustrationApprove).toHaveBeenCalledWith(21));
@@ -278,7 +278,7 @@ it('id3_c22a_keyboard_opens_the_large_view_and_reaches_its_actions', async () =>
   const view = await large('Front');
   expect(view).toHaveFocus();
   const buttons = within(view).getAllByRole('button');
-  expect(buttons.map(button => button.textContent)).toEqual(expect.arrayContaining(['Drawing', 'Photo', 'Approve', 'Place points', 'Send back', 'Redraw', 'Remove', 'Keep as guide']));
+  expect(buttons.map(button => button.textContent)).toEqual(expect.arrayContaining(['Drawing', 'Photo', 'Approve', 'Place points', 'Send back', 'Redraw', 'Remove']));
   for (const button of buttons) {
     expect(button.tagName).toBe('BUTTON');
     expect(button).not.toHaveAttribute('tabindex', '-1');
@@ -309,7 +309,7 @@ it('id3_c22b_each_pill_carries_its_state_as_text', async () => {
 
 it('id3_c18a_approve_is_not_offered_when_approval_is_off', async () => {
   // Design page §1: Approve is hidden when approval is off in Settings; a drawing that needs a check still asks for it.
-  expect(actions(await showCard(front(), false))).toEqual(['Place points', 'Send back', 'Redraw', 'Remove', 'Keep as guide']);
+  expect(actions(await showCard(front(), false))).toEqual(['Place points', 'Send back', 'Redraw', 'Remove']);
   cleanup();
   expect(actions(await showCard(front({ state: 'needs_check', reason: 'x' }), false))).toEqual(['Approve', 'Send back', 'Redraw', 'Remove']);
 });

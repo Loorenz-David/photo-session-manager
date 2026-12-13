@@ -7,7 +7,7 @@
  * frame's age is reported; a socket kept open while the screen was off is probed when it is shown
  * again and replaced at once if nothing answers within `PROBE_MS`.
  */
-import { socketUrl } from './api';
+import { type MeasuringSnapshot, socketUrl, type TapeState } from './api';
 import { ClockSync } from './clock';
 import { Playout } from './playout';
 import { ClientStatsCollector, type Connection, REPORT_MS } from './stats';
@@ -42,7 +42,11 @@ export type ServerMessage =
   | CaptureMessage
   | { type: 'focus_frames'; frames: unknown[] }
   | { type: 'demand_ack'; gen: number }
-  | { type: 'clock'; t: number; mac_ms: number };
+  | { type: 'clock'; t: number; mac_ms: number }
+  /** MT4 (MC-MT11): the whole run snapshot, at every change (never a delta). */
+  | ({ type: 'measuring' } & MeasuringSnapshot)
+  /** MT4 (MC-MT5): the tape's whole state. */
+  | ({ type: 'tape' } & TapeState);
 
 /** One live frame as the Mac sent it (PH5 binary message). */
 export type Frame = { seq: number; gen: number; width: number; height: number; capturedAtMs: number; jpeg: Uint8Array };

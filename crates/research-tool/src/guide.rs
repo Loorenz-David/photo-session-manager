@@ -113,6 +113,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<(), String> {
                 hint: dimension.hint.clone(),
                 required: dimension.required,
                 field_missing: false,
+                count_key: None,
             });
         }
         for (index, view) in input.views.iter().enumerate() {

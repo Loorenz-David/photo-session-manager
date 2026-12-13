@@ -8,6 +8,7 @@ pub mod instant;
 pub mod item_pick;
 pub mod kept;
 pub mod labels;
+pub mod measuring;
 pub mod phone;
 pub mod photo_files;
 pub mod quit;
@@ -360,6 +361,7 @@ impl SettingsSetContext {
             "writer",
             "illustrator",
             "conversations",
+            "tape",
             "work_tracker",
         ] {
             a[key] = serde_json::Value::Null;
@@ -412,6 +414,104 @@ impl SettingsSetContext {
 }
 
 impl AppHandles {
+    /// The view examples and their placed lines for one measuring run. This read is shared by
+    /// the Mac and phone; no per-step image is rendered.
+    pub fn measuring_drawings(
+        &self,
+        session_id: i64,
+    ) -> Result<psm_core::domain::measuring::MeasuringDrawings> {
+        use psm_core::{
+            domain::measuring::*,
+            services::{dimension_guide::DimensionGuideService, template_placement},
+        };
+        let guide = DimensionGuideService::new(self.store.as_ref()).for_session(session_id)?;
+        let set_id = template_placement::session_view(self.store.as_ref(), session_id)?.rule_id;
+        if guide.views.is_empty() {
+            return Ok(MeasuringDrawings { views: Vec::new() });
+        }
+        let Some(api) = self.illustrator.as_ref() else {
+            return Err(psm_core::Error::InvalidData(
+                "drawing service unavailable".into(),
+            ));
+        };
+        let mut views = guide.views;
+        views.sort_by_key(|v| v.position);
+        let mut answer = Vec::with_capacity(views.len());
+        for view in views {
+            let mut drawing = if let Some(shot) = view.container_id {
+                match (
+                    api.example_get(view.id, shot)?,
+                    api.example_path(view.id, shot)?,
+                ) {
+                    (Some(row), Some(path))
+                        if row.state == psm_core::domain::dimension_guide::ExampleState::Ready =>
+                    {
+                        // A missing or damaged file leaves only its own view without a drawing (MTC1 N3).
+                        match (row.drawing_sha, png_size(&path)) {
+                            (Some(sha), Some((width, height))) => Some(MeasuringDrawingFile {
+                                path,
+                                sha,
+                                width,
+                                height,
+                            }),
+                            (Some(_), None) => {
+                                tracing::warn!(
+                                    "measuring.drawing unreadable view={} path={}",
+                                    view.id,
+                                    path.display()
+                                );
+                                None
+                            }
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            // Placing the lines reads the example file; when it cannot, the view's lines are listed unplaced
+            // and the view shows no drawing (MTC1 N3), instead of the whole read failing.
+            let lines: Vec<MeasuringPlacedLine> = match api.lines_on_example(view.id, set_id) {
+                Ok(placed) => placed
+                    .into_iter()
+                    .map(|line| {
+                        let (a, b) = line
+                            .ends
+                            .map_or((None, None), |ends| (Some(ends.a), Some(ends.b)));
+                        MeasuringPlacedLine {
+                            line_id: line.line_id,
+                            dimension_id: line.dimension_id,
+                            a,
+                            b,
+                        }
+                    })
+                    .collect(),
+                Err(error) => {
+                    tracing::warn!("measuring.lines unplaced view={} error={error}", view.id);
+                    drawing = None;
+                    guide
+                        .lines
+                        .iter()
+                        .filter(|line| line.view_id == view.id)
+                        .map(|line| MeasuringPlacedLine {
+                            line_id: line.id,
+                            dimension_id: line.dimension_id,
+                            a: None,
+                            b: None,
+                        })
+                        .collect()
+                }
+            };
+            answer.push(MeasuringViewDrawing {
+                view_id: view.id,
+                view_name: view.name,
+                drawing,
+                lines,
+            });
+        }
+        Ok(MeasuringDrawings { views: answer })
+    }
     /// IA4 (CR21): the session revisions (carried by the event hub).
     pub fn revisions(&self) -> Arc<psm_core::services::revisions::Revisions> {
         self.events.revisions()
@@ -1353,6 +1453,8 @@ impl App {
         }
         // MG3 (MC-MG9 §1 (c)): a new photo of the tracked item is an activity signal.
         events.observe(Arc::new(work::PhotoSignal(work.clone())));
+        // MT1A (MC-MG9 §1 (d)): every photographer step, undo and redo is an activity signal.
+        history.set_activity(work.clone());
         // MG3 (TK.2): the activity lane, only with the startup work.
         let work_background =
             run_startup.then(|| work::start_activity_lane(stop.clone(), work.clone()));
@@ -2366,6 +2468,19 @@ fn build_research(parts: ResearchParts<'_>) -> Result<Arc<ResearchWiring>> {
         .events
         .observe(Arc::new(ResearchObserver(Arc::downgrade(&wiring))));
     Ok(wiring)
+}
+
+/// The pixel size of a PNG from its header (the first 24 bytes), or `None` when the file is missing or not a PNG.
+fn png_size(path: &std::path::Path) -> Option<(u32, u32)> {
+    use std::io::Read;
+    let mut head = [0u8; 24];
+    std::fs::File::open(path).ok()?.read_exact(&mut head).ok()?;
+    if &head[..8] != b"\x89PNG\r\n\x1a\n" {
+        return None;
+    }
+    let width = u32::from_be_bytes(head[16..20].try_into().ok()?);
+    let height = u32::from_be_bytes(head[20..24].try_into().ok()?);
+    Some((width, height))
 }
 
 #[cfg(test)]

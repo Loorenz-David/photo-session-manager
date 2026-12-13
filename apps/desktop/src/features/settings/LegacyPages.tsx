@@ -22,6 +22,7 @@ import type { SettingsSection } from './SettingsNav';
 import { TemplatesSection } from './TemplatesSection';
 import { IllustratorSection } from './IllustratorSection';
 import { DrawingsFieldPill } from './DrawingsFieldPill';
+import { TapePage } from './TapePage';
 
 const emptyIntegration: IntegrationSettings = {
   kind: 'shopify', shop_domain: '', api_version: '2026-10', client_id: '', client_secret: '', condition_photos_key: 'custom.damage_report', dimension_illustrations_key: '',
@@ -282,5 +283,7 @@ export function LegacyPages({ section }: { section: SettingsSection }) {
     {saved?.research && <section data-section="ai-spending" data-active={section === 'ai-spending'}><SpendingSection active={section === 'ai-spending'} /></section>}
     <section data-section="shooting-templates" data-active={section === 'shooting-templates'}><TemplatesSection active={section === 'shooting-templates'} /></section>
     {saved?.research && <section data-section="illustrator" data-active={section === 'illustrator'}><IllustratorSection active={section === 'illustrator'} /></section>}
+    {/* MT2 (book 10I MC-MT5): Settings › Tape, a one-page category; it scans while shown. */}
+    <section data-section="tape" data-active={section === 'tape'}><TapePage active={section === 'tape'} /></section>
   </div>;
 }

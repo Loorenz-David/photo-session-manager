@@ -284,7 +284,7 @@ pub fn set_of_view(conn: &Connection, view_id: i64) -> Result<Option<i64>> {
 
 pub fn read(conn: &Connection, item_type: &str) -> Result<DimensionGuide> {
     let mut guide = DimensionGuide::empty(item_type);
-    let mut stmt = conn.prepare("SELECT id,position,attribute_key,label,hint,required FROM dimension_guide_dimensions WHERE item_type=?1 ORDER BY position,id").map_err(db)?;
+    let mut stmt = conn.prepare("SELECT id,position,attribute_key,label,hint,required,count_key FROM dimension_guide_dimensions WHERE item_type=?1 ORDER BY position,id").map_err(db)?;
     guide.dimensions = stmt
         .query_map([item_type], |r| {
             Ok(GuideDimension {
@@ -296,6 +296,7 @@ pub fn read(conn: &Connection, item_type: &str) -> Result<DimensionGuide> {
                 hint: r.get(4)?,
                 required: r.get::<_, i64>(5)? != 0,
                 field_missing: false,
+                count_key: r.get(6)?,
             })
         })
         .map_err(db)?
@@ -478,6 +479,21 @@ pub fn dimension_field(
         .optional()
         .map_err(db)?;
     let core_type = core_type.as_deref().and_then(CoreType::parse);
+    if core_type != Some(CoreType::DecimalList) {
+        match set_id {
+            None => {
+                tx.execute(
+                    "UPDATE dimension_guide_dimensions SET count_key=NULL WHERE id=?1",
+                    [id],
+                )
+                .map_err(db)?;
+                tx.execute("UPDATE dimension_guide_set_changes SET count_key=NULL,count_changed=0 WHERE entity='dimension' AND target_id=?1", [id]).map_err(db)?;
+            }
+            Some(set_id) => {
+                tx.execute("UPDATE dimension_guide_set_dimensions SET count_key=NULL WHERE set_id=?1 AND id=?2", params![set_id,id]).map_err(db)?;
+            }
+        }
+    }
     let mut views: Vec<i64> = tx
         .prepare(
             "SELECT view_id FROM dimension_guide_lines WHERE dimension_id=?1 OR EXISTS (SELECT 1 FROM json_each(spec,'$.sum_of') WHERE value=?1) \
@@ -621,8 +637,8 @@ pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<Dimensio
     .map_err(db)?;
     let mut dimension_ids = HashMap::new();
     for dimension in &guide.dimensions {
-        tx.execute("INSERT INTO dimension_guide_dimensions(id,item_type,position,attribute_key,label,hint,required) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-            params![if dimension.id > 0 {Some(dimension.id)} else {None},guide.item_type,dimension.position,dimension.attribute_key,dimension.label,dimension.hint,dimension.required]).map_err(db)?;
+        tx.execute("INSERT INTO dimension_guide_dimensions(id,item_type,position,attribute_key,label,hint,required,count_key) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+            params![if dimension.id > 0 {Some(dimension.id)} else {None},guide.item_type,dimension.position,dimension.attribute_key,dimension.label,dimension.hint,dimension.required,dimension.count_key]).map_err(db)?;
         dimension_ids.insert(
             dimension.id,
             if dimension.id > 0 {
@@ -689,7 +705,7 @@ fn parse_entity(name: &str) -> Result<GuideEntity> {
 
 pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<GuideSetDiff> {
     let mut diff = GuideSetDiff::empty(set_id);
-    let mut stmt = conn.prepare("SELECT entity,target_id,left_out,container_id,spec FROM dimension_guide_set_changes WHERE set_id=?1 ORDER BY entity,target_id").map_err(db)?;
+    let mut stmt = conn.prepare("SELECT entity,target_id,left_out,container_id,spec,count_key,count_changed FROM dimension_guide_set_changes WHERE set_id=?1 ORDER BY entity,target_id").map_err(db)?;
     let rows = stmt
         .query_map([set_id], |r| {
             Ok((
@@ -698,12 +714,14 @@ pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<Guide
                 r.get::<_, bool>(2)?,
                 r.get::<_, Option<i64>>(3)?,
                 r.get::<_, Option<String>>(4)?,
+                r.get::<_, Option<String>>(5)?,
+                r.get::<_, bool>(6)?,
             ))
         })
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
-    for (entity, target_id, left_out, container_id, spec) in rows {
+    for (entity, target_id, left_out, container_id, spec, count_key, count_changed) in rows {
         diff.changes.push(GuideSetChange {
             set_id,
             entity: parse_entity(&entity)?,
@@ -713,9 +731,11 @@ pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<Guide
             spec: spec
                 .map(|s| serde_json::from_str(&s).map_err(|e| Error::InvalidData(e.to_string())))
                 .transpose()?,
+            count_key,
+            count_changed,
         });
     }
-    let mut stmt = conn.prepare("SELECT id,position,attribute_key,label,hint,required FROM dimension_guide_set_dimensions WHERE set_id=?1 ORDER BY position,id").map_err(db)?;
+    let mut stmt = conn.prepare("SELECT id,position,attribute_key,label,hint,required,count_key FROM dimension_guide_set_dimensions WHERE set_id=?1 ORDER BY position,id").map_err(db)?;
     diff.dimensions = stmt
         .query_map([set_id], |r| {
             Ok(GuideDimension {
@@ -727,6 +747,7 @@ pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<Guide
                 hint: r.get(4)?,
                 required: r.get(5)?,
                 field_missing: false,
+                count_key: r.get(6)?,
             })
         })
         .map_err(db)?
@@ -800,11 +821,11 @@ pub fn set_replace(
         .map_err(db)?;
     }
     for change in &diff.changes {
-        tx.execute("INSERT INTO dimension_guide_set_changes(set_id,entity,target_id,left_out,container_id,spec) VALUES (?1,?2,?3,?4,?5,?6)", params![diff.set_id,entity_name(change.entity),change.target_id,change.left_out,change.container_id,change.spec.as_ref().map(serde_json::to_string).transpose().map_err(|e| Error::InvalidData(e.to_string()))?]).map_err(db)?;
+        tx.execute("INSERT INTO dimension_guide_set_changes(set_id,entity,target_id,left_out,container_id,spec,count_key,count_changed) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)", params![diff.set_id,entity_name(change.entity),change.target_id,change.left_out,change.container_id,change.spec.as_ref().map(serde_json::to_string).transpose().map_err(|e| Error::InvalidData(e.to_string()))?,change.count_key,change.count_changed]).map_err(db)?;
     }
     let mut dimensions = HashMap::new();
     for d in &diff.dimensions {
-        tx.execute("INSERT INTO dimension_guide_set_dimensions(id,set_id,position,attribute_key,label,hint,required) VALUES (?1,?2,?3,?4,?5,?6,?7)",params![(d.id > 0).then_some(d.id),diff.set_id,d.position,d.attribute_key,d.label,d.hint,d.required]).map_err(db)?;
+        tx.execute("INSERT INTO dimension_guide_set_dimensions(id,set_id,position,attribute_key,label,hint,required,count_key) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",params![(d.id > 0).then_some(d.id),diff.set_id,d.position,d.attribute_key,d.label,d.hint,d.required,d.count_key]).map_err(db)?;
         dimensions.insert(
             d.id,
             if d.id > 0 {

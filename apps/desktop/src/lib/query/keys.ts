@@ -144,6 +144,15 @@ export const qk = {
   /** The research overview's key when no session is asked (nothing is read). */
   noOverview: () => ['research', 'overview', 'none'] as const,
 
+  // MT1 — the measuring run and the tape (MC-MT11: written whole by the bridge).
+  /** The one measuring run's snapshot (the highest `rev` kept). */
+  measuring: () => ['measuring'] as const,
+  /** The Properties page of the run's session (MC-MT12). */
+  measuringProperties: (sessionId: number) => ['measuring', 'properties', sessionId] as const,
+  /** The tape's whole state (MC-MT5). */
+  tape: () => ['tape'] as const,
+  /** The tapes found nearby while Settings › Tape scans. */
+  tapeCandidates: () => ['tape', 'candidates'] as const,
   // MG2 — Manager (book 09D). Every key starts with `'work'`: `work_changed` marks the whole prefix changed.
   /** Settings → Manager: the addresses, the photographers, who is shooting, the connection (never the key). */
   workSettings: () => ['work', 'settings'] as const,
@@ -151,4 +160,6 @@ export const qk = {
   workState: () => ['work', 'state'] as const,
   /** MG8: whether a session's ⋯ menu offers "Time on this item was wrong…" (09D §8). */
   workItem: (sessionId: number) => ['work', 'item', sessionId] as const,
+  /** MTC2: the run's drawings (every view's example drawing and its placed lines), one read per run. */
+  measuringDrawings: (runId: number, ruleId: number | null) => ['measuring', 'drawings', runId, ruleId] as const,
 };

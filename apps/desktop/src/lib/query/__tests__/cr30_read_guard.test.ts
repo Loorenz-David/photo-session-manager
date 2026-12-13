@@ -106,7 +106,9 @@ describe('CR31·C7 the phone reads only through its client', () => {
 
   it('cr31_c7c_every_phone_api_export_is_in_exactly_one_class', () => {
     expect(classifyPhone(REPO)).toEqual([]);
-    expect(PHONE_CLASSES.READ).toEqual(['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields']);
+    // MT4·U1: the measuring page's reads (`master_plan_tape.md` §4.8).
+    // MTC3: the run's drawings read once per run (the per-step drawing and lines routes were retired by MTC1).
+    expect(PHONE_CLASSES.READ).toEqual(['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields', 'measuring', 'tapeState', 'measuringProperties', 'measuringDrawings']);
     expect(PHONE_CLASSES.ON_DEMAND).toEqual(['hello', 'searchShop', 'newItem', 'searchManager', 'managerImage']); // MG8·U3: the phone's Manager search
   });
 

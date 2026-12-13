@@ -26,6 +26,7 @@ CWRAP="$ROOT/tools/pipeline/wrappers/claude_implementer.md"
 IMPLEMENTER="${PSM_IMPLEMENTER:-codex}"
 # Per-phase override: plan frontmatter `implementer: fable` runs implement and fix with Claude Fable
 # (owner 2026-11-04: frontend logic and interactions are written and fixed by Fable).
+# `implementer: opus` runs implement and fix with Claude Opus whatever the runner default (owner 2026-12-12: no Fable for UI).
 PHASE_IMPLEMENTER=""
 DATE="$(date +%F)"
 DRY_RUN="${DRY_RUN:-0}"
@@ -179,6 +180,7 @@ PY
 run_impl() {  # run_impl CODEX_MODEL EFFORT PROMPT LAST LOG → codex, or claude pipeline-implementer
   local model="$1" effort="$2" prompt="$3" last="$4" logf="$5" cm
   if [[ "$PHASE_IMPLEMENTER" == fable ]]; then cm=fable
+  elif [[ "$PHASE_IMPLEMENTER" == opus ]]; then cm=opus  # owner 2026-12-12: screens on Opus 5.5, not Fable (usage)
   elif [[ "$IMPLEMENTER" == codex ]]; then run_codex "$@"; return $?
   else cm=opus; [[ "$model" == gpt-6-luna ]] && cm="${PSM_CLAUDE_FIX_MODEL:-opus}"; fi  # owner 2026-11-26: fixes on Opus too (was Sonnet)
   local full="$RUNS/$(basename "${prompt%.md}").full.md"
@@ -227,6 +229,8 @@ tidy_space() {
 run_phase() {
   local phase="$1" plan="$IMPL/plans/$1.md"
   [[ -f "$plan" ]] || die "plan file not found: $plan"
+  # orchestrator hold (2026-12-12): .pipeline/HOLD stops the run before the next phase starts (exit 10)
+  if [[ -f "$ROOT/.pipeline/HOLD" ]]; then log "HOLD present → stop before $phase"; exit 10; fi
   local title difficulty projection effort
   title="$(frontmatter "$plan" title)"; difficulty="$(frontmatter "$plan" difficulty)"; projection="$(frontmatter "$plan" projection)"
   effort=medium; [[ "$difficulty" == high ]] && effort=high

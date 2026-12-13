@@ -477,3 +477,37 @@ command id. `cargo test -p psm-testkit --test suite lv1_frame_channel::` checks 
 `liveview.started`, `live.source … frames_10s= … via=`, the `liveview.stats` window (CR5) with its `final=true` line
 before `liveview.stopped`, `focus.request` and `focus.result` when an SDK
 helper and a camera are present.
+
+## Measuring tape checks (MT1)
+
+**Phone API (MT3).** `cargo test -p psm-testkit --test suite -- tape::mt3_phone::` exercises paired reads, actions, socket messages and the 60 second view grace with the fake tape and manual clock. With MT2's development app running, a paired phone can call `GET /api/phone/v1/measuring` and `GET /api/phone/v1/tape`; MT4 adds the visible phone page.
+
+`PSM_DEV_TAPE=1` starts the development tape in debug builds (otherwise the app binds the REEKON adapter); the debug-only command `tape_dev_press(lengthUm, stored)` sends a live or a stored press. The backend test stem is `cargo test -p psm-testkit --test suite -- tape::`.
+
+**Hardware check (MT5, owner only).** With the T1M in APP mode, run `cargo run -p psm-integrations --bin psm-tape-check -- --seconds 30` from the repository root. Allow Terminal's Bluetooth request. If several tapes are listed, rerun with `--device <16 lowercase hex>`. Use `--seconds 300` for sleep and reconnect checks; `--no-request --seconds 60` checks live notifications without asking for saved readings. Record results in `docs/intention/evidence/reekon_t1m.md` §Probes. Automated tests and pipeline sessions do not run the binary beyond `--help`.
+
+**The development tape on screen (MT2).** `cd apps/desktop && PSM_DEV_TAPE=1 PSM_DATA_DIR=$HOME/psm-tape-dev npm run tauri
+-- dev` (a scratch library). Settings › Tape lists **Development tape**; **Use this tape** connects it (100%). In the
+measuring popup's drawing, a dashed **Press tape** button (shown only when `import.meta.env.DEV`, so never in a release
+build) presses 1 203 500, 455 000, 760 000 and 600 000 µm in turn; ⇧-click sends a stored reading (ignored by the run:
+"Tape memory still loading"). Typed values work without any tape. UI tests: `npx vitest run src/features/measuring
+src/lib/measuring`.
+
+**The phone page with the development tape (MT4).** With the development app above running, pair the phone (Settings ›
+Phone), open a session of a type with measurements, open the phone's item drawer and tap **Fill item properties**. Set a
+property, **Continue to measure**, then press the dashed **Press tape** on the Mac: both screens show the value typing in
+on the same step. Tap the value on the phone to type one with the keypad (`45,5`). **Done** on the phone closes the Mac
+popup too and returns the phone to the session's photos. An older Mac (no `measuring` feature) still shows the empty
+page. UI tests: `npx vitest run src/phone/__tests__/mt4_*`.
+
+**The measuring lane on both screens (MTC3).** The run's actions — choose a row, a typed value, a count answer, Back,
+Done, Start over — go through one lane per run, `measuring:<run_id>` (`lib/measuring/useRunLane.ts`), on the phone page
+and in the Mac popup: the screen shows `fold(kept run, pending)` with `predictRun` (`lib/measuring/run.ts`, the run's own
+rules) at the tap, and the Mac's snapshot replaces the prediction; a refusal puts the kept run back and says why
+(`refusalText` on the phone, the toast on the Mac). Each action is sent at once in the order made (not held behind an
+unanswered one: a phone request the Mac never answers must not stop later taps), the phone's with its request id. On
+the phone a typed value is sent when the field loses focus and before another row is chosen (iOS's decimal keypad has
+no Return key); the count question has an **OK**. The phone's drawing reads `GET /measuring/drawings` once per run and
+zooms with the Mac's `zoomToLine`. **A tap that shows one thing and then jumps:** the Rust rule and `run.ts` disagree —
+compare `predictRun` with `MeasuringService`. UI tests: `npx vitest run src/phone/__tests__/mtc3_*
+src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.

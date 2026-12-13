@@ -5,5 +5,7 @@
   <string>Session Manager controls Capture One to manage photo sessions and receive capture events.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Session Manager talks to your camera over the local network to control it and receive photos.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Session Manager connects to your Bluetooth measuring tape to fill in dimensions.</string>
 </dict></plist>
 

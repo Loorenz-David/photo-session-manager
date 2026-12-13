@@ -336,6 +336,70 @@ export const quickUrl = (token: string, ref: QuickRef) =>
   `${API}/exposures/${ref.exposure_id}/quick?pair=${encodeURIComponent(token)}&v=${encodeURIComponent(ref.v)}`;
 /** The address of what a shot on its way shows: the Mac's quick picture, or the phone's own frame (QP7). */
 export const waitingUrl = (token: string, picture: WaitingPicture) => ('local' in picture ? picture.local : quickUrl(token, picture));
+// ---- MT4 (`master_plan_tape.md` §4.6, §4.8; book 10I MC-MT6, MC-MT11, MC-MT12): measuring from the phone ----
+
+/** MC-MT11's whole snapshot, MC-MT5's tape state and MC-MT12's Properties: the Mac's own types (one shape on both screens). */
+export type MeasuringSnapshot = import('@/services/measuring').MeasuringSnapshot;
+export type MeasuringRun = NonNullable<MeasuringSnapshot['run']>;
+export type MeasuringStep = MeasuringRun['steps'][number];
+export type TapeState = import('@/services/measuring').TapeState;
+export type MeasuringProperties = import('@/services/measuring').MeasuringProperties;
+/** MTC1's one read of the run's drawings (the Mac's own type). */
+export type MeasuringDrawings = import('@/services/measuring').MeasuringDrawings;
+/** A run action's answer: the snapshot nested under `measuring` (the top level carries the session feed's `rev`, §4.6). */
+export type MeasuringAnswer = { measuring?: MeasuringSnapshot } & ActionAnswer;
+/** A Properties write's answer. */
+export type PropertiesAnswer = { properties?: MeasuringProperties } & ActionAnswer;
+
+/** MC-MT11: the run snapshot itself. */
+export const measuring = (token: string) => request<MeasuringSnapshot>('GET', '/measuring', token);
+/** MC-MT5: the tape's whole state. */
+export const tapeState = (token: string) => request<TapeState>('GET', '/tape', token);
+/** MC-MT12: the Properties page's fields of session `session_id`. */
+export const measuringProperties = (token: string, session_id: number) =>
+  request<MeasuringProperties>('GET', `/measuring/properties?session_id=${session_id}`, token);
+/** MC-MT6: this phone views the run of session `session_id` (arm or join). */
+export const measuringOpen = (token: string, session_id: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/open', token, { session_id }, requestId);
+/** MC-MT6: this phone leaves the page (its view detaches). */
+export const measuringLeave = (token: string, run_id: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/leave', token, { run_id }, requestId);
+export const measuringContinue = (token: string, run_id: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/continue', token, { run_id }, requestId);
+export const measuringBack = (token: string, run_id: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/back', token, { run_id }, requestId);
+export const measuringDone = (token: string, run_id: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/done', token, { run_id }, requestId);
+/** MC-MT7: step `step` (entry `entry` of a list step) becomes current; `entry` is sent only when there is one. */
+export const measuringChoose = (token: string, run_id: number, step: number, entry: number | null, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/choose', token, entry === null ? { run_id, step } : { run_id, step, entry }, requestId);
+/** MC-MT7 typed values: the text as typed (comma or dot); the Mac reads the number. */
+export const measuringType = (token: string, run_id: number, step: number, entry: number | null, text: string, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/type', token, entry === null ? { run_id, step, text } : { run_id, step, entry, text }, requestId);
+/** MC-MT8: the answer to "How many <label>?". */
+export const measuringCount = (token: string, run_id: number, step: number, count: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/count', token, { run_id, step, count }, requestId);
+/** MC-MT12: one Properties field written (`null` clears it). */
+export const measuringField = (token: string, run_id: number, key: string, value: unknown, requestId: string) =>
+  request<PropertiesAnswer>('POST', '/measuring/field', token, { run_id, key, value }, requestId);
+/** MC-MT12: the item type chosen (an item with none). */
+export const measuringItemType = (token: string, run_id: number, item_type: string, requestId: string) =>
+  request<PropertiesAnswer>('POST', '/measuring/item_type', token, { run_id, item_type }, requestId);
+/** MC-MT5: Reconnect tape. */
+export const tapeReconnect = (token: string, requestId: string) =>
+  request<ActionAnswer>('POST', '/tape/reconnect', token, undefined, requestId);
+/** MTC2 (10I §Corrections 8): Start over — every dimension of the run cleared, the run on its first step. */
+export const measuringStartOver = (token: string, run_id: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/start_over', token, { run_id }, requestId);
+/**
+ * MTC1 (10I §Corrections 1–2): the run's drawings, read once per run — every view's example drawing (its file's address,
+ * sha and size) and the lines placed on it. The file address is the Mac's `view_drawing` route (cached by sha).
+ */
+export const measuringDrawings = (token: string) => request<MeasuringDrawings>('GET', '/measuring/drawings', token);
+/** A view's example drawing file (`path` as `measuringDrawings` gives it), with the token as the phone's other images carry it. */
+export const measuringViewDrawingUrl = (token: string, path: string) =>
+  `${path}${path.includes('?') ? '&' : '?'}pair=${encodeURIComponent(token)}`;
+
 /** PH5: the socket's address follows the page's scheme (`ws:` from `http:`, `wss:` from `https:`). */
 export const socketUrl = (token: string) =>
   `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${API}/ws?pair=${encodeURIComponent(token)}`;

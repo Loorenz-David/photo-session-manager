@@ -13,7 +13,10 @@
  * import of one anywhere else under `phone/`.
  */
 import { isCancelledError, QueryClient, useQuery, type DefaultError, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
-import { type ItemHit, type PhoneSession, type PhoneSessionView, searchItems, searchSessions, session, sessionFields, type SessionRow, sessionsPage } from './api';
+import {
+  type ItemHit, measuring, measuringDrawings, type MeasuringDrawings, type MeasuringProperties, measuringProperties, type MeasuringSnapshot, type PhoneSession, type PhoneSessionView, searchItems, searchSessions, session,
+  sessionFields, type SessionRow, sessionsPage, type TapeState, tapeState,
+} from './api';
 
 /** QC1: a typed search's answers are dropped after this long unobserved (10 min, the window's `SEARCH_GC_MS`). */
 export const SEARCH_GC_MS = 600_000;
@@ -30,6 +33,14 @@ export const pk = {
   search: (kind: 'sessions' | 'items', q: string) => ['phone', 'search', kind, q] as const,
   /** A session's set fields and the set in use. */
   fields: (s: number) => ['phone', 'fields', s] as const,
+  /** MT4 (`master_plan_tape.md` §4.8): the measuring run's snapshot, kept under the highest `rev` (MC-MT11). */
+  measuring: () => ['measuring'] as const,
+  /** MT4: the tape's whole state (MC-MT5). */
+  tape: () => ['tape'] as const,
+  /** MT4: the Properties page of session `s` (MC-MT12). */
+  measuringProperties: (s: number) => ['measuring', 'properties', s] as const,
+  /** MTC3: run `runId`'s drawings (every view's example drawing and its placed lines), read once per run. */
+  measuringDrawings: (runId: number, ruleId: number | null) => ['measuring', 'drawings', runId, ruleId] as const,
 };
 
 /** QC9: a new client with QC1's settings. */
@@ -156,3 +167,79 @@ export const phoneReads = {
     queryFn: () => sessionFields(token, s),
   }),
 };
+
+// ---- MT4 (`master_plan_tape.md` §4.8; book 10I MC-MT11): the measuring run, the tape and the Properties page ----
+
+/**
+ * MC-MT11: a screen keeps the snapshot with the highest `rev` and drops older ones. Keeps `answer` unless the kept one's
+ * `rev` is higher or equal; an answer that is not a snapshot (no `rev`) writes nothing. Answers what the client holds.
+ */
+export function keepMeasuring(answer: MeasuringSnapshot | null | undefined): MeasuringSnapshot | undefined {
+  const client = phoneClient();
+  const kept = client.getQueryData<MeasuringSnapshot>(pk.measuring());
+  if (!answer || typeof answer.rev !== 'number') return kept;
+  if (kept !== undefined && kept.rev >= answer.rev) return kept;
+  return client.setQueryData<MeasuringSnapshot>(pk.measuring(), answer);
+}
+
+/** MC-MT5: the tape's whole state (never a delta) replaces the kept one; an answer without a status writes nothing. */
+export function keepTape(state: TapeState | null | undefined): void {
+  if (!state || typeof state.status !== 'string') return;
+  phoneClient().setQueryData<TapeState>(pk.tape(), state);
+}
+
+/** MC-MT11: `GET /measuring` (a read in flight is shared), kept under the highest-`rev` rule. */
+export async function readMeasuring(token: string): Promise<MeasuringSnapshot | undefined> {
+  return phoneClient().fetchQuery({ queryKey: pk.measuring(), queryFn: async () => keepMeasuring(await measuring(token)) ?? null, staleTime: 0 }) as Promise<MeasuringSnapshot | undefined>;
+}
+
+/** MC-MT5: `GET /tape` (a read in flight is shared), kept whole. */
+export async function readTape(token: string): Promise<void> {
+  await phoneClient().fetchQuery({
+    queryKey: pk.tape(),
+    queryFn: async () => {
+      keepTape(await tapeState(token));
+      return phoneClient().getQueryData<TapeState>(pk.tape()) ?? null;
+    },
+    staleTime: 0,
+  });
+}
+
+/** The kept snapshot (written by the socket's `measuring` messages, the reads and the actions' answers). */
+export function useMeasuring(): MeasuringSnapshot | undefined {
+  return usePhoneQuery<MeasuringSnapshot | null>({ queryKey: pk.measuring(), queryFn: () => phoneClient().getQueryData<MeasuringSnapshot>(pk.measuring()) ?? null, enabled: false }).data ?? undefined;
+}
+
+/** The kept tape state. */
+export function useTape(): TapeState | undefined {
+  return usePhoneQuery<TapeState | null>({ queryKey: pk.tape(), queryFn: () => phoneClient().getQueryData<TapeState>(pk.tape()) ?? null, enabled: false }).data ?? undefined;
+}
+
+/** MC-MT12: the Properties page of session `s`, read each time the page opens (and again when the session changes). */
+export function useMeasuringProperties(token: string, s: number): MeasuringProperties | undefined {
+  return usePhoneQuery({ queryKey: pk.measuringProperties(s), queryFn: () => measuringProperties(token, s), refetchOnMount: 'always' }).data;
+}
+
+/** MC-MT12: a write's answer (or the shown prediction, D31) is the page's Properties. */
+export function keepProperties(s: number, properties: MeasuringProperties | null | undefined): void {
+  if (properties && Array.isArray(properties.fields)) phoneClient().setQueryData(pk.measuringProperties(s), properties);
+}
+
+/** The kept Properties of session `s` (to fold a prediction into). */
+export function keptProperties(s: number): MeasuringProperties | undefined {
+  return phoneClient().getQueryData<MeasuringProperties>(pk.measuringProperties(s));
+}
+
+/** A `session` message for session `s`: its Properties are read again while the page shows them (a change on the Mac). */
+export function measuringSessionChanged(s: number | null): void {
+  if (s !== null) void phoneClient().invalidateQueries({ queryKey: pk.measuringProperties(s), exact: true });
+}
+
+/**
+ * MTC3 (10I §Corrections 1–2): the run's drawings, read once per run (kept for the page's life: a view's file changes
+ * only with a new example drawing, and its address carries the file's sha).
+ */
+/** Keyed by the run and the rule its properties select now, so switching the rule reads that rule's drawings. */
+export function useMeasuringDrawings(token: string, runId: number | null, ruleId: number | null = null): MeasuringDrawings | undefined {
+  return usePhoneQuery<MeasuringDrawings>({ queryKey: pk.measuringDrawings(runId ?? 0, ruleId), queryFn: () => measuringDrawings(token), enabled: runId !== null }).data;
+}
