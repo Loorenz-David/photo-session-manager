@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MGCd — The SKU box follows the type (book `05B` §"MC-22 amended" Where it shows; `09D` §5; E38; correction MGC5, screens)
 
-**Tracker:** NOT_STARTED (2026-12-14, planner)
+**Tracker:** IMPLEMENTED (2026-12-14, codex (run on Claude Opus 5.5, `implementer: opus`), U1 `7360fe90`, U2 `0f290985`; 30 rows → `mgcd_sku_box.test.tsx` 10 tests, `mgcd_phone_sku.test.tsx` 14 tests; build, typecheck green; `npm test` 2346/2348, the 2 = load flakes in untouched files, green alone; handoff_MGCd_sku_box_follows_type_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -243,3 +243,25 @@ house SKU shows through Create and the type; a piece without a SKU behaves like 
    shows `Ch<N>-<today>`; type over it and the type no longer changes it; Start shooting uses what the box holds.
 
 ## Review log
+
+### 2026-12-14 — implement r1 (codex role, Claude Opus 5.5)
+**Built.** U1 (`7360fe90`): `NewSessionDialog` has a `skuTyped` flag (state + ref) reset on open, on `pickHit` and on
+the Create row, set by the SKU input's `onChange`; `follows = !skuTyped && !picked?.sku`; one effect over `[open,
+settledType, follows]` asks `nextSku(settledType)` and applies `proposal ?? ''` only for its own run while untyped; the
+open effect's and `pickHit`'s own `nextSku()` calls are gone. U2 (`0f290985`): `proposeSku` (ON_DEMAND);
+`NewItemSheet` with an editable, required SKU box (`input.ph-step-input.ph-mono`, labelled by the existing "SKU" label,
+placeholder `TEXT.skuPlaceholder`), one follow effect (`SKU_FOLLOW_MS = 250`), Start disabled on an empty/blank box and
+sending the trimmed value; `SessionsScreen`: `NO_FACTS` on a refused facts read (still `onError`), heading "New item" /
+"New item · <SKU>" whenever the facts are known, both sheets render once `fresh !== null`, `skuOf` removed, `propose`
+refuses a malformed answer; `ManagerGroup` without `canStart`. Guide 02/04 updated.
+**Assumptions.** (1) Mac "settled type" = `useDebounced(itemType, SKU_CHECK_DEBOUNCE_MS)` **and equal to the current
+type**, so a reopened dialog does not ask the previous session's type while the debounce catches up (FT.3: the open ask is
+`''`). (2) A Manager hit without a SKU keeps the box's current value until its type's answer arrives (no clearing in
+between). (3) The phone sheet asks nothing for an empty type (FT.3); a typed type (facts refused) settles the same way.
+(4) The phone's `propose` validates the answer's `sku` (string or `null`) in `SessionsScreen`; a malformed one is a
+rejection that the sheet ignores (FT.5). (5) No abort signal on the phone's ask: a stale answer is dropped by the
+effect's run flag (FT.2 "latest ask").
+**Deviations.** `cr30_read_guard.test.ts` `cr31_c7c_every_phone_api_export_is_in_exactly_one_class` asserts the exact
+`PHONE_CLASSES.ON_DEMAND` list; registering `proposeSku` (task U2·1) required adding it to that expected list — a
+re-derivation the plan did not declare (old: 5 names; new: `proposeSku` after `newItem`).
+
