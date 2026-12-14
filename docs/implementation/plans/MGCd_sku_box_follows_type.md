@@ -9,7 +9,7 @@ implementer: opus
 ---
 # MGCd — The SKU box follows the type (book `05B` §"MC-22 amended" Where it shows; `09D` §5; E38; correction MGC5, screens)
 
-**Tracker:** IMPLEMENTED (2026-12-14, codex (run on Claude Opus 5.5, `implementer: opus`), U1 `7360fe90`, U2 `0f290985`; 30 rows → `mgcd_sku_box.test.tsx` 10 tests, `mgcd_phone_sku.test.tsx` 14 tests; build, typecheck green; `npm test` 2346/2348, the 2 = load flakes in untouched files, green alone; handoff_MGCd_sku_box_follows_type_implement_r1.md)
+**Tracker:** APPROVED (2026-12-14, opus, review r1 APPROVED_WITH_NOTES: perimeter `7360fe90^..0f290985` = the 16 declared paths (closing `b6c9e02a` = plan + handoff only); review mode `npx vitest run src/features/sessions src/features/manager src/phone src/lib/query` 90 files / 762 passed, typecheck clean; the implementer's 2 load flakes (`l4_label_result`, `p33_split_grid`) re-run alone 19/19; all 30 rows have a boundary test that fails on a wrong outcome; FT.1–FT.6 hold by reading (one follow effect per screen, a typed SKU never replaced, `canStart` and `skuOf` gone, `proposeSku` ON_DEMAND, no new class/inline style/colour); declared re-derivations as listed, plus the disclosed `cr31_c7c` list entry; H1–H8 hold; no assumption contradicts 05B/09D; 3 backlog notes + 1 carried; 0 owner cards; handoff_MGCd_sku_box_follows_type_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -265,3 +265,27 @@ effect's run flag (FT.2 "latest ask").
 `PHONE_CLASSES.ON_DEMAND` list; registering `proposeSku` (task U2·1) required adding it to that expected list — a
 re-derivation the plan did not declare (old: 5 names; new: `proposeSku` after `newItem`).
 
+
+### 2026-12-14 — review r1 (opus): APPROVED_WITH_NOTES
+**Gate.** Tracker `IMPLEMENTED`; checkpoints `7360fe90` (U1), `0f290985` (U2), closing `b6c9e02a` in `git log`.
+**Verified correct.** Perimeter: `git diff --stat 7360fe90^ 0f290985` = the 16 declared paths (7 production, 2 new
+tests, 5 re-derived tests, 2 guide files); the closing commit touches only this plan and the implementer handoff; no
+"must stay green unchanged" file changed. Checks (review mode, once): `npx vitest run src/features/sessions
+src/features/manager src/phone src/lib/query` 90 files, 762 passed; `npm run typecheck` clean. The implementer's closing
+stamp stands (build, typecheck; `npm test` 2346/2348 with two timing flakes in untouched files, re-run alone 19/19).
+By reading: the Mac has one follow effect over `[open, settledType, follows]`, the open effect's and `pickHit`'s own
+`nextSku()` calls are gone, `skuTyped` (state + ref) is set by the SKU input and reset on open, on a hit and on the
+Create row, and an answer is applied only for its own run while untyped (FT.1–FT.5); the phone sheet has one follow
+effect (250 ms timer, run flag, typed ref), an `input.ph-step-input.ph-mono` labelled by the existing "SKU" label with
+placeholder `Required`, Start disabled on an empty or blank box and sending the trimmed value; `SessionsScreen` sets
+`NO_FACTS` on a refused facts read and still calls `onError`, offers "New item" whenever `fresh !== null`, starts a hit
+from its own SKU else the facts' SKU, and refuses a malformed `sku`; `ManagerGroup` lost `canStart`, `skuOf` is gone;
+`proposeSku` encodes the type and is ON_DEMAND (FT.6). No new class, inline style or colour. Each of the 30 rows has a
+test at its boundary that asserts the exact outcome and fails on a wrong one (the stale-answer rows C3(a), C8(d)
+resolve the older ask last; C1(f) fails without the settle; C8(g) malformed fails without the shape check). Declared
+re-derivations change only what the plan lists; the `cr31_c7c` list entry is the disclosed, necessary consequence of
+registering `proposeSku`. Guide 02/04 updated as listed. H1–H8 hold (the box only fills; creating still needs the
+press; no live service in the suite). Assumptions (1)–(5) restate FT/D35–D37 choices; none contradicts 05B or 09D.
+**Notes** (`backlog_manager/MGCd_sku_box_follows_type.md`): a reopened Mac dialog makes one dropped ask for the previous
+type (confirmed with a scratch test, deleted); a hit without a SKU shows the previous box value until its answer; plans
+adding a phone export must declare `cr31_c7c`; the MGCc hanging-Manager note carried.
