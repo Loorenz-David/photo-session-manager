@@ -96,6 +96,30 @@ impl SearchMemory {
 pub const PHONE_WAIT: Duration = Duration::from_secs(10);
 
 impl WorkService {
+    /// Ask whether the supplier holds this exact SKU without joining a wake or changing search memory.
+    pub fn holds_sku(&self, sku: &str) -> Option<bool> {
+        if !matches!(self.key_stored(), Ok(true)) {
+            return None;
+        }
+        {
+            let inner = self.inner();
+            if inner.wake.running() {
+                return None;
+            }
+        }
+        match self.supplier.find_sku(sku) {
+            Ok(held) => Some(held),
+            Err(crate::domain::work::WorkError::Refused) => {
+                let mut inner = self.inner();
+                self.answer_off(&mut inner, OffReason::KeyRefused);
+                let _ = self.recompute(&mut inner, None);
+                self.settle(inner);
+                None
+            }
+            Err(_) => None,
+        }
+    }
+
     /// `items_search_supplier` (09D §5, MC-MG14 §4): the supplier's hits for `text`. Off without
     /// a key; no call below 3 or above 128 characters (trimmed); the kept answer of the same query
     /// with no new call. `types` reads the shop's product types (only when a hit has a category).

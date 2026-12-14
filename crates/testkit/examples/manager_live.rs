@@ -1188,6 +1188,16 @@ fn scenarios(live: &Live) {
         format!("{answers:?}"),
     );
 
+    // MGCc: the exact SKU probe uses Manager's sku= lookup, including case folding.
+    let first = a.app.work.holds_sku("PSMT-01");
+    let folded = a.app.work.holds_sku("psmt-01");
+    let prefix = a.app.work.holds_sku("PSMT-0");
+    live.check(
+        "MGCc·C11(a) Manager's sku lookup holds PSMT-01 in any case and not the prefix PSMT-0",
+        first == Some(true) && folded == Some(true) && prefix == Some(false),
+        format!("{first:?}, {folded:?}, {prefix:?}"),
+    );
+
     // Both apps quit.
     a.app.work.quit(2_000);
     b.app.work.quit(2_000);

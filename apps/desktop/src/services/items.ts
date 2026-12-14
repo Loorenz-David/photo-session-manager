@@ -12,9 +12,9 @@ export async function searchItemsShop(query: string): Promise<Item[]> {
   return unwrap(await commands.itemsSearchShop(query));
 }
 
-/** MC-22 proposal `<sku_prefix>-<NNNN>`, or null when no prefix is set. */
-export async function nextSku(): Promise<string | null> {
-  return unwrap(await commands.itemsNextSku());
+/** House SKU of the type, else the sku_prefix proposal, else null. */
+export async function nextSku(itemType = ''): Promise<string | null> {
+  return unwrap(await commands.itemsNextSku(itemType));
 }
 
 export async function createItem(args: { sku: string; title: string; itemType: string }): Promise<Item> {

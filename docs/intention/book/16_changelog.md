@@ -1006,6 +1006,15 @@ corrections track (MGC1–MGC4).
 Owner, same day: "yes small dot on the avatar" — a small dot on the avatar only when something is wrong (tracking
 refused or offline, completions held), 09D §6.4.
 
+E38. **2026-12-14 — Owner: new SKUs are made as Manager makes them** (05B MC-22 amended; 09D §5, §15 entry 13).
+"On phone it doesn't let me do that, only through pc … it asks me to create an sku as im selecting it from the manager
+application … we should generate that sku just like the manager application generates them … if i have to change it
+then i can do that by going to the session in details": the proposal becomes Manager's house SKU
+`<prefix><N>-<DDMMYY>` (prefix from the item type, number of the day), checked free in the shop and in Manager. Owner's
+answers the same day: every new item, Mac and phone; a type without a house prefix asks for the SKU; the prefix table is
+a fixed copy of Manager's. The phone's New item sheet gets an editable SKU box, so Manager hits can always be started.
+Correction MGC5 (`docs/implementation/corrections_manager.md`).
+
 D41. **2026-12-12 — Any input the photographer makes is Manager activity, through one central signal** (09D MC-MG9
 §1 (d), §15 entry 12; 10I §Time in Manager). Owner, after the Manager track (PR #41) merged into the tape branch:
 "the whole form (property and measurement) counts as start recording time for the task in manager … any form of input

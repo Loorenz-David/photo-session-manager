@@ -608,6 +608,9 @@ impl ItemSupplier for AwakeWatch {
     fn search(&self, text: &str) -> std::result::Result<SupplierPage, WorkError> {
         self.seen(self.supplier.search(text))
     }
+    fn find_sku(&self, sku: &str) -> std::result::Result<bool, WorkError> {
+        self.seen(self.supplier.find_sku(sku))
+    }
     fn preview(&self, preview: &PreviewRef) -> std::result::Result<Vec<u8>, WorkError> {
         self.supplier.preview(preview)
     }

@@ -5,7 +5,11 @@ use crate::{
         item::{Item, ItemOrigin, NewItem},
         session::SessionDto,
     },
-    mechanisms::{naming::folder_key, time::now_ms},
+    mechanisms::{
+        house_sku::{CANDIDATES, day_code, house_number, house_prefix, house_sku},
+        naming::folder_key,
+        time::now_ms,
+    },
     ports::{
         clock::Clock,
         commerce::CommerceAdapter,
@@ -178,6 +182,60 @@ impl<'a> ItemsService<'a> {
             }
         }
         Ok(Some(local))
+    }
+
+    /// Propose the house SKU for an item type, or the configured legacy prefix proposal.
+    pub fn propose_sku(
+        &self,
+        item_type: &str,
+        sku_prefix: Option<&str>,
+        supplier: &dyn Fn(&str) -> Option<bool>,
+    ) -> Result<Option<String>> {
+        let Some(prefix) = house_prefix(item_type) else {
+            return self.next_sku(sku_prefix);
+        };
+        let date = chrono::DateTime::from_timestamp_millis(self.clock.now_ms())
+            .ok_or_else(|| Error::InvalidValue("invalid SKU date".into()))?
+            .with_timezone(&chrono::Local)
+            .date_naive();
+        let day = day_code(date);
+        let mut largest = 0;
+        self.store.transaction(&mut |tx| {
+            for variant in ascii_case_variants(prefix) {
+                for item in tx.items_by_sku_range(&format!("{variant}0"), &format!("{variant}:"))? {
+                    if let Some(n) = house_number(&item.sku, prefix, &day) {
+                        largest = largest.max(n);
+                    }
+                }
+            }
+            Ok(())
+        })?;
+        let first = largest
+            .checked_add(1)
+            .ok_or_else(|| Error::InvalidValue("SKU sequence exhausted".into()))?;
+        let mut ask_shop = self.commerce.is_some();
+        for offset in 0..CANDIDATES {
+            let n = first
+                .checked_add(offset)
+                .ok_or_else(|| Error::InvalidValue("SKU sequence exhausted".into()))?;
+            let candidate = house_sku(prefix, n, &day);
+            if ask_shop {
+                match self
+                    .commerce
+                    .expect("shop configured")
+                    .item_search(&candidate)
+                {
+                    Ok(found) if !found.is_empty() => continue,
+                    Err(_) => ask_shop = false,
+                    _ => {}
+                }
+            }
+            if let Some(true) = supplier(&candidate) {
+                continue;
+            }
+            return Ok(Some(candidate));
+        }
+        Ok(Some(house_sku(prefix, first, &day)))
     }
 
     fn check_shop_sku(&self, sku: &str, item_id: Option<i64>) -> Result<()> {
@@ -388,4 +446,25 @@ impl<'a> ItemsService<'a> {
         })?;
         self.store.item(item_id)
     }
+}
+
+fn ascii_case_variants(prefix: &str) -> Vec<String> {
+    let mut variants = vec![String::new()];
+    for c in prefix.chars() {
+        if c.is_ascii_alphabetic() {
+            let mut other = variants.clone();
+            for v in &mut variants {
+                v.push(c.to_ascii_lowercase());
+            }
+            for v in &mut other {
+                v.push(c.to_ascii_uppercase());
+            }
+            variants.extend(other);
+        } else {
+            for v in &mut variants {
+                v.push(c);
+            }
+        }
+    }
+    variants
 }

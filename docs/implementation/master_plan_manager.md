@@ -722,3 +722,185 @@ ignoring) upholstery, a crash relaunch still latched as before, a single photogr
 ### 12.8 Log
 - v2 2026-12-12 — corrections MGC1–MGC4 planned: two milestones (MGCa screens, Fable; MGCb backend, high), 5 units,
   20 criteria, 76 rows; 0 owner cards.
+
+## 13. Correction MGC5 — the house SKU (owner 2026-12-14; 05B MC-22 amended, 09D §5, §15 entry 13, E38)
+Planned 2026-12-14 from `docs/implementation/corrections_manager.md` row MGC5, book `05B` §"MC-22 amended — the house
+SKU" and `09D` §5 (RATIFIED; E38, commit `d8271ba6`). Branch `feature/manager-sku`, worktree
+`~/Desktop/Developer/Photo-Session-Manager-sku` (from `origin/main` `8830853b`). §1–§12 stand; this section only adds.
+Ids are listed in `docs/implementation/phases_manager_corrections.txt`. Planning prompt:
+`docs/implementation/prompts/reviewer/manager_sku_plan_r1.md`.
+
+### 13.1 Process (flow §10; §3 and §12.1 apply)
+- Two milestones, one runner phase each, strictly sequential; units of at most 8 criteria; a `CHECKPOINT (not
+  approved):` commit per unit; one review, one fix budget and one narrative each. No projection (`projection: no`).
+- **Order:** the backend first (`MGCc_house_sku`: the rule, the probe, the command and the route, so the screens have
+  something to call), then the screens (`MGCd_sku_box_follows_type`, `implementer: fable`). MGCc keeps every window
+  call site compiling (`nextSku(itemType = '')`), so the app between the two behaves as today.
+- `MGCc_house_sku`: the runner's default implementer, `difficulty: normal` (pure rules with enumerated rows; the one
+  silent-failure risk, the probe joining a wake, is pinned by C9). `MGCd_sku_box_follows_type`: `implementer: fable`
+  (owner, this correction's prompt), `difficulty: normal`. No Claude Design: the existing SKU box and sheet styles.
+- Closing gates as §8: MGCc is a backend milestone, MGCd a screen milestone. MGCc's live row (C11) runs through
+  `tools/manager_local/run.sh live`; if the implementer's sandbox cannot start the local Manager, the orchestrator
+  runs it before review (as MG9, MGCb).
+
+| Id | Builds | Units | Criteria | Rows | Implementer | Difficulty | depends_on | Useful on its own |
+|---|---|---|---|---|---|---|---|---|
+| `MGCc_house_sku` | the 27-row house prefix table, day code and number rule in core; the proposal over this Mac's items, the shop and Manager (`sku=` lookup, never waking); `items_next_sku(item_type)`, `GET /items/sku`; bindings; live row | 2 | 11 | 42 | default | normal | `MGCb_relaunch_and_hit_shape` | the proposal exists behind the command and the phone route (screens unchanged) |
+| `MGCd_sku_box_follows_type` | the Mac's SKU box follows the type; the phone's editable, required SKU box that follows the type; "New item" and Manager hits always startable on the phone | 2 | 8 | 30 | fable | normal | `MGCc_house_sku` | MGC5 complete: Manager hits start on the phone; new SKUs as Manager makes them |
+| **Total** | | **4** | **19** | **72** | | | | |
+
+Counts derived from the plan files (`grep -cE '^\| MGC[cd]·C[0-9]+\([a-z]\)'` for rows; distinct `MGC…·C<n>` for
+criteria), 2026-12-14.
+
+### 13.2 Names (registry; exact; new unless marked)
+Core (`crates/core/`; no Manager word, id or contract code: H7):
+- `src/mechanisms/house_sku.rs` (`pub mod house_sku;` in `mechanisms/mod.rs`): `pub const HOUSE_SKU_PREFIXES: [(&str,
+  &str); 27]` (item type, prefix; 05B's order); `pub const CANDIDATES: u64 = 50`; `pub fn house_prefix(item_type: &str)
+  -> Option<&'static str>`; `pub fn day_code(day: chrono::NaiveDate) -> String`; `pub fn house_number(sku: &str,
+  prefix: &str, day: &str) -> Option<u64>`; `pub fn house_sku(prefix: &str, n: u64, day: &str) -> String`.
+- `ItemsService::propose_sku(&self, item_type: &str, sku_prefix: Option<&str>, supplier: &dyn Fn(&str) ->
+  Option<bool>) -> Result<Option<String>>` (`src/services/items.rs`). `ItemsService::next_sku` unchanged (the fallback).
+- `ItemSupplier::find_sku(&self, sku: &str) -> std::result::Result<bool, WorkError>` (`src/ports/work.rs`); implemented
+  by `AwakeWatch` (`src/services/work/wake.rs`).
+- `WorkService::holds_sku(&self, sku: &str) -> Option<bool>` (`src/services/work/supplier.rs`): `Some(true)` held,
+  `Some(false)` free, `None` skip this source.
+
+Integrations, desktop, window:
+- `ManagerAdapter::find_sku` (`crates/integrations/src/work/manager/mod.rs`).
+- `session_actions::next_sku(h: &AppHandles, item_type: &str) -> Result<Option<String>>` (signature changed).
+- Phone route `GET /api/phone/v1/items/sku?item_type=<type>` → `{ "sku": string | null }`, handler `items_sku`
+  (`crates/integrations/src/phone/routes.rs`); `GET /api/phone/v1/items/new` unchanged (its `sku` is the no-type
+  proposal).
+- Command `items_next_sku(item_type: String) -> Option<String>` (`apps/desktop/src-tauri/src/commands/items.rs`); TS
+  `nextSku(itemType = ''): Promise<string | null>` (`apps/desktop/src/services/items.ts`; ON_DEMAND as before).
+- Phone: `proposeSku(token: string, itemType: string, signal?: AbortSignal)` (`apps/desktop/src/phone/api.ts`;
+  `PHONE_CLASSES` ON_DEMAND); `SKU_FOLLOW_MS = 250` (`phone/components/NewItemSheet.tsx`); `NewItemSheet` props `sku:
+  string | null`, `follows: boolean`, `propose: (itemType: string) => Promise<string | null>`, `onStart(item_type:
+  string, sku: string)`; `NO_FACTS = { sku: null, types: [], types_failed: true }` (`SessionsScreen.tsx`); removed:
+  `ManagerGroup`'s `canStart` prop, `SessionsScreen`'s `skuOf`.
+- Texts (exact): phone `TEXT.skuPlaceholder = 'Required'` (the Mac's placeholder); the phone's heading without a
+  proposal is `TEXT.newItem` (`New item`), with one `newItemHeading(sku)` (`New item · <SKU>`, unchanged). No new Mac
+  text; the refusals at create are 05B's, unchanged.
+- Log lines: none new (the probe logs as every call: `work.call session-manager/items/search kind=user status=…`; the
+  query is never logged, §4.7).
+- Test stems: `crates/testkit/tests/suite/manager/{mgcc_house_sku.rs, mgcc_probe.rs}`; unit tests in
+  `crates/core/src/mechanisms/house_sku.rs`; `crates/testkit/examples/manager_live.rs` row `MGCc·C11(a)`; window
+  `features/sessions/__tests__/mgcd_sku_box.test.tsx`, `phone/__tests__/mgcd_phone_sku.test.tsx`. Fixture constants
+  `DAY_MS = 1_797_249_600_000` (2026-12-14T12:00:00Z, `141226`), `NEXT_DAY_MS = 1_797_336_000_000` (`151226`).
+
+### 13.3 Contracts (plans implement them verbatim)
+- **HS-1 — the table (05B House SKU 1).** `HOUSE_SKU_PREFIXES` holds exactly 05B's 27 pairs. `house_prefix(t)`: the
+  first pair whose type equals `t.trim()` under `to_lowercase()` on both sides; else `None`.
+- **HS-2 — day and number (05B House SKU 2–3).** `day_code(d)` = `d.format("%d%m%y")`. `house_sku(p, n, day)` =
+  `format!("{p}{n}-{day}")`. `house_number(sku, p, day)`: `s = sku.trim()`; the first `p.len()` bytes of `s` equal `p`
+  ignoring ASCII case (and are a char boundary); the rest ends with `day`; strip `day`, then at most one trailing `-`;
+  what is left is non-empty, ASCII digits only, and parses as `u64` → `Some(n)`; anything else → `None`.
+- **HS-3 — the proposal (05B House SKU 1–5).** `propose_sku(type, sku_prefix, supplier)`:
+  1. no house prefix → `self.next_sku(sku_prefix)` (today's rule, unchanged; D31);
+  2. `day` = `day_code` of the local date of `clock.now_ms()` (`chrono::DateTime::from_timestamp_millis(ms)` with
+     `chrono::Local`; D32);
+  3. `largest` = the maximum `house_number` over the items read, in one transaction, by `tx.items_by_sku_range(v + "0",
+     v + ":")` for every ASCII-letter-case variant `v` of the prefix (≤ 8 for the table; no new SQL; D33), else 0;
+     `N = largest + 1` (`checked_add`; overflow → `InvalidValue("SKU sequence exhausted")` as `next_sku`);
+  4. for `k` in `0..CANDIDATES`: `c = house_sku(prefix, N + k, day)`; if the shop is configured and still asked:
+     `item_search(c)` non-empty → held, next `k`; an error → the shop is not asked again (this proposal). If the shop
+     does not hold `c` and Manager is still asked: `supplier(c)` = `Some(true)` → held, next `k`; `None` → Manager is
+     not asked again. Otherwise `c` is the proposal (D27);
+  5. all `CANDIDATES` held → `house_sku(prefix, N, day)` (D30). The proposal never fails because of the shop or Manager.
+- **HS-4 — Manager's lookup (contract §5.1).** `ManagerAdapter::find_sku(sku)`: `t = sku.trim()`; outside 3…128
+  characters → `Ok(false)` with no call; else one `GET <server>/api/v1/session-manager/items/search?sku=<t>` (only that
+  parameter, `wire::query`), `X-Beyo-Activity: user`, the key, the 15 s timeout (the adapter's `call`); the page parsed
+  by `wire::search`; `Ok(true)` iff a hit's `sku`, trimmed, equals `t` under `to_lowercase()`. Errors are the adapter's
+  (AD.3). `AwakeWatch::find_sku` = `self.seen(self.supplier.find_sku(sku))` (WJ.3: a non-asleep answer still releases
+  the outbox's wait).
+- **HS-5 — the probe never waits (05B House SKU 4; 09D §6.7, MC-MG15 §1).** `WorkService::holds_sku(sku)`: no key
+  stored → `None`, no call; a wake flow running (`inner.wake.running()`) → `None`, no call (D28); else the call, made
+  without holding the service's lock: `Ok(b)` → `Some(b)`; `Err(Refused)` → tracking Off `KeyRefused` exactly as the
+  search's 401 branch (`answer_off`, `recompute`, `settle`; 09D §4; D29) and `None`; any other error → `None`. It never
+  calls `wake.join` or `wake.lift`, never reads or writes `inner.search`, never emits `WorkSearchReady`.
+- **HS-6 — one shared action (05B "every new item … Mac and phone"; 09D §5).** `session_actions::next_sku(h, t)` =
+  `items(h).propose_sku(t, h.settings.sku_prefix.as_deref(), &|sku| h.work.holds_sku(sku))`. The Mac's
+  `items_next_sku(item_type)` and the phone's `GET /items/sku?item_type=` (absent = `""`) call it; `GET /items/new`
+  calls it with `""`. The phone route is a read: a token is required as for the other reads; no activity signal (D6).
+- **FT — the box follows the type (05B Where it shows; 09D §5).**
+  1. Each new-item box has a value and a `typed` flag. Any change the photographer makes in the box (clearing
+     included) sets `typed`. `typed` is reset when the Mac dialog opens, when a Manager hit or the Create row is
+     chosen, and when a phone sheet opens.
+  2. `follows` = not `typed` and the start has no SKU of its own (a Manager hit with `sku`). While it follows, the
+     **settled** type (unchanged for 250 ms: Mac `SKU_CHECK_DEBOUNCE_MS`, phone `SKU_FOLLOW_MS`) is asked (Mac
+     `nextSku(type)`, phone `proposeSku(token, type)`); an answer is applied only if it answers the latest ask and
+     `typed` is still false: value = answer, or empty for `null` (D35).
+  3. Start: the Mac asks for `''` when the dialog opens (the type is empty). A phone sheet starts from the hit's own SKU,
+     else the facts' `sku` (else empty), and asks when it opens only if it follows and its type is not empty (a hit's
+     proposed type).
+  4. What is sent is the trimmed value; an empty or blank value cannot be started (Mac `canCreate`, phone `Start
+     shooting` disabled).
+  5. A failed read, or an answer whose `sku` is neither a string nor `null`, leaves the value as it is and shows
+     nothing (D37).
+  6. Phone only: "New item" is offered whenever the facts are known (`fresh !== null`); Manager rows are never
+     disabled; a refused facts read sets `NO_FACTS` (D38) and still calls `onError`.
+
+### 13.4 Delegated choices (each one sentence in a narrative's "Choices made for you")
+- **D25** The proposal for a type is its own call (`items_next_sku(item_type)`, phone `GET /items/sku`); `GET /items/new`
+  stays as it is, so the shop's types are not read again at each type change.
+- **D26** Manager is asked with `sku=` (contract §5.1) and holds a candidate only on an exact match ignoring case; the
+  call carries `user` (a photographer's dialog asks it) and never wakes Manager.
+- **D27** For each candidate the shop is asked first and Manager only when the shop does not hold it.
+- **D28** While Manager is being woken (a flow runs), it is not asked at all: it is known asleep.
+- **D29** A key refused during a proposal turns tracking off, as any refusal of the key does.
+- **D30** When 50 numbers in a row are held, the proposal is the first one, and creating it is refused visibly, as the
+  earlier proposal did.
+- **D31** A type without a house prefix gets exactly the earlier `<sku_prefix>-<NNNN>` proposal (shop-checked, as
+  before), and none without a prefix.
+- **D32** "Today" is this Mac's local calendar day; the tests fix the clock at noon UTC.
+- **D33** Counting reads only the items whose SKU starts with the prefix in any letter case (through the existing SKU
+  index, no new query).
+- **D34** Stored SKUs are compared trimmed, as Manager's own count does.
+- **D35** The box asks again once the type has stopped changing for a quarter of a second, and only the answer for the
+  type chosen last is used.
+- **D36** Once the photographer types in the box (clearing it too), it stops following until the dialog or sheet is
+  opened again or another start (a Manager card, Create, New item) is chosen.
+- **D37** If the proposal cannot be read, the box keeps what it shows and no message appears.
+- **D38** On the phone, if the Mac cannot give the New item facts, the sheet still opens, with an empty SKU box and a
+  typed type.
+- **D39** The house prefix is found ignoring the type's letter case (the book), while Manager's own lookup is
+  case-sensitive; for the shop's types, which are Manager's category names, both give the same prefix.
+
+### 13.5 Declared re-derivations (old → new; each plan lists them)
+- MGCc: `mg6_pick.rs` `mg6_c9c_no_sku_in_manager` — `session_actions::next_sku(&h)` → `next_sku(&h, "")`; outcome
+  unchanged. Stay green unchanged: `p07 c5e_next_sku_…`, `p13 c9g_next_sku_…`, `cr24_c4a`, `cr24_c4b` (the fallback and
+  `GET /items/new` are today's), `cr32_query_plans` (no new SQL).
+- MGCd: `mg8_search_group.test.tsx` `mg8_c4b` (the second `nextSku` call carries `'Chair'` and comes after the settle
+  delay); `mgca_phone_cards.test.tsx` `mgca_c11b` (the no-SKU hit enabled; renamed `…_still_starts`) and `mgca_c11c` (SKU
+  read from the box); `cr24_start_session.test.tsx` `cr24_c10a` (SKU read from the box); `mg8_phone_manager.test.tsx`
+  `mg8_c12a`, `mg8_c12b` (SKU read from the box). Posted bodies unchanged.
+
+### 13.6 Sequencing and contract resolution
+`MGCb_relaunch_and_hit_shape` (APPROVED) → `MGCc_house_sku` → `MGCd_sku_box_follows_type`, strictly. A run that stops
+after MGCc leaves the app as today on screen (the Mac asks the no-type proposal, which is the earlier one; the phone
+still needs a proposal for a Manager hit), with the house SKU reachable through the command and `GET /items/sku`.
+| Book rule | Milestone · rows |
+|---|---|
+| 05B House SKU 1 (table, lookup) | MGCc·C1, C4(d) |
+| 05B House SKU 2 (day) | MGCc·C2, C4(c) |
+| 05B House SKU 3 (number) | MGCc·C3, C4 |
+| 05B House SKU 4 (free elsewhere): the shop | MGCc·C6 |
+| 05B House SKU 4: Manager, never waiting (09D §6.7, MC-MG15 §1, MC-MG16) | MGCc·C7–C9, C11 |
+| 05B House SKU 5 (fallback, none) | MGCc·C5, C10(a)(c); MGCd·C1(d), C8(b) |
+| 05B M29 addendum | MGCc·C4, C6, C8 |
+| 05B Where it shows — the Mac | MGCd·C1–C5 |
+| 05B Where it shows — the phone; 09D §5 phone bullet | MGCd·C6–C8 |
+| 09D §5 pick bullet (a hit without a SKU) | MGCd·C4(a), C8(e) |
+| 09D §5 "one shared action" | MGCc·C10 |
+| 09D §4 (a 401) | MGCc·C9(f) |
+
+### 13.7 Fold-back notes (for the orchestrator; planning edits no book text)
+- 09D MC-MG16's table has no row for the SKU proposal's lookup. Proposed: "item lookup by `sku` for a SKU proposal |
+  `user` | no" (05B House SKU 4 already says it never waits for a wake).
+- 05B House SKU 4 "not asked again for this proposal": D28 reads "asleep" as also covering "a wake flow is running";
+  proposed wording for the book if the owner agrees.
+- §11's phone routes gain `GET /api/phone/v1/items/sku` (HS-6).
+
+### 13.8 Log
+- v3 2026-12-14 — correction MGC5 planned: two milestones (MGCc backend, default implementer; MGCd screens, fable), 4
+  units, 19 criteria, 72 rows; 0 owner cards.

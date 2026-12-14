@@ -89,6 +89,8 @@ export const TEXT = {
   changeOnMac: 'Change this on the Mac',
   newItem: 'New item',
   sku: 'SKU',
+  /** MGC5 (master_plan_manager.md §13.2): the New item sheet's empty SKU box (the Mac's placeholder). */
+  skuPlaceholder: 'Required',
   type: 'Type',
 } as const;
 

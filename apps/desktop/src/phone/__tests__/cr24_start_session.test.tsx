@@ -161,7 +161,7 @@ test('cr24_c10a_new_item_starts_with_the_next_sku_and_a_type', async () => {
   await searchOak();
   await click(screen.getByRole('button', { name: 'New item · PSM-0502' }));
   const sheet = screen.getByTestId('new-item-sheet');
-  expect(within(sheet).getByText('PSM-0502')).toBeTruthy();
+  expect((within(sheet).getByLabelText('SKU') as HTMLInputElement).value).toBe('PSM-0502');
   expect(within(sheet).getAllByRole('radio').map(option => option.textContent)).toEqual(['Lamps', 'Tables']);
   await click(within(sheet).getByRole('radio', { name: 'Lamps' }));
   env.mac.hold();

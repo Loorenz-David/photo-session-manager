@@ -222,11 +222,12 @@ it('mg8_c4b_a_hit_without_sku_gets_the_proposed_sku', async () => {
   vi.mocked(searchItemsSupplier).mockResolvedValue(hits([{ ...NO_SKU, proposed_type: 'Chair' }]));
   vi.mocked(itemPickSupplier).mockResolvedValue(item({ id: 7, sku: 'PSM-0042', barcode: 'PSMA-05' }));
   open();
-  await waitFor(() => expect(nextSku).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(nextSku).toHaveBeenCalledExactlyOnceWith(''));
   fireEvent.change(box(), { target: { value: 'PSMA' } });
   fireEvent.click(await screen.findByText('PSMA-05'));
+  // MGCd (FT.2): the picked hit's type is asked once it has settled.
+  await waitFor(() => expect(nextSku).toHaveBeenLastCalledWith('Chair'));
   await waitFor(() => expect(screen.getByLabelText('SKU')).toHaveValue('PSM-0042'));
-  expect(nextSku).toHaveBeenCalledTimes(2);
   expect(screen.getByText('Barcode PSMA-05 · from Manager')).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Create session' })).not.toBeDisabled());
   fireEvent.click(screen.getByRole('button', { name: 'Create session' }));

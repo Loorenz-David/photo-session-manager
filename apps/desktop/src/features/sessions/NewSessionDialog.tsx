@@ -78,6 +78,14 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   const [step, setStep] = useState<PropertiesStep | null>(null);
   // MG8 (09D §5, card 5): the Manager hit being made into a new item (the new-item step, prefilled from it).
   const [picked, setPicked] = useState<ManagerHit | null>(null);
+  // MGC5 (05B Where it shows; master_plan_manager.md §13 FT): the box follows the settled type until the photographer
+  // changes it (clearing included); reset on open, on a Manager hit and on the Create row.
+  const [skuTyped, setSkuTypedState] = useState(false);
+  const skuTypedRef = useRef(false);
+  const setSkuTyped = (typed: boolean) => {
+    skuTypedRef.current = typed;
+    setSkuTypedState(typed);
+  };
   const skuInput = useRef<HTMLInputElement>(null);
   const currentTitle = useRef('');
 
@@ -87,8 +95,13 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   currentTitle.current = title;
   const typedSku = sku.trim();
   const debouncedSku = useDebounced(typedSku, SKU_CHECK_DEBOUNCE_MS);
+  const debouncedType = useDebounced(itemType, SKU_CHECK_DEBOUNCE_MS);
+  // The type once unchanged for SKU_CHECK_DEBOUNCE_MS (null while it is still changing, e.g. just after reopening).
+  const settledType = debouncedType === itemType ? itemType : null;
+  // FT.2: a Manager hit with its own SKU keeps it; otherwise the box follows until typed in.
+  const follows = !skuTyped && !picked?.sku;
 
-  // Fresh state and a fresh SKU proposal each time the dialog opens.
+  // Fresh state each time the dialog opens (the follow effect below asks the proposal for the empty type).
   useEffect(() => {
     if (!open) return;
     setQuery('');
@@ -104,14 +117,23 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     setError(null);
     setStep(null);
     setPicked(null);
+    setSkuTyped(false);
+  }, [open]);
+
+  // FT.2–FT.5: one ask per settled type while the box follows; only this run's answer is applied, and only while the
+  // box is still untyped; a failed read leaves the box as it is.
+  useEffect(() => {
+    if (!open || !follows || settledType === null) return;
     let alive = true;
-    nextSku()
-      .then(proposal => alive && setSku(current => current || (proposal ?? '')))
+    nextSku(settledType)
+      .then(proposal => {
+        if (alive && !skuTypedRef.current) setSku(proposal ?? '');
+      })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [open]);
+  }, [open, settledType, follows]);
 
   useEffect(() => {
     if (!open || !debouncedTitle) {
@@ -237,14 +259,17 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     void openAction.run(item);
   }
 
-  /** MG8 (card 5): an unfolded Manager hit opens the new-item step prefilled: its SKU (else the proposal), its type. */
+  /**
+   * MG8 (card 5): an unfolded Manager hit opens the new-item step prefilled: its SKU, its type. MGC5 (09D §5): a hit
+   * without a SKU gets the house SKU of its type through the follow effect.
+   */
   function pickHit(hit: ManagerHit) {
     setPicked(hit);
     setCreating(true);
     setError(null);
+    setSkuTyped(false);
     setItemType(hit.proposed_type ?? '');
-    if (hit.sku !== null) { setSku(hit.sku); return; }
-    nextSku().then(proposal => { if (proposal) setSku(proposal); }).catch(() => undefined);
+    if (hit.sku !== null) setSku(hit.sku);
   }
 
   const createAction = useAction(async () => {
@@ -289,7 +314,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
                     line={resultLine({ sku: item.sku, type: item.item_type, where: inShop(item) ? 'in the shop' : 'local item', barcode: item.barcode, typed: title, folded: manager.folded.has(foldKey(item)) })} />
                 ))}
                 {showCreate && (
-                  <CommandItem value="create" onSelect={() => { setPicked(null); setCreating(true); }} disabled={openAction.busy} className="result-row">
+                  <CommandItem value="create" onSelect={() => { setPicked(null); setSkuTyped(false); setCreating(true); }} disabled={openAction.busy} className="result-row">
                     <span className="result-thumb" aria-hidden>
                       <Plus />
                     </span>
@@ -321,6 +346,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
                 value={sku}
                 onChange={event => {
                   setSku(event.target.value);
+                  setSkuTyped(true);
                   setError(null);
                 }}
                 placeholder="Required"

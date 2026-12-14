@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { coverUrl, type ItemHit, type ManagerHit, type NewItem, newItem, searchShop, type SessionRow, type StartFrom } from '../api';
+import { coverUrl, type ItemHit, type ManagerHit, type NewItem, newItem, proposeSku, searchShop, type SessionRow, type StartFrom } from '../api';
 import { loadDecoder } from '../barcode';
 import { phoneClient, phoneReads, pk, usePhoneQuery } from '../query';
 import { newItemHeading, TEXT } from '../state';
@@ -35,6 +35,8 @@ type Hits = { q: string; hits: ItemHit[] };
 type Shop = { q: string; hits: ItemHit[]; failed: boolean };
 
 /** §6 v13: "<n> photos" / "1 photo". */
+/** MGC5 (master_plan_manager.md §13 FT.6, D38): the New item facts when the Mac refused them. */
+const NO_FACTS: NewItem = { sku: null, types: [], types_failed: true };
 const photosText = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
 
 function Row({ token, row, onOpen }: { token: string; row: SessionRow; onOpen: (row: SessionRow) => void }) {
@@ -177,7 +179,8 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
     };
   }, [q, token, starting]);
 
-  // CR24 PS9: the New item facts, read once per showing when the box first has text.
+  // CR24 PS9: the New item facts, read once per showing when the box first has text. MGC5 (FT.6, D38): refused, the
+  // sheet still opens (no proposal, typed type).
   const freshRead = useRef(false);
   useEffect(() => {
     if (!starting || freshRead.current || text.trim() === '') return;
@@ -186,8 +189,19 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
       .then(answer => {
         if (alive.current) setFresh(answer);
       })
-      .catch(error => failed.current(error));
+      .catch(error => {
+        if (alive.current) setFresh(NO_FACTS);
+        failed.current(error);
+      });
   }, [starting, text, token]);
+
+  /** MGC5 (FT.2, FT.5): the house SKU for a type; an answer whose `sku` is neither a string nor `null` is refused. */
+  const propose = useCallback(async (itemType: string): Promise<string | null> => {
+    const answer = await proposeSku(token, itemType);
+    const sku = (answer as { sku?: unknown } | null)?.sku;
+    if (typeof sku === 'string' || sku === null) return sku;
+    throw new Error('malformed SKU proposal');
+  }, [token]);
 
   /** CR24 PS11: a picture chosen: its first barcode goes into the box as if typed; none → "No barcode found". */
   const scanned = async (file: File | undefined) => {
@@ -223,8 +237,6 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
 
   // MG8 (09D §5, master plan §11): Manager's hits for the box's text, at the shop search's pace.
   const manager = useManagerSearch({ token, q, enabled: starting, delayMs: SHOP_SEARCH_MS });
-  /** MG8 (09D §5): the SKU a Manager hit starts with: its own, else the Mac's next free one. */
-  const skuOf = (hit: ManagerHit): string | null => hit.sku ?? fresh?.sku ?? null;
 
   const current = searched === q && q !== '';
   const answered: Found | null = !current ? null : sessionsFound.data ? { q, rows: sessionsFound.data } : sessionsFound.error ? { q, rows: [] } : null;
@@ -280,21 +292,20 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
             {shopNow === null && <p className="ph-sessions-empty">{TEXT.searchingShop}</p>}
             {shopNow?.failed && <p className="ph-sessions-empty">{TEXT.shopUnavailable}</p>}
           </>}
-          {starting && <ManagerGroup token={token} view={manager} canStart={hit => fresh !== null && skuOf(hit) !== null} onTap={setPicked} />}
-          {starting && freshSku !== null && <h2 className="ph-sessions-heading">
-            <button type="button" className="ph-sessions-new" onClick={() => setSheet(true)}>{newItemHeading(freshSku)}</button>
+          {starting && <ManagerGroup token={token} view={manager} onTap={setPicked} />}
+          {starting && fresh !== null && <h2 className="ph-sessions-heading">
+            <button type="button" className="ph-sessions-new" onClick={() => setSheet(true)}>{freshSku !== null ? newItemHeading(freshSku) : TEXT.newItem}</button>
           </h2>}
         </>}
     </div>
-    {sheet && fresh !== null && freshSku !== null && <NewItemSheet sku={freshSku} types={fresh.types} typesFailed={fresh.types_failed}
-      onClose={() => setSheet(false)} onStart={item_type => {
+    {sheet && fresh !== null && <NewItemSheet sku={freshSku} follows propose={propose} types={fresh.types} typesFailed={fresh.types_failed}
+      onClose={() => setSheet(false)} onStart={(item_type, sku) => {
         setSheet(false);
-        onStart?.({ kind: 'new', sku: freshSku, title: q, item_type }, freshSku, q === '' ? freshSku : q);
+        onStart?.({ kind: 'new', sku, title: q, item_type }, sku, q === '' ? sku : q);
       }} />}
-    {picked !== null && fresh !== null && skuOf(picked) !== null && <NewItemSheet sku={skuOf(picked) ?? ''} types={fresh.types} typesFailed={fresh.types_failed}
-      barcode={picked.barcode} proposedType={picked.proposed_type}
-      onClose={() => setPicked(null)} onStart={item_type => {
-        const sku = skuOf(picked) ?? '';
+    {picked !== null && fresh !== null && <NewItemSheet sku={picked.sku ?? freshSku} follows={picked.sku === null} propose={propose}
+      types={fresh.types} typesFailed={fresh.types_failed} barcode={picked.barcode} proposedType={picked.proposed_type}
+      onClose={() => setPicked(null)} onStart={(item_type, sku) => {
         setPicked(null);
         // The Mac names the item by its SKU (Manager gives no title).
         onStart?.({ kind: 'supplier', supplier_id: picked.supplier_id, folded: null, sku, title: '', item_type, barcode: picked.barcode }, sku, sku);

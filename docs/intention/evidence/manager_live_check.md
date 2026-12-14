@@ -5,10 +5,10 @@ Written by `tools/manager_local/run.sh live`: our backend (the real Manager adap
 (`psm_local_manager`, seeded with 09D §14.1's items). Production Manager, its wake service and
 Shopify were never called. Manager's own records were read back between steps (`run.sh read --json`).
 
-- Date: 2026-12-12 18:02 CET
-- Manager commit: `944cb02c`
-- Session Manager commit: `85035f40`
-- Result: **31 passed, 0 failed**
+- Date: 2026-12-14 09:29 CET
+- Manager commit: `be2465fb`
+- Session Manager commit: `18bf2e7c`
+- Result: **32 passed, 0 failed**
 
 ## Checks
 
@@ -49,8 +49,9 @@ Shopify were never called. Manager's own records were read back between steps (`
   PASS  MG9·C4(b) PSMT-03 (paused) published from the second instance: markTimeInaccurate false; step done, not marked
   PASS  MG9·C4(c) republish PSMT-01 from the second instance → already_completed; still not marked
   PASS  MG9·C5(a) PSMT-01 corrected twice → marked, then already_marked
+  PASS  MGCc·C11(a) Manager's sku lookup holds PSMT-01 in any case and not the prefix PSMT-0
   PASS  MG9·C6(b) the host guard: every call went to 127.0.0.1
-  (79 calls through the host guard, 0 elsewhere; 14 s)
+  (82 calls through the host guard, 0 elsewhere; 14 s)
 - MG9·C6(b) production untouched
   PASS  MG9·C6(b) the run ended normally (no call refused by the host guard)
   PASS  MG9·C6(b) Manager's repository status is empty before and after

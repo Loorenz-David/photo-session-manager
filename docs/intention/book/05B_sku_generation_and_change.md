@@ -43,3 +43,48 @@ an attribute edit.
 attributed from, the one folder named by its stored key; the export folder and `item.json` use
 the current SKU; after the next publish the shop product's variant SKU equals the current SKU.
 No proposal is ever confirmed while the shop holds that SKU on another product (when reachable).
+
+## MC-22 amended — the house SKU, as Manager makes it (owner 2026-12-14, E38; correction MGC5)
+
+Owner: "we should generate that sku just like the manager application generates them … so that i don't have to
+manually create it but they are automatically made like the manager does today; if i have to change it then i can do
+that by going to the session in details". Decisions the same day: **every new item** (a Manager pick and a plain
+"Create '…'", on the Mac and on the phone); a type without a house prefix **asks for the SKU**; the prefix table is a
+**fixed copy of Manager's**. This replaces **Proposal** above; the stored folder key, SKU change, export, publish and
+M29 are unchanged.
+
+**House SKU.** `<prefix><N>-<DDMMYY>`, e.g. `Ch3-141226` (Manager: `domain/items/sku_prefixes.py`,
+`services/queries/items/suggest_item_sku.py`; Manager's suggestion route needs a signed-in user, so the app computes the
+same value itself).
+1. **Prefix.** From the item type, through a fixed table copied from Manager's `ITEM_CATEGORY_SKU_PREFIXES` (keyed by
+   Manager's category names, which are the shop's product types: 09D §5): Armchairs `Ach`, Bar Cabinets `Bc`, Bedside
+   Tables `Bst`, Bookshelves `Bsh`, Carpets `Cpt`, Chest of Drawers `Chd`, Coffee Tables `Ct`, Dining Chairs `Ch`,
+   Dining Tables `T`, Easy Chairs `Esc`, Hall Tables `Ht`, Highboards `Hb`, Lamps `Lp`, Mirrors `M`, Nest Of Tables
+   `Nt`, Porcelain `Prc`, Posters `Pst`, Seating Benches `Stb`, Secretary Cabinets `Sct`, Shelving Units `Shu`,
+   Sideboards `Sd`, Side Tables `Sdt`, Sofas `Sf`, Stools `Sto`, Storage Cabinets `Stc`, Wardrobes `Wdb`, Writing Desks
+   `Wd` (27). The type matches a key trimmed and ignoring case (09D §5's rule for types). The table lives in core as
+   data, with no Manager word in core (H7); a change in Manager's table needs an app update (owner: fixed copy).
+2. **Day.** `DDMMYY` = the Mac's local calendar day when the proposal is made (Manager's form uses the device's local
+   day too).
+3. **Number.** `N` = 1 + the largest `n` among this Mac's items whose SKU matches `^<prefix>(\d+)-?<DDMMYY>$` ignoring
+   case (Manager's pattern: the number follows the prefix directly, so `Sd` never matches `Sdt3` and `Ch` never matches
+   `Chd1`; the dash is optional), or 1. No padding.
+4. **Free elsewhere.** Starting at `N`, a candidate is skipped while the shop finds it on a product (`item.search`, as
+   today) **or** Manager holds an item with that SKU (Manager's item search by `sku`, exact match ignoring case), up to
+   50 candidates. A source that is not configured, unreachable, asleep or failing is not asked again for this
+   proposal; the proposal never waits for Manager to wake (09D MC-MG15) and never fails because of it. Nothing is
+   reserved: two Macs proposing at the same moment are told apart by the existing refusals at create (SKU collision,
+   "already in the shop"), as Manager's own form is.
+5. **No house prefix** (no type chosen yet, or a type not in the table): the earlier `<sku_prefix>-<NNNN>` proposal when
+   `sku_prefix` is set, otherwise no proposal: the SKU box starts empty and is required, on the Mac and on the phone.
+
+**Where it shows.** The SKU box of a new item (Mac New session; phone New item sheet) is filled with the house SKU of
+the chosen type, and **follows the type** while the photographer has not typed in it (a changed type proposes again; a
+typed SKU is kept). A Manager hit that has its own SKU keeps it (09D §5). The box stays editable; the SKU sent is what
+the box holds at confirmation; the checks at create are unchanged. On the phone the New item sheet gains this editable
+SKU box (required), so a Manager hit and "New item" can always be started, with or without a proposal. Later changes go
+through the session's details as today (SKU change above).
+
+**Invariant (M29 addendum).** A proposed house SKU has the table's prefix for the item's type, today's date code, and a
+number one above the largest of that prefix and day on this Mac, skipping only numbers the shop or Manager were found
+to hold.

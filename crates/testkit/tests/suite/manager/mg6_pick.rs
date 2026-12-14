@@ -193,7 +193,7 @@ fn mg6_c9b_05b_refusals() {
 fn mg6_c9c_no_sku_in_manager() {
     let a = keyed();
     let h = a.app.handles();
-    let proposed = session_actions::next_sku(&h)
+    let proposed = session_actions::next_sku(&h, "")
         .unwrap()
         .unwrap_or_else(|| "PSMT-0500".into());
     a.fake_manager().script(

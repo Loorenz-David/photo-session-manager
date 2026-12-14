@@ -595,9 +595,11 @@ pub fn pick_supplier(h: &AppHandles, pick: &SupplierPick) -> Result<Item> {
     h.store.item(item.id)
 }
 
-/// SX8 (`items_next_sku`'s body, MC-22): the next free SKU with the settings' prefix.
-pub fn next_sku(h: &AppHandles) -> Result<Option<String>> {
-    items(h).next_sku(h.settings.sku_prefix.as_deref())
+/// E38: propose a house SKU for the item type, or the configured prefix's earlier proposal.
+pub fn next_sku(h: &AppHandles, item_type: &str) -> Result<Option<String>> {
+    items(h).propose_sku(item_type, h.settings.sku_prefix.as_deref(), &|sku| {
+        h.work.holds_sku(sku)
+    })
 }
 
 /// SX8 (`item_types_list`'s body): the shop's product types (`NoIntegration` without a shop).
