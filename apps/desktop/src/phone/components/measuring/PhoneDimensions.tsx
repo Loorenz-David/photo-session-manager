@@ -118,7 +118,8 @@ export function PhoneDimensions({ measure, run, notice }: { measure: Measure; ru
 }
 
 /**
- * One even row (54 px): number, name, value with its unit (empty: —). An unavailable step is dimmed and not chosen.
+ * One even row (54 px): number, name, value with its unit (empty: —). An unavailable step is dimmed, says why in its
+ * value slot (a phone shows no tooltip), and is not chosen.
  * MTC3 (10I §Corrections 4): a row of a step not measured (`measured = false`) that is not the current one shows a
  * small warning dot and "Not measured" in its value slot, so "6 of 7" always shows which one is missing.
  */
@@ -128,7 +129,9 @@ function Row({ number, name, value, step, beyond = false, missing = false, onCho
     title={step.available ? undefined : step.reason ?? undefined} onClick={onChoose}>
     <span className="pm-row-number">{number}</span>
     <span className="pm-row-name">{name}{beyond && <span className="pm-row-beyond"> beyond the count</span>}</span>
-    {shown
+    {!step.available && step.reason
+      ? <span className="pm-row-reason">{step.reason}</span>
+      : shown
       ? <span className="pm-row-value pm-mono">{shown.number}<span className="pm-row-unit">{shown.unit}</span></span>
       : missing
         ? <span className="pm-row-missing"><span className="pm-row-missing-dot" aria-hidden="true" />{NOT_MEASURED}</span>

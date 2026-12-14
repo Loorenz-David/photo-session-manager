@@ -359,7 +359,7 @@ fn mt1_c7b_unusable_dimensions_are_unavailable_with_their_reason() {
             (
                 "foot_height",
                 false,
-                Some("Not a field of this item's form")
+                Some("Not in this item's form: add it with Customize fields")
             ),
             ("material", false, Some("Not a length field")),
             ("rail", false, Some("This field has no cm unit")),
@@ -759,7 +759,7 @@ fn mt1_c10e_a_field_gone_from_the_form_fails_the_press_and_moves_on() {
     assert!(!run.steps[0].available);
     assert_eq!(
         run.steps[0].reason.as_deref(),
-        Some("Not a field of this item's form")
+        Some("Not in this item's form: add it with Customize fields")
     );
     assert_eq!(run.position, at(1, None));
     let notice = run.notice.unwrap();

@@ -213,7 +213,7 @@ impl MeasuringService {
                 let reason = if d.field_missing {
                     Some("This field is not in the shop")
                 } else if field.is_none() {
-                    Some("Not a field of this item's form")
+                    Some("Not in this item's form: add it with Customize fields")
                 } else if kind == StepKind::Other {
                     Some("Not a length field")
                 } else if kind == StepKind::Dimension
