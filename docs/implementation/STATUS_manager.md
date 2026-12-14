@@ -23,6 +23,8 @@ production Manager is never written; live checks run against `tools/manager_loca
 | `MG9_live_check` | APPROVED 2026-12-12 (`ff06db4d`, with notes) | `narratives/MG9_live_check.md` |
 | `MGCa_header_avatar_and_cards` | APPROVED 2026-12-12 (`79c1fbeb`, with notes) | `narratives/MGCa_header_avatar_and_cards.md` |
 | `MGCb_relaunch_and_hit_shape` | APPROVED 2026-12-12 (`680f352a`, with notes) | `narratives/MGCb_relaunch_and_hit_shape.md` |
+| `MGCc_house_sku` | NOT_STARTED (planned 2026-12-14; branch `feature/manager-sku`) | `narratives/MGCc_house_sku.md` (draft) |
+| `MGCd_sku_box_follows_type` | NOT_STARTED (planned 2026-12-14; branch `feature/manager-sku`) | `narratives/MGCd_sku_box_follows_type.md` (draft) |
 
 - **2026-12-11: plans written** (planner Claude Opus 5.5; handoff `handoffs/reviewer/handoff_manager_plan_r1.md`).
   9 milestones, 24 units, 123 criteria, 312 rows (`master_plan_manager.md` §7). No owner card.

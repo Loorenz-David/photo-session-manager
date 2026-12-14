@@ -5,3 +5,6 @@
 # Try-outs and MGCb's live row run against the isolated local Manager (tools/manager_local/run.sh; Docker's Postgres on :5433 and Redis on :6380 must be up). Production Manager and Shopify are never called; Manager's repository is never edited.
 MGCa_header_avatar_and_cards
 MGCb_relaunch_and_hit_shape
+# MGC5 (owner 2026-12-14, E38; book 05B MC-22 amended, 09D §5, §15 entry 13; master_plan_manager.md §13; branch feature/manager-sku, worktree ../Photo-Session-Manager-sku): the house SKU <prefix><N>-<DDMMYY>. MGCc (backend: the rule, the shop and Manager probe that never wakes Manager, items_next_sku(item_type), GET /items/sku) uses the runner's default; MGCd (screens: the SKU box follows the type on the Mac and the phone; Manager hits and New item always startable) carries `implementer: fable`. MGCc needs MGCb_relaunch_and_hit_shape APPROVED; MGCd needs MGCc. No projection. MGCc's live row runs with tools/manager_local/run.sh live.
+MGCc_house_sku
+MGCd_sku_box_follows_type
