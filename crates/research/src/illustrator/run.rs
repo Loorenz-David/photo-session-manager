@@ -21,6 +21,7 @@ use psm_core::{
 use psm_illustrate::{
     backstop::{IOU_MIN, iou_by_box},
     choose::{ChosenBy, CutHint, NormBox},
+    clear::{CENTRED_PAD_SHARE, centred_on_piece},
     code_drawing::code_drawing,
     error::IllustrateError,
     mask::Mask,
@@ -354,7 +355,12 @@ impl Runner<'_> {
         )?;
         Ok(match called.outcome {
             GatewayOutcome::Answered(Answer::Image(reply)) => {
-                json!({"png": self.files.put_png(&reply.png)?})
+                // The model keeps the piece where the crop had it: centre the drawing on it.
+                let drawing = image::load_from_memory(&reply.png)
+                    .map_err(|e| Error::InvalidData(format!("style drawing: {e}")))?
+                    .to_rgb8();
+                let centred = centred_on_piece(&drawing, CENTRED_PAD_SHARE);
+                json!({"png": self.files.put_png(&rgb_png(&centred)?)?})
             }
             other => {
                 let why = refused(self.ctx, Stage::Style, other)?;
