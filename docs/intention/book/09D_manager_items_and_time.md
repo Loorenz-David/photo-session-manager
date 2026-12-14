@@ -98,7 +98,8 @@ page with the reason.
 - A piece found in more than one place is shown once: a Manager hit whose SKU or article number equals a Mac item's or
   a shop product's SKU or barcode (exact) is folded into that row, which gains "· in Manager".
 - **Picking a Manager hit** (card 5): makes a local item (or reuses the Mac item it folded into) with the hit's `sku`
-  (proposed by 05B rules if Manager has none), `barcode` = `articleNumber`, and an `item_links` row (`manager`,
+  (if Manager has none: the house SKU `<prefix><N>-<DDMMYY>` of the chosen type, made as Manager makes it,
+  05B MC-22 amended; owner 2026-12-14, E38), `barcode` = `articleNumber`, and an `item_links` row (`manager`,
   `itemId`). The item type is proposed from Manager's category name; the photographer confirms as for any new item.
   The preview photo is **never** stored, cached on disk or published (contract §5.1); upholstery is neither shown nor
   stored (E36).
@@ -108,6 +109,9 @@ page with the reason.
   pc"). The phone's New session search (10J, CR24 SX8) shows the same **"In Manager"** group: the same search, fold,
   order, texts, images as data (never a remote address), "type more", unavailable and waking states; picking a hit
   starts its session exactly as the Mac's pick does (one shared action), then the phone's usual set-fields step.
+  A hit can always be tapped: the New item sheet shows the proposed SKU in an editable box (empty and required when
+  the type has no house prefix), as the Mac's dialog does (owner 2026-12-14, E38: "on phone it doesn't let me do
+  that").
 - **Item types** (owner 2026-12-11): Manager's categories are the shop's product types ("the same system"), so the
   proposed type is the shop type whose name equals the category (trimmed, ignoring case); no mapping table is needed.
 - A piece found through the shop or the Mac works with the work tracker too: its item reference is `sku` +
@@ -675,6 +679,12 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
 12. 2026-12-12 — Owner, while the measuring tape (10I) was built: any input the photographer makes counts as activity
    for the idle rule, through one central reusable activity signal (MC-MG9 §1 (d)); built in the tape track
    (`docs/implementation/plans/MT1A_activity_signal.md`); changelog D41.
+
+13. 2026-12-14 — Owner, at use: Manager hits could not be picked on the phone (the phone allowed a hit only with a SKU
+   proposal, and none is made without `sku_prefix`), and on the Mac a hit without a SKU asked for one by hand. New
+   SKUs are now made as Manager makes them, `<prefix><N>-<DDMMYY>` from the item type and the day, for every new item on
+   the Mac and the phone; a type without a house prefix asks for the SKU; the prefix table is a fixed copy of Manager's
+   (05B MC-22 amended). The phone's New item sheet gets an editable SKU box. Correction MGC5; changelog E38.
 
 ## 16. ⚠ OWNER DECISIONS REQUIRED (0; card MG3-1 answered (b) 2026-12-12; card I1 answered (b) 2026-12-11, R-MG1…R-MG8 ratified; cards 1–9 answered 2026-12-11)
 
