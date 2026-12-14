@@ -2,7 +2,7 @@
 plan: MGCc_house_sku
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-14
 actor: codex
 ---
@@ -82,3 +82,11 @@ Closing: `crates/core/src/services/items.rs` (Clippy style fix), `docs/implement
 # ⚠ OWNER DECISIONS REQUIRED (0)
 
 None. The runner needs an outside-sandbox live check, not a product decision.
+
+# Orchestrator note (2026-12-14)
+
+The live row was run by the orchestrator outside the sandbox, as for MG9 and MGCb: `tools/manager_local/run.sh live`
+→ **32 passed, 0 failed**, including `MGCc·C11(a) Manager's sku lookup holds PSMT-01 in any case and not the prefix
+PSMT-0`; evidence regenerated in `docs/intention/evidence/manager_live_check.md`. State set to DONE so the runner resumes
+into review (RESUME=1). The three Vision/ANE failures are the known sandbox-only ones; the reviewer runs the gate outside
+the sandbox.
