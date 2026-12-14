@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MGCc — The house SKU (book `05B` §"MC-22 amended — the house SKU"; `09D` §5, §15 entry 13; E38; correction MGC5, backend)
 
-**Tracker:** IMPLEMENTED (2026-12-14, codex; U1/U2 checkpoints; 3 core and 33 new service/route tests passed; live check blocked by sandbox chmod on local Manager key, delegated to orchestrator before review)
+**Tracker:** APPROVED (2026-12-14, opus, review r1 APPROVED_WITH_NOTES: perimeter `46aca8be^..77e5dd17` = the declared paths; review mode `house_sku` 3/3, `manager::mgcc_` 33/33, `cr24_phone_start::` + `c5e` + `c9g` 19/19, typecheck green; the implementer's gate was incomplete in its sandbox, so the reviewer ran it on `ebd1667f`: `cargo test --workspace --no-fail-fast` 4649 passed / 0 failed, clippy `-D warnings` and fmt clean; live C11(a) PASS in `manager_live_check.md` (32/32, on `18bf2e7c`, after the last production commit); all 42 rows have a boundary test that fails on a wrong outcome; HS-1…HS-6 hold by reading; `next_sku` unchanged; H1–H8 hold; no assumption contradicts 05B/09D; 1 backlog note; 0 owner cards; handoff_MGCc_house_sku_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -284,3 +284,47 @@ Nothing changes on screen in this milestone: the screens that use the new propos
 ### Implement r1 (2026-12-14, codex)
 
 Built the 27-prefix house rule, local-day sequence, local/shop/Manager candidate checks, a `sku=` lookup that neither wakes Manager nor changes dialog search memory, the shared action, Mac command, phone route, bindings, live scenario and guide updates. The previous no-type proposal remains the fallback; `mg6_c9c` was re-derived only to pass `""` and its outcome stayed unchanged. Assumptions: the plan's `DAY_MS`/`NEXT_DAY_MS` are authoritative fixtures; a missing Manager key means no probe; a failed shop or Manager lookup skips that source for this proposal; the existing fake shop is configured for the shared action tests. No semantic deviation. A temporary hand-edited binding made `npm run build` possible before `export_bindings`; the generated binding matched it. The live check could not start in this sandbox: `tools/manager_local/run.sh live` failed with `PermissionError: [Errno 1] Operation not permitted: '/Users/davidloorenz/.psm-local-manager/key'` at `os.chmod(KEY_FILE, 0o600)`; the orchestrator must run it outside the sandbox before review. The one full suite reached only three known Vision/ANE sandbox failures (`ic4_c4c`, `ic4_c4d`, `id1_c2b`), while 133 other engine tests passed before Cargo stopped. Clippy initially found `single_match` in the new service code; a narrow fix passed clippy on the changed crates. `npm run build`, `cargo fmt --check`, TypeScript typecheck and `npm test` (2324) passed. The closing suite was not rerun by flow §4A.
+
+### Review r1 (2026-12-14, opus) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `46aca8be` (U1), `a1ad5214` (U2) and the closing `77e5dd17` in `git log`.
+**Perimeter.** `git diff --stat 46aca8be^ 77e5dd17`: U1's 5 paths and U2's 17 paths are exactly the plan's and the
+handoff's lists; the closing commit adds only the clippy edit in `items.rs`, the plan's tracker/log and the handoff. The
+evidence file came from the orchestrator's live run (`fc20d09a`). No undeclared path.
+**Checks (review mode, once, reviewer, tree `ebd1667f`).** `cargo test -p psm-core house_sku` 3 passed;
+`cargo test -p psm-testkit --test suite -- manager::mgcc_` 33 passed; `… -- cr24_phone_start:: p07_shell_sessions_ui::c5e
+p13_publish_runs::c9g` 19 passed (the fallback and `GET /items/new` unchanged); `npm run typecheck` clean. The
+implementer's closing stamp was incomplete (its workspace run stopped at `psm-illustrate`'s sandbox-only Vision failures
+before the app suite ran; clippy re-ran only on changed crates), so the reviewer ran the gate outside the sandbox:
+`cargo test --workspace --no-fail-fast` → 4649 passed, 0 failed (the Vision tests included);
+`cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo fmt --all -- --check` clean. The implementer's
+`npm run build` / `npm test` (2324) stand. C11(a): `docs/intention/evidence/manager_live_check.md` 2026-12-14 09:29,
+Session Manager `18bf2e7c` (after `77e5dd17`, the last production change), 32 passed 0 failed, the C11(a) line PASS.
+**Verified correct (by reading).**
+- HS-1: `HOUSE_SKU_PREFIXES` equals 05B's 27 pairs, compared row by row; `house_prefix` trims and lower-cases both sides.
+  `house_sku.rs` holds no Manager word or contract identifier (H7); no added line in `crates/core` names Manager.
+- HS-2: `house_number` trims, compares the first `prefix.len()` bytes ignoring ASCII case (`get` keeps char
+  boundaries), strips the day then at most one `-`, digits only, `u64` parse (overflow → `None`).
+- HS-3: one transaction over the ASCII case variants of the prefix with the existing `items_by_sku_range` (no new SQL;
+  `cr32_query_plans` green); `checked_add`; shop first, an error stops the shop for this proposal; Manager asked only
+  when the shop does not hold the candidate, and `None` returns the candidate (equivalent to "not asked again"); 50
+  held → the first. The store transaction ends before any network call. `next_sku` is byte-for-byte unchanged.
+- HS-4: one `GET session-manager/items/search?sku=<trimmed>` via `wire::query`, `CallKind::User`, parsed by
+  `wire::search`, held iff a hit's trimmed `sku` equals ignoring case; 3…128 guard. `AwakeWatch::find_sku` goes
+  through `seen`.
+- HS-5: `holds_sku` returns `None` without a call when no key is stored or `inner.wake.running()`; the lock is dropped
+  before the call; `Refused` runs `answer_off` / `recompute` / `settle` as the search's 401 branch; never touches
+  `wake.join`/`lift`, `inner.search` or `WorkSearchReady`.
+- HS-6: `session_actions::next_sku(h, t)` is the contract's one line; the Tauri command and `GET /items/sku` (token
+  through `api`, `item_type` absent = `""`) are thin (H8); `items_new` passes `""`; bindings regenerated; `nextSku(itemType
+  = '')` keeps every window call compiling.
+- Each of the 42 rows has a test at its boundary that asserts the exact outcome and fails on a wrong one (C1–C3 unit
+  tables; C4–C6 values and the shop's read counts; C7 the fake's call record; C7(d)/C9(e) call counts on the fake's
+  route are the row's own boundary; C9(f) the tracker state; C10(b) the route body equals the shared action). Variation
+  run: `mgcc_c4a` under `TZ=Pacific/Kiritimati` (UTC+14) fails with `Ch1-151226`, so the day is the local calendar day
+  (D32) and the test catches a wrong day.
+- Declared re-derivation `mg6_c9c` changes only the call; guide 01–04 updated as the plan lists.
+**Assumptions (handoff).** Noon-UTC fixtures as the plan sets them; a missing key, running wake or unreachable Manager
+skips the probe for this proposal; the shop is asked first and exactly. All three restate D27, D28, D32; none
+contradicts 05B or 09D.
+**Notes.** 1, in `docs/implementation/backlog_manager/MGCc_house_sku.md` (a hanging Manager can hold a proposal for the
+adapter's 15 s time-out, every proposal). **Owner cards:** 0.
