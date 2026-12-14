@@ -1654,6 +1654,16 @@ body,
   padding-left: 0;
   padding-right: 0;
 }
+/* MGC5 follow-up (owner 2026-12-14): the sheet is a column, so the start step's row-wrap sizing (`flex: 1 0 100%` on a
+   label, `flex: 1` on a box) would stretch a label to the sheet's full height and push the SKU box, the types and Start
+   shooting out of sight. In the sheet every part keeps its own height, and a long type list scrolls. */
+.ph-new-item {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ph-new-item > * {
+  flex: none;
+}
 .ph-new-item-title {
   margin: 0;
   font-size: 17px;
