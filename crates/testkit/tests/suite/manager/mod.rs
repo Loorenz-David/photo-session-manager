@@ -16,4 +16,5 @@ mod mg7_sender;
 mod mgcb_relaunch;
 mod mgcb_shape;
 mod mgcc_house_sku;
+mod mgcc_probe;
 mod mt1a_activity;

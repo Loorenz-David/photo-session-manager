@@ -237,11 +237,14 @@ pub async fn items_search_shop(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn items_next_sku(state: State<'_, AppState>) -> Result<Option<String>, CommandError> {
+pub async fn items_next_sku(
+    state: State<'_, AppState>,
+    item_type: String,
+) -> Result<Option<String>, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<Option<String>, CommandError> {
         // SX8 (CR24), MC-22.
-        psm_integrations::session_actions::next_sku(&app).map_err(Into::into)
+        psm_integrations::session_actions::next_sku(&app, &item_type).map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

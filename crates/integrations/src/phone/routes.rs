@@ -167,6 +167,7 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
             get(items_search_manager_image),
         )
         .route("/api/phone/v1/items/new", get(items_new))
+        .route("/api/phone/v1/items/sku", get(items_sku))
         .route("/api/phone/v1/sessions/start", post(session_start))
         .route("/api/phone/v1/sessions/{id}/fields", get(session_fields))
         .route(
@@ -1593,13 +1594,30 @@ async fn items_new(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQ
         "/api/phone/v1/items/new",
         token_of(&headers, q.as_deref()),
         move |h, _| {
-            let sku = session_actions::next_sku(h)?;
+            let sku = session_actions::next_sku(h, "")?;
             let (types, types_failed) = match session_actions::item_types(h) {
                 Ok(types) => (types, false),
                 Err(_) => (Vec::new(), true),
             };
             Ok(serde_json::json!({"sku": sku, "types": types, "types_failed": types_failed}))
         },
+    )
+    .await
+}
+
+/// A type's current SKU proposal for the paired phone.
+async fn items_sku(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    Query(params): Params,
+) -> Response {
+    let item_type = params.get("item_type").cloned().unwrap_or_default();
+    api(
+        shared,
+        "/api/phone/v1/items/sku",
+        token_of(&headers, q.as_deref()),
+        move |h, _| Ok(serde_json::json!({"sku": session_actions::next_sku(h, &item_type)?})),
     )
     .await
 }

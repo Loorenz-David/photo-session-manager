@@ -36,6 +36,7 @@ pub trait WorkTracker: Send + Sync {
 }
 pub trait ItemSupplier: Send + Sync {
     fn search(&self, text: &str) -> std::result::Result<SupplierPage, WorkError>;
+    fn find_sku(&self, sku: &str) -> std::result::Result<bool, WorkError>;
     fn preview(&self, preview: &PreviewRef) -> std::result::Result<Vec<u8>, WorkError>;
 }
 pub trait WorkSettingsSlot: Send + Sync {

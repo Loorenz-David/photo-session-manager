@@ -528,7 +528,7 @@ change of its own target with `work_target_report` (session 1 and none as `null`
 capture folder; the follow branch (`marked.target === target`, a phone's switch) reports nothing, because the phone's
 action already told the tracker (`tell_the_mac` → `work.target(…, Cause::Phone)`).
 **Starting from the phone (CR24 SX8–SX10).** The same module holds the item actions the Mac's New session dialog calls
-(`items_search` → `search_items`, `items_search_shop` → `search_shop`, `items_next_sku` → `next_sku`, `item_types_list`
+(`items_search` → `search_items`, `items_search_shop` → `search_shop`, `items_next_sku(item_type)` → `next_sku(h, item_type)`, `item_types_list`
 → `item_types`, `item_adopt` / `item_refresh` → `adopt` / `refresh` (SH1's `item_pick`), `item_create` → `create_item`,
 `session_create` → `create_session`, `template_rule_keys` → `rule_keys`; the commands map `ItemHit` back to `ItemDto`,
 their answers unchanged) and the phone's `start`, `fields`, `set_field`. `start(from)`: a shop product → `adopt` (its
@@ -1108,7 +1108,7 @@ of that folder (`variant_background` → `resync_folder`).
 ### Manager (work tracking and the item supplier) (book `09D`; `docs/implementation/master_plan_manager.md` §4, §5 AD; MG1)
 - **Ports and vocabulary (no Manager word, id prefix or contract code in core, H7):** `crates/core/src/ports/work.rs`
   (`WorkTracker`: activity put/read, complete, mark time inaccurate, item status, workers, pause reasons, wake, wake
-  status, `awake_hours`; `ItemSupplier`: search, preview bytes; `WorkSettingsSlot`; `PublishWork` for MG7),
+  status, `awake_hours`; `ItemSupplier`: search, exact `find_sku`, preview bytes; `WorkSettingsSlot`; `PublishWork` for MG7),
   `domain/work.rs` (`WorkSettings`, `ItemRef`, `Activity`, `WorkError`/`Refusal`, `WakeStatus`, `KEY_ACCOUNT =
   "work-tracker-api-key"`), `mechanisms/work.rs` (`item_ref`, `search_text`, `set_retry_delay_s`, `outbox_backoff_ms`,
   `unlinked_description`).
@@ -1203,6 +1203,7 @@ of that folder (`variant_background` → `resync_folder`).
     its images. 401 also turns tracking Off (`KeyRefused`); any other non-hit answer → `unavailable`. The hits handed
     out (`SupplierHitView`) never hold an address: `has_preview` only; no upholstery or swatch; `proposed_type` is the shop type
     equal to the category (trimmed, any case; `mechanisms::work::proposed_type`).
+  - *SKU proposal probe* (`ItemSupplier::find_sku`, `WorkService::holds_sku`): one `sku=` lookup with the `user` header; an exact SKU ignoring case holds the candidate. A missing key, sleeping Manager or running wake skips the probe. It never joins a wake or changes the dialog's kept search.
   - *Images* (`WorkService::image`, `items_supplier_image`): fetched by the backend through `ItemSupplier::preview`
     (no key, no `X-Beyo-Activity`, the 15 s time-out), turned into a `data:` URL (`mechanisms::work::data_url`) and
     kept only in the kept answer's memory; `None` with no call once the query is no longer the kept one. Nothing is
@@ -2253,8 +2254,8 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
 - **Item routes and start (CR24 §4.22, SX8–SX10; feature `start_session`).** `GET /items/search?q=` → `{items}` (the
   Mac's items **without** a session: `{kind: "item", item_id, sku, title, item_type, barcode}`), `GET
   /items/search/shop?q=` → `{items}` (shop products not yet linked: `{kind: "shop", external_id, …}`; by SKU, title or
-  exact barcode, SH5), `GET /items/new` → `{sku, types, types_failed}` (the next SKU; `types: []`, `types_failed: true`
-  without a shop or on its error), `GET /sessions/{id}/fields` → `{fields, set_in_use}`, and two action POSTs through
+  exact barcode, SH5), `GET /items/new` → `{sku, types, types_failed}` (the no-type SKU; `types: []`, `types_failed: true`
+  without a shop or on its error), `GET /items/sku?item_type=` → `{sku}` (the type's house proposal), `GET /sessions/{id}/fields` → `{fields, set_in_use}`, and two action POSTs through
   `action_by`: `/sessions/start {from, open_when_no_fields}` → `{session_id, opened, fields, set_in_use}` + `rev`,
   `session`, and `/sessions/{id}/fields/{key} {value}` → `{field, set_in_use}` + `rev`, `session`. `wire::error_code`
   maps `SkuCollision` / `SkuInShop` → 409 `sku_collision`; `wire::content_type` serves `.wasm` as `application/wasm`

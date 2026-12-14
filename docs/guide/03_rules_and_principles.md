@@ -254,6 +254,7 @@ Reads are the other half of the instant standard: actions show at the tap (above
   `action.done` line and the same refusals. Never write a second copy of an action for one screen. An action one side
   takes moves the other side by an event or an answer, never by switching again; a new phone capability is a new
   route plus a `FEATURES` entry (older phones and Macs keep working).
+- A SKU proposal never waits for Manager. Its lookup skips an unavailable or waking Manager and leaves the dialog search untouched (05B MC-22 amended).
 - **A framing is made on a frame and fitted to the stored one (changelog D33, 10G §16; CR25).** The photo's frame
   changes under the person (preview → Capture One's full photo, of varying size): a framing save carries the frame it
   was made on (`made_on`) and the server refits it to the stored frame before validating; a frame change is announced

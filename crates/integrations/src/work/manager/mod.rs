@@ -271,6 +271,28 @@ impl WorkTracker for ManagerAdapter {
 }
 
 impl ItemSupplier for ManagerAdapter {
+    fn find_sku(&self, sku: &str) -> Result<bool, WorkError> {
+        let sku = sku.trim();
+        if !(3..=128).contains(&sku.chars().count()) {
+            return Ok(false);
+        }
+        let data = self.call(
+            "GET",
+            "session-manager/items/search",
+            &format!(
+                "session-manager/items/search?{}",
+                wire::query(&[("sku", sku)])
+            ),
+            None,
+            CallKind::User,
+        )?;
+        let page = wire::search(&data)?;
+        Ok(page.hits.iter().any(|hit| {
+            hit.sku
+                .as_deref()
+                .is_some_and(|s| s.trim().to_lowercase() == sku.to_lowercase())
+        }))
+    }
     fn search(&self, text: &str) -> Result<SupplierPage, WorkError> {
         let Some(text) = psm_core::mechanisms::work::search_text(text) else {
             return Ok(SupplierPage {
