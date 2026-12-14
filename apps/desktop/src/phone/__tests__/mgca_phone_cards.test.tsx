@@ -68,7 +68,7 @@ test('mgca_c11a_the_same_row_as_a_shop_hit', async () => {
   expect(env.mac.gets(image('PSMT', 'itm_1'))).toHaveLength(1);
 });
 
-test('mgca_c11b_no_picture_and_a_hit_that_cannot_start', async () => {
+test('mgca_c11b_no_picture_and_a_hit_without_sku_still_starts', async () => {
   const env = await start([PLAIN, NO_SKU], false);
   env.mac.answer(`GET ${API}${image('PSMT', 'itm_3')}`, 200, { data_url: null });
   await type('PSMT');
@@ -77,9 +77,9 @@ test('mgca_c11b_no_picture_and_a_hit_that_cannot_start', async () => {
   const cover = plain.querySelector('.ph-session-cover')!;
   expect(cover.childElementCount).toBe(0);
   expect(cover.textContent).toBe('');
-  // No SKU of its own and the Mac's next SKU has not arrived: shown, not tappable.
+  // MGCd (09D §5): no SKU of its own and no New item facts: still tappable (the sheet's SKU box takes one).
   expect(text(noSku)[0]).toEqual(['ph-mono ph-session-sku', 'PSMA-05']);
-  expect(noSku.disabled).toBe(true);
+  expect(noSku.disabled).toBe(false);
 });
 
 test('mgca_c11c_tapping_opens_the_new_item_sheet_prefilled', async () => {
@@ -89,7 +89,7 @@ test('mgca_c11c_tapping_opens_the_new_item_sheet_prefilled', async () => {
   managerRows()[0].click();
   await advance(0);
   const sheet = screen.getByTestId('new-item-sheet');
-  expect(within(sheet).getByText('PSMT-01')).toBeTruthy();
+  expect((within(sheet).getByLabelText('SKU') as HTMLInputElement).value).toBe('PSMT-01');
   expect(within(sheet).getByTestId('new-item-barcode').textContent).toBe('PSMA-01');
   expect(within(sheet).getByRole('radio', { name: 'Armchair' }).getAttribute('aria-checked')).toBe('true');
   expect(within(sheet).getByRole('radio', { name: 'Chair' }).getAttribute('aria-checked')).toBe('false');

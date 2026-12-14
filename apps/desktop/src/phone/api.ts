@@ -300,6 +300,9 @@ export const managerImage = (token: string, q: string, supplier_id: string, whic
   request<{ data_url: string | null }>('GET', `/items/search/manager/image?q=${encodeURIComponent(q)}&supplier_id=${encodeURIComponent(supplier_id)}&which=${which}`, token);
 /** CR24 SX8: the next free SKU and the shop's types. */
 export const newItem = (token: string, signal?: AbortSignal) => request<NewItem>('GET', '/items/new', token, undefined, undefined, signal);
+/** MGC5 (05B House SKU; master_plan_manager.md §13.2): the Mac's house SKU for a new item of `itemType` (`null`: none). */
+export const proposeSku = (token: string, itemType: string, signal?: AbortSignal) =>
+  request<{ sku: string | null }>('GET', `/items/sku?item_type=${encodeURIComponent(itemType)}`, token, undefined, undefined, signal);
 /** CR24 SX9: a session started for `from` (opened at once when no set field is needed). */
 export const startSession = (token: string, from: StartFrom, requestId: string) =>
   request<Started & ActionAnswer>('POST', '/sessions/start', token, { from, open_when_no_fields: true }, requestId);

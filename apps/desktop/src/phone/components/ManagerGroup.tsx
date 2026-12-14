@@ -105,10 +105,10 @@ const hitName = (hit: ManagerHit) => hit.sku ?? hit.barcode ?? '';
 /**
  * MG8·U3, MGCa (book 09D §5, E36): the phone's "In Manager" group in the start list: Manager's hits in Manager's
  * order, each on the same row as a shop result (`ItemRow`: its SKU, its name, `in Manager`) with Manager's preview as
- * its cover; "type more", and the waiting, empty and unavailable lines. No category, upholstery or swatch. A hit that
- * cannot be started (`canStart`: no SKU and none proposed) is shown and cannot be tapped.
+ * its cover; "type more", and the waiting, empty and unavailable lines. No category, upholstery or swatch. MGC5 (09D §5):
+ * a hit can always be tapped (the New item sheet's SKU box takes a SKU when the hit has none).
  */
-export function ManagerGroup({ token, view, onTap, canStart }: { token: string; view: ManagerView; onTap: (hit: ManagerHit) => void; canStart: (hit: ManagerHit) => boolean }) {
+export function ManagerGroup({ token, view, onTap }: { token: string; view: ManagerView; onTap: (hit: ManagerHit) => void }) {
   if (view.state === 'none') return null;
   if (view.state === 'unavailable') return <p className="ph-sessions-empty ph-manager-note">{TEXT.managerUnavailable}</p>;
   if (view.state === 'hits' && !view.nothing && view.hits.length === 0 && !view.truncated) return null;
@@ -118,7 +118,7 @@ export function ManagerGroup({ token, view, onTap, canStart }: { token: string; 
     {view.nothing && <p className="ph-sessions-empty">{TEXT.managerNothing}</p>}
     {view.hits.length > 0 && <ul className="ph-sessions-rows">
       {view.hits.map(hit => <ItemRow key={hit.supplier_id} testId="manager-row" sku={hitName(hit)} title={hitName(hit)} meta={TEXT.managerWhere} inManager={false}
-        picture={<ManagerCover token={token} q={view.q} hit={hit} />} disabled={!canStart(hit)} onTap={() => onTap(hit)} />)}
+        picture={<ManagerCover token={token} q={view.q} hit={hit} />} onTap={() => onTap(hit)} />)}
     </ul>}
     {view.truncated && <p className="ph-sessions-empty">{TEXT.managerMore}</p>}
   </div>;

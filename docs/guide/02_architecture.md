@@ -1979,8 +1979,12 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   to `work_search_ready` only while it waits and asks again for the box's text), or a `Manager unavailable` note in
   place of the group; `off` (and a failed ask) shows nothing. **Images only as data:** the preview (the only image
   asked for, and only when the hit has one) comes from `itemsSupplierImage` and is put in an `<img>` only when the
-  answer starts with `data:`; anything else leaves the tile's letter. Picking an unfolded hit opens the dialog's new-item step prefilled (SKU, else `nextSku()`; the type
-  proposed; the article number shown as the barcode) and Create session calls `itemPickSupplier` (`folded: null`,
+  answer starts with `data:`; anything else leaves the tile's letter. Picking an unfolded hit opens the dialog's new-item step prefilled (its own SKU, else the house SKU of
+  its type; the type proposed; the article number shown as the barcode). **The SKU box follows the type (MGC5, master
+  plan manager §13 FT):** while the photographer has not changed the box (a `skuTyped` flag, reset on open, on a hit and
+  on the Create row) and the start has no SKU of its own, one effect asks `nextSku(type)` once the type has been
+  unchanged for `SKU_CHECK_DEBOUNCE_MS` (250 ms; `''` at open) and applies only that run's answer (`null` → empty); a
+  failed ask keeps the box and Create session calls `itemPickSupplier` (`folded: null`,
   `title: ''`: the Mac names the item by its SKU); picking a folded row calls `itemPickSupplier` with `folded: {kind:
   'item', item_id}` or `{kind: 'shop', external_id}` (the Mac adopts; the window does not call `adoptItem`) and then
   opens the session as for that row. Closing the dialog calls `searchItemsSupplierStop` when Manager was asked.
@@ -2278,8 +2282,12 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
 - **Starting on the phone (CR24 PS9–PS11; only with `start_session` too).** With text in the box `SessionsScreen` also
   reads `GET /items/search` (75 ms) and `GET /items/search/shop` (300 ms), each aborted when the text changes, and
   `GET /items/new` once per showing: groups "Sessions", "Start a new session" (Mac items, then shop products "in the
-  shop"; "Searching the shop…", "Shop unavailable") and "New item · <SKU>" (opens `NewItemSheet`: the SKU, the shop's
-  types or a text box, Start shooting). A tap is a `start` session action on the one lane (`predict.ts::SessionAction`
+  shop"; "Searching the shop…", "Shop unavailable") and "New item · <SKU>" (just "New item" without a proposal; offered once the facts are answered,
+  and a refused facts read gives `NO_FACTS`: no SKU, a typed type) opens `NewItemSheet`: an editable, required SKU box,
+  the shop's types or a text box, Start shooting. MGC5: every "In Manager" row can be tapped (its sheet starts from the
+  hit's SKU, else the facts' SKU); while the box is untouched and the start has no SKU of its own, the sheet asks
+  `proposeSku` (`GET /items/sku?item_type=`) once the type is unchanged for `SKU_FOLLOW_MS` (250 ms), applies only the
+  latest answer and keeps the box on a failed or malformed one; Start sends the box's trimmed value. A tap is a `start` session action on the one lane (`predict.ts::SessionAction`
   `start`, `session_id` `STARTING` until answered): `targetOf` gives `STARTING` (the skeleton with "‹ <SKU>"; ‹ does
   nothing until the answer), then the answer's session when the Mac opened it, or none and `StartStep` (the set
   fields by kind, "Set in use: …", Start shooting = `open` on the lane after the `field` actions; a `field` answer

@@ -190,7 +190,7 @@ test('mg8_c12a_tapping_an_unfolded_hit_opens_the_new_item_sheet_prefilled_and_co
   await type('PSM');
   await click(within(group()!).getByTestId('manager-row'));
   const sheet = screen.getByTestId('new-item-sheet');
-  expect(within(sheet).getByText('PSMT-03')).toBeTruthy();
+  expect((within(sheet).getByLabelText('SKU') as HTMLInputElement).value).toBe('PSMT-03');
   expect(within(sheet).getByTestId('new-item-barcode').textContent).toBe('PSMA-03');
   expect(within(sheet).getByRole('radio', { name: 'Chair' }).getAttribute('aria-checked')).toBe('true');
   expect(within(sheet).getByRole('radio', { name: 'Armchair' }).getAttribute('aria-checked')).toBe('false');
@@ -211,7 +211,7 @@ test('mg8_c12b_a_hit_without_sku_starts_with_the_macs_next_sku', async () => {
   expect(rows()).toEqual(['PSMA-05PSMA-05in Manager']);
   await click(within(group()!).getByTestId('manager-row'));
   const sheet = screen.getByTestId('new-item-sheet');
-  expect(within(sheet).getByText('PSM-0502')).toBeTruthy();
+  expect((within(sheet).getByLabelText('SKU') as HTMLInputElement).value).toBe('PSM-0502');
   expect(within(sheet).getByTestId('new-item-barcode').textContent).toBe('PSMA-05');
   env.mac.hold();
   await click(within(sheet).getByRole('button', { name: 'Start shooting' }));
