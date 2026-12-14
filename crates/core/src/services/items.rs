@@ -230,9 +230,8 @@ impl<'a> ItemsService<'a> {
                     _ => {}
                 }
             }
-            match supplier(&candidate) {
-                Some(true) => continue,
-                None | Some(false) => {}
+            if let Some(true) = supplier(&candidate) {
+                continue;
             }
             return Ok(Some(candidate));
         }

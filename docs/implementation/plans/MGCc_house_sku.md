@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MGCc — The house SKU (book `05B` §"MC-22 amended — the house SKU"; `09D` §5, §15 entry 13; E38; correction MGC5, backend)
 
-**Tracker:** NOT_STARTED (2026-12-14, planner)
+**Tracker:** IMPLEMENTED (2026-12-14, codex; U1/U2 checkpoints; 3 core and 33 new service/route tests passed; live check blocked by sandbox chmod on local Manager key, delegated to orchestrator before review)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -280,3 +280,7 @@ Nothing changes on screen in this milestone: the screens that use the new propos
    shorter `PSMT-0`.
 
 ## Review log
+
+### Implement r1 (2026-12-14, codex)
+
+Built the 27-prefix house rule, local-day sequence, local/shop/Manager candidate checks, a `sku=` lookup that neither wakes Manager nor changes dialog search memory, the shared action, Mac command, phone route, bindings, live scenario and guide updates. The previous no-type proposal remains the fallback; `mg6_c9c` was re-derived only to pass `""` and its outcome stayed unchanged. Assumptions: the plan's `DAY_MS`/`NEXT_DAY_MS` are authoritative fixtures; a missing Manager key means no probe; a failed shop or Manager lookup skips that source for this proposal; the existing fake shop is configured for the shared action tests. No semantic deviation. A temporary hand-edited binding made `npm run build` possible before `export_bindings`; the generated binding matched it. The live check could not start in this sandbox: `tools/manager_local/run.sh live` failed with `PermissionError: [Errno 1] Operation not permitted: '/Users/davidloorenz/.psm-local-manager/key'` at `os.chmod(KEY_FILE, 0o600)`; the orchestrator must run it outside the sandbox before review. The one full suite reached only three known Vision/ANE sandbox failures (`ic4_c4c`, `ic4_c4d`, `id1_c2b`), while 133 other engine tests passed before Cargo stopped. Clippy initially found `single_match` in the new service code; a narrow fix passed clippy on the changed crates. `npm run build`, `cargo fmt --check`, TypeScript typecheck and `npm test` (2324) passed. The closing suite was not rerun by flow §4A.
