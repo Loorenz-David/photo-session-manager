@@ -11,6 +11,7 @@ pub mod current_shot;
 pub mod dimension_guide;
 pub mod hash;
 pub mod hook_payload;
+pub mod house_sku;
 pub mod illustrations;
 pub mod labels;
 pub mod lengths;
