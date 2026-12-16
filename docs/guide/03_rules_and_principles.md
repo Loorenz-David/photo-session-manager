@@ -173,6 +173,10 @@ The source-link write is triggered only by a click in the app's own search page.
 | Writer calls are recorded, costed and day-capped like research calls, and exported | HW6, WC7 | `gateway.rs` with `Stage::Write`, `export.rs` |
 | Without a key, network or integration the writer says why and everything else works; an automatic request ("Next to review", "All checked") never shows a toast and never holds up the owner | HW7, WC3, A19 | `writer/run.rs::writer_block`, commands answer `research_unavailable`, `requestTexts` in `features/sessions/reviewQueue.ts` |
 | At most one `write` run queued per session; none while research or a look runs on the session; automatic origins create at most one per session | WC3 | `writer/run.rs::request_decision` |
+| The lengths are never typed into the instruction: they come from the stored `Lengths`, sent after any instruction, and the post-check reads the same numbers | 08C §7A.1, WL | `writer/defaults.rs::lengths_text`, `writer/run.rs::instructions_text`, `writer/postcheck.rs::length` |
+| The retry never pads: a description below its minimum is no hit | 08C §7A.1, D-R7 | `writer/postcheck.rs::length` |
+| Never ask about the item type, measurements or research values (nor a question about no field, nor a condition field at its shop default) | 08C §7A.3, NA | `writer/safeguard.rs::filter` N1–N4, keys from `writer/run.rs::execute` |
+| "Notes for the publisher" (`local.writer_note`) is never published, never researched and never a writer field; it reaches the writer as `owner_note` and its facts | 08C §7A.4 | `rules/write_table.rs::never_written`, `writer/input.rs::visible_of`, `writer/run.rs::check_context` |
 
 ## Current shot and phone rules (book 10J MC-LV3, 11 §Phone remote; `docs/implementation/master_plan_live.md` §5 CS, PH)
 - Every exposure of a templated session is bound **once**, when the camera reports it, to the shot current then,

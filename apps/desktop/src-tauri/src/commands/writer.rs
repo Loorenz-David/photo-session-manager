@@ -253,6 +253,8 @@ pub struct WriterStatusDto {
     pub finished_at: Option<i64>,
     /// A24: the requested texts the latest run did not offer, and why.
     pub not_offered: Vec<WriterNotOfferedDto>,
+    /// UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written.
+    pub note_changed: bool,
 }
 
 /// A24: a requested text the latest writer run did not put in the form (`outcome` in the
@@ -353,6 +355,7 @@ impl From<WriterStatus> for WriterStatusDto {
                     outcome: n.outcome,
                 })
                 .collect(),
+            note_changed: s.note_changed,
         }
     }
 }

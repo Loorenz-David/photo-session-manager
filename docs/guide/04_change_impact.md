@@ -440,3 +440,8 @@ open or close a run outside `with_ctx` → call `follow_runs`, or the tape is no
 wrongly (`ucg_runtime.rs`). Add a `TapeStatus` → `status_text`, `TapeStatusDto`, the regenerated `bindings.ts`, and the
 two dot selectors (`features/measuring/measuring.css` `.mt-menu-dot`, `phone/components/measuring/measuring.css`
 `.pm-dot`).
+
+**Writer lengths and app-local fields (UCh, 2026-12-16).** Change `Lengths` or the shipped instruction → also
+`lengths_text`, the post-check `length` rule, `WRITER_DEFAULTS_VERSION` (and a frozen `_V<n>` copy of the text it
+replaces, read by `from_slot`). Add a `local.*` field → also `never_written`, the writer's `visible_keys`
+(`writer/input.rs::visible_of`), and check that publish sends no `local.*` key.

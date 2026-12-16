@@ -360,19 +360,23 @@ impl ResearchService {
         let (written_from, now) = self.store.research_transaction(|tx| {
             let mut written_from: Option<String> = None;
             for run in runs.iter().rev().filter(|r| r.trigger == RunTrigger::Write) {
-                let result: Json = store::output(tx.conn(), run.id, Stage::Write.as_str(), RESULT_UNIT)?
-                    .and_then(|row| serde_json::from_str(&row.output).ok())
-                    .unwrap_or(Json::Null);
-                let wrote = result["writes"].as_array().into_iter().flatten().any(|w| {
-                    matches!(w["outcome"].as_str(), Some("written" | "unchanged"))
-                });
+                let result: Json =
+                    store::output(tx.conn(), run.id, Stage::Write.as_str(), RESULT_UNIT)?
+                        .and_then(|row| serde_json::from_str(&row.output).ok())
+                        .unwrap_or(Json::Null);
+                let wrote = result["writes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|w| matches!(w["outcome"].as_str(), Some("written" | "unchanged")));
                 if wrote {
                     let input: Json = run
                         .input_snapshot
                         .as_deref()
                         .and_then(|t| serde_json::from_str(t).ok())
                         .unwrap_or(Json::Null);
-                    written_from = Some(input["owner_note"].as_str().unwrap_or_default().to_owned());
+                    written_from =
+                        Some(input["owner_note"].as_str().unwrap_or_default().to_owned());
                     break;
                 }
             }

@@ -4693,7 +4693,8 @@ mod w4_tests {
                 .collect()
         };
         assert_eq!(names("English"), [json!("A"), json!("B"), json!("C")]);
-        assert_eq!(names("Swedish"), [json!("D")]);
+        // UCh (D-R9): three Swedish examples, the owner's three shop texts (re-derived: was one).
+        assert_eq!(names("Swedish"), [json!("D"), json!("E"), json!("F")]);
         let mut rest = got.as_object().unwrap().clone();
         for key in ["instructions", "examples", "counts"] {
             rest.remove(key);

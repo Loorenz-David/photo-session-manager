@@ -345,8 +345,7 @@ pub fn note_text(row: &psm_core::domain::attribute::Value) -> Option<String> {
     if !row.is_live() || !row.valid {
         return None;
     }
-    row.json()
-        .and_then(|v| v.as_str().map(str::to_owned))
+    row.json().and_then(|v| v.as_str().map(str::to_owned))
 }
 
 /// A23: what the writer knows of the item itself: its type (the Shopify product type the item

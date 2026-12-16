@@ -5535,6 +5535,8 @@ export type WriterStatusDto_Deserialize = {
 	finished_at?: number | null,
 	/**  A24: the requested texts the latest run did not offer, and why. */
 	not_offered: WriterNotOfferedDto[],
+	/**  UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written. */
+	note_changed: boolean,
 };
 
 /**  W3 (08C §11): the writer's state for a session. */
@@ -5555,6 +5557,8 @@ export type WriterStatusDto_Serialize = {
 	finished_at: number | null,
 	/**  A24: the requested texts the latest run did not offer, and why. */
 	not_offered: WriterNotOfferedDto[],
+	/**  UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written. */
+	note_changed: boolean,
 };
 
 /**  One text of the latest writer run: its reason, facts and what the check found. */

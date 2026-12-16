@@ -188,6 +188,18 @@ What the person sees (W1–W4; the search texts come in W5).
   whole `writer` slot (validated, never rebuilds the App); the writer reads it at its next run. A changed instruction
   keeps the text it replaced as an earlier version; an instruction or example list equal to the shipped one is stored
   as the shipped default, so later builds' improvements reach it.
+- **Plain words, fewer questions (UCh, 08C §7A).** The shipped instruction (English and Swedish) asks for plain buyer
+  words (top, legs, frame, shelf…; no screws, stretchers or hidden parts; no list of what is missing) and carries the
+  owner's defaults; its style examples are the owner's own shop texts (a stool, a bookshelf, a dining table). The target
+  lengths come **only** from Settings → Writer: they are sent after the instruction (shipped or edited) and the check
+  uses the same numbers; a short description stays short (never padded). Settings saved before 2026-12-16 move once
+  from 60–120 / 45 words to 40–100 / 35, and an unedited old instruction follows the new one (an edited one is never
+  changed). The writer never asks about the item type, measurements, values research found, or condition fields left
+  at the shop default; it still asks how many are sold when several chairs are photographed and Quantity is empty.
+- **Notes for the publisher (UCh, 08C §7A.4; Mac only).** A free-text box on every form's Details step: the owner's
+  own research (maker, model, how to name the piece). Never published, never researched. The writer uses it for the
+  title and description (its names pass the check); when it changes after the texts were written, the writer block in
+  AI review says "Notes changed since the texts were written · Write texts" and nothing rewrites by itself.
 
 ## Conversations with Pricing (book `09B`; `docs/implementation/master_plan_conversations.md`; C1–C4 built)
 Beyo Pricing is the owner's second app, where a **pricer** prices one product at a time from what Session Manager

@@ -167,6 +167,8 @@ fn w1_c2a_stage_1_asks_for_a_note_over_the_details_and_condition_fields() {
         json!([
             {"key": WOOD, "label": WOOD},
             {"key": SHAPE, "label": "Shape"},
+            // UCh: the Details step always lists "Notes for the publisher" (re-derived).
+            {"key": "local.writer_note", "label": "Notes for the publisher"},
             {"key": CONDITION_SCRATCH, "label": "Scratches"},
             {"key": "local.restoration", "label": "Restoration done"},
         ])
