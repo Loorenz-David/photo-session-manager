@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCf — Measuring opens on Dimensions, the item's drawing (book `10I` §Corrections after a work day 11–13; E43; corrections UC18–UC19)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-16, opus: review r1, one B2 — C2(e)'s "stays on Properties" never reaches the runtime; production holds, 29/30 rows proved)
+**Tracker:** IMPLEMENTED (2026-12-16, fix 1: UCf-R1-B1 — C2(e) now writes through `MeasuringRuntime::field_set`; test file only)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The first milestone of lane R:
 no gate.)
@@ -318,3 +318,13 @@ a field write re-ran the arming decision. Authority: plan row C2(e) (input "`fie
 Some(json!("oak")))` and assert the page from its effect (`t.runtime.snapshot()` after it, and/or the emitted
 `MeasuringChanged` snapshots) is still `Properties`, then Continue → `Dimensions`. Files: `crates/testkit/tests/suite/tape/ucf_opens.rs`.
 **Notes** → `docs/implementation/backlog_uc_review/UCf_measuring_opens_and_drawings.md` (N1–N6).
+
+### 2026-12-16 · fix r2 (fix 1, Claude Opus)
+**UCf-R1-B1.** `ucf_c2e_filling_while_open_waits_for_continue` now sets `material` through
+`t.runtime.field_set(run.run_id, "material", Some(json!("oak")))` (the runtime's write, which runs `session_changed`
+inside the runtime) instead of the attributes service. It asserts that every `MeasuringChanged` snapshot that call
+emitted is on `Properties` (it emits one) and that the held snapshot is still `Properties`; then Continue →
+`Dimensions` as before. Helper `page_changes` added in the same file. Production code unchanged.
+**Checks.** `--test suite -- tape::ucf_opens::` 8/8 · `-- tape::` 157/157 · `cargo clippy -p psm-testkit --all-targets
+-- -D warnings` ok · `cargo fmt --all -- --check` ok · `npm run typecheck` ok. Full suite not run (no shared code
+changed, flow §4A).

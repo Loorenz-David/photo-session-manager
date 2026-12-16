@@ -1,5 +1,6 @@
 use super::{counted, put, round_rule, table};
 use psm_core::domain::measuring::{Page, Position, View};
+use psm_core::events::AppEvent;
 use psm_core::ports::clock::Clock;
 use psm_testkit::tape::TestTape;
 use serde_json::json;
@@ -84,7 +85,15 @@ fn ucf_c2e_filling_while_open_waits_for_continue() {
     put(&a, item, "shape", json!("round"));
     let run = t.runtime.open(View::Mac, session).unwrap().run.unwrap();
     assert_eq!(run.page, Page::Properties);
-    put(&a, item, "material", json!("oak"));
+    let before = page_changes(&t).len();
+    t.runtime
+        .field_set(run.run_id, "material", Some(json!("oak")))
+        .unwrap();
+    let emitted = page_changes(&t).split_off(before);
+    assert!(
+        emitted.iter().all(|page| *page == Some(Page::Properties)),
+        "field_set moved the run off Properties: {emitted:?}"
+    );
     assert_eq!(t.runtime.snapshot().run.unwrap().page, Page::Properties);
     assert_eq!(
         t.runtime
@@ -95,6 +104,17 @@ fn ucf_c2e_filling_while_open_waits_for_continue() {
             .page,
         Page::Dimensions
     );
+}
+
+/// The run's page in every `MeasuringChanged` snapshot emitted so far (`None`: no run).
+fn page_changes(t: &TestTape) -> Vec<Option<Page>> {
+    t.events()
+        .into_iter()
+        .filter_map(|e| match e {
+            AppEvent::MeasuringChanged { snapshot } => Some(snapshot.run.map(|r| r.page)),
+            _ => None,
+        })
+        .collect()
 }
 
 #[test]
