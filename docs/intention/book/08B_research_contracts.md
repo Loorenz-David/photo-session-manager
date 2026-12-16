@@ -570,6 +570,12 @@ transaction, exactly as 07A MC-10 says, with three additions per item:
 
   A row with an `ai_prior` that is not a conflict (its value `S`-equals the prior) freezes its value at any
   confidence.
+
+  **Amended (owner 2026-12-16, changelog E41, 08A §7B):** a row whose key is in `research.trusted_keys` or
+  `writer.trusted_keys` (as configured at confirmation) is never withheld: it freezes its value at any confidence. A
+  trusted row that is a conflict is still pending. A trusted `product.title` suggestion is accepted in the
+  confirmation transaction (status `accepted`, a feedback row with action `trusted`, no undo step) so `items.title`
+  follows it.
 - `pending_conflicts`: per pending key, the prior value and origin, the suggestion and the confidence, exactly as
   the popover showed them (part of `confirmed_summary`).
 - `frozen_attribute_origin`: per frozen, withheld or pending key, the row's provenance, status, confidence and

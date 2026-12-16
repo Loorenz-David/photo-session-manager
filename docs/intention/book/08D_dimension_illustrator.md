@@ -751,7 +751,104 @@ rule 3). Decided with the owner (2026-12-11, "yes"):
 4. **The crossing note uses the lines' names** (the dimension's label, a sum line's joined labels), never a field key
    (today: "measurements.extensions and measurements.width + measurements.extensions cross …").
 
+## 27. No local fallback, a status everyone sees, taps that answer (owner 2026-12-16, changelog E39)
+
+Owner after a work day (evidence `evidence/usage_2026-12-15.md` §Illustrator): when OpenAI credit ran out the code
+drawing was delivered (poor quality); taps on Draw, Redraw and Send back showed no progress, so they were tapped again
+and again; after re-ordering photos the drawing did not come right. Decided with the owner (2026-12-16, "yes" to each):
+
+1. **The local (code) drawing is off by default.** A setting **Use the local drawing when the AI drawing cannot be
+   made** (Settings › Illustrator, default **off**, stored in the illustrator settings, missing = off, as E12 did for
+   web search). Off: when the style call cannot run or fails (no key, day limit, no credit, offline, call failed), no
+   drawing is delivered; the view becomes **failed** with the call's reason in plain words (e.g. "No AI credit left")
+   and waits for Redraw; nothing retries by itself. On: today's §6 step 2 behaviour. **Amends §6 step 2, M-DI2, M-DI6**
+   (the code drawing is no longer the automatic fallback). The setting is kept for when a trained local model exists
+   (`psm-local-illustrator-study`).
+2. **A code drawing counts as not drawn.** Deciding whether a photo already has a drawing (Draw becoming Place, the
+   automatic trigger) ignores `source=code` drawings, so the next Draw makes a real AI drawing. Existing code drawings
+   stay visible until replaced.
+3. **Draw always draws when the view's drawing is a code drawing or missing**; it re-places an existing AI drawing only
+   when that drawing is from the same photo (unchanged rule otherwise).
+4. **A refused tap answers.** A tap that cannot queue because a run for the same piece and photo is already waiting or
+   running answers at once on the card ("Already drawing" / "Already waiting") and never looks like nothing happened.
+   Every action shows its new state on the card the moment it is accepted (waiting), before any run starts.
+5. **Waiting and drawing are different states**, and waiting says its place in line ("Waiting · 2 before it"). The
+   card's state comes from the same shared, window-wide state the research pill uses (one state object per session,
+   updated by change messages, never per component), so the small card, the large view and the session list never
+   disagree.
+6. **An illustrator pill beside the research and writer pills** in the sessions list and the session header: drawing,
+   waiting (with place in line), needs you (points or check), failed (with the count). It updates while the owner is in
+   another session; when a session's drawings finish, the same one-time notice the writer gives appears ("Drawings
+   ready for <SKU>"). Runs keep going when the owner moves to another session (already true; now visible).
+7. **The view follows its current photo.** When the photo in a view's slot changes (re-order, retake, set photo):
+   Redraw and Draw on that view use the photo now in the slot, never the old `source_photo_id`; and when the new photo
+   has no AI drawing yet it is **queued automatically** (one paid call), like a first drawing. The old drawing stays on
+   the card, marked out of date, until the new one arrives.
+8. **A value measured while its photo is being placed is placed too.** A placing run that ends with lines whose value
+   arrived during the run (the values snapshot at the end differs from the one its questions were asked with) queues
+   one more placing run for that photo at once, so such a line never waits for the owner because of timing.
+9. **One log line per delivered drawing** with the drawing's size, the silhouette box, fill (silhouette area / canvas),
+   the centre offset, the mask box and the crop sent to the style call, so a drawing that looks off-centre can be traced.
+
+## 28. Placing points by themselves, a centred drawing, and framing a drawing (owner 2026-12-16, changelog E40)
+
+Evidence `usage_2026-12-15.md` (table "Placed by the owner"). Goal (owner): "increase the accuracy thus the
+independence of the illustrations job". Decided with the owner (2026-12-16): the illustrator may use the measured
+values to place or check points ("yes"); framing is the picture framing tool, the same one, on drawings ("the same
+picture framing capability I have on pictures").
+
+1. **Parts are matched by name and the side's first word** ("top", "bottom", "left", "right"), whatever the model
+   adds after it; the parts call is told how many parts are expected (the count field or stored list length); when one
+   span comes back where N adjacent parts are expected, it is split in the proportions of their measured lengths (what
+   the owner did by hand).
+2. **Measured values check and complete model points.** Within one view, a line already placed whose value is known
+   gives the scale (pixels per cm along its direction). With a scale: a model point pair whose length differs from the
+   measured value by more than 8 % is corrected by keeping the end the model is surer of (the end the spec names as an
+   outline edge, else the front/outer end) and setting the other end at the measured length along the line's direction;
+   a line whose model answer is missing but whose one end can be found on the outline (extent or gap rule) is completed
+   the same way. Without a scale nothing changes. Points set this way are marked as model-placed (the owner can still
+   move them).
+3. **The shipped line specs get clearer words** (the Original guide's defaults and the Settings › Views assistant's
+   suggestions): chair **width** uses the extent rule (outermost left to outermost right of the silhouette); **seat
+   depth** names both ends ("front edge of the seat" → "where the seat meets the backrest"); extension parts name the
+   leaves, not the field. Owner data already stored in a guide is never rewritten; the narrative lists the owner's
+   guides whose specs differ, with the suggested words, for the owner to accept in Settings › Views.
+4. **The drawing is centred and sized by its silhouette.** The cleared drawing is cropped to its silhouette plus a fixed
+   border before the lines and the frame are composed (the generated canvas's own white margins never count). When the
+   cutout fails, the run stops with "Could not find the piece in the photo" (failed, Redraw), instead of sending the
+   whole photo to the style call. The backstop also checks position and fill (a silhouette whose centre is more than
+   10 % of the canvas off the drawing's, or whose fill differs by more than 25 %, gives needs check).
+5. **Frame a drawing like a picture.** The large view gets **Frame**, which opens the picture framing tool (turn, flip,
+   straighten, crop, the same controls and gestures) on the drawing layer without its lines. The frame is stored per
+   drawing (`framing` beside `export_shape`; cleared when a new drawing arrives) and applied before lines are composed:
+   outline lines (extent, gap) are recomputed on the framed drawing and stored points are moved through the same
+   transform, so strokes and numbers stay sharp and level. Shopify, the measuring page and every preview show the framed
+   drawing; a framed drawing on a published session counts as changed after publishing (§18). **Amends §20.2** ("Nothing
+   is cropped" holds for the automatic composition; a crop the owner makes is kept). Place points keeps working on the
+   framed drawing as shown.
+
+## 29. Drawings in the AI review (owner 2026-12-16, changelog E41)
+
+The owner wants one place to confirm everything AI made. The form's **AI review** tab ends with a **Drawings** section
+(after the research suggestions and the writer's texts): each of the session's drawings that **needs points**, **needs
+check**, is **failed**, or — only while **Approve drawings before they are published** (`needs_approval`) is on — is
+**to check**, as the same card as the photo panel's strip (preview with its lines and numbers, its state, its actions:
+Approve, Place points, Send back, Redraw, Frame). Place points and the large view open inside the form (over its media
+column), not behind it. These drawings count in the tab's badge and make the form open on the AI review tab like
+research suggestions do; they never hold back "All checked" or the writer. With nothing to show the section is absent.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E41 (2026-12-16, owner: one place to confirm all AI content).** §29: a Drawings section at the end of AI review
+  (needs points, needs check, failed, and to check while approval is on), same card and actions, large view inside the
+  form; counts in the badge, never holds back the writer.
+- **E40 (2026-12-16, owner: more independent drawings).** §28: parts matched by the side's first word, told how many,
+  one span split by measured lengths; measured values check and complete model points (8 %); clearer shipped specs
+  (chair width extent, seat depth both ends); drawing cropped to its silhouette and centred; a failed cutout stops the
+  run; backstop checks position and fill; Frame a drawing with the picture framing tool (amends §20.2).
+- **E39 (2026-12-16, owner after a work day).** §27: local (code) drawing off by default (amends §6 step 2, M-DI2,
+  M-DI6); code drawings count as not drawn; refused taps answer; waiting vs drawing with place in line from the shared
+  state; an illustrator pill and a ready notice; a view follows its current photo (redraw uses it, a new photo is
+  queued); a value measured during a placing run is placed by a follow-up run; one log line per drawing.
 - **E26 (2026-12-11, owner placing an extending table's leaves).** §26 (defects): Place points draws the handles where
   they were tapped whatever the window's shape; a part placed by hand shows as placed before the other parts are;
   Done stays open on what is still missing and says so; the crossing note names lines by their names.

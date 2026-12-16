@@ -248,6 +248,34 @@ Condition photo shows (owner card 4, 2026-11-12: every flaw is photographed).
   photo in a preview card with the same zoom. Each value says **what evidence it rests on** (photos, a label in a
   photo, listings, a selected page), photos first and agreeing listings second; the reason is written knowing it.
 
+## 7B. Trusted fields: suggestions that need no approval (owner 2026-12-16, changelog E41)
+
+The owner approves most suggestions unchanged, most of them at **low** confidence (1 134 of 1 234 low suggestions
+accepted unchanged since 2026-11-17; years 210 of 211, country 148 of 153; evidence `usage_2026-12-15.md` §Trust).
+Confidence (MC-A4) measures how much outside evidence there is, not how often the value is right; with automatic web
+search muted (E12) most values cannot leave low. Decided with the owner (2026-12-16, "yes"):
+
+1. **A per-field switch "Doesn't need my approval"** in Settings › Research, on each field research fills
+   (`research.trusted_keys`, a subset of `fill_keys`; default empty). The same switch exists in Settings › Writer for
+   the writer's texts (`writer.trusted_keys`, 08C §14).
+2. **It works at any confidence.** Beside each switch Settings shows that field's record from the feedback rows:
+   "*a* of *n* approved unchanged" (accepted unchanged / all checked, over the last 100 checks of that field), so the
+   owner sees which fields earned trust.
+3. **A trusted suggestion stays a suggestion** (`ai` + `suggested`, its confidence, reason and sources unchanged; the
+   field still shows it was AI-made and keeps the AI popover with all of today's choices). It is **not** counted in "n
+   to review", not listed in the AI review tab, and does not make the form open on that tab. A later run may still
+   improve it (HA1 unchanged: it is not the person's check). "Accept all" leaves trusted rows as they are.
+4. **One exception stays in the list:** a conflict (MC-A1: a suggestion that replaced a `default` or `integration`
+   value and differs from it) is always listed, trusted or not.
+5. **Publishing a trusted suggestion:** it is frozen and sent at **any** confidence (a trusted low suggestion is not
+   withheld, 08B MC-A10 amended); a trusted `product.title` is accepted in the publish confirmation's own transaction so
+   it reaches the shop (as E25 did for drawings). H1 unchanged: the publish confirmation remains the recorded
+   confirmation.
+6. Turning a field's trust off puts its unchecked suggestions back in the list.
+
+One predicate decides "waits for review" (untrusted, or a conflict) and every count and list uses it: the backend's
+"n to review", the sessions list and header, the form's tab, badge and landing.
+
 ## 8. Domain model (additions; owner S unless stated)
 
 - `research_runs`: id, item_id, session_id, trigger (`auto` / `manual` / `follow_up`), state

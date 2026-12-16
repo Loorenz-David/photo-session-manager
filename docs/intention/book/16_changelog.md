@@ -1015,6 +1015,50 @@ answers the same day: every new item, Mac and phone; a type without a house pref
 a fixed copy of Manager's. The phone's New item sheet gets an editable SKU box, so Manager hits can always be started.
 Correction MGC5 (`docs/implementation/corrections_manager.md`).
 
+E39. **2026-12-16 — Owner after a work day: no local drawing, a status everyone sees, taps that answer** (08D §27;
+amends §6 step 2, M-DI2, M-DI6). "When I run out of usage on the external model it just doesn't fall back to a lower
+quality"; taps on draw, redraw, send back "don't show process or response … if this is queue related it should react
+the same way as the researcher does with the pills"; after re-ordering photos the illustration "doesn't run or seems to
+struggle". The log showed 12 code drawings during an OpenAI credit gap, 25 silently refused taps, waits behind research
+shown as "Drawing…", Redraw drawing the old photo, and lines measured during a placing run left for the owner. Local
+drawing off by default (setting), code drawings count as not drawn, refused taps answer, waiting vs drawing with place
+in line from the shared state, an illustrator pill and ready notice, a view follows its current photo (a new photo is
+queued), a follow-up placing run for values that arrived during one, a log line per drawing. Corrections UC1–UC7
+(`docs/implementation/corrections_2026-12-16.md`).
+
+E40. **2026-12-16 — Owner: more independent drawings, centred, and framing for drawings** (08D §28; amends §20.2).
+"90% of the times it asks me to place the points manually" for seat depth, also chair width and table extensions;
+sometimes "the wrong sizing and places the item in the incorrect placement"; "we need a way of framing the illustration
+also (like we have on pictures)". Owner: the illustrator may use the measured values to place or check points (yes).
+Parts matched by the side's first word and told how many; one span split by measured lengths; measured values check and
+complete model points; clearer shipped specs; drawing cropped to its silhouette; failed cutout stops the run; backstop
+checks position and fill; Frame with the picture framing tool. Corrections UC8–UC11.
+
+E41. **2026-12-16 — Owner: trusted fields, and one place to confirm all AI content** (08A §7B, 08B MC-A10 amended, 08C
+§7A.5, 08D §29). "Have the capability on settings to mark a field the researcher fills as not needing to wait for
+approval … it should still show it was AI generated"; the same for the publisher; drawings shown for approval in the
+form's approval section. The owner pointed out that most values he approves are low confidence; the feedback rows
+confirm it (92 % of low suggestions accepted unchanged), so trust works at any confidence and Settings shows each
+field's record; conflicts always stay listed; trusted values are published at any confidence; a trusted title is
+accepted at the publish confirmation. Corrections UC12–UC14.
+
+E42. **2026-12-16 — Owner: the publisher writes plainly, asks less, and reads my notes** (08C §7A). "It writes complex
+words and wired ways of describing items"; "asking sometimes unnecessary questions"; "a notes container in the details
+for publisher". The stored lengths were the pre-A29 defaults, so 60 of 96 runs padded to a minimum with construction
+detail. Lengths from one source (stale stored lengths upgraded), plain buyer language with banned words and the owner's
+shop texts as examples, defaults from his answers (the set-quantity question kept: "that question was actually
+useful"), never-ask rules enforced in the safeguard filter, an app-local "Notes for the publisher" field, trusted texts.
+Corrections UC15–UC17.
+
+E43. **2026-12-16 — Owner: straight to Dimensions, the item's own drawing, a tape that connects by itself** (10I
+§Corrections after a work day 11–16; amends MC-MT5, MC-MT6, MC-MT12, MC-MT13, supersedes part of D46 point 1). "Once
+filled I don't have to tap done every time"; the item's illustration should replace the primary one (it was never shown:
+D46); "when I enter to take dimensions I want to just grab the tape and start taking measurements". The log showed
+most disconnects were the Mac sleeping, a 10 s-per-minute scan when away, and no connect on opening the page. Properties
+only when a set field is empty, the item's drawing per view with a live refresh, an attending tape adapter (connect on
+open, continuous scan, timeouts, system-held tape, power re-read), the Mac kept awake while measuring (owner accepts the
+battery cost). Corrections UC18–UC20.
+
 D41. **2026-12-12 — Any input the photographer makes is Manager activity, through one central signal** (09D MC-MG9
 §1 (d), §15 entry 12; 10I §Time in Manager). Owner, after the Manager track (PR #41) merged into the tape branch:
 "the whole form (property and measurement) counts as start recording time for the task in manager … any form of input

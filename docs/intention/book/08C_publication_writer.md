@@ -227,6 +227,57 @@ The default guide (before A29) was the evidence file's §7, adapted. In short:
 > now, in the future I will add the metafield for this"); when the field exists, the field wins. These rules are in
 > the shipped instruction (English and Swedish); an owner who has not changed the instruction gets them.
 
+## 7A. Plain words, fewer questions, the owner's notes, trusted texts (owner 2026-12-16, changelog E42, E41)
+
+Owner after a work day: "it writes complex words and weird ways of describing items", "asking sometimes unnecessary
+questions", and he wants to tell the writer what he found researching by hand without making a field. Evidence
+`usage_2026-12-15.md` §Writer. Decided with the owner (2026-12-16):
+
+1. **The lengths have one source.** The numbers the instruction states are built from the stored target lengths
+   (never typed into the instruction text), and the length check uses the same numbers. Stored lengths still at the
+   pre-A29 defaults (description 60–120, condition report 45) are upgraded to today's defaults (40–100, 35) once, the
+   way WR3 upgraded the instruction; lengths the owner changed are kept. "With little to say, write less": the minimum
+   is a target the retry never pads to with detail from the photo note.
+2. **Plain buyer language** (shipped instruction, English and Swedish; an owner who has not edited the instruction
+   gets it; an edited one is left alone and the narrative tells the owner what to add):
+   - Write for a buyer, not a cataloguer: everyday words (top, legs, frame, shelf, drawer, door, leaves, seat, back,
+     armrests), short sentences, one idea each.
+   - Never name hardware, joints, undersides or hidden parts (screws, fasteners, pins, plates, blocks, runners, glides,
+     rails, aprons, stretchers, dovetails, mounting, fixings) unless a field names them.
+   - Never mention what is absent, what the fields record, what the owner answered, or the restoration as a list of
+     remaining marks: remaining marks belong only in the condition report.
+   - The photo note is used only to confirm what the piece is and its main features (drawers, shelves, doors, leaves,
+     castors), never as a source of construction detail.
+   - Built-in banned words added: comprises, incorporating, provides, allowing, retains, consistent with, traces of
+     use, following the work, as part of the restoration, longitudinal, transverse, fastener(s), stretcher(s).
+   - The shipped style examples are replaced by the owner's own shop texts (evidence §Writer), covering a stool or
+     chair, a bookshelf or sideboard and a dining table with leaves.
+3. **Defaults from the owner's answers** (shipped instruction; the safeguard never asks about them):
+   - The item type as set is right (a table with castors stays a side or coffee table; "with castors" may be a title
+     detail). Never ask about the item type.
+   - Condition fields left at the shop's default value are the owner's assessment; dark lines are grain; debris,
+     fixings and hidden supports are never damage.
+   - "Outside extension": separate leaves stored outside the table, inserted in the centre; "Inside extension": leaves
+     stored in the table. The quantity field wins over a photo showing one leaf fitted.
+   - Values from research (country, years, wood) are taken as they are; when unsure, leave it out; never ask to
+     confirm a research value.
+   - Never ask about measurements.
+   - **Kept:** when several chairs are photographed together and the quantity is empty, ask how many are sold (the
+     owner: useful, he had forgotten the Quantity field).
+   The safeguard filter enforces the never-ask rules in code (a question about the item type, a measurement key or a
+   research value is dropped; a question without a field it is about is dropped; condition fields at their shop
+   default count as decided for plain questions too).
+4. **Notes for the publisher.** The Details step has a free-text box **Notes for the publisher** (an app-local field,
+   `local.writer_note`, like `local.restoration`: never published, never researched, never sent to the shop; Mac only).
+   The writer receives it as the owner's own research: it uses the names, model names and ways of naming the object it
+   gives for the title and description; it wins over listings and the photo note; it is never copied verbatim and never
+   asked about. The post-check accepts facts that come from the note. When the note changes after the texts were
+   written, the writer block shows "Notes changed since the texts were written · Write texts"; nothing rewrites by
+   itself.
+5. **Trusted texts.** Settings › Writer gets the same "Doesn't need my approval" switch per text (title, description,
+   condition report, SEO title, SEO description), with the same record (08A §7B). A text still carrying a post-check
+   "Check:" note is low and always listed.
+
 ## 8. Settings (Settings → Writer)
 
 - **Model and effort**, with the price table shared with research.

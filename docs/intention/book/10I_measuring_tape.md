@@ -749,6 +749,44 @@ The owner used the build with the real tape on the Mac and the phone. What chang
 10. **No "Press tape" button** (owner 2026-12-13: "not useful at all"): the development build's dashed button in the
     drawing's corner is removed (MC-MT14's development tape stays for tests and `PSM_DEV_TAPE`).
 
+## Corrections after a work day (owner 2026-12-16, E43; supersede the sentences they name)
+Evidence `evidence/usage_2026-12-15.md` §Measuring and tape. Decided with the owner (2026-12-16, "yes" to each):
+11. **Straight to Dimensions when the properties are filled** (amends MC-MT6, MC-MT12). A new run opens on Properties
+    only when the item has no type or at least one **set field** (the fields the phone's start step fills, the type's
+    rule condition keys) is empty: no value, null, blank text or an empty list (`false` and `0` are values). A value the
+    AI suggested counts as filled. Count fields never force the Properties page (an empty count is asked at the list
+    step, D39). Otherwise the run opens on Dimensions; "Back to properties" stays. Joining a run that exists keeps its
+    page.
+12. **The item's own drawing when it has one** (supersedes point 1's "Neither the item's own illustration … is shown").
+    Per view: the session's own illustration of that view when it has a delivered drawing that is not removed or failed
+    (any approval state), with its lines' ends as placed on it; else the view's example drawing as today. Views mix
+    sources freely. The drawing layer is served without lines (the screens draw the current line over it, point 2), keyed
+    by its content hash; framed drawings (08D §28.5) are served framed.
+13. **Drawings refresh within a run** on both screens: a drawing delivered, redrawn, framed or re-placed for the run's
+    session, and an example or line set-up changed on Settings › Views, bump the run's `drawings_rev`; both screens key
+    the run's drawings by run, rule and `drawings_rev`, through the run's existing change message (Mac event and phone
+    socket alike). No restart, no reopen. Run ids never repeat across app restarts (seeded from the clock, like `rev`).
+14. **The tape connects by itself while measuring** (amends MC-MT5, MC-MT13). While any measuring run is open (Mac popup
+    or phone page) the tape adapter **attends**:
+    - on the run's open, if not connected, it starts a fast phase at once (exactly what Retry does; nothing when
+      connected or already searching);
+    - it scans **continuously** (no 10 s-per-minute "away" pattern) and connects the moment the tape advertises; it
+      never settles at "away" while attending, it keeps retrying with backoff (1, 2, 4, 8 s, then every 8 s);
+    - it first asks the system for a tape it still holds connected (CoreBluetooth's retrieve-connected for the T1M's
+      service) and connects to that directly;
+    - every connect step and every disconnect has a timeout (10 s; a timeout is a failed attempt), so "Reconnecting…"
+      can never hang;
+    - after Bluetooth comes back on, and on Retry, it re-reads the adapter's power state instead of trusting the last
+      event, and forgets stale peripheral handles;
+    - the status while searching says what to do: "Searching — press the tape's button".
+    When the last run closes it returns to today's slow phase.
+15. **The Mac stays awake while measuring.** While any measuring run is open the app holds the idle-sleep assertion
+    (the sleep-inhibitor port the camera uses), released when the last run closes; the owner accepts the battery cost
+    (2026-12-16). The tape's own sleep is unchanged.
+16. **Hardware check** (owner, with the tape): connect, leave the tape idle until it sleeps, close and reopen the
+    measuring page, press the tape's button: connected within 5 s without Retry; same after the Mac slept; no
+    "Reconnecting…" longer than 60 s without a press; 20 min of phone measuring with the Mac untouched: no disconnect.
+
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the
 quick second press and list steps, the run writing each reading through the attribute write path, Done, the tape button and
