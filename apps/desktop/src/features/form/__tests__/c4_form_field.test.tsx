@@ -48,7 +48,7 @@ function field(definition: Definition, value: AttributeValue | null = null): For
   return { definition, value, is_default: false, is_severity: false, selected: null, default: null, saved: [] };
 }
 function suggestion(key: string, value: string): AttributeValue {
-  return { item_id: ITEM.id, key, value: JSON.stringify(value), valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false };
+  return { item_id: ITEM.id, key, value: JSON.stringify(value), valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true };
 }
 function status(): ResearchStatus {
   return { reason: null, run: null, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null } as ResearchStatus;

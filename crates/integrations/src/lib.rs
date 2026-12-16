@@ -16,6 +16,7 @@ pub mod render_output;
 pub mod session_actions;
 pub mod session_delete;
 pub mod session_switch;
+pub mod trust;
 pub mod views;
 pub mod work;
 
@@ -434,10 +435,68 @@ impl AppHandles {
                 "drawing service unavailable".into(),
             ));
         };
+        let cards = api.list(session_id)?.cards;
         let mut views = guide.views;
         views.sort_by_key(|v| v.position);
         let mut answer = Vec::with_capacity(views.len());
         for view in views {
+            if let Some(card) = cards.iter().find(|c| c.view_id == view.id)
+                && let Some(id) = card.illustration_id
+                && card.state != "removed"
+                && card.state != "failed"
+                && let Ok(place) = api.points_get(id)
+            {
+                let sha = place
+                    .drawing_path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or_default()
+                    .to_owned();
+                let mut lines = Vec::new();
+                for guide_line in guide.lines.iter().filter(|l| l.view_id == view.id) {
+                    let parts: Vec<_> = place
+                        .lines
+                        .iter()
+                        .filter(|l| l.line_id == guide_line.id)
+                        .collect();
+                    let (a, b) = if parts.len() > 1 {
+                        let first = parts.iter().find(|p| p.part == Some(1));
+                        let last = parts.iter().max_by_key(|p| p.part);
+                        if parts.iter().all(|p| p.a.is_some() && p.b.is_some()) {
+                            (first.and_then(|p| p.a), last.and_then(|p| p.b))
+                        } else {
+                            (None, None)
+                        }
+                    } else {
+                        parts.first().map_or((None, None), |p| (p.a, p.b))
+                    };
+                    let end = |point: Option<(f64, f64)>| {
+                        point.map(|(x, y)| psm_core::domain::dimension_guide::SetupEnd {
+                            x,
+                            y,
+                            words: None,
+                        })
+                    };
+                    lines.push(MeasuringPlacedLine {
+                        line_id: guide_line.id,
+                        dimension_id: guide_line.dimension_id,
+                        a: end(a),
+                        b: end(b),
+                    });
+                }
+                answer.push(MeasuringViewDrawing {
+                    view_id: view.id,
+                    view_name: view.name,
+                    drawing: Some(MeasuringDrawingFile {
+                        path: place.drawing_path,
+                        sha,
+                        width: place.width,
+                        height: place.height,
+                    }),
+                    lines,
+                });
+                continue;
+            }
             let mut drawing = if let Some(shot) = view.container_id {
                 match (
                     api.example_get(view.id, shot)?,
@@ -922,6 +981,10 @@ impl App {
             service.set_stock_defaults(Arc::new(SettingsStockDefaults::new(paths.clone())));
             // ID4 (PB.1, PB.4): the illustrator's approval setting and WebP files.
             service.set_drawings(Arc::new(IllustratorPublishDrawings {
+                paths: paths.clone(),
+            }));
+            // UCi (PT): the owner's trusted fields and texts, read live at each publish.
+            service.set_trust(Arc::new(trust::SettingsTrust {
                 paths: paths.clone(),
             }));
             service

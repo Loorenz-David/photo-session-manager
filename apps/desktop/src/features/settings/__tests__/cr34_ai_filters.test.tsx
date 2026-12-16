@@ -29,7 +29,7 @@ const research = (): ResearchSettings => ({
   source_link_key: '', source_wait_seconds: 120, attribution_keys: [], fill_keys: [], extra_shop_hosts: [], detailed_condition: { key: '', levels: [] },
   trusted_sites: [], web_search: false, max_pages: 10, stages: { observe: { model: '', effort: '', image_long_edge: 1024 } },
   max_cost_per_run: '0.50', max_cost_per_day: '15', prices: [], language: 'English', record_days: 30,
-  call_timeout_seconds: { model: 180, other: 60 }, providers: { model: '', visual_search: '', page_reader: '' },
+  call_timeout_seconds: { model: 180, other: 60 }, providers: { model: '', visual_search: '', page_reader: '' }, trusted_keys: [],
 });
 const ZERO = { answered: 0, dismissed: 0 };
 const writer = (): WriterSettings => ({
@@ -44,7 +44,7 @@ const writer = (): WriterSettings => ({
   visible_keys: null,
   safeguard: { field_vs_photos: 'ask', field_vs_field: 'note', field_vs_listings: 'note', missing_in_text: 'ask', text_vs_facts: 'ask' },
   max_questions: 3, shop_name: '', condition_report_key: 'custom.condition_report_description', damage_terms: {},
-  grade_word: false, stability_sentence: false, title_formula: false, dimensions_line: false,
+  grade_word: false, stability_sentence: false, title_formula: false, dimensions_line: false, trusted_keys: [],
   counts: { field_vs_photos: ZERO, field_vs_field: ZERO, field_vs_listings: ZERO, missing_in_text: ZERO, text_vs_facts: ZERO },
 });
 const def = (key: string, label: string, core_type: string): Definition => ({

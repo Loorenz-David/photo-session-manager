@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { writerFindingAnswer, writerFindingDismiss, writerRequest, type WriterFinding, type WriterStatus } from '@/services/writer';
 import { MentionText, mentionPlainText } from '@/components/photo/PhotoMention';
 import { useFormPhotos } from './FormPhotos';
+import { NOTE_CHANGED, WRITE_TEXTS } from './writerWords';
 
 /**
  * W3: the session's writer status (`writer_status`), and on demand. Null while the writer is not available (no engine,
@@ -98,6 +99,14 @@ export function notOfferedSentence(label: string, outcome: string): string {
   return `${label} was not rewritten: ${why}.${again ? ' Press Write texts to get a new one.' : ''}`;
 }
 
+/** The block's Write texts request (Try again, the "Notes changed" hint): queued, or why not. */
+async function writeTexts(sessionId: number, onChanged: () => Promise<unknown>) {
+  const requested = await writerRequest(sessionId, 'write_texts');
+  if (requested.queued) toast.success('Writing texts. They arrive in AI review.');
+  else if (requested.reason) toast.error(requested.reason.sentence);
+  await onChanged();
+}
+
 /** A24: the latest writer run failed: the reason in plain words, and Try again (a Write texts request). */
 function Failed({ status, sessionId, onChanged }: { status: WriterStatus; sessionId?: number; onChanged: () => Promise<unknown> }) {
   const error = status.run?.error?.trim();
@@ -105,12 +114,7 @@ function Failed({ status, sessionId, onChanged }: { status: WriterStatus; sessio
     <div role="alert" data-writer-failed className="flex items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
       <span className="flex-1">Writing texts failed{error ? `: ${error}` : ''}.</span>
       {sessionId !== undefined && (
-        <ActionButton size="sm" variant="secondary" action={async () => {
-          const requested = await writerRequest(sessionId, 'write_texts');
-          if (requested.queued) toast.success('Writing texts. They arrive in AI review.');
-          else if (requested.reason) toast.error(requested.reason.sentence);
-          await onChanged();
-        }}>
+        <ActionButton size="sm" variant="secondary" action={() => writeTexts(sessionId, onChanged)}>
           Try again
         </ActionButton>
       )}
@@ -122,7 +126,9 @@ function Failed({ status, sessionId, onChanged }: { status: WriterStatus; sessio
  * The writer's block at the top of the AI review tab (book 08C §5.5, §5.6, §6): "Writing texts…" while the latest
  * writer run waits or writes; each open question with an answer box (answering writes the texts again, the answer is
  * kept for the item); each open note with Dismiss (a dismissed note never comes back). A24: a failed run says why with
- * Try again; a finished run lists the texts it did not offer and why. Nothing when there is none.
+ * Try again; a finished run lists the texts it did not offer and why. UCh (08C §7A.4): when "Notes for the publisher"
+ * changed after the texts were written, "Notes changed since the texts were written · Write texts" (nothing rewrites by
+ * itself). Nothing when there is none.
  */
 export function WriterBlock({ status, onChanged, sessionId }: { status: WriterStatus | null; onChanged: () => Promise<unknown>; sessionId?: number }) {
   if (!status) return null;
@@ -132,7 +138,8 @@ export function WriterBlock({ status, onChanged, sessionId }: { status: WriterSt
   const failed = !busy && status.run?.state === 'failed';
   const ended = !busy && (status.run?.state === 'finished' || status.run?.state === 'stopped_at_cap');
   const skipped = ended ? status.not_offered : [];
-  if (!busy && !failed && skipped.length === 0 && asks.length === 0 && notes.length === 0) return null;
+  const noteChanged = !busy && status.note_changed;
+  if (!busy && !failed && !noteChanged && skipped.length === 0 && asks.length === 0 && notes.length === 0) return null;
   return (
     <section aria-label="Writer" data-writer-block className="flex flex-col gap-2">
       {busy && (
@@ -141,6 +148,19 @@ export function WriterBlock({ status, onChanged, sessionId }: { status: WriterSt
         </p>
       )}
       {failed && <Failed status={status} sessionId={sessionId} onChanged={onChanged} />}
+      {noteChanged && (
+        <p role="status" data-writer-note-changed className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <span>{NOTE_CHANGED}</span>
+          {sessionId !== undefined && (
+            <>
+              <span aria-hidden>·</span>
+              <ActionButton size="sm" variant="link" className="h-auto px-0" action={() => writeTexts(sessionId, onChanged)}>
+                {WRITE_TEXTS}
+              </ActionButton>
+            </>
+          )}
+        </p>
+      )}
       {skipped.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm text-muted-foreground" aria-label="Texts not rewritten">
           {skipped.map(text => (

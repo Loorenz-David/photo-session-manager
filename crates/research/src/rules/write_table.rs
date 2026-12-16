@@ -5,7 +5,7 @@ use psm_core::domain::attribute::{
     AiPrior, AiStatus, AttributeGroup, CoreType, Definition, Provenance, Value,
 };
 use psm_core::mechanisms::sameness::same;
-use psm_core::services::attributes::LOCAL_RESTORATION;
+use psm_core::services::attributes::{LOCAL_RESTORATION, LOCAL_WRITER_NOTE};
 use serde_json::Value as Json;
 
 /// The built-in title field: the item's own title, never researched.
@@ -29,6 +29,7 @@ pub fn never_written(definition: &Definition, step: Option<AttributeGroup>) -> b
         || !definition.writable
         || definition.key == PRODUCT_TITLE
         || definition.key == LOCAL_RESTORATION
+        || definition.key == LOCAL_WRITER_NOTE
 }
 
 /// What the write table allows for one proposed value.

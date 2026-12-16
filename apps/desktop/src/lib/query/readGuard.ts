@@ -45,6 +45,7 @@ export const CLASSES: ClassTable = {
     'workState', // MG3: the time indicator's state (key `['work','state']`)
     'workItem', // MG6: whether the correction is offered (key `['work','item',sessionId]`)
     'measuringDrawingsGet', // MTC2: the run's drawings, read once per run
+    'trustRecords', // UCi: each trusted field's record (Settings › Research and Writer, UCj)
   ],
   ON_DEMAND: [
     'viewExampleRender',

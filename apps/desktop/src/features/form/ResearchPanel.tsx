@@ -7,6 +7,7 @@ import { money } from '@/lib/money';
 import { ResearchLink } from '@/components/ResearchLink';
 import { ordinal } from '@/features/sessions/ResearchPill';
 import type { FormField } from '@/services/attributes';
+import { acceptedByAll } from './useReviewDecisions';
 import type { ResearchStatus, ResearchStep } from '@/services/research';
 import { ProductNote } from './ProductNote';
 import { WriterPanel } from './WriterPanel';
@@ -133,8 +134,8 @@ function Step({ step, dimmed, sessionId }: { step: ResearchStep; dimmed: boolean
  * runs; its outcome when it ended; why research is not running when it cannot; Research / Run again; Accept all.
  */
 export function ResearchPanel({ sessionId, status, fields, focusKey, onFocus, onRun, onAcceptAll, onClose, writer = null }: ResearchPanelProps) {
-  // What Accept all accepts (MC-A12, R-IA1): suggestions that are neither low nor a conflict.
-  const suggested = fields.filter(field => field.value?.provenance === 'ai' && field.value.ai_status === 'suggested' && field.value.ai_confidence !== 'low' && !field.value.conflict).length;
+  // What Accept all accepts (MC-A12, R-IA1; UCj WR): waiting suggestions that are neither low nor a conflict.
+  const suggested = fields.filter(field => acceptedByAll(field.value)).length;
   // MC-A6: "Waiting for Capture One" is said once the run's wait for the previews has ended (the backend's end time).
   const waitOver = useNowPast(status?.wait_ends_at);
   const run = status?.run ?? null;

@@ -462,3 +462,39 @@ src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
 | **the review counts** (`FormDialog` `toReviewCount`) | they read suggestions **plus** listed drawings; **"All checked ✓"** (`allChecked`) and the writer's request read suggestions only, so a drawing never holds them back (`ucd_c6`) |
 | **the strip's handlers or open-view state** (`features/workspace/useDimensionStage.ts`) | the strip and the AI review section share them: a change reaches both (`ucd_c3` drives both) |
 | **where the large view mounts** (`DimensionStage` `container`, the strip's `#dimension-stage-root`) | the form passes its `[data-drawings-stage]` layer over `MediaColumn`; Esc ignores the dialog the view is mounted in (other dialogs and popovers still own the keys); test `ucd_c7` |
+
+**The measuring run's drawings and opening page (UCf, 10I §Corrections 11–13).** Change the item's drawing read or
+`points_get`'s file naming → also `AppHandles::measuring_drawings`, the phone `view_drawing` sha check and
+`crates/testkit/tests/suite/tape/ucf_drawings.rs`. Add an event that changes a view or an illustration → also the
+measuring runtime's `Observer` (`crates/integrations/src/measuring/mod.rs`, `drawings_changed`), or an open run keeps
+showing the old drawing. Change what counts as a filled field → `property_filled` (`mechanisms/measuring.rs`) and
+`properties::needs_properties`, which reads the set fields of `session_actions::fields` only (adding the count fields
+there would send count-only types back to Properties).
+
+**The tape attends (UCg, 10I §Corrections 14–15).** Change `ReconnectPolicy` → also
+`crates/testkit/tests/suite/tape/ucg_attend.rs`, the `mt5_c4*` traces and `ucg_c1*` unit tests in `reconnect.rs`, and
+the owner's hardware check (10I §16). Upgrade btleplug → re-ground `retrieve_peripherals`, `clear_peripherals`,
+`adapter_state` (master_plan_uc_review §7.3) and `BtleplugLink`'s `retrieve_connected`, `power`, `forget`. Add a
+`BleLink` call → `ScriptedLink` (`fake_ble.rs`) and the adapter's `bounded`. Add a `MeasuringRuntime` action that can
+open or close a run outside `with_ctx` → call `follow_runs`, or the tape is not told and the Mac sleeps or stays awake
+wrongly (`ucg_runtime.rs`). Add a `TapeStatus` → `status_text`, `TapeStatusDto`, the regenerated `bindings.ts`, and the
+two dot selectors (`features/measuring/measuring.css` `.mt-menu-dot`, `phone/components/measuring/measuring.css`
+`.pm-dot`).
+
+**Writer lengths and app-local fields (UCh, 2026-12-16).** Change `Lengths` or the shipped instruction → also
+`lengths_text`, the post-check `length` rule, `WRITER_DEFAULTS_VERSION` (and a frozen `_V<n>` copy of the text it
+replaces, read by `from_slot`). Add a `local.*` field → also `never_written`, the writer's `visible_keys`
+(`writer/input.rs::visible_of`), and check that publish sends no `local.*` key.
+
+**What waits for review (UCi, 2026-12-16).** Change what waits for review → only `crates/core/src/mechanisms/review.rs`
+(`is_trusted`, `waits_for_review`); its readers: `ResearchService::derived_counts`, `publish_partition::partition`,
+`AttributesService::accept_all_with`, `AttributeValueDto::of`, and the window's lists (UCj, through the DTO field). Add a
+trusted-keys source → `psm_research::trust::trusted_keys` and `psm_integrations::trust::SettingsTrust`. Add a
+`FeedbackAction` → decide whether `trust_records` counts it as a person's check (`trust.rs` `CHECKS`). Add a writer
+text key → `writer::input::text_keys` is also what `writer.trusted_keys` is validated and intersected against.
+
+**Change the review rule (UCj, 2026-12-16).** Change the review rule → `crates/core/src/mechanisms/review.rs` only; the
+window reads `waits_for_review` (`features/form/useReviewDecisions.ts` `waitsForReview`) — never recompute it in a
+component. Add a writer text → also `features/settings/WriterSection.tsx` `texts` and `trustWords.ts`
+`WRITER_TEXT_LABELS` (the trust switches). A new screen that shows a review count → it reads a key `trustChanged()`
+(`lib/query/reads.ts`) marks changed, or add its prefix there.

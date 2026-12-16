@@ -16,8 +16,9 @@ use serde_json::{Value as Json, json};
 
 use crate::{
     harness::{Harness, SCRATCHES, WOODS},
-    w2_writer_run::write_runs,
+    w2_writer_run::{put, write_runs},
 };
+use psm_core::domain::attribute::Provenance;
 
 /// Fixture F on the harness: Main 10 (position 2), 11 (position 1); unreviewed 20 (captured 9),
 /// 21 (captured 5); Condition 30 (position 2), 31 (position 1); Deleted 40. Each field holds the
@@ -319,6 +320,11 @@ fn price_writer_model(h: &Harness) {
 /// After the noted run, one writer run whose answer has a finding and a question naming photos.
 fn writer_run(h: &Harness) -> i64 {
     price_writer_model(h);
+    // UCh (NA N3): a research value is never asked about (re-derived: the question's key held
+    // the run's suggestion, and the finding was asked): the question's key holds the owner's
+    // typed value and the finding is a note.
+    put(h, WOODS, json!(["Oak"]), Provenance::Human, None, None);
+    h.set_writer_settings(json!({"safeguard": {"field_vs_photos": "note"}}));
     h.model.reply(
         Stage::Write,
         "texts",

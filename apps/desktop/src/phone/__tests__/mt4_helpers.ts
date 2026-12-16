@@ -21,7 +21,7 @@ type Run = NonNullable<MeasuringSnapshot['run']>;
 
 /** A snapshot of run 3 on session 12, viewed by the Mac and this phone (pairing 1). */
 export function runOf(run: Partial<Run> = {}, rev = 1000): MeasuringSnapshot {
-  return snapshotOf({ rev, run: { run_id: RUN, session_id: SESSION, views: { mac: true, phones: [1] }, ...run } });
+  return snapshotOf({ rev, run: { run_id: RUN, session_id: SESSION, views: { mac: true, phones: [1] }, drawings_rev: 0, ...run } });
 }
 
 /** Taps a button of the item drawer (`Item` opens it). */

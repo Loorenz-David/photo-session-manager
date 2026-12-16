@@ -5,7 +5,7 @@
  * answers a person's step and must be fresh (QC7); it never calls a data-reading service itself (`cr30_read_guard`).
  * Two parts of the window showing the same thing build the same options, so they share one key and one read.
  */
-import { queryOptions, skipToken, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, skipToken, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
 import { commands } from '@/services/bindings';
 import { measuringDrawingsGet, measuringGet, measuringProperties, tapeGet, tapeCandidates } from '@/services/measuring';
 import { cameraFingerprintPending, cameraFtpAddress, cameraHelperLog, cameraFtpPasswordGet, cameraStatus, cameraSupportGet, cameraTakeBackAvailability, type CameraStatus } from '@/services/camera';
@@ -20,7 +20,7 @@ import { getRemote } from '@/services/remote';
 import { activeSession, listSessions, sessionRow, sessionsPage, unwrap, type SessionList, type SessionPage } from '@/services/sessions';
 import { conversationAttachable, conversationsCounts, conversationsList, conversationsSessionBadges, conversationsSettingsGet, conversationThread, type ConversationScope, type ConversationTab } from '@/services/conversations';
 import { labelsList, labelsSummary, type LabelFilter } from '@/services/labels';
-import { researchOverview, researchSecretsState, researchSpending, researchStatus } from '@/services/research';
+import { researchOverview, researchSecretsState, researchSpending, researchStatus, trustRecords } from '@/services/research';
 import { getSettings } from '@/services/settings';
 import { listStyles } from '@/services/styles';
 import { getStorage } from '@/services/storage';
@@ -217,8 +217,10 @@ export const reads = {
   workState: () => queryOptions({ queryKey: qk.workState(), queryFn: () => workState() }),
   /** MG8 (09D §8): whether the session's time can be corrected (tracking configured and Manager knows the item). */
   workItem: (sessionId: number) => queryOptions({ queryKey: qk.workItem(sessionId), queryFn: () => workItem(sessionId) }),
-  /** MTC2 (10I §Corrections 2): the run's drawings, fetched once when the run opens; a run's files do not change under it. */
-  measuringDrawings: (runId: number, ruleId: number | null) => queryOptions({ queryKey: qk.measuringDrawings(runId, ruleId), queryFn: () => measuringDrawingsGet(runId) }),
+  /** MTC2 (10I §Corrections 2): the run's drawings, read once per key; UCf (10I §13): `drawingsRev` moves when they change, the previous answer stays shown while the new key loads. */
+  measuringDrawings: (runId: number, ruleId: number | null, drawingsRev: number) => queryOptions({ queryKey: qk.measuringDrawings(runId, ruleId, drawingsRev), queryFn: () => measuringDrawingsGet(runId), placeholderData: keepPreviousData }),
+  /** UCj (08A §7B.2): the records of the fields a trust list shows, one read for the list (kept per list of keys). */
+  trustRecords: (keys: readonly string[]) => queryOptions({ queryKey: qk.trustRecords(keys), queryFn: () => trustRecords([...keys]) }),
 };
 
 /**
@@ -259,4 +261,13 @@ export function writeAnswer<T>(key: QueryKey, answer: T): T {
 /** QC7: a write whose answer is not the key's shape: the keys it changed are read again where shown (`'active'`). */
 export function writeChanged(key: QueryKey): Promise<void> {
   return windowClient().invalidateQueries({ queryKey: key, refetchType: 'active' });
+}
+
+/**
+ * UCj (08A §7B "every count and list"; D-R15): a trust switch was saved. The forms, the research statuses and the
+ * research overviews (the sessions' counts and "Next to review") are marked changed and read again where shown; the
+ * others read again when next shown.
+ */
+export function trustChanged(): Promise<void> {
+  return Promise.all([['form'], ['research', 'status'], ['research', 'overview']].map(writeChanged)).then(() => undefined);
 }

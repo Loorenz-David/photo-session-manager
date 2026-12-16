@@ -427,13 +427,19 @@ pub const RESULT_UNIT: &str = "result";
 /// The hit added to a text whose rewrite the run cost limit stopped (WC5, WC7).
 pub const NOT_RECHECKED: &str = "not checked again: run cost limit";
 
-/// The instructions a writer call sends: the instruction text, the title formula, the dimensions
-/// line and the examples (each "Example <name>" with its fields and texts).
+/// The instructions a writer call sends: the instruction text, the target lengths, the title
+/// formula, the dimensions line and the examples (each "Example <name>" with its fields and
+/// texts).
 pub fn instructions_text(snapshot: &WriterSnapshot) -> String {
     let language = snapshot.settings.language.as_str();
     let settings = &snapshot.settings;
+    // WL (UCh, D-R8): the lengths follow every instruction, shipped or edited, from the stored
+    // `Lengths` the post-check reads too.
+    let mut out = vec![
+        snapshot.instruction.clone(),
+        defaults::lengths_text(&settings.lengths, language),
+    ];
     // A23: the four switches decide which built-in parts are sent.
-    let mut out = vec![snapshot.instruction.clone()];
     let grade = if settings.grade_word {
         defaults::GRADE_ON
     } else {
@@ -616,11 +622,13 @@ fn check_list(requested: &[String], texts: &BTreeMap<String, Drafted>) -> Vec<(S
 /// form snapshot, the run's settings and the attribution names stored now.
 fn check_context(ctx: &Ctx<'_>, input: &Json, settings: &WriterSettings) -> Result<CheckContext> {
     let fields: Vec<&Json> = input["fields"].as_array().into_iter().flatten().collect();
-    let facts: Vec<String> = fields
+    let mut facts: Vec<String> = fields
         .iter()
         .filter(|f| f["fact"].as_bool() == Some(true))
         .filter_map(|f| f["value"].as_str().map(str::to_owned))
         .collect();
+    // UCh (08C §7A.4): the owner's notes are facts the texts may state.
+    facts.extend(input["owner_note"].as_str().map(str::to_owned));
     let notes: Vec<String> = input["note"]
         .as_array()
         .into_iter()
@@ -936,6 +944,23 @@ pub(crate) fn execute(ctx: &Ctx<'_>) -> Result<ExecuteOutcome> {
         .iter()
         .map(|f| f.definition.key.clone())
         .collect();
+    // NA (UCh, D-R11): the item type's Dimension guide fields and the form's Condition step,
+    // read before the result transaction.
+    let item_type = input["item"]["type"].as_str().unwrap_or_default();
+    let measurement_keys: Vec<String> =
+        psm_core::services::dimension_guide::DimensionGuideService::new(ctx.svc.store.as_ref())
+            .get(item_type)?
+            .dimensions
+            .into_iter()
+            .map(|d| d.attribute_key)
+            .collect();
+    let condition_keys: Vec<String> = ctx
+        .form
+        .fields
+        .iter()
+        .filter(|f| f.step == AttributeGroup::Condition)
+        .map(|f| f.definition.key.clone())
+        .collect();
     let session_id = ctx.run.session_id;
     let (written, flagged, findings, questions) = ctx.svc.store.research_transaction(|tx| {
         let mut writes: Vec<Json> = Vec::new();
@@ -1042,8 +1067,12 @@ pub(crate) fn execute(ctx: &Ctx<'_>) -> Result<ExecuteOutcome> {
                 now,
             },
             &candidates,
-            &layout,
-            &written_keys,
+            &FilterKeys {
+                layout: &layout,
+                written: &written_keys,
+                measurement: &measurement_keys,
+                condition: &condition_keys,
+            },
             settings,
         )?;
         if !filtered.dropped_questions.is_empty() {
@@ -1192,14 +1221,21 @@ struct FindingsTarget {
     now: i64,
 }
 
+/// The key lists the filter reads besides the keys' states.
+struct FilterKeys<'a> {
+    layout: &'a [String],
+    written: &'a [String],
+    measurement: &'a [String],
+    condition: &'a [String],
+}
+
 /// WC6 storage, inside the run's `result` transaction: the filter over the keys' states now,
 /// every earlier `open` row of the item `superseded`, one `open` row per survivor.
 fn store_findings(
     tx: &mut psm_infra::sqlite::store::SqliteTx<'_>,
     target: &FindingsTarget,
     candidates: &[Candidate],
-    layout: &[String],
-    written: &[String],
+    lists: &FilterKeys<'_>,
     settings: &WriterSettings,
 ) -> Result<Filtered> {
     let mut keys: Vec<String> = Vec::new();
@@ -1286,12 +1322,14 @@ fn store_findings(
         candidates,
         &FilterInput {
             modes: &settings.safeguard,
-            layout,
+            layout: lists.layout,
             states: &states,
             resolved: &resolved,
             answered_keys: &answered_keys,
             max_questions: settings.max_questions,
-            written,
+            written: lists.written,
+            measurement_keys: lists.measurement,
+            condition_keys: lists.condition,
         },
     );
     conn.execute(

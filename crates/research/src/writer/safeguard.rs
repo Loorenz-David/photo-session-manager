@@ -2,7 +2,8 @@
 //! before anything is stored, which findings and questions of a writer run survive: never one
 //! about a key the photographer reviewed, never one already answered or dismissed, never a
 //! question about a field the owner already answered about (WR4), never more asks than
-//! `max_questions`.
+//! `max_questions`. UCh (NA): never a question about no field, the item type, a measurement, a
+//! research value or a condition field at its shop default.
 
 use std::collections::BTreeMap;
 
@@ -146,6 +147,11 @@ pub struct FilterInput<'a> {
     pub max_questions: u32,
     /// The text keys this run wrote or found unchanged (write outcome `written` / `unchanged`).
     pub written: &'a [String],
+    /// NA (UCh): the field keys of the item type's Dimension guide dimensions (empty when the
+    /// type has no guide).
+    pub measurement_keys: &'a [String],
+    /// NA (UCh): the layout keys of the form's Condition step.
+    pub condition_keys: &'a [String],
 }
 
 /// A finding or question to store, state `open`.
@@ -251,6 +257,38 @@ pub fn filter(candidates: &[Candidate], input: &FilterInput<'_>) -> Filtered {
         {
             continue;
         }
+        // NA (UCh, 08C §7A.3): what is never asked. A dropped candidate is not stored and not
+        // counted against `max_questions`.
+        let question = candidate.finding_type.is_none();
+        // N1. A plain question about no field.
+        if question && keys.is_empty() && candidate.text_field.is_empty() {
+            continue;
+        }
+        if mode == Mode::Ask {
+            // N2. Never ask about measurements.
+            if keys.iter().any(|k| input.measurement_keys.contains(k)) {
+                continue;
+            }
+            // N3. Never ask to confirm a research value (a text this run wrote is the writer's
+            // own suggestion, not a research value).
+            if keys.iter().any(|k| {
+                !input.written.contains(k)
+                    && state(k).is_some_and(|s| {
+                        matches!(s.decision, Decision::Unchecked(_) | Decision::Accepted)
+                    })
+            }) {
+                continue;
+            }
+        }
+        // N4. A condition field at its shop default is the owner's assessment.
+        if question
+            && keys.iter().any(|k| {
+                input.condition_keys.contains(k)
+                    && state(k).is_some_and(|s| s.decision == Decision::ShopDefault)
+            })
+        {
+            continue;
+        }
         seen.push(id.clone());
         kept.push((
             candidate.finding_type,
@@ -308,6 +346,7 @@ pub fn filter(candidates: &[Candidate], input: &FilterInput<'_>) -> Filtered {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use psm_core::domain::attribute::AiConfidence;
 
     const WOOD: &str = "custom.wood";
     const ERA: &str = "custom.era";
@@ -363,6 +402,8 @@ mod tests {
                 answered_keys: &[],
                 max_questions,
                 written: &written(),
+                measurement_keys: &[],
+                condition_keys: &[],
             },
         )
     }
@@ -417,6 +458,8 @@ mod tests {
                 answered_keys: &[],
                 max_questions: 3,
                 written: &written,
+                measurement_keys: &[],
+                condition_keys: &[],
             },
         );
         assert_eq!(
@@ -523,7 +566,8 @@ mod tests {
             finding(FindingType::TextVsFacts, &[], "product.description"),
             finding(FindingType::MissingInText, &[ERA], REPORT),
             question(&[DESIGNER], "Who designed it?"),
-            question(&[], "Is it a set?"),
+            // UCh N1: a question names a field to be asked at all (was `&[]`).
+            question(&[WOOD], "Is it a set?"),
         ];
         let out = run(&candidates, &modes, &[], &[], 3);
         let modes_of: Vec<(String, String, Mode)> = out
@@ -604,6 +648,8 @@ mod tests {
                 answered_keys: &answered,
                 max_questions: 3,
                 written: &written(),
+                measurement_keys: &[],
+                condition_keys: &[],
             },
         );
         assert_eq!(
@@ -613,6 +659,165 @@ mod tests {
                 .collect::<Vec<_>>(),
             [("question", vec![ERA.to_owned()])]
         );
+        assert!(out.dropped_questions.is_empty());
+    }
+    // UCh·C7 (NA, 08C §7A.3): what is never asked.
+    const WIDTH: &str = "dims.width";
+    const COUNTRY: &str = "custom.country";
+    const STAINS: &str = "condition.stains";
+    const QUANTITY: &str = "product.quantity";
+
+    /// The filter over a layout of `WOOD`, `DESIGNER`, `WIDTH`, `COUNTRY`, `STAINS`, `QUANTITY`.
+    fn never_ask(
+        candidates: &[Candidate],
+        modes: &SafeguardModes,
+        states: &[(&str, KeyState)],
+        measurement: &[&str],
+        condition: &[&str],
+        max_questions: u32,
+    ) -> Filtered {
+        let layout: Vec<String> = [WOOD, DESIGNER, WIDTH, COUNTRY, STAINS, QUANTITY]
+            .iter()
+            .map(|k| (*k).to_owned())
+            .collect();
+        let states: BTreeMap<String, KeyState> =
+            states.iter().map(|(k, s)| ((*k).to_owned(), *s)).collect();
+        let owned = |keys: &[&str]| keys.iter().map(|k| (*k).to_owned()).collect::<Vec<_>>();
+        filter(
+            candidates,
+            &FilterInput {
+                modes,
+                layout: &layout,
+                states: &states,
+                resolved: &[],
+                answered_keys: &[],
+                max_questions,
+                written: &written(),
+                measurement_keys: &owned(measurement),
+                condition_keys: &owned(condition),
+            },
+        )
+    }
+
+    fn texts(filtered: &Filtered) -> Vec<&str> {
+        filtered.stored.iter().map(|s| s.text.as_str()).collect()
+    }
+
+    #[test]
+    fn uch_c7a_a_question_about_no_field_is_dropped() {
+        let out = never_ask(
+            &[question(&["custom.not_in_layout"], "Is this a side table?")],
+            &SafeguardModes::default(),
+            &[],
+            &[],
+            &[],
+            3,
+        );
+        assert_eq!(texts(&out), Vec::<&str>::new());
+        assert!(out.dropped_questions.is_empty());
+    }
+
+    #[test]
+    fn uch_c7b_never_ask_about_measurements_a_note_stays() {
+        let photos = |text: &str| Candidate {
+            text: text.into(),
+            ..finding(FindingType::FieldVsPhotos, &[WIDTH], "")
+        };
+        let candidates = [
+            question(&[WIDTH], "Is the width right?"),
+            photos("The photos show a wider top"),
+        ];
+        let typed = [(WIDTH, state(false, Decision::Typed))];
+        let asked = never_ask(
+            &candidates,
+            &SafeguardModes::default(),
+            &typed,
+            &[WIDTH],
+            &[],
+            3,
+        );
+        assert_eq!(texts(&asked), Vec::<&str>::new());
+        let noted = never_ask(
+            &[photos("The photos show a wider top")],
+            &SafeguardModes {
+                field_vs_photos: "note".into(),
+                ..SafeguardModes::default()
+            },
+            &typed,
+            &[WIDTH],
+            &[],
+            3,
+        );
+        assert_eq!(kept(&noted), [("field_vs_photos".to_owned(), Mode::Note)]);
+    }
+
+    #[test]
+    fn uch_c7c_never_ask_to_confirm_a_research_value() {
+        let out = never_ask(
+            &[
+                question(&[COUNTRY], "Is it Danish?"),
+                question(&[WOOD], "Is it teak?"),
+                question(&[DESIGNER], "Is it Hans Olsen or Hans Ohlsen?"),
+            ],
+            &SafeguardModes::default(),
+            &[
+                (
+                    COUNTRY,
+                    state(false, Decision::Unchecked(Some(AiConfidence::Low))),
+                ),
+                (WOOD, state(false, Decision::Accepted)),
+                (DESIGNER, state(false, Decision::Typed)),
+            ],
+            &[],
+            &[],
+            3,
+        );
+        assert_eq!(texts(&out), ["Is it Hans Olsen or Hans Ohlsen?"]);
+    }
+
+    #[test]
+    fn uch_c7d_a_condition_field_at_its_shop_default_is_decided() {
+        let ask = |decision: Decision| {
+            never_ask(
+                &[question(&[STAINS], "Are these stains?")],
+                &SafeguardModes::default(),
+                &[(STAINS, state(false, decision))],
+                &[],
+                &[STAINS],
+                3,
+            )
+        };
+        assert_eq!(texts(&ask(Decision::ShopDefault)), Vec::<&str>::new());
+        assert_eq!(texts(&ask(Decision::Typed)), ["Are these stains?"]);
+    }
+
+    #[test]
+    fn uch_c7e_the_quantity_question_is_kept() {
+        let out = never_ask(
+            &[question(&[QUANTITY], "How many chairs are sold?")],
+            &SafeguardModes::default(),
+            &[(QUANTITY, state(false, Decision::Empty))],
+            &[WIDTH],
+            &[STAINS],
+            3,
+        );
+        assert_eq!(texts(&out), ["How many chairs are sold?"]);
+    }
+
+    #[test]
+    fn uch_c7f_a_dropped_question_is_not_counted_against_the_cap() {
+        let out = never_ask(
+            &[
+                question(&[], "Is this a side table?"),
+                question(&[QUANTITY], "How many chairs are sold?"),
+            ],
+            &SafeguardModes::default(),
+            &[(QUANTITY, state(false, Decision::Empty))],
+            &[],
+            &[],
+            1,
+        );
+        assert_eq!(texts(&out), ["How many chairs are sold?"]);
         assert!(out.dropped_questions.is_empty());
     }
 }

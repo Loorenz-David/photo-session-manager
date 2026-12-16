@@ -106,6 +106,8 @@ pub struct WriterStatus {
     /// A24: the requested texts the latest run did not offer, and why (`outcome`, in the trace's
     /// words: `the photographer cleared this field`, `no text`, …), in the order written.
     pub not_offered: Vec<NotOfferedView>,
+    /// UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written.
+    pub note_changed: bool,
 }
 
 /// A24: one requested text the latest writer run did not put in the form.
@@ -206,6 +208,10 @@ impl ResearchService {
                 self.writer_block(item_id, &self.settings(), &self.writer_settings())?
             }
         };
+        let note_changed = match item {
+            Some(item_id) => self.note_changed(item_id, &runs)?,
+            None => false,
+        };
         let latest = runs.into_iter().rfind(|r| r.trigger == RunTrigger::Write);
         let (stale_main, stale_condition) = match item {
             Some(_) => {
@@ -229,6 +235,7 @@ impl ResearchService {
             stale_condition,
             finished_at: None,
             not_offered: Vec::new(),
+            note_changed,
         };
         if let Some(item_id) = item {
             status.findings = self.open_findings(item_id)?;
@@ -343,6 +350,45 @@ impl ResearchService {
             error: run.error,
         });
         Ok(status)
+    }
+
+    /// NC (UCh): true iff the latest `write` run of `runs` that ended with at least one text
+    /// written (or found unchanged) exists and the trimmed `owner_note` of its input (absent:
+    /// `""`) differs from the item's trimmed "Notes for the publisher" now (absent or not live:
+    /// `""`).
+    fn note_changed(&self, item_id: i64, runs: &[store::RunRow]) -> Result<bool> {
+        let (written_from, now) = self.store.research_transaction(|tx| {
+            let mut written_from: Option<String> = None;
+            for run in runs.iter().rev().filter(|r| r.trigger == RunTrigger::Write) {
+                let result: Json =
+                    store::output(tx.conn(), run.id, Stage::Write.as_str(), RESULT_UNIT)?
+                        .and_then(|row| serde_json::from_str(&row.output).ok())
+                        .unwrap_or(Json::Null);
+                let wrote = result["writes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|w| matches!(w["outcome"].as_str(), Some("written" | "unchanged")));
+                if wrote {
+                    let input: Json = run
+                        .input_snapshot
+                        .as_deref()
+                        .and_then(|t| serde_json::from_str(t).ok())
+                        .unwrap_or(Json::Null);
+                    written_from =
+                        Some(input["owner_note"].as_str().unwrap_or_default().to_owned());
+                    break;
+                }
+            }
+            let now = tx
+                .attribute_values(item_id)?
+                .iter()
+                .find(|r| r.key == psm_core::services::attributes::LOCAL_WRITER_NOTE)
+                .and_then(crate::writer::input::note_text)
+                .unwrap_or_default();
+            Ok((written_from, now))
+        })?;
+        Ok(written_from.is_some_and(|from| from.trim() != now.trim()))
     }
 
     /// The item's `open` writer findings and questions, oldest first.

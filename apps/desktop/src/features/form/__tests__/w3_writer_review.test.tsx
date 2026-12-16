@@ -61,7 +61,7 @@ function def(key: string, label: string, group: Definition['group'], core_type: 
   return { integration: 'shopify', key, label, core_type, choices: [], validations: '{}', group, description: null, writable: true };
 }
 function ai(key: string, value: string, extra: Partial<AttributeValue> = {}): AttributeValue {
-  return { item_id: ITEM.id, key, value: JSON.stringify(value), valid: true, provenance: 'ai', ai_confidence: 'medium', ai_status: 'suggested', ai_reason: null, ai_sources: [], ai_prior: null, updated_at: 1, conflict: false, ...extra };
+  return { item_id: ITEM.id, key, value: JSON.stringify(value), valid: true, provenance: 'ai', ai_confidence: 'medium', ai_status: 'suggested', ai_reason: null, ai_sources: [], ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true, ...extra };
 }
 function field(definition: Definition, value: AttributeValue | null = null): FormField {
   return { definition, value, is_default: false, is_severity: false, selected: null, default: null, saved: [] };
@@ -77,7 +77,7 @@ function research(): ResearchStatus {
 function writer(extra: Partial<WriterStatus> = {}): WriterStatus {
   return {
     reason: null, run: { id: 9, cost_micro_usd: 0, state: 'finished', trigger: 'write', stage_reached: 'write', error: null }, texts: [], attempts: [], regenerated: [],
-    findings: [], steps: [], cost_micro_usd: 0, inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true, finished_at: null, not_offered: [],
+    findings: [], steps: [], cost_micro_usd: 0, inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true, finished_at: null, not_offered: [], note_changed: false,
     ...extra,
   };
 }

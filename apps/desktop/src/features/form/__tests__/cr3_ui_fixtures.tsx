@@ -15,7 +15,7 @@ export function inForm(children: ReactNode, photos: Photo[] = FIXTURE_F) {
 }
 
 export function suggestion(extra: Partial<AttributeValue> = {}): AttributeValue {
-  return { item_id: 7, key: 'custom.extensions', value: '"2"', valid: true, provenance: 'ai', ai_confidence: 'medium', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, ...extra };
+  return { item_id: 7, key: 'custom.extensions', value: '"2"', valid: true, provenance: 'ai', ai_confidence: 'medium', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true, ...extra };
 }
 
 export function popover(value: AttributeValue) {

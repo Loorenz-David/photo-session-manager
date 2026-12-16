@@ -275,17 +275,17 @@ fn mt1_c18a_every_run_change_emits_one_whole_increasing_snapshot() {
             }
         })
         .collect::<Vec<_>>();
-    // open, Continue, press, the pause's move, press, choose, Done: one each.
-    assert_eq!(snapshots.len(), 7);
+    // UCf: the count field no longer opens Properties. Continue is a no-op here.
+    // open, press, the pause's move, press, choose, Done: one each.
+    assert_eq!(snapshots.len(), 6);
     assert!(
-        snapshots[..6]
+        snapshots[..5]
             .iter()
             .all(|s| s.run.is_some() && s.closed.is_none())
     );
-    assert_eq!(snapshots[0].run.as_ref().unwrap().page, Page::Properties);
-    assert_eq!(snapshots[1].run.as_ref().unwrap().page, Page::Dimensions);
+    assert_eq!(snapshots[0].run.as_ref().unwrap().page, Page::Dimensions);
     assert_eq!(
-        snapshots[5].run.as_ref().unwrap().steps[1].value.as_deref(),
+        snapshots[4].run.as_ref().unwrap().steps[1].value.as_deref(),
         Some("60")
     );
     assert!(snapshots[0].rev > seed);
@@ -356,17 +356,15 @@ fn mt1_c19ab_properties_adds_count_field_and_rejects_unrelated_field() {
 #[test]
 fn mt1_c19d_header_uses_barcode_when_sku_is_empty() {
     let (a, t, session, item) = table();
-    assert_eq!(
-        t.runtime
-            .open(View::Mac, session)
-            .unwrap()
-            .run
-            .unwrap()
-            .header
-            .id_line,
-        "T-1"
-    );
-    t.runtime.done(1).unwrap();
+    let id = t
+        .runtime
+        .open(View::Mac, session)
+        .unwrap()
+        .run
+        .unwrap()
+        .run_id;
+    assert_eq!(t.runtime.snapshot().run.unwrap().header.id_line, "T-1");
+    t.runtime.done(id).unwrap();
     let conn = rusqlite::Connection::open(a.app.paths.db()).unwrap();
     conn.execute(
         "UPDATE items SET sku = '', barcode = '4006381333931' WHERE id = ?1",

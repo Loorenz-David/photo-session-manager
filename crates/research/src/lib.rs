@@ -24,5 +24,6 @@ pub mod shop;
 pub mod spending;
 pub mod stages;
 pub mod store;
+pub mod trust;
 pub mod writer;
 pub mod writes;

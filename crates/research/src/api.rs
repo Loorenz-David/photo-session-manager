@@ -146,6 +146,8 @@ pub trait ResearchApi: Send + Sync {
     fn spending(&self) -> Result<crate::spending::SpendingReport>;
     /// A6: the research state of every session that has one (or of `session` only), in one call.
     fn overview(&self, session: Option<i64>) -> Result<Vec<SessionResearch>>;
+    /// UCi TR (08A §7B.2): each key's record of the owner's checks, in the order given.
+    fn trust_records(&self, keys: &[String]) -> Result<Vec<crate::trust::TrustRecord>>;
     fn run(&self, session_id: i64) -> Result<()>;
     fn run_many(&self, session_ids: &[i64]) -> Result<BatchQueued>;
     fn session_changed(&self, session_id: i64);

@@ -7,6 +7,8 @@ mod mt_tests;
 mod screen_lock;
 pub mod search_window;
 mod state;
+#[cfg(test)]
+mod uci_tests;
 
 use psm_core::{events::AppEvent, ports::events::EventSink};
 use psm_infra::paths::AppPaths;
@@ -3325,6 +3327,7 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     serde_json::json!({"candidates": candidates}),
                 );
             }
+            AppEvent::GuideSaved { .. } => {}
         }
     }
     /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.
@@ -3704,6 +3707,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_count_field_set,
         commands::dimension_guide::dimension_guide_set_count_field_set,
         commands::measuring::measuring_start_over,
+        commands::research::research_trust_records,
     ]))
 }
 
@@ -4692,7 +4696,8 @@ mod w4_tests {
                 .collect()
         };
         assert_eq!(names("English"), [json!("A"), json!("B"), json!("C")]);
-        assert_eq!(names("Swedish"), [json!("D")]);
+        // UCh (D-R9): three Swedish examples, the owner's three shop texts (re-derived: was one).
+        assert_eq!(names("Swedish"), [json!("D"), json!("E"), json!("F")]);
         let mut rest = got.as_object().unwrap().clone();
         for key in ["instructions", "examples", "counts"] {
             rest.remove(key);
@@ -4724,6 +4729,8 @@ mod w4_tests {
                 "stability_sentence": false,
                 "title_formula": false,
                 "dimensions_line": false,
+                // UCi (08A §7B.1): nothing trusted by default.
+                "trusted_keys": [],
             })
         );
     }

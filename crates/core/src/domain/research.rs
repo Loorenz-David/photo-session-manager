@@ -9,6 +9,9 @@ pub enum FeedbackAction {
     Cleared,
     Edited,
     KeptPrevious,
+    /// UCi (08B MC-A10 amended): a trusted `product.title` suggestion accepted at the publish
+    /// confirmation; not a person's check (the record leaves it out, D-R14).
+    Trusted,
 }
 
 impl FeedbackAction {
@@ -18,6 +21,7 @@ impl FeedbackAction {
             Self::Cleared => "cleared",
             Self::Edited => "edited",
             Self::KeptPrevious => "kept_previous",
+            Self::Trusted => "trusted",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -26,6 +30,7 @@ impl FeedbackAction {
             Self::Cleared,
             Self::Edited,
             Self::KeptPrevious,
+            Self::Trusted,
         ]
         .into_iter()
         .find(|action| action.as_str() == s)

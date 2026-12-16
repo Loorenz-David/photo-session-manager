@@ -212,8 +212,8 @@ impl ResearchService {
     }
 
     /// The status's derived counts (MC-A10, never stored): `fields_filled` = the keys the latest
-    /// run wrote; `to_review` = live `ai` + `suggested` rows whose key is in the current layout,
-    /// at every confidence.
+    /// run wrote; `to_review` = rows of the current layout that wait for review
+    /// (`mechanisms::review::waits_for_review`, UCi: trusted rows do not, except a conflict).
     pub(crate) fn derived_counts(
         &self,
         item_id: i64,
@@ -241,7 +241,7 @@ impl ResearchService {
                 .unwrap_or(0),
             None => 0,
         };
-        let layout: Vec<String> = form_snapshot(
+        let layout: Vec<Definition> = form_snapshot(
             &self.store,
             self.clock.as_ref(),
             self.integration.as_deref(),
@@ -249,19 +249,20 @@ impl ResearchService {
         )?
         .fields
         .into_iter()
-        .map(|f| f.definition.key)
+        .map(|f| f.definition)
         .collect();
         let rows = self.store.research_transaction(|tx| {
             use psm_core::ports::store::StoreTx;
             tx.attribute_values(item_id)
         })?;
+        // WR (UCi, 08A §7B.3): the one predicate, with the trust in force now.
+        let trusted = self.trusted();
         let to_review = rows
             .iter()
             .filter(|v| {
-                v.is_live()
-                    && v.provenance == psm_core::domain::attribute::Provenance::Ai
-                    && v.ai_status == Some(psm_core::domain::attribute::AiStatus::Suggested)
-                    && layout.contains(&v.key)
+                layout.iter().find(|d| d.key == v.key).is_some_and(|d| {
+                    psm_core::mechanisms::review::waits_for_review(v, Some(d), &trusted)
+                })
             })
             .count();
         Ok((fields_filled, to_review))

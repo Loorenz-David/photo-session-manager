@@ -4,6 +4,19 @@ use crate::{
 };
 use serde_json::{Value as Json, json};
 
+/// 10I §11 and D-R1: only a live, valid, nonempty stored value fills a set field.
+pub fn property_filled(value: Option<&crate::domain::attribute::Value>) -> bool {
+    let Some(value) = value.filter(|v| v.is_live() && v.valid) else {
+        return false;
+    };
+    match value.json() {
+        None | Some(Json::Null) => false,
+        Some(Json::String(s)) => !s.trim().is_empty(),
+        Some(Json::Array(a)) => !a.is_empty(),
+        Some(_) => true,
+    }
+}
+
 /// MC-MT3 (owner 2026-12-12, D44; hardware check D43): the tape's micrometres are first rounded to the
 /// whole millimetre its display shows (half up), then to the **nearest** whole centimetre — a
 /// millimetre digit of 0–4 rounds down, 5–9 up (605 mm → 61, 604 mm → 60). The T1M sends fractions of a
@@ -210,8 +223,58 @@ pub fn pause_elapsed(now: std::time::Instant, until: std::time::Instant) -> bool
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{measuring::*, tape::ReadingOrigin};
+    use crate::domain::{
+        attribute::{AiConfidence, AiStatus, Provenance, Value},
+        measuring::*,
+        tape::ReadingOrigin,
+    };
     use std::time::{Duration, Instant};
+
+    fn stored(json: &str) -> Value {
+        Value {
+            item_id: 1,
+            key: "material".into(),
+            value: json.into(),
+            valid: true,
+            provenance: Provenance::Human,
+            ai_confidence: None,
+            ai_status: None,
+            ai_reason: None,
+            ai_sources: None,
+            ai_prior: None,
+            ai_evidence: None,
+            updated_at: 1,
+        }
+    }
+
+    #[test]
+    fn ucf_c1a_nonempty_values_are_filled() {
+        for json in ["\"oak\"", "3", "0", "false", "[\"a\"]", "{\"w\":1}", "12.5"] {
+            assert!(property_filled(Some(&stored(json))), "{json}");
+        }
+    }
+
+    #[test]
+    fn ucf_c1b_absent_and_empty_values_are_not_filled() {
+        assert!(!property_filled(None));
+        for json in ["null", "\"\"", "\"   \"", "[]"] {
+            assert!(!property_filled(Some(&stored(json))), "{json}");
+        }
+        let mut cleared = stored("\"oak\"");
+        cleared.ai_status = Some(AiStatus::Cleared);
+        assert!(!property_filled(Some(&cleared)));
+    }
+
+    #[test]
+    fn ucf_c1c_ai_suggestion_counts_but_invalid_value_does_not() {
+        let mut ai = stored("\"oak\"");
+        ai.provenance = Provenance::Ai;
+        ai.ai_status = Some(AiStatus::Suggested);
+        ai.ai_confidence = Some(AiConfidence::Low);
+        assert!(property_filled(Some(&ai)));
+        ai.valid = false;
+        assert!(!property_filled(Some(&ai)));
+    }
 
     fn step(index: u32, value: Option<&str>, available: bool) -> StepView {
         StepView {

@@ -10,7 +10,9 @@ import type { ResearchSettings } from '@/services/settings';
 import { writerSettingsExport, writerSettingsImport, writerSettingsSave, type WriterSettings } from '@/services/writer';
 import { WriterExamples } from './WriterExamples';
 import { WriterInstruction } from './WriterInstruction';
-import { freshRead, keptOrRead, reads } from '@/lib/query';
+import { freshRead, keptOrRead, reads, trustChanged } from '@/lib/query';
+import { TrustList } from './TrustList';
+import { WRITER_TEXT_LABELS, WRITER_TRUST_LIST } from './trustWords';
 
 /** The research model provider when none is chosen (`psm_research::config::DEFAULT_MODEL_PROVIDER`). */
 const DEFAULT_MODEL_PROVIDER = 'openai';
@@ -118,6 +120,32 @@ export function WriterSection({ research, active }: { research: ResearchSettings
     }
   };
 
+  /** UCj (08C §7A.5, D-R12): the writer's five texts by field key, the condition report's key the settings' own. */
+  const texts = [
+    ['product.title', WRITER_TEXT_LABELS.title],
+    ['product.description', WRITER_TEXT_LABELS.description],
+    [settings.condition_report_key, WRITER_TEXT_LABELS.condition_report],
+    ['product.seo_title', WRITER_TEXT_LABELS.seo_title],
+    ['product.seo_description', WRITER_TEXT_LABELS.seo_description],
+  ] as const;
+  /**
+   * UCj (08A §7B.1, D-R15): a "Doesn't need my approval" switch saves at once through `writerSettingsSave`; the old
+   * state comes back when the save fails (the error line says why). A saved change is read again where shown.
+   */
+  const saveTrust = async (trusted_keys: string[]) => {
+    const before = settings.trusted_keys;
+    edit({ trusted_keys });
+    try {
+      const saved = await writerSettingsSave({ ...settings, trusted_keys });
+      edit({ trusted_keys: saved.trusted_keys });
+      setError(null);
+      void trustChanged();
+    } catch (failure) {
+      edit({ trusted_keys: before });
+      setError(message(failure));
+    }
+  };
+
   const loaded = (next: WriterSettings) => {
     setSettings(next);
     setBanned(next.banned_extra.join('\n'));
@@ -222,6 +250,12 @@ export function WriterSection({ research, active }: { research: ResearchSettings
         <h3>Extra banned words</h3>
         <label htmlFor="writer-banned">Words and phrases never to use, one per line (added to the built-in list)</label>
         <Textarea id="writer-banned" rows={4} value={banned} onChange={event => setBanned(event.target.value)} />
+      </div>
+
+      <div role="group" aria-label={WRITER_TRUST_LIST} className="flex flex-col gap-2">
+        <h3>{WRITER_TRUST_LIST}</h3>
+        <TrustList name={WRITER_TRUST_LIST} keys={texts.map(([key]) => key)} labels={Object.fromEntries(texts)}
+          trusted={settings.trusted_keys} onChange={keys => void saveTrust(keys)} />
       </div>
 
       <div role="group" aria-label="Target lengths" className="flex flex-col gap-2">

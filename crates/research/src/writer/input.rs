@@ -7,6 +7,7 @@ use psm_core::{
     domain::attribute::{AttributeGroup, CoreType},
     mechanisms::values::canonical_json,
     ports::store::StoreTx,
+    services::attributes::LOCAL_WRITER_NOTE,
 };
 use serde_json::{Map, Value as Json, json};
 
@@ -114,9 +115,14 @@ pub fn layout_of(form: &FormSnapshot) -> Vec<LayoutField> {
         .collect()
 }
 
-/// The visible keys of an item's form under the writer settings.
+/// The visible keys of an item's form under the writer settings. UCh: "Notes for the publisher"
+/// is never a field; it reaches the writer as `owner_note`.
 pub fn visible_of(form: &FormSnapshot, settings: &WriterSettings) -> Vec<String> {
-    let own: Vec<String> = text_keys(settings).into_iter().map(|(_, k)| k).collect();
+    let own: Vec<String> = text_keys(settings)
+        .into_iter()
+        .map(|(_, k)| k)
+        .chain([LOCAL_WRITER_NOTE.to_owned()])
+        .collect();
     visible_keys(&layout_of(form), settings.visible_keys.as_deref(), &own)
 }
 
@@ -247,9 +253,13 @@ impl ResearchService {
                 .iter()
                 .any(|f| f.definition.key == key && f.definition.is_length_cm())
         };
-        let (fields, rejected, listings, answers, item) =
+        let (fields, rejected, listings, answers, item, owner_note) =
             self.store.research_transaction(|tx| {
                 let rows = tx.attribute_values(item_id)?;
+                let owner_note = rows
+                    .iter()
+                    .find(|r| r.key == LOCAL_WRITER_NOTE)
+                    .and_then(note_text);
                 let mut fields: Vec<Json> = Vec::new();
                 for key in &visible {
                     let row = rows.iter().find(|r| &r.key == key);
@@ -289,6 +299,7 @@ impl ResearchService {
                     listings(tx.conn(), session_id)?,
                     answered(tx.conn(), item_id)?,
                     item_of(tx.conn(), item_id)?,
+                    owner_note,
                 ))
             })?;
         // PM2: the writer reads the note's photo mentions as `[photo <label>]`.
@@ -321,10 +332,20 @@ impl ResearchService {
                 rejected,
                 texts: texts.into_iter().map(|(n, _)| n).collect(),
                 item,
+                owner_note,
             },
             settings,
         ))
     }
+}
+
+/// UCh (NC): the text of a stored "Notes for the publisher" row: its string when the row is live
+/// and valid, else `None`.
+pub fn note_text(row: &psm_core::domain::attribute::Value) -> Option<String> {
+    if !row.is_live() || !row.valid {
+        return None;
+    }
+    row.json().and_then(|v| v.as_str().map(str::to_owned))
 }
 
 /// A23: what the writer knows of the item itself: its type (the Shopify product type the item
@@ -359,6 +380,9 @@ pub struct InputParts {
     pub texts: Vec<String>,
     /// A23: `{type, sku}` of the item (`None`: left out of the input).
     pub item: Option<Json>,
+    /// UCh (08C §7A.4): "Notes for the publisher"; sent as `owner_note`, trimmed, only when not
+    /// blank.
+    pub owner_note: Option<String>,
 }
 
 /// The writer input (WC2 "Input") from its parts and the settings: a run's input and the
@@ -385,6 +409,14 @@ pub fn assemble(parts: InputParts, settings: &WriterSettings) -> Json {
     );
     if !settings.shop_name.trim().is_empty() {
         input.insert("shop_name".into(), json!(settings.shop_name));
+    }
+    if let Some(note) = parts
+        .owner_note
+        .as_deref()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+    {
+        input.insert("owner_note".into(), json!(note));
     }
     Json::Object(input)
 }

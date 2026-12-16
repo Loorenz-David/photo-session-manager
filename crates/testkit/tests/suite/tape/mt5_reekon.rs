@@ -393,10 +393,15 @@ fn mt5_c6b_disconnect_starts_the_fast_phase_and_keeps_the_run() {
     let calls = r.rig.calls().len();
     r.rig.push(LinkEvent::Disconnected(PEER.into()));
     r.step();
-    assert_eq!(r.runtime.tape_state().status, TapeStatus::Reconnecting);
+    // UCg (declared re-derivation): a run is open, so the adapter attends: it asks the system
+    // first and shows `searching` (was `Reconnecting`, `[start_scan:<BATTERY>]`).
+    assert_eq!(r.runtime.tape_state().status, TapeStatus::Searching);
     assert_eq!(
         r.rig.calls()[calls..],
-        [format!("start_scan:{BATTERY_SERVICE}")]
+        [
+            format!("retrieve:{SYNC}"),
+            format!("start_scan:{BATTERY_SERVICE}")
+        ]
     );
     assert_eq!(r.runtime.snapshot().run, before);
 }
@@ -429,9 +434,15 @@ fn mt5_c6c_bluetooth_off_on_and_denied() {
             "status Reconnecting".into()
         ]
     );
+    // UCg (AT.6, declared re-derivation): back on after off, the adapter re-reads the power and
+    // forgets stale handles before the fast phase scans (was `[start_scan:<BATTERY>]`).
     assert_eq!(
         rig.calls()[calls..],
-        [format!("start_scan:{BATTERY_SERVICE}")]
+        [
+            "power".to_string(),
+            "forget".into(),
+            format!("start_scan:{BATTERY_SERVICE}")
+        ]
     );
 
     let tape = ReekonTape::manual(

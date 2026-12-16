@@ -72,7 +72,8 @@ pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
         step_token TEXT
     );
     CREATE INDEX IF NOT EXISTS research_feedback_item_key ON research_feedback(item_id, key);
-    CREATE INDEX IF NOT EXISTS research_feedback_step ON research_feedback(step_token);",
+    CREATE INDEX IF NOT EXISTS research_feedback_step ON research_feedback(step_token);
+    CREATE INDEX IF NOT EXISTS research_feedback_key_at ON research_feedback(key, at, id);",
     )?;
     Ok(())
 }

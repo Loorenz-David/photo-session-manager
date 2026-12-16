@@ -126,7 +126,10 @@ export const commands = {
 	 *  definition, verbatim with `valid = false` (MC-9).
 	 */
 	attributeValuesSet: (itemId: CommandId, key: string, value: string) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_values_set", { itemId, key, value })),
-	/**  "Accept all": suggested AI values except low-confidence ones become accepted. Returns the count. */
+	/**
+	 *  "Accept all": suggested AI values except low-confidence ones, conflicts and trusted ones (UCi,
+	 *  08A §7B.3) become accepted. Returns the count.
+	 */
 	attributeAiAcceptAll: (itemId: CommandId, requestId: string | null) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_ai_accept_all", { itemId, requestId })),
 	attributeAiClear: (itemId: CommandId, key: string, requestId: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("attribute_ai_clear", { itemId, key, requestId })),
 	/**  "Looks right" on a suggestion (MC-A12): `ai` + `suggested` becomes `ai` + `accepted`. */
@@ -686,6 +689,8 @@ export const commands = {
 	dimensionGuideSetCountFieldSet: (setId: CommandId, id: CommandId, countKey: string | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_count_field_set", { setId, id, countKey })),
 	/**  MTC2 (10I §Corrections 8): Start over — every dimension cleared as one history step, the run on its first step. */
 	measuringStartOver: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_start_over", { runId })),
+	/**  UCi: the records of `keys`, in the order given (no checks → 0 of 0). */
+	researchTrustRecords: (keys: string[]) => typedError<TrustRecordDto[], CommandError>(__TAURI_INVOKE("research_trust_records", { keys })),
 	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
@@ -889,6 +894,11 @@ export type AttributeValueDto_Deserialize = {
 	 *  Use suggestion / Edit exactly when this is true.
 	 */
 	conflict: boolean,
+	/**
+	 *  WR (UCi, 08A §7B.3): this suggestion waits for the owner's review
+	 *  (`mechanisms::review::waits_for_review` with the trust in force when it was read).
+	 */
+	waits_for_review: boolean,
 };
 
 /**
@@ -916,6 +926,11 @@ export type AttributeValueDto_Serialize = {
 	 *  Use suggestion / Edit exactly when this is true.
 	 */
 	conflict: boolean,
+	/**
+	 *  WR (UCi, 08A §7B.3): this suggestion waits for the owner's review
+	 *  (`mechanisms::review::waits_for_review` with the trust in force when it was read).
+	 */
+	waits_for_review: boolean,
 };
 
 /**  `kind` = `asker` (the pricer), `me` (this app) or `other`. */
@@ -2933,6 +2948,8 @@ export type MeasuringRunDto_Deserialize = {
 	notice?: MeasuringNoticeDto | null,
 	views: MeasuringViewsDto,
 	rule_id?: number | null,
+	/**  10I §13: moves when the run's drawings change (an illustration, an example, a view's lines). */
+	drawings_rev?: number,
 };
 
 export type MeasuringRunDto_Serialize = {
@@ -2949,6 +2966,8 @@ export type MeasuringRunDto_Serialize = {
 	notice: MeasuringNoticeDto | null,
 	views: MeasuringViewsDto,
 	rule_id: number | null,
+	/**  10I §13: moves when the run's drawings change (an illustration, an example, a view's lines). */
+	drawings_rev: number,
 };
 
 /**  MC-MT11's snapshot (`psm_core::domain::measuring::MeasuringSnapshot`). */
@@ -3933,6 +3952,8 @@ export type ResearchSettingsDto_Deserialize = {
 	record_days: number,
 	call_timeout_seconds: ResearchTimeoutsDto,
 	providers: ResearchProvidersDto,
+	/**  UCi (08A §7B.1): fields whose suggestions need no approval (empty by default). */
+	trusted_keys: string[],
 };
 
 /**
@@ -3959,6 +3980,8 @@ export type ResearchSettingsDto_Serialize = {
 	record_days: number,
 	call_timeout_seconds: ResearchTimeoutsDto,
 	providers: ResearchProvidersDto,
+	/**  UCi (08A §7B.1): fields whose suggestions need no approval (empty by default). */
+	trusted_keys: string[],
 };
 
 /**  One research stage's model, effort and image long edge (`master_plan_research.md` §6.6). */
@@ -5006,7 +5029,7 @@ export type TapeStateDto_Serialize = {
 	text: string,
 };
 
-export type TapeStatusDto = "disconnected" | "connecting" | "syncing" | "connected" | "reconnecting" | "needs_action";
+export type TapeStatusDto = "disconnected" | "connecting" | "syncing" | "connected" | "reconnecting" | "needs_action" | "searching";
 
 export type TemplateDto = TemplateDto_Serialize | TemplateDto_Deserialize;
 
@@ -5112,6 +5135,16 @@ export type TestConnectionResponse_Serialize = {
 	holder: string | null,
 	programs: string[],
 	sentence: string | null,
+};
+
+/**
+ *  UCi TR (08A §7B.2): one field's record, "`accepted_unchanged` of `checked` approved
+ *  unchanged" over its latest 100 checks.
+ */
+export type TrustRecordDto = {
+	key: string,
+	accepted_unchanged: number,
+	checked: number,
 };
 
 export type TryCandidateDto = {
@@ -5532,6 +5565,8 @@ export type WriterSettingsDto_Deserialize = {
 	title_formula: boolean,
 	dimensions_line: boolean,
 	counts: { [key in string]: WriterCountDto },
+	/**  UCi (08C §7A.5): the texts (field keys) that need no approval (empty by default). */
+	trusted_keys: string[],
 };
 
 /**
@@ -5561,6 +5596,8 @@ export type WriterSettingsDto_Serialize = {
 	title_formula: boolean,
 	dimensions_line: boolean,
 	counts: { [key in string]: WriterCountDto },
+	/**  UCi (08C §7A.5): the texts (field keys) that need no approval (empty by default). */
+	trusted_keys: string[],
 };
 
 /**  W3 (08C §11): the writer's state for a session. */
@@ -5584,6 +5621,8 @@ export type WriterStatusDto_Deserialize = {
 	finished_at?: number | null,
 	/**  A24: the requested texts the latest run did not offer, and why. */
 	not_offered: WriterNotOfferedDto[],
+	/**  UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written. */
+	note_changed: boolean,
 };
 
 /**  W3 (08C §11): the writer's state for a session. */
@@ -5604,6 +5643,8 @@ export type WriterStatusDto_Serialize = {
 	finished_at: number | null,
 	/**  A24: the requested texts the latest run did not offer, and why. */
 	not_offered: WriterNotOfferedDto[],
+	/**  UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written. */
+	note_changed: boolean,
 };
 
 /**  One text of the latest writer run: its reason, facts and what the check found. */
