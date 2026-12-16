@@ -1,50 +1,63 @@
-# Phase UCa_illustrator_runtime: The illustrator stops drawing rough outlines by itself, follows a moved photo, and says when it is busy
+# Phase UCa_illustrator_runtime: the illustrator stops making rough drawings by itself, says when it is busy, and follows the photo in each shot
 
-*(Draft written by the planner on 2026-12-16; the implementer updates it at the end of the phase.)*
+**What you can do now**
+When the AI drawing cannot be made (no key, no credit left, offline, the day's limit reached), the app no longer
+puts a rough local drawing on the card. The drawing is marked failed with the reason in plain words, for example
+"No AI credit left", and waits until you press Redraw. Nothing retries by itself. An old rough drawing no longer
+counts as drawn: Draw on it makes a real AI drawing. When you re-order photos so another photo fills a drawing's
+shot, Redraw draws the new photo, and the app also starts that drawing by itself after a moment. The old drawing
+stays on the card, marked out of date, until the new one arrives. A second tap on Draw, Redraw, Send back, Tap the
+piece or Use other while that drawing is already waiting or running is now refused clearly instead of silently. The
+words on the card come in the next phase. Behind the scenes the app now knows each drawing's place in the queue and
+each session's drawing state. The next phase shows both on screen. Every delivered drawing writes one log line
+with its size and position.
 
-## What you can do now
-- When the AI drawing cannot be made (no key, no credit, the day's limit, offline, the AI call fails), the app no
-  longer makes the rough local outline in its place. The drawing is marked **Failed** with a plain reason, for
-  example "No AI key is set" or "No AI credit left", and it waits for you to press **Redraw**. Nothing retries by
-  itself. A setting lets you have the old behaviour back; it starts off, and its switch arrives in the next phase.
-- A rough outline made earlier no longer counts as "drawn": **Draw** makes a real drawing for it, and the automatic
-  drawing treats such a view as not drawn yet. The old outline stays on screen until the new drawing replaces it.
-- When you change which photo fills a drawing's shot, the drawing follows: the old one is marked out of date and the
-  new photo is drawn by itself (when automatic drawing is on and the session is not published). **Redraw** also uses
-  the photo that is in the shot now.
-- Pressing Draw, Redraw, Send back, Tap the piece or Use other attempt on a drawing that is already waiting or
-  drawing is now refused with a clear answer, instead of silently doing nothing. The next phase shows the words.
-- Behind the scenes, the app knows each waiting drawing's place in line and which sessions have drawings that need
-  you; the next phase shows it.
-- When a measurement arrives while a drawing is being made, a short placing run follows by itself, so the new line
-  is placed without a second paid drawing.
-- Each delivered drawing writes one line in the log with its size and where the piece sits, which helps find
-  off-centre drawings.
-
-## Try it yourself
-1. In Terminal, start the app on the test data:
+**Try it yourself**
+1. Start the app on the dev data:
    ```
    cd ~/Desktop/Developer/Photo-Session-Manager-uc-illustrator/apps/desktop
    PSM_DATA_DIR=$HOME/psm-tape-dev npm run tauri -- dev
    ```
-2. In Settings › Research, remove the OpenAI key for a moment. Open a session with a Dimensions drawing and press
-   **Redraw**: after a moment the card says **Failed** with "No AI key is set". No rough outline appears.
-3. Put the key back and press **Redraw**: a real drawing comes.
-4. In a chair session, put another photo in the drawing's shot: the old drawing fades, and the new photo is drawn by
-   itself.
+2. Settings › Research › keys: remove the OpenAI key. Open a session with a Dimensions view and press **Redraw** on
+   a drawing. After a moment the card says **Failed**, "No AI key is set", and no rough drawing appears. Wait or
+   switch sessions: it does not try again.
+3. Put the key back and press **Redraw**. A real drawing comes (this makes a paid call).
+4. In a chair session, move another photo into the shot a drawing was made from. The old drawing is marked out of
+   date. About a second later a new drawing of the new photo starts by itself, and it replaces the old one when it
+   arrives.
+5. Press **Draw** twice quickly. The second press is refused. For now this shows only in the log
+   (`illustrator.queue_refused`). The card shows the words in the next phase.
+6. Look at the log in `~/Library/Application Support/com.loorenz.sessionmanager/logs/`. Each delivered drawing has
+   one `illustrator.drawing …` line. A failed one has an `illustrator.failed … reason=…` line.
 
-## Choices made for you
-- A missing setting reads as off; your settings file is not rewritten.
-- The provider's own words about credit or quota show as "No AI credit left"; other failures say "The AI drawing
-  failed:" followed by the provider's words.
-- A refused tap answers with an error the screen can recognise, not a second kind of success.
-- The placing run that follows a late measurement only happens where automatic runs happen today (automatic drawing
-  on, session not published).
-- Send back and Tap the piece keep correcting the drawing you opened them on, even if the shot's photo changed.
+**Choices made for you**
+- The rough local drawing is now **off**. A setting to turn it back on exists, and a missing setting counts as off.
+  The switch in Settings comes next phase. Say "keep the local drawing on by default" to change this.
+- Any provider message that mentions credit or quota reads "No AI credit left". Other failures read "The AI drawing
+  failed: …" with the provider's text. Say which words you want to change them.
+- A refused tap answers with an error that says whether the drawing is "waiting" or "drawing". It is not a silent
+  success. Say "treat a second tap as accepted" if you prefer that.
+- A card shows waiting or drawing only for the photo its drawing came from. While a new photo's drawing waits on an
+  out-of-date card, that card still says out of date. If you press Redraw there, the card does not show "waiting"
+  until the next phase handles it. Say "show the new photo's progress on the out-of-date card" to change this.
+- When a session already has several out-of-date drawings for the same shot, the automatic new drawing is decided
+  by the latest change.
+- A photo whose last drawing failed is never drawn again automatically, even when it moves to another shot. Press
+  Redraw. Say "retry a failed photo when it moves" to change this.
+- A value you measure while the app is placing that photo's lines triggers one more placing run straight away. This
+  happens only when automatic drawing is on and the session is not published.
+- A refused Tap the piece still saves your tap, as before.
+- The two parts of this phase were saved in one step instead of two, because the first session stopped partway
+  through. This changes nothing in what was built.
 
-## Not yet
-- The Settings switch, the card's "Waiting" words, the refusal words and the pill in the sessions list come in the
-  next phase (UCb).
+**Not yet**
+- The screens: the Settings switch, the "Waiting · n before it" and "Already drawing" words on the cards, the
+  illustrator status in the sessions list, and the "Drawings ready" notice. All come in the next phase. Until then a
+  waiting card shows no words and no Cancel button.
+- Matching furniture parts, measured values, centred drawings and cropping (later phase), drawings in the AI review,
+  and framing a drawing.
+- When OpenAI says you have no credit, the app still tries three times before it shows "No AI credit left". This
+  costs nothing but takes a few seconds.
 
-## Needs you
+**Needs you**
 Nothing.

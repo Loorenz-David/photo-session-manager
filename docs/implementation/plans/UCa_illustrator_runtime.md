@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCa — Illustrator runtime (book `08D` §27.1–§27.9; changelog E39; corrections UC1–UC7, backend)
 
-**Tracker:** IMPLEMENTED (2026-12-16, opus implementer, Codex out of usage; U1+U2 in one checkpoint; 11 criteria / 36 rows, one test each (engine `uca_runtime` 13, `uca_status` 15, testkit `uca_commands` 3, unit 4, desktop 1); gate green: workspace suite, clippy, fmt, typecheck, `npm test` 2349)
+**Tracker:** APPROVED (2026-12-16, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 30 declared paths of `ac46aa51`; reviewer run on the checkpoint tree: `uca_` engine 28/0, unit 3+1, desktop 1, app suite 2743/0, research engine 732/0, clippy, fmt, typecheck green; all 36 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 7 notes in `backlog_uc_illustrator/UCa_illustrator_runtime.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 none — this is the lane's first milestone.)
@@ -243,3 +243,28 @@ set `local_fallback: true` (their no-key code drawing is the premise);
 `id2_c7a_defaults_field_by_field` 9 → 10 fields (`local_fallback: false`). Compile-only: `overview.rs` row literal,
 the desktop test card literal; visibility only: `id2_after::logged`, `id2_commands::Ill` helpers `pub(crate)`. No
 Draw/Redraw/Send back/Tap/Use other test expected `Ok` on a busy photo.
+
+### 2026-12-16 — review r1 (Claude Opus 5.5, `pipeline-reviewer`): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `git show --stat ac46aa51` = the 30 declared paths (production, tests, guide, plan;
+the handoff committed separately by the runner). Checks run by the reviewer on the checkpoint tree: `cargo test -p
+psm-research --test engine uca_` 28/0; `--lib uca_` 3/0; `psm-illustrate --lib mask::` 1/0; `psm-desktop uca_` 1/0;
+the whole app suite `psm-testkit --test suite` 2743/0 and the whole research engine 732/0 (re-run because the
+implementer's full-suite stamp predates its overview query rewrite); clippy `-D warnings`, fmt, typecheck green. Read
+against §6: LF (`draw` returns `failure = plain_failure(why)` only when a mask exists and the setting is off; no mask
+keeps `NO_CUTOUT_REASON`, as §8 says for UCa), CD (`latest_styled_drawing` in Draw and the trigger; a `place` run's
+own lookup unchanged), RT (`Queued::Busy{running}` → `IllustrationBusy` in all five actions; Use other checks before
+the swap; refused queue emits nothing), QS (`run_places` = running 0, queued index + running count; card `queued` /
+`drawing` from the source photo's open run; overview entry by one grouped `UNION` query, precedence and counts as
+QS.4; events on queue and start), FP (Redraw reads `container_sources`; follow = latest out-of-date mark newer than
+every run of P, no open run, latest run not failed, no styled drawing), FU (asked-with snapshot from `go`, follow-up
+only when delivered, `auto` on and unpublished; busy ignored), DL (stats of the cleared silhouette, PNG header size,
+mask bbox and `style_rect` to 3 decimals; `none` for place). Each of the 36 rows has a test at its boundary that
+asserts the exact outcome and fails on a wrong one (C4(a) fails if Draw uses `latest_drawing`; C6(d) if the trigger
+ignores CD; C9(a) counts exactly one event and none on refusal). Re-derivations: premise-only (`local_fallback: true`
+added; `drawing` → `queued`; event count 1 → 3; defaults 9 → 10), as declared. Assumptions: none contradicts the
+book; Assumption 3 meets row C6(b) but leaves §27.4 for UCb (note 1). H1–H8 hold (no external write, no RAW, the
+illustrator's existing image path only, core error is platform-free, commands map DTOs only).
+**Notes** (in `docs/implementation/backlog_uc_illustrator/UCa_illustrator_runtime.md`): Redraw on an out-of-date
+card does not show `queued` on it (UCb); a refused Tap emits `IllustrationsChanged` (UCb RT.3); out-of-credit 429
+retried thrice; C11(c) bullet slip (−0.70 → −0.30); FP.2 `latest_failed` branch untested; one checkpoint for two
+units; full suite stamp predated the last fix.
