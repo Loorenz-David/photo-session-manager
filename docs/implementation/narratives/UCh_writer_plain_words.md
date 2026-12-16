@@ -1,58 +1,77 @@
 # Phase UCh_writer_plain_words: The writer uses plain words, asks less, and reads your notes
 
-*(Draft by the planner, 2026-12-16. The reviewer rewrites it from the built result at approval.)*
-
 ## What you can do now
-- **Lengths from one place.** The writer takes its lengths only from Settings › Writer › Target lengths, and checks its
-  texts against the same numbers. If your settings still had the old 60–120 words (description) and 45 words (condition
-  report), they are now 40–100 and 35, once. Lengths you set yourself are kept.
-- **Short is fine.** A description shorter than the target is no longer rewritten to fill it up, so no more padding
-  with screws and joints.
-- **Plain buyer words.** The shipped instruction now asks for everyday words and short sentences. It never names hidden
-  hardware, never lists what is missing, and never repeats your answers. Words like "comprises", "provides",
-  "fasteners", "stretchers" and "traces of use" are now banned. Your own shop texts are the style examples.
-- **Fewer questions.** The writer no longer asks about the item type, measurements, values research found, or
-  condition fields left at the shop's default. It still asks how many chairs are sold when several are photographed
-  and Quantity is empty.
-- **Notes for the publisher.** The Details step has a new box, **Notes for the publisher**, for what you found yourself
-  (a maker, a model name, how to call the piece). The writer uses it, and never copies it word for word. The note
-  stays on this Mac: it is never published and never researched. If you change it after the texts were written, the
-  writer block says "Notes changed since the texts were written · Write texts". Nothing rewrites until you choose it.
+The writer now takes its target lengths only from Settings › Writer and checks its texts against the same numbers. If
+your saved settings still had the old 60–120 words for the description or 45 words for the condition report, they move
+once to 40–100 and 35; lengths you set yourself stay. A short description is no longer rewritten to fill it up. The
+shipped instruction asks for everyday buyer words, never names hidden hardware or lists what is missing, and your own
+three shop texts (the stool, the bookshelf, the Santos rosewood table) are its style examples. The writer no longer asks
+about the item type, measurements, values research found, or condition fields left at the shop's default, but it still
+asks how many chairs are sold when Quantity is empty. The Details step has a new box, **Notes for the publisher**: the
+writer uses it as your own research, it never goes to the shop, and when you change it the writer block offers "Notes
+changed since the texts were written · Write texts" without rewriting by itself.
 
 ## Try it yourself
-1. Start the app:
+1. Start the app on scratch data:
    ```
    cd ~/Desktop/Developer/Photo-Session-Manager-uc-review/apps/desktop
    PSM_DATA_DIR=$HOME/psm-uc-review-dev npm run tauri -- dev
    ```
-2. Open Settings › Writer and check Target lengths: 40–100 words for the description and 35 for the condition report.
-3. Write texts for an item. The description reads like your shop texts, and a short one stays short.
-4. Look at the questions: none about the type, measurements or research values.
-5. Type a maker and model into "Notes for the publisher", then choose Write texts. The title and description use them.
-   Change the note: the hint appears, and nothing rewrites by itself.
-6. Publish: the note is not on the shop.
+2. Open Settings › Writer › Target lengths: the description reads 40–100 words and the condition report 35 (if they read
+   60–120 and 45 before).
+3. Open an item with a few fields set and choose Write texts. The description uses everyday words, with no screws or
+   stretchers and no list of what is missing. A short one stays short.
+4. Look at the questions in AI review: none about the item type, measurements or values research found. With several
+   chairs photographed and Quantity empty, the "how many are sold" question still comes.
+5. On the Details step, type a maker and model you found yourself into "Notes for the publisher", then choose Write
+   texts: the title and description use them, in the writer's own words.
+6. Change the note. In AI review the writer block says "Notes changed since the texts were written · Write texts".
+   Nothing rewrites until you press Write texts.
+7. Publish the item: the note is not on the shop.
 
 ## Choices made for you
-- **The lengths are added to every instruction, including one you edited.** Your edited text itself is never changed.
-  Nothing to change.
-- **The Swedish examples are translations of your three shop texts**, and they add no fact. Say "use my own Swedish
-  texts as examples" to change this.
-- **The stool, the bookshelf and the Santos rosewood table are the three examples.** The Mogensen text is not used,
-  because it is shortened in the evidence. Say "add the Mogensen text" and paste it in full to use it.
-- **"Never ask" applies to findings set to "ask" too.** A finding set to "note" stays a note. Nothing to change.
-- **Measurement fields are the fields of the item type's Dimension guide.** Condition fields are the fields of the
-  form's Condition step. Nothing to change.
+- The lengths are added to every instruction, including one you edited; your edited text itself is never changed. Say
+  "don't add the lengths to my own instruction" to change this.
+- The Swedish examples are translations of your three shop texts and add no fact. Say "use my own Swedish texts as
+  examples" and paste them to change this.
+- The shortened Mogensen text is not an example. Say "add the Mogensen text" and paste it in full to use it.
+- "Never ask" also covers findings set to "ask"; a finding set to "note" stays a note. Say so if a kind should still be
+  asked.
+- Measurement fields are the fields of the item type's Dimension guide, and condition fields are those of the Condition
+  step. A dimension that only a line set adds for one session is not counted. Say so if you use line sets that add
+  dimensions.
+- Rewriting with a new note that gives the same texts counts as written, so the hint goes away. Nothing to change.
+- The hint is hidden while the writer is writing and comes back afterwards if it still applies. Nothing to change.
+- "Notes for the publisher" also appears in the photo-note step's list of fields and in the measuring tape's field list,
+  like "Restoration done". Its text is never sent to research, and research can never fill it. Say so if you want it
+  removed from those lists.
 
 ## Not yet
-- **Texts that don't need your approval** come with the trusted fields (UCi, UCj).
+- Texts that don't need your approval arrive with the trusted fields phases.
+- With the "send the title formula" switch on, the formula still says 70 characters even if you change the title length
+  in Settings. The switch is off by default.
 
 ## Needs you
-- **If you edited the writer instruction**, it was left as you wrote it. By hand:
-  - remove any word or character counts you typed into it (the lengths are now added from Settings);
-  - add the plain-word rules: write for a buyer in everyday words; never name screws, fasteners, joints or hidden parts
-    unless a field names them; never list what is missing; use the photo note only to confirm what the piece is;
-  - add the defaults: the item type as set is right; condition fields at the shop's default are your assessment;
-    "Outside extension" means leaves stored outside the table; take research values as they are; never ask about
-    measurements;
-  - say that your notes for the publisher are your own research, to use but not copy.
-  If you never edited it, there is nothing to do.
+**Card 1 — Your Santos rosewood text as a writer example: keep it word for word, or adjust two phrases?**
+- **Question:** Should the third style example stay exactly as you wrote it, or lose its two ", adding…" / ", bringing…"
+  phrases?
+- **Story:** The writer copies the style of your three shop texts. Your rosewood table text says "…one at each end,
+  adding 52 cm on each side…" and "…by our team, bringing out the deep, striped grain…". The writer's own checker flags
+  that comma-plus-"-ing" shape as AI-sounding and rewrites it. So the example teaches a habit the checker then punishes:
+  some descriptions get an extra rewrite (a small extra model cost) or a "Check:" note.
+- **Branches:** *Keep verbatim* → nothing changes; the occasional extra rewrite stays. *Adjust* → the example becomes
+  "…one at each end, and add 52 cm on each side…" / "…by our team, which brings out…"; the checker and the examples
+  agree. *Allow the shape* → the checker stops flagging ", adding"-type phrases everywhere.
+- **Recommendation:** Adjust the two phrases: one small edit keeps your voice and makes example and checker agree.
+- **On silence:** the text stays verbatim as shipped now; nothing else waits on it.
+- **Trace:** plan UCh rows C6(a), C6(c); book 08C §7A.2; `EXAMPLES_EN[2]`, `EXAMPLES_SV[2]`; post-check pattern rule.
+
+**If you edited the writer instruction yourself**, it was left as you wrote it. By hand:
+- remove any word or character counts you typed into it (the lengths are now added from Settings);
+- add the plain-word rules: write for a buyer in everyday words; never name screws, fasteners, joints or hidden parts
+  unless a field names them; never list what is missing; use the photo note only to confirm what the piece is;
+- add the defaults: the item type as set is right; condition fields at the shop's default are your assessment;
+  "Outside extension" means leaves stored outside the table, "Inside extension" leaves stored in it; take research
+  values as they are; never ask about measurements;
+- say that your notes for the publisher are your own research, to use but not copy.
+If you never edited it, there is nothing to do.

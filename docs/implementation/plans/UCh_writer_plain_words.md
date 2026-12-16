@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCh — The writer in plain words (book `08C` §7A.1–7A.4; E42; corrections UC15–UC17)
 
-**Tracker:** IMPLEMENTED (2026-12-16, claude-opus (runner implementer; prompt template says codex), 3 units, 39 rows; U1 `14627e30`, U2 `bcad94b3`, U3 `c0a6adcf` + gate fixes; closing gate green)
+**Tracker:** APPROVED (2026-12-16, opus, review r1: APPROVED_WITH_NOTES — 39 rows read at their boundaries; review-mode checks green; H1–H8 hold; C6(c) example C carries one pattern hit, owner card 1; notes N1–N5 in the lane backlog)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCg_tape_attends.md`.)
@@ -300,3 +300,21 @@ PSM_DATA_DIR=$HOME/psm-uc-review-dev npm run tauri -- dev`):
   `cr3_c6f`, `a13_c7c`, `w1_c2a`, desktop `w4_c1a`, core `w5_append_always_present_leaves_other_steps_alone`, suite
   `cr11_c6a`, `p10 c6a`, `p13 c9b`, and `note_changed: false` in seven UI fixtures). No adapter change was needed: the
   fake shop received no `local.*` key (C9(b)).
+- **Review r1 (2026-12-16, opus): APPROVED_WITH_NOTES, 1 owner card.** Perimeter: `git diff --stat 14627e30^ e326cf8c`
+  = the handoff's declared files (39 paths incl. tracker, handoff, runner state). Review mode, once each, foreground:
+  `--lib writer::` 122 passed · `--test engine` 713 passed · `--test suite -- research::` 151 passed · `vitest
+  src/features/form` 173 passed; the closing stamp stands. Read checks: `INSTRUCTION_EN_V1`/`_SV_V1` (and `_V0`) are
+  source-identical to `bbd5adc9`'s; the shipped instructions hold no length number (C1(d) regex re-run by the reviewer);
+  `EXAMPLES_EN` descriptions are the evidence's three texts verbatim; `from_slot` never touches an instruction that is
+  not equal to a frozen shipped text. Verified correct: WL (`lengths_text` after the instruction, before the switches,
+  for shipped and edited instructions; `length` reads the same `Lengths`), WU steps 1–5 each independent, D-R7 (only
+  the description's minimum is relaxed), banned lists 44/22, NA N1–N4 after 5a and before the cap with the quantity
+  question passing, `measurement_keys` keyed by `items.item_type` (the guide's key), `condition_keys` from the Condition
+  step, `owner_note` trimmed and never a field, the note joining the facts, NC per contract (newest write run with a
+  `written`/`unchanged` write; trimmed comparison), the hint re-read through `session_rev`, `never_written`, no `local.*`
+  key on the fake shop. Each row's test asserts the exact outcome at its boundary; C10(c) and C11(a) carry a control
+  that makes them fail on the wrong outcome. **Exception: C6(c)** — the test asserts one `, <-ing>` hit for example C
+  (the owner's verbatim Santos text) instead of "no hit"; C6(a) and C6(c) cannot both hold; the cited "handoff card 1"
+  was never written. Routed `plan`, owner card 1 in the review handoff. Assumptions: none contradicts 08C §7A. Notes
+  N1–N5: `backlog_uc_review/UCh_writer_plain_words.md`. Lesson: a resumed session must re-surface the cards the first
+  session meant to raise (grep its commits for "card").
