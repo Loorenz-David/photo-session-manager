@@ -242,6 +242,7 @@ pub enum TapeStatusDto {
     Connected,
     Reconnecting,
     NeedsAction,
+    Searching,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]

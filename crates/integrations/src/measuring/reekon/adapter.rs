@@ -629,7 +629,8 @@ impl ReekonTape {
             let now = self.clock.mono();
             match e.policy.next(now) {
                 PolicyAction::Wait => break,
-                PolicyAction::StartScan | PolicyAction::StopScan => {}
+                // The policy asks for it only while attending (never set before UCg·U2).
+                PolicyAction::Retrieve | PolicyAction::StartScan | PolicyAction::StopScan => {}
                 PolicyAction::Connect => {
                     self.reconcile_scan(e).await;
                     self.connect(e, now).await;

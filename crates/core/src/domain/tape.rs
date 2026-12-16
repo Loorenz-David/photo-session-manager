@@ -82,6 +82,9 @@ pub enum TapeStatus {
     Connected,
     Reconnecting,
     NeedsAction { reason: NeedsActionReason },
+    /// UCg (10I §Corrections 14): the adapter attends while a measuring run is open and has not
+    /// reached the tape yet.
+    Searching,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
