@@ -549,7 +549,8 @@ fn c6a_preset_orders_details_and_prefills_defaults() {
         .iter()
         .map(|f| f.definition.key.as_str())
         .collect();
-    assert_eq!(keys, ["custom.shape", "custom.years"]);
+    // UCh: the Details step ends with "Notes for the publisher" (re-derived).
+    assert_eq!(keys, ["custom.shape", "custom.years", "local.writer_note"]);
     let k1 = &details.fields[0];
     let value = k1.value.as_ref().unwrap();
     assert_eq!(

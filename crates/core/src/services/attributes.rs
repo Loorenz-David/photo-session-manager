@@ -1982,7 +1982,8 @@ mod tests {
 
     #[test]
     fn w5_append_always_present_leaves_other_steps_alone() {
+        // UCh: Details gains only its own always-present key (re-derived: it had none).
         let out = append_always_present(AttributeGroup::Details, layout(&["custom.material"]));
-        assert_eq!(keys(&out), ["custom.material"]);
+        assert_eq!(keys(&out), ["custom.material", LOCAL_WRITER_NOTE]);
     }
 }

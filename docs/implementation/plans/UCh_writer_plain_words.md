@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCh — The writer in plain words (book `08C` §7A.1–7A.4; E42; corrections UC15–UC17)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, claude-opus (runner implementer; prompt template says codex), 3 units, 39 rows; U1 `14627e30`, U2 `bcad94b3`, U3 `c0a6adcf` + gate fixes; closing gate green)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCg_tape_attends.md`.)
@@ -285,3 +285,18 @@ PSM_DATA_DIR=$HOME/psm-uc-review-dev npm run tauri -- dev`):
   Its unfinished edits are committed as `617a8444` ("CHECKPOINT (not approved)"). Start from them: compare the tree with
   this plan's units and tasks, keep what is right, finish the rest; do not redo finished work. Record what you found
   under Assumptions.
+- **Implement r1 (2026-12-16, claude-opus, resumed session).** Built: U1 (lengths from `Lengths` via `lengths_text`,
+  the one-time upgrade to `WRITER_DEFAULTS_VERSION = 2`, no Length hit below the description minimum, 11 banned words + 4
+  phrases, the new shipped instructions with `_V1` copies byte-equal to `bbd5adc9`, the owner's three shop texts as
+  examples in English and Swedish) and U2 (N1–N4 in `safeguard::filter`, `measurement_keys`/`condition_keys` wired in
+  `run.rs`) were finished and checkpointed by the first session (`14627e30`, `bcad94b3`); verified here (writer unit
+  tests, engine `uch_` rows, `_V1` byte-equality). U3 started in `617a8444` (field, `never_written`, `owner_note`, facts,
+  `note_changed`); this session kept it and finished the DTO, bindings, the `WriterBlock` hint, `writerWords.ts`, the
+  suite and UI tests and the guide (`c0a6adcf`). **Assumptions:** NC counts a run whose write outcome is `written` or
+  `unchanged` as "texts written" (the run itself counts both as written); the hint is hidden while the writer is
+  writing; the note stays in the photo-note stage's `note_fields` and the measuring rule fields like
+  `local.restoration` (no change outside the perimeter). **Deviations (re-derivations, old → new):** see the handoff
+  (U1/U2 declared rows plus `w2_c11a` merged into `uch_c6c`, `w2_c21e`, `w2_c1b`, `cr17_c14b`; outside §8:
+  `cr3_c6f`, `a13_c7c`, `w1_c2a`, desktop `w4_c1a`, core `w5_append_always_present_leaves_other_steps_alone`, suite
+  `cr11_c6a`, `p10 c6a`, `p13 c9b`, and `note_changed: false` in seven UI fixtures). No adapter change was needed: the
+  fake shop received no `local.*` key (C9(b)).
