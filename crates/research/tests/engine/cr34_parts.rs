@@ -439,6 +439,9 @@ fn cr34_c16b_none_found_or_no_call_asks_where_each_part_is() {
         Some("Show where each extension starts and ends")
     );
     let s = tables_undrawn(json!(["50", "50"]), false, None);
+    // UCa LF: the no-key case is the local (code) drawing, which is opt-in since UCa.
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"local_fallback": true, "quiet_seconds": 1, "prices": prices()}));
     s.no_model_key();
     s.styled(1, DRAWING);
     s.draw();

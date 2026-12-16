@@ -37,6 +37,55 @@ use crate::store::db;
 pub fn code_reason(why: &str) -> String {
     format!("Drawn without style — {why}")
 }
+
+/// LF.2: the plain words for why no AI drawing could be made (a gate reason, or the style
+/// call's failure text); a provider text mentioning credit or quota reads "No AI credit left".
+pub fn plain_failure(why: &str) -> String {
+    match why {
+        "no key" => "No AI key is set".into(),
+        "day limit" => "The day's AI limit is reached".into(),
+        "cost limit" => "The run's AI cost limit is reached".into(),
+        "price missing" => "The drawing model has no price".into(),
+        "offline" => "Offline".into(),
+        _ if why.to_ascii_lowercase().contains("credit")
+            || why.to_ascii_lowercase().contains("quota") =>
+        {
+            "No AI credit left".into()
+        }
+        _ => format!(
+            "The AI drawing failed: {}",
+            why.strip_prefix("the style call failed: ").unwrap_or(why)
+        ),
+    }
+}
+#[cfg(test)]
+mod uca_failure_tests {
+    use super::plain_failure;
+    #[test]
+    fn uca_c2e_plain_failure_words() {
+        for (input, expected) in [
+            ("no key", "No AI key is set"),
+            ("day limit", "The day's AI limit is reached"),
+            ("cost limit", "The run's AI cost limit is reached"),
+            ("price missing", "The drawing model has no price"),
+            ("offline", "Offline"),
+            (
+                "the style call failed: You have no CREDITS remaining",
+                "No AI credit left",
+            ),
+            (
+                "the style call failed: insufficient_quota",
+                "No AI credit left",
+            ),
+            (
+                "the style call failed: server error",
+                "The AI drawing failed: server error",
+            ),
+        ] {
+            assert_eq!(plain_failure(input), expected);
+        }
+    }
+}
 /// DI3.3: the backstop's reason.
 pub const BACKSTOP_REASON: &str = "The drawing's shape differs from the photo";
 /// DI3.5: no cut-out and no style.

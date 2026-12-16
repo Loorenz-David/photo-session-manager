@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCa — Illustrator runtime (book `08D` §27.1–§27.9; changelog E39; corrections UC1–UC7, backend)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, opus implementer, Codex out of usage; U1+U2 in one checkpoint; 11 criteria / 36 rows, one test each (engine `uca_runtime` 13, `uca_status` 15, testkit `uca_commands` 3, unit 4, desktop 1); gate green: workspace suite, clippy, fmt, typecheck, `npm test` 2349)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 none — this is the lane's first milestone.)
@@ -192,3 +192,54 @@ position, local fallback setting, follow-up run), `05_working.md` (log lines `il
 `.follow_up`).
 
 ## Review log
+
+### 2026-12-16 — implement r1 (Claude Opus 5.5, `pipeline-implementer`; the runner's Codex sessions were out of usage)
+**Inherited state.** The runner's first Codex session (gpt-6-sol, 08:02–08:27) stopped at its usage limit and left
+both units' changes uncommitted and interleaved in the same files (no handoff, no commit, its log overwritten). This
+session reviewed every hunk against the plan and §6 contracts, kept what was right, corrected the rest (below), wrote
+or tightened every row's test, and made **one** `CHECKPOINT (not approved):` commit for U1 + U2 (splitting the shared
+files into a U1 commit would need interactive staging and give a U1 commit never tested on its own).
+
+**Built.** U1: `IllustratorSettings.local_fallback` (default off, `validate`); LF in `run.rs` (`Delivery.failure`,
+`place::plain_failure`, run `error` + every view's `reason`, `illustrator.failed`); `store::latest_styled_drawing` in
+Draw and the trigger (CD); `Error::IllustrationBusy {state}` + `trigger::Queued`, the five actions answer it, Use other
+checks before the swap (RT); Redraw reads the container's photo, the scan's follow rule (FP). U2:
+`ResearchService::illustrate_line` (shares `runs_in_line` with `line()`), card `queued` + `queue_before`;
+`IllustrationsChanged` + `ResearchChanged` on queue and start; `SessionResearch.illustrator` (`illustrator_overview`:
+the open drawing runs and their places from the line the overview already reads, the rows from one statement, a
+`UNION` of two index-driven selects grouped by session); FU in `result`; DL (`Mask::stats`,
+`Mask::cropped`, the `illustrator.drawing` line); desktop DTOs (`queue_before?`, `illustrator?`, optional to the
+window), `bindings.ts` regenerated; guide 02, 04, 05.
+
+**Corrections to the inherited code.** (1) The card's photo had been switched to "the container's photo first", which
+changed `source_photo_id`, `corrections_today` and `piece_tap` of out-of-date cards and contradicted C6(b); reverted to
+the drawing's source photo (QS.2 "source photo"). (2) FP.2 follow used the earliest out-of-date mark and had no
+open-run or LF.3 "latest run failed" exclusion; now the latest mark, no open run, latest run not failed. (3)
+`Mask::stats` mixed pixel-index and pixel-area centres (offset −0.305 for the plan's −0.30); now pixel areas.
+(4) `illustrator.failed` was logged only for LF failures; now for every run ending with no drawing (§4.6).
+(5) `illustrate_line` duplicated `line()`'s reading; one source now. (6) Tests tightened to each row's exact outcome
+(C2(a) no `code` output, C2(b) exact calls, C4 queued kind+photo, C5(a) `queue_refused` line, C5(c) approval, C6(b)
+built on a *finished* earlier run with the card checked before and after B's result, C6(e) a failed *follow* run,
+C7(c)/C8(b)/C9(b) started by the runner's turn instead of SQL, C8(a) SKU, C9(b) exactly one event, C10(a) geometry and
+the `follow_up` line). (7) At the closing gate the inherited overview query (one `LEFT JOIN` over every
+illustration) was refused by the query-plan check `cr32_query_plans` (scans of `sessions` and `illustrations`, an
+automatic index); rewritten index-driven (`sessions_unpublished`, `research_runs_state`, the illustrations
+`(session_id, view_id)` key), no ALLOWED entry added. (8) Three clippy findings (collapsible `if`s, a needless borrow).
+
+**Judgment calls.** C2(b) "one style call": MC-A9 retries a 429 (transient), so the one `style:1` call records three
+failed attempt rows; the test pins exactly those, and no check call (the retry policy is outside this plan). Card busy
+state follows the card's source photo, so an out-of-date card stays `out_of_date` while its follow (or Redraw) run for
+the new photo waits — **UCb note:** RT.4's "Waiting…" after Redraw on an out-of-date card will not be answered by
+`queued` on that card; end it on the next `illustrations_changed` or 4 s. FP.2 with several out-of-date views uses the
+latest mark. `Mask::stats` offset measured on pixel areas (the bullet's "−0.70" read as a slip; from the definition dy =
+−0.30). C10(c) uses `auto` off. Tap the piece still emits `IllustrationsChanged` when refused (its tap row was stored,
+TP2).
+
+**Re-derivations.** Declared (§8): `id2_c14b`, `id2_c18a`, `id2_c18b` (both halves), `id2_c18c`, `id3_c23` (no-key
+half) set `local_fallback: true`; `id3_c17b`, `id2_c29b` `"drawing"` → `"queued"`; `id2_c18d` unchanged. Found: 
+`id2_c19c_spots_cannot_run_needs_points` and the no-key half of `cr34_parts::cr34_c16b_none_found_or_no_call_asks_where_each_part_is`
+set `local_fallback: true` (their no-key code drawing is the premise);
+`id2_c15a_full_styled_run` and testkit `id2_c30a_one_event_after_the_run_commits` `IllustrationsChanged` 1 → 3 (QS.3);
+`id2_c7a_defaults_field_by_field` 9 → 10 fields (`local_fallback: false`). Compile-only: `overview.rs` row literal,
+the desktop test card literal; visibility only: `id2_after::logged`, `id2_commands::Ill` helpers `pub(crate)`. No
+Draw/Redraw/Send back/Tap/Use other test expected `Ok` on a busy photo.

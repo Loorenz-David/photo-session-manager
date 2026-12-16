@@ -93,11 +93,27 @@ pub struct SessionResearchDto {
     pub reason: Option<ReasonDto>,
     /// A24: the session's latest writer run (`writing` · `done` · `stopped` · `failed`).
     pub writer: Option<WriterOverviewDto>,
+    /// QS.4: the session's drawings (`drawing` · `waiting` · `needs_you` · `failed` · `done`);
+    /// absent when the session is not listed for the illustrator.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub illustrator: Option<IllustratorOverviewDto>,
 }
 /// A24: the writer's state of a session in the overview, and its item's SKU.
 #[derive(Serialize, Type)]
 pub struct WriterOverviewDto {
     pub state: String,
+    pub sku: String,
+}
+/// QS.4: the illustrator's state of a session in the overview: `before` (with `waiting`) the
+/// runs that start before its first queued run; `needs` and `failed` drawing counts; the item's
+/// SKU (for the "Drawings ready" notice).
+#[derive(Serialize, Type)]
+pub struct IllustratorOverviewDto {
+    pub state: String,
+    pub before: Option<u32>,
+    pub needs: u32,
+    pub failed: u32,
     pub sku: String,
 }
 fn count(n: usize) -> u32 {
@@ -117,6 +133,13 @@ impl From<SessionResearch> for SessionResearchDto {
             writer: s.writer.map(|w| WriterOverviewDto {
                 state: w.state,
                 sku: w.sku,
+            }),
+            illustrator: s.illustrator.map(|i| IllustratorOverviewDto {
+                state: i.state,
+                before: i.before,
+                needs: i.needs,
+                failed: i.failed,
+                sku: i.sku,
             }),
         }
     }

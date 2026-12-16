@@ -21,6 +21,8 @@ pub enum Error {
     },
     #[error("illustration_action_refused")]
     IllustrationActionRefused,
+    #[error("illustration_busy: {state}")]
+    IllustrationBusy { state: String },
     #[error("correction_limit")]
     CorrectionLimit,
     #[error("reference_exists")]
@@ -236,6 +238,10 @@ impl Error {
                 "line_place_taken"
             }
             Error::IllustrationActionRefused => "illustration_action_refused",
+            Error::IllustrationBusy { state } => {
+                data.insert("state".into(), state.clone());
+                "illustration_busy"
+            }
             Error::CorrectionLimit => "correction_limit",
             Error::ReferenceExists => "reference_exists",
             Error::DimensionInUse => "dimension_in_use",

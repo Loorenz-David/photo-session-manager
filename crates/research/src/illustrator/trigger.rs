@@ -1,7 +1,8 @@
 //! When an `illustrate` run is queued (master plan illustrator §5 DI5.1, DI5.2): the scan of
 //! noted sessions on every runner turn, the source photo of each guide view's container, the
 //! quiet timer, and the one-run-per-(item, photo) insert. The trigger queues a photo only once:
-//! after any `illustrate` run for (item, photo) has existed, only an action queues it again.
+//! after any `illustrate` run for (item, photo) has existed, only an action queues it again,
+//! except that a view whose container now holds another photo follows it once (FP.2).
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -33,6 +34,13 @@ pub struct IllustratorLive {
     pub shape_seen: Option<ExportShape>,
     /// PD1 (f): the published sessions whose skip was logged in this service's life.
     pub skipped_published: BTreeSet<i64>,
+}
+
+/// What `queue_illustrate` did (RT.1): the new run's id, or refused because a run for the same
+/// (item, photo) is queued or running (`running`: that run has started).
+pub(crate) enum Queued {
+    Queued(i64),
+    Busy { running: bool },
 }
 
 /// The job of a queued or running `illustrate` run, from its settings snapshot (queued: the job
@@ -100,7 +108,7 @@ impl ResearchService {
         session_id: i64,
         item_id: i64,
         job: IllustratorJob,
-    ) -> Result<Option<i64>> {
+    ) -> Result<Queued> {
         self.queue_illustrate_with(session_id, item_id, job, |_| Ok(()))
     }
 
@@ -112,7 +120,7 @@ impl ResearchService {
         item_id: i64,
         job: IllustratorJob,
         also: impl FnOnce(&rusqlite::Connection) -> Result<()>,
-    ) -> Result<Option<i64>> {
+    ) -> Result<Queued> {
         let now = self.clock.now_ms();
         let snapshot = json!({ SNAPSHOT_KEY: job }).to_string();
         let id = self.store.research_transaction(|tx| {
@@ -120,12 +128,14 @@ impl ResearchService {
             also(conn)?;
             let busy = store::illustrate_runs_of_item(conn, item_id)?
                 .into_iter()
-                .any(|r| {
+                .find(|r| {
                     matches!(r.state, RunState::Queued | RunState::Running)
-                        && job_of(&r).is_some_and(|j| j.photo_id == job.photo_id)
+                        && job_of(r).is_some_and(|j| j.photo_id == job.photo_id)
                 });
-            if busy {
-                return Ok(None);
+            if let Some(run) = busy {
+                return Ok(Queued::Busy {
+                    running: run.state == RunState::Running,
+                });
             }
             let id = store::insert_run(
                 conn,
@@ -146,19 +156,21 @@ impl ResearchService {
                 params![snapshot, id],
             )
             .map_err(store::db)?;
-            Ok(Some(id))
+            Ok(Queued::Queued(id))
         })?;
         let kind = store::name_of(&job.kind);
         match id {
-            Some(id) => {
+            Queued::Queued(id) => {
                 tracing::info!(
                     target: LOG,
                     "illustrator.queued run={id} session={session_id} photo={} kind={kind}",
                     job.photo_id
                 );
                 self.changed(session_id);
+                self.events
+                    .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
             }
-            None => tracing::info!(
+            Queued::Busy { .. } => tracing::info!(
                 target: LOG,
                 "illustrator.queue_refused session={session_id} photo={} kind={kind} reason=busy",
                 job.photo_id
@@ -307,7 +319,7 @@ impl ResearchService {
             let rows = store::illustrations(conn, session_id)?;
             // Every `illustrate` run of the item, in any state (review r1 R1-1): a photo that
             // already had one — open, finished, failed or cancelled — is never queued again by
-            // the trigger; only Draw, Redraw or Send back queue it.
+            // the trigger; only Draw, Redraw or Send back queue it (FP.2's follow aside).
             let item_runs: Vec<RunRow> = store::illustrate_runs_of_item(conn, item_id)?;
             let mut out: Vec<i64> = Vec::new();
             for view in &guide.views {
@@ -331,11 +343,38 @@ impl ResearchService {
                         })
                     });
                 let ready = source(tx, photo)?.is_some();
-                let drawn = store::latest_drawing(conn, session_id, photo)?.is_some();
-                let had_run = item_runs
+                let drawn = store::latest_styled_drawing(conn, session_id, photo)?.is_some();
+                let photo_runs: Vec<&RunRow> = item_runs
                     .iter()
-                    .any(|r| job_of(r).is_some_and(|j| j.photo_id == photo));
-                if any_open && ready && !drawn && !had_run {
+                    .filter(|r| job_of(r).is_some_and(|j| j.photo_id == photo))
+                    .collect();
+                let had_run = !photo_runs.is_empty();
+                // FP.2: the view follows the photo now in its container. Some view of that
+                // container is out of date and no run for the photo was queued since it was
+                // marked (the latest mark is the weakest condition); never while a run of the
+                // photo is open, and never after its latest run failed (LF.3).
+                let open = photo_runs
+                    .iter()
+                    .any(|r| matches!(r.state, RunState::Queued | RunState::Running));
+                let latest_failed = photo_runs
+                    .iter()
+                    .max_by_key(|r| (r.queued_at, r.id))
+                    .is_some_and(|r| r.state == RunState::Failed);
+                let follow_mark = guide
+                    .views
+                    .iter()
+                    .filter(|v| v.container_id == Some(container))
+                    .filter_map(|v| rows.iter().find(|r| r.view_id == v.id))
+                    .filter(|r| {
+                        r.state == psm_core::domain::illustration::IllustrationState::OutOfDate
+                    })
+                    .map(|r| r.changed_at)
+                    .max();
+                let follow = !open
+                    && !latest_failed
+                    && follow_mark
+                        .is_some_and(|mark| !photo_runs.iter().any(|r| r.queued_at >= mark));
+                if any_open && ready && !drawn && (!had_run || follow) {
                     out.push(photo);
                 }
             }

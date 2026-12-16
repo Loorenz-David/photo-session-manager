@@ -2140,10 +2140,15 @@ export type IllustrationCardDto_Deserialize = {
 	shot?: number | null,
 	detail_of?: number | null,
 	/**
-	 *  `waiting`, `drawing`, `to_check`, `needs_check`, `needs_points`, `out_of_date`, `failed`,
-	 *  `removed`.
+	 *  `waiting`, `queued`, `drawing`, `to_check`, `needs_check`, `needs_points`, `out_of_date`,
+	 *  `failed`, `removed`.
 	 */
 	state: string,
+	/**
+	 *  QS.2: with `queued`, how many runs start before it (the running run counts as one);
+	 *  absent otherwise.
+	 */
+	queue_before?: number | null,
 	approved: boolean,
 	approved_by_publish: boolean,
 	reason?: string | null,
@@ -2181,10 +2186,15 @@ export type IllustrationCardDto_Serialize = {
 	shot: number | null,
 	detail_of: number | null,
 	/**
-	 *  `waiting`, `drawing`, `to_check`, `needs_check`, `needs_points`, `out_of_date`, `failed`,
-	 *  `removed`.
+	 *  `waiting`, `queued`, `drawing`, `to_check`, `needs_check`, `needs_points`, `out_of_date`,
+	 *  `failed`, `removed`.
 	 */
 	state: string,
+	/**
+	 *  QS.2: with `queued`, how many runs start before it (the running run counts as one);
+	 *  absent otherwise.
+	 */
+	queue_before?: number,
 	approved: boolean,
 	approved_by_publish: boolean,
 	reason: string | null,
@@ -2229,6 +2239,39 @@ export type IllustrationsViewDto_Serialize = {
 	/**  ID3: the session's item type (empty without an item). */
 	item_type: string,
 	cards: IllustrationCardDto_Serialize[],
+};
+
+/**
+ *  QS.4: the illustrator's state of a session in the overview: `before` (with `waiting`) the
+ *  runs that start before its first queued run; `needs` and `failed` drawing counts; the item's
+ *  SKU (for the "Drawings ready" notice).
+ */
+export type IllustratorOverviewDto = IllustratorOverviewDto_Serialize | IllustratorOverviewDto_Deserialize;
+
+/**
+ *  QS.4: the illustrator's state of a session in the overview: `before` (with `waiting`) the
+ *  runs that start before its first queued run; `needs` and `failed` drawing counts; the item's
+ *  SKU (for the "Drawings ready" notice).
+ */
+export type IllustratorOverviewDto_Deserialize = {
+	state: string,
+	before?: number | null,
+	needs: number,
+	failed: number,
+	sku: string,
+};
+
+/**
+ *  QS.4: the illustrator's state of a session in the overview: `before` (with `waiting`) the
+ *  runs that start before its first queued run; `needs` and `failed` drawing counts; the item's
+ *  SKU (for the "Drawings ready" notice).
+ */
+export type IllustratorOverviewDto_Serialize = {
+	state: string,
+	before: number | null,
+	needs: number,
+	failed: number,
+	sku: string,
 };
 
 /**  QP3 (CR14): a shutter on the way and its quick picture. */
@@ -4354,6 +4397,11 @@ export type SessionResearchDto_Deserialize = {
 	reason?: ReasonDto | null,
 	/**  A24: the session's latest writer run (`writing` · `done` · `stopped` · `failed`). */
 	writer?: WriterOverviewDto | null,
+	/**
+	 *  QS.4: the session's drawings (`drawing` · `waiting` · `needs_you` · `failed` · `done`);
+	 *  absent when the session is not listed for the illustrator.
+	 */
+	illustrator?: IllustratorOverviewDto_Deserialize | null,
 };
 
 /**
@@ -4368,6 +4416,11 @@ export type SessionResearchDto_Serialize = {
 	reason: ReasonDto | null,
 	/**  A24: the session's latest writer run (`writing` · `done` · `stopped` · `failed`). */
 	writer: WriterOverviewDto | null,
+	/**
+	 *  QS.4: the session's drawings (`drawing` · `waiting` · `needs_you` · `failed` · `done`);
+	 *  absent when the session is not listed for the illustrator.
+	 */
+	illustrator?: IllustratorOverviewDto_Serialize,
 };
 
 export type SessionResponse = SessionResponse_Serialize | SessionResponse_Deserialize;

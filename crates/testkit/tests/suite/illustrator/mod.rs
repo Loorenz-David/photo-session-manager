@@ -12,3 +12,5 @@ mod id2_settings;
 mod id4_mapping;
 mod id4_publish;
 mod va3a_drafts;
+
+mod uca_commands;

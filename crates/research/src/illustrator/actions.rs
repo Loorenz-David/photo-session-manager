@@ -38,7 +38,7 @@ use super::{
     example,
     files::{GuideFiles, IllustrationFiles},
     place,
-    trigger::{job_of, open_runs},
+    trigger::{Queued, job_of, open_runs},
 };
 use crate::{
     domain::{RunState, Stage},
@@ -58,6 +58,15 @@ pub fn corrections_on_day<Tz: TimeZone>(started: &[i64], now_ms: i64, tz: &Tz) -
 
 fn refused() -> Error {
     Error::IllustrationActionRefused
+}
+
+fn accepted(queued: Queued) -> Result<()> {
+    match queued {
+        Queued::Queued(_) => Ok(()),
+        Queued::Busy { running } => Err(Error::IllustrationBusy {
+            state: if running { "drawing" } else { "waiting" }.into(),
+        }),
+    }
 }
 
 fn state_name(state: IllustrationState) -> String {
@@ -934,10 +943,7 @@ impl ResearchService {
             return Ok(empty);
         }
         let template = session_view_at(self.store.as_ref(), self.clock.now_ms(), session_id)?;
-        let busy: HashSet<i64> = open
-            .iter()
-            .filter_map(|r| job_of(r).map(|j| j.photo_id))
-            .collect();
+        let line = self.illustrate_line()?;
         let files = self.illustration_files();
         // LC7 (e): the values of now of every line's field, and each field's label.
         let keys: Vec<String> = guide
@@ -966,12 +972,16 @@ impl ResearchService {
             let drawing = row
                 .and_then(|r| r.drawing_id)
                 .and_then(|id| drawings.get(&id));
-            let state = if photo.is_some_and(|p| busy.contains(&p))
-                && row.is_none_or(|r| r.state != IllustrationState::Removed)
-            {
-                "drawing".to_owned()
-            } else {
-                row.map_or_else(|| "waiting".to_owned(), |r| state_name(r.state))
+            // QS.2: the open run of the card's source photo, and its place in the line.
+            let run_place = open
+                .iter()
+                .find(|r| photo.is_some_and(|p| job_of(r).is_some_and(|j| j.photo_id == p)))
+                .and_then(|r| line.get(&r.id))
+                .filter(|_| row.is_none_or(|r| r.state != IllustrationState::Removed));
+            let state = match run_place {
+                Some(place) if place.running => "drawing".to_owned(),
+                Some(_) => "queued".to_owned(),
+                None => row.map_or_else(|| "waiting".to_owned(), |r| state_name(r.state)),
             };
             let lines = place::view_lines(&guide, view.id);
             let marks = self.store.research_transaction(|tx| {
@@ -1013,6 +1023,7 @@ impl ResearchService {
                 shot: container.map(|c| c.shoot_no),
                 detail_of: view.detail_of,
                 state,
+                queue_before: run_place.filter(|p| !p.running).map(|p| p.before),
                 approved: row.is_some_and(|r| r.approved),
                 approved_by_publish: row.is_some_and(|r| {
                     r.approved
@@ -1141,15 +1152,15 @@ impl ResearchService {
             .copied()
             .flatten()
             .ok_or_else(refused)?;
-        let drawn = self
-            .store
-            .research_transaction(|tx| store::latest_drawing(tx.conn(), session_id, photo))?;
+        let drawn = self.store.research_transaction(|tx| {
+            store::latest_styled_drawing(tx.conn(), session_id, photo)
+        })?;
         let kind = if drawn.is_some() {
             RunKind::Place
         } else {
             RunKind::Draw
         };
-        self.queue_illustrate(
+        accepted(self.queue_illustrate(
             session_id,
             item_id,
             IllustratorJob {
@@ -1157,15 +1168,26 @@ impl ResearchService {
                 kind,
                 note: None,
             },
-        )?;
-        Ok(())
+        )?)
     }
 
     /// IS4 Redraw: the whole pass for the illustration's source photo.
     pub fn illustration_redraw(&self, id: i64) -> Result<()> {
         let row = self.illustration_row(id)?;
-        let photo = row.source_photo_id.ok_or_else(refused)?;
-        self.queue_illustrate(
+        let guide = self.guide_of_session(row.session_id)?;
+        let container = guide
+            .views
+            .iter()
+            .find(|v| v.id == row.view_id)
+            .and_then(|v| v.container_id)
+            .ok_or_else(refused)?;
+        let photo = self
+            .container_sources(row.session_id)?
+            .get(&container)
+            .copied()
+            .flatten()
+            .ok_or_else(refused)?;
+        accepted(self.queue_illustrate(
             row.session_id,
             row.item_id,
             IllustratorJob {
@@ -1173,8 +1195,7 @@ impl ResearchService {
                 kind: RunKind::Draw,
                 note: None,
             },
-        )?;
-        Ok(())
+        )?)
     }
 
     /// IS4 Cancel: a queued or running run of the illustration's source photo ends `cancelled`.
@@ -1221,6 +1242,23 @@ impl ResearchService {
         if drawing.other_sha.is_none() || row.state == IllustrationState::Removed {
             return Err(refused());
         }
+        if let Some(run) = self.store.research_transaction(|tx| {
+            Ok(store::illustrate_runs_of_item(tx.conn(), row.item_id)?
+                .into_iter()
+                .find(|r| {
+                    matches!(r.state, RunState::Queued | RunState::Running)
+                        && job_of(r).is_some_and(|job| job.photo_id == drawing.source_photo_id)
+                }))
+        })? {
+            return Err(Error::IllustrationBusy {
+                state: if run.state == RunState::Running {
+                    "drawing"
+                } else {
+                    "waiting"
+                }
+                .into(),
+            });
+        }
         // ID3 (HD2: you approve the picture you see): the other attempt is a different picture,
         // so every view of this drawing loses its approval with the swap.
         let now = self.clock.now_ms();
@@ -1237,7 +1275,7 @@ impl ResearchService {
             Ok(())
         })?;
         self.illustrations_changed(row.session_id);
-        self.queue_illustrate(
+        accepted(self.queue_illustrate(
             row.session_id,
             row.item_id,
             IllustratorJob {
@@ -1245,8 +1283,7 @@ impl ResearchService {
                 kind: RunKind::Place,
                 note: None,
             },
-        )?;
-        Ok(())
+        )?)
     }
 
     // ---- IS5 ---------------------------------------------------------------------------------
@@ -1622,7 +1659,7 @@ impl ResearchService {
         if self.corrections_today(row.item_id, drawing.source_photo_id)? >= max {
             return Err(Error::CorrectionLimit);
         }
-        self.queue_illustrate(
+        accepted(self.queue_illustrate(
             row.session_id,
             row.item_id,
             IllustratorJob {
@@ -1630,8 +1667,7 @@ impl ResearchService {
                 kind: RunKind::Correct,
                 note: Some(note.to_owned()),
             },
-        )?;
-        Ok(())
+        )?)
     }
 
     /// TP2 (IS9): refused as Send back is; stores the tap (clamped to 0..1) for the drawing's
@@ -1657,7 +1693,7 @@ impl ResearchService {
         let clamp = |v: f64| if v.is_nan() { 0.0 } else { v.clamp(0.0, 1.0) };
         let now = self.clock.now_ms();
         let note = note.map(str::trim).filter(|n| !n.is_empty());
-        self.queue_illustrate_with(
+        let queued = self.queue_illustrate_with(
             row.session_id,
             row.item_id,
             IllustratorJob {
@@ -1680,7 +1716,7 @@ impl ResearchService {
             },
         )?;
         self.illustrations_changed(row.session_id);
-        Ok(())
+        accepted(queued)
     }
 
     // ---- KG ----------------------------------------------------------------------------------

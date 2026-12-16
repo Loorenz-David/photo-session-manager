@@ -6655,6 +6655,18 @@ mod ic1_guide_error_test {
 }
 
 #[cfg(test)]
+mod uca_busy_error_test {
+    #[test]
+    fn uca_c5d_illustration_busy_command_error() {
+        let error = crate::commands::items::CommandError::from(psm_core::Error::IllustrationBusy {
+            state: "waiting".into(),
+        });
+        assert_eq!(error.code, "illustration_busy");
+        assert_eq!(error.data.get("state").map(String::as_str), Some("waiting"));
+    }
+}
+
+#[cfg(test)]
 mod cr28_tests {
     use super::*;
     use serde_json::{Value, json};

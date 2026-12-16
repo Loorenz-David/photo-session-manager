@@ -423,3 +423,14 @@ none: `continue`, `done` are left to the answer) and its send on both screens (`
 `features/measuring/runAction.ts` `sendRunAction`). Tests: `cd apps/desktop && npx vitest run src/phone/__tests__/mtc3_*
 src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
 
+## Illustrator runtime (UCa, 2026-12-16; book `08D` §27; `master_plan_uc_illustrator.md` §6)
+
+| If you change… | Check… |
+|---|---|
+| **queue position → card and pill**: the run line (`start_order`, `runs_in_line`) or which runs count | `ResearchService::illustrate_line` is the only source: the card's `queued` + `queue_before` (`illustrations_list_of`) and `overview`'s `SessionResearch.illustrator.before` both read it; `IllustrationCardDto`, `SessionResearchDto` and `bindings.ts`; tests `uca_status.rs` C7, C8 |
+| when a drawing run is queued or starts | both emit `IllustrationsChanged` and `ResearchChanged` (`trigger.rs` `queue_illustrate_with`, `runs.rs` `start_illustrate`); a refused queue emits nothing; count-pinning tests `id2_c15a`, `id2_c30a`, `uca_c9*` |
+| **local fallback setting** `illustrator.local_fallback`, or the words of a failed drawing | `config.rs` (default off, `validate`), `run.rs` `draw` (`Delivery.failure`) and `result` (run `error`, view `reason`), `place::plain_failure` (LF.2 words); Settings › Illustrator's switch (UCb); tests that want the code drawing set `local_fallback: true` |
+| what counts as "drawn" (Draw → Place, the trigger) | `store::latest_styled_drawing` in `illustration_draw` and the scan; a `place` run's own lookup (`go`) still takes any drawing |
+| the trigger's follow of an out-of-date view (FP.2) | `scan_session`: the latest out-of-date mark, no open run, no run since the mark, latest run not failed; Redraw reads the container's photo (`illustration_redraw`) |
+| **follow-up placing run** (a value arriving during placing) | `run.rs` `result`: `go`'s values snapshot vs the end's, unplaced lines without human points or a left-out mark; only with `auto` on and the session unpublished; `uca_status.rs` C10 |
+| the `illustrator.drawing` line or `Mask::stats` | `05_working.md` log table; `uca_c11a` builds the expected line from `Mask::stats` and `style_rect` |

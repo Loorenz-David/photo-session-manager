@@ -7,6 +7,15 @@ pub struct PxBox {
     pub x1: u32,
     pub y1: u32,
 }
+/// DL (UCa): where a silhouette sits on its canvas. `fill` = set pixels ÷ (width × height);
+/// `offset` = (bbox centre − canvas centre) ÷ (width, height), signed, both centres measured on
+/// pixel areas (a box covering columns 10..=29 is centred at 20).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SilhouetteStats {
+    pub bbox: PxBox,
+    pub fill: f64,
+    pub offset: (f64, f64),
+}
 impl PxBox {
     pub fn width(self) -> u32 {
         self.x1 - self.x0 + 1
@@ -56,6 +65,32 @@ impl Mask {
         }
         (x0 != u32::MAX).then_some(PxBox { x0, y0, x1, y1 })
     }
+    /// DL: the silhouette's box, fill and centre offset; `None` for an empty mask.
+    pub fn stats(&self) -> Option<SilhouetteStats> {
+        let bbox = self.bbox()?;
+        let pixels = self.bits.iter().filter(|bit| **bit).count();
+        let width = f64::from(self.width);
+        let height = f64::from(self.height);
+        let centre = |lo: u32, hi: u32| (f64::from(lo) + f64::from(hi) + 1.0) / 2.0;
+        Some(SilhouetteStats {
+            bbox,
+            fill: pixels as f64 / (width * height),
+            offset: (
+                (centre(bbox.x0, bbox.x1) - width / 2.0) / width,
+                (centre(bbox.y0, bbox.y1) - height / 2.0) / height,
+            ),
+        })
+    }
+    /// The part of the mask inside `b` (inclusive), as a mask of `b`'s size.
+    pub fn cropped(&self, b: PxBox) -> Self {
+        let mut out = Self::new(b.width(), b.height());
+        for y in 0..out.height {
+            for x in 0..out.width {
+                out.set(x, y, self.get(b.x0 + x, b.y0 + y));
+            }
+        }
+        out
+    }
     pub fn resized(&self, width: u32, height: u32) -> Self {
         let mut out = Self::new(width, height);
         if self.width == 0 || self.height == 0 {
@@ -83,5 +118,35 @@ impl Mask {
         GrayImage::from_fn(self.width, self.height, |x, y| {
             Luma([if self.get(x, y) { 255 } else { 0 }])
         })
+    }
+}
+
+#[cfg(test)]
+mod uca_tests {
+    use super::*;
+    #[test]
+    fn uca_c11c_stats_and_empty_mask() {
+        let mut mask = Mask::new(100, 50);
+        assert_eq!(mask.stats(), None);
+        for y in 5..15 {
+            for x in 10..30 {
+                mask.set(x, y, true);
+            }
+        }
+        let stats = mask.stats().unwrap();
+        assert_eq!(
+            stats.bbox,
+            PxBox {
+                x0: 10,
+                y0: 5,
+                x1: 29,
+                y1: 14
+            }
+        );
+        // 200 set pixels of 5 000; the block covers x 10..30 and y 5..15 (centre (20, 10)) on a
+        // canvas centred at (50, 25).
+        assert!((stats.fill - 200.0 / 5_000.0).abs() < 1e-12);
+        assert!((stats.offset.0 - (20.0 - 50.0) / 100.0).abs() < 1e-12);
+        assert!((stats.offset.1 - (10.0 - 25.0) / 50.0).abs() < 1e-12);
     }
 }

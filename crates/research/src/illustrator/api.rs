@@ -26,9 +26,12 @@ pub struct IllustrationCard {
     /// The container's shooting number (`None`: the view has no container).
     pub shot: Option<i64>,
     pub detail_of: Option<i64>,
-    /// The stored state (snake_case), `waiting` when there is no row, or `drawing` while a run
-    /// for its source photo is queued or running.
+    /// The stored state (snake_case), `waiting` when there is no row; `queued` while a run for
+    /// its source photo waits in the line, `drawing` while it runs (QS.2).
     pub state: String,
+    /// QS.2: with `queued`, how many runs start before it (the running run counts as one);
+    /// `None` otherwise.
+    pub queue_before: Option<u32>,
     pub approved: bool,
     /// True only for a currently approved drawing approved by a publish confirmation.
     pub approved_by_publish: bool,

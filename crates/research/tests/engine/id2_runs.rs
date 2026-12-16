@@ -514,6 +514,8 @@ fn id2_c14a_illustrate_waits_for_running_then_goes_first() {
 #[test]
 fn id2_c14b_starts_without_research_prerequisites_and_over_the_day_limit() {
     let s = ill();
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"local_fallback": true, "quiet_seconds": 1, "prices": prices()}));
     s.h.app.secrets.set("research-search-key", "").unwrap();
     s.h.patch_settings(json!({"max_cost_per_day": "0"}));
     s.styled(1, "sideboard_front");
@@ -558,8 +560,8 @@ fn id2_c15a_full_styled_run() {
     assert!(s.webp_path(front.webp_sha.as_deref().unwrap()).is_file());
     assert_eq!(
         s.changed_events(),
-        1,
-        "one IllustrationsChanged after the commit"
+        3,
+        "IllustrationsChanged after queue, start and result"
     );
 }
 
@@ -777,6 +779,8 @@ fn code_reason_of(
 #[test]
 fn id2_c18a_no_key_code_drawing() {
     let s = ill();
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"local_fallback": true, "quiet_seconds": 1, "prices": prices()}));
     s.no_model_key();
     s.styled(1, "sideboard_front");
     s.draw();
@@ -797,6 +801,8 @@ fn id2_c18a_no_key_code_drawing() {
 #[test]
 fn id2_c18b_offline_and_day_limit_code_drawing() {
     let s = ill();
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"local_fallback": true, "quiet_seconds": 1, "prices": prices()}));
     s.h.ill.image.fault(fakes::offline());
     s.styled(1, "sideboard_front");
     s.draw();
@@ -812,6 +818,8 @@ fn id2_c18b_offline_and_day_limit_code_drawing() {
     assert_eq!(reason.as_deref(), Some("Drawn without style — offline"));
 
     let s = ill();
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"local_fallback": true, "quiet_seconds": 1, "prices": prices()}));
     s.h.patch_settings(json!({"max_cost_per_day": "0"}));
     s.styled(1, "sideboard_front");
     s.draw();
@@ -824,6 +832,8 @@ fn id2_c18b_offline_and_day_limit_code_drawing() {
 #[test]
 fn id2_c18c_style_failed_code_drawing() {
     let s = ill();
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"local_fallback": true, "quiet_seconds": 1, "prices": prices()}));
     s.cut("sideboard_front");
     s.h.ill.image.fault(fakes::status(400, "server error"));
     s.shoot(1, "sideboard_front");
@@ -1014,6 +1024,8 @@ fn id2_c19b_spot_not_found_needs_points() {
 #[test]
 fn id2_c19c_spots_cannot_run_needs_points() {
     let s = ill();
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"local_fallback": true, "quiet_seconds": 1, "prices": prices()}));
     s.no_model_key();
     s.styled(2, "dchairA_side");
     s.draw();

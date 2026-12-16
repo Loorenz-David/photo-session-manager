@@ -1127,6 +1127,20 @@ pub fn latest_drawing(
     .pop())
 }
 
+/// CD.1: the photo's latest AI (`styled`) drawing; a code drawing counts as not drawn.
+pub fn latest_styled_drawing(
+    conn: &Connection,
+    session_id: i64,
+    photo_id: i64,
+) -> Result<Option<IllustrationDrawing>> {
+    Ok(drawings_where(
+        conn,
+        "session_id=?1 AND source_photo_id=?2 AND source='styled'",
+        &[&session_id, &photo_id],
+    )?
+    .pop())
+}
+
 pub fn insert_drawing(conn: &Connection, row: &IllustrationDrawing) -> Result<i64> {
     conn.execute(
         "INSERT INTO illustration_drawings(session_id,item_id,source_photo_id,run_id,drawing_sha,\

@@ -11,7 +11,10 @@ use psm_core::{
 use rusqlite::params;
 
 use crate::{
-    api::{QueueView, Reason, ResearchStatus, RunView, SessionResearch, StepView, WriterOverview},
+    api::{
+        IllustratorOverview, QueueView, Reason, ResearchStatus, RunView, SessionResearch, StepView,
+        WriterOverview,
+    },
     config::{ResearchConfig, ResearchSettings},
     domain::{Prerequisite, RunState, RunTrigger, Stage},
     images::{eligible, source},
@@ -43,6 +46,38 @@ pub struct LiveState {
     pub last_change: HashMap<i64, Instant>,
     /// ID2 (DI5.2): the illustrator's noted sessions and quiet timers.
     pub illustrator: crate::illustrator::trigger::IllustratorLive,
+}
+
+/// QS.1: where an open run stands: running, or queued with how many runs start before it (the
+/// running run counts as one).
+pub(crate) struct RunPlace {
+    pub running: bool,
+    pub before: u32,
+}
+
+/// QS.1: the running runs → `{running, before: 0}`; the queued ones, in start order →
+/// `{before: index + running count}`.
+fn run_places(running: &[RunRow], line: &[RunRow]) -> HashMap<i64, RunPlace> {
+    let mut places = HashMap::new();
+    for run in running {
+        places.insert(
+            run.id,
+            RunPlace {
+                running: true,
+                before: 0,
+            },
+        );
+    }
+    for (index, run) in line.iter().enumerate() {
+        places.insert(
+            run.id,
+            RunPlace {
+                running: false,
+                before: u32::try_from(index + running.len()).unwrap_or(u32::MAX),
+            },
+        );
+    }
+    places
 }
 
 /// The research photos of a session, as counted for start and snapshots.
@@ -682,6 +717,10 @@ impl ResearchService {
         })?;
         if started {
             self.changed(run.session_id);
+            self.events
+                .emit(psm_core::events::AppEvent::IllustrationsChanged {
+                    session_id: run.session_id,
+                });
             tracing::info!(
                 target: "psm::illustrator",
                 "illustrator.started run={} session={} photo={} kind={}",
@@ -807,8 +846,8 @@ impl ResearchService {
         })
     }
 
-    /// A6: the queued runs app-wide in MC-A6 start order, and the running run's session.
-    fn line(&self) -> Result<(Vec<RunRow>, Option<i64>)> {
+    /// A6: the running runs, and the queued runs app-wide in MC-A6 start order.
+    fn runs_in_line(&self) -> Result<(Vec<RunRow>, Vec<RunRow>)> {
         let (running, queued) = self.store.research_transaction(|tx| {
             Ok((
                 store::runs_in_state(tx.conn(), RunState::Running)?,
@@ -827,7 +866,111 @@ impl ResearchService {
                 line.push(run.clone());
             }
         }
+        Ok((running, line))
+    }
+
+    /// A6: the queued runs app-wide in MC-A6 start order, and the running run's session.
+    fn line(&self) -> Result<(Vec<RunRow>, Option<i64>)> {
+        let (running, line) = self.runs_in_line()?;
         Ok((line, running.first().map(|r| r.session_id)))
+    }
+
+    /// QS.1: every open run's place, from the one app-wide line (research and writer runs
+    /// included); the card list and the overview's illustrator entry read it.
+    pub(crate) fn illustrate_line(&self) -> Result<HashMap<i64, RunPlace>> {
+        let (running, line) = self.runs_in_line()?;
+        Ok(run_places(&running, &line))
+    }
+
+    /// QS.4: each session's illustrator entry: listed when it has an open `illustrate` run, or
+    /// is unpublished and has an illustration row. The open runs and their places come from the
+    /// line (`running`, `line`); the rows from one query, grouped by session.
+    fn illustrator_overview(
+        &self,
+        session: Option<i64>,
+        running: &[RunRow],
+        line: &[RunRow],
+    ) -> Result<HashMap<i64, IllustratorOverview>> {
+        /// `(session, sku, needs points, needs check, to check, failed)`.
+        type Row = (i64, String, i64, i64, i64, i64);
+        let rows: Vec<Row> = self.store.research_transaction(|tx| {
+            let mut stmt = tx
+                .conn()
+                .prepare(
+                    "SELECT s.id, it.sku, COALESCE(SUM(i.state='needs_points'),0), \
+                     COALESCE(SUM(i.state='needs_check' AND i.approved=0),0), \
+                     COALESCE(SUM(i.state='to_check' AND i.approved=0),0), \
+                     COALESCE(SUM(i.state='failed'),0) \
+                     FROM sessions s JOIN items it ON it.id=s.item_id \
+                     LEFT JOIN illustrations i ON i.session_id=s.id \
+                     WHERE s.id IN (SELECT r.session_id FROM research_runs r \
+                        WHERE r.state IN ('queued','running') AND r.trigger='illustrate') \
+                        AND (?1 IS NULL OR s.id=?1) \
+                     GROUP BY s.id \
+                     UNION \
+                     SELECT s.id, it.sku, SUM(i.state='needs_points'), \
+                     SUM(i.state='needs_check' AND i.approved=0), \
+                     SUM(i.state='to_check' AND i.approved=0), SUM(i.state='failed') \
+                     FROM sessions s JOIN items it ON it.id=s.item_id \
+                     JOIN illustrations i ON i.session_id=s.id \
+                     WHERE s.published_at IS NULL AND (?1 IS NULL OR s.id=?1) \
+                     GROUP BY s.id",
+                )
+                .map_err(store::db)?;
+            stmt.query_map([session], |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            })
+            .map_err(store::db)?
+            .collect::<rusqlite::Result<Vec<Row>>>()
+            .map_err(store::db)
+        })?;
+        let places = run_places(running, line);
+        let mut open: HashMap<i64, Vec<&RunPlace>> = HashMap::new();
+        for run in running.iter().chain(line) {
+            if run.trigger == RunTrigger::Illustrate
+                && let Some(place) = places.get(&run.id)
+            {
+                open.entry(run.session_id).or_default().push(place);
+            }
+        }
+        let needs_approval = self.illustrator_settings().needs_approval;
+        let count = |n: i64| u32::try_from(n).unwrap_or(0);
+        let mut out = HashMap::new();
+        for (session_id, sku, points, checks, to_check, failed) in rows {
+            let needs =
+                count(points) + count(checks) + if needs_approval { count(to_check) } else { 0 };
+            let failed = count(failed);
+            let runs = open.get(&session_id).map(Vec::as_slice).unwrap_or_default();
+            let (state, before) = if runs.iter().any(|p| p.running) {
+                ("drawing", None)
+            } else if let Some(before) = runs.iter().map(|p| p.before).min() {
+                ("waiting", Some(before))
+            } else if needs > 0 {
+                ("needs_you", None)
+            } else if failed > 0 {
+                ("failed", None)
+            } else {
+                ("done", None)
+            };
+            out.insert(
+                session_id,
+                IllustratorOverview {
+                    state: state.to_owned(),
+                    before,
+                    needs,
+                    failed,
+                    sku,
+                },
+            );
+        }
+        Ok(out)
     }
 
     /// A6: where a queued run stands in the line.
@@ -942,7 +1085,7 @@ impl ResearchService {
                 })
                 .collect())
         })?;
-        let (line, _) = self.line()?;
+        let (running_now, line) = self.runs_in_line()?;
         let mut out = Vec::new();
         for (session_id, item_id, state) in latest {
             let to_review = if suggested.get(&item_id).copied().unwrap_or(0) > 0 {
@@ -969,6 +1112,7 @@ impl ResearchService {
                 to_review,
                 reason: None,
                 writer: None,
+                illustrator: None,
             });
         }
         if !unrun.is_empty() {
@@ -987,6 +1131,7 @@ impl ResearchService {
                             sentence: blocking.sentence(),
                         }),
                         writer: None,
+                        illustrator: None,
                     });
                 }
             }
@@ -1003,6 +1148,23 @@ impl ResearchService {
                 to_review: 0,
                 reason: None,
                 writer: Some(writer),
+                illustrator: None,
+            });
+        }
+        // QS.4: the illustrator's entry, from the same line and one grouped query.
+        let mut illustrator = self.illustrator_overview(session, &running_now, &line)?;
+        for row in &mut out {
+            row.illustrator = illustrator.remove(&row.session_id);
+        }
+        for (session_id, illustrator) in illustrator {
+            out.push(SessionResearch {
+                session_id,
+                state: "none".into(),
+                position: None,
+                to_review: 0,
+                reason: None,
+                writer: None,
+                illustrator: Some(illustrator),
             });
         }
         out.sort_by_key(|s| s.session_id);

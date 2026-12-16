@@ -220,6 +220,7 @@ impl Default for IllustratorModels {
 pub struct IllustratorSettings {
     pub defaults_version: u32,
     pub auto: bool,
+    pub local_fallback: bool,
     pub needs_approval: bool,
     pub quiet_seconds: u32,
     pub style: StyleSettings,
@@ -240,6 +241,7 @@ impl Default for IllustratorSettings {
         Self {
             defaults_version: DEFAULTS_VERSION,
             auto: true,
+            local_fallback: false,
             needs_approval: true,
             quiet_seconds: 1,
             style: StyleSettings::default(),
@@ -323,6 +325,11 @@ impl IllustratorSettings {
         {
             return Err("defaults_version must be an unsigned integer".into());
         }
+        if let Some(value) = obj.get("local_fallback")
+            && !value.is_boolean()
+        {
+            return Err("local_fallback must be true or false".into());
+        }
         if let Some(v) = obj.get("quiet_seconds")
             && !v.as_u64().is_some_and(|x| x <= 600)
         {
@@ -401,6 +408,30 @@ impl IllustratorSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn uca_c1a_missing_local_fallback_is_off() {
+        for slot in [
+            None,
+            Some(serde_json::json!({})),
+            Some(serde_json::json!({"auto": true})),
+        ] {
+            assert!(!IllustratorSettings::from_slot(slot.as_ref()).local_fallback);
+        }
+    }
+    #[test]
+    fn uca_c1b_local_fallback_type() {
+        let on = serde_json::json!({"local_fallback": true});
+        assert!(IllustratorSettings::from_slot(Some(&on)).local_fallback);
+        assert_eq!(IllustratorSettings::validate(&on), Ok(()));
+        assert_eq!(
+            IllustratorSettings::validate(&serde_json::json!({"local_fallback": false})),
+            Ok(())
+        );
+        assert_eq!(
+            IllustratorSettings::validate(&serde_json::json!({"local_fallback": "yes"})),
+            Err("local_fallback must be true or false".into())
+        );
+    }
     #[test]
     fn cr35_c3a_default_shape() {
         assert_eq!(IllustratorSettings::default().export.shape.as_str(), "1:1");

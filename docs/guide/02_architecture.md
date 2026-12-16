@@ -1732,6 +1732,32 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   - Commands added for the screens: `illustration_cancel_source` (a view's first drawing has no illustration id),
     `illustration_points_get`, `illustration_reference_render`, `illustrator_example_add` / `illustrator_examples`
     (example display copies in `<data>/dimension_guide/examples/`).
+- **Runtime after the 2026-12-16 usage corrections** (UCa; book `08D` §27; `master_plan_uc_illustrator.md` §6 LF, CD,
+  RT, QS, FP, FU, DL):
+  - *No local drawing unless asked for:* `IllustratorSettings.local_fallback` (default off). Off, a run whose
+    `style:1` gives no PNG delivers nothing: `run.rs` `draw` returns a `Delivery` with `failure =
+    place::plain_failure(why)`, which `result` writes as the run's `error` and every view's `reason` (view `failed`),
+    logged `illustrator.failed`. On, the code drawing as before. The trigger never retries a failed photo.
+  - *Code drawings count as not drawn:* Draw (`illustration_draw`) and the trigger decide "drawn" by
+    `store::latest_styled_drawing`; a `place` run still re-places whatever drawing the photo has.
+  - *Refusals:* `queue_illustrate(_with)` returns `trigger::Queued` (`Queued(id)` / `Busy {running}`); Draw, Redraw,
+    Send back, Tap the piece and Use other answer `Error::IllustrationBusy {state: "drawing" | "waiting"}` (code
+    `illustration_busy`); the automatic paths ignore `Busy`.
+  - *One queue position:* `ResearchService::illustrate_line` (`runs.rs`, from the same app-wide line as research's
+    `line()`) gives every open run's `RunPlace`. The card list reads it (`queued` + `queue_before`, `drawing` = running
+    only, for the card's source photo), and so does `overview`'s new `SessionResearch.illustrator`
+    (`IllustratorOverview {state: drawing | waiting | needs_you | failed | done, before, needs, failed, sku}`; the open
+    runs come from the line, the rows from one index-driven statement in `illustrator_overview`; a published session is listed only while it has an open drawing run; a session listed only for
+    drawings has research state `none`). A queued run and a started run each emit `IllustrationsChanged` and
+    `ResearchChanged`.
+  - *The view follows its photo:* Redraw draws the photo now in the view's container (`container_sources`); the scan
+    queues one `draw` for a new photo in an out-of-date view's container (FP.2) unless it has a styled drawing, an open
+    run, a run queued since the mark, or its latest run failed.
+  - *Follow-up placing run:* `result` compares the values its questions were asked with (`go`'s snapshot) with the
+    values at the end; a line that gained a value and is still unplaced queues one `place` run (`auto` on, session not
+    published), logged `illustrator.follow_up`.
+  - *Log line per drawing:* `illustrator.drawing` (size, `Mask::stats` of the cleared silhouette, the cut-out box and
+    `style_rect`), `crates/illustrate/src/mask.rs` `SilhouetteStats`.
 
 ## Persistence
 The SQLite store has one shared connection. Every acquisition records wait and hold time through `StoreGuard`; `store.slow` names the caller and current scope when either takes at least 50 ms. Session and template screen views each use one acquisition. Provider calls to Capture One, the camera, the shop, Pricing and research mark `store.held_across` if a store transaction still holds the connection at their entry; move such calls between read and write transactions.
@@ -1824,7 +1850,7 @@ adopted first (its local id is needed).
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),
-`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); `illustrations_changed {session_id}` (ID2; listener `onIllustrationsChanged`, defined in `services/illustrations.ts`, re-exported by `events.ts`); `guide_example_changed {view_id, container_id}` (VA3a; emitted by `view_example_make` after the drawing is finished or failed and by `view_example_use`; listener `onGuideExampleChanged` in `services/viewSetup.ts`; the bridge invalidates `qk.viewExample`, `qk.viewOutline` of that view and shot, every `qk.viewExampleSources` of the shot and `qk.viewLines` of the view); `guide_drafts_changed {view_id}` (VA3a; every draft command, confirm and `view_line_move`; listener `onGuideDraftsChanged`; the bridge invalidates `qk.viewDrafts(view, *)` and `qk.viewLines(view, *)`); plus `edit_menu` emitted by the menu handler. The UI
+`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); `illustrations_changed {session_id}` (ID2; UCa QS.3: also when a drawing run is queued and when it starts; listener `onIllustrationsChanged`, defined in `services/illustrations.ts`, re-exported by `events.ts`); `guide_example_changed {view_id, container_id}` (VA3a; emitted by `view_example_make` after the drawing is finished or failed and by `view_example_use`; listener `onGuideExampleChanged` in `services/viewSetup.ts`; the bridge invalidates `qk.viewExample`, `qk.viewOutline` of that view and shot, every `qk.viewExampleSources` of the shot and `qk.viewLines` of the view); `guide_drafts_changed {view_id}` (VA3a; every draft command, confirm and `view_line_move`; listener `onGuideDraftsChanged`; the bridge invalidates `qk.viewDrafts(view, *)` and `qk.viewLines(view, *)`); plus `edit_menu` emitted by the menu handler. The UI
 subscribes in `apps/desktop/src/services/events.ts` (and `history.ts`). Events are **not** in the
 specta builder: adding one means a new `AppEvent` variant, a new match arm in `TauriEvents`, and a
 listener in `events.ts`.

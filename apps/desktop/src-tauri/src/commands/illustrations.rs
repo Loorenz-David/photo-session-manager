@@ -57,9 +57,14 @@ pub struct IllustrationCardDto {
     pub shot: Option<i64>,
     #[specta(type = Option<specta_typescript::Number>)]
     pub detail_of: Option<i64>,
-    /// `waiting`, `drawing`, `to_check`, `needs_check`, `needs_points`, `out_of_date`, `failed`,
-    /// `removed`.
+    /// `waiting`, `queued`, `drawing`, `to_check`, `needs_check`, `needs_points`, `out_of_date`,
+    /// `failed`, `removed`.
     pub state: String,
+    /// QS.2: with `queued`, how many runs start before it (the running run counts as one);
+    /// absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub queue_before: Option<u32>,
     pub approved: bool,
     pub approved_by_publish: bool,
     pub reason: Option<String>,
@@ -117,6 +122,7 @@ impl From<IllustrationCard> for IllustrationCardDto {
             shot: c.shot,
             detail_of: c.detail_of,
             state: c.state,
+            queue_before: c.queue_before,
             approved: c.approved,
             approved_by_publish: c.approved_by_publish,
             reason: c.reason,
@@ -580,6 +586,7 @@ mod cr37_tests {
             shot: Some(1),
             detail_of: None,
             state: "needs_points".into(),
+            queue_before: None,
             approved: false,
             approved_by_publish: false,
             reason: None,
