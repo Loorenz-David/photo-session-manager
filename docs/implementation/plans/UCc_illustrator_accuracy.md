@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCc — Illustrator accuracy (book `08D` §28.1–§28.4; changelog E40; corrections UC8–UC10)
 
-**Tracker:** IMPLEMENTED (2026-12-16, opus; U1 `1b18c422`, U2 `69a1ca40` (resumed from `551db2d6`); 31 new row tests (engine 17, research 12, tool 2) green; gate: workspace suite green but `cr18_c7c` (pre-existing installer timing, as at UCb), clippy/fmt/typecheck green, `npm test` 2370/2370)
+**Tracker:** APPROVED (2026-12-16, opus; review r1 APPROVED_WITH_NOTES: perimeter = the declared paths of `1b18c422`, `551db2d6`, `69a1ca40` (one declared extra, `fakes.rs`); reviewer run green: `psm-illustrate` 12 + 153, research engine 744, tool 36, suite `illustrator::` 147 + `cr28_kept_views::` 15, clippy and fmt clean; all 14 rows (28 sub-rows) have a boundary test that fails on a wrong outcome; assumptions consistent with 08D §28; H1–H8 hold; implementer's full-suite stamp stands (`cr18_c7c` installer timing, as at UCb); 6 notes)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCb_illustrator_status_screens.md`.)
@@ -205,4 +205,26 @@ outcomes, the tool command).
   **Observation:** in C12(a) the shifted `sideboard_front` (its piece spans the whole canvas width) is clipped by the
   shift, so the backstop fires on `fill`, not `position`; the row's outcome (backstop, `PLACEMENT_REASON`, no check
   call) holds either way.
-
+- **Review r1 (2026-12-16, reviewer, Claude Opus 5.5) — APPROVED_WITH_NOTES.** Gate: tracker IMPLEMENTED, checkpoints
+  `1b18c422`, `551db2d6`, `69a1ca40` in `git log`; the code tree at HEAD equals `69a1ca40` (later commits are docs).
+  Perimeter: the union of the three checkpoints equals the handoff's declared files (U1 also adds `count: m` to
+  `place.rs`, declared; `fakes.rs` declared as a deviation). Checks run once by the reviewer, all green: `cargo test -p
+  psm-illustrate` (12 + 153), `-p psm-research --test engine` (744), `-p psm-research-tool --test tool` (36), `-p
+  psm-testkit --test suite illustrator::` (147) and `cr28_kept_views::` (15), workspace clippy `-D warnings`, fmt;
+  the implementer's full-suite stamp stands (`cr18_c7c` red on installer timing, untouched, as at UCb).
+  **Verified correct:** PM — `side_word` keys and `model_parts_of` normalisation agree; the count reaches the spots
+  input; `split_span` is applied only for one accepted span with `m ≥ 2`, with `entries_cm`, otherwise `Count` stands.
+  MV — scale only from straight `extent`/`gap` rule placements with a cm value (first per axis); `correct` only on
+  `Origin::Model` spots/example pairs, floor end first, tie keeps `a`; `complete` only on straight named/named spots with
+  exactly one end in the spot map; human lines skipped; runs log `illustrator.measured`. CS.1 — no mask → no style unit,
+  run `failed` with `NO_PIECE_REASON`, views failed. CS.2 — `placement_differs` before the IoU on the raw silhouette vs
+  the mask cropped to `style_box`, outcome `backstop`, `PLACEMENT_REASON`, no check, no retry, `stage=backstop
+  outcome=position|fill`. CS.3 — every delivered PNG (`drawing_sha`, `other_sha`, code) cropped; spots/example calls
+  read the delivered (cropped) PNG, so model points share its frame; older rows untouched (C10(b)). MV.5 — the three
+  sentences verbatim; `guide-advice` read-only (`DimensionGuideService::get` reads), exact line layout. Each of C1–C14
+  reviewed against its test: every test observes the row's outcome at its boundary with an exact assertion; C12(a)
+  discriminates the new backstop from the IoU one by its reason. Re-derivations listed in the handoff checked: each
+  follows from CS.1/CS.3/PM.3/MV.5 and keeps the row's meaning. **Findings:** none blocking. **Notes** (6, in
+  `docs/implementation/backlog_uc_illustrator/UCc_illustrator_accuracy.md`): fill backstop vs answer-canvas shape;
+  `guide-advice` skips guide sets; value recompositions move older model points with no log; plan C6(a) "424" should be
+  332; C12(a) reaches `fill` not `position`; U1 touched `place.rs`.
