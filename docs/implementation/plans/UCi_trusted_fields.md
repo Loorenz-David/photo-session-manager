@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCi — Trusted fields, backend (book `08A` §7B; `08B` MC-A10 amended; `08C` §7A.5; E41; corrections UC12–UC13)
 
-**Tracker:** IMPLEMENTED (2026-12-16, codex — run on Claude Opus 5.5 as the runner's implementer; U1 643118eb, U2 31033058; 34 rows: 20 unit/engine/desktop tests + 14 suite/unit tests; closing gate stamp in the handoff; C9(d) second clause reported as a plan defect)
+**Tracker:** APPROVED (2026-12-16, opus, review r1: APPROVED_WITH_NOTES — perimeter = declared paths (643118eb, 31033058, 5b95e1f8); review-mode checks green; 34 rows read at their boundaries; H1–H8 hold; C9(d) popover clause is a plan contradiction with WC4.8, not a defect; notes N1–N5 in the lane backlog)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCh_writer_plain_words.md`.)
@@ -284,3 +284,30 @@ numbered migration).
 pending and never in the publish popover's conflicts. The test asserts the rest of the row and that the trusted title
 conflict still waits for review (`waits_for_review == true`, 08A §7B.4). Fold-back for the orchestrator: amend the row
 (listed for review), or decide that title conflicts hold the item (a WC4.8 change).
+
+### 2026-12-16 · review r1 (opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git diff --stat 643118eb^ 5b95e1f8`: the declared files of U1, U2 and the closing commit (incl. the
+disclosed `api.rs`/`api_impl.rs`, `integrations/src/trust.rs` in U1, `infra/sqlite/ensure.rs` index, 26 UI fixtures);
+nothing undeclared (`STATUS_uc_review.md` and the prompt are runner commits).
+**Checks (Review mode, once, sequential).** `psm-core mechanisms::` 319/0 · engine `uci_` 10/0 · suite `research::`
+161/0 · `psm-desktop --lib uci_tests` 4/0. Implementer's closing stamp stands (clippy, fmt, typecheck, UI 2358, full
+workspace with the `cr32_query_plans` re-run after the index).
+**Verified correct.** WR in `mechanisms::review` is the contract verbatim (writer trust off at `low`; conflict needs the
+definition). By reading: no second waits-for-review rule in Rust — the remaining `Suggested` checks are action
+preconditions (accept/keep previous/title clear), the writer's never-re-raise predicate, HA1's write table and property
+rules, none a count or list. `derived_counts` filters the layout's definitions through WR with live trust (C3 a–c
+discriminating: 1/0/3). `partition` withholds only when WR says the low row waits; trusted conflicts fall in the
+earlier prior branch and stay pending (C6 a–d). Trust is read once in `confirm` and shared by its preview and the
+in-transaction recheck (C7(b) refuses with `SuggestionsChanged`, no run, no shop mutation). `accept_trusted_title`
+runs inside the confirming transaction after the recheck and before `PublishItem.title` is frozen; it writes the
+accepted row, one `trusted` feedback row and `items.title`, and no history step (C9(a) asserts undo depth unchanged and
+the shop title). `accept_all` = `accept_all_with(default)`; existing callers unchanged (suite green). TR query counts
+only the four check actions over the latest 100 by `at, id` (C4 a–c). DTO `of` uses the definition + live trust,
+`From<Value>` the untrusted rule (C5). Research Settings UI saves by spreading the read block, so `trusted_keys`
+survives a save from the current screen. H1 (the publish confirmation is the recorded confirmation), H4 (one
+transaction), H7 (core carries generic keys only), H8 (commands only read settings and call services) hold.
+**Assumptions** 1–8: none contradicts 08A §7B / 08C §7A.5; 7 (Reset empties trust) and 6 are reported to the owner.
+**C9(d).** The clause "listed in the popover's conflicts" contradicts WC4.8 and two must-stay-green rows (partition
+skips every title); the test asserts the rest of the row plus WR = true. Plan lesson, not a finding: amend the row to
+"listed for review".
+**Notes** N1–N5 → `backlog_uc_review/UCi_trusted_fields.md`.
