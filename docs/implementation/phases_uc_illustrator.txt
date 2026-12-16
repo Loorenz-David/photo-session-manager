@@ -1,0 +1,10 @@
+# Usage corrections 2026-12-16, lane I — the illustrator (UC1–UC11, UC14; book 08D §27–§29, E39–E41, RATIFIED; docs/implementation/corrections_2026-12-16.md; branch feature/uc-illustrator, worktree ../Photo-Session-Manager-uc-illustrator). One runner phase per milestone, units inside (flow.md §10; master_plan_uc_illustrator.md §3).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Strictly in this order; each needs the one before it APPROVED (the Tracker line of its plan file); the first depends on none.
+# UCa, UCc: backend, runner's default implementer (UCc difficulty high). UCb, UCd, UCe: `implementer: opus`. Only UCe has a projection (round 0).
+# Before UCe: the orchestrator merges origin/main (lane R, UC12–13, UC15–20) into this branch and regenerates bindings.ts.
+UCa_illustrator_runtime
+UCb_illustrator_status_screens
+UCc_illustrator_accuracy
+UCd_drawings_in_review
+UCe_drawing_framing
