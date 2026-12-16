@@ -9,6 +9,7 @@ use psm_core::{
     Error, Result,
     domain::{
         attribute::{AiStatus, CoreType},
+        composition::{CompositionKind, CompositionValues, Flip},
         dimension_guide::{DimensionGuide, GuideLine},
         illustration::{CheckOutcome, DrawingSource, IllustrationDrawing, IllustrationState},
     },
@@ -19,6 +20,7 @@ use psm_illustrate::{
     clear::{Cleared, clear_white},
     compose::{ComposeOptions, Frame, compose},
     encode::{MAX_COLOURS, reduce_colours, webp_lossless},
+    frame::{DrawingFrame, frame_drawing, framed_size, map_point, unmap_point},
     label::cm_label,
     layer::{DrawnLine, stacked_rows},
     lines::{
@@ -453,6 +455,74 @@ pub fn store_export_shape(
     )
     .map_err(db)?;
     Ok(())
+}
+
+/// FR.1 (UCe): the view's stored framing (`None`: none, or a value that no longer parses).
+pub fn stored_framing(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<Option<CompositionValues>> {
+    let text: Option<Option<String>> = conn
+        .query_row(
+            "SELECT framing FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            rusqlite::params![session_id, view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(text
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok()))
+}
+
+/// FR.1 / FR.3 (UCe): writes the view's framing (`None` clears it).
+pub fn store_framing(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    framing: Option<&CompositionValues>,
+) -> Result<()> {
+    let text = framing
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| Error::InvalidData(e.to_string()))?;
+    conn.execute(
+        "UPDATE illustrations SET framing=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, text],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// FR.1 (UCe): a framing (JSON of `CompositionValues`) checked on the drawing's frame (the
+/// stored drawing PNG's width × height) by `mechanisms::composition::validate`; a split is
+/// refused. Every refusal is `invalid_value`.
+pub fn parse_framing(text: &str, size: (u32, u32)) -> Result<CompositionValues> {
+    let values: CompositionValues =
+        serde_json::from_str(text).map_err(|e| Error::InvalidValue(format!("framing: {e}")))?;
+    if values.kind != CompositionKind::Normal {
+        return Err(Error::InvalidValue("framing: split".into()));
+    }
+    psm_core::mechanisms::composition::validate(
+        &values,
+        psm_core::domain::composition::Frame {
+            w: i64::from(size.0),
+            h: i64::from(size.1),
+        },
+    )
+    .map_err(|code| Error::InvalidValue(format!("framing: {code}")))?;
+    Ok(values)
+}
+
+/// FR.1 → the engine's frame (HD7: the engine knows no `psm-*` type).
+pub fn drawing_frame(values: &CompositionValues) -> DrawingFrame {
+    DrawingFrame {
+        quarter_turns: values.quarter_turns,
+        flip_horizontal: values.flip == Flip::Horizontal,
+        straighten: values.straighten,
+        rect: (values.rect.x, values.rect.y, values.rect.w, values.rect.h),
+    }
 }
 
 /// LA6 (f) (CR36): the drawn layout a WebP composed now has. Raise it when a change to the drawn
@@ -1423,6 +1493,349 @@ pub fn cleared_drawing(png: &std::path::Path) -> Result<Cleared> {
     Ok(clear_white(&rgb))
 }
 
+/// FR.6 (UCe): a session drawing loaded once, both layers: the unframed one (where spots,
+/// parts and example answers are accepted and where stored points live) and the framed one
+/// (where lines are placed and drawn; its silhouette is `Mask::from_alpha` of the framed layer).
+/// Without a framing the framed layer is the unframed one and every mapping is the identity.
+pub struct FramedDrawing {
+    pub unframed: Cleared,
+    pub framed: Cleared,
+    pub frame: Option<DrawingFrame>,
+    /// The unframed layer's width × height.
+    pub size: (u32, u32),
+    /// The framed layer's width × height (`framed_size`, the pixel rule).
+    pub framed_size: (u32, u32),
+}
+
+/// FR.6: the one loading point of a session drawing to compose, show or place it.
+pub fn framed_drawing(
+    png: &std::path::Path,
+    framing: Option<&DrawingFrame>,
+) -> Result<FramedDrawing> {
+    Ok(FramedDrawing::from_cleared(cleared_drawing(png)?, framing))
+}
+
+impl FramedDrawing {
+    pub fn from_cleared(unframed: Cleared, framing: Option<&DrawingFrame>) -> Self {
+        let size = unframed.drawing.dimensions();
+        let (framed, out_size) = match framing {
+            Some(frame) => {
+                let drawing = frame_drawing(&unframed.drawing, frame);
+                let silhouette = Mask::from_alpha(&drawing);
+                (
+                    Cleared {
+                        drawing,
+                        silhouette,
+                    },
+                    framed_size(frame, size),
+                )
+            }
+            None => (
+                Cleared {
+                    drawing: unframed.drawing.clone(),
+                    silhouette: unframed.silhouette.clone(),
+                },
+                size,
+            ),
+        };
+        Self {
+            unframed,
+            framed,
+            frame: framing.copied(),
+            size,
+            framed_size: out_size,
+        }
+    }
+
+    /// An unframed point (normalised) in the framed layer (normalised); `None` outside the crop.
+    pub fn map_norm(&self, p: (f64, f64)) -> Option<(f64, f64)> {
+        match &self.frame {
+            None => Some(p),
+            Some(frame) => map_point(frame, self.size, p),
+        }
+    }
+
+    /// A framed point (normalised) back in the unframed layer (normalised).
+    pub fn unmap_norm(&self, p: (f64, f64)) -> (f64, f64) {
+        match &self.frame {
+            None => p,
+            Some(frame) => unmap_point(frame, self.size, p),
+        }
+    }
+
+    /// An unframed point (pixels) in the framed layer (pixels).
+    pub fn map_px(&self, p: (f64, f64)) -> Option<(f64, f64)> {
+        let Some(frame) = &self.frame else {
+            return Some(p);
+        };
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let (fw, fh) = (f64::from(self.framed_size.0), f64::from(self.framed_size.1));
+        map_point(frame, self.size, (p.0 / w, p.1 / h)).map(|q| (q.0 * fw, q.1 * fh))
+    }
+
+    /// A framed point (pixels) back in the unframed layer (pixels).
+    pub fn unmap_px(&self, p: (f64, f64)) -> (f64, f64) {
+        let Some(frame) = &self.frame else {
+            return p;
+        };
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let (fw, fh) = (f64::from(self.framed_size.0), f64::from(self.framed_size.1));
+        let q = unmap_point(frame, self.size, (p.0 / fw, p.1 / fh));
+        (q.0 * w, q.1 * h)
+    }
+
+    /// FR.6 (2): accepted spots (pixels) moved into the framed layer; one outside the crop is
+    /// dropped (its line takes its missing outcome).
+    pub fn map_spots(&self, spots: &SpotMap) -> SpotMap {
+        spots
+            .iter()
+            .filter_map(|(name, p)| self.map_px(*p).map(|q| (name.clone(), q)))
+            .collect()
+    }
+
+    /// FR.6 (2): the model's parts moved into the framed layer, their order kept; a line with a
+    /// part outside the crop loses its model parts (parts `NotFound`).
+    pub fn map_parts(&self, parts: &ModelParts) -> ModelParts {
+        parts
+            .iter()
+            .filter_map(|(id, list)| {
+                list.iter()
+                    .map(|p| {
+                        Some(PartEnds {
+                            start: self.map_norm(p.start)?,
+                            end: self.map_norm(p.end)?,
+                        })
+                    })
+                    .collect::<Option<Vec<_>>>()
+                    .map(|list| (id.clone(), list))
+            })
+            .collect()
+    }
+
+    /// FR.6 (2): the photographer's points moved into the framed layer; points outside the crop
+    /// are dropped (the line falls back to the model or its rule).
+    pub fn map_human(&self, human: &HashMap<String, NormEnds>) -> HashMap<String, NormEnds> {
+        human
+            .iter()
+            .filter_map(|(key, ends)| {
+                Some((
+                    key.clone(),
+                    NormEnds {
+                        a: self.map_norm(ends.a)?,
+                        b: self.map_norm(ends.b)?,
+                    },
+                ))
+            })
+            .collect()
+    }
+
+    /// FR.6 (4): a geometry placed on the framed layer, stored in unframed coordinates (every
+    /// placed end, rule lines included; model parts normalised; the beside side as it landed).
+    pub fn unmap_geometry(&self, framed: &str) -> String {
+        if self.frame.is_none() {
+            return framed.to_owned();
+        }
+        let mut geometry: Json = serde_json::from_str(framed).unwrap_or(Json::Null);
+        let px = |v: &mut Json| {
+            if let Some((x, y)) = point_of(v) {
+                let (x, y) = self.unmap_px((x, y));
+                *v = json!([x, y]);
+            }
+        };
+        let norm = |v: &mut Json| {
+            if let Some((x, y)) = point_of(v) {
+                let (x, y) = self.unmap_norm((x, y));
+                *v = json!([x, y]);
+            }
+        };
+        if let Some(entries) = geometry.as_object_mut() {
+            for entry in entries.values_mut() {
+                px(&mut entry["a"]);
+                px(&mut entry["b"]);
+                if let Some(parts) = entry.get_mut("parts").and_then(Json::as_array_mut) {
+                    for part in parts {
+                        px(&mut part["a"]);
+                        px(&mut part["b"]);
+                    }
+                }
+                if let Some(parts) = entry.get_mut("model_parts").and_then(Json::as_array_mut) {
+                    for part in parts {
+                        norm(&mut part["start"]);
+                        norm(&mut part["end"]);
+                    }
+                }
+            }
+        }
+        geometry.to_string()
+    }
+
+    /// FR.6: a stored (unframed) geometry in the framed layer, for what is drawn or shown from
+    /// it; a line with an end outside the crop becomes unplaced.
+    pub fn map_geometry(&self, stored: &str) -> String {
+        if self.frame.is_none() {
+            return stored.to_owned();
+        }
+        let mut geometry: Json = serde_json::from_str(stored).unwrap_or(Json::Null);
+        let px = |v: &Json| point_of(v).map(|p| self.map_px(p));
+        if let Some(entries) = geometry.as_object_mut() {
+            for entry in entries.values_mut() {
+                if entry["rule"] == "parts" {
+                    let mapped: Option<Vec<Json>> = entry["parts"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|part| {
+                            let a = px(&part["a"]).flatten()?;
+                            let b = px(&part["b"]).flatten()?;
+                            let mut part = part.clone();
+                            part["a"] = json!([a.0, a.1]);
+                            part["b"] = json!([b.0, b.1]);
+                            Some(part)
+                        })
+                        .collect();
+                    match mapped {
+                        Some(parts) => entry["parts"] = Json::Array(parts),
+                        None => {
+                            entry["parts"] = json!([]);
+                            entry["unplaced"] = json!("parts_not_found");
+                        }
+                    }
+                    let model: Option<Vec<PartEnds>> =
+                        serde_json::from_value(entry["model_parts"].clone()).ok();
+                    entry["model_parts"] = model
+                        .and_then(|model| {
+                            self.map_parts(&ModelParts::from([(String::new(), model)]))
+                                .remove("")
+                        })
+                        .map_or(Json::Null, |parts| json!(parts));
+                    continue;
+                }
+                match (px(&entry["a"]), px(&entry["b"])) {
+                    (Some(Some(a)), Some(Some(b))) => {
+                        entry["a"] = json!([a.0, a.1]);
+                        entry["b"] = json!([b.0, b.1]);
+                    }
+                    (Some(_), Some(_)) => {
+                        entry["a"] = Json::Null;
+                        entry["b"] = Json::Null;
+                        entry["origin"] = Json::Null;
+                        entry["unplaced"] = json!("no_outline");
+                    }
+                    _ => {}
+                }
+            }
+        }
+        geometry.to_string()
+    }
+}
+
+fn point_of(v: &Json) -> Option<(f64, f64)> {
+    Some((v.get(0)?.as_f64()?, v.get(1)?.as_f64()?))
+}
+
+/// FR.6 (1): the model's answers a stored (unframed) geometry keeps: each model-placed `spots`
+/// line's named ends, each `example` line's ends, each parts line's model parts. Rule ends,
+/// floor ends and human ends are not answers (they are placed again, or come from the
+/// photographer's points).
+pub fn stored_answers(geometry: &str, lines: &[GuideLine]) -> (SpotMap, ModelParts) {
+    let geometry: Json = serde_json::from_str(geometry).unwrap_or(Json::Null);
+    let mut spots = SpotMap::new();
+    let mut parts = ModelParts::new();
+    for line in lines {
+        let spec = line_spec(line);
+        let entry = &geometry[&spec.id];
+        let model = entry["origin"] == "model";
+        let (a, b) = (point_of(&entry["a"]), point_of(&entry["b"]));
+        match &spec.rule {
+            Rule::Spots { a: ra, b: rb } if model => {
+                for (r, p) in [(ra, a), (rb, b)] {
+                    if let (SpotRef::Named(name), Some(p)) = (r, p) {
+                        spots.entry(name.clone()).or_insert(p);
+                    }
+                }
+            }
+            Rule::Example if model => {
+                if let (Some(a), Some(b)) = (a, b) {
+                    spots.entry(format!("example:{}:a", spec.id)).or_insert(a);
+                    spots.entry(format!("example:{}:b", spec.id)).or_insert(b);
+                }
+            }
+            Rule::Parts { .. } => {
+                if let Ok(model) =
+                    serde_json::from_value::<Vec<PartEnds>>(entry["model_parts"].clone())
+                {
+                    parts.insert(spec.id.clone(), model);
+                }
+            }
+            _ => {}
+        }
+    }
+    (spots, parts)
+}
+
+/// FR.2 / FR.6: a drawing's lines placed again from what its stored geometry keeps (model
+/// answers, `stored_answers`) and the photographer's points, mapped into the framed layer, with
+/// rule lines placed on the framed silhouette (`place_lines_measured`, once): how a framed view's
+/// settled recompositions (values, shape, points shown) read their stored geometry.
+pub fn restored_placements(
+    geometry: &str,
+    drawing: &FramedDrawing,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
+    let (spots, parts) = stored_answers(geometry, lines);
+    place_framed(drawing, guide, lines, &spots, &parts, human, values).0
+}
+
+/// `settled_placements` on the framed layer: unchanged without a framing; with one, the lines
+/// are placed again from the stored answers mapped into the framed layer (`restored_placements`).
+pub fn settled_framed(
+    geometry: &str,
+    drawing: &FramedDrawing,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
+    if drawing.frame.is_none() {
+        settled_placements(
+            geometry,
+            &drawing.unframed.silhouette,
+            guide,
+            lines,
+            human,
+            values,
+        )
+    } else {
+        restored_placements(geometry, drawing, guide, lines, human, values)
+    }
+}
+
+/// FR.6: `place_lines_measured` for accepted answers and human points in unframed coordinates:
+/// mapped into the framed layer, placed once on its silhouette.
+#[allow(clippy::too_many_arguments)] // The placing inputs of `place_lines_measured` plus the drawing.
+pub fn place_framed(
+    drawing: &FramedDrawing,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    spots: &SpotMap,
+    parts: &ModelParts,
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> (Vec<(LineSpec, Placed)>, Vec<Measured>) {
+    place_lines_measured(
+        &drawing.framed.silhouette,
+        guide,
+        lines,
+        &drawing.map_spots(spots),
+        &drawing.map_parts(parts),
+        &drawing.map_human(human),
+        values,
+    )
+}
+
 /// One view drawn: its lines with labels, and whether a unit was unknown.
 pub struct Drawn {
     pub lines: Vec<DrawnLine>,
@@ -1680,6 +2093,35 @@ pub fn compose_view(
         shape,
         crossings,
     }
+}
+
+/// FR.2 / FR.6: `compose_view` on the framed layer, `placed` in its coordinates; the stored
+/// geometry is unmapped into the unframed drawing's coordinates.
+#[allow(clippy::too_many_arguments)] // As `compose_view`.
+pub fn compose_framed(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    drawing: &IllustrationDrawing,
+    framed: &FramedDrawing,
+    placed: &[(LineSpec, Placed)],
+    values: &ValuesSnapshot,
+    lengths: &HashMap<String, Json>,
+    shape: super::config::ExportShape,
+    marked: &HashSet<i64>,
+) -> Composed {
+    let mut composed = compose_view(
+        guide,
+        lines,
+        drawing,
+        &framed.framed,
+        placed,
+        values,
+        lengths,
+        shape,
+        marked,
+    );
+    composed.geometry = framed.unmap_geometry(&composed.geometry);
+    composed
 }
 
 #[cfg(test)]

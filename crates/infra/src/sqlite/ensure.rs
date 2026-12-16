@@ -240,6 +240,10 @@ pub fn ensure_guide_set_tables(conn: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    // FR.1 (UCe, 08D §28.5): the drawing's framing (CompositionValues JSON); NULL = none.
+    if !has_column(conn, "illustrations", "framing")? {
+        conn.execute("ALTER TABLE illustrations ADD COLUMN framing TEXT", [])?;
+    }
     Ok(())
 }
 

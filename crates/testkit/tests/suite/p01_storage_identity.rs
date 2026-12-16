@@ -377,6 +377,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "export_shape",
                 "layout_version",
                 "not_on_piece",
+                "framing",
             ],
         ),
         // ID4 (`ensure_illustrator_tables`): one row per uploaded drawing version.

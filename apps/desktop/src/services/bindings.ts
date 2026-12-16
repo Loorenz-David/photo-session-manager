@@ -320,6 +320,15 @@ export const commands = {
 	 *  `numbers`), as a WebP file; returns its path.
 	 */
 	illustrationRender: (id: CommandId, highlight: CommandId | null, numbers: boolean) => typedError<string, CommandError>(__TAURI_INVOKE("illustration_render", { id, highlight, numbers })),
+	/**  FR (UCe, 08D §28.5): the drawing's framing and its unframed layer (the framing tool). */
+	illustrationFrameGet: (id: CommandId) => typedError<DrawingFrameDto_Serialize, CommandError>(__TAURI_INVOKE("illustration_frame_get", { id })),
+	/**
+	 *  FR.1–FR.2: stores a framing (JSON of `CompositionValues`, kind `normal`) on the drawing and
+	 *  recomposes it once, no call; `invalid_value` when it does not fit the drawing.
+	 */
+	illustrationFrameSet: (id: CommandId, framing: string) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_frame_set", { id, framing })),
+	/**  FR.3: clears the drawing's framing and recomposes it once, no call. */
+	illustrationFrameClear: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_frame_clear", { id })),
 	/**  The `illustrator` slot as the engine reads it (JSON text, every field filled). */
 	illustratorSettingsGet: () => typedError<string, CommandError>(__TAURI_INVOKE("illustrator_settings_get")),
 	/**
@@ -1664,6 +1673,34 @@ export type DraftPatchDto_Serialize = {
 	b: EndDto_Serialize | null,
 	state: string | null,
 	part: string | null,
+};
+
+/**
+ *  FR (UCe, master plan §4.4): a drawing's framing (`CompositionValues` JSON, `null` without
+ *  one) and the unframed drawing layer the framing tool shows, with its size.
+ */
+export type DrawingFrameDto = DrawingFrameDto_Serialize | DrawingFrameDto_Deserialize;
+
+/**
+ *  FR (UCe, master plan §4.4): a drawing's framing (`CompositionValues` JSON, `null` without
+ *  one) and the unframed drawing layer the framing tool shows, with its size.
+ */
+export type DrawingFrameDto_Deserialize = {
+	framing?: string | null,
+	width: number,
+	height: number,
+	drawing_path: string,
+};
+
+/**
+ *  FR (UCe, master plan §4.4): a drawing's framing (`CompositionValues` JSON, `null` without
+ *  one) and the unframed drawing layer the framing tool shows, with its size.
+ */
+export type DrawingFrameDto_Serialize = {
+	framing: string | null,
+	width: number,
+	height: number,
+	drawing_path: string,
 };
 
 /**  ID4 (PB.2): what Settings → Shopify shows beside the dimension drawings key. */

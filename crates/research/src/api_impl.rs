@@ -569,6 +569,18 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
         self.illustration_render(id, highlight, numbers)
     }
 
+    fn frame_get(&self, id: i64) -> Result<crate::illustrator::api::DrawingFrameView> {
+        self.illustration_frame_get(id)
+    }
+
+    fn frame_set(&self, id: i64, framing: &str) -> Result<()> {
+        self.illustration_frame_set(id, framing)
+    }
+
+    fn frame_clear(&self, id: i64) -> Result<()> {
+        self.illustration_frame_clear(id)
+    }
+
     fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf> {
         ResearchService::reference_render(self, view_id, highlight)
     }

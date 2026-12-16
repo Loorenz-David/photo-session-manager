@@ -934,25 +934,27 @@ impl Runner<'_> {
         let svc = self.ctx.svc;
         let run = &self.ctx.run;
         let now = svc.clock.now_ms();
+        // FR.6 (UCe): loaded once; answers are accepted on the unframed layer.
         let cleared = match &delivery.drawing {
-            Some(d) => Some(place::cleared_drawing(
+            Some(d) => Some(place::framed_drawing(
                 &self.files.png_path(&d.drawing_sha),
+                None,
             )?),
             None => None,
         };
         let mut spots = cleared
             .as_ref()
-            .map(|c| accept(&c.silhouette, answers))
+            .map(|c| accept(&c.unframed.silhouette, answers))
             .unwrap_or_default();
         let example_found = cleared
             .as_ref()
-            .map(|c| example::counted(&c.silhouette, example_lines, example_answers));
+            .map(|c| example::counted(&c.unframed.silhouette, example_lines, example_answers));
         if let Some((accepted, _)) = &example_found {
             spots.extend(accepted.clone());
         }
         let found = cleared
             .as_ref()
-            .map(|c| accept_parts(&c.silhouette, parts))
+            .map(|c| accept_parts(&c.unframed.silhouette, parts))
             .unwrap_or_default();
         let keys: Vec<String> = views
             .iter()
@@ -1001,8 +1003,32 @@ impl Runner<'_> {
             };
             match (&delivery.drawing, &cleared) {
                 (Some(drawing), Some(cleared)) => {
-                    let (placed, measured) = place::place_lines_measured(
-                        &cleared.silhouette,
+                    // FR.3 (UCe): the view's framing holds while it keeps its drawing (a `place`
+                    // run on the same drawing); a new drawing is composed unframed.
+                    let framing = match previous {
+                        Some(p) if delivery.existing && p.drawing_id == Some(drawing.id) => {
+                            svc.store.research_transaction(|tx| {
+                                place::stored_framing(tx.conn(), run.session_id, view.id)
+                            })?
+                        }
+                        _ => None,
+                    };
+                    let reframed;
+                    let framed = match framing {
+                        Some(values) => {
+                            reframed = place::FramedDrawing::from_cleared(
+                                psm_illustrate::clear::Cleared {
+                                    drawing: cleared.unframed.drawing.clone(),
+                                    silhouette: cleared.unframed.silhouette.clone(),
+                                },
+                                Some(&place::drawing_frame(&values)),
+                            );
+                            &reframed
+                        }
+                        None => cleared,
+                    };
+                    let (placed, measured) = place::place_framed(
+                        framed,
                         guide,
                         &lines,
                         &spots,
@@ -1014,8 +1040,8 @@ impl Runner<'_> {
                     for m in &measured {
                         tracing::info!(target: LOG, "illustrator.measured run={} line={} kind={} model_px={} measured_px={}", run.id, m.line_id, m.kind, m.model_px.round() as i64, m.measured_px.round() as i64);
                     }
-                    let composed = place::compose_view(
-                        guide, &lines, drawing, cleared, &placed, &values, &lengths, shape, &marked,
+                    let composed = place::compose_framed(
+                        guide, &lines, drawing, framed, &placed, &values, &lengths, shape, &marked,
                     );
                     row.state = composed.state;
                     row.reason = composed.reason;
@@ -1175,7 +1201,7 @@ impl Runner<'_> {
         }
         // DL: one line per delivered drawing, its geometry and the crop the style call was sent.
         if let (Some(drawing), Some(cleared)) = (&delivery.drawing, &cleared)
-            && let Some(stats) = cleared.silhouette.stats()
+            && let Some(stats) = cleared.unframed.silhouette.stats()
         {
             let (w, h) = image::image_dimensions(self.files.png_path(&drawing.drawing_sha))
                 .map_err(|e| Error::InvalidData(e.to_string()))?;

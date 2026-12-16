@@ -498,3 +498,11 @@ window reads `waits_for_review` (`features/form/useReviewDecisions.ts` `waitsFor
 component. Add a writer text → also `features/settings/WriterSection.tsx` `texts` and `trustWords.ts`
 `WRITER_TEXT_LABELS` (the trust switches). A new screen that shows a review count → it reads a key `trustChanged()`
 (`lib/query/reads.ts`) marks changed, or add its prefix there.
+
+**Framing a drawing (UCe, 2026-12-16).** Load a session drawing to compose, show or place it → only through
+`place::framed_drawing` (actions: `framed_of`); never `cleared_drawing` directly (that stays for the run's own style,
+check and spots steps and Settings' candidates). Stored `geometry` and `human_points` are in the **unframed** drawing's
+coordinates: a new reader of stored geometry maps it (`settled_framed`, `FramedDrawing::map_geometry`), a new writer
+unmaps (`compose_framed`, `unmap_norm`). A new path that changes a view's drawing image → clear `illustrations.framing`
+(as `put_illustration` on a new `drawing_id` and `swap_attempts` do). Change the framing values or their validation →
+also `features/workspace/DrawingFrameEditor.tsx` (the window's opening values).

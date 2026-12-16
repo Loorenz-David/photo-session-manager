@@ -4,8 +4,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use psm_research::illustrator::api::{
-    IllustrationCard, IllustrationsView, IllustratorApi, KeepResult, PlaceLine, PlaceView,
-    StyleExample,
+    DrawingFrameView, IllustrationCard, IllustrationsView, IllustratorApi, KeepResult, PlaceLine,
+    PlaceView, StyleExample,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -242,6 +242,27 @@ impl From<PlaceView> for PlaceViewDto {
             width: v.width,
             height: v.height,
             lines: v.lines.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// FR (UCe, master plan §4.4): a drawing's framing (`CompositionValues` JSON, `null` without
+/// one) and the unframed drawing layer the framing tool shows, with its size.
+#[derive(Serialize, Type)]
+pub struct DrawingFrameDto {
+    pub framing: Option<String>,
+    pub width: u32,
+    pub height: u32,
+    pub drawing_path: String,
+}
+
+impl From<DrawingFrameView> for DrawingFrameDto {
+    fn from(v: DrawingFrameView) -> Self {
+        Self {
+            framing: v.framing,
+            width: v.width,
+            height: v.height,
+            drawing_path: v.drawing_path.to_string_lossy().into_owned(),
         }
     }
 }
@@ -512,6 +533,38 @@ pub async fn illustration_render(
             .map(|path| path.to_string_lossy().into_owned())
     })
     .await
+}
+
+/// FR (UCe, 08D §28.5): the drawing's framing and its unframed layer (the framing tool).
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_frame_get(
+    state: State<'_, AppState>,
+    id: CommandId,
+) -> Result<DrawingFrameDto, CommandError> {
+    blocking(&state, move |api| api.frame_get(id.0).map(Into::into)).await
+}
+
+/// FR.1–FR.2: stores a framing (JSON of `CompositionValues`, kind `normal`) on the drawing and
+/// recomposes it once, no call; `invalid_value` when it does not fit the drawing.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_frame_set(
+    state: State<'_, AppState>,
+    id: CommandId,
+    framing: String,
+) -> Result<(), CommandError> {
+    blocking(&state, move |api| api.frame_set(id.0, &framing)).await
+}
+
+/// FR.3: clears the drawing's framing and recomposes it once, no call.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_frame_clear(
+    state: State<'_, AppState>,
+    id: CommandId,
+) -> Result<(), CommandError> {
+    blocking(&state, move |api| api.frame_clear(id.0)).await
 }
 
 /// The `illustrator` slot as the engine reads it (JSON text, every field filled).

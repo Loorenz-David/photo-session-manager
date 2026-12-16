@@ -14,3 +14,5 @@ mod id4_publish;
 mod va3a_drafts;
 
 mod uca_commands;
+
+mod uce_frame;

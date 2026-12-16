@@ -996,15 +996,19 @@ pub fn put_illustration(
     row: &Illustration,
     change: DrawingChange,
 ) -> Result<i64> {
-    let before: Option<Option<String>> = conn
+    let before: Option<(Option<String>, Option<i64>)> = conn
         .query_row(
-            "SELECT webp_sha FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            "SELECT webp_sha,drawing_id FROM illustrations WHERE session_id=?1 AND view_id=?2",
             params![row.session_id, row.view_id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()
         .map_err(db)?;
-    let new_version = row.webp_sha.is_some() && before.flatten() != row.webp_sha;
+    // FR.3 (UCe): a new drawing (another `drawing_id`) clears the view's framing.
+    let new_drawing = before
+        .as_ref()
+        .is_some_and(|(_, drawing_id)| *drawing_id != row.drawing_id);
+    let new_version = row.webp_sha.is_some() && before.and_then(|b| b.0) != row.webp_sha;
     if new_version {
         conn.execute(
             "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?2 \
@@ -1046,6 +1050,13 @@ pub fn put_illustration(
         ],
     )
     .map_err(db)?;
+    if new_drawing {
+        conn.execute(
+            "UPDATE illustrations SET framing=NULL WHERE session_id=?1 AND view_id=?2",
+            params![row.session_id, row.view_id],
+        )
+        .map_err(db)?;
+    }
     conn.query_row(
         "SELECT id FROM illustrations WHERE session_id=?1 AND view_id=?2",
         params![row.session_id, row.view_id],
@@ -1165,14 +1176,23 @@ pub fn insert_drawing(conn: &Connection, row: &IllustrationDrawing) -> Result<i6
     Ok(conn.last_insert_rowid())
 }
 
-/// "Use other attempt" (IS3): the two attempts of a drawing change places.
+/// "Use other attempt" (IS3): the two attempts of a drawing change places. FR.3 (UCe): the
+/// views of that drawing show another image, so their framing is cleared.
 pub fn swap_attempts(conn: &Connection, drawing_id: i64) -> Result<()> {
-    conn.execute(
-        "UPDATE illustration_drawings SET drawing_sha=other_sha, other_sha=drawing_sha \
-         WHERE id=?1 AND other_sha IS NOT NULL",
-        [drawing_id],
-    )
-    .map_err(db)?;
+    let swapped = conn
+        .execute(
+            "UPDATE illustration_drawings SET drawing_sha=other_sha, other_sha=drawing_sha \
+             WHERE id=?1 AND other_sha IS NOT NULL",
+            [drawing_id],
+        )
+        .map_err(db)?;
+    if swapped > 0 {
+        conn.execute(
+            "UPDATE illustrations SET framing=NULL WHERE drawing_id=?1",
+            [drawing_id],
+        )
+        .map_err(db)?;
+    }
     Ok(())
 }
 

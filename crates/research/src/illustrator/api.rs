@@ -115,6 +115,16 @@ pub struct PlaceView {
     pub lines: Vec<PlaceLine>,
 }
 
+/// FR (UCe, master plan §4.4): a drawing's stored framing (`CompositionValues` JSON, `None`
+/// without one) and the unframed drawing layer the framing tool works on, with its size.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DrawingFrameView {
+    pub framing: Option<String>,
+    pub width: u32,
+    pub height: u32,
+    pub drawing_path: PathBuf,
+}
+
 /// ID3 (§4.5): one house-style example: its name in the research file store and a copy the
 /// screen can show.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -230,6 +240,12 @@ pub trait IllustratorApi: Send + Sync {
     /// IC4 (TP2, IS9): redraw from the object at `(x, y)` on the source photo, as a correction.
     fn tap_piece(&self, id: i64, x: f64, y: f64, note: Option<String>) -> Result<()>;
     fn keep_as_guide(&self, id: i64, replace: bool) -> Result<KeepResult>;
+    /// FR (UCe): the drawing's framing and its unframed layer.
+    fn frame_get(&self, id: i64) -> Result<DrawingFrameView>;
+    /// FR.1–FR.2, FR.5 (UCe): stores a framing (validated) and recomposes once, no call.
+    fn frame_set(&self, id: i64, framing: &str) -> Result<()>;
+    /// FR.3 (UCe): clears the framing and recomposes once, no call.
+    fn frame_clear(&self, id: i64) -> Result<()>;
     fn render(&self, id: i64, highlight: Option<i64>, numbers: bool) -> Result<PathBuf>;
     fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf>;
     /// A session's photos, values or placement may have changed (the wiring's value events).

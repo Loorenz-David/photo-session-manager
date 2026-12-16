@@ -12,6 +12,7 @@ use chrono::TimeZone;
 use psm_core::{
     Error, Result,
     domain::{
+        composition::CompositionValues,
         dimension_guide::{DimensionGuide, GuideLine},
         illustration::{DrawingSource, Illustration, IllustrationDrawing, IllustrationState},
     },
@@ -31,8 +32,8 @@ use rusqlite::{OptionalExtension, params};
 use super::{
     IllustratorJob, LOG, RunKind,
     api::{
-        CardLine, IllustrationCard, IllustrationsView, KeepResult, PlaceLine, PlaceView,
-        StyleExample,
+        CardLine, DrawingFrameView, IllustrationCard, IllustrationsView, KeepResult, PlaceLine,
+        PlaceView, StyleExample,
     },
     config::ExportShape,
     example,
@@ -125,6 +126,21 @@ impl ResearchService {
         };
         self.store
             .research_transaction(|tx| store::drawing(tx.conn(), drawing_id))
+    }
+
+    /// FR.6 (UCe): the view's drawing through the one loading point, with its stored framing.
+    fn framed_of(
+        &self,
+        row: &Illustration,
+        drawing: &IllustrationDrawing,
+    ) -> Result<place::FramedDrawing> {
+        let framing = self.store.research_transaction(|tx| {
+            place::stored_framing(tx.conn(), row.session_id, row.view_id)
+        })?;
+        place::framed_drawing(
+            &self.illustration_files().png_path(&drawing.drawing_sha),
+            framing.as_ref().map(place::drawing_frame).as_ref(),
+        )
     }
 
     /// GS.6: the session's effective guide.
@@ -297,6 +313,42 @@ impl ResearchService {
         out
     }
 
+    /// The model's answers for a view's drawing, accepted on the unframed layer (FR.6 (1)): the
+    /// latest spots and example answers of its photo, and the model parts the stored geometry
+    /// keeps (else the latest answer's).
+    fn answers_of(
+        &self,
+        row: &Illustration,
+        drawing: &IllustrationDrawing,
+        guide: &DimensionGuide,
+        lines: &[GuideLine],
+        framed: &place::FramedDrawing,
+    ) -> Result<(SpotMap, place::ModelParts)> {
+        let (mut spots, found) =
+            self.latest_spots(row.session_id, drawing.source_photo_id, &framed.unframed)?;
+        let views = guide
+            .views
+            .iter()
+            .find(|v| v.id == row.view_id)
+            .cloned()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let examples = example::lines_for(
+            self,
+            guide,
+            &views,
+            std::slice::from_ref(row),
+            drawing.source_photo_id,
+        )?;
+        spots.extend(self.latest_example(
+            row.session_id,
+            drawing.source_photo_id,
+            &framed.unframed,
+            &examples,
+        )?);
+        Ok((spots, Self::model_parts(row, lines, &found)))
+    }
+
     /// The row recomposed from its drawing with `placed` and the values of now.
     fn recomposed(
         &self,
@@ -304,13 +356,13 @@ impl ResearchService {
         guide: &DimensionGuide,
         lines: &[GuideLine],
         drawing: &IllustrationDrawing,
-        cleared: &Cleared,
+        framed: &place::FramedDrawing,
         placed: &[(LineSpec, place::Placed)],
     ) -> Result<(Illustration, ExportShape)> {
         let marks = self.store.research_transaction(|tx| {
             place::stored_not_on_piece(tx.conn(), row.session_id, row.view_id)
         })?;
-        self.recomposed_with_marks(row, guide, lines, drawing, cleared, placed, &marks)
+        self.recomposed_with_marks(row, guide, lines, drawing, framed, placed, &marks)
     }
 
     #[allow(clippy::too_many_arguments)] // NV4: the marks are passed when an action changes them.
@@ -320,7 +372,7 @@ impl ResearchService {
         guide: &DimensionGuide,
         lines: &[GuideLine],
         drawing: &IllustrationDrawing,
-        cleared: &Cleared,
+        framed: &place::FramedDrawing,
         placed: &[(LineSpec, place::Placed)],
         marks: &serde_json::Value,
     ) -> Result<(Illustration, ExportShape)> {
@@ -348,8 +400,8 @@ impl ResearchService {
                     .map(|f| f.label.clone());
             }
         }
-        let composed = place::compose_view(
-            &labelled, lines, drawing, cleared, placed, &values, &lengths, shape, &marked,
+        let composed = place::compose_framed(
+            &labelled, lines, drawing, framed, placed, &values, &lengths, shape, &marked,
         );
         let mut out = row.clone();
         out.state = composed.state;
@@ -422,10 +474,9 @@ impl ResearchService {
             let Some(drawing) = self.drawing_row(&row)? else {
                 continue;
             };
-            let cleared =
-                place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+            let framed = self.framed_of(&row, &drawing)?;
             let (mut spots, found) =
-                self.latest_spots(session_id, drawing.source_photo_id, &cleared)?;
+                self.latest_spots(session_id, drawing.source_photo_id, &framed.unframed)?;
             let human = place::human_points(&row.human_points);
             let values = self.values_of(&row, guide, &lines)?;
             let marks = self.store.research_transaction(|tx| {
@@ -450,7 +501,7 @@ impl ResearchService {
             spots.extend(self.latest_example(
                 session_id,
                 drawing.source_photo_id,
-                &cleared,
+                &framed.unframed,
                 &examples,
             )?);
             let changed_examples = examples
@@ -519,17 +570,10 @@ impl ResearchService {
                 )?;
                 continue;
             }
-            let placed = place::place_lines(
-                &cleared.silhouette,
-                guide,
-                &lines,
-                &spots,
-                &parts,
-                &human,
-                &values,
-            );
+            let placed =
+                place::place_framed(&framed, guide, &lines, &spots, &parts, &human, &values).0;
             let (redrawn, shape) =
-                self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
+                self.recomposed(&row, guide, &lines, &drawing, &framed, &placed)?;
             self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "lines", None)?;
             changed = true;
         }
@@ -663,17 +707,10 @@ impl ResearchService {
                     place::part_count(guide, l, &now) != place::part_count(guide, l, &stored)
                 })
                 .collect();
-            let cleared =
-                place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+            let framed = self.framed_of(&row, &drawing)?;
             // LA6 (g): a line without stored geometry (a sum line the update added) by its rule.
-            let mut placed = place::settled_placements(
-                &row.geometry,
-                &cleared.silhouette,
-                guide,
-                &lines,
-                &human,
-                &now,
-            );
+            let mut placed =
+                place::settled_framed(&row.geometry, &framed, guide, &lines, &human, &now);
             if newly_counted {
                 if may_queue {
                     self.queue_illustrate(
@@ -714,6 +751,7 @@ impl ResearchService {
                     withheld = true;
                 }
                 // LC7 (c), invariant LC7: no model part of the old count is kept.
+                let framed_human = framed.map_human(&human);
                 for (line, (spec, slot)) in lines.iter().zip(placed.iter_mut()) {
                     if !recounted.iter().any(|l| l.id == line.id) {
                         continue;
@@ -721,10 +759,10 @@ impl ResearchService {
                     let m = place::part_count(guide, line, &now);
                     *slot = place::Placed::Parts {
                         placement: place_parts(
-                            &cleared.silhouette,
+                            &framed.framed.silhouette,
                             spec,
                             None,
-                            &place::part_humans(&human, &spec.id, m),
+                            &place::part_humans(&framed_human, &spec.id, m),
                             m,
                         ),
                         model: None,
@@ -732,7 +770,7 @@ impl ResearchService {
                 }
             }
             let (mut redrawn, shape) =
-                self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
+                self.recomposed(&row, guide, &lines, &drawing, &framed, &placed)?;
             if row.state != IllustrationState::NeedsPoints
                 && redrawn.state == IllustrationState::NeedsPoints
             {
@@ -808,21 +846,13 @@ impl ResearchService {
                 continue;
             };
             let attempt = (|| {
-                let cleared = place::cleared_drawing(
-                    &self.illustration_files().png_path(&drawing.drawing_sha),
-                )?;
+                let framed = self.framed_of(&row, &drawing)?;
                 let human = place::human_points(&row.human_points);
                 let values = self.values_of(&row, guide, &lines)?;
-                let placed = place::settled_placements(
-                    &row.geometry,
-                    &cleared.silhouette,
-                    guide,
-                    &lines,
-                    &human,
-                    &values,
-                );
+                let placed =
+                    place::settled_framed(&row.geometry, &framed, guide, &lines, &human, &values);
                 let (redrawn, actual) =
-                    self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
+                    self.recomposed(&row, guide, &lines, &drawing, &framed, &placed)?;
                 self.store_redrawn(&redrawn, &lines, actual, row.webp_sha.clone(), reason, None)
             })();
             match attempt {
@@ -1325,20 +1355,12 @@ impl ResearchService {
                 .ok_or_else(refused)?
                 .insert(line_id.to_string(), place::line_entry(line));
         }
-        let cleared =
-            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+        let framed = self.framed_of(&row, &drawing)?;
         let human = place::human_points(&row.human_points);
         let values = self.values_of(&row, &guide, &lines)?;
-        let placed = place::settled_placements(
-            &row.geometry,
-            &cleared.silhouette,
-            &guide,
-            &lines,
-            &human,
-            &values,
-        );
+        let placed = place::settled_framed(&row.geometry, &framed, &guide, &lines, &human, &values);
         let (mut redrawn, shape) =
-            self.recomposed_with_marks(&row, &guide, &lines, &drawing, &cleared, &placed, &marks)?;
+            self.recomposed_with_marks(&row, &guide, &lines, &drawing, &framed, &placed, &marks)?;
         if show
             && row.state != IllustrationState::NeedsPoints
             && redrawn.state == IllustrationState::NeedsPoints
@@ -1395,10 +1417,19 @@ impl ResearchService {
             }
             _ => return Err(Error::InvalidValue(format!("part of line {line_id}"))),
         };
+        let framed = self.framed_of(&row, &drawing)?;
         let mut human = place::human_points(&row.human_points);
         match ends {
+            // FR.2 (UCe): Place points takes points on the framed layer; they are stored in the
+            // unframed drawing's coordinates.
             Some(ends) => {
-                human.insert(key, ends);
+                human.insert(
+                    key,
+                    NormEnds {
+                        a: framed.unmap_norm(ends.a),
+                        b: framed.unmap_norm(ends.b),
+                    },
+                );
             }
             None => {
                 if human.remove(&key).is_none() {
@@ -1406,45 +1437,14 @@ impl ResearchService {
                 }
             }
         }
-        let cleared =
-            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-        let (mut spots, found) =
-            self.latest_spots(row.session_id, drawing.source_photo_id, &cleared)?;
-        let views = guide
-            .views
-            .iter()
-            .find(|v| v.id == row.view_id)
-            .cloned()
-            .into_iter()
-            .collect::<Vec<_>>();
-        let examples = example::lines_for(
-            self,
-            &guide,
-            &views,
-            std::slice::from_ref(&row),
-            drawing.source_photo_id,
-        )?;
-        spots.extend(self.latest_example(
-            row.session_id,
-            drawing.source_photo_id,
-            &cleared,
-            &examples,
-        )?);
-        let parts = Self::model_parts(&row, &lines, &found);
-        let placed = place::place_lines(
-            &cleared.silhouette,
-            &guide,
-            &lines,
-            &spots,
-            &parts,
-            &human,
-            &values,
-        );
+        let (spots, parts) = self.answers_of(&row, &drawing, &guide, &lines, &framed)?;
+        let placed =
+            place::place_framed(&framed, &guide, &lines, &spots, &parts, &human, &values).0;
         let mut with_points = row.clone();
         with_points.human_points =
             serde_json::to_string(&human).map_err(|e| Error::InvalidData(e.to_string()))?;
         let (redrawn, shape) =
-            self.recomposed(&with_points, &guide, &lines, &drawing, &cleared, &placed)?;
+            self.recomposed(&with_points, &guide, &lines, &drawing, &framed, &placed)?;
         self.store_redrawn(
             &redrawn,
             &lines,
@@ -1506,9 +1506,9 @@ impl ResearchService {
         let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
         let guide = self.guide_of_session(row.session_id)?;
         let lines = place::view_lines(&guide, row.view_id);
-        let cleared =
-            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-        let (width, height) = (cleared.drawing.width(), cleared.drawing.height());
+        // FR.4 (UCe): Place points works on the framed layer, as shown.
+        let framed = self.framed_of(&row, &drawing)?;
+        let (width, height) = framed.framed_size;
         let norm = |(x, y): (f64, f64)| {
             (
                 (x / f64::from(width.max(1))).clamp(0.0, 1.0),
@@ -1518,14 +1518,8 @@ impl ResearchService {
         let values = self.values_of(&row, &guide, &lines)?;
         // LA6 (g): a line without stored geometry is shown where its rule puts it (no call).
         let human = place::human_points(&row.human_points);
-        let placed = place::settled_placements(
-            &row.geometry,
-            &cleared.silhouette,
-            &guide,
-            &lines,
-            &human,
-            &values,
-        );
+        let placed = place::settled_framed(&row.geometry, &framed, &guide, &lines, &human, &values);
+        let human = framed.map_human(&human);
         let labels = self.field_labels()?;
         let mut listed = Vec::new();
         for (line, (spec, placed)) in lines.iter().zip(&placed) {
@@ -1590,7 +1584,7 @@ impl ResearchService {
         }
         let lines = listed;
         Ok(PlaceView {
-            drawing_path: self.render_to_file(&webp_lossless(&cleared.drawing))?,
+            drawing_path: self.render_to_file(&webp_lossless(&framed.framed.drawing))?,
             width,
             height,
             lines,
@@ -1742,9 +1736,10 @@ impl ResearchService {
         {
             return Ok(KeepResult::NeedsConfirm { kept_at });
         }
-        let cleared =
-            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-        let sha = GuideFiles::new(&self.data_dir).put(&webp_lossless(&cleared.drawing))?;
+        // FR.4 (UCe): the framed layer and the framed geometry.
+        let framed = self.framed_of(&row, &drawing)?;
+        let geometry = framed.map_geometry(&row.geometry);
+        let sha = GuideFiles::new(&self.data_dir).put(&webp_lossless(&framed.framed.drawing))?;
         let kept_at = self.clock.now_ms();
         self.store.research_transaction(|tx| {
             tx.conn()
@@ -1753,7 +1748,7 @@ impl ResearchService {
                      from_illustration_id) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(view_id) DO UPDATE \
                      SET drawing_sha=excluded.drawing_sha,geometry=excluded.geometry,\
                      kept_at=excluded.kept_at,from_illustration_id=excluded.from_illustration_id",
-                    params![row.view_id, sha, row.geometry, kept_at, row.id],
+                    params![row.view_id, sha, geometry, kept_at, row.id],
                 )
                 .map_err(db)?;
             Ok(())
@@ -1766,6 +1761,104 @@ impl ResearchService {
             existing.is_some()
         );
         Ok(KeepResult::Kept { kept_at })
+    }
+
+    // ---- FR (UCe): framing a drawing ---------------------------------------------------------
+
+    /// FR (§4.4): the stored framing and the unframed drawing layer (what the framing tool
+    /// shows), with the layer's size.
+    pub fn illustration_frame_get(&self, id: i64) -> Result<DrawingFrameView> {
+        let row = self.illustration_row(id)?;
+        if row.state == IllustrationState::Removed {
+            return Err(refused());
+        }
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        let framing = self.store.research_transaction(|tx| {
+            place::stored_framing(tx.conn(), row.session_id, row.view_id)
+        })?;
+        let unframed = place::framed_drawing(
+            &self.illustration_files().png_path(&drawing.drawing_sha),
+            None,
+        )?;
+        let (width, height) = unframed.size;
+        Ok(DrawingFrameView {
+            framing: framing
+                .map(|values| serde_json::to_string(&values))
+                .transpose()
+                .map_err(|e| Error::InvalidData(e.to_string()))?,
+            width,
+            height,
+            drawing_path: self.render_to_file(&webp_lossless(&unframed.unframed.drawing))?,
+        })
+    }
+
+    /// FR.1–FR.2, FR.5 (08D §28.5): validates the framing on the drawing's frame, stores it on
+    /// the view's row and recomposes once with no call (`illustrator.framed … calls=0`);
+    /// approval is kept unless the view becomes `needs_points` (as a value change). A published
+    /// session's new WebP is a redraw (`DrawingChange::Redrawn`).
+    pub fn illustration_frame_set(&self, id: i64, framing: &str) -> Result<()> {
+        let row = self.illustration_row(id)?;
+        let drawing = self.drawing_row(&row)?;
+        let (Some(drawing), true) = (drawing, frameable(&row)) else {
+            return Err(refused());
+        };
+        let size =
+            image::image_dimensions(self.illustration_files().png_path(&drawing.drawing_sha))
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let values = place::parse_framing(framing, size)?;
+        self.reframe(&row, &drawing, Some(&values))
+    }
+
+    /// FR.3: clears the framing and recomposes once with no call (the unframed WebP again).
+    pub fn illustration_frame_clear(&self, id: i64) -> Result<()> {
+        let row = self.illustration_row(id)?;
+        let drawing = self.drawing_row(&row)?;
+        let (Some(drawing), true) = (drawing, frameable(&row)) else {
+            return Err(refused());
+        };
+        self.reframe(&row, &drawing, None)
+    }
+
+    /// FR.2: the view recomposed on the new framing: the model's answers accepted on the
+    /// unframed layer, mapped with the photographer's points into the framed one, every line
+    /// placed again there (rule lines on the framed silhouette); stored with the framing.
+    fn reframe(
+        &self,
+        row: &Illustration,
+        drawing: &IllustrationDrawing,
+        values: Option<&CompositionValues>,
+    ) -> Result<()> {
+        let guide = self.guide_of_session(row.session_id)?;
+        let lines = place::view_lines(&guide, row.view_id);
+        let framed = place::framed_drawing(
+            &self.illustration_files().png_path(&drawing.drawing_sha),
+            values.map(place::drawing_frame).as_ref(),
+        )?;
+        let human = place::human_points(&row.human_points);
+        let now = self.values_of(row, &guide, &lines)?;
+        let (spots, parts) = self.answers_of(row, drawing, &guide, &lines, &framed)?;
+        let placed = place::place_framed(&framed, &guide, &lines, &spots, &parts, &human, &now).0;
+        let (mut redrawn, shape) =
+            self.recomposed(row, &guide, &lines, drawing, &framed, &placed)?;
+        if row.state != IllustrationState::NeedsPoints
+            && redrawn.state == IllustrationState::NeedsPoints
+        {
+            redrawn.approved = false;
+        }
+        self.store.research_transaction(|tx| {
+            place::store_framing(tx.conn(), row.session_id, row.view_id, values)
+        })?;
+        self.store_redrawn(
+            &redrawn,
+            &lines,
+            shape,
+            row.webp_sha.clone(),
+            "framing",
+            None,
+        )?;
+        tracing::info!(target: LOG, "illustrator.framed illustration={} calls=0", row.id);
+        self.illustrations_changed(row.session_id);
+        Ok(())
     }
 
     fn render_to_file(&self, bytes: &[u8]) -> Result<PathBuf> {
@@ -1800,12 +1893,12 @@ impl ResearchService {
                 place::unit_lengths(tx, &keys)?,
             ))
         })?;
-        let cleared =
-            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-        let placed = place::placements_from_geometry(&row.geometry, &lines);
+        // FR.4 (UCe): the framed layer, the stored geometry mapped into it.
+        let framed = self.framed_of(&row, &drawing)?;
+        let placed = place::placements_from_geometry(&framed.map_geometry(&row.geometry), &lines);
         let drawn = place::drawn_lines(&guide, &lines, &placed, &values, &lengths, highlight);
         self.render_to_file(&place::webp(
-            &cleared.drawing,
+            &framed.framed.drawing,
             &drawn.lines,
             numbers,
             psm_illustrate::compose::Frame::AsDrawn,
@@ -1864,6 +1957,18 @@ impl ResearchService {
             psm_illustrate::compose::Frame::AsDrawn,
         ))
     }
+}
+
+/// FR (UCe): a view that may be framed: it shows a delivered drawing (a WebP) and is not
+/// removed or out of date.
+fn frameable(row: &Illustration) -> bool {
+    row.webp_sha.is_some()
+        && matches!(
+            row.state,
+            IllustrationState::ToCheck
+                | IllustrationState::NeedsCheck
+                | IllustrationState::NeedsPoints
+        )
 }
 
 /// LC7 (e): the strip's caption of each parts line of a view whose list has entries: the

@@ -22,7 +22,7 @@ The session header reads `session_row(id)` through `SessionsService::row`; it sh
 
 ## Crates and their key modules
 ### `crates/illustrate` (psm-illustrate)
-Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the six house colours (outline, cream for every part including handles and metal, light greige for upholstery, white, and the outline's blend with each fill) before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres; `measured` checks and completes model points against the view's measured scale (UCc). `clear::crop_to_silhouette` crops a delivered drawing to its silhouette, and `backstop` compares a drawing with the photo by box (IoU) and by position and fill (`placement_differs`). `layer`, `compose` (with an As drawn or fitted ratio `Frame`), and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, (`line_svg` takes the drawing's mask: an extension line starts a small gap past the piece's last pixel on its way out, and an Across gap is drawn between the opening's inner edges at its height), then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
+Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the six house colours (outline, cream for every part including handles and metal, light greige for upholstery, white, and the outline's blend with each fill) before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres; `measured` checks and completes model points against the view's measured scale (UCc). `clear::crop_to_silhouette` crops a delivered drawing to its silhouette; `frame` (UCe) frames a drawing layer like a picture (`DrawingFrame`, `frame_drawing`: turns and flip, straighten about the centre with bilinear resampling and transparent uncovered corners, the crop by 10D MC-27's pixel rule; `map_point` / `unmap_point` carry points between the unframed and the framed layer, `framed_size`); and `backstop` compares a drawing with the photo by box (IoU) and by position and fill (`placement_differs`). `layer`, `compose` (with an As drawn or fitted ratio `Frame`), and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, (`line_svg` takes the drawing's mask: an extension line starts a small gap past the piece's last pixel on its way out, and an Across gap is drawn between the opening's inner edges at its height), then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
 
 ### `crates/core` (psm-core)
 | Module | Holds |
@@ -1677,8 +1677,18 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
   `approved_by` (`hand` or `publish`, read only while approved; older NULL means hand),
   geometry, human points, values snapshot, WebP, and `not_on_piece`: the Not on this piece marks, `{line id: the line's
-  entry}`, CR37), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
-  renders in `<data>/illustrations/render/`.
+  entry}`, CR37, and `framing`: the drawing's framing as `CompositionValues` JSON, NULL = none, UCe), files under
+  `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and renders in `<data>/illustrations/render/`.
+- **Framing a drawing** (UCe, book `08D` §28.5, master plan uc illustrator §6 FR): every site that loads a session
+  drawing to compose, show or place it goes through `place::framed_drawing` (both layers, the view's `DrawingFrame`,
+  both sizes; actions use `framed_of`). Answers are accepted on the unframed layer, mapped into the framed one and
+  placed once there (`place::place_framed`); `geometry` and `human_points` stay in **unframed** coordinates
+  (`compose_framed` unmaps what it stores); readers of stored geometry map it first (`settled_framed`,
+  `FramedDrawing::map_geometry`). The run's own style, check and spots steps and Settings' candidates keep the raw
+  drawing. Commands `illustration_frame_get` / `_set` / `_clear` (`IllustratorApi::frame_*`): set validates with
+  `mechanisms::composition::validate` (kind `normal` only), stores and recomposes once with no call
+  (`illustrator.framed`), a published session's row a `drawing_redrawn` change; a new `drawing_id`
+  (`put_illustration`) or Use other attempt (`swap_attempts`) clears it; a `place` run on the same drawing keeps it.
 - **Runs**: a research run with trigger `illustrate` (`trigger.rs` queues it after the quiet time once the shot's photo
   has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
   units cutout → style:n → check:n → code → spots → result through the call gateway; a fallback draws the code drawing).

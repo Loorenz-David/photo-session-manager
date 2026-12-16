@@ -3538,6 +3538,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_tap_piece,
         commands::illustrations::illustration_keep_as_guide,
         commands::illustrations::illustration_render,
+        commands::illustrations::illustration_frame_get,
+        commands::illustrations::illustration_frame_set,
+        commands::illustrations::illustration_frame_clear,
         commands::illustrations::illustrator_settings_get,
         commands::illustrations::illustrator_settings_save,
         commands::illustrations::illustration_cancel_source,
@@ -5924,6 +5927,9 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_tap_piece,
                 commands::illustrations::illustration_keep_as_guide,
                 commands::illustrations::illustration_render,
+                commands::illustrations::illustration_frame_get,
+                commands::illustrations::illustration_frame_set,
+                commands::illustrations::illustration_frame_clear,
                 commands::illustrations::illustrator_settings_get,
                 commands::illustrations::illustrator_settings_save,
                 commands::illustrations::illustration_cancel_source,
@@ -6116,6 +6122,10 @@ mod w1_writer_command_tests {
             ),
             ("illustrator_example_add", json!({"path": "/tmp/x.png"})),
             ("illustrator_examples", json!({})),
+            // UCe·C2(c) (FR, §4.4): the framing commands.
+            ("illustration_frame_get", json!({"id": 1})),
+            ("illustration_frame_set", json!({"id": 1, "framing": "{}"})),
+            ("illustration_frame_clear", json!({"id": 1})),
         ];
         for (cmd, args) in &calls {
             let error = call(&w, cmd, args.clone()).unwrap_err();
@@ -7064,6 +7074,18 @@ mod va3a_command_tests {
             unimplemented!()
         }
         fn render(&self, _: i64, _: Option<i64>, _: bool) -> psm_core::Result<PathBuf> {
+            unimplemented!()
+        }
+        fn frame_get(
+            &self,
+            _: i64,
+        ) -> psm_core::Result<psm_research::illustrator::api::DrawingFrameView> {
+            unimplemented!()
+        }
+        fn frame_set(&self, _: i64, _: &str) -> psm_core::Result<()> {
+            unimplemented!()
+        }
+        fn frame_clear(&self, _: i64) -> psm_core::Result<()> {
             unimplemented!()
         }
         fn reference_render(&self, _: i64, _: Option<i64>) -> psm_core::Result<PathBuf> {
