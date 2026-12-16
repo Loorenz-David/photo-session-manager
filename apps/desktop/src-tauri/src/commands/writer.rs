@@ -516,6 +516,8 @@ pub struct WriterSettingsDto {
     pub title_formula: bool,
     pub dimensions_line: bool,
     pub counts: BTreeMap<String, WriterCountDto>,
+    /// UCi (08C §7A.5): the texts (field keys) that need no approval (empty by default).
+    pub trusted_keys: Vec<String>,
 }
 
 fn example_dto(e: Example) -> WriterExampleDto {
@@ -643,6 +645,7 @@ fn settings_dto(
         title_formula: settings.title_formula,
         dimensions_line: settings.dimensions_line,
         counts,
+        trusted_keys: settings.trusted_keys,
     })
 }
 
@@ -701,6 +704,7 @@ fn settings_of(dto: WriterSettingsDto) -> WriterSettings {
         dimensions_line: dto.dimensions_line,
         // CR17 WR3: the form showed (and the owner saves) the settings under the current defaults.
         defaults_version: WRITER_DEFAULTS_VERSION,
+        trusted_keys: dto.trusted_keys,
     }
 }
 

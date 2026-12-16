@@ -14,4 +14,5 @@ pub mod store;
 pub mod system;
 pub mod tape;
 pub mod trash;
+pub mod trust;
 pub mod work;

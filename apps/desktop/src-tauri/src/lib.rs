@@ -7,6 +7,8 @@ mod mt_tests;
 mod screen_lock;
 pub mod search_window;
 mod state;
+#[cfg(test)]
+mod uci_tests;
 
 use psm_core::{events::AppEvent, ports::events::EventSink};
 use psm_infra::paths::AppPaths;
@@ -3705,6 +3707,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_count_field_set,
         commands::dimension_guide::dimension_guide_set_count_field_set,
         commands::measuring::measuring_start_over,
+        commands::research::research_trust_records,
     ]))
 }
 
@@ -4726,6 +4729,8 @@ mod w4_tests {
                 "stability_sentence": false,
                 "title_formula": false,
                 "dimensions_line": false,
+                // UCi (08A §7B.1): nothing trusted by default.
+                "trusted_keys": [],
             })
         );
     }

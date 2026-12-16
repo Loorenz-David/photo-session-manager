@@ -61,7 +61,7 @@ function def(key: string, label: string): Definition {
   return { integration: 'shopify', key, label, core_type: 'text', choices: [], validations: '{}', group: 'details', description: null, writable: true };
 }
 function value(key: string, text: string, extra: Partial<AttributeValue> = {}): AttributeValue {
-  return { item_id: I, key, value: JSON.stringify(text), valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, ...extra };
+  return { item_id: I, key, value: JSON.stringify(text), valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true, ...extra };
 }
 function field(definition: Definition, stored: AttributeValue | null = null): FormField {
   return { definition, value: stored, is_default: false, is_severity: false, selected: null, default: null, saved: [] };

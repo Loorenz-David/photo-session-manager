@@ -20,7 +20,7 @@ it('cr2_c5a_plain_source_link_opens_search_window', () => {
   expect(openUrl).not.toHaveBeenCalled();
 });
 it('cr2_c5a_ai_popover_source_opens_search_window', async () => {
-  render(<AiPopover sessionId={5} label="Designer" value={{ item_id: 8, key: 'designer', value: '"Wegner"', valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: 'Found on dealer page', ai_sources: [url], ai_prior: null, updated_at: 1, conflict: false }}
+  render(<AiPopover sessionId={5} label="Designer" value={{ item_id: 8, key: 'designer', value: '"Wegner"', valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: 'Found on dealer page', ai_sources: [url], ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true }}
     onLooksRight={async () => undefined} onClear={async () => undefined} onSeeResearch={() => undefined} />);
   fireEvent.click(screen.getByRole('button'));
   fireEvent.click(await screen.findByRole('link', { name: url }));
@@ -28,7 +28,7 @@ it('cr2_c5a_ai_popover_source_opens_search_window', async () => {
   expect(openUrl).not.toHaveBeenCalled();
 });
 it('cr2_c5b_command_click_in_ai_popover_uses_browser', async () => {
-  render(<AiPopover sessionId={5} label="Designer" value={{ item_id: 8, key: 'designer', value: '"Wegner"', valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: [url], ai_prior: null, updated_at: 1, conflict: false }}
+  render(<AiPopover sessionId={5} label="Designer" value={{ item_id: 8, key: 'designer', value: '"Wegner"', valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: [url], ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true }}
     onLooksRight={async () => undefined} onClear={async () => undefined} onSeeResearch={() => undefined} />);
   fireEvent.click(screen.getByRole('button'));
   fireEvent.click(await screen.findByRole('link', { name: url }), { metaKey: true });
@@ -53,7 +53,7 @@ it('cr2_c5e_no_photo_falls_back_but_other_refusal_toasts', async () => {
   expect(openUrl).toHaveBeenCalledTimes(1);
 });
 it('cr2_c5e_ai_popover_refusals_fallback_only_for_no_photo', async () => {
-  render(<AiPopover sessionId={5} label="Designer" value={{ item_id: 8, key: 'designer', value: '"Wegner"', valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: [url], ai_prior: null, updated_at: 1, conflict: false }}
+  render(<AiPopover sessionId={5} label="Designer" value={{ item_id: 8, key: 'designer', value: '"Wegner"', valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: [url], ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true }}
     onLooksRight={async () => undefined} onClear={async () => undefined} onSeeResearch={() => undefined} />);
   fireEvent.click(screen.getByRole('button'));
   const link = await screen.findByRole('link', { name: url });

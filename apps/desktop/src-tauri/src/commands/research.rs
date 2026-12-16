@@ -340,6 +340,37 @@ pub async fn research_overview(
         .map(|rows| rows.into_iter().map(Into::into).collect())
         .map_err(Into::into)
 }
+/// UCi TR (08A §7B.2): one field's record, "`accepted_unchanged` of `checked` approved
+/// unchanged" over its latest 100 checks.
+#[derive(Serialize, Type)]
+pub struct TrustRecordDto {
+    pub key: String,
+    pub accepted_unchanged: u32,
+    pub checked: u32,
+}
+
+/// UCi: the records of `keys`, in the order given (no checks → 0 of 0).
+#[tauri::command]
+#[specta::specta]
+pub async fn research_trust_records(
+    state: State<'_, AppState>,
+    keys: Vec<String>,
+) -> Result<Vec<TrustRecordDto>, CommandError> {
+    engine(&state)?
+        .trust_records(&keys)
+        .map(|records| {
+            records
+                .into_iter()
+                .map(|r| TrustRecordDto {
+                    key: r.key,
+                    accepted_unchanged: r.accepted_unchanged,
+                    checked: r.checked,
+                })
+                .collect()
+        })
+        .map_err(Into::into)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn research_run(

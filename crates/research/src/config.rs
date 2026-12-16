@@ -354,6 +354,9 @@ pub struct ResearchSettings {
     pub record_days: i64,
     pub call_timeout_seconds: CallTimeouts,
     pub providers: ProviderIds,
+    /// UCi (08A §7B.1): fields whose suggestions need no approval ("Doesn't need my approval").
+    /// Empty by default; a key outside `fill_keys` is kept but has no effect (D-R13).
+    pub trusted_keys: Vec<String>,
 }
 
 /// The shipped model per stage (evidence `research_providers.md` "Owner pick of models",
@@ -494,6 +497,7 @@ impl Default for ResearchSettings {
             record_days: 30,
             call_timeout_seconds: CallTimeouts::default(),
             providers: ProviderIds::default(),
+            trusted_keys: Vec::new(),
         }
     }
 }
@@ -620,6 +624,12 @@ pub fn validate(value: &serde_json::Value) -> Result<(), String> {
     }
     if object.get("web_search").is_some_and(|v| !v.is_boolean()) {
         return Err("web_search must be true or false".to_owned());
+    }
+    if object.get("trusted_keys").is_some_and(|v| {
+        !v.as_array()
+            .is_some_and(|keys| keys.iter().all(serde_json::Value::is_string))
+    }) {
+        return Err("trusted_keys must be a list of field keys".to_owned());
     }
     let money = |field: &str, value: &Json| -> Result<(), String> {
         match value.as_str().and_then(crate::rules::cost::parse_micro_usd) {

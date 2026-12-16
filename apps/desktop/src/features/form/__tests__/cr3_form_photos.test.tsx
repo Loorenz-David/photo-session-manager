@@ -31,7 +31,7 @@ Element.prototype.releasePointerCapture ??= () => undefined;
 const ITEM_ID = 7;
 const item: Item = { id: ITEM_ID, sku: 'TABLE-1', folder_key: 'TABLE-1', barcode: null, item_type: 'Table', title: 'Dining table', origin: 'local', external_id: null, created_at: 0, updated_at: 0 };
 const def = (key: string, label: string, group: Group = 'details'): Definition => ({ integration: 'shopify', key, label, core_type: 'text', choices: [], validations: '{}', group, description: null, writable: true });
-const stored = (key: string, value: unknown): AttributeValue => ({ item_id: ITEM_ID, key, value: JSON.stringify(value), valid: true, provenance: 'human', ai_confidence: null, ai_status: null, ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false });
+const stored = (key: string, value: unknown): AttributeValue => ({ item_id: ITEM_ID, key, value: JSON.stringify(value), valid: true, provenance: 'human', ai_confidence: null, ai_status: null, ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, waits_for_review: false });
 const field = (definition: Definition, value: AttributeValue | null): FormField => ({ definition, value, is_default: false, is_severity: false, selected: null, default: null, saved: [] });
 const FORM: Form = { item_id: ITEM_ID, item_type_from_integration: false, groups: (['details', 'condition', 'product'] as Group[]).map(group => ({
   group, fields: group === 'details' ? [field(def('custom.wood', 'Wood'), stored('custom.wood', 'Oak'))] : [], filled: 0, total: group === 'details' ? 1 : 0,

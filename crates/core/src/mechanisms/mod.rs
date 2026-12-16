@@ -27,6 +27,7 @@ pub mod publish_partition;
 pub mod reconcile;
 pub mod remote;
 pub mod retention;
+pub mod review;
 pub mod sameness;
 pub mod secrets;
 pub mod shot_order;

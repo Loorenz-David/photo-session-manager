@@ -82,7 +82,7 @@ function def(key: string, label: string, group: Definition['group']): Definition
   return { integration: 'shopify', key, label, core_type: 'text', choices: [], validations: '{}', group, description: null, writable: true };
 }
 function ai(key: string, value: string, status: 'suggested' | 'accepted'): AttributeValue {
-  return { item_id: ITEM.id, key, value: JSON.stringify(value), valid: true, provenance: 'ai', ai_confidence: 'medium', ai_status: status, ai_reason: null, ai_sources: [], ai_prior: null, updated_at: 1, conflict: false };
+  return { item_id: ITEM.id, key, value: JSON.stringify(value), valid: true, provenance: 'ai', ai_confidence: 'medium', ai_status: status, ai_reason: null, ai_sources: [], ai_prior: null, updated_at: 1, conflict: false, waits_for_review: status === 'suggested' };
 }
 function field(definition: Definition, value: AttributeValue | null = null): FormField {
   return { definition, value, is_default: false, is_severity: false, selected: null, default: null, saved: [] };

@@ -51,7 +51,7 @@ const ITEM: Item = { id: 7, sku: 'VF-0042', folder_key: 'VF-0042', barcode: null
 const def = (key: string, label: string): Definition =>
   ({ integration: 'shopify', key, label, core_type: 'text', choices: [], validations: '{}', group: 'details', description: null, writable: true });
 const ai = (key: string, value: string, extra: Partial<AttributeValue> = {}): AttributeValue =>
-  ({ item_id: ITEM.id, key, value: JSON.stringify(value), valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, ...extra });
+  ({ item_id: ITEM.id, key, value: JSON.stringify(value), valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true, ...extra });
 const field = (definition: Definition, value: AttributeValue | null = null): FormField =>
   ({ definition, value, is_default: false, is_severity: false, selected: null, default: null, saved: [] });
 const form = (details: FormField[]): Form => ({

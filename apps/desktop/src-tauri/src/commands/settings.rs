@@ -112,6 +112,8 @@ pub struct ResearchSettingsDto {
     pub record_days: i64,
     pub call_timeout_seconds: ResearchTimeoutsDto,
     pub providers: ResearchProvidersDto,
+    /// UCi (08A §7B.1): fields whose suggestions need no approval (empty by default).
+    pub trusted_keys: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Type, Clone)]

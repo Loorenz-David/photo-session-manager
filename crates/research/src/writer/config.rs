@@ -162,6 +162,10 @@ pub struct WriterSettings {
     /// v9, upgraded once by [`WriterSettings::from_slot`].
     #[serde(default)]
     pub defaults_version: u32,
+    /// UCi (08A §7B.1, 08C §7A.5): the writer's texts (field keys) that need no approval. Empty by
+    /// default; carried by Export…/Import…; a key that is not one of the five text keys is
+    /// refused on save and ignored when read (D-R12).
+    pub trusted_keys: Vec<String>,
 }
 
 /// A23: the `kind` of an exported writer settings file.
@@ -199,6 +203,7 @@ impl Default for WriterSettings {
             title_formula: false,
             dimensions_line: false,
             defaults_version: WRITER_DEFAULTS_VERSION,
+            trusted_keys: Vec::new(),
         }
     }
 }
@@ -471,6 +476,31 @@ impl WriterSettings {
                 return Err(format!("{switch} must be true or false"));
             }
         }
+        if let Some(trusted) = object.get("trusted_keys") {
+            let Some(keys) = trusted.as_array() else {
+                return Err("trusted_keys must be a list of text field keys".to_owned());
+            };
+            // D-R12: only the writer's five texts can be trusted; the condition report's key is
+            // the one this value names (else the default).
+            let mut texts = Self::default();
+            if let Some(key) = object.get("condition_report_key").and_then(Json::as_str) {
+                key.clone_into(&mut texts.condition_report_key);
+            }
+            let allowed: Vec<String> = crate::writer::input::text_keys(&texts)
+                .into_iter()
+                .map(|(_, key)| key)
+                .collect();
+            for key in keys {
+                let Some(key) = key.as_str() else {
+                    return Err("trusted_keys must be a list of text field keys".to_owned());
+                };
+                if !allowed.iter().any(|a| a == key) {
+                    return Err(format!(
+                        "trusted_keys: {key} is not one of the writer's texts"
+                    ));
+                }
+            }
+        }
         Ok(())
     }
 
@@ -571,6 +601,7 @@ mod tests {
                 "title_formula": false,
                 "dimensions_line": false,
                 "defaults_version": 2,
+                "trusted_keys": [],
             })
         );
     }

@@ -57,3 +57,4 @@ mod va5a_example_call;
 mod va5a_try_on;
 
 mod uch_writer;
+mod uci_trust;

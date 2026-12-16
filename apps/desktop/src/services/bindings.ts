@@ -686,6 +686,8 @@ export const commands = {
 	dimensionGuideSetCountFieldSet: (setId: CommandId, id: CommandId, countKey: string | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_count_field_set", { setId, id, countKey })),
 	/**  MTC2 (10I §Corrections 8): Start over — every dimension cleared as one history step, the run on its first step. */
 	measuringStartOver: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_start_over", { runId })),
+	/**  UCi: the records of `keys`, in the order given (no checks → 0 of 0). */
+	researchTrustRecords: (keys: string[]) => typedError<TrustRecordDto[], CommandError>(__TAURI_INVOKE("research_trust_records", { keys })),
 	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
@@ -889,6 +891,11 @@ export type AttributeValueDto_Deserialize = {
 	 *  Use suggestion / Edit exactly when this is true.
 	 */
 	conflict: boolean,
+	/**
+	 *  WR (UCi, 08A §7B.3): this suggestion waits for the owner's review
+	 *  (`mechanisms::review::waits_for_review` with the trust in force when it was read).
+	 */
+	waits_for_review: boolean,
 };
 
 /**
@@ -916,6 +923,11 @@ export type AttributeValueDto_Serialize = {
 	 *  Use suggestion / Edit exactly when this is true.
 	 */
 	conflict: boolean,
+	/**
+	 *  WR (UCi, 08A §7B.3): this suggestion waits for the owner's review
+	 *  (`mechanisms::review::waits_for_review` with the trust in force when it was read).
+	 */
+	waits_for_review: boolean,
 };
 
 /**  `kind` = `asker` (the pricer), `me` (this app) or `other`. */
@@ -3894,6 +3906,8 @@ export type ResearchSettingsDto_Deserialize = {
 	record_days: number,
 	call_timeout_seconds: ResearchTimeoutsDto,
 	providers: ResearchProvidersDto,
+	/**  UCi (08A §7B.1): fields whose suggestions need no approval (empty by default). */
+	trusted_keys: string[],
 };
 
 /**
@@ -3920,6 +3934,8 @@ export type ResearchSettingsDto_Serialize = {
 	record_days: number,
 	call_timeout_seconds: ResearchTimeoutsDto,
 	providers: ResearchProvidersDto,
+	/**  UCi (08A §7B.1): fields whose suggestions need no approval (empty by default). */
+	trusted_keys: string[],
 };
 
 /**  One research stage's model, effort and image long edge (`master_plan_research.md` §6.6). */
@@ -5065,6 +5081,16 @@ export type TestConnectionResponse_Serialize = {
 	sentence: string | null,
 };
 
+/**
+ *  UCi TR (08A §7B.2): one field's record, "`accepted_unchanged` of `checked` approved
+ *  unchanged" over its latest 100 checks.
+ */
+export type TrustRecordDto = {
+	key: string,
+	accepted_unchanged: number,
+	checked: number,
+};
+
 export type TryCandidateDto = {
 	illustration_id: number,
 	session_id: number,
@@ -5483,6 +5509,8 @@ export type WriterSettingsDto_Deserialize = {
 	title_formula: boolean,
 	dimensions_line: boolean,
 	counts: { [key in string]: WriterCountDto },
+	/**  UCi (08C §7A.5): the texts (field keys) that need no approval (empty by default). */
+	trusted_keys: string[],
 };
 
 /**
@@ -5512,6 +5540,8 @@ export type WriterSettingsDto_Serialize = {
 	title_formula: boolean,
 	dimensions_line: boolean,
 	counts: { [key in string]: WriterCountDto },
+	/**  UCi (08C §7A.5): the texts (field keys) that need no approval (empty by default). */
+	trusted_keys: string[],
 };
 
 /**  W3 (08C §11): the writer's state for a session. */

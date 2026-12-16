@@ -79,6 +79,10 @@ impl ResearchApi for ResearchService {
         ResearchService::overview(self, session)
     }
 
+    fn trust_records(&self, keys: &[String]) -> Result<Vec<crate::trust::TrustRecord>> {
+        ResearchService::trust_records(self, keys)
+    }
+
     fn run(&self, session_id: i64) -> Result<()> {
         self.run_again(session_id)
     }

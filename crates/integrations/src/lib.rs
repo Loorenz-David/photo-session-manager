@@ -16,6 +16,7 @@ pub mod render_output;
 pub mod session_actions;
 pub mod session_delete;
 pub mod session_switch;
+pub mod trust;
 pub mod views;
 pub mod work;
 

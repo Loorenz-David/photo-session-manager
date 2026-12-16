@@ -11,8 +11,11 @@ use psm_core::{
         AiEvidence, AttributeGroup, Definition, EvidenceKind, Form, Preset, PresetField,
         Provenance, Value,
     },
-    mechanisms::values::canonical_json,
-    ports::{clock::SystemClock, store::Store},
+    mechanisms::{
+        review::{self, TrustedKeys},
+        values::canonical_json,
+    },
+    ports::{clock::SystemClock, store::Store, trust::TrustSource},
     services::attributes::{AttributesService, RemoteRead},
 };
 use serde::{Deserialize, Serialize};
@@ -106,18 +109,32 @@ pub struct AttributeValueDto {
     /// MC-A1 conflict (`publish_partition::is_conflict`; R7·U1): the form offers Keep previous /
     /// Use suggestion / Edit exactly when this is true.
     pub conflict: bool,
+    /// WR (UCi, 08A §7B.3): this suggestion waits for the owner's review
+    /// (`mechanisms::review::waits_for_review` with the trust in force when it was read).
+    pub waits_for_review: bool,
 }
 
 impl AttributeValueDto {
-    /// The value with its MC-A1 conflict flag, decided by core against its definition.
-    fn of(v: Value, definition: Option<&Definition>) -> Self {
+    /// The value with its MC-A1 conflict flag and whether it waits for review (WR), decided by
+    /// core against its definition and the trust in force.
+    pub(crate) fn of(v: Value, definition: Option<&Definition>, trusted: &TrustedKeys) -> Self {
         let conflict =
             definition.is_some_and(|d| psm_core::mechanisms::publish_partition::is_conflict(d, &v));
+        let waits_for_review = review::waits_for_review(&v, definition, trusted);
         Self {
             conflict,
+            waits_for_review,
             ..v.into()
         }
     }
+}
+
+/// The trust in force now (`settings.json`, read at each call).
+pub(crate) fn trusted(app: &psm_integrations::AppHandles) -> TrustedKeys {
+    psm_integrations::trust::SettingsTrust {
+        paths: app.paths.clone(),
+    }
+    .trusted()
 }
 
 /// EK2: `kind` is `photos`, `label_photo`, `listings` or `selected_page`.
@@ -152,6 +169,8 @@ pub struct AiPriorDto {
 
 impl From<Value> for AttributeValueDto {
     fn from(v: Value) -> Self {
+        // §4.4: without its definition and the trust a suggestion is never hidden.
+        let waits_for_review = review::waits_for_review(&v, None, &TrustedKeys::default());
         Self {
             item_id: v.item_id,
             key: v.key,
@@ -172,6 +191,7 @@ impl From<Value> for AttributeValueDto {
             // Without its definition a value is never shown as a conflict; the form and the
             // values list use `AttributeValueDto::of`.
             conflict: false,
+            waits_for_review,
         }
     }
 }
@@ -239,8 +259,9 @@ pub struct FormDto {
     pub item_type_from_integration: bool,
 }
 
-impl From<Form> for FormDto {
-    fn from(form: Form) -> Self {
+impl FormDto {
+    /// The form as the window shows it, each value with WR under `trusted`.
+    fn of(form: Form, trusted: &TrustedKeys) -> Self {
         Self {
             item_id: form.item_id,
             groups: form
@@ -256,7 +277,7 @@ impl From<Form> for FormDto {
                         .map(|f| FormFieldDto {
                             value: f
                                 .value
-                                .map(|v| AttributeValueDto::of(v, Some(&f.definition))),
+                                .map(|v| AttributeValueDto::of(v, Some(&f.definition), trusted)),
                             definition: f.definition.into(),
                             is_default: f.is_default,
                             is_severity: f.is_severity,
@@ -346,11 +367,12 @@ pub async fn attribute_values_get(
     tauri::async_runtime::spawn_blocking(move || -> Result<Vec<AttributeValueDto>, CommandError> {
         with_service(&app, |s| {
             let definitions = s.definitions(integration(&app).as_deref())?;
+            let trusted = trusted(&app);
             Ok(s.values(item_id.0)?
                 .into_iter()
                 .map(|v| {
                     let definition = definitions.iter().find(|d| d.key == v.key);
-                    AttributeValueDto::of(v, definition)
+                    AttributeValueDto::of(v, definition, &trusted)
                 })
                 .collect())
         })
@@ -551,8 +573,9 @@ pub async fn form_get(
 ) -> Result<FormDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<FormDto, CommandError> {
+        let trusted = trusted(&app);
         psm_integrations::views::form(&app, item_id.0)
-            .map(Into::into)
+            .map(|form| FormDto::of(form, &trusted))
             .map_err(Into::into)
     })
     .await
