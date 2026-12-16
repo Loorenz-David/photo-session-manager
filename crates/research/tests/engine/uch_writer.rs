@@ -4,6 +4,10 @@
 //! run (unit 2, rows UCh·C8); the owner's note in the input and the facts (unit 3, rows UCh·C10).
 //! Runs on the research harness with `FakeModel` replying for stage `write`.
 
+use psm_core::{
+    domain::attribute::{AiConfidence, AiStatus, AttributeGroup, CoreType, Provenance},
+    services::dimension_guide::DimensionGuideService,
+};
 use psm_research::writer::{
     config::Lengths,
     defaults::{GRADE_OFF, INSTRUCTION_EN, lengths_text, switch_sentence},
@@ -12,8 +16,9 @@ use psm_research::writer::{
 use serde_json::{Value as Json, json};
 
 use crate::{
-    harness::Harness,
-    w2_writer_run::DESCRIPTION,
+    harness::{DESIGNER, Harness, WOOD},
+    w1_note::{add_definitions, definition, layout},
+    w2_writer_run::{DESCRIPTION, ERA, put},
     w2_writer_writes::{
         CLEAN_REPORT, CLEAN_TITLE, answer, run_with, texts_harness, write_requests,
     },
@@ -114,4 +119,99 @@ fn uch_c4b_a_short_description_is_offered_as_written_without_a_retry() {
     assert_eq!(write_requests(&h).len(), 1);
     let stored: Json = serde_json::from_str(&h.row(DESCRIPTION).unwrap().value).unwrap();
     assert_eq!(stored, json!(short));
+}
+
+// UCh·C8 (NA through a run; D-R11).
+const WIDTH: &str = "dims.width";
+const COUNTRY: &str = "custom.country";
+const QUANTITY: &str = "custom.quantity";
+
+/// The writer item of [`texts_harness`] with width, country and quantity on its Details step;
+/// with `guide`, its type's Dimension guide has a dimension on `dims.width`. The width is typed
+/// (`120`), the country an unchecked research suggestion, the quantity empty.
+fn never_ask_harness(guide: bool) -> Harness {
+    let h = texts_harness(true);
+    add_definitions(
+        &h,
+        vec![
+            definition(WIDTH, "Width", CoreType::Decimal, AttributeGroup::Details),
+            definition(COUNTRY, "Country", CoreType::Text, AttributeGroup::Details),
+            definition(
+                QUANTITY,
+                "Quantity",
+                CoreType::Integer,
+                AttributeGroup::Details,
+            ),
+        ],
+    );
+    layout(
+        &h,
+        "Texts",
+        AttributeGroup::Details,
+        &[DESIGNER, ERA, WOOD, WIDTH, COUNTRY, QUANTITY],
+    );
+    if guide {
+        DimensionGuideService::new(h.app.store())
+            .dimension_add("Texts", WIDTH)
+            .unwrap();
+    }
+    put(&h, WIDTH, json!("120"), Provenance::Human, None, None);
+    put(
+        &h,
+        COUNTRY,
+        json!("Denmark"),
+        Provenance::Ai,
+        Some(AiStatus::Suggested),
+        Some(AiConfidence::Low),
+    );
+    h
+}
+
+/// The clean answer asking `questions` (`(keys, text)`).
+fn asking(questions: &[(&[&str], &str)]) -> Json {
+    let mut reply = answer(CLEAN_TITLE, &[description_of(60).as_str()], CLEAN_REPORT);
+    reply["questions"] = questions
+        .iter()
+        .map(|(keys, text)| json!({"keys": keys, "text": text}))
+        .collect();
+    reply
+}
+
+/// The texts of the questions a run stored.
+fn stored_questions(h: &Harness, run: i64) -> Vec<String> {
+    h.query(|c| {
+        let mut stmt = c
+            .prepare(
+                "SELECT text FROM writer_findings WHERE run_id=?1 AND kind='question' ORDER BY id",
+            )
+            .unwrap();
+        stmt.query_map([run], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    })
+}
+
+#[test]
+fn uch_c8a_a_run_asks_only_the_quantity_question() {
+    let h = never_ask_harness(true);
+    let run = run_with(
+        &h,
+        asking(&[
+            (&[], "Is this a side table?"),
+            (&[WIDTH], "Is the width 120 cm?"),
+            (&[COUNTRY], "Is it Danish?"),
+            (&[QUANTITY], "How many chairs are sold?"),
+        ]),
+        None,
+    );
+    assert_eq!(stored_questions(&h, run), ["How many chairs are sold?"]);
+    assert_eq!(result_of(&h, run)["dropped_questions"], json!([]));
+}
+
+#[test]
+fn uch_c8b_without_a_guide_a_question_on_a_width_field_is_asked() {
+    let h = never_ask_harness(false);
+    let run = run_with(&h, asking(&[(&[WIDTH], "Is the width 120 cm?")]), None);
+    assert_eq!(stored_questions(&h, run), ["Is the width 120 cm?"]);
 }
