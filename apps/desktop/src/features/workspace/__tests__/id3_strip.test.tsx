@@ -90,7 +90,8 @@ it('id3_c17b_drawing_card_shows_progress_and_cancel_cancels', async () => {
 
 it('id3_c17b_first_drawing_is_cancelled_by_its_source_photo', async () => {
   // A view's first drawing has no illustration yet (the run is queued): the card still cancels it.
-  const shown = await showCard(card({ view_id: 2, name: 'Side', state: 'drawing', illustration_id: null, source_photo_id: 12 }));
+  // UCb (master plan uc illustrator §8): a queued run's card is `queued` since UCa (was `drawing`).
+  const shown = await showCard(card({ view_id: 2, name: 'Side', state: 'queued', queue_before: 1, illustration_id: null, source_photo_id: 12 }));
   fireEvent.click(within(shown).getByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(illustrationCancelSource).toHaveBeenCalledWith(7, 12));
   expect(illustrationCancel).not.toHaveBeenCalled();

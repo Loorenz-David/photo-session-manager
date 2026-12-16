@@ -5,7 +5,8 @@ import { isTyping } from '@/lib/keyboard';
 import { illustrationTapPiece, illustrationUrl, type IllustrationCard, type Point } from '@/services/illustrations';
 import { PlacePoints, toNormalised } from './PlacePoints';
 import { CORRECTION_LIMIT } from './SendBackPopover';
-import { DimensionActions, DimensionPill, LeftOutLines, ProgressDots, wordsOf, type DimensionHandlers } from './DimensionCard';
+import { cardWords, DimensionActions, DimensionPill, fadedOf, LeftOutLines, ProgressDots, type DimensionHandlers } from './DimensionCard';
+import { busyWords, useDrawingNote } from './drawingWords';
 
 /** Where the large view mounts: over the photo stage (`Stage` renders the root), else over the window. */
 export const DIMENSION_STAGE_ROOT = 'dimension-stage-root';
@@ -28,10 +29,10 @@ type DimensionStageProps = {
   tapRequest?: { note: string | null } | null;
 };
 
-/** The words of a refused tap: the day's limit as Send back says it, else the engine's message. */
+/** The words of a refused tap: the day's limit as Send back says it, a busy run as the card says it (RT.3), else the engine's message. */
 function refusal(cause: unknown): string {
   const failure = cause as { code?: string; message?: string };
-  return failure.code === 'correction_limit' ? CORRECTION_LIMIT : cause instanceof Error ? cause.message : failure.message ?? String(cause);
+  return failure.code === 'correction_limit' ? CORRECTION_LIMIT : busyWords(cause) ?? (cause instanceof Error ? cause.message : failure.message ?? String(cause));
 }
 
 /**
@@ -79,11 +80,13 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
-  const words = wordsOf(card);
+  const note = useDrawingNote(handlers.sessionId, card.view_id);
+  const said = cardWords(card, note);
+  const words = said.text;
   const drawn = card.webp_path !== null && card.state !== 'removed';
   const photo = showing === 'photo' && photoUrl !== null;
   // TP2 / IS9: a drawing can be redrawn from a tapped piece where Send back can (not removed, not while drawing).
-  const tappable = card.illustration_id !== null && drawn && card.state !== 'drawing';
+  const tappable = card.illustration_id !== null && drawn && card.state !== 'drawing' && card.state !== 'queued';
   const atLimit = card.corrections_today >= card.max_corrections;
   // TP3: the stored tap of the source photo, shown on Photo without tap mode.
   const stored = card.piece_tap;
@@ -98,11 +101,15 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
     if (!tapped || card.illustration_id === null) return;
     setTapBusy(true);
     setTapError(null);
+    const id = card.illustration_id;
+    const tap = () => illustrationTapPiece(id, tapped.x, tapped.y, tapNote);
     try {
-      await illustrationTapPiece(card.illustration_id, tapped.x, tapped.y, tapNote);
+      // UCb (RT.4): through the strip's drawings lane the card says "Waiting…" at once and the lane reads the list again.
+      if (handlers.queue) await handlers.queue(card.view_id, tap);
+      else await tap();
       stopTapping();
       setShowing('drawing');
-      handlers.reload();
+      if (!handlers.queue) handlers.reload();
     } catch (cause) {
       setTapError(refusal(cause));
     } finally {
@@ -130,11 +137,11 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
               {marker && <span className="tap-marker" role="img" aria-label="The piece you tapped" style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%` }} />}
             </div>
           : drawn
-            ? <img className="checker" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing, large`} data-faded={card.state === 'out_of_date' || card.state === 'drawing' || undefined} />
-            : <p className="dimension-stage-empty">{card.state === 'removed' ? 'No drawing' : words}{card.state === 'drawing' && <ProgressDots />}</p>}
+            ? <img className="checker" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing, large`} data-faded={fadedOf(card) || undefined} />
+            : <p className="dimension-stage-empty">{card.state === 'removed' ? 'No drawing' : words}{said.dots && <ProgressDots />}</p>}
       </div>
       <div className="dimension-stage-notes">
-        {words && (drawn || photo) && <p className="dimension-stage-reason" data-state={card.state}>{words}{card.state === 'drawing' && <ProgressDots />}</p>}
+        {words && (drawn || photo) && <p className="dimension-stage-reason" data-state={card.state}>{words}{said.dots && <ProgressDots />}</p>}
         <LeftOutLines card={card} handlers={handlers} />
         {card.style_note && <p className="dimension-stage-style">{card.style_note}</p>}
         {photo && tapping && <p className="dimension-stage-tap">{tapped ? 'Redraw from the piece you tapped.' : 'Tap the piece to draw on the photo.'}</p>}

@@ -7,6 +7,7 @@ import { TapeButton } from '@/features/measuring/TapeButton';
 import { DimensionCard, type DimensionHandlers } from './DimensionCard';
 import { DimensionStage } from './DimensionStage';
 import { useIllustrations } from './useIllustrations';
+import { useDrawingNotes } from './drawingWords';
 
 /**
  * ID3 (08D §7.1): the Dimensions section below Condition, one card per guide view of the session's item type in
@@ -21,6 +22,8 @@ export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { s
   /** IC4 (TP4): Send back asked to tap the piece on the photo (a new object each time, so the large view re-enters tap mode). */
   const [tapRequest, setTapRequest] = useState<{ note: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  // UCb (RT.3–RT.4): Draw, Redraw, Use other, Send back and Tap the piece say "Waiting…" at once and answer a refusal.
+  const { queue } = useDrawingNotes(sessionId, reload);
   const previousChoice = useRef(photoChoice);
   useEffect(() => {
     if (previousChoice.current !== photoChoice) {
@@ -41,7 +44,7 @@ export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { s
   };
   const open = (card: IllustrationCard) => { setOpenView(card.view_id); setPlacing(false); setTapRequest(null); };
   const handlers: DimensionHandlers = {
-    sessionId, needsApproval: view.needs_approval, busy, run, reload: () => void reload(), onRemove: setRemoving,
+    sessionId, needsApproval: view.needs_approval, busy, run, queue, reload: () => void reload(), onRemove: setRemoving,
     // Points are placed on the large drawing: the card's button opens it there.
     onPlace: card => { setOpenView(card.view_id); setPlacing(true); },
     onTapPiece: (card, note) => { setOpenView(card.view_id); setPlacing(false); setTapRequest({ note }); },

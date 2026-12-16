@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCb — Illustrator status screens (book `08D` §27.1, §27.4–§27.6; changelog E39; corrections UC1 toggle, UC3–UC4 screens)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, codex [Claude Opus 5.5 implementer session]; U1 built: local-drawing switch, queued/drawing card words, Waiting…/Already … notes, illustrator pill + Drawings ready notice, overview re-read on illustrations_changed; 21 new window tests, npm test 334 files green)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCa_illustrator_runtime.md`.)
@@ -126,3 +126,18 @@ Full gate (master plan §3), once.
 `drawingWords.ts`; the overview is re-read on `illustrations_changed`).
 
 ## Review log
+
+### 2026-12-16 · implement r1 (Claude Opus 5.5, pipeline-implementer)
+- **Built (U1):** Settings › Illustrator switch "Use the local drawing when the AI drawing cannot be made" (off when
+  missing; saves `{local_fallback}`); `drawingWords.ts` (card words registry + `useDrawingNotes`, the drawings lane
+  `drawings:<session>` published with `publishShown`); cards and the large view say "Waiting · n before it" / "Waiting ·
+  next" for `queued` (actions [Cancel], no dots, faded drawing) and "Drawing…" with dots only while running; Draw,
+  Redraw, Use other, Send back and Tap the piece show "Waiting…" at once and answer `illustration_busy` with "Already
+  drawing" / "Already waiting" (card and large view; Send back's popover and the tap's alert too) until the next answer
+  of `qk.drawings(s)` or 4 s; `IllustratorPill` in the sessions row, labels row and session header;
+  `IllustratorToasts` in `App.tsx`; the bridge offers the overview read on `illustrations_changed`.
+- **Assumptions:** see the handoff (pill tones reuse the research pill's states; the note replaces the card's words
+  line; notes keyed by view id in the session's lane; queuing actions no longer disable the strip's buttons).
+- **Deviations:** none (no backend change).
+- **Re-derived (§8):** `id3_strip.test.tsx` `id3_c17b_first_drawing_is_cancelled_by_its_source_photo` — its queued
+  first drawing is mocked `state: 'queued'` (was `'drawing'`); every other `'drawing'` mock means running and stays.

@@ -10,7 +10,7 @@ import { SessionsPage } from './features/sessions/SessionsPage';
 import { ArrivalToasts } from './features/shell/ArrivalToasts';
 import { CaptureToasts } from './features/shell/CaptureToasts';
 import { usePhoneFollow, type CaptureTargetControl } from './features/shell/usePhoneFollow';
-import { WriterToasts } from './features/sessions/ResearchPill';
+import { IllustratorToasts, WriterToasts } from './features/sessions/ResearchPill';
 import { WorkspacePage } from './features/workspace/WorkspacePage';
 import { MeasuringHost, measuringWindowLoadedOnce } from './features/measuring/MeasuringHost';
 import { REVIEW_STEP, type Step } from './features/form/StepTabs';
@@ -325,6 +325,7 @@ export default function App() {
       <ArrivalToasts sessionId={sessionId} navigate={navigate} />
       <CaptureToasts />
       <WriterToasts />
+      <IllustratorToasts />
       <NewSessionDialog
         open={newSessionOpen}
         onOpenChange={setNewSessionOpen}

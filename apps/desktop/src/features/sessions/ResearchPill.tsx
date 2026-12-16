@@ -128,6 +128,73 @@ export function WriterToasts() {
   return null;
 }
 
+type IllustratorRow = NonNullable<SessionResearch['illustrator']>;
+
+/**
+ * UCb (book 08D §27.6; master plan uc illustrator §4.4, §6 QS.4): the words of a session's drawings — drawing, waiting
+ * with its place in line, needing the owner, failed with the count; `null` when they are done (no pill).
+ */
+export function illustratorLabel(row: IllustratorRow | null | undefined): string | null {
+  switch (row?.state) {
+    case 'drawing': return 'Drawing…';
+    case 'waiting': return row.before ? `Drawing waits · ${row.before} before it` : 'Drawing waits · next';
+    case 'needs_you': return `Drawings need you · ${row.needs}`;
+    case 'failed': return row.failed === 1 ? 'Drawing failed' : `${row.failed} drawings failed`;
+    default: return null;
+  }
+}
+
+/** UCb (08D §27.6): the illustrator pill beside the research and writer pills (the research pill's look and dot). */
+export function IllustratorPill({ research }: { research: SessionResearch | undefined }) {
+  const row = research?.illustrator;
+  const label = illustratorLabel(row);
+  if (!row || label === null) return null;
+  // D16: the research pill's tones — running, waiting, to review, stopped.
+  const tone = ({ drawing: 'researching', waiting: 'waiting', needs_you: 'to_review', failed: 'failed' } as Record<string, string>)[row.state];
+  return (
+    <span className="pill research-pill" data-research-state={tone} data-illustrator-state={row.state}>
+      {row.state === 'drawing' && <span className="research-pill-dot" aria-hidden />}
+      {label}
+    </span>
+  );
+}
+
+/**
+ * UCb (QS.6, D8): the notice of a session whose drawings finished: once, when the window saw it `drawing` or `waiting`
+ * and now sees it in another state that is not `failed`, or not listed any more. `before` is what was seen last
+ * (undefined: never seen, so never on the first read after load).
+ */
+export function drawingsToast(before: string | undefined, now: string | undefined, sku: string): string | null {
+  if (before !== 'drawing' && before !== 'waiting') return null;
+  if (now === 'drawing' || now === 'waiting' || now === 'failed') return null;
+  return `Drawings ready for ${sku}`;
+}
+
+/** UCb (QS.6): one "Drawings ready for <SKU>" notice per finished session, from the overview the pills read. */
+export function IllustratorToasts() {
+  const rows = useResearchOverview(null);
+  const seen = useRef(new Map<number, { state: string; sku: string }>());
+  useEffect(() => {
+    const listed = new Set<number>();
+    for (const row of rows.values()) {
+      const now = row.illustrator;
+      if (!now) continue;
+      listed.add(row.session_id);
+      const said = drawingsToast(seen.current.get(row.session_id)?.state, now.state, now.sku);
+      if (said) toast.success(said);
+      seen.current.set(row.session_id, { state: now.state, sku: now.sku });
+    }
+    // A session that left the overview (done and published, or its drawings gone) finished too.
+    for (const [sessionId, before] of seen.current) {
+      if (listed.has(sessionId)) continue;
+      const said = drawingsToast(before.state, undefined, before.sku);
+      if (said) toast.success(said);
+      seen.current.delete(sessionId);
+    }
+  }, [rows]);
+  return null;
+}
+
 /**
  * The research state of every session (or of one), read in one call and re-read whenever sessions or research change.
  * Empty while research is not available. `sessionId`: null = every session, undefined = nothing is read. CR29 (KS4,

@@ -335,6 +335,8 @@ export function ensureWindowBridge(): void {
   subscribe(() => onIllustrationsChanged(sessionId => {
     drawingsChanged(sessionId);
     previewsChanged(sessionId);
+    // UCb (QS.5): the illustrator pills read the overview; a run queued, started or finished changes it.
+    overview.offer();
   }));
   subscribe(() => onGuideExampleChanged((viewId, containerId) => { void guideExampleChanged(viewId, containerId); }));
   subscribe(() => onGuideDraftsChanged(viewId => { void guideDraftsChanged(viewId); }));

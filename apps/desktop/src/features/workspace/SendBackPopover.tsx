@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { illustrationSendBack, type IllustrationCard } from '@/services/illustrations';
+import { busyWords } from './drawingWords';
 
 /** What the engine's refusal at the day's limit says here (its code is `correction_limit`). */
 export const CORRECTION_LIMIT = 'No corrections left today for this drawing.';
@@ -10,7 +11,11 @@ export const CORRECTION_LIMIT = 'No corrections left today for this drawing.';
  * ID3 (08D §7.3): "Send back" — a popover from the button with a note saying what is wrong in the drawing, and the
  * day's counter. The note never changes a number. A refusal keeps the note and says why.
  */
-export function SendBackPopover({ card, disabled, onSent, onTapPiece }: { card: IllustrationCard; disabled: boolean; onSent: () => void; onTapPiece?: (note: string | null) => void }) {
+export function SendBackPopover({ card, disabled, onSent, onTapPiece, queue }: {
+  card: IllustrationCard; disabled: boolean; onSent: () => void; onTapPiece?: (note: string | null) => void;
+  /** UCb (RT.4): the strip's drawings lane — "Waiting…" on the card at once, the list read again when accepted. */
+  queue?: (viewId: number, action: () => Promise<unknown>) => Promise<void>;
+}) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -21,13 +26,16 @@ export function SendBackPopover({ card, disabled, onSent, onTapPiece }: { card: 
     setBusy(true);
     setError(null);
     try {
-      await illustrationSendBack(card.illustration_id!, note.trim());
+      const sent = () => illustrationSendBack(card.illustration_id!, note.trim());
+      if (queue) await queue(card.view_id, sent);
+      else await sent();
       setOpen(false);
       setNote('');
-      onSent();
+      if (!queue) onSent();
     } catch (cause) {
       const failure = cause as { code?: string; message?: string };
-      setError(failure.code === 'correction_limit' ? CORRECTION_LIMIT : cause instanceof Error ? cause.message : failure.message ?? String(cause));
+      // RT.3: a busy run answers in the popover as on the card ("Already drawing" / "Already waiting").
+      setError(failure.code === 'correction_limit' ? CORRECTION_LIMIT : busyWords(cause) ?? (cause instanceof Error ? cause.message : failure.message ?? String(cause)));
     } finally {
       setBusy(false);
     }

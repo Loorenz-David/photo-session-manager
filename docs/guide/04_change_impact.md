@@ -434,3 +434,12 @@ src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
 | the trigger's follow of an out-of-date view (FP.2) | `scan_session`: the latest out-of-date mark, no open run, no run since the mark, latest run not failed; Redraw reads the container's photo (`illustration_redraw`) |
 | **follow-up placing run** (a value arriving during placing) | `run.rs` `result`: `go`'s values snapshot vs the end's, unplaced lines without human points or a left-out mark; only with `auto` on and the session unpublished; `uca_status.rs` C10 |
 | the `illustrator.drawing` line or `Mask::stats` | `05_working.md` log table; `uca_c11a` builds the expected line from `Mask::stats` and `style_rect` |
+
+## Illustrator status screens (UCb, 2026-12-16; book `08D` §27.4–§27.6; `master_plan_uc_illustrator.md` §4.4, §6 RT, QS)
+
+| If you change… | Check… |
+|---|---|
+| **a card's run words** (queued, drawing, Waiting…, Already …) | they live in `features/workspace/drawingWords.ts` (`DRAWING_WORDS`, `queuedWords`, `noteWords`); the card and the large view both read `cardWords` (`DimensionCard.tsx`); tests `ucb_card_status.test.tsx` |
+| how an accepted or refused illustrator action shows | `useDrawingNotes` (`drawingWords.ts`) publishes the drawings lane `drawings:<session>` (`publishShown`); Draw, Redraw, Use other (`DimensionActions`), Send back (`SendBackPopover` `queue`) and Tap the piece (`DimensionStage`) go through `handlers.queue`; a refusal is `illustration_busy` with `data.state` (UCa); it ends at the next answer of `qk.drawings(s)` or `REFUSAL_MS` |
+| the illustrator pill's words or the "Drawings ready" notice | `ResearchPill.tsx` `illustratorLabel`, `IllustratorPill`, `drawingsToast`, `IllustratorToasts` (mounted in `App.tsx`); the pill is rendered by `SessionRow.tsx`, `LabelRow.tsx`, `shell/Header.tsx`; tests `ucb_illustrator_pill.test.tsx` |
+| the overview's refresh | `lib/query/bridge.ts` re-reads `qk.researchOverview(null)` on `sessions_changed` **and** `illustrations_changed` (one read in flight, one after); test `ucb_bridge.test.ts` |
