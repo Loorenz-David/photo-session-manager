@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCi — Trusted fields, backend (book `08A` §7B; `08B` MC-A10 amended; `08C` §7A.5; E41; corrections UC12–UC13)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, codex — run on Claude Opus 5.5 as the runner's implementer; U1 643118eb, U2 31033058; 34 rows: 20 unit/engine/desktop tests + 14 suite/unit tests; closing gate stamp in the handoff; C9(d) second clause reported as a plan defect)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCh_writer_plain_words.md`.)
@@ -245,3 +245,42 @@ Nothing new on screen in this milestone (the switches come in UCj). In this work
 4. Remove the key again: the field waits for review as before.
 
 ## Review log
+
+### 2026-12-16 · implement r1 (Claude Opus 5.5, runner implementer)
+**Built.** U1 (`643118eb`): `mechanisms::review` (`TrustedKeys`, `is_trusted`, `waits_for_review`, WR verbatim);
+`ports::trust::TrustSource`; `research.trusted_keys` and `writer.trusted_keys` (serde default empty; research: a list of
+text; writer: each key one of `text_keys`' field keys, else refused naming the key; carried by Export/Import as part of
+the slot); `psm_research::trust` (`trusted_keys`, `TrustRecord`, `TRUST_RECORD_WINDOW`, `ResearchService::trusted`,
+`trust_records`); `derived_counts` uses WR with the live trust; `psm_integrations::trust::SettingsTrust`;
+`AttributeValueDto.waits_for_review` (`of(v, definition, &trusted)`; `From<Value>` → the untrusted rule), `FormDto::of`;
+`trusted_keys` on both settings DTOs; `ResearchApi::trust_records` + command `research_trust_records` (appended to
+`collect_commands!`); bindings regenerated; `trustRecords` in `services/research.ts` (read guard `READ`).
+U2 (`31033058`): `partition(…, trusted)` (withheld only when WR says the low row waits; the rest unchanged);
+`FeedbackAction::Trusted`; `PublishService::set_trust`, trust read once per preview and once per confirmation (the
+confirm's own preview and its recheck share the read); `attributes::accept_trusted_title` called in the confirmation
+transaction before the title is frozen (accepted, prior dropped, one `trusted` feedback row, `items.title` set, no
+history step); `accept_all_with` (+ `accept_all` = nothing trusted); `attribute_ai_accept_all` passes the settings'
+trust; `SettingsTrust` wired beside `set_drawings`; guide 01–04.
+**Assumptions.** (1) C3's fields are test text fields `uci.country`, `uci.wood`, `uci.era` added to the Chair layout and
+`fill_keys`. (2) Trust is not part of a run's settings snapshot (`ResearchConfig`): it changes no run and is read live
+(08A §7B.6 "no stored state"). (3) Without its definition a trusted row does not wait (WR as written; the DTO's
+`From<Value>` uses no trust, so the window never hides one). (4) The desktop reads trust per command call from
+`settings.json` (same `SettingsTrust` as publish). (5) C10 drives "a later run" through the research write path
+`psm_research::writes::suggest` (the one door every run's writes pass, HA1), not a full staged run. (6) The trusted title
+acceptance also applies to details-only items; `items.title` is written only when it differs. (7) "Reset research
+settings to defaults" is unchanged, so it empties `research.trusted_keys` (it keeps only the lists it kept before);
+UCj or the orchestrator may want it kept beside `fill_keys`.
+**Deviations.** `crates/research/src/api.rs`, `api_impl.rs` (`ResearchApi::trust_records`, needed by the command over
+`Arc<dyn ResearchApi>`); `crates/integrations/src/trust.rs` created in U1 (the DTO needs live trust in U1); 26 UI test
+fixtures gain `waits_for_review` / `trusted_keys` (compile-required; values follow the plain rule); re-derived
+(new default field only, every old value unchanged): `writer/config.rs` `w2_c1a_the_defaults_are_the_master_plans_list`
+and desktop `w4_c1a_without_a_writer_slot_every_field_shows_its_default` gain `"trusted_keys": []`; the declared
+`publish_partition` re-derivation done. Closing gate: `cr32_query_plans` (the query-plan guard) found the record's
+query scanning `research_feedback`; fixed with `CREATE INDEX IF NOT EXISTS research_feedback_key_at ON
+research_feedback(key, at, id)` in `crates/infra/src/sqlite/ensure.rs` (the research schema's ensure step, never a
+numbered migration).
+**Plan defect (C9(d)).** "the conflict is listed in the popover's conflicts" cannot hold: `partition` skips every
+`product.title` row (WC4.8; must-stay-green `w3_partition_skips_every_product_title_row`, `w3_c3b`), so a title is never
+pending and never in the publish popover's conflicts. The test asserts the rest of the row and that the trusted title
+conflict still waits for review (`waits_for_review == true`, 08A §7B.4). Fold-back for the orchestrator: amend the row
+(listed for review), or decide that title conflicts hold the item (a WC4.8 change).
