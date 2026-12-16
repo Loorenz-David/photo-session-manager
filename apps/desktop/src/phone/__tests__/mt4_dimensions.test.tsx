@@ -208,3 +208,15 @@ describe('MT4·C8 Done', () => {
     }
   });
 });
+
+describe('An unavailable step on the phone', () => {
+  test('an_unavailable_row_says_why_in_its_value_slot', async () => {
+    const env = phoneEnv();
+    const reason = "Not in this item's form: add it with Customize fields";
+    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Seat height', available: false, reason })], position: { step: 0 } }, 10) });
+    const seat = row('Seat height');
+    expect(seat.disabled).toBe(true);
+    expect(seat.getAttribute('data-unavailable')).toBe('true');
+    expect(seat.querySelector('.pm-row-reason')!.textContent).toBe(reason);
+  });
+});

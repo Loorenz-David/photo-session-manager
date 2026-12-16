@@ -59,7 +59,7 @@ describe('MT2·C5 the list', () => {
     }));
     expect(screen.getByText('Dimensions')).toHaveClass('mt-caps');
     expect(screen.getByText('2 of 4 measured')).toBeInTheDocument();
-    expect(rows().map(row => row.textContent)).toEqual(['1Width120 cm', '2Depth60 cm', 'Shelf—', '3HeightNot measured', '4Leg gapNot measured'] /* MTC2·C3: the mark */);
+    expect(rows().map(row => row.textContent)).toEqual(['1Width120 cm', '2Depth60 cm', 'ShelfThis field is not in the shop' /* the reason shows in the row */, '3HeightNot measured', '4Leg gapNot measured'] /* MTC2·C3: the mark */);
     const shelf = rows()[2];
     expect(shelf).toHaveAttribute('data-unavailable', 'true');
     expect(shelf).toHaveAttribute('title', 'This field is not in the shop');

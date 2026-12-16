@@ -138,6 +138,9 @@
   text-align: left; color: #111111; font: inherit; cursor: pointer; opacity: .6;
 }
 .pm-row:disabled { opacity: .3; cursor: default; }
+.pm-row[data-unavailable] { opacity: .55; }
+/* An unavailable step says why where its value would be (a phone has no tooltip). */
+.pm-row-reason { max-width: 60%; font-size: 13px; color: #555555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pm-row-number { width: 18px; font-size: 12px; color: #555555; flex: none; }
 .pm-row-name { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pm-row-beyond { color: #555555; font-size: 14px; }

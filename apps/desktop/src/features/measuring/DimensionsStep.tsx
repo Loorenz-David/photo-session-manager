@@ -142,7 +142,8 @@ function valueOf(step: Step, entry: number | null): string | null {
 }
 
 /**
- * One even row: number, name, value with " cm" (empty: —). An unavailable step is dimmed, says why, and is not chosen.
+ * One even row: number, name, value with " cm" (empty: —). An unavailable step is dimmed, says why in its value slot
+ * (a disabled button shows no tooltip in the Mac web view), and is not chosen.
  * MTC2 (10I §Corrections 4): a row of a step not measured (`measured = false`) that is not the current one shows "Not
  * measured" with a small warning dot in its value slot, so "6 of 7" always shows which one is missing.
  */
@@ -153,7 +154,9 @@ function Row({ number, name, value, step, beyond = false, missing = false, onCho
     title={step.available ? undefined : step.reason ?? undefined} onClick={onChoose}>
     <span className="mt-row-number">{number}</span>
     <span className="mt-row-name">{name}{beyond && <span className="mt-row-beyond"> beyond the count</span>}</span>
-    {shown
+    {!step.available && step.reason
+      ? <span className="mt-row-reason">{step.reason}</span>
+      : shown
       ? <span className="mt-row-value mt-mono">{shown.number}<span className="mt-row-unit">{shown.unit}</span></span>
       : missing
         ? <span className="mt-row-missing"><span className="mt-row-missing-dot" aria-hidden="true" />{NOT_MEASURED}</span>
