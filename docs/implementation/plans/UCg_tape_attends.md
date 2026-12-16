@@ -2,7 +2,7 @@
 phase: UCg_tape_attends
 title: Usage correction UC20 — while a measuring run is open the tape adapter attends (retrieves an already-connected tape, scans continuously, retries 1-2-4-8 s then every 8 s, never gives up, shows "Searching — press the tape's button"); every Bluetooth step is time-bounded; Retry re-reads Bluetooth and forgets stale handles; the Mac stays awake while a run is open
 difficulty: high
-projection: yes
+projection: done (r0 twice, 2026-12-16; v3 folds the second round)
 depends_on: [UCf_measuring_opens_and_drawings]
 blocked_on: none
 ---
@@ -309,6 +309,7 @@ Record what you saw (pass or what happened) in `docs/intention/evidence/reekon_t
   and rearm route; C8 kept as a regression guard plus a read check; L9–L15 delegated as stated.
 
 - **v3 (2026-12-16, orchestrator).** Projection r0 on v2: P1 (no `power`/`forget` in a fast phase still searching;
-  clear `target` when they run), P2 delegated, P3 rig constructor, P4 counting origins and C6(a) cadence.
+  clear `target` when they run), P2 delegated, P3 rig constructor, P4 counting origins and C6(a) cadence. Projection
+  is not run a third time: the second round said the plan can be built and its four points are folded in verbatim.
 
 ## Review log
