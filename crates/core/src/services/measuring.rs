@@ -46,7 +46,7 @@ pub struct MeasureCtx<'a> {
     pub history: &'a History,
     pub integration: Option<&'a str>,
     pub item_changed: &'a dyn Fn(i64),
-    pub has_properties: &'a dyn Fn(i64) -> bool,
+    pub needs_properties: &'a dyn Fn(i64) -> bool,
 }
 
 #[derive(Clone)]
@@ -464,7 +464,7 @@ impl MeasuringService {
         }
         if self.run.is_none() {
             let now = ctx.clock.mono();
-            let page = if (ctx.has_properties)(session_id) {
+            let page = if (ctx.needs_properties)(session_id) {
                 Page::Properties
             } else {
                 Page::Dimensions

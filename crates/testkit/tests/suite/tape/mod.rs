@@ -6,6 +6,8 @@ mod mt3_phone;
 mod mt5_reekon;
 mod mtc1_corrections;
 mod mtc2_start_over;
+mod ucf_drawings;
+mod ucf_opens;
 
 use psm_core::{
     domain::{

@@ -159,18 +159,15 @@ impl MeasuringRuntime {
             .and_then(|j| j.as_str());
         // MC-MT10: the same change notice the Mac form's write makes.
         let item_changed = |id| h.kept.item_changed(id);
-        // MC-MT6/MC-MT12: Properties first when it has a field, or the item type still to choose.
-        let has_properties = |session| {
-            properties::fields(&h, session)
-                .is_ok_and(|f| !f.fields.is_empty() || f.item_type.trim().is_empty())
-        };
+        // 10I §11: only an empty set field, or a missing item type, asks for Properties.
+        let needs_properties = |session| properties::needs_properties(&h, session).unwrap_or(true);
         let ctx = MeasureCtx {
             store: h.store.as_ref(),
             clock: self.clock.as_ref(),
             history: h.history.as_ref(),
             integration,
             item_changed: &item_changed,
-            has_properties: &has_properties,
+            needs_properties: &needs_properties,
         };
         let before = holder.run.snapshot().rev;
         let answer = f(&mut holder.run, &ctx)?;

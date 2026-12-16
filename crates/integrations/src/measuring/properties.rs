@@ -17,6 +17,30 @@ pub struct PropertiesView {
     pub item_types: Vec<String>,
 }
 
+pub fn needs_properties(h: &AppHandles, session_id: i64) -> Result<bool> {
+    let Some(item_id) = session_actions::item_of(h, session_id)? else {
+        return Ok(true);
+    };
+    let item = h.store.item(item_id)?;
+    if item.item_type.trim().is_empty() {
+        return Ok(true);
+    }
+    let keys = session_actions::fields(h, session_id)?.fields;
+    if keys.is_empty() {
+        return Ok(false);
+    }
+    let integration = session_actions::integration(h);
+    let form = AttributesService::new(h.store.as_ref(), h.clock.as_ref(), integration.as_deref())
+        .form_get(item_id)?;
+    let all: Vec<_> = form.groups.iter().flat_map(|g| g.fields.iter()).collect();
+    Ok(keys.iter().any(|key| {
+        !all.iter().any(|field| {
+            field.definition.key == key.key
+                && psm_core::mechanisms::measuring::property_filled(field.value.as_ref())
+        })
+    }))
+}
+
 pub fn fields(h: &AppHandles, session_id: i64) -> Result<PropertiesView> {
     let Some(item_id) = session_actions::item_of(h, session_id)? else {
         return Err(Error::NothingToMeasure);

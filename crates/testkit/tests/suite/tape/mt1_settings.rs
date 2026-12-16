@@ -275,17 +275,17 @@ fn mt1_c18a_every_run_change_emits_one_whole_increasing_snapshot() {
             }
         })
         .collect::<Vec<_>>();
-    // open, Continue, press, the pause's move, press, choose, Done: one each.
-    assert_eq!(snapshots.len(), 7);
+    // UCf: the count field no longer opens Properties. Continue is a no-op here.
+    // open, press, the pause's move, press, choose, Done: one each.
+    assert_eq!(snapshots.len(), 6);
     assert!(
-        snapshots[..6]
+        snapshots[..5]
             .iter()
             .all(|s| s.run.is_some() && s.closed.is_none())
     );
-    assert_eq!(snapshots[0].run.as_ref().unwrap().page, Page::Properties);
-    assert_eq!(snapshots[1].run.as_ref().unwrap().page, Page::Dimensions);
+    assert_eq!(snapshots[0].run.as_ref().unwrap().page, Page::Dimensions);
     assert_eq!(
-        snapshots[5].run.as_ref().unwrap().steps[1].value.as_deref(),
+        snapshots[4].run.as_ref().unwrap().steps[1].value.as_deref(),
         Some("60")
     );
     assert!(snapshots[0].rev > seed);
