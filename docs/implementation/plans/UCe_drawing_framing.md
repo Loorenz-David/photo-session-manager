@@ -2,7 +2,7 @@
 phase: UCe_drawing_framing
 title: Usage corrections, framing a drawing — the picture framing tool (turn, flip, straighten, crop) on a drawing, stored per drawing, applied before lines at every composition, cleared by a new drawing, shown framed everywhere, counted as changed after publishing
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-16; L1–L15 folded in v2; L13 re-read on the merged tree)
 depends_on: [UCd_drawings_in_review]
 blocked_on: none
 implementer: opus
@@ -234,3 +234,6 @@ commands), `04_change_impact.md` (append: every drawing load goes through `frame
 
 ## Review log
 - **Plan v2 (2026-12-16, orchestrator).** Projection r0 L1–L15 folded in (section Amendments v2); lane R merged first.
+- **Merge done (2026-12-16, orchestrator).** `feature/uc-review` merged into this branch (L14); bindings regenerated
+  (unchanged); L13 re-read on the merged tree: `measuring_drawings` (`crates/integrations/src/lib.rs` ~447) reads
+  `points_get`, so C4(e) holds as written. Projection not repeated: r0 said no new projection is needed for the other rows.
