@@ -281,3 +281,7 @@ PSM_DATA_DIR=$HOME/psm-uc-review-dev npm run tauri -- dev`):
 5. Publish the item: the note is not on the shop.
 
 ## Review log
+- **Resume note (2026-12-16, orchestrator).** The first implement session stopped at a usage limit before its handoff.
+  Its unfinished edits are committed as `617a8444` ("CHECKPOINT (not approved)"). Start from them: compare the tree with
+  this plan's units and tasks, keep what is right, finish the rest; do not redo finished work. Record what you found
+  under Assumptions.
