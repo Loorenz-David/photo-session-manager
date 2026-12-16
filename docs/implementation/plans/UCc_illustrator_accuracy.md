@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCc — Illustrator accuracy (book `08D` §28.1–§28.4; changelog E40; corrections UC8–UC10)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, opus; U1 `1b18c422`, U2 `69a1ca40` (resumed from `551db2d6`); 31 new row tests (engine 17, research 12, tool 2) green; gate: workspace suite green but `cr18_c7c` (pre-existing installer timing, as at UCb), clippy/fmt/typecheck green, `npm test` 2370/2370)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCb_illustrator_status_screens.md`.)
@@ -182,3 +182,27 @@ outcomes, the tool command).
   Its unfinished edits are committed as `551db2d6` ("CHECKPOINT (not approved)"). Start from them: compare the tree with
   this plan's units and tasks, keep what is right, finish the rest; do not redo finished work. Record what you found
   under Assumptions.
+- **Implement r1 (2026-12-16, implementer, Claude Opus 5.5; resumed session).** Found U1 complete at `1b18c422` and U2's
+  run wiring at `551db2d6` (PM split and keys, MV `place::measure_lines` in `place_lines`/`settled_placements` with the
+  `illustrator.measured` log in `result`, CS.1 in `draw`, CS.2 in the check unit, CS.3 at delivery, the test helper
+  `fakes::drawing_of_crop` and the styled-test re-derivations); kept all of it, fixed one missing import
+  (`id2_after.rs` `delivered_sha`). Built the rest of U2: MV.5's three sentences in `SETUP_INSTRUCTION`,
+  `illustrator/advice.rs` `spec_advice`, the tool's `guide-advice` (USAGE, dispatch, `guide::advice`), tests
+  `ucc_accuracy.rs` (C8–C13) and `ucc_advice.rs` (C14), the guide (02, 04, 05). U2 checkpoint `69a1ca40`.
+  **Assumptions:** (1) MV runs inside `place_lines` and `settled_placements`, so runs, value recompositions and point
+  recompositions all get it; only runs log `illustrator.measured`. (2) A line's cm is read as `lengths::entries_cm`
+  reads it (a decimal or a decimal list, summed over a sum line's fields): a legacy `dimension`-typed value
+  (`{value, unit}`) gives no cm, so no scale and no correction from it. (3) The split's entry lengths are the same
+  `entries_cm`. (4) MV.2's tie keeps end `a` (row C4(a)); MV.3 with the centre level with the found end goes toward
+  larger coordinates. (5) The style crop's pixel box (`run::style_box`) floors the start and ceils the end of
+  `style_rect`, clamped to the mask. (6) `guide-advice` takes item types from the shooting templates
+  (`template_list`, their order) and reads the base guides (not guide-set overrides); the label is the dimension's,
+  else the field's, else the key; a data dir without a database is an error (nothing created).
+  **Deviations:** `crates/research/src/fakes.rs` (test helper `drawing_of_crop`, outside the plan's file list); test
+  re-derivations beyond §8 forced by CS.1/CS.3/PM.3/MV.5, each listed old → new in the handoff (`cr34_c16c`,
+  `cr34_c17b`, `cr35_c9b`, `cr39` setup text and six pixel rows, `va5a_c3a`, `ic4_c5c` (renamed
+  `…_finds_no_piece`), `id2_c15b`, `id2_c16a/b`, `id2_c17a`, `id2_c25a`, and the testkit styled helpers).
+  **Observation:** in C12(a) the shifted `sideboard_front` (its piece spans the whole canvas width) is clipped by the
+  shift, so the backstop fires on `fill`, not `position`; the row's outcome (backstop, `PLACEMENT_REASON`, no check
+  call) holds either way.
+
