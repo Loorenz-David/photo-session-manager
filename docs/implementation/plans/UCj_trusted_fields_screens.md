@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCj — Trusted fields, screens (book `08A` §7B.1–7B.4; `08C` §7A.5; E41; corrections "UC12–13 screens")
 
-**Tracker:** IMPLEMENTED (2026-12-16, codex, implement r1: U1 1cc60c4e, U2 872d9d1e; 21 rows tested in `ucj_trust_switches` and `ucj_review_lists`; build, typecheck, npm test green; no Rust change)
+**Tracker:** APPROVED (2026-12-16, opus, review r1: APPROVED_WITH_NOTES — perimeter = declared paths (1cc60c4e, 872d9d1e, f559c24a); review-mode checks green (form+settings 97 files / 609 tests, typecheck); 21 rows read at their boundaries; H1–H8 hold; no assumption contradicts 08A §7B / 08C §7A.5; notes N1–N4 in the lane backlog)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCi_trusted_fields.md`.)
@@ -230,3 +230,27 @@ In this worktree, on scratch data (`cd apps/desktop && PSM_DATA_DIR=$HOME/psm-uc
 - **Deviations.** `FormDialog.tsx` gains one prop line passing `trusted={trustedSuggestions}` to `AiReviewTab` (and the
   count beside the selectors); `AiReviewTab.tsx` gains the optional prop `trusted` besides the two empty-state lines —
   the tab has no other way to know the trusted count. No fixture edits, no Rust change.
+
+### 2026-12-16 · review r1 (opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git diff --stat 1cc60c4e^ f559c24a`: exactly the 18 declared paths (13 UI files, guide 01/02/04, the
+plan's Tracker/Review log, the implementer handoff); no Rust, no fixture edits.
+**Checks (Review mode, once, sequential).** `npx vitest run src/features/form src/features/settings` 97 files / 609
+tests passed · `npm run typecheck` exit 0. The implementer's closing stamp (build, typecheck, `npm test` 2379) stands.
+**Verified correct.** `waitsForReview` = `ai` ∧ `suggested` ∧ (`waits_for_review ?? true`): equal to the plan's form
+for every server row, since `mechanisms::review::waits_for_review` is true only on live `ai` + `suggested` rows; the
+only remaining `ai_status === 'suggested'` outside it is `AiPopover.tsx` (shows the popover's actions, not a list or
+count). `toReview`, `reviewEntries` (→ badge, landing via `waitingSuggestions`, `allChecked`), `acceptable`,
+`acceptAllKeys` and the Research panel's count all read the helper / `acceptedByAll`; the optimistic accept sets
+`waits_for_review: false`. `AiReviewTab` hunk = optional `trusted` prop + the note under both empty headings;
+`FormDialog` hunk = the selectors + one prop line (declared deviation). New texts only in `trustWords.ts` /
+`reviewWords.ts` (exact §4.5 strings); kit `Switch`, no new colour. Settings: the switch saves at once through the
+section's save, reverts and shows the section's alert on refusal, and on success invalidates `['form']`,
+`['research','status']`, `['research','overview']` (`refetchType: 'active'`); `fill_keys` edits never touch
+`trusted_keys` (D-R13). Tests C1–C7 (21 rows) each observe the row's outcome at its boundary and would fail on the
+wrong one (e.g. C4(a) a selector ignoring the field lists 3 rows; C7(a) counts an `accepted` row with
+`waits_for_review true` as not trusted; C3(d) runs the real `useReviewQueue`). H1–H8 hold (no backend, no write path,
+no platform concept in core).
+**Assumptions.** None contradicts the book; all five go to the owner in the narrative.
+**Notes (lane backlog `backlog_uc_review/UCj_trusted_fields_screens.md`).** N1 the records are read once per app run
+and never marked changed; N2 a switch saves the whole shown section (other unsaved edits included); N3 the
+FormDialog/AiReviewTab prop line (lane I merge); N4 two quick switches can flicker.
