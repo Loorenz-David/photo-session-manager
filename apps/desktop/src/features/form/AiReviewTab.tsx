@@ -12,6 +12,7 @@ import { STEP_LABEL } from './StepTabs';
 import { WriterBlock, writing } from './WriterBlock';
 import { MentionText } from '@/components/photo/PhotoMention';
 import { EvidenceLine, readFromPhotos } from './EvidenceLine';
+import { ReviewDrawings } from './ReviewDrawings';
 
 /** A field holding an AI suggestion to confirm, and the step it is on. */
 export type ReviewEntry = { field: FormField; group: Group };
@@ -230,6 +231,8 @@ type AiReviewTabProps = {
   sessionId?: number;
   /** W3: the writer's status (its block at the top of the tab) and a re-read after an answer or a dismissal. */
   writer?: { status: WriterStatus | null; reload: () => Promise<unknown> };
+  /** UCd (RV.4): where the Drawings section's large view opens (over the form's media column). */
+  drawingsContainer?: HTMLElement | null;
 };
 
 /**
@@ -243,6 +246,8 @@ export function AiReviewTab(props: AiReviewTabProps) {
     <>
       {block}
       <ReviewBody {...props} />
+      {/* UCd (RV.2, 08D §29): the drawings that need the owner, last in every branch. */}
+      <ReviewDrawings sessionId={props.sessionId} container={props.drawingsContainer} />
     </>
   );
 }

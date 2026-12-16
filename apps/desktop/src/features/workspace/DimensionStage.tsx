@@ -27,6 +27,8 @@ type DimensionStageProps = {
   onClose: () => void;
   /** IC4 (TP4): opened from Send back's "Tap the piece on the photo" — Photo in tap mode, with this note. */
   tapRequest?: { note: string | null } | null;
+  /** UCd (RV.4): where the view mounts (the product form's media column); absent → the strip's root, else the window. */
+  container?: HTMLElement | null;
 };
 
 /** The words of a refused tap: the day's limit as Send back says it, a busy run as the card says it (RT.3), else the engine's message. */
@@ -40,7 +42,7 @@ function refusal(cause: unknown): string {
  * switches to the photo it was drawn from; the state's reason and "Drawn without style — …" sit under it; the
  * state's actions below, Approve the only dark button.
  */
-export function DimensionStage({ card, index, total, photoUrl, handlers, placing, onPlacing, onClose, tapRequest = null }: DimensionStageProps) {
+export function DimensionStage({ card, index, total, photoUrl, handlers, placing, onPlacing, onClose, tapRequest = null, container = null }: DimensionStageProps) {
   const [showing, setShowing] = useState<'drawing' | 'photo'>(tapRequest ? 'photo' : 'drawing');
   /** IC4 (TP4): tap mode on the photo, the point marked, and the note that goes with it. */
   const [tapping, setTapping] = useState(tapRequest !== null);
@@ -66,8 +68,10 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
   useEffect(() => { root.current?.focus(); }, []);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      // A dialog or popover opened from here (Remove, Send back) owns the keys while it is open.
-      if (document.querySelector('[data-slot="dialog-content"], [data-slot="popover-content"]')) return;
+      // A dialog or popover opened from here (Remove, Send back) owns the keys while it is open. UCd (RV.4): the dialog the
+      // view is mounted in (the product form) does not count.
+      const above = document.querySelectorAll('[data-slot="dialog-content"], [data-slot="popover-content"]');
+      if (Array.from(above).some(element => !element.contains(root.current))) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -161,6 +165,6 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
           </>}
         </>}
     </section>,
-    document.getElementById(DIMENSION_STAGE_ROOT) ?? document.body,
+    container ?? document.getElementById(DIMENSION_STAGE_ROOT) ?? document.body,
   );
 }

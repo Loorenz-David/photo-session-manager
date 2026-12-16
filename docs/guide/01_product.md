@@ -81,7 +81,11 @@ What the person sees; the mechanics are in `02_architecture.md` §Research.
   preset default"), the suggestion, confidence, reason and sources, and the same actions as the pill
   (`SuggestionBody`, shared with the popover, so the same rules and undo apply): Looks right / Clear, or a
   conflict's Keep previous / Use suggestion / Edit, where Edit goes to the field on its own step. **Show field**
-  goes to the field and opens its popover. **Accept all** is at the top of the tab. **Every review button answers at
+  goes to the field and opens its popover. **Accept all** is at the top of the tab. **Drawings (UCd, 08D §29):** the tab
+  ends with a **Drawings** section listing the session's drawings that need the owner (needs points, needs check not
+  approved, failed, and to check not approved while drawings are approved before publishing) as the strip's own cards
+  and actions; their large view and Place points open over the form's photo column. They count in the tab's badge and
+  "n to review" and make the form open on AI review, but never hold back **All checked ✓** or the writer. **Every review button answers at
   the tap (CR17, 08A §7 (a)):** Accept / Looks right, Keep previous, Dismiss / Clear, a conflict's Use suggestion and
   Keep previous, and Accept all show their result at once (the row leaves, the count drops, the field shows the
   value); the work runs in order behind, the form is read again once when it is done, a refusal brings the suggestion

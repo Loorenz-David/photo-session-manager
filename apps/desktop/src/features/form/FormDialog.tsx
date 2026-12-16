@@ -42,6 +42,7 @@ import { FormPhotosProvider } from './FormPhotos';
 import { MetafieldInput, type FieldPresets } from './MetafieldInput';
 import type { ConflictActions } from './AiPopover';
 import { AiReviewTab, type ReviewEntry } from './AiReviewTab';
+import { useReviewDrawingsCount } from './ReviewDrawings';
 import { ResearchPanel } from './ResearchPanel';
 import { ReviewList } from './ReviewList';
 import { REVIEW_LABEL, REVIEW_STEP, STEP_LABEL, StepTabs, type Step } from './StepTabs';
@@ -274,6 +275,11 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
   // first read, so moving between steps afterwards is the owner's.
   const landed = useRef(!reviewFirst || Boolean(position));
   const waitingSuggestions = reviewEntries.length;
+  // UCd (RV.3, 08D §29): the drawings the AI review lists count in its badge and its landing, never in "All checked".
+  const drawingsToReview = useReviewDrawingsCount(sessionId);
+  const toReviewCount = reviewEntries.length + drawingsToReview;
+  /** UCd (RV.4): the layer over the media column where the Drawings section's large view opens. */
+  const [drawingsContainer, setDrawingsContainer] = useState<HTMLElement | null>(null);
   // W3 (WC3): AI review shows "All checked ✓" (every AI suggestion checked, research not running); closing Details or
   // leaving the session page then asks the writer for the texts, once, without a word to the owner.
   const researchRunning = researchState.status?.run?.state === 'running' || researchState.status?.run?.state === 'queued';
@@ -295,8 +301,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
     landed.current = true;
     // C4 (projection L5): a field the form has counts as a position: the form opens there, not on AI review.
     if (field && stepOf(field.key)) return;
-    if (waitingSuggestions > 0) setStep(REVIEW_STEP);
-  }, [form, waitingSuggestions]);
+    if (waitingSuggestions > 0 || drawingsToReview > 0) setStep(REVIEW_STEP);
+  }, [form, waitingSuggestions, drawingsToReview]);
   // C4: each new field request (its `n`) goes to the field's step and reveals it, as A11's "show field" does.
   const jumped = useRef<number | null>(null);
   useEffect(() => {
@@ -428,7 +434,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
           {/* MT2 (10I §What the photographer gets item 2): the tape button opens the measuring popup for this item. */}
           {sessionId !== undefined && <TapeButton sessionId={sessionId} itemType={savedType} />}
           <ReviewList
-            count={reviewEntries.length}
+            count={toReviewCount}
             onOpen={() => {
               setCustomizing(false);
               setStep(REVIEW_STEP);
@@ -453,14 +459,18 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
         </div>
       </header>
 
-      {form ? <StepTabs groups={form.groups} step={step} onStep={next => { if (next === REVIEW_STEP) setCustomizing(false); setStep(next); }} toReview={reviewEntries.length} /> : <PendingSteps />}
+      {form ? <StepTabs groups={form.groups} step={step} onStep={next => { if (next === REVIEW_STEP) setCustomizing(false); setStep(next); }} toReview={toReviewCount} /> : <PendingSteps />}
 
       {customizing && step !== REVIEW_STEP ? (
         <CustomizeMode key={step} itemType={itemType} group={step} definitions={definitions} onDone={finishCustomizing} />
       ) : (
         <>
           <div className="flex min-h-0 flex-1">
-            <MediaColumn photos={photos} step={step === REVIEW_STEP ? 'details' : step} onView={onLargePhoto} />
+            {/* UCd (RV.4): positioned so the Drawings section's large view opens over the media column; the empty layer takes no room. */}
+            <div className="relative flex min-h-0 shrink-0">
+              <MediaColumn photos={photos} step={step === REVIEW_STEP ? 'details' : step} onView={onLargePhoto} />
+              <div ref={setDrawingsContainer} data-drawings-stage />
+            </div>
             <section ref={fieldsSection} onScroll={event => onPosition?.({ step, scroll: event.currentTarget.scrollTop })} className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5" aria-label={step === REVIEW_STEP ? REVIEW_LABEL : `${STEP_LABEL[step]} fields`}>
               {readFailed && (
                 <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -489,6 +499,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                   nextToReview={review && { left: review.left, onNext: () => { writerAsked.current = true; close(); review.onNext(); } }}
                   sessionId={sessionId}
                   writer={sessionId !== undefined ? writer : undefined}
+                  drawingsContainer={drawingsContainer}
                 />
               )}
               {form && !reading && step === 'product' && sessionId !== undefined && (

@@ -453,3 +453,12 @@ src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
 | **the backstop's position/fill** (`POSITION_MAX`, `FILL_MAX`, `placement_differs`) or the style crop (`style_rect`, `run::style_box`) | the check unit (`run.rs`) compares the raw drawing with the mask cropped to `style_box`; test fakes answer a recorded drawing as its crop (`fakes::drawing_of_crop`), so a change to `style_rect` changes what every styled test's answer is; tests `ucc_c12*`, `ucc_centre.rs` |
 | **the delivered drawing's crop** (`crop_to_silhouette`, `SILHOUETTE_BORDER_SHARE`) | every stored drawing's size and so every pixel position in a geometry (`points_get` reports the cropped size); tests that pin pixels compute the crop (`id2_runs.rs` `delivered_sha`, `crop_origin`; `cr39` `LEFT_X`/`RIGHT_X`) |
 | **`guide-advice`** or `illustrator::advice::spec_advice` | the advice words mirror the three sentences of `SETUP_INSTRUCTION` (`setup.rs`); `cr39`'s `SETUP_TEXT` pins the instruction; tests `ucc_advice.rs`, `ucc_c13` |
+
+## Drawings in the AI review (UCd, 2026-12-16; book `08D` §29; `master_plan_uc_illustrator.md` §6 RV)
+
+| If you change… | Check… |
+|---|---|
+| **which drawings need the owner** (`reviewDrawings` in `features/form/ReviewDrawings.tsx`) | the section, the AI review badge, "n to review" and the form's landing all read it (`useReviewDrawingsCount`); tests `ucd_review_drawings.test.tsx` `ucd_c1*`, `ucd_c4`, `ucd_c5*` |
+| **the review counts** (`FormDialog` `toReviewCount`) | they read suggestions **plus** listed drawings; **"All checked ✓"** (`allChecked`) and the writer's request read suggestions only, so a drawing never holds them back (`ucd_c6`) |
+| **the strip's handlers or open-view state** (`features/workspace/useDimensionStage.ts`) | the strip and the AI review section share them: a change reaches both (`ucd_c3` drives both) |
+| **where the large view mounts** (`DimensionStage` `container`, the strip's `#dimension-stage-root`) | the form passes its `[data-drawings-stage]` layer over `MediaColumn`; Esc ignores the dialog the view is mounted in (other dialogs and popovers still own the keys); test `ucd_c7` |

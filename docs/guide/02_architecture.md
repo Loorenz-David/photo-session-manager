@@ -1702,7 +1702,10 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   event `illustrations_changed {session_id}`; the cut-out is `VisionCutout` (tests: `ResearchTestSeams.cutout`).
 - **Screens** (ID3; words and layout from `docs/intention/evidence/design/08D_dimension_illustrator.html`):
   - *Workspace* (`features/workspace/`): `DimensionsStrip.tsx` (+ `useIllustrations.ts`) below Condition holds the
-    list, the Remove dialog and which view is open. `DimensionCard.tsx` is one view's card and owns the per-state
+    list and the Remove dialog (`RemoveDrawingDialog`); the handlers and which view is open live in
+    `useDimensionStage.ts` (UCd), shared with the form's AI review section `features/form/ReviewDrawings.tsx`
+    (`reviewDrawings` is the listing rule RV.1, `useReviewDrawingsCount` the form's badge/landing count; its large view
+    portals into the form's `[data-drawings-stage]` layer over `MediaColumn` through `DimensionStage`'s `container`). `DimensionCard.tsx` is one view's card and owns the per-state
     tables (`pillOf`, `wordsOf`, `actionsOf`, `primaryOf`) that the large view reuses through `DimensionActions`.
     `DimensionStage.tsx` is the large view, a portal into `#dimension-stage-root` (rendered by `Stage.tsx`, over the
     photo); a photo choice closes it, including a choice of the current photo. Arrow keys reach the workspace and
