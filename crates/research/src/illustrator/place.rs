@@ -26,7 +26,8 @@ use psm_illustrate::{
         Side, SpotRef, Unplaced, place, place_parts,
     },
     mask::Mask,
-    spots::{PartsQuestion, SpotMap},
+    measured::{Scale, ScaleSource, SpotEnd, complete, correct, scale_of},
+    spots::{PartsQuestion, SpotMap, split_span},
 };
 use rusqlite::OptionalExtension;
 use serde_json::{Value as Json, json};
@@ -90,6 +91,10 @@ mod uca_failure_tests {
 pub const BACKSTOP_REASON: &str = "The drawing's shape differs from the photo";
 /// DI3.5: no cut-out and no style.
 pub const NO_CUTOUT_REASON: &str = "The piece could not be cut out of the photo";
+/// CS.1 (UCc): no cut-out, so no style call; the run fails with this reason.
+pub const NO_PIECE_REASON: &str = "Could not find the piece in the photo";
+/// CS.2 (UCc): the backstop's reason when the drawing's position or fill differs from the photo.
+pub const PLACEMENT_REASON: &str = "The drawing's position or size differs from the photo";
 /// DI1.5: a value whose unit has no declared length.
 pub const UNKNOWN_UNIT: &str = "unknown unit";
 
@@ -494,8 +499,21 @@ pub fn store_layout_version(
 
 /// LA6 (g) (CR36): the placements of a settled drawing with no call: the stored geometry for the
 /// lines that have an entry in it, and the rule (`place_lines` with no model answer, the human
-/// points kept) for the others (a sum line the update added has none).
+/// points kept) for the others (a sum line the update added has none). MV.2 (UCc): the stored
+/// model points are checked against the values of now (a value recomposition corrects them).
 pub fn settled_placements(
+    geometry: &str,
+    silhouette: &Mask,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
+    let placed = settled_unmeasured(geometry, silhouette, guide, lines, human, values);
+    measure_lines(silhouette, guide, lines, placed, &SpotMap::new(), human, values).0
+}
+
+fn settled_unmeasured(
     geometry: &str,
     silhouette: &Mask,
     guide: &DimensionGuide,
@@ -740,7 +758,10 @@ pub fn part_humans(
 }
 
 /// DI2.7 precedence per line: human, else the model's spots, else the rule; a parts line by
-/// `place_parts` with the model's parts of that line and its `m` entries (LC6 (f)).
+/// `place_parts` with the model's parts of that line and its `m` entries (LC6 (f)); PM.3: one
+/// model span where `m ≥ 2` parts are expected is split in the proportions of the entries' cm
+/// (the stored `model` keeps the span). MV (UCc): the measured values then check and complete
+/// the model points (`measure_lines`).
 pub fn place_lines(
     silhouette: &Mask,
     guide: &DimensionGuide,
@@ -750,18 +771,35 @@ pub fn place_lines(
     human: &HashMap<String, NormEnds>,
     values: &ValuesSnapshot,
 ) -> Vec<(LineSpec, Placed)> {
-    lines
+    place_lines_measured(silhouette, guide, lines, spots, parts, human, values).0
+}
+
+/// `place_lines` with the lines MV changed (for the run's `illustrator.measured` log).
+pub fn place_lines_measured(
+    silhouette: &Mask,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    spots: &SpotMap,
+    parts: &ModelParts,
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> (Vec<(LineSpec, Placed)>, Vec<Measured>) {
+    let placed: Vec<(LineSpec, Placed)> = lines
         .iter()
         .map(|line| {
             let spec = line_spec(line);
             let placed = if matches!(spec.rule, Rule::Parts { .. }) {
                 let m = part_count(guide, line, values);
                 let model = parts.get(&spec.id).cloned();
+                let split = match model.as_deref() {
+                    Some([span]) if m >= 2 => Some(split_span(*span, &part_entries_cm(guide, line, values))),
+                    _ => None,
+                };
                 Placed::Parts {
                     placement: place_parts(
                         silhouette,
                         &spec,
-                        model.as_deref(),
+                        split.as_deref().or(model.as_deref()),
                         &part_humans(human, &spec.id, m),
                         m,
                     ),
@@ -790,7 +828,150 @@ pub fn place_lines(
             };
             (landed, placed)
         })
-        .collect()
+        .collect();
+    measure_lines(silhouette, guide, lines, placed, spots, human, values)
+}
+
+/// PM.3: a parts line's entries in cm, in entry order (as the labels read them).
+fn part_entries_cm(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> Vec<f64> {
+    line_key(guide, line)
+        .and_then(|key| values.get(&key))
+        .map(|value| lengths::entries_cm(value))
+        .unwrap_or_default()
+}
+
+/// MV: a line's value in cm — a decimal field, or the sum of a list's entries, summed over a sum
+/// line's fields; `None` when a field has no value or holds no decimal (a Dimension value).
+pub fn line_cm(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> Option<f64> {
+    let keys = line_keys(guide, line);
+    if keys.is_empty() {
+        return None;
+    }
+    let mut total = 0.0;
+    for key in keys {
+        let entries = lengths::entries_cm(values.get(&key)?);
+        if entries.is_empty() {
+            return None;
+        }
+        total += entries.iter().sum::<f64>();
+    }
+    Some(total)
+}
+
+/// MV.4: one line whose model points the measured values changed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Measured {
+    pub line_id: String,
+    /// `"corrected"` (MV.2) or `"completed"` (MV.3).
+    pub kind: &'static str,
+    /// The model pair's length in drawing pixels (0 for a completed line).
+    pub model_px: f64,
+    /// The measured length: cm × the view's scale.
+    pub measured_px: f64,
+}
+
+/// MV.1: the view's scale from its lines placed by rule (`extent`, `gap`, straight) with a value.
+fn view_scale(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    placed: &[(LineSpec, Placed)],
+    values: &ValuesSnapshot,
+) -> Scale {
+    let sources: Vec<ScaleSource> = lines
+        .iter()
+        .zip(placed)
+        .filter_map(|(line, (spec, placed))| {
+            if !matches!(spec.rule, Rule::Extent | Rule::Gap { .. })
+                || spec.direction != psm_illustrate::lines::Direction::Straight
+            {
+                return None;
+            }
+            let Placed::One(Placement::Placed(ends)) = placed else {
+                return None;
+            };
+            Some(ScaleSource {
+                ends: ends.clone(),
+                cm: line_cm(guide, line, values)?,
+            })
+        })
+        .collect();
+    scale_of(&sources)
+}
+
+/// MV.2–MV.4: with the view's scale, a model-placed `spots`/`example` line with a value and no
+/// human points is corrected when more than 8 % off; a straight `spots` line with one named end
+/// found is completed. Human points always win; changed points stay model points.
+pub fn measure_lines(
+    silhouette: &Mask,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    mut placed: Vec<(LineSpec, Placed)>,
+    spots: &SpotMap,
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> (Vec<(LineSpec, Placed)>, Vec<Measured>) {
+    let scale = view_scale(guide, lines, &placed, values);
+    let mut notes = Vec::new();
+    if scale.horizontal.is_none() && scale.vertical.is_none() {
+        return (placed, notes);
+    }
+    let per_cm = |a: (f64, f64), b: (f64, f64)| {
+        if (b.0 - a.0).abs() >= (b.1 - a.1).abs() {
+            scale.horizontal
+        } else {
+            scale.vertical
+        }
+    };
+    for (line, (spec, slot)) in lines.iter().zip(placed.iter_mut()) {
+        if human.contains_key(&spec.id) {
+            continue;
+        }
+        let Some(cm) = line_cm(guide, line, values) else {
+            continue;
+        };
+        let Placed::One(placement) = slot else {
+            continue;
+        };
+        match placement {
+            Placement::Placed(ends) => {
+                if let Some(fixed) = correct(ends, spec, cm, &scale, silhouette) {
+                    let model_px = (ends.b.0 - ends.a.0).hypot(ends.b.1 - ends.a.1);
+                    notes.push(Measured {
+                        line_id: spec.id.clone(),
+                        kind: "corrected",
+                        model_px,
+                        measured_px: cm * per_cm(ends.a, ends.b).unwrap_or(0.0),
+                    });
+                    *ends = fixed;
+                }
+            }
+            Placement::Unplaced(Unplaced::SpotNotFound(_)) => {
+                let Rule::Spots {
+                    a: SpotRef::Named(a),
+                    b: SpotRef::Named(b),
+                } = &spec.rule
+                else {
+                    continue;
+                };
+                let found = match (spots.get(a), spots.get(b)) {
+                    (Some(p), None) => SpotEnd::A(*p),
+                    (None, Some(q)) => SpotEnd::B(*q),
+                    _ => continue,
+                };
+                if let Some(done) = complete(spec, found, cm, &scale, silhouette) {
+                    notes.push(Measured {
+                        line_id: spec.id.clone(),
+                        kind: "completed",
+                        model_px: 0.0,
+                        measured_px: (done.b.0 - done.a.0).hypot(done.b.1 - done.a.1),
+                    });
+                    *placement = Placement::Placed(done);
+                }
+            }
+            Placement::Unplaced(_) => {}
+        }
+    }
+    (placed, notes)
 }
 
 /// LC6 (d): the parts questions of a view: each parts line with at least one entry and some part
@@ -819,7 +1000,8 @@ pub fn parts_questions(
         .collect()
 }
 
-/// The model's parts of each parts line from one answer, by the line's `(part, side)`.
+/// The model's parts of each parts line from one answer, by the line's `(part, side)` (PM.1:
+/// the part word trimmed and lower case, as `accept_parts` keys the answers).
 pub fn model_parts_of(lines: &[GuideLine], found: &FoundParts) -> ModelParts {
     lines
         .iter()
@@ -829,7 +1011,7 @@ pub fn model_parts_of(lines: &[GuideLine], found: &FoundParts) -> ModelParts {
                 return None;
             };
             found
-                .get(&(part.clone(), side_name(spec.side).to_owned()))
+                .get(&(part.trim().to_lowercase(), side_name(spec.side).to_owned()))
                 .map(|parts| (spec.id.clone(), parts.clone()))
         })
         .collect()

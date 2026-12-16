@@ -265,7 +265,7 @@ fn full() -> Fx {
     fakes
         .cutout
         .set(FakeCutout::new(silhouette("sideboard_front")));
-    fakes.image.reply(drawing("sideboard_front"), None);
+    fakes.image.reply(psm_research::fakes::drawing_of_crop(&drawing("sideboard_front")), None);
     fakes
         .model
         .reply(Stage::Check, "check:1", check_answer("sideboard_front"));

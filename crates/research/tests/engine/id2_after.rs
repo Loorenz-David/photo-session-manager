@@ -502,8 +502,9 @@ fn id2_c25a_use_other_attempt_swaps_and_places() {
     let calls = all_calls(&s);
     svc(&s).illustration_use_other(row.id).unwrap();
     let d = s.drawing_of(photo);
-    assert_eq!(d.drawing_sha, sha(&first));
-    assert_eq!(d.other_sha.as_deref(), Some(sha(&second).as_str()));
+    // UCc CS.3: the attempts are delivered cropped to their silhouettes.
+    assert_eq!(d.drawing_sha, delivered_sha(&first));
+    assert_eq!(d.other_sha.as_deref(), Some(delivered_sha(&second).as_str()));
     let runs = s.runs();
     assert_eq!(job_of(&runs[1]).unwrap().kind, RunKind::Place);
     s.h.tick(0);

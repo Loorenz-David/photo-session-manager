@@ -358,7 +358,7 @@ mod u2 {
         fn styled(&self, name: &str) {
             let fakes = self.a.research_fakes();
             fakes.cutout.set(FakeCutout::new(silhouette(name)));
-            fakes.image.reply(drawing(name), None);
+            fakes.image.reply(psm_research::fakes::drawing_of_crop(&drawing(name)), None);
             fakes
                 .model
                 .reply(Stage::Check, "check:1", check_answer("sideboard_front"));

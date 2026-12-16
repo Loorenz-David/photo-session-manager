@@ -26,7 +26,7 @@ use psm_research::{
     domain::{RunState, RunTrigger, Stage},
     fakes::{self, FakeImageEdit, FakeModel},
     illustrate::{
-        clear::clear_white,
+        clear::{SILHOUETTE_BORDER_SHARE, clear_white, crop_to_silhouette},
         cutout::FakeCutout,
         mask::Mask,
         ports::{STYLE_INSTRUCTION, spots_input_text, style_prompt},
@@ -71,11 +71,40 @@ pub(crate) fn png(rgb: &image::RgbImage) -> Vec<u8> {
         .unwrap();
     out
 }
-/// The same drawing with other bytes (one white pixel a shade off): another attempt.
+/// The same drawing with other bytes: another attempt. UCc: the changed pixel is the one at the
+/// centre of the piece's box, a shade off and no whiter, so the bytes still differ after the
+/// style crop and the silhouette crop (CS.3) and the silhouette stays the same.
 pub(crate) fn tweaked(bytes: &[u8]) -> Vec<u8> {
     let mut rgb = image::load_from_memory(bytes).unwrap().to_rgb8();
-    rgb.put_pixel(0, 0, image::Rgb([250, 250, 250]));
+    let b = clear_white(&rgb).silhouette.bbox().unwrap();
+    let (x, y) = ((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
+    let mut p = *rgb.get_pixel(x, y);
+    p.0 = if p.0.iter().all(|c| *c >= 245) {
+        if p.0 == [250, 250, 250] { [251, 251, 251] } else { [250, 250, 250] }
+    } else {
+        [p.0[0] ^ 1, p.0[1], p.0[2]]
+    };
+    rgb.put_pixel(x, y, p);
     png(&rgb)
+}
+/// UCc CS.3: the SHA-256 of the PNG delivered for a style answer `png` given through
+/// `Ill::style`/`style_for` (its style crop, then cropped to its silhouette with the border).
+pub(crate) fn delivered_sha(png: &[u8]) -> String {
+    let answered = fakes::drawing_of_crop(png);
+    let rgb = image::load_from_memory(&answered).unwrap().to_rgb8();
+    sha(&psm_research::illustrator::images::rgb_png(&crop_to_silhouette(
+        &rgb,
+        SILHOUETTE_BORDER_SHARE,
+    ))
+    .unwrap())
+}
+/// UCc CS.3: where the delivered drawing of the recorded drawing `name` starts on the recorded
+/// canvas (its silhouette box less the border; negative where the border passes the canvas edge),
+/// so recorded-canvas pixels map to delivered ones by subtracting it.
+pub(crate) fn crop_origin(name: &str) -> (f64, f64) {
+    let b = silhouette(name).bbox().unwrap();
+    let border = (SILHOUETTE_BORDER_SHARE * f64::from(b.width().max(b.height()))).round();
+    (f64::from(b.x0) - border, f64::from(b.y0) - border)
 }
 /// `sideboard_front` with the right front leg erased (fixtures README: white box over x
 /// 75.5–80 %, y 58.5–71 %).
@@ -268,11 +297,23 @@ impl Ill {
         photo
     }
 
+    /// The style call answers `png` as a drawing of the crop it is sent (UCc CS.2: the recorded
+    /// whole-photo drawing cut to its own style crop, `fakes::drawing_of_crop`).
     pub(crate) fn style(&self, png: Vec<u8>) {
+        self.h
+            .ill
+            .image
+            .reply(fakes::drawing_of_crop(&png), Some(usage()));
+    }
+    /// The style call answers exactly `png` (no crop).
+    pub(crate) fn style_exact(&self, png: Vec<u8>) {
         self.h.ill.image.reply(png, Some(usage()));
     }
     pub(crate) fn style_for(&self, unit: &str, png: Vec<u8>) {
-        self.h.ill.image.reply_for(unit, png, Some(usage()));
+        self.h
+            .ill
+            .image
+            .reply_for(unit, fakes::drawing_of_crop(&png), Some(usage()));
     }
     pub(crate) fn cut(&self, name: &str) {
         self.h.ill.cutout.set(FakeCutout::new(silhouette(name)));
@@ -580,11 +621,13 @@ fn id2_c15b_webp_values_and_geometry() {
     let geometry: Json = serde_json::from_str(&front.geometry).unwrap();
     let expected: Json = serde_json::from_slice(&fx("expected.json")).unwrap();
     let e = &expected["pieces"]["sideboard_front"]["extent"];
+    // UCc CS.3: the delivered drawing is the recorded one cropped to its silhouette.
+    let (ox, oy) = crop_origin("sideboard_front");
     let (x0, x1, y0, y1) = (
-        e["x0"].as_f64().unwrap(),
-        e["x1"].as_f64().unwrap(),
-        e["y0"].as_f64().unwrap(),
-        e["y1"].as_f64().unwrap(),
+        e["x0"].as_f64().unwrap() - ox,
+        e["x1"].as_f64().unwrap() - ox,
+        e["y0"].as_f64().unwrap() - oy,
+        e["y1"].as_f64().unwrap() - oy,
     );
     let lines: Vec<&Json> = geometry.as_object().unwrap().values().collect();
     assert_eq!(lines.len(), 2);
@@ -689,8 +732,8 @@ fn id2_c16a_findings_then_a_second_attempt_passes() {
     );
     assert_eq!(s.view(s.front).state, IllustrationState::ToCheck);
     let d = s.drawing_of(photo);
-    assert_eq!(d.drawing_sha, sha(&second));
-    assert_eq!(d.other_sha.as_deref(), Some(sha(&first).as_str()));
+    assert_eq!(d.drawing_sha, delivered_sha(&second));
+    assert_eq!(d.other_sha.as_deref(), Some(delivered_sha(&first).as_str()));
 }
 
 #[test]
@@ -717,10 +760,13 @@ fn id2_c16b_findings_twice_needs_check_and_both_kept() {
     );
     let d = s.drawing_of(photo);
     assert_eq!(d.check, CheckOutcome::Findings);
-    assert_eq!(d.drawing_sha, sha(&second));
-    assert_eq!(d.other_sha.as_deref(), Some(sha(&first).as_str()));
+    assert_eq!(d.drawing_sha, delivered_sha(&second));
+    assert_eq!(d.other_sha.as_deref(), Some(delivered_sha(&first).as_str()));
     let files = psm_research::illustrator::files::IllustrationFiles::new(&s.h.app.app.paths.root);
-    assert!(files.png_path(&d.drawing_sha).is_file() && files.png_path(&sha(&first)).is_file());
+    assert!(
+        files.png_path(&d.drawing_sha).is_file()
+            && files.png_path(&delivered_sha(&first)).is_file()
+    );
 }
 
 // ---- C17: backstop ---------------------------------------------------------------------------
@@ -728,9 +774,17 @@ fn id2_c16b_findings_twice_needs_check_and_both_kept() {
 #[test]
 fn id2_c17a_backstop_skips_the_check() {
     let s = ill();
-    s.h.ill
-        .cutout
-        .set(FakeCutout::new(silhouette("table_main")));
+    // UCc: the cut-out is the chair's own silhouette turned 180° inside its box — the same box,
+    // fill and centre (the position/fill backstop passes), a different shape (IoU < 0.5).
+    let upright = silhouette("dchairA_main");
+    let b = upright.bbox().unwrap();
+    let mut turned = Mask::new(upright.width, upright.height);
+    for y in b.y0..=b.y1 {
+        for x in b.x0..=b.x1 {
+            turned.set(x, y, upright.get(b.x0 + b.x1 - x, b.y0 + b.y1 - y));
+        }
+    }
+    s.h.ill.cutout.set(FakeCutout::new(turned));
     s.style(drawing("dchairA_main"));
     let photo = s.shoot(1, "dchairA_main");
     s.draw();
@@ -744,6 +798,8 @@ fn id2_c17a_backstop_skips_the_check() {
     assert!(d.iou.unwrap() < 0.5);
 }
 
+/// UCc re-derivation (CS.1): old = no cut-out, style and check run, `to_check`; new = no call,
+/// the run `failed`, the view `failed` with `NO_PIECE_REASON`.
 #[test]
 fn id2_c17b_no_cutout_the_check_decides() {
     let s = ill();
@@ -753,11 +809,11 @@ fn id2_c17b_no_cutout_the_check_decides() {
     s.shoot(1, "sideboard_front");
     s.draw();
     let run = s.run();
-    assert_eq!(
-        s.calls(run.id),
-        vec![answered("style", "style:1"), answered("check", "check:1")]
-    );
-    assert_eq!(s.view(s.front).state, IllustrationState::ToCheck);
+    assert_eq!(s.calls(run.id), Vec::<(String, String, String)>::new());
+    assert_eq!(run.state, RunState::Failed);
+    let front = s.view(s.front);
+    assert_eq!(front.state, IllustrationState::Failed);
+    assert_eq!(front.reason.as_deref(), Some(place::NO_PIECE_REASON));
 }
 
 // ---- C18: fallbacks --------------------------------------------------------------------------
@@ -865,7 +921,8 @@ fn id2_c18d_nothing_delivered_the_run_fails() {
     assert_eq!(run.state, RunState::Failed);
     let front = s.view(s.front);
     assert_eq!(front.state, IllustrationState::Failed);
-    assert_eq!(front.reason.as_deref(), Some(place::NO_CUTOUT_REASON));
+    // UCc re-derivation (CS.1): old `NO_CUTOUT_REASON` → new `NO_PIECE_REASON`.
+    assert_eq!(front.reason.as_deref(), Some(place::NO_PIECE_REASON));
     assert_eq!(s.drawing_count(), 0);
 }
 
