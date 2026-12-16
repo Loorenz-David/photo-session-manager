@@ -6,7 +6,7 @@ use psm_integrations::measuring::reekon::{
     adapter::LinkFactory,
     advert::Advert,
     fixtures::tape_advert,
-    link::{BleLink, LinkError, LinkEvent},
+    link::{BleLink, LinkError, LinkEvent, LinkState, PeerId},
     uuids::*,
 };
 use std::{
@@ -33,7 +33,7 @@ pub fn advert() -> Advert {
 pub struct Script {
     /// Every call, in order: `start_scan:<uuids>`, `stop_scan`, `connect:<peer>`,
     /// `discover:<peer>`, `read:<peer>:<uuid>`, `mtu:<peer>`, `subscribe:<peer>:<uuid>`,
-    /// `write:<peer>:<uuid>:<hex>`, `disconnect:<peer>`.
+    /// `write:<peer>:<uuid>:<hex>`, `disconnect:<peer>`, `retrieve:<uuids>`, `power`, `forget`.
     pub calls: Vec<String>,
     /// Handed out by the next `events()`.
     pub events: VecDeque<LinkEvent>,
@@ -44,6 +44,13 @@ pub struct Script {
     pub fail: Option<String>,
     /// Pushed to `events` when the Request Unsynced write is answered.
     pub on_write: Option<LinkEvent>,
+    /// UCg: the peers `retrieve_connected` answers (the system holds them connected).
+    pub retrieved: Vec<String>,
+    /// UCg: what `power()` answers (`None` = `PoweredOn`).
+    pub power: Option<LinkState>,
+    /// UCg: a call whose recorded text starts with this never completes (a CoreBluetooth call
+    /// without its own timeout); the adapter's step bound must end it.
+    pub hang: Option<String>,
 }
 
 impl Script {
@@ -101,34 +108,57 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+fn list(uuids: &[Uuid]) -> String {
+    uuids
+        .iter()
+        .map(Uuid::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+impl ScriptedLink {
+    /// Records `name`; a scripted hang never completes (the script's lock is released first).
+    async fn call(&self, name: String) -> Result<(), LinkError> {
+        let (hangs, result) = {
+            let mut s = self.0.lock().unwrap();
+            let hangs = s.hang.as_deref().is_some_and(|h| name.starts_with(h));
+            (hangs, s.call(name))
+        };
+        if hangs {
+            std::future::pending::<()>().await;
+        }
+        result
+    }
+}
+
 #[async_trait]
 impl BleLink for ScriptedLink {
     async fn events(&mut self) -> Vec<LinkEvent> {
         self.0.lock().unwrap().events.drain(..).collect()
     }
     async fn start_scan(&mut self, services: Vec<Uuid>) -> Result<(), LinkError> {
-        let list = services
-            .iter()
-            .map(Uuid::to_string)
-            .collect::<Vec<_>>()
-            .join(",");
-        self.0.lock().unwrap().call(format!("start_scan:{list}"))
+        self.call(format!("start_scan:{}", list(&services))).await
     }
     async fn stop_scan(&mut self) -> Result<(), LinkError> {
-        self.0.lock().unwrap().call("stop_scan".into())
+        self.call("stop_scan".into()).await
     }
     async fn connect(&mut self, peer: &str, _timeout_ms: u64) -> Result<(), LinkError> {
-        self.0.lock().unwrap().call(format!("connect:{peer}"))
+        self.call(format!("connect:{peer}")).await
     }
     async fn discover(&mut self, peer: &str) -> Result<Vec<Uuid>, LinkError> {
-        let mut s = self.0.lock().unwrap();
-        s.call(format!("discover:{peer}"))?;
-        Ok(s.services.clone())
+        self.call(format!("discover:{peer}")).await?;
+        Ok(self.0.lock().unwrap().services.clone())
     }
     async fn read(&mut self, peer: &str, characteristic: Uuid) -> Result<Vec<u8>, LinkError> {
-        let mut s = self.0.lock().unwrap();
-        s.call(format!("read:{peer}:{characteristic}"))?;
-        Ok(s.reads.get(&characteristic).cloned().unwrap_or_default())
+        self.call(format!("read:{peer}:{characteristic}")).await?;
+        Ok(self
+            .0
+            .lock()
+            .unwrap()
+            .reads
+            .get(&characteristic)
+            .cloned()
+            .unwrap_or_default())
     }
     async fn write_with_response(
         &mut self,
@@ -136,25 +166,33 @@ impl BleLink for ScriptedLink {
         characteristic: Uuid,
         bytes: &[u8],
     ) -> Result<(), LinkError> {
+        self.call(format!("write:{peer}:{characteristic}:{}", hex(bytes)))
+            .await?;
         let mut s = self.0.lock().unwrap();
-        s.call(format!("write:{peer}:{characteristic}:{}", hex(bytes)))?;
         if let Some(event) = s.on_write.take() {
             s.events.push_back(event);
         }
         Ok(())
     }
     async fn subscribe(&mut self, peer: &str, characteristic: Uuid) -> Result<(), LinkError> {
-        self.0
-            .lock()
-            .unwrap()
-            .call(format!("subscribe:{peer}:{characteristic}"))
+        self.call(format!("subscribe:{peer}:{characteristic}")).await
     }
     async fn mtu(&mut self, peer: &str) -> Result<u16, LinkError> {
-        let mut s = self.0.lock().unwrap();
-        s.call(format!("mtu:{peer}"))?;
-        Ok(s.mtu)
+        self.call(format!("mtu:{peer}")).await?;
+        Ok(self.0.lock().unwrap().mtu)
     }
     async fn disconnect(&mut self, peer: &str) -> Result<(), LinkError> {
-        self.0.lock().unwrap().call(format!("disconnect:{peer}"))
+        self.call(format!("disconnect:{peer}")).await
+    }
+    async fn retrieve_connected(&mut self, services: Vec<Uuid>) -> Result<Vec<PeerId>, LinkError> {
+        self.call(format!("retrieve:{}", list(&services))).await?;
+        Ok(self.0.lock().unwrap().retrieved.clone())
+    }
+    async fn power(&mut self) -> Result<LinkState, LinkError> {
+        self.call("power".into()).await?;
+        Ok(self.0.lock().unwrap().power.unwrap_or(LinkState::PoweredOn))
+    }
+    async fn forget(&mut self) -> Result<(), LinkError> {
+        self.call("forget".into()).await
     }
 }

@@ -429,9 +429,15 @@ fn mt5_c6c_bluetooth_off_on_and_denied() {
             "status Reconnecting".into()
         ]
     );
+    // UCg (AT.6, declared re-derivation): back on after off, the adapter re-reads the power and
+    // forgets stale handles before the fast phase scans (was `[start_scan:<BATTERY>]`).
     assert_eq!(
         rig.calls()[calls..],
-        [format!("start_scan:{BATTERY_SERVICE}")]
+        [
+            "power".to_string(),
+            "forget".into(),
+            format!("start_scan:{BATTERY_SERVICE}")
+        ]
     );
 
     let tape = ReekonTape::manual(

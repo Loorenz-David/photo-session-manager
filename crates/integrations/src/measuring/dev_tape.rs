@@ -66,6 +66,8 @@ impl TapePort for DevTape {
         self.emit(TapeEvent::Status(TapeStatus::Reconnecting));
         self.emit(TapeEvent::Status(TapeStatus::Connected));
     }
+    /// The development tape is always connected: nothing to attend.
+    fn attend(&self, _on: bool) {}
     fn capabilities(&self) -> TapeCapabilities {
         TapeCapabilities {
             marks_origin: false,

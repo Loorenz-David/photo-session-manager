@@ -26,6 +26,7 @@ impl TapePort for NoTape {
     }
     fn scan(&self, _on: bool) {}
     fn reconnect(&self) {}
+    fn attend(&self, _on: bool) {}
     fn capabilities(&self) -> TapeCapabilities {
         TapeCapabilities {
             marks_origin: false,

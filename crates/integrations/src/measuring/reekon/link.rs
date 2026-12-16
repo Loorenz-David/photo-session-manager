@@ -2,8 +2,8 @@ pub use super::advert::Advert;
 use async_trait::async_trait;
 use btleplug::{
     api::{
-        Central, CentralEvent, CentralState, Manager as _, Peripheral as _, ScanFilter,
-        ValueNotification, WriteType,
+        Central, CentralEvent, CentralState, Manager as _, Peripheral as _,
+        RetrievePeripheralsOptions, ScanFilter, ValueNotification, WriteType,
     },
     platform::{Adapter, Manager, Peripheral},
 };
@@ -66,6 +66,15 @@ pub trait BleLink: Send {
     async fn subscribe(&mut self, peer: &str, characteristic: Uuid) -> Result<(), LinkError>;
     async fn mtu(&mut self, peer: &str) -> Result<u16, LinkError>;
     async fn disconnect(&mut self, peer: &str) -> Result<(), LinkError>;
+    /// UCg (AT.1): the peripherals the system holds connected that offer one of `services`
+    /// (CoreBluetooth's retrieve-connected). They carry no advert; each id is usable like a
+    /// scanned one.
+    async fn retrieve_connected(&mut self, services: Vec<Uuid>) -> Result<Vec<PeerId>, LinkError>;
+    /// UCg (AT.6): the adapter's power state as the system reports it now.
+    async fn power(&mut self) -> Result<LinkState, LinkError>;
+    /// UCg (AT.6): forget every known peripheral handle (never called while a peer is
+    /// connected: CoreBluetooth would disconnect it silently).
+    async fn forget(&mut self) -> Result<(), LinkError>;
 }
 
 pub struct BtleplugLink {
@@ -74,6 +83,13 @@ pub struct BtleplugLink {
     notifications: HashMap<PeerId, Pin<Box<dyn Stream<Item = ValueNotification> + Send>>>,
     peers: HashMap<PeerId, Peripheral>,
     initial: VecDeque<LinkEvent>,
+}
+fn link_state(state: CentralState) -> LinkState {
+    match state {
+        CentralState::PoweredOn => LinkState::PoweredOn,
+        CentralState::PoweredOff => LinkState::PoweredOff,
+        _ => LinkState::Unknown,
+    }
 }
 fn map_error(e: btleplug::Error) -> LinkError {
     match e {
@@ -97,11 +113,7 @@ impl BtleplugLink {
             .into_iter()
             .next()
             .ok_or(LinkError::DeviceNotFound)?;
-        let state = match adapter.adapter_state().await.map_err(map_error)? {
-            CentralState::PoweredOn => LinkState::PoweredOn,
-            CentralState::PoweredOff => LinkState::PoweredOff,
-            _ => LinkState::Unknown,
-        };
+        let state = link_state(adapter.adapter_state().await.map_err(map_error)?);
         let central = adapter.events().await.map_err(map_error)?;
         Ok(Self {
             adapter,
@@ -166,11 +178,7 @@ impl BleLink for BtleplugLink {
                     self.notifications.remove(&peer);
                     out.push(LinkEvent::Disconnected(peer))
                 }
-                CentralEvent::StateUpdate(state) => out.push(LinkEvent::State(match state {
-                    CentralState::PoweredOn => LinkState::PoweredOn,
-                    CentralState::PoweredOff => LinkState::PoweredOff,
-                    _ => LinkState::Unknown,
-                })),
+                CentralEvent::StateUpdate(state) => out.push(LinkEvent::State(link_state(state))),
                 _ => {}
             }
         }
@@ -249,5 +257,36 @@ impl BleLink for BtleplugLink {
             .disconnect()
             .await
             .map_err(map_error)
+    }
+    /// btleplug 0.13.5 `Central::retrieve_peripherals` with a services selector (master plan
+    /// uc_review §7.3); each returned peripheral joins the peers map like a scanned one.
+    async fn retrieve_connected(&mut self, services: Vec<Uuid>) -> Result<Vec<PeerId>, LinkError> {
+        let found = self
+            .adapter
+            .retrieve_peripherals(RetrievePeripheralsOptions {
+                identifiers: None,
+                services: Some(services),
+            })
+            .await
+            .map_err(map_error)?;
+        let mut ids = Vec::with_capacity(found.len());
+        for peripheral in found {
+            let peer = peripheral.id().to_string();
+            self.peers.insert(peer.clone(), peripheral);
+            ids.push(peer);
+        }
+        Ok(ids)
+    }
+    async fn power(&mut self) -> Result<LinkState, LinkError> {
+        Ok(link_state(
+            self.adapter.adapter_state().await.map_err(map_error)?,
+        ))
+    }
+    /// `Central::clear_peripherals`, then our own handles and notification streams.
+    async fn forget(&mut self) -> Result<(), LinkError> {
+        self.adapter.clear_peripherals().await.map_err(map_error)?;
+        self.peers.clear();
+        self.notifications.clear();
+        Ok(())
     }
 }
