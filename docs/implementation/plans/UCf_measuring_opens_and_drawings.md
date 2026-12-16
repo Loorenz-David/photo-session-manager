@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCf — Measuring opens on Dimensions, the item's drawing (book `10I` §Corrections after a work day 11–13; E43; corrections UC18–UC19)
 
-**Tracker:** IMPLEMENTED (2026-12-16, fix 1: UCf-R1-B1 — C2(e) now writes through `MeasuringRuntime::field_set`; test file only)
+**Tracker:** APPROVED (2026-12-16, opus, re-review r2: APPROVED_WITH_NOTES — UCf-R1-B1 resolved; notes N1–N6 in the lane backlog)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The first milestone of lane R:
 no gate.)
@@ -328,3 +328,19 @@ emitted is on `Properties` (it emits one) and that the held snapshot is still `P
 **Checks.** `--test suite -- tape::ucf_opens::` 8/8 · `-- tape::` 157/157 · `cargo clippy -p psm-testkit --all-targets
 -- -D warnings` ok · `cargo fmt --all -- --check` ok · `npm run typecheck` ok. Full suite not run (no shared code
 changed, flow §4A).
+
+### 2026-12-16 · re-review r2 (opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat f84c6580` = `crates/testkit/tests/suite/tape/ucf_opens.rs` (the one file UCf-R1-B1
+allowed) + this plan's tracker line and Review log (the fix session's own entries). No production file. Clean.
+**Checks (once each, one at a time):** `--test suite -- tape::ucf_opens::` 8/8 · `cargo clippy -p psm-testkit
+--all-targets -- -D warnings` ok · `cargo fmt --all -- --check` ok · `npm run typecheck` ok. No crate other than the
+testkit's test program changed, so no other crate's tests were rerun.
+**UCf-R1-B1 resolved as its correction said.** C2(e) now writes through `MeasuringRuntime::field_set`
+(`crates/integrations/src/measuring/mod.rs:394`), which writes via `properties::set` and then runs
+`MeasuringService::session_changed` under the holder lock, synchronously. So the held snapshot read afterwards is the
+result of the field write, and both assertions (every emitted `MeasuringChanged` page and `t.runtime.snapshot()` on
+`Properties`) would fail if a field write re-armed the page. The `all(..)` over emitted pages is vacuous on zero
+emissions, but the held-snapshot assertion still covers that case. Continue → `Dimensions` kept. Helper `page_changes`
+traces to C2(e) only. Settled areas of r1 not re-verified.
+**Triage.** No blocking items remain, so nothing to classify MUST/DROP. Notes N1–N6 from r1 stay in
+`docs/implementation/backlog_uc_review/UCf_measuring_opens_and_drawings.md`; no new notes.
