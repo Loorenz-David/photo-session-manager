@@ -178,3 +178,7 @@ input text, the backstop's position/fill, `guide-advice`), `05_working.md` (`ill
 outcomes, the tool command).
 
 ## Review log
+- **Resume note (2026-12-16, orchestrator).** The first implement session stopped at a usage limit before its handoff.
+  Its unfinished edits are committed as `551db2d6` ("CHECKPOINT (not approved)"). Start from them: compare the tree with
+  this plan's units and tasks, keep what is right, finish the rest; do not redo finished work. Record what you found
+  under Assumptions.
