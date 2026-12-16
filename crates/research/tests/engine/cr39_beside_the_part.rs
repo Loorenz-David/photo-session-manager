@@ -12,6 +12,12 @@ use psm_research::{
 };
 use serde_json::{Value as Json, json};
 
+/// UCc re-derivation (CS.3): the bench as delivered is cropped to its silhouette (x 40–359 of 400)
+/// with a border of 4 % of 320 = 13 px each side: its left edge at x 13 (was 40), its right edge
+/// at 332 (was 359), the drawing 346 px wide (was 400).
+const LEFT_X: f64 = 13.0;
+const RIGHT_X: f64 = 332.0;
+const DELIVERED_W: f64 = 346.0;
 fn bench(left: bool) -> (RgbImage, Mask) {
     let mut image = RgbImage::from_pixel(400, 300, Rgb([255, 255, 255]));
     let mut mask = Mask::new(400, 300);
@@ -85,7 +91,7 @@ fn width(s: &Ill) -> DrawnLine {
 }
 #[test]
 fn cr39_c4a_height_beside_cabinet_on_either_side() {
-    for (left, side, x) in [(true, Side::Left, 40.0), (false, Side::Right, 359.0)] {
+    for (left, side, x) in [(true, Side::Left, LEFT_X), (false, Side::Right, RIGHT_X)] {
         let s = drawn_bench(left, true);
         assert_eq!(s.view(s.front).state, IllustrationState::ToCheck);
         let entry = &geometry(&s)[line_of(&s, H).to_string()];
@@ -124,7 +130,7 @@ fn cr39_c4c_fixed_line_keeps_old_geometry_and_rows() {
             .values()
             .all(|e| e.get("side").is_none())
     );
-    assert_eq!(g[line_of(&s, H).to_string()]["a"][0], json!(359.0));
+    assert_eq!(g[line_of(&s, H).to_string()]["a"][0], json!(RIGHT_X));
     assert_eq!((width(&s).spec.row, height(&s).spec.row), (0, 0));
 }
 #[test]
@@ -271,7 +277,7 @@ fn cr39_c6a_switch_on_unpublished_recomposes_without_call() {
     );
     assert_eq!(
         geometry(&s)[line_of(&s, H).to_string()]["a"][0],
-        json!(40.0)
+        json!(LEFT_X)
     );
     assert!(s.view(s.front).approved);
 }
@@ -282,7 +288,7 @@ fn cr39_c6b_switch_off_restores_fallback() {
     switch(&s, false);
     let entry = &geometry(&s)[line_of(&s, H).to_string()];
     assert!(entry.get("side").is_none());
-    assert_eq!(entry["a"][0], json!(359.0));
+    assert_eq!(entry["a"][0], json!(RIGHT_X));
     assert_eq!(height(&s).spec.side, Side::Right);
 }
 #[test]
@@ -428,7 +434,7 @@ fn cr39_c9d_try_on_lands_on_recent_piece() {
         .find(|l| l.line_id == line_of(&s, H))
         .unwrap();
     assert!(h.found);
-    assert_eq!(h.a.as_ref().unwrap().x, 40.0 / 400.0);
+    assert_eq!(h.a.as_ref().unwrap().x, LEFT_X / DELIVERED_W);
 }
 
 fn example_fixture() -> (Ill, i64) {
@@ -673,7 +679,8 @@ fn cr39_c6c_example_side_switch_without_reask_on_valid_outside_line() {
 
 // ── C10: the setup agent and the drafts (BE9) ───────────────────────────────────────────────────────────
 
-const SETUP_TEXT: &str = "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema. Set beside to true when the line measures one part of the piece that stands away from the piece's middle (its ends lie on that part, for example the height of a cabinet at one end of a bench) or when the person's words name a part (\"the cabinet\", \"the drawer unit\"), and then say in the sentence that the line will stand beside that part on each piece, whichever side it is on; otherwise false.";
+/// UCc re-derivation (MV.5): the text gains the three sentences on width, seat depth and parts.
+const SETUP_TEXT: &str = "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema. Set beside to true when the line measures one part of the piece that stands away from the piece's middle (its ends lie on that part, for example the height of a cabinet at one end of a bench) or when the person's words name a part (\"the cabinet\", \"the drawer unit\"), and then say in the sentence that the line will stand beside that part on each piece, whichever side it is on; otherwise false. For a chair's or a seat's overall width, propose the extent rule (outermost left to outermost right of the silhouette). For a seat depth, name both ends: \"front edge of the seat\" and \"where the seat meets the backrest\". For repeated parts, name the parts themselves (for an extending table \"leaf\"), never the field.";
 
 fn beside_answer(mode: &str) -> Json {
     let mut answer = crate::va4a_setup_call::answer();

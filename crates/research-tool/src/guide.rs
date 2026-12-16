@@ -239,3 +239,74 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())
 }
+
+/// The line printed when no line of any guide has advice (MV.5).
+pub const NO_ADVICE: &str = "No advice: every line already follows the suggestions.";
+
+/// `guide-advice --data-dir <dir>` (UCc MV.5): per item type (the shooting templates' types, in
+/// their order), view and line in the guide's order, one line
+/// `<item type> · <view> · <line label>: <advice>` from `illustrator::advice::spec_advice`; the
+/// label is the dimension's, else its field's, else the key. Nothing is written to the guides.
+pub fn advice(args: &[String], out: &mut dyn Write) -> Result<(), String> {
+    let mut data_dir = None;
+    let mut words = args[1..].iter();
+    while let Some(word) = words.next() {
+        let value = words
+            .next()
+            .ok_or_else(|| format!("{word} needs a value"))?;
+        match word.as_str() {
+            "--data-dir" => data_dir = Some(PathBuf::from(value)),
+            _ => return Err(format!("unknown option {word}")),
+        }
+    }
+    let paths = AppPaths::for_dir(data_dir.ok_or("--data-dir is required")?);
+    if !paths.db().is_file() {
+        return Err(format!("no data in {}", paths.root.display()));
+    }
+    let store = SqliteStore::open(&paths).map_err(|e| e.to_string())?;
+    let service = DimensionGuideService::new(&store);
+    let fields: HashMap<String, String> = service
+        .fields()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|field| (field.key, field.label))
+        .collect();
+    let mut lines = Vec::new();
+    for template in store.template_list().map_err(|e| e.to_string())? {
+        let guide = service
+            .get(&template.item_type)
+            .map_err(|e| e.to_string())?;
+        for view in &guide.views {
+            let mut view_lines: Vec<&GuideLine> = guide
+                .lines
+                .iter()
+                .filter(|l| l.view_id == view.id)
+                .collect();
+            view_lines.sort_by_key(|l| (l.position, l.id));
+            for line in view_lines {
+                let Some(dimension) = guide.dimensions.iter().find(|d| d.id == line.dimension_id)
+                else {
+                    continue;
+                };
+                let key = dimension.attribute_key.as_str();
+                let label = dimension
+                    .label
+                    .clone()
+                    .or_else(|| fields.get(key).cloned())
+                    .unwrap_or_else(|| key.to_owned());
+                if let Some(text) =
+                    psm_research::illustrator::advice::spec_advice(&label, key, &line.spec)
+                {
+                    lines.push(format!(
+                        "{} · {} · {label}: {text}",
+                        template.item_type, view.name
+                    ));
+                }
+            }
+        }
+    }
+    if lines.is_empty() {
+        lines.push(NO_ADVICE.to_owned());
+    }
+    writeln!(out, "{}", lines.join("\n")).map_err(|e| e.to_string())
+}

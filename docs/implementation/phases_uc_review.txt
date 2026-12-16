@@ -1,0 +1,11 @@
+# Usage corrections 2026-12-16, lane R (book 10I §Corrections after a work day 11–16, 08C §7A, 08A §7B, 08B MC-A10 amended; changelog E41–E43; branch feature/uc-review, worktree ~/Desktop/Developer/Photo-Session-Manager-uc-review). One runner phase per milestone, units inside (flow.md §10; master_plan_uc_review.md §3, §11).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Strictly in this order; each needs the one before it approved (the Tracker line of its plan file). UCf has no gate.
+# Implementers: UCj carries `implementer: opus` (screens); UCf, UCg, UCh, UCi use the runner's default. No Fable. `difficulty: high` and `projection: yes` only on UCg (the BLE adapter; btleplug 0.13.5 shapes).
+# No session starts a Bluetooth scan. The tape hardware check (10I §16) is the owner's, in UCg's Manual try-out, never dispatched by the runner.
+# Lane I (UC1–UC11, UC14) runs on feature/uc-illustrator; lane R merges to main first (corrections_2026-12-16.md §Shared files).
+UCf_measuring_opens_and_drawings
+UCg_tape_attends
+UCh_writer_plain_words
+UCi_trusted_fields
+UCj_trusted_fields_screens

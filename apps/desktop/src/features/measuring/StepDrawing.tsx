@@ -47,7 +47,7 @@ function targetOf(views: MeasuringViewDrawing[], step: Step | null): Shown | nul
  * (MC-MT14; ⇧ sends a stored reading).
  */
 export function StepDrawing({ run, step, label }: { run: RunView; step: Step | null; label: string | null }) {
-  const drawings = useWindowQuery(reads.measuringDrawings(run.run_id, run.rule_id ?? null)).data;
+  const drawings = useWindowQuery(reads.measuringDrawings(run.run_id, run.rule_id ?? null, run.drawings_rev ?? 0)).data;
   const views = drawings?.views ?? [];
 
   // Every view's file preloaded once per read; a file counts as ready once it loaded (or failed: never wait forever).

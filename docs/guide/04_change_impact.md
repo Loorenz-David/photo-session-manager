@@ -423,3 +423,89 @@ none: `continue`, `done` are left to the answer) and its send on both screens (`
 `features/measuring/runAction.ts` `sendRunAction`). Tests: `cd apps/desktop && npx vitest run src/phone/__tests__/mtc3_*
 src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
 
+## Illustrator runtime (UCa, 2026-12-16; book `08D` §27; `master_plan_uc_illustrator.md` §6)
+
+| If you change… | Check… |
+|---|---|
+| **queue position → card and pill**: the run line (`start_order`, `runs_in_line`) or which runs count | `ResearchService::illustrate_line` is the only source: the card's `queued` + `queue_before` (`illustrations_list_of`) and `overview`'s `SessionResearch.illustrator.before` both read it; `IllustrationCardDto`, `SessionResearchDto` and `bindings.ts`; tests `uca_status.rs` C7, C8 |
+| when a drawing run is queued or starts | both emit `IllustrationsChanged` and `ResearchChanged` (`trigger.rs` `queue_illustrate_with`, `runs.rs` `start_illustrate`); a refused queue emits nothing; count-pinning tests `id2_c15a`, `id2_c30a`, `uca_c9*` |
+| **local fallback setting** `illustrator.local_fallback`, or the words of a failed drawing | `config.rs` (default off, `validate`), `run.rs` `draw` (`Delivery.failure`) and `result` (run `error`, view `reason`), `place::plain_failure` (LF.2 words); Settings › Illustrator's switch (UCb); tests that want the code drawing set `local_fallback: true` |
+| what counts as "drawn" (Draw → Place, the trigger) | `store::latest_styled_drawing` in `illustration_draw` and the scan; a `place` run's own lookup (`go`) still takes any drawing |
+| the trigger's follow of an out-of-date view (FP.2) | `scan_session`: the latest out-of-date mark, no open run, no run since the mark, latest run not failed; Redraw reads the container's photo (`illustration_redraw`) |
+| **follow-up placing run** (a value arriving during placing) | `run.rs` `result`: `go`'s values snapshot vs the end's, unplaced lines without human points or a left-out mark; only with `auto` on and the session unpublished; `uca_status.rs` C10 |
+| the `illustrator.drawing` line or `Mask::stats` | `05_working.md` log table; `uca_c11a` builds the expected line from `Mask::stats` and `style_rect` |
+
+## Illustrator status screens (UCb, 2026-12-16; book `08D` §27.4–§27.6; `master_plan_uc_illustrator.md` §4.4, §6 RT, QS)
+
+| If you change… | Check… |
+|---|---|
+| **a card's run words** (queued, drawing, Waiting…, Already …) | they live in `features/workspace/drawingWords.ts` (`DRAWING_WORDS`, `queuedWords`, `noteWords`); the card and the large view both read `cardWords` (`DimensionCard.tsx`); tests `ucb_card_status.test.tsx` |
+| how an accepted or refused illustrator action shows | `useDrawingNotes` (`drawingWords.ts`) publishes the drawings lane `drawings:<session>` (`publishShown`); Draw, Redraw, Use other (`DimensionActions`), Send back (`SendBackPopover` `queue`) and Tap the piece (`DimensionStage`) go through `handlers.queue`; a refusal is `illustration_busy` with `data.state` (UCa); it ends at the next answer of `qk.drawings(s)` or `REFUSAL_MS` |
+| the illustrator pill's words or the "Drawings ready" notice | `ResearchPill.tsx` `illustratorLabel`, `IllustratorPill`, `drawingsToast`, `IllustratorToasts` (mounted in `App.tsx`); the pill is rendered by `SessionRow.tsx`, `LabelRow.tsx`, `shell/Header.tsx`; tests `ucb_illustrator_pill.test.tsx` |
+| the overview's refresh | `lib/query/bridge.ts` re-reads `qk.researchOverview(null)` on `sessions_changed` **and** `illustrations_changed` (one read in flight, one after); test `ucb_bridge.test.ts` |
+
+## Illustrator accuracy (UCc, 2026-12-16; book `08D` §28.1–§28.4; `master_plan_uc_illustrator.md` §6 PM, MV, CS)
+
+| If you change… | Check… |
+|---|---|
+| **the spots input text** (`ports::spots_input_text`, the `Parts:` line and its `— <n> expected`) or how an answer's parts are keyed (`spots::side_word`, `accept_parts`) | `place::parts_questions` (the count), `place::model_parts_of` (the same key), `split_span` in `place::place_lines_measured`; tests that pin the text: `cr34_c14a`, `ucc_c8b`, the engine's `ucc_parts.rs` |
+| **the measured check** (`measured.rs`: `MEASURED_TOLERANCE`, the scale's sources, the surer end) | `place::measure_lines` runs after every placement (`place_lines`, `settled_placements`): runs and value recompositions both move model points; human points always win; `illustrator.measured` in `05_working.md`; tests `ucc_measured.rs`, `ucc_c9*` |
+| **the backstop's position/fill** (`POSITION_MAX`, `FILL_MAX`, `placement_differs`) or the style crop (`style_rect`, `run::style_box`) | the check unit (`run.rs`) compares the raw drawing with the mask cropped to `style_box`; test fakes answer a recorded drawing as its crop (`fakes::drawing_of_crop`), so a change to `style_rect` changes what every styled test's answer is; tests `ucc_c12*`, `ucc_centre.rs` |
+| **the delivered drawing's crop** (`crop_to_silhouette`, `SILHOUETTE_BORDER_SHARE`) | every stored drawing's size and so every pixel position in a geometry (`points_get` reports the cropped size); tests that pin pixels compute the crop (`id2_runs.rs` `delivered_sha`, `crop_origin`; `cr39` `LEFT_X`/`RIGHT_X`) |
+| **`guide-advice`** or `illustrator::advice::spec_advice` | the advice words mirror the three sentences of `SETUP_INSTRUCTION` (`setup.rs`); `cr39`'s `SETUP_TEXT` pins the instruction; tests `ucc_advice.rs`, `ucc_c13` |
+
+## Drawings in the AI review (UCd, 2026-12-16; book `08D` §29; `master_plan_uc_illustrator.md` §6 RV)
+
+| If you change… | Check… |
+|---|---|
+| **which drawings need the owner** (`reviewDrawings` in `features/form/ReviewDrawings.tsx`) | the section, the AI review badge, "n to review" and the form's landing all read it (`useReviewDrawingsCount`); tests `ucd_review_drawings.test.tsx` `ucd_c1*`, `ucd_c4`, `ucd_c5*` |
+| **the review counts** (`FormDialog` `toReviewCount`) | they read suggestions **plus** listed drawings; **"All checked ✓"** (`allChecked`) and the writer's request read suggestions only, so a drawing never holds them back (`ucd_c6`) |
+| **the strip's handlers or open-view state** (`features/workspace/useDimensionStage.ts`) | the strip and the AI review section share them: a change reaches both (`ucd_c3` drives both) |
+| **where the large view mounts** (`DimensionStage` `container`, the strip's `#dimension-stage-root`) | the form passes its `[data-drawings-stage]` layer over `MediaColumn`; Esc ignores the dialog the view is mounted in (other dialogs and popovers still own the keys); test `ucd_c7` |
+
+**The measuring run's drawings and opening page (UCf, 10I §Corrections 11–13).** Change the item's drawing read or
+`points_get`'s file naming → also `AppHandles::measuring_drawings`, the phone `view_drawing` sha check and
+`crates/testkit/tests/suite/tape/ucf_drawings.rs`. Add an event that changes a view or an illustration → also the
+measuring runtime's `Observer` (`crates/integrations/src/measuring/mod.rs`, `drawings_changed`), or an open run keeps
+showing the old drawing. Change what counts as a filled field → `property_filled` (`mechanisms/measuring.rs`) and
+`properties::needs_properties`, which reads the set fields of `session_actions::fields` only (adding the count fields
+there would send count-only types back to Properties).
+
+**The tape attends (UCg, 10I §Corrections 14–15).** Change `ReconnectPolicy` → also
+`crates/testkit/tests/suite/tape/ucg_attend.rs`, the `mt5_c4*` traces and `ucg_c1*` unit tests in `reconnect.rs`, and
+the owner's hardware check (10I §16). Upgrade btleplug → re-ground `retrieve_peripherals`, `clear_peripherals`,
+`adapter_state` (master_plan_uc_review §7.3) and `BtleplugLink`'s `retrieve_connected`, `power`, `forget`. Add a
+`BleLink` call → `ScriptedLink` (`fake_ble.rs`) and the adapter's `bounded`. Add a `MeasuringRuntime` action that can
+open or close a run outside `with_ctx` → call `follow_runs`, or the tape is not told and the Mac sleeps or stays awake
+wrongly (`ucg_runtime.rs`). Add a `TapeStatus` → `status_text`, `TapeStatusDto`, the regenerated `bindings.ts`, and the
+two dot selectors (`features/measuring/measuring.css` `.mt-menu-dot`, `phone/components/measuring/measuring.css`
+`.pm-dot`).
+
+**Writer lengths and app-local fields (UCh, 2026-12-16).** Change `Lengths` or the shipped instruction → also
+`lengths_text`, the post-check `length` rule, `WRITER_DEFAULTS_VERSION` (and a frozen `_V<n>` copy of the text it
+replaces, read by `from_slot`). Add a `local.*` field → also `never_written`, the writer's `visible_keys`
+(`writer/input.rs::visible_of`), and check that publish sends no `local.*` key.
+
+**What waits for review (UCi, 2026-12-16).** Change what waits for review → only `crates/core/src/mechanisms/review.rs`
+(`is_trusted`, `waits_for_review`); its readers: `ResearchService::derived_counts`, `publish_partition::partition`,
+`AttributesService::accept_all_with`, `AttributeValueDto::of`, and the window's lists (UCj, through the DTO field). Add a
+trusted-keys source → `psm_research::trust::trusted_keys` and `psm_integrations::trust::SettingsTrust`. Add a
+`FeedbackAction` → decide whether `trust_records` counts it as a person's check (`trust.rs` `CHECKS`). Add a writer
+text key → `writer::input::text_keys` is also what `writer.trusted_keys` is validated and intersected against.
+
+**Change the review rule (UCj, 2026-12-16).** Change the review rule → `crates/core/src/mechanisms/review.rs` only; the
+window reads `waits_for_review` (`features/form/useReviewDecisions.ts` `waitsForReview`) — never recompute it in a
+component. Add a writer text → also `features/settings/WriterSection.tsx` `texts` and `trustWords.ts`
+`WRITER_TEXT_LABELS` (the trust switches). A new screen that shows a review count → it reads a key `trustChanged()`
+(`lib/query/reads.ts`) marks changed, or add its prefix there.
+
+**Framing a drawing (UCe, 2026-12-16).** Load a session drawing to compose, show or place it → only through
+`place::framed_drawing` (actions: `framed_of`); never `cleared_drawing` directly (that stays for the run's own style,
+check and spots steps and Settings' candidates). Stored `geometry` and `human_points` are in the **unframed** drawing's
+coordinates: a new reader of stored geometry maps it (`settled_framed`, `FramedDrawing::map_geometry`), a new writer
+unmaps (`compose_framed`, `unmap_norm`). A new path that changes a view's drawing image → clear `illustrations.framing`
+(as `put_illustration` on a new `drawing_id` and `swap_attempts` do). Change the framing values or their validation →
+also `features/workspace/DrawingFrameEditor.tsx` (the window's opening values). The drawing's framing tool reuses the photo tool
+(`features/compose/`: machine, `useComposeGesture`, `CompositionSection`, `ComposeFrame`, `Handles`, `EditorToolbar`,
+`ComposeStage`'s `drawnBox`): a change to those props or to `ComposeSubject` (`{ id, composition }`) → check
+`DrawingFrameEditor.tsx` and `features/workspace/__tests__/uce_frame.test.tsx` too.

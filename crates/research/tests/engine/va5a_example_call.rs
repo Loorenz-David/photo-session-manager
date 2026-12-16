@@ -229,10 +229,15 @@ fn va5a_c3a_recorded_ends_placed() {
     answer(&s, raw["answer"].clone());
     draw(&s);
     let g = geometry(&s, id);
-    let image = image::load_from_memory(&id2_runs::drawing("table_extended")).unwrap();
+    // UCc re-derivation (CS.3): the answer's fractions are of the delivered drawing, which is
+    // cropped to its silhouette (was the recorded canvas).
+    let image =
+        s.h.service
+            .illustration_points_get(s.view(s.front).id)
+            .unwrap();
     let ans = &raw["answer"]["lines"][2];
     for end in ["a", "b"] {
-        for (i, key, size) in [(0, "x", image.width()), (1, "y", image.height())] {
+        for (i, key, size) in [(0, "x", image.width), (1, "y", image.height)] {
             let got = g[end][i].as_f64().unwrap();
             let want = ans[end][key].as_f64().unwrap() * f64::from(size);
             assert!((got - want).abs() < 0.01, "{end}: {got} != {want}");

@@ -12,6 +12,8 @@ import { STEP_LABEL } from './StepTabs';
 import { WriterBlock, writing } from './WriterBlock';
 import { MentionText } from '@/components/photo/PhotoMention';
 import { EvidenceLine, readFromPhotos } from './EvidenceLine';
+import { ReviewDrawings } from './ReviewDrawings';
+import { trustedNote } from './reviewWords';
 
 /** A field holding an AI suggestion to confirm, and the step it is on. */
 export type ReviewEntry = { field: FormField; group: Group };
@@ -213,6 +215,8 @@ type AiReviewTabProps = {
   entries: ReviewEntry[];
   /** What Accept all would accept (neither low nor a conflict). */
   acceptable: number;
+  /** UCj (08A §7B.3): the trusted suggestions filled in without waiting (said under the empty state). */
+  trusted?: number;
   status: ResearchStatus | null;
   /** Some field holds an AI value (accepted ones included). */
   anyAi: boolean;
@@ -230,6 +234,8 @@ type AiReviewTabProps = {
   sessionId?: number;
   /** W3: the writer's status (its block at the top of the tab) and a re-read after an answer or a dismissal. */
   writer?: { status: WriterStatus | null; reload: () => Promise<unknown> };
+  /** UCd (RV.4): where the Drawings section's large view opens (over the form's media column). */
+  drawingsContainer?: HTMLElement | null;
 };
 
 /**
@@ -243,11 +249,13 @@ export function AiReviewTab(props: AiReviewTabProps) {
     <>
       {block}
       <ReviewBody {...props} />
+      {/* UCd (RV.2, 08D §29): the drawings that need the owner, last in every branch. */}
+      <ReviewDrawings sessionId={props.sessionId} container={props.drawingsContainer} />
     </>
   );
 }
 
-function ReviewBody({ entries, acceptable, status, anyAi, onLooksRight, onClear, onKeepPrevious, conflictActions, onSeeResearch, onShowField, onAcceptAll, nextToReview, sessionId, writer }: AiReviewTabProps) {
+function ReviewBody({ entries, acceptable, trusted = 0, status, anyAi, onLooksRight, onClear, onKeepPrevious, conflictActions, onSeeResearch, onShowField, onAcceptAll, nextToReview, sessionId, writer }: AiReviewTabProps) {
   const running = status?.run?.state === 'running' || status?.run?.state === 'queued';
   if (entries.length === 0 && anyAi && !running && nextToReview) {
     // A19: the last suggestion is checked: on to the next session waiting for review.
@@ -258,6 +266,7 @@ function ReviewBody({ entries, acceptable, status, anyAi, onLooksRight, onClear,
         </span>
         <div>
           <p className="text-base font-semibold">All checked ✓</p>
+          {trusted > 0 && <p className="text-sm text-muted-foreground" data-trusted-note>{trustedNote(trusted)}</p>}
           <p className="text-sm text-muted-foreground">
             {nextToReview.left === 0
               ? 'No other session waits for review.'
@@ -282,6 +291,7 @@ function ReviewBody({ entries, acceptable, status, anyAi, onLooksRight, onClear,
     return (
       <div className="flex flex-col items-start gap-2 py-6" data-review-empty>
         <p className="text-sm font-semibold">Nothing to confirm</p>
+        {trusted > 0 && <p className="text-sm text-muted-foreground" data-trusted-note>{trustedNote(trusted)}</p>}
         <p className="text-sm text-muted-foreground">{emptyReason(status, anyAi, writer?.status ?? null)}</p>
         <Button size="sm" variant="ghost" className="text-(--ai-foreground)" onClick={() => onSeeResearch(null)}>
           <Sparkles /> See research

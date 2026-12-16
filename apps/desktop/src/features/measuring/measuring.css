@@ -42,7 +42,7 @@
 .mt-menu-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--hair-strong); }
 .mt-menu-dot[data-status='connected'] { background: var(--ok); }
 .mt-menu-dot[data-status='needs_action'] { background: var(--warn); }
-.mt-menu-dot[data-status='connecting'], .mt-menu-dot[data-status='syncing'], .mt-menu-dot[data-status='reconnecting'] { background: var(--muted); }
+.mt-menu-dot[data-status='connecting'], .mt-menu-dot[data-status='syncing'], .mt-menu-dot[data-status='reconnecting'], .mt-menu-dot[data-status='searching'] { background: var(--muted); }
 .mt-menu-text { flex: 1; min-width: 0; }
 .mt-menu-name { font-size: 14px; font-weight: 500; }
 .mt-menu-status { font-size: 12px; color: var(--muted); }

@@ -48,17 +48,17 @@ fn check_answer(name: &str) -> Json {
     answer
 }
 
-struct Ill {
-    a: TestApp,
-    session: i64,
-    item: i64,
-    front: i64,
-    side: i64,
+pub(crate) struct Ill {
+    pub(crate) a: TestApp,
+    pub(crate) session: i64,
+    pub(crate) item: i64,
+    pub(crate) front: i64,
+    pub(crate) side: i64,
 }
 
 /// A Dining chairs item (width 45, height 80 cm) with a two-shot template and a guide: Front on
 /// shot 1, Side on shot 2 (both with the width and height lines); the illustrator's fakes ready.
-fn ill() -> Ill {
+pub(crate) fn ill() -> Ill {
     let a = TestApp::with_research_fakes_only().unwrap();
     a.secrets
         .set(psm_research::service::MODEL_ACCOUNT, "sk-id2-model-key")
@@ -143,22 +143,24 @@ fn ill() -> Ill {
 }
 
 impl Ill {
-    fn api(&self) -> Arc<dyn IllustratorApi> {
+    pub(crate) fn api(&self) -> Arc<dyn IllustratorApi> {
         self.a.app.illustrator.clone().expect("the illustrator")
     }
     fn fakes(&self) -> &psm_testkit::test_app::ResearchFakes {
         self.a.research_fakes()
     }
     /// The styled pass for `name`: cut-out, the image edit's drawing, a passing check.
-    fn styled(&self, name: &str) {
+    pub(crate) fn styled(&self, name: &str) {
         self.fakes().cutout.set(FakeCutout::new(silhouette(name)));
-        self.fakes().image.reply(drawing(name), None);
+        self.fakes()
+            .image
+            .reply(psm_research::fakes::drawing_of_crop(&drawing(name)), None);
         self.fakes()
             .model
             .reply(Stage::Check, "check:1", check_answer(name));
     }
     /// A photo dropped on shot `n` with the fixture photo `name` as its adjusted preview.
-    fn shoot(&self, n: i64, name: &str) -> i64 {
+    pub(crate) fn shoot(&self, n: i64, name: &str) -> i64 {
         let photo = self
             .a
             .add_photo(self.session, &format!("IMG_{n}_{name}.ARW"))
@@ -222,7 +224,7 @@ impl Ill {
             )
             .unwrap()
     }
-    fn front_delivered(&self) {
+    pub(crate) fn front_delivered(&self) {
         self.styled("sideboard_front");
         self.shoot(1, "sideboard_front");
         self.tick(1_100);
@@ -271,7 +273,7 @@ fn id2_c29b_queued_run_is_drawing_and_no_guide_no_cards() {
     s.shoot(2, "dchairA_side");
     s.api().draw(s.session, s.side).unwrap();
     let view = s.api().list(s.session).unwrap();
-    assert_eq!(view.cards[1].state, "drawing");
+    assert_eq!(view.cards[1].state, "queued");
     assert_eq!(view.cards[0].state, "to_check");
     let (_, other) =
         s.a.items()
@@ -290,7 +292,8 @@ fn id2_c30a_one_event_after_the_run_commits() {
     s.tick(100);
     assert_eq!(s.changed_events(), 0, "nothing committed yet");
     s.tick(1_000);
-    assert_eq!(s.changed_events(), 1);
+    // UCa QS.3: one when the run is queued, one when it starts, one after its result commits.
+    assert_eq!(s.changed_events(), 3);
     assert!(s.webp_sha(s.front).is_some());
 }
 

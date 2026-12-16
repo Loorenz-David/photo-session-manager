@@ -46,7 +46,7 @@ pub struct MeasureCtx<'a> {
     pub history: &'a History,
     pub integration: Option<&'a str>,
     pub item_changed: &'a dyn Fn(i64),
-    pub has_properties: &'a dyn Fn(i64) -> bool,
+    pub needs_properties: &'a dyn Fn(i64) -> bool,
 }
 
 #[derive(Clone)]
@@ -58,6 +58,7 @@ struct Step {
 
 struct Run {
     id: u64,
+    drawings_rev: u64,
     session_id: i64,
     item_id: i64,
     page: Page,
@@ -94,7 +95,7 @@ impl MeasuringService {
             run: None,
             socket_counts: Default::default(),
             closed: None,
-            next_run: 1,
+            next_run: rev,
             notice_id: 0,
             rev,
             last: MeasuringSnapshot {
@@ -412,6 +413,7 @@ impl MeasuringService {
                     run.session_id,
                 )?
                 .rule_id,
+                drawings_rev: run.drawings_rev,
             })
         } else {
             None
@@ -441,6 +443,27 @@ impl MeasuringService {
         Ok(self.last.clone())
     }
 
+    /// 10I §13: invalidate one open run's drawing read without moving its page or step.
+    pub fn drawings_changed(
+        &mut self,
+        ctx: &MeasureCtx<'_>,
+        session_id: Option<i64>,
+    ) -> Result<MeasuringSnapshot> {
+        let Some(run) = &mut self.run else {
+            return Ok(self.last.clone());
+        };
+        if session_id.is_some_and(|id| id != run.session_id) {
+            return Ok(self.last.clone());
+        }
+        run.drawings_rev += 1;
+        tracing::info!(
+            "measuring.drawings_changed run={} rev={}",
+            run.id,
+            run.drawings_rev
+        );
+        self.refresh(ctx)
+    }
+
     pub fn attach(
         &mut self,
         ctx: &MeasureCtx<'_>,
@@ -464,13 +487,14 @@ impl MeasuringService {
         }
         if self.run.is_none() {
             let now = ctx.clock.mono();
-            let page = if (ctx.has_properties)(session_id) {
+            let page = if (ctx.needs_properties)(session_id) {
                 Page::Properties
             } else {
                 Page::Dimensions
             };
             let mut run = Run {
                 id: self.next_run,
+                drawings_rev: 0,
                 session_id,
                 item_id,
                 page,

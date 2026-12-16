@@ -101,6 +101,7 @@ pub fn status_text(status: &TapeStatus) -> &'static str {
         TapeStatus::NeedsAction {
             reason: NeedsActionReason::ConnectFailed,
         } => "The tape would not connect — turn it off and on",
+        TapeStatus::Searching => "Searching — press the tape's button",
     }
 }
 
@@ -204,5 +205,31 @@ mod tests {
         for (status, expected) in cases {
             assert_eq!(status_text(&status), expected);
         }
+    }
+
+    /// UCg·C2(a): the book's words while the adapter attends (10I §Corrections 14).
+    #[test]
+    fn ucg_c2a_searching_text() {
+        assert_eq!(
+            status_text(&TapeStatus::Searching),
+            "Searching — press the tape's button"
+        );
+    }
+
+    /// UCg·C2(b): the wire name `searching` (D-R5), and back.
+    #[test]
+    fn ucg_c2b_searching_wire_name() {
+        let state = crate::domain::tape::TapeState {
+            status: TapeStatus::Searching,
+            battery: None,
+            name: None,
+            device_id: None,
+            note: None,
+            text: status_text(&TapeStatus::Searching).into(),
+        };
+        let json = serde_json::to_value(&state).unwrap();
+        assert_eq!(json["status"], "searching");
+        let back: crate::domain::tape::TapeState = serde_json::from_value(json).unwrap();
+        assert_eq!(back.status, TapeStatus::Searching);
     }
 }

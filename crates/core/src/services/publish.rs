@@ -25,6 +25,7 @@ use crate::{
         publish::{frozen_main, publish_summary, replacement_candidates, upload_waves},
         publish_partition::{Partition, partition},
         reconcile,
+        review::TrustedKeys,
         status::progress_percent,
         upload_name,
         values::canonicalize,
@@ -34,6 +35,7 @@ use crate::{
         commerce::{CommerceAdapter, StockDefaults},
         events::EventSink,
         store::{Store, StoreTx},
+        trust::TrustSource,
     },
     services::{
         attributes::{PRODUCT_SEO_DESCRIPTION, PRODUCT_SEO_TITLE, layout_keys},
@@ -116,6 +118,9 @@ pub struct PublishService {
     /// MG7 (09D §7): the work tracker's side of a publish (the frozen photographer, the
     /// completion row); `None` in bare services (no row is ever written).
     work: std::sync::OnceLock<Arc<dyn crate::ports::work::PublishWork>>,
+    /// UCi (PT): the owner's trusted fields and texts, read once per preview or confirmation;
+    /// unset in bare services (nothing trusted).
+    trust: std::sync::OnceLock<Arc<dyn TrustSource>>,
 }
 
 /// The integration whose links and stock this service writes.
@@ -144,14 +149,21 @@ fn active(step: PublishStep) -> bool {
 
 /// MC-A10 at confirmation, read in `tx`: the item's rows split against the built-in definitions
 /// and the integration's (WC4.8: a description with a prior is a real conflict) and the item's
-/// current layout.
-fn partition_in(tx: &dyn StoreTx, item_id: i64) -> Result<(Partition, Vec<Definition>)> {
+/// current layout, under the trust read for this preview or confirmation (PT).
+fn partition_in(
+    tx: &dyn StoreTx,
+    item_id: i64,
+    trusted: &TrustedKeys,
+) -> Result<(Partition, Vec<Definition>)> {
     let item = tx.item(item_id)?;
     let mut definitions = crate::services::attributes::builtin_definitions();
     definitions.extend(tx.attribute_definitions(INTEGRATION)?);
     let layout = layout_keys(tx, &item.item_type, Some(INTEGRATION))?;
     let values = tx.attribute_values(item_id)?;
-    Ok((partition(&values, &definitions, &layout), definitions))
+    Ok((
+        partition(&values, &definitions, &layout, trusted),
+        definitions,
+    ))
 }
 
 /// The conflicts of a partition as the confirmation shows them, in key order.
@@ -276,7 +288,21 @@ impl PublishService {
             remote: std::sync::OnceLock::new(),
             drawings: std::sync::OnceLock::new(),
             work: std::sync::OnceLock::new(),
+            trust: std::sync::OnceLock::new(),
         }
+    }
+
+    /// UCi (PT): where the owner's trusted fields and texts are read (unset: nothing trusted).
+    pub fn set_trust(&self, trust: Arc<dyn TrustSource>) {
+        let _ = self.trust.set(trust);
+    }
+
+    /// The trust in force now (one read).
+    fn trusted(&self) -> TrustedKeys {
+        self.trust
+            .get()
+            .map(|trust| trust.trusted())
+            .unwrap_or_default()
     }
 
     /// MG7 (MC-MG12): where the photographer to freeze and the completion row come from.
@@ -814,6 +840,11 @@ impl PublishService {
             .collect())
     }
     pub fn preview(&self, session_ids: &[i64]) -> Result<PublishPreview> {
+        self.preview_with(session_ids, &self.trusted())
+    }
+
+    /// The preview under `trusted` (PT: one read of the trust per preview or confirmation).
+    fn preview_with(&self, session_ids: &[i64], trusted: &TrustedKeys) -> Result<PublishPreview> {
         let mut items = Vec::new();
         for &session_id in session_ids {
             let session = self.store.session(session_id)?;
@@ -864,7 +895,7 @@ impl PublishService {
             let attributes = self.frozen_attributes(item_id)?;
             let mut split = None;
             self.store.transaction(&mut |tx| {
-                split = Some(partition_in(tx, item_id)?);
+                split = Some(partition_in(tx, item_id, trusted)?);
                 Ok(())
             })?;
             let (suggestions, all_definitions) =
@@ -926,8 +957,10 @@ impl PublishService {
         summary_text: &str,
         shown: &[ShownSuggestions],
     ) -> Result<i64> {
+        // PT (UCi): the trust is read once and used for the preview and the recheck below.
+        let trusted = self.trusted();
         // H4 (MC-H3.6): a remote item (archived or shop-only) is confirmed details-only.
-        let preview = self.preview(session_ids)?;
+        let preview = self.preview_with(session_ids, &trusted)?;
         // 10D MC-27 §Revisions: refused, naming the photos, while any of them needs re-framing.
         let mut flagged = Vec::new();
         for p in &preview.items {
@@ -980,7 +1013,7 @@ impl PublishService {
                         .ok_or_else(|| Error::InvalidValue("unassigned".into()))?,
                 )?;
                 // MC-A10: read inside the confirming transaction, compared with what was shown.
-                let (suggestions, definitions) = partition_in(tx, item.id)?;
+                let (suggestions, definitions) = partition_in(tx, item.id, &trusted)?;
                 let expected = shown
                     .iter()
                     .find(|s| s.session_id == p.session_id)
@@ -1058,12 +1091,21 @@ impl PublishService {
                         approved.flagged_now,
                     ));
                 }
+                // PT (UCi): a trusted title suggestion is accepted here, before the title is
+                // frozen, so `items.title` (what is sent) follows it; no undo step.
+                let title = if crate::services::attributes::accept_trusted_title(
+                    tx, item.id, &trusted, at,
+                )? {
+                    tx.item(item.id)?.title
+                } else {
+                    item.title
+                };
                 let row = PublishItem {
                     id: 0,
                     run_id,
                     session_id: p.session_id,
                     create_item: p.create_item,
-                    title: item.title,
+                    title,
                     frozen_item_type: item.item_type,
                     frozen_main: p.main.clone(),
                     frozen_condition: p.condition.clone(),

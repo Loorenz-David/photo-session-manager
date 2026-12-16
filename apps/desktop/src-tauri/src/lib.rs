@@ -7,6 +7,8 @@ mod mt_tests;
 mod screen_lock;
 pub mod search_window;
 mod state;
+#[cfg(test)]
+mod uci_tests;
 
 use psm_core::{events::AppEvent, ports::events::EventSink};
 use psm_infra::paths::AppPaths;
@@ -3325,6 +3327,7 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     serde_json::json!({"candidates": candidates}),
                 );
             }
+            AppEvent::GuideSaved { .. } => {}
         }
     }
     /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.
@@ -3535,6 +3538,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_tap_piece,
         commands::illustrations::illustration_keep_as_guide,
         commands::illustrations::illustration_render,
+        commands::illustrations::illustration_frame_get,
+        commands::illustrations::illustration_frame_set,
+        commands::illustrations::illustration_frame_clear,
         commands::illustrations::illustrator_settings_get,
         commands::illustrations::illustrator_settings_save,
         commands::illustrations::illustration_cancel_source,
@@ -3704,6 +3710,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_count_field_set,
         commands::dimension_guide::dimension_guide_set_count_field_set,
         commands::measuring::measuring_start_over,
+        commands::research::research_trust_records,
     ]))
 }
 
@@ -4692,7 +4699,8 @@ mod w4_tests {
                 .collect()
         };
         assert_eq!(names("English"), [json!("A"), json!("B"), json!("C")]);
-        assert_eq!(names("Swedish"), [json!("D")]);
+        // UCh (D-R9): three Swedish examples, the owner's three shop texts (re-derived: was one).
+        assert_eq!(names("Swedish"), [json!("D"), json!("E"), json!("F")]);
         let mut rest = got.as_object().unwrap().clone();
         for key in ["instructions", "examples", "counts"] {
             rest.remove(key);
@@ -4724,6 +4732,8 @@ mod w4_tests {
                 "stability_sentence": false,
                 "title_formula": false,
                 "dimensions_line": false,
+                // UCi (08A §7B.1): nothing trusted by default.
+                "trusted_keys": [],
             })
         );
     }
@@ -5917,6 +5927,9 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_tap_piece,
                 commands::illustrations::illustration_keep_as_guide,
                 commands::illustrations::illustration_render,
+                commands::illustrations::illustration_frame_get,
+                commands::illustrations::illustration_frame_set,
+                commands::illustrations::illustration_frame_clear,
                 commands::illustrations::illustrator_settings_get,
                 commands::illustrations::illustrator_settings_save,
                 commands::illustrations::illustration_cancel_source,
@@ -6109,6 +6122,10 @@ mod w1_writer_command_tests {
             ),
             ("illustrator_example_add", json!({"path": "/tmp/x.png"})),
             ("illustrator_examples", json!({})),
+            // UCe·C2(c) (FR, §4.4): the framing commands.
+            ("illustration_frame_get", json!({"id": 1})),
+            ("illustration_frame_set", json!({"id": 1, "framing": "{}"})),
+            ("illustration_frame_clear", json!({"id": 1})),
         ];
         for (cmd, args) in &calls {
             let error = call(&w, cmd, args.clone()).unwrap_err();
@@ -6655,6 +6672,18 @@ mod ic1_guide_error_test {
 }
 
 #[cfg(test)]
+mod uca_busy_error_test {
+    #[test]
+    fn uca_c5d_illustration_busy_command_error() {
+        let error = crate::commands::items::CommandError::from(psm_core::Error::IllustrationBusy {
+            state: "waiting".into(),
+        });
+        assert_eq!(error.code, "illustration_busy");
+        assert_eq!(error.data.get("state").map(String::as_str), Some("waiting"));
+    }
+}
+
+#[cfg(test)]
 mod cr28_tests {
     use super::*;
     use serde_json::{Value, json};
@@ -7045,6 +7074,18 @@ mod va3a_command_tests {
             unimplemented!()
         }
         fn render(&self, _: i64, _: Option<i64>, _: bool) -> psm_core::Result<PathBuf> {
+            unimplemented!()
+        }
+        fn frame_get(
+            &self,
+            _: i64,
+        ) -> psm_core::Result<psm_research::illustrator::api::DrawingFrameView> {
+            unimplemented!()
+        }
+        fn frame_set(&self, _: i64, _: &str) -> psm_core::Result<()> {
+            unimplemented!()
+        }
+        fn frame_clear(&self, _: i64) -> psm_core::Result<()> {
             unimplemented!()
         }
         fn reference_render(&self, _: i64, _: Option<i64>) -> psm_core::Result<PathBuf> {

@@ -294,9 +294,16 @@ fn a13_c7c_the_start_transaction_snapshots_settings_and_form() {
         .iter()
         .map(|f| f.definition.key.as_str())
         .collect();
+    // UCh: the Details step ends with "Notes for the publisher" (re-derived).
     assert_eq!(
-        &keys[..4],
-        &[DESIGNER, WOODS, "custom.width", "custom.scratches"]
+        &keys[..5],
+        &[
+            DESIGNER,
+            WOODS,
+            "custom.width",
+            "local.writer_note",
+            "custom.scratches"
+        ]
     );
     let woods = form
         .fields

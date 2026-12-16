@@ -42,13 +42,14 @@ import { FormPhotosProvider } from './FormPhotos';
 import { MetafieldInput, type FieldPresets } from './MetafieldInput';
 import type { ConflictActions } from './AiPopover';
 import { AiReviewTab, type ReviewEntry } from './AiReviewTab';
+import { useReviewDrawingsCount } from './ReviewDrawings';
 import { ResearchPanel } from './ResearchPanel';
 import { ReviewList } from './ReviewList';
 import { REVIEW_LABEL, REVIEW_STEP, STEP_LABEL, StepTabs, type Step } from './StepTabs';
 import { StockFields } from './StockFields';
 import { useWriterStatus } from './WriterBlock';
 import { isEmptyValue, storedValue, useFormState, type SaveState } from './useFormState';
-import { useReviewDecisions } from './useReviewDecisions';
+import { acceptedByAll, trustedSuggestion, useReviewDecisions, waitsForReview } from './useReviewDecisions';
 
 const STEPS: Group[] = ['details', 'condition', 'product'];
 
@@ -95,9 +96,9 @@ type FormDialogProps = {
   field?: FormFieldJump | null;
 };
 
-/** "n to review" (08B MC-A10, derived): the form's fields holding a live `ai` + `suggested` value, at every confidence. */
+/** "n to review" (08B MC-A10, derived; UCj WR): the form's fields whose value waits for review (`waitsForReview`), at every confidence. */
 export function toReview(fields: FormField[]): number {
-  return fields.filter(field => field.value?.provenance === 'ai' && field.value.ai_status === 'suggested').length;
+  return fields.filter(field => waitsForReview(field.value)).length;
 }
 
 /**
@@ -267,13 +268,20 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
   const conditionPhotos = useMemo(() => displayOrder(photos).condition, [photos]);
   const aiFields = fields.filter(field => field.value?.provenance === 'ai');
   // A6: the "to review" list, in step and form order; Accept all's count as in the research panel (MC-A12).
+  // UCj (WR, 08A §7B.3): only the values that wait for review (`waitsForReview`); trusted ones are filled in, not listed.
   const reviewEntries: ReviewEntry[] = (form?.groups ?? []).flatMap(g =>
-    g.fields.filter(field => field.value?.provenance === 'ai' && field.value.ai_status === 'suggested').map(field => ({ field, group: g.group })));
-  const acceptable = reviewEntries.filter(entry => entry.field.value!.ai_confidence !== 'low' && !entry.field.value!.conflict).length;
+    g.fields.filter(field => waitsForReview(field.value)).map(field => ({ field, group: g.group })));
+  const acceptable = reviewEntries.filter(entry => acceptedByAll(entry.field.value)).length;
+  const trustedSuggestions = fields.filter(field => trustedSuggestion(field.value)).length;
   // A19: opened from Details or D (no position), the form lands on AI review when suggestions wait: once, on its
   // first read, so moving between steps afterwards is the owner's.
   const landed = useRef(!reviewFirst || Boolean(position));
   const waitingSuggestions = reviewEntries.length;
+  // UCd (RV.3, 08D §29): the drawings the AI review lists count in its badge and its landing, never in "All checked".
+  const drawingsToReview = useReviewDrawingsCount(sessionId);
+  const toReviewCount = reviewEntries.length + drawingsToReview;
+  /** UCd (RV.4): the layer over the media column where the Drawings section's large view opens. */
+  const [drawingsContainer, setDrawingsContainer] = useState<HTMLElement | null>(null);
   // W3 (WC3): AI review shows "All checked ✓" (every AI suggestion checked, research not running); closing Details or
   // leaving the session page then asks the writer for the texts, once, without a word to the owner.
   const researchRunning = researchState.status?.run?.state === 'running' || researchState.status?.run?.state === 'queued';
@@ -295,8 +303,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
     landed.current = true;
     // C4 (projection L5): a field the form has counts as a position: the form opens there, not on AI review.
     if (field && stepOf(field.key)) return;
-    if (waitingSuggestions > 0) setStep(REVIEW_STEP);
-  }, [form, waitingSuggestions]);
+    if (waitingSuggestions > 0 || drawingsToReview > 0) setStep(REVIEW_STEP);
+  }, [form, waitingSuggestions, drawingsToReview]);
   // C4: each new field request (its `n`) goes to the field's step and reveals it, as A11's "show field" does.
   const jumped = useRef<number | null>(null);
   useEffect(() => {
@@ -428,7 +436,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
           {/* MT2 (10I §What the photographer gets item 2): the tape button opens the measuring popup for this item. */}
           {sessionId !== undefined && <TapeButton sessionId={sessionId} itemType={savedType} />}
           <ReviewList
-            count={reviewEntries.length}
+            count={toReviewCount}
             onOpen={() => {
               setCustomizing(false);
               setStep(REVIEW_STEP);
@@ -453,14 +461,18 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
         </div>
       </header>
 
-      {form ? <StepTabs groups={form.groups} step={step} onStep={next => { if (next === REVIEW_STEP) setCustomizing(false); setStep(next); }} toReview={reviewEntries.length} /> : <PendingSteps />}
+      {form ? <StepTabs groups={form.groups} step={step} onStep={next => { if (next === REVIEW_STEP) setCustomizing(false); setStep(next); }} toReview={toReviewCount} /> : <PendingSteps />}
 
       {customizing && step !== REVIEW_STEP ? (
         <CustomizeMode key={step} itemType={itemType} group={step} definitions={definitions} onDone={finishCustomizing} />
       ) : (
         <>
           <div className="flex min-h-0 flex-1">
-            <MediaColumn photos={photos} step={step === REVIEW_STEP ? 'details' : step} onView={onLargePhoto} />
+            {/* UCd (RV.4): positioned so the Drawings section's large view opens over the media column; the empty layer takes no room. */}
+            <div className="relative flex min-h-0 shrink-0">
+              <MediaColumn photos={photos} step={step === REVIEW_STEP ? 'details' : step} onView={onLargePhoto} />
+              <div ref={setDrawingsContainer} data-drawings-stage />
+            </div>
             <section ref={fieldsSection} onScroll={event => onPosition?.({ step, scroll: event.currentTarget.scrollTop })} className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5" aria-label={step === REVIEW_STEP ? REVIEW_LABEL : `${STEP_LABEL[step]} fields`}>
               {readFailed && (
                 <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -473,6 +485,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                 <AiReviewTab
                   entries={reviewEntries}
                   acceptable={acceptable}
+                  trusted={trustedSuggestions}
                   status={researchState.status}
                   anyAi={aiFields.length > 0}
                   onLooksRight={f => decisions.decide('accept', f.definition.key, id => acceptSuggestion(item.id, f.definition.key, id), 'Could not accept')}
@@ -489,6 +502,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                   nextToReview={review && { left: review.left, onNext: () => { writerAsked.current = true; close(); review.onNext(); } }}
                   sessionId={sessionId}
                   writer={sessionId !== undefined ? writer : undefined}
+                  drawingsContainer={drawingsContainer}
                 />
               )}
               {form && !reading && step === 'product' && sessionId !== undefined && (

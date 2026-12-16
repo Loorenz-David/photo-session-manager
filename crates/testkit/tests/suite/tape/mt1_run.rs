@@ -59,7 +59,7 @@ fn mt1_c5a_rule_key_in_the_form_arms_on_properties() {
     let snapshot = t.runtime.open(View::Mac, session).unwrap();
     assert!(snapshot.rev > seed);
     let run = snapshot.run.unwrap();
-    assert_eq!(run.run_id, 1);
+    assert_eq!(run.run_id, seed);
     assert_eq!(run.page, Page::Properties);
     assert_eq!(run.phase, None);
     assert_eq!(run.position, None);
@@ -71,9 +71,9 @@ fn mt1_c5a_rule_key_in_the_form_arms_on_properties() {
 
 #[test]
 fn mt1_c5b_no_property_field_arms_on_the_first_empty_guide_step() {
-    let (_a, t, session, _) = table();
+    let (a, t, session, _) = table();
     let run = t.runtime.open(View::Mac, session).unwrap().run.unwrap();
-    assert_eq!(run.run_id, 1);
+    assert_eq!(run.run_id, a.clock.now_ms().max(1) as u64 * 1_000);
     assert_eq!(run.page, Page::Dimensions);
     assert_eq!(run.phase, Some(PhaseName::Ready));
     assert_eq!(run.position, at(0, None));
@@ -132,6 +132,7 @@ fn mt1_c5e_a_session_that_is_not_active_cannot_arm() {
 #[test]
 fn mt1_c5f_an_item_swapped_without_an_event_closes_then_rearms() {
     let (a, t, session, _) = table();
+    let seed = a.clock.now_ms().max(1) as u64 * 1_000;
     let old = open(&t, session);
     let (other, _) = a
         .items()
@@ -145,16 +146,16 @@ fn mt1_c5f_an_item_swapped_without_an_event_closes_then_rearms() {
         )
         .unwrap();
     let run = t.runtime.open(View::Mac, session).unwrap().run.unwrap();
-    assert_eq!(old, 1);
-    assert_eq!(run.run_id, 2);
+    assert_eq!(old, seed);
+    assert_eq!(run.run_id, seed + 1);
     assert_eq!(run.item_id, other.id);
     let seen = changes(&t);
     let n = seen.len();
     let closed = &seen[n - 2];
     assert!(closed.run.is_none());
-    assert_eq!(closed.closed.as_ref().unwrap().run_id, 1);
+    assert_eq!(closed.closed.as_ref().unwrap().run_id, seed);
     assert_eq!(closed.closed.as_ref().unwrap().why, CloseReason::Rearmed);
-    assert_eq!(seen[n - 1].run.as_ref().unwrap().run_id, 2);
+    assert_eq!(seen[n - 1].run.as_ref().unwrap().run_id, seed + 1);
 }
 
 #[test]
@@ -249,7 +250,7 @@ fn mt1_c6f_an_old_run_id_cannot_type_into_the_new_run() {
     let (a, t, session, item) = table();
     let old = open(&t, session);
     t.runtime.done(old).unwrap();
-    assert_eq!(open(&t, session), 2);
+    assert_eq!(open(&t, session), old + 1);
     let rev = t.runtime.snapshot().rev;
     let error = t.runtime.type_value(old, 0, None, "40").unwrap_err();
     assert_eq!(error.code(), "run_changed");

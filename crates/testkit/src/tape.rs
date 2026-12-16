@@ -1,5 +1,7 @@
 //! Fake tape driven through the production tape service. The measuring run joins this harness in U2.
-use crate::{TestApp, fake_tape::FakeTape, test_app::CollectingEventSink};
+use crate::{
+    TestApp, fake_sleep::FakeSleepInhibitor, fake_tape::FakeTape, test_app::CollectingEventSink,
+};
 use psm_core::{
     domain::tape::{Received, TapeEvent, TapeReading, TapeState},
     ports::{clock::Clock, tape::TapePort},
@@ -17,6 +19,8 @@ pub struct TestTape {
     pub fake: Arc<FakeTape>,
     pub service: TapeService,
     pub runtime: Arc<MeasuringRuntime>,
+    /// UCg (AW): the idle-sleep assertion the runtime holds while a run is open.
+    pub sleep: Arc<FakeSleepInhibitor>,
     queue: Arc<Mutex<VecDeque<(TapeEvent, Received)>>>,
     readings: Vec<TapeReading>,
     events: Arc<CollectingEventSink>,
@@ -52,10 +56,13 @@ impl TestTape {
             }),
             clock.clone(),
         );
+        let sleep = Arc::new(FakeSleepInhibitor::default());
+        runtime.set_sleep_inhibitor(sleep.clone());
         Self {
             fake,
             service: TapeService::new(),
             runtime,
+            sleep,
             queue,
             readings: Vec::new(),
             events,
@@ -85,10 +92,13 @@ impl TestTape {
             Arc::new(move || Ok(handles.clone())),
             a.clock.clone(),
         );
+        let sleep = Arc::new(FakeSleepInhibitor::default());
+        runtime.set_sleep_inhibitor(sleep.clone());
         Self {
             fake,
             service: TapeService::new(),
             runtime,
+            sleep,
             queue,
             readings: Vec::new(),
             events: a.events.clone(),

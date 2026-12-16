@@ -14,6 +14,14 @@
 //!   (k ≥ 1). A sighting of the chosen tape in the slow phase starts a new fast phase at once.
 //! - `keyboard_mode` shows from a keyboard-mode sighting until the next connect attempt or the
 //!   next phase start.
+//! - **Attending** (UCg, book 10I §Corrections 14, master plan uc_review §5 AT): while a measuring
+//!   run is open the adapter sets `set_attending(true)`. The policy then uses an **attend phase**
+//!   instead of the fast and slow phases: it first asks for a tape the system holds connected
+//!   (`Retrieve`), scans whenever no attempt runs, starts an attempt at the first sighting, and
+//!   after the k-th failure retries after `ATTEND_RETRY_MS[min(k, 4) − 1]` (then every
+//!   `ATTEND_RETRY_EVERY_MS`), showing `searching` between attempts and never `away`,
+//!   `not_found` or `connect_failed`. `set_attending(false)` returns to the slow phase anchored
+//!   at that instant. Not attending, every path above is unchanged.
 use psm_core::domain::tape::{DisconnectedReason, NeedsActionReason, TapeStatus};
 use std::{
     collections::VecDeque,
@@ -27,6 +35,10 @@ pub const SLOW_EVERY_MS: u64 = 60_000;
 pub const SLOW_SCAN_MS: u64 = 10_000;
 /// The first attempt at sight and one after each retry wait.
 pub const MAX_ATTEMPTS: usize = 1 + RETRY_MS.len();
+/// Attend phase: the wait after the k-th failed attempt, k = 1…4 (AT.2).
+pub const ATTEND_RETRY_MS: [u64; 4] = [1_000, 2_000, 4_000, 8_000];
+/// Attend phase: the wait after every later failed attempt (AT.2, D-R6).
+pub const ATTEND_RETRY_EVERY_MS: u64 = 8_000;
 
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
@@ -35,6 +47,9 @@ fn ms(n: u64) -> Duration {
 /// What the adapter does next. `Wait` = nothing is due now (see `next_deadline`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PolicyAction {
+    /// Ask the system for a chosen tape it still holds connected (AT.1); a returned peer is
+    /// reported back with `on_seen`.
+    Retrieve,
     StartScan,
     StopScan,
     Connect,
@@ -54,6 +69,8 @@ enum Phase {
         k: u32,
     },
     Connected,
+    /// A measuring run is open: look for the tape until it connects (AT.2).
+    Attend,
 }
 
 #[derive(Debug)]
@@ -71,6 +88,10 @@ pub struct ReconnectPolicy {
     shown: Option<TapeStatus>,
     ever_seen: bool,
     ever_before_sight: bool,
+    /// A measuring run is open (`set_attending`); kept across `stop()` (AT.1 v2).
+    attending: bool,
+    /// Failed attempts since the attend phase began (AT.2's k).
+    attend_failures: u32,
 }
 
 impl Default for ReconnectPolicy {
@@ -88,6 +109,8 @@ impl Default for ReconnectPolicy {
             shown: None,
             ever_seen: false,
             ever_before_sight: false,
+            attending: false,
+            attend_failures: 0,
         }
     }
 }
@@ -122,18 +145,106 @@ impl ReconnectPolicy {
             self.pending.push_back(PolicyAction::Status(status));
         }
     }
-    /// The platform reported the connected tape gone: a fast phase.
+    /// AT.1: the attend phase begins: ask the system first, show `searching`, scan unless the
+    /// scan already runs; k restarts at 0 and a pending attempt is dropped (L10).
+    fn enter_attend(&mut self) {
+        self.phase = Phase::Attend;
+        self.pending.clear();
+        self.slow_scan_until = None;
+        self.connect_at = None;
+        self.attempts = 0;
+        self.attend_failures = 0;
+        self.failed = false;
+        self.seen_in_phase = false;
+        self.keyboard_in_phase = false;
+        self.shown = None;
+        self.pending.push_back(PolicyAction::Retrieve);
+        self.show(TapeStatus::Searching);
+        self.start_scanning();
+    }
+    fn start_scanning(&mut self) {
+        if !self.scanning {
+            self.scanning = true;
+            self.pending.push_back(PolicyAction::StartScan);
+        }
+    }
+    /// A measuring run opened (`true`) or the last one closed (`false`) (AT.1, AT.4).
+    pub fn set_attending(&mut self, on: bool, now: Instant) {
+        if self.attending == on {
+            return;
+        }
+        self.attending = on;
+        match (on, self.phase) {
+            // Idle: nothing to look for (no tape, Bluetooth off, a fault); Connected: nothing to
+            // do. Both only remember the flag.
+            (_, Phase::Idle | Phase::Connected) => {}
+            (true, Phase::Fast { .. } | Phase::Slow { .. }) => self.enter_attend(),
+            (false, Phase::Attend) => {
+                self.phase = Phase::Slow { anchor: now, k: 1 };
+                self.connect_at = None;
+                self.slow_scan_until = None;
+                self.stop_scanning();
+                self.show(if self.ever_seen {
+                    TapeStatus::Disconnected {
+                        reason: DisconnectedReason::Away,
+                    }
+                } else {
+                    TapeStatus::NeedsAction {
+                        reason: NeedsActionReason::NotFound,
+                    }
+                });
+            }
+            (true, Phase::Attend) | (false, Phase::Fast { .. } | Phase::Slow { .. }) => {}
+        }
+    }
+    /// Whether a measuring run is open (the last `set_attending`).
+    pub fn attending(&self) -> bool {
+        self.attending
+    }
+    /// A fast phase that is still scanning and has neither seen the tape nor failed (AT.1 v3:
+    /// `attend(true)` then re-reads nothing).
+    pub fn fast_searching(&self) -> bool {
+        matches!(self.phase, Phase::Fast { .. })
+            && self.scanning
+            && !self.seen_in_phase
+            && !self.failed
+            && self.attempts == 0
+            && self.connect_at.is_none()
+    }
+    /// The platform reported the connected tape gone: a fast phase (the attend phase while
+    /// attending, AT.3).
     pub fn on_disconnect(&mut self, now: Instant) {
-        self.start_phase(now, true);
+        if self.attending {
+            self.enter_attend();
+        } else {
+            self.start_phase(now, true);
+        }
     }
-    /// Reconnect tape, a tape chosen, Bluetooth back on: a fast phase at once.
+    /// Reconnect tape, a tape chosen, Bluetooth back on: a fast phase at once (the attend phase
+    /// while attending, AT.1 v2).
     pub fn on_reconnect(&mut self, now: Instant) {
-        self.start_phase(now, true);
+        if self.attending {
+            self.enter_attend();
+        } else {
+            self.start_phase(now, true);
+        }
     }
-    /// The chosen tape advertised.
+    /// The chosen tape advertised (or the system returned it, AT.1).
     pub fn on_seen(&mut self, now: Instant) {
+        if self.phase == Phase::Attend {
+            // AT.2: an attempt at once unless one is already due; a sighting during the wait
+            // does not bring it forward.
+            if self.connect_at.is_none() {
+                self.ever_before_sight = self.ever_seen;
+                self.seen_in_phase = true;
+                self.connect_at = Some(now);
+                self.stop_scanning();
+            }
+            self.ever_seen = true;
+            return;
+        }
         match self.phase {
-            Phase::Idle | Phase::Connected => return,
+            Phase::Idle | Phase::Connected | Phase::Attend => return,
             Phase::Slow { .. } => {
                 // A returning tape: a new fast phase whose first attempt is this sighting.
                 let scanning = self.scanning;
@@ -157,6 +268,20 @@ impl ReconnectPolicy {
     }
     /// An attempt failed; `now` is the instant the attempt started (MT5 L2).
     pub fn on_connect_failed(&mut self, now: Instant) {
+        if self.phase == Phase::Attend {
+            // AT.2: the next attempt after 1, 2, 4, 8 s, then every 8 s; scan while waiting.
+            self.attend_failures += 1;
+            let k = self.attend_failures as usize;
+            let wait = if k <= ATTEND_RETRY_MS.len() {
+                ATTEND_RETRY_MS[k - 1]
+            } else {
+                ATTEND_RETRY_EVERY_MS
+            };
+            self.connect_at = Some(now + ms(wait));
+            self.show(TapeStatus::Searching);
+            self.start_scanning();
+            return;
+        }
         let Phase::Fast { end } = self.phase else {
             return;
         };
@@ -175,6 +300,15 @@ impl ReconnectPolicy {
     /// The attempt reached a tape whose Serial Number is not the chosen device id: treated as
     /// not seen (the attempt does not count) and the phase scans on.
     pub fn on_serial_mismatch(&mut self, now: Instant) {
+        if self.phase == Phase::Attend {
+            // Not the tape: the attempt does not count; search on.
+            self.connect_at = None;
+            self.seen_in_phase = false;
+            self.ever_seen = self.ever_before_sight;
+            self.show(TapeStatus::Searching);
+            self.start_scanning();
+            return;
+        }
         let Phase::Fast { end } = self.phase else {
             return;
         };
@@ -227,6 +361,7 @@ impl ReconnectPolicy {
                 self.slow_scan_until
                     .unwrap_or(anchor + ms(SLOW_EVERY_MS) * k),
             ),
+            Phase::Attend => self.connect_at,
             Phase::Idle | Phase::Connected => None,
         }
     }
@@ -289,6 +424,19 @@ impl ReconnectPolicy {
                 self.scanning = true;
                 PolicyAction::StartScan
             }
+            Phase::Attend => match self.connect_at {
+                Some(at) if at <= now => {
+                    // The scan of the wait stops before the attempt.
+                    if self.scanning {
+                        self.scanning = false;
+                        return PolicyAction::StopScan;
+                    }
+                    self.connect_at = None;
+                    self.shown = None;
+                    PolicyAction::Connect
+                }
+                _ => PolicyAction::Wait,
+            },
             Phase::Idle | Phase::Connected => PolicyAction::Wait,
         }
     }
@@ -454,6 +602,203 @@ mod tests {
         assert_eq!(
             trace(&mut p, t, 7, 60, |p, _| p.on_connected()),
             vec![(7.0, StopScan), (7.0, Connect)]
+        );
+    }
+
+    // ---- UCg·C1: the attend phase (AT.1–AT.4) ----
+
+    fn searching() -> PolicyAction {
+        Status(TapeStatus::Searching)
+    }
+    /// Only the `Connect` and `Status` actions of a trace.
+    fn connects_and_statuses(t: Vec<(f64, PolicyAction)>) -> Vec<(f64, PolicyAction)> {
+        t.into_iter()
+            .filter(|(_, a)| matches!(a, Connect | Status(_)))
+            .collect()
+    }
+    /// A slow phase after a fast phase that ended unseen (`not_found` at 60 s).
+    fn slow_after_unseen_fast(t: Instant) -> ReconnectPolicy {
+        let mut p = ReconnectPolicy::default();
+        p.on_reconnect(t);
+        assert_eq!(
+            trace(&mut p, t, 0, 60, fail),
+            vec![
+                (0.0, StartScan),
+                (60.0, StopScan),
+                (60.0, needs(NeedsActionReason::NotFound))
+            ]
+        );
+        p
+    }
+    /// Attending, the attend phase entered at `t` (a disconnect), the tape seen at `t`.
+    fn attending_seen_at(t: Instant) -> ReconnectPolicy {
+        let mut p = ReconnectPolicy::default();
+        p.on_connected();
+        p.set_attending(true, t);
+        p.on_disconnect(t);
+        p.on_seen(t);
+        p
+    }
+
+    #[test]
+    fn ucg_c1a_slow_phase_attends_retrieve_then_scan() {
+        let t = Instant::now();
+        let mut p = slow_after_unseen_fast(t);
+        p.set_attending(true, t + ms(60_000));
+        assert_eq!(
+            trace(&mut p, t, 60, 60, fail),
+            vec![(60.0, Retrieve), (60.0, searching()), (60.0, StartScan)]
+        );
+        assert_eq!(p.next(t + ms(60_000)), Wait);
+    }
+
+    #[test]
+    fn ucg_c1b_attempts_at_1_2_4_8_then_every_8_seconds() {
+        let t = Instant::now();
+        let mut p = attending_seen_at(t);
+        let filtered = connects_and_statuses(trace(&mut p, t, 0, 40, fail));
+        let mut expected = vec![(0.0, searching())];
+        for at in [0.0, 1.0, 3.0, 7.0, 15.0, 23.0, 31.0, 39.0] {
+            expected.push((at, Connect));
+            expected.push((at, searching()));
+        }
+        assert_eq!(filtered, expected);
+    }
+
+    #[test]
+    fn ucg_c1c_never_gives_up_and_scans_while_waiting() {
+        let t = Instant::now();
+        let mut p = attending_seen_at(t);
+        let mut connects = Vec::new();
+        let mut now = t;
+        let end = t + ms(300_000);
+        loop {
+            loop {
+                let action = p.next(now);
+                match action {
+                    Wait => break,
+                    Connect => {
+                        connects.push((now - t).as_secs());
+                        p.on_connect_failed(now);
+                    }
+                    Status(status) => assert!(
+                        !matches!(
+                            status,
+                            TapeStatus::NeedsAction {
+                                reason: NeedsActionReason::ConnectFailed
+                                    | NeedsActionReason::NotFound
+                            } | TapeStatus::Disconnected {
+                                reason: DisconnectedReason::Away
+                            }
+                        ),
+                        "{status:?} at {:?}",
+                        now - t
+                    ),
+                    _ => {}
+                }
+            }
+            assert!(p.wants_scan(), "no scan while waiting at {:?}", now - t);
+            match p.next_deadline() {
+                Some(at) if at <= end => now = at.max(now),
+                _ => break,
+            }
+        }
+        let mut expected = vec![0, 1, 3, 7];
+        expected.extend((15..=300).step_by(8));
+        assert_eq!(connects, expected);
+    }
+
+    #[test]
+    fn ucg_c1d_fast_phase_still_scanning_retrieves_without_a_second_scan() {
+        let t = Instant::now();
+        let mut p = ReconnectPolicy::default();
+        p.on_reconnect(t);
+        assert_eq!(trace(&mut p, t, 0, 4, fail), vec![(0.0, StartScan)]);
+        p.set_attending(true, t + ms(5_000));
+        assert_eq!(
+            trace(&mut p, t, 5, 5, fail),
+            vec![(5.0, Retrieve), (5.0, searching())]
+        );
+        assert!(p.wants_scan());
+    }
+
+    #[test]
+    fn ucg_c1e_connected_only_remembers_then_a_disconnect_attends() {
+        let t = Instant::now();
+        let mut p = ReconnectPolicy::default();
+        p.on_connected();
+        p.set_attending(true, t);
+        assert_eq!(p.next(t), Wait);
+        p.on_disconnect(t + ms(10_000));
+        assert_eq!(
+            trace(&mut p, t, 10, 10, fail),
+            vec![(10.0, Retrieve), (10.0, searching()), (10.0, StartScan)]
+        );
+    }
+
+    #[test]
+    fn ucg_c1f_attend_off_never_seen_is_not_found_then_slow_scans() {
+        let t = Instant::now();
+        let mut p = ReconnectPolicy::default();
+        p.set_attending(true, t);
+        p.on_reconnect(t);
+        assert_eq!(
+            trace(&mut p, t, 0, 19, fail),
+            vec![(0.0, Retrieve), (0.0, searching()), (0.0, StartScan)]
+        );
+        p.set_attending(false, t + ms(20_000));
+        assert_eq!(
+            trace(&mut p, t, 20, 80, fail),
+            vec![
+                (20.0, StopScan),
+                (20.0, needs(NeedsActionReason::NotFound)),
+                (80.0, StartScan)
+            ]
+        );
+        assert_eq!(p.next_deadline(), Some(t + ms(90_000)));
+    }
+
+    #[test]
+    fn ucg_c1g_attend_off_after_a_sighting_is_away_then_slow_scans() {
+        let t = Instant::now();
+        let mut p = ReconnectPolicy::default();
+        p.set_attending(true, t);
+        p.on_reconnect(t);
+        p.on_seen(t);
+        assert_eq!(
+            connects_and_statuses(trace(&mut p, t, 0, 0, fail)),
+            vec![(0.0, searching()), (0.0, Connect), (0.0, searching())]
+        );
+        p.set_attending(false, t + ms(500));
+        let after = trace(&mut p, t + ms(500), 0, 60, fail);
+        assert_eq!(
+            after,
+            vec![(0.0, StopScan), (0.0, away()), (60.0, StartScan)]
+        );
+    }
+
+    #[test]
+    fn ucg_c1h_not_attending_keeps_the_mt5_schedule() {
+        // The flag set and cleared while connected leaves MC-MT5's schedule exactly (mt5_c4a).
+        let t = Instant::now();
+        let mut p = ReconnectPolicy::default();
+        p.on_connected();
+        p.set_attending(true, t);
+        p.set_attending(false, t);
+        p.on_disconnect(t);
+        assert_eq!(trace(&mut p, t, 0, 2, fail), vec![(0.0, StartScan)]);
+        p.on_seen(t + ms(3_000));
+        assert_eq!(
+            trace(&mut p, t, 3, 60, fail),
+            vec![
+                (3.0, StopScan),
+                (3.0, Connect),
+                (4.0, Connect),
+                (6.0, Connect),
+                (10.0, Connect),
+                (18.0, Connect),
+                (18.0, needs(NeedsActionReason::ConnectFailed)),
+            ]
         );
     }
 }

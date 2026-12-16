@@ -22,7 +22,7 @@ The session header reads `session_row(id)` through `SessionsService::row`; it sh
 
 ## Crates and their key modules
 ### `crates/illustrate` (psm-illustrate)
-Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the six house colours (outline, cream for every part including handles and metal, light greige for upholstery, white, and the outline's blend with each fill) before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose` (with an As drawn or fitted ratio `Frame`), and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, (`line_svg` takes the drawing's mask: an extension line starts a small gap past the piece's last pixel on its way out, and an Across gap is drawn between the opening's inner edges at its height), then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
+Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the six house colours (outline, cream for every part including handles and metal, light greige for upholstery, white, and the outline's blend with each fill) before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres; `measured` checks and completes model points against the view's measured scale (UCc). `clear::crop_to_silhouette` crops a delivered drawing to its silhouette; `frame` (UCe) frames a drawing layer like a picture (`DrawingFrame`, `frame_drawing`: turns and flip, straighten about the centre with bilinear resampling and transparent uncovered corners, the crop by 10D MC-27's pixel rule; `map_point` / `unmap_point` carry points between the unframed and the framed layer, `framed_size`); and `backstop` compares a drawing with the photo by box (IoU) and by position and fill (`placement_differs`). `layer`, `compose` (with an As drawn or fitted ratio `Frame`), and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, (`line_svg` takes the drawing's mask: an extension line starts a small gap past the piece's last pixel on its way out, and an Across gap is drawn between the opening's inner edges at its height), then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
 
 ### `crates/core` (psm-core)
 | Module | Holds |
@@ -1423,7 +1423,7 @@ listed in the research master plan §5 "Seams".
 | `store.rs`, `schema.rs` | the engine's SQL and `schema::ensure` (§Storage below) |
 | `service.rs`, `job.rs` | **ResearchService** (gateway, renderer, snapshots; the Keychain account names) and **ResearchJob**, the `jobs` handler of kind `research` (target = run id; an offline call holds the job, back-off at most 60 s) |
 | `shop.rs`, `export.rs`, `retention.rs` | shop facts through `CommerceAdapter::public_listing`; the export of the research record (folder, then zip; scanned for secrets, fail closed; an image only where text can live, by its leading bytes: JPEG header, PNG text chunks, WebP EXIF/XMP, GIF extensions, AVIF/HEIF boxes but `mdat`, `rules::image_text::scanned_parts`, A7/A8; no matching run → `Error::NothingToExport`, nothing written); deletion of call records and their images after `record_days` |
-| `writer/` (book 08C; W1) | `note.rs`: the product note research's stages 1 and 6 now store (`note` in their unit outputs, WC1), `decision` / `reviewed` (the owner's standing on a key, WC2), `assemble` (`NoteView`: observations with the owner's decisions replacing what research saw, `research_saw`, `stale_main` / `stale_condition` / `missing_main`, computed at read time), `look_again` (queues a `look` run); `api.rs`: **WriterApi** (`note`, `look_again`; W2 `request`, `answer`, `dismiss`), implemented for `ResearchService` in `api_impl.rs` and handed by the wiring as `AppHandles::writer`. W2 (engine only, behind the fakes; nothing in the app runs it before W3): `config.rs` (`WriterSettings`, the `writer` slot, `ResearchDeps.writer_settings`), `defaults.rs` (the shipped guide and examples), `input.rs` (what the writer sees), `postcheck.rs` (the deterministic check of every text), `run.rs` (a `write` run: request, start order, `Stage::Write` call, one rewrite, writes, findings), `writes.rs` (the writer's write path over MC-A1's table), `safeguard.rs` (the never-re-raise filter; CR17 WR4 rule 5a: no ask about a key or text field of the item's answered findings and questions, `FilterInput.answered_keys`, read in `run.rs` beside `resolved`), `schema.rs`. **CR17 (08C §6, §7 amendments):** the report check's damage terms are `postcheck.rs` `DAMAGE_WORDS` (per label word, the usual words, near words and British spellings in English and Swedish, stems matched as substrings; the owner's `damage_terms` still replace them); a damage the report omits costs one rewrite (any hit already does) and what is still missing is a `missing_in_text` finding, a **note** by default (`SafeguardModes::default`); `WriterSettings.defaults_version` (`WRITER_DEFAULTS_VERSION` = 1) makes a slot saved before v9 follow the new defaults once on read (`from_slot`: "ask" → "note", an instruction equal to `INSTRUCTION_EN_V0` / `INSTRUCTION_SV_V0` → the shipped one); the shipped instructions hold the company's four rules and "one question per thing". W3 (in the app): `api.rs` adds `status` (`WriterStatus`: the latest `write` run, its texts with hits, attempts, rewrites, the item's open findings, steps, cost, inputs, staleness, why Write texts would refuse); `ResearchDeps.writer_settings` reads the live `writer` slot of `settings.json` (`build_research`) |
+| `writer/` (book 08C; W1) | `note.rs`: the product note research's stages 1 and 6 now store (`note` in their unit outputs, WC1), `decision` / `reviewed` (the owner's standing on a key, WC2), `assemble` (`NoteView`: observations with the owner's decisions replacing what research saw, `research_saw`, `stale_main` / `stale_condition` / `missing_main`, computed at read time), `look_again` (queues a `look` run); `api.rs`: **WriterApi** (`note`, `look_again`; W2 `request`, `answer`, `dismiss`), implemented for `ResearchService` in `api_impl.rs` and handed by the wiring as `AppHandles::writer`. W2 (engine only, behind the fakes; nothing in the app runs it before W3): `config.rs` (`WriterSettings`, the `writer` slot, `ResearchDeps.writer_settings`), `defaults.rs` (the shipped guide and examples), `input.rs` (what the writer sees), `postcheck.rs` (the deterministic check of every text), `run.rs` (a `write` run: request, start order, `Stage::Write` call, one rewrite, writes, findings), `writes.rs` (the writer's write path over MC-A1's table), `safeguard.rs` (the never-re-raise filter; CR17 WR4 rule 5a: no ask about a key or text field of the item's answered findings and questions, `FilterInput.answered_keys`, read in `run.rs` beside `resolved`), `schema.rs`. **CR17 (08C §6, §7 amendments):** the report check's damage terms are `postcheck.rs` `DAMAGE_WORDS` (per label word, the usual words, near words and British spellings in English and Swedish, stems matched as substrings; the owner's `damage_terms` still replace them); a damage the report omits costs one rewrite (any hit already does) and what is still missing is a `missing_in_text` finding, a **note** by default (`SafeguardModes::default`); `WriterSettings.defaults_version` (`WRITER_DEFAULTS_VERSION` = 1) makes a slot saved before v9 follow the new defaults once on read (`from_slot`: "ask" → "note", an instruction equal to `INSTRUCTION_EN_V0` / `INSTRUCTION_SV_V0` → the shipped one); the shipped instructions hold the company's four rules and "one question per thing". **UCh (08C §7A):** `defaults::lengths_text(lengths, language)` states the target lengths from the stored `Lengths` (contract WL); `run::instructions_text` sends the instruction (shipped or edited), then `lengths_text`, then the switch sentences; the shipped `INSTRUCTION_EN` / `INSTRUCTION_SV` hold no length number (the 2026-11 texts frozen as `INSTRUCTION_EN_V1` / `INSTRUCTION_SV_V1`); `WRITER_DEFAULTS_VERSION` = 2: `from_slot` upgrades a slot below 2 once (60–120 → 40–100, 45 → 35, an instruction equal to a `_V1` text → the shipped default; WU); `postcheck::length` no longer flags a description below its minimum (D-R7); `safeguard::filter` rules N1–N4 after 5a (a question about no field; an ask on a `FilterInput.measurement_keys` key, from the item type's Dimension guide; an ask on a research value, `Unchecked`/`Accepted`; a plain question on a `condition_keys` key at `ShopDefault`), dropped before the cap; `local.writer_note` ("Notes for the publisher", `psm_core::services::attributes::LOCAL_WRITER_NOTE`, always present on Details, in `never_written`) is left out of the writer's `fields` (`input::visible_of`) and sent as input `owner_note` (trimmed, only when not blank); `run::check_context` adds it to the facts; `WriterStatus.note_changed` (contract NC: the latest `write` run that wrote a text, its stored input's `owner_note` vs the current note, both trimmed) → `WriterStatusDto.note_changed` → the hint in `features/form/WriterBlock.tsx` (texts in `writerWords.ts`). W3 (in the app): `api.rs` adds `status` (`WriterStatus`: the latest `write` run, its texts with hits, attempts, rewrites, the item's open findings, steps, cost, inputs, staleness, why Write texts would refuse); `ResearchDeps.writer_settings` reads the live `writer` slot of `settings.json` (`build_research`) |
 | `fakes.rs`, `fixtures/` | scripted stand-in providers for tests; sanitised provider captures written by R1 (`fixtures/<provider>/`), never by hand |
 
 ### A run, step by step
@@ -1554,7 +1554,7 @@ Core: `domain/research.rs` (`Feedback`, `FeedbackAction`), `mechanisms/{name_key
 publish_partition.rs}`, `PublishStep::Held`, `RowLabel::WaitingForYou`, `AppEvent::ResearchChanged`,
 `Imaging::render_research` (implemented in `crates/infra/src/imaging/research.rs`),
 `CommerceAdapter::public_listing`. Commands: `apps/desktop/src-tauri/src/commands/research.rs`
-(`research_status`, `research_run`, `research_run_many`, `research_settings_reset`, `research_secrets_set`,
+(`research_status`, `research_run`, `research_run_many`, `research_trust_records` (UCi), `research_settings_reset`, `research_secrets_set`,
 `research_secrets_state`, `research_site_add`, `research_site_remove`, `research_sites_reorder`,
 `research_export`; each answers `research_unavailable` when the engine could not be built, and the
 rest of the app works: HA4), `commands/writer.rs` (W1 `writer_note`, `writer_look_again`; W3 `writer_status`, `writer_request(session_id, origin)`, `writer_request_many(session_ids)` with origins `next_to_review` / `all_checked` / `write_texts`, `writer_finding_answer`, `writer_finding_dismiss`; W4 `writer_settings_get`, `writer_settings_save(value)` (the whole slot; the versions rule `WriterSettings::saved_over` / `push_version`), `writer_instruction_reset(language)`, `writer_preview(language)` (built by `writer::run::request_of`, the function a run's call uses, over `writer::input::assemble`); same refusal), `session_arrange_next` in `commands/sessions.rs`, `ResearchSettingsDto`
@@ -1580,6 +1580,24 @@ folder**: the panel and pills are in `features/form/` (`ResearchPanel.tsx`, `AiP
 `AiPill.tsx`), the settings in `features/settings/` (`ResearchSection.tsx`, `ShopFieldPicker.tsx`),
 conflicts in `features/publish/ConflictList.tsx`, the button in `features/shell/Header.tsx`, the
 "Arranged" pill in `features/sessions/SessionRow.tsx`.
+**Trusted fields (UCi; 08A §7B, 08B MC-A10 amended; master_plan_uc_review §4.4, §5 WR, PT, TR).** One predicate,
+`psm_core::mechanisms::review::waits_for_review(row, definition, &TrustedKeys)` (with `is_trusted`), decides whether
+an AI suggestion waits for review: a live `ai` + `suggested` row that is not trusted, or is a conflict. Its readers:
+`ResearchService::derived_counts` (so `status.to_review`, `overview` and the sessions' pills), `partition(values,
+definitions, layout, trusted)` (a trusted low row with no prior is frozen, never withheld; a trusted conflict stays
+pending), `AttributesService::accept_all_with(item, trusted)` (skips trusted rows; `accept_all` = nothing trusted) and
+`AttributeValueDto.waits_for_review` (set by `AttributeValueDto::of` with the definition and the trust; `From<Value>`
+uses the untrusted rule). Trust lives in the settings keys `research.trusted_keys` (∩ `fill_keys`) and
+`writer.trusted_keys` (∩ the writer's five text keys; refused on save otherwise; carried by Export/Import), combined by
+`psm_research::trust::trusted_keys`. Core reads it through the port `ports::trust::TrustSource`; the app's
+implementation is `psm_integrations::trust::SettingsTrust { paths }` (reads `settings.json` at each call), wired with
+`PublishService::set_trust`. A publish reads the trust **once per preview and once per confirmation** (the confirm's
+preview and its `SuggestionsChanged` recheck share it); inside the confirmation transaction a trusted, non-conflict
+`product.title` suggestion is accepted by `services::attributes::accept_trusted_title` (status `accepted`, prior
+dropped, one `research_feedback` row with `FeedbackAction::Trusted`, `items.title` set, **no** undo step) before the
+title is frozen. The record: `ResearchService::trust_records(keys)` (`TRUST_RECORD_WINDOW` = 100 latest checks per key
+over all items; actions `accepted`/`edited`/`cleared`/`kept_previous`; `trusted` is not a check) → command
+`research_trust_records` → `services/research.ts` `trustRecords` (read guard class `read`).
 **Review queue (A19).** `features/sessions/reviewQueue.ts`: `useReviewQueue(current)` reads the sessions list's
 order (`listSessions({filter: 'all'})`) and every session's research state (`useResearchOverview(null)`); a session
 waits when its state is `to_review` (`waitingForReview`). `nextToReview(order, waiting, current)` is the first waiting
@@ -1659,8 +1677,18 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
   `approved_by` (`hand` or `publish`, read only while approved; older NULL means hand),
   geometry, human points, values snapshot, WebP, and `not_on_piece`: the Not on this piece marks, `{line id: the line's
-  entry}`, CR37), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
-  renders in `<data>/illustrations/render/`.
+  entry}`, CR37, and `framing`: the drawing's framing as `CompositionValues` JSON, NULL = none, UCe), files under
+  `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and renders in `<data>/illustrations/render/`.
+- **Framing a drawing** (UCe, book `08D` §28.5, master plan uc illustrator §6 FR): every site that loads a session
+  drawing to compose, show or place it goes through `place::framed_drawing` (both layers, the view's `DrawingFrame`,
+  both sizes; actions use `framed_of`). Answers are accepted on the unframed layer, mapped into the framed one and
+  placed once there (`place::place_framed`); `geometry` and `human_points` stay in **unframed** coordinates
+  (`compose_framed` unmaps what it stores); readers of stored geometry map it first (`settled_framed`,
+  `FramedDrawing::map_geometry`). The run's own style, check and spots steps and Settings' candidates keep the raw
+  drawing. Commands `illustration_frame_get` / `_set` / `_clear` (`IllustratorApi::frame_*`): set validates with
+  `mechanisms::composition::validate` (kind `normal` only), stores and recomposes once with no call
+  (`illustrator.framed`), a published session's row a `drawing_redrawn` change; a new `drawing_id`
+  (`put_illustration`) or Use other attempt (`swap_attempts`) clears it; a `place` run on the same drawing keeps it.
 - **Runs**: a research run with trigger `illustrate` (`trigger.rs` queues it after the quiet time once the shot's photo
   has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
   units cutout → style:n → check:n → code → spots → result through the call gateway; a fallback draws the code drawing).
@@ -1702,7 +1730,10 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   event `illustrations_changed {session_id}`; the cut-out is `VisionCutout` (tests: `ResearchTestSeams.cutout`).
 - **Screens** (ID3; words and layout from `docs/intention/evidence/design/08D_dimension_illustrator.html`):
   - *Workspace* (`features/workspace/`): `DimensionsStrip.tsx` (+ `useIllustrations.ts`) below Condition holds the
-    list, the Remove dialog and which view is open. `DimensionCard.tsx` is one view's card and owns the per-state
+    list and the Remove dialog (`RemoveDrawingDialog`); the handlers and which view is open live in
+    `useDimensionStage.ts` (UCd), shared with the form's AI review section `features/form/ReviewDrawings.tsx`
+    (`reviewDrawings` is the listing rule RV.1, `useReviewDrawingsCount` the form's badge/landing count; its large view
+    portals into the form's `[data-drawings-stage]` layer over `MediaColumn` through `DimensionStage`'s `container`). `DimensionCard.tsx` is one view's card and owns the per-state
     tables (`pillOf`, `wordsOf`, `actionsOf`, `primaryOf`) that the large view reuses through `DimensionActions`.
     `DimensionStage.tsx` is the large view, a portal into `#dimension-stage-root` (rendered by `Stage.tsx`, over the
     photo); a photo choice closes it, including a choice of the current photo. Arrow keys reach the workspace and
@@ -1732,6 +1763,55 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   - Commands added for the screens: `illustration_cancel_source` (a view's first drawing has no illustration id),
     `illustration_points_get`, `illustration_reference_render`, `illustrator_example_add` / `illustrator_examples`
     (example display copies in `<data>/dimension_guide/examples/`).
+- **Runtime after the 2026-12-16 usage corrections** (UCa; book `08D` §27; `master_plan_uc_illustrator.md` §6 LF, CD,
+  RT, QS, FP, FU, DL):
+  - *No local drawing unless asked for:* `IllustratorSettings.local_fallback` (default off). Off, a run whose
+    `style:1` gives no PNG delivers nothing: `run.rs` `draw` returns a `Delivery` with `failure =
+    place::plain_failure(why)`, which `result` writes as the run's `error` and every view's `reason` (view `failed`),
+    logged `illustrator.failed`. On, the code drawing as before. The trigger never retries a failed photo.
+  - *Code drawings count as not drawn:* Draw (`illustration_draw`) and the trigger decide "drawn" by
+    `store::latest_styled_drawing`; a `place` run still re-places whatever drawing the photo has.
+  - *Refusals:* `queue_illustrate(_with)` returns `trigger::Queued` (`Queued(id)` / `Busy {running}`); Draw, Redraw,
+    Send back, Tap the piece and Use other answer `Error::IllustrationBusy {state: "drawing" | "waiting"}` (code
+    `illustration_busy`); the automatic paths ignore `Busy`.
+  - *One queue position:* `ResearchService::illustrate_line` (`runs.rs`, from the same app-wide line as research's
+    `line()`) gives every open run's `RunPlace`. The card list reads it (`queued` + `queue_before`, `drawing` = running
+    only, for the card's source photo), and so does `overview`'s new `SessionResearch.illustrator`
+    (`IllustratorOverview {state: drawing | waiting | needs_you | failed | done, before, needs, failed, sku}`; the open
+    runs come from the line, the rows from one index-driven statement in `illustrator_overview`; a published session is listed only while it has an open drawing run; a session listed only for
+    drawings has research state `none`). A queued run and a started run each emit `IllustrationsChanged` and
+    `ResearchChanged`.
+  - *The view follows its photo:* Redraw draws the photo now in the view's container (`container_sources`); the scan
+    queues one `draw` for a new photo in an out-of-date view's container (FP.2) unless it has a styled drawing, an open
+    run, a run queued since the mark, or its latest run failed.
+  - *Follow-up placing run:* `result` compares the values its questions were asked with (`go`'s snapshot) with the
+    values at the end; a line that gained a value and is still unplaced queues one `place` run (`auto` on, session not
+    published), logged `illustrator.follow_up`.
+  - *Log line per drawing:* `illustrator.drawing` (size, `Mask::stats` of the cleared silhouette, the cut-out box and
+    `style_rect`), `crates/illustrate/src/mask.rs` `SilhouetteStats`.
+- **Accuracy after the 2026-12-16 usage corrections** (UCc; book `08D` §28.1–§28.4; `master_plan_uc_illustrator.md` §6
+  PM, MV, CS):
+  - *Parts matched and told how many:* the spots question says `… — <n> expected` (`ports::spots_input_text`,
+    `PartsQuestion.count` = `place::part_count`); `spots::accept_parts` keys an answer by its name (trimmed, lower case)
+    and `side_word(side)` (the side's first word), as `place::model_parts_of` looks it up. One accepted span where
+    `n ≥ 2` parts are expected is split by the entries' cm (`spots::split_span`, in `place::place_lines_measured`).
+  - *Measured values (engine `crates/illustrate/src/measured.rs`):* `scale_of` takes px per cm from the view's lines
+    placed by rule (`extent`, `gap`, straight, a decimal value in cm); `correct` moves one end of a model `spots`/`example`
+    line more than `MEASURED_TOLERANCE` (8 %) off its value (keeping a floor end, else the end farther from the piece's
+    centre, a tie keeping `a`); `complete` adds the missing end of a straight `spots` line with one named end found.
+    Research runs them in `place::measure_lines` after every placement (`place_lines`, `settled_placements`), never on
+    a line with human points; a run logs `illustrator.measured`.
+  - *The cut-out comes first:* no mask → no style call, the run and its views fail with `place::NO_PIECE_REASON`
+    ("Could not find the piece in the photo"); the whole photo is never sent.
+  - *Backstop on position and fill:* the check unit compares the raw drawing's silhouette with the cut-out mask cropped
+    to `run::style_box` (the pixel box of `style_rect`) by `backstop::placement_differs` (`POSITION_MAX` 0.10,
+    `FILL_MAX` 0.25) before the IoU: outcome `backstop`, reason `place::PLACEMENT_REASON`, no check call, no retry.
+  - *A drawing cropped to its silhouette:* each delivered attempt is stored as `clear::crop_to_silhouette(png,
+    SILHOUETTE_BORDER_SHARE)` (the silhouette's box plus 4 % of its longer side each side, white past the canvas) and
+    that PNG is `drawing_sha` / `other_sha`; check and backstop used the raw answer. Older drawings keep their canvas.
+  - *Setup advice:* `SETUP_INSTRUCTION` (`setup.rs`) asks for the extent rule for a chair's width, both named ends of a
+    seat depth and parts named as parts; `illustrator/advice.rs` `spec_advice` gives the same advice per stored line,
+    printed by the tool's `psm-research guide-advice --data-dir <dir>` (nothing is written).
 
 ## Persistence
 The SQLite store has one shared connection. Every acquisition records wait and hold time through `StoreGuard`; `store.slow` names the caller and current scope when either takes at least 50 ms. Session and template screen views each use one acquisition. Provider calls to Capture One, the camera, the shop, Pricing and research mark `store.held_across` if a store transaction still holds the connection at their entry; move such calls between read and write transactions.
@@ -1824,7 +1904,7 @@ adopted first (its local id is needed).
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),
-`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); `illustrations_changed {session_id}` (ID2; listener `onIllustrationsChanged`, defined in `services/illustrations.ts`, re-exported by `events.ts`); `guide_example_changed {view_id, container_id}` (VA3a; emitted by `view_example_make` after the drawing is finished or failed and by `view_example_use`; listener `onGuideExampleChanged` in `services/viewSetup.ts`; the bridge invalidates `qk.viewExample`, `qk.viewOutline` of that view and shot, every `qk.viewExampleSources` of the shot and `qk.viewLines` of the view); `guide_drafts_changed {view_id}` (VA3a; every draft command, confirm and `view_line_move`; listener `onGuideDraftsChanged`; the bridge invalidates `qk.viewDrafts(view, *)` and `qk.viewLines(view, *)`); plus `edit_menu` emitted by the menu handler. The UI
+`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); `illustrations_changed {session_id}` (ID2; UCa QS.3: also when a drawing run is queued and when it starts; listener `onIllustrationsChanged`, defined in `services/illustrations.ts`, re-exported by `events.ts`); `guide_example_changed {view_id, container_id}` (VA3a; emitted by `view_example_make` after the drawing is finished or failed and by `view_example_use`; listener `onGuideExampleChanged` in `services/viewSetup.ts`; the bridge invalidates `qk.viewExample`, `qk.viewOutline` of that view and shot, every `qk.viewExampleSources` of the shot and `qk.viewLines` of the view); `guide_drafts_changed {view_id}` (VA3a; every draft command, confirm and `view_line_move`; listener `onGuideDraftsChanged`; the bridge invalidates `qk.viewDrafts(view, *)` and `qk.viewLines(view, *)`); plus `edit_menu` emitted by the menu handler. The UI
 subscribes in `apps/desktop/src/services/events.ts` (and `history.ts`). Events are **not** in the
 specta builder: adding one means a new `AppEvent` variant, a new match arm in `TauriEvents`, and a
 listener in `events.ts`.
@@ -1870,6 +1950,13 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `templateWritten()` (every kept `templateView(*)` stale, so the next open of a session reads it). The template
   editor publishes its shown template to `qk.shown('template:<id>')` (QC5). The search window, which loads the same
   bundle in its own webview, reads through its own `windowClient()`.
+  **UCj (trusted fields, 08A §7B):** the form's review selectors (`FormDialog.tsx` `toReview`, the AI review list,
+  its badge, landing and "All checked", `acceptAllKeys`, the Research panel's Accept-all count) read the server's
+  `AttributeValueDto.waits_for_review` through one helper, `useReviewDecisions.ts` `waitsForReview` (with
+  `acceptedByAll` for Accept all and `trustedSuggestion` for the AI review tab's trusted line); an optimistic accept
+  sets `waits_for_review: false`. Settings › Research and › Writer show `TrustList` (`features/settings/TrustList.tsx`)
+  with one read `reads.trustRecords(keys)` (`qk.trustRecords`); a saved switch calls `trustChanged()` (`reads.ts`),
+  which marks `['form']`, `['research','status']` and `['research','overview']` changed (read again where shown).
 - **`phone/query.ts` — the phone's own TanStack Query client (CR31, `master_plan_corrections.md` §5 QC9).** The
   phone's page runs in Safari and cannot share the Mac window's memory; it has its own client with QC1's settings
   (`networkMode: 'always'` matters here: the phone reaches the Mac over a Wi-Fi often without internet, and TanStack's
@@ -2644,11 +2731,54 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 **REEKON adapter (MT5).** `measuring/reekon/` holds the T1M adapter behind `TapePort`: `decode.rs` (Comm bytes → item / ignored / malformed), `advert.rs` (scan result → `TapeCandidate`, keyboard mode, firmware text), `link.rs` (`BleLink`, our seam over btleplug 0.13.5, and `BtleplugLink`), `adapter.rs` (`ReekonTape`: the connect sequence, notifications, Bluetooth state, battery). `measuring/reconnect.rs` is the pure reconnect policy (fast phase, 5 attempts, slow scans) the adapter feeds with `clock.mono()`. Port commands are queued under their own lock and applied by `step()`, so a 10 s connect never blocks a command; production runs `step()` every 50 ms on a worker thread whose current-thread tokio runtime also drives btleplug's spawned tasks between steps (`ReekonTape::started` / `new`); tests step `ReekonTape::manual` on `ScriptedLink` (`testkit/src/fake_ble.rs`). The Bluetooth link (and so the macOS prompt) is made only when a tape is chosen or Settings › Tape scans. Production subscribes and emits Connected directly, with no memory sync window. The explicit memory-request mode still emits `SyncRequested`, so the service's stored-reading guard stays available. `run()` binds the port through `measuring::bind_port(port_kind(...), btleplug_factory(), clock)`: the development tape in a debug build with `PSM_DEV_TAPE=1`, else the REEKON adapter. `psm-tape-check` (`src/bin/psm_tape_check.rs`, formatting and arguments in `reekon/check.rs`) runs the same adapter and `TapeService` for the owner's hardware probes; `build.rs` embeds `tape_check_Info.plist` into that binary only.
 
+**The tape attends while a run is open (UCg, 10I §Corrections 14–15, master plan uc_review §5 AT/AW).**
+`MeasuringRuntime::follow_runs` runs after every action (inside `with_ctx`) and `wake`: when "a run is open"
+(`MeasuringService::run_id().is_some()`) differs from what it last told the port, it calls `TapePort::attend(open)` and
+holds / releases its own idle-sleep assertion ("Measuring with the tape"; `set_sleep_inhibitor` is the test seam, `manual`
+binds a no-op inhibitor, `start` binds `psm_infra::sleep::IokitSleepInhibitor`; logs `measuring.sleep hold|release`). A
+rearm (one run closes and the next opens in one action) calls nothing. `DevTape`/`NoTape` ignore `attend`; `FakeTape`
+records `TapeCall::Attend`. In `ReekonTape`, `Command::Attend(on)` sets `ReconnectPolicy::set_attending` (the flag
+survives `stop()`); with a chosen tape not connected, not stopped, not already attending and not in a fast phase still
+searching, it first does Retry's re-read (`BleLink::power`, then `forget`, `target` cleared). While attending
+`on_reconnect`/`on_disconnect` enter the policy's **attend phase**: `PolicyAction::Retrieve` first (the adapter calls
+`BleLink::retrieve_connected([SYNC])`, btleplug's `retrieve_peripherals` with a services selector; the first returned
+peer not ignored becomes the target as a sighting, matched by the Serial Number check), `Status(Searching)`, a continuous
+scan; failed attempts retry after `ATTEND_RETRY_MS` (1, 2, 4, 8 s) then every `ATTEND_RETRY_EVERY_MS` (8 s); never
+away / not_found / connect_failed. `set_attending(false)` → the slow phase anchored at that instant. Every link call of
+the connect sequence, every `disconnect` (and scan, retrieve, power, forget) is bounded by `STEP_TIMEOUT_MS` (10 s,
+`tokio::time::timeout`; elapsed → `LinkError::TimedOut`, log `tape.step_timeout step=<name>`); tests shorten it with
+`ReekonTape::set_step_timeout_ms`. Retry and a `PoweredOn` after `PoweredOff` call `power()` first (its answer replaces
+the last event) and `forget()` (`clear_peripherals`) unless a peer is connected. `ScriptedLink` scripts `retrieved`,
+`power` and `hang` (a call that never completes).
+
 **Phone API (MT3).** `phone/measuring.rs` serves paired GETs of the full measuring snapshot and tape state, action routes that call the same `MeasuringRuntime` methods as the Mac, and the run's view drawings (MTC1: one read per run, the files by view; the old per-line drawing and lines reads are gone). Action answers nest the snapshot under `measuring` because the phone action wrapper adds the session feed's own `rev` at the top level. `phone/ws.rs` forwards full `measuring` and `tape` events. The server holds one measuring runtime across App rebuilds; open socket counts feed the run's 60 second per pairing grace deadline. The phone page itself is MT4.
 
 `TapePort` receives status, candidate, sync, battery and measurement events. `TapeService` owns duplicate memory and the sync window, and produces live or stored readings. `MeasuringRuntime` lives outside `App`, so its run survives an `App` rebuild. Each action resolves the current `AppHandles`; its observer only queues session events for the next pump. The runtime's pump handles tape and session events, and wake closes deadlines and reapplies Health after a rebuild. `MeasuringService` owns the run's page, position, notices and revisioned whole snapshot. Tauri emits whole `measuring_changed`, `tape_changed` and `tape_candidates_changed` payloads; the window bridge keeps the highest measuring revision.
 
 A list count with no valid count field comes from the answer held for that step in the open run, then the stored list length when it has entries (10I §Corrections 4). The current step freezes its count for that visit.
+
+**Opening page, the item's drawing, drawings refresh, run ids (UCf, 10I §Corrections 11–13).** Only arming reads the
+page: `MeasureCtx.needs_properties` (was `has_properties`) is the closure `with_ctx` builds over
+`measuring/properties.rs` `needs_properties(h, session)`: true when the item's type is blank or some key of
+`session_actions::fields` (the set fields; **not** `properties::fields`, which adds MC-MT12's count keys) has a form
+value that is not `psm_core::mechanisms::measuring::property_filled` (live, valid, not null/blank/`[]`; provenance and
+confidence never matter); a read error opens Properties. Joining keeps the run's page. `AppHandles::measuring_drawings`
+calls `IllustratorApi::list(session)` once and, per guide view in order, reads the view's illustration (a card with an
+`illustration_id`, state not `removed`/`failed`) with `points_get` (the drawing layer as
+`illustrations/render/<sha256>.webp`, its stem is the `sha`; each line's placed ends as fractions, a parts line folded to
+one line from part 1's `a` to the last part's `b` when every part is placed, else unplaced); any `points_get` refusal or
+no card → the view's example branch unchanged (views mix). The phone's `view_drawing` serves the view's current drawing
+from `measuring_drawings` when the query `sha` matches it (one path for both sources), else 404 `not_found`.
+`RunView.drawings_rev` is 0 at arming; the runtime's `Observer` also queues `IllustrationsChanged { session_id }`
+(→ `MeasuringService::drawings_changed(Some(session))`, only the run of that session), `GuideExampleChanged` and
+`AppEvent::GuideSaved { item_type }` (→ `drawings_changed(None)`); each bump emits one whole snapshot (log
+`measuring.drawings_changed run=<id> rev=<n>`), no run → nothing. `GuideSaved` is raised by
+`ResearchService::illustrator_guide_saved` (every Settings › Dimensions/Views save that tells the illustrator) and is
+internal: the Tauri event match forwards nothing. The window keys the drawings
+`qk.measuringDrawings(runId, ruleId, drawingsRev)` and the phone `pk.measuringDrawings(…)`, both with
+`placeholderData: keepPreviousData` so the old drawing stays while the new key loads. `MeasuringService::new(seed_ms)`
+seeds the first run id at `max(1, seed_ms) × 1000` like `rev` (+1 per run), so a restart never reuses an id or a kept
+drawings key.
 
 ### The Mac measuring popup (MT2)
 
@@ -2663,7 +2793,7 @@ StrictMode). The popup draws only the snapshot: Properties (`measuring_propertie
 `writeAnswer(qk.measuringProperties(s))`), then Dimensions (`DimensionsStep`: the list, the current `StepCard`, the
 `CountQuestion` while `asking_count`, Done; a row of a step with `measured = false` that is not current shows "Not
 measured" with a warning dot, MTC2), the drawing (`StepDrawing`, MTC2: the **view's example drawing** from the run's one
-read `measuring_drawings_get` → `qk.measuringDrawings(runId)`, every file preloaded with `new Image()`, the previous
+read `measuring_drawings_get` → `qk.measuringDrawings(runId, ruleId, drawingsRev)` (UCf: the item's own drawing per view, else the example), every file preloaded with `new Image()`, the previous
 drawing kept until the next has loaded; all the view's placed lines drawn over it as SVG, the current one highlighted
 with its value; a step with no line and Done show the first view's drawing whole; a view with no ready example says
 "No drawing for this view yet — make one in Settings › Views"; zoomed with `lib/measuring/zoom.ts` `zoomToLine`, the

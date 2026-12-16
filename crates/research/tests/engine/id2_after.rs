@@ -24,7 +24,8 @@ use psm_research::{
 use serde_json::{Value as Json, json};
 
 use crate::id2_runs::{
-    H, Ill, SEAT, TYPE, W, drawing, ill, png, prices, seat_answer, sha, silhouette, tampered,
+    H, Ill, SEAT, TYPE, W, delivered_sha, drawing, ill, png, prices, seat_answer, sha, silhouette,
+    tampered,
 };
 
 fn svc(s: &Ill) -> &ResearchService {
@@ -108,7 +109,7 @@ impl std::io::Write for Lines {
 }
 
 /// The log text written on this thread while `f` runs.
-fn logged(f: impl FnOnce()) -> String {
+pub(crate) fn logged(f: impl FnOnce()) -> String {
     psm_testkit::logs::keep_log_sites_interested();
     let lines = Lines::default();
     let writer = lines.clone();
@@ -502,8 +503,12 @@ fn id2_c25a_use_other_attempt_swaps_and_places() {
     let calls = all_calls(&s);
     svc(&s).illustration_use_other(row.id).unwrap();
     let d = s.drawing_of(photo);
-    assert_eq!(d.drawing_sha, sha(&first));
-    assert_eq!(d.other_sha.as_deref(), Some(sha(&second).as_str()));
+    // UCc CS.3: the attempts are delivered cropped to their silhouettes.
+    assert_eq!(d.drawing_sha, delivered_sha(&first));
+    assert_eq!(
+        d.other_sha.as_deref(),
+        Some(delivered_sha(&second).as_str())
+    );
     let runs = s.runs();
     assert_eq!(job_of(&runs[1]).unwrap().kind, RunKind::Place);
     s.h.tick(0);
@@ -750,7 +755,7 @@ fn id3_c17b_cancel_the_first_drawing_of_a_view() {
     let card = svc(&s).illustrations_list(s.h.session_id).unwrap().cards[0].clone();
     assert_eq!(
         (card.state.as_str(), card.illustration_id),
-        ("drawing", None)
+        ("queued", None)
     );
     assert_eq!(card.source_photo_id, Some(photo));
     svc(&s)
@@ -802,6 +807,7 @@ fn id3_c23_points_get_is_in_the_frame_points_set_takes() {
     assert_eq!(side.style_note, None);
 
     let s = ill();
+    *s.h.ill.settings.lock().unwrap() = Some(json!({"local_fallback": true}));
     s.no_model_key();
     s.styled(1, "sideboard_front");
     s.draw();

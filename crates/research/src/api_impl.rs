@@ -79,6 +79,10 @@ impl ResearchApi for ResearchService {
         ResearchService::overview(self, session)
     }
 
+    fn trust_records(&self, keys: &[String]) -> Result<Vec<crate::trust::TrustRecord>> {
+        ResearchService::trust_records(self, keys)
+    }
+
     fn run(&self, session_id: i64) -> Result<()> {
         self.run_again(session_id)
     }
@@ -563,6 +567,18 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
 
     fn render(&self, id: i64, highlight: Option<i64>, numbers: bool) -> Result<PathBuf> {
         self.illustration_render(id, highlight, numbers)
+    }
+
+    fn frame_get(&self, id: i64) -> Result<crate::illustrator::api::DrawingFrameView> {
+        self.illustration_frame_get(id)
+    }
+
+    fn frame_set(&self, id: i64, framing: &str) -> Result<()> {
+        self.illustration_frame_set(id, framing)
+    }
+
+    fn frame_clear(&self, id: i64) -> Result<()> {
+        self.illustration_frame_clear(id)
     }
 
     fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf> {

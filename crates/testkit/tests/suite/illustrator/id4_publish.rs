@@ -221,7 +221,10 @@ impl Pub {
     pub(super) fn draw(&self, n: usize, photo: &str, drawing_name: &str, check: &str) {
         let fakes = self.a.research_fakes();
         fakes.cutout.set(FakeCutout::new(silhouette(drawing_name)));
-        fakes.image.reply(drawing(drawing_name), None);
+        fakes.image.reply(
+            psm_research::fakes::drawing_of_crop(&drawing(drawing_name)),
+            None,
+        );
         fakes
             .model
             .reply(Stage::Check, "check:1", check_answer(check));

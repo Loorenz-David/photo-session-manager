@@ -1,4 +1,4 @@
-import { commands, type BatchQueuedDto, type ExportSelectionDto, type ResearchStatusDto_Serialize, type SpendingDto_Serialize, type SecretsInputDto, type SecretsStateDto, type SessionResearchDto_Serialize, type StepViewDto_Serialize } from './bindings';
+import { commands, type BatchQueuedDto, type ExportSelectionDto, type ResearchStatusDto_Serialize, type SpendingDto_Serialize, type SecretsInputDto, type SecretsStateDto, type SessionResearchDto_Serialize, type StepViewDto_Serialize, type TrustRecordDto } from './bindings';
 import { unwrap } from './sessions';
 
 export type SpendingReport = SpendingDto_Serialize;
@@ -56,4 +56,9 @@ export async function reorderResearchSites(sites: string[]): Promise<string[]> {
 /** Export research (MC-A11): writes the selected runs to `dest` as one zipped folder; resolves to the zip's path. */
 export async function exportResearch(selection: ExportSelectionDto, dest: string): Promise<string> {
   return unwrap(await commands.researchExport(selection, dest));
+}
+export type TrustRecord = TrustRecordDto;
+/** UCi (08A §7B.2): each field's record, "accepted_unchanged of checked approved unchanged" over its latest 100 checks. */
+export async function trustRecords(keys: string[]): Promise<TrustRecord[]> {
+  return unwrap(await commands.researchTrustRecords(keys));
 }

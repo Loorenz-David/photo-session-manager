@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { isTyping } from '@/lib/keyboard';
-import type { CompositionValues, Frame } from '@/services/compositions';
-import type { Photo } from '@/services/photos';
+import type { Composition, CompositionValues, Frame } from '@/services/compositions';
 import { transformCss, viewTransform, type Box, type Point } from './geometry';
 import { initialState, reduce, sameRect, WHEEL_SETTLE_MS, type ComposeEvent, type ComposeState } from './machine';
 import type { Handle } from './refit';
@@ -10,8 +9,11 @@ import type { Rect } from '@/services/compositions';
 type GestureOptions = {
   stageRef: RefObject<HTMLElement | null>;
   imageRef: RefObject<HTMLElement | null>;
-  /** The photo on the stage; a change dispatches `SwitchPhoto`. */
-  photo: Photo;
+  /**
+   * What is on the stage: a photo (its id and composition), or (UCe) a drawing being framed with a `Composition`-shaped
+   * value; a change of `id` dispatches `SwitchPhoto`.
+   */
+  photo: ComposeSubject;
   /** The stage's measured client box; null until measured. */
   stageBox: Box | null;
   /** CR25 FM7: `frame`, the frame of the machine state the save was made on. */
@@ -20,6 +22,9 @@ type GestureOptions = {
   onSwitch: (photoId: number) => void;
   snapEnabled?: boolean;
 };
+
+/** UCe (L8): the gesture needs only the subject's id and composition (a `Photo` is one). */
+export type ComposeSubject = { id: number; composition: Composition };
 
 export type ComposeController = {
   /** Feeds the machine; returns true when the event's default must be prevented. */

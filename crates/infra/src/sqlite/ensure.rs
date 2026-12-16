@@ -72,7 +72,8 @@ pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
         step_token TEXT
     );
     CREATE INDEX IF NOT EXISTS research_feedback_item_key ON research_feedback(item_id, key);
-    CREATE INDEX IF NOT EXISTS research_feedback_step ON research_feedback(step_token);",
+    CREATE INDEX IF NOT EXISTS research_feedback_step ON research_feedback(step_token);
+    CREATE INDEX IF NOT EXISTS research_feedback_key_at ON research_feedback(key, at, id);",
     )?;
     Ok(())
 }
@@ -238,6 +239,10 @@ pub fn ensure_guide_set_tables(conn: &Connection) -> rusqlite::Result<()> {
             "ALTER TABLE illustrations ADD COLUMN not_on_piece TEXT NOT NULL DEFAULT '{}'",
             [],
         )?;
+    }
+    // FR.1 (UCe, 08D §28.5): the drawing's framing (CompositionValues JSON); NULL = none.
+    if !has_column(conn, "illustrations", "framing")? {
+        conn.execute("ALTER TABLE illustrations ADD COLUMN framing TEXT", [])?;
     }
     Ok(())
 }

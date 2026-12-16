@@ -3,7 +3,7 @@ import { activityLabel, photoSummary } from '@/lib/format';
 import type { SessionList } from '@/services/sessions';
 import { HoverPreview, Thumb } from './HoverPreview';
 import type { SessionResearch } from '@/services/research';
-import { ResearchPill, WriterPill } from './ResearchPill';
+import { IllustratorPill, ResearchPill, WriterPill } from './ResearchPill';
 import { ChangedPill } from './ChangedPill';
 import { StatusPill } from './StatusPill';
 import { SessionActionsMenu } from './DeleteSession';
@@ -71,6 +71,7 @@ export function SessionRow({ row, selected, onToggle, onOpen, onPublish, onRetry
                 {row.arranged && <span className="pill">Arranged</span>}
                 <ResearchPill research={research} />
                 <WriterPill research={research} />
+                <IllustratorPill research={research} />
                 <SessionBadge badge={conversations} />
                 <LabelPill label={label} now={now} />
               </span>

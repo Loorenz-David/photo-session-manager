@@ -24,13 +24,27 @@ type Decision = { kind: DecisionKind; keys: string[] };
 const suggested = (value: AttributeValue | null): value is AttributeValue =>
   value?.provenance === 'ai' && value.ai_status === 'suggested';
 
+/**
+ * UCj (WR, book 08A §7B.3–7B.4): whether a value waits for the owner's review — the server's answer
+ * (`waits_for_review`: untrusted, or a conflict), on an `ai` + `suggested` value only. A value built without it
+ * (fixtures, older answers) waits whenever it is suggested. The one place the window decides listing and counting.
+ */
+export function waitsForReview(value: AttributeValue | null | undefined): value is AttributeValue {
+  return !!value && suggested(value) && (value.waits_for_review ?? true);
+}
+
+/** UCj (08A §7B.3): a suggestion the owner trusts — filled in, `ai` + `suggested`, and not waiting for review. */
+export function trustedSuggestion(value: AttributeValue | null | undefined): boolean {
+  return !!value && suggested(value) && value.waits_for_review === false;
+}
+
 /** IR1: the field as the decision leaves it (a field the decision no longer applies to is left as stored). */
 function decided(field: FormField, kind: DecisionKind): FormField {
   const value = field.value;
   switch (kind) {
     case 'accept':
     case 'accept_all':
-      return suggested(value) ? { ...field, value: { ...value, ai_status: 'accepted', conflict: false } } : field;
+      return suggested(value) ? { ...field, value: { ...value, ai_status: 'accepted', conflict: false, waits_for_review: false } } : field;
     case 'keep_previous': {
       if (!suggested(value)) return field;
       const prior = value.ai_prior;
@@ -77,11 +91,16 @@ export function predictForm(form: Form | null, decisions: readonly Decision[]): 
   };
 }
 
-/** What Accept all accepts at the tap (MC-A12): every suggestion that is neither low nor a conflict. */
+/** What Accept all accepts (MC-A12; UCj: never a trusted row): a waiting suggestion that is neither low nor a conflict. */
+export function acceptedByAll(value: AttributeValue | null | undefined): boolean {
+  return waitsForReview(value) && value.ai_confidence !== 'low' && !value.conflict;
+}
+
+/** What Accept all accepts at the tap (MC-A12): every waiting suggestion that is neither low nor a conflict. */
 export function acceptAllKeys(form: Form | null): string[] {
   return (form?.groups ?? [])
     .flatMap(group => group.fields)
-    .filter(field => suggested(field.value) && field.value!.ai_confidence !== 'low' && !field.value!.conflict)
+    .filter(field => acceptedByAll(field.value))
     .map(field => field.definition.key);
 }
 

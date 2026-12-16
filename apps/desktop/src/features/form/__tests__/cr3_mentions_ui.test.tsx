@@ -118,7 +118,7 @@ it('cr3_c13e_writer_findings_and_questions_show_chips', () => {
       { id: 1, kind: 'finding', type: 'field_vs_photos', keys: [], text_field: '', text: '[[photo:30]] shows a scratch', mode: 'note' },
       { id: 2, kind: 'question', type: 'question', keys: [], text_field: '', text: 'Is [[photo:11]] the front?', mode: 'ask' },
     ],
-    inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true, finished_at: null, not_offered: [],
+    inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true, finished_at: null, not_offered: [], note_changed: false,
   };
   const { container } = render(inForm(<WriterPanel status={status} />));
   const list = screen.getByRole('list', { name: 'Findings and questions' });

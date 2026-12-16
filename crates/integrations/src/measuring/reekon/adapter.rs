@@ -30,7 +30,10 @@ use std::{
     collections::{HashSet, VecDeque},
     future::Future,
     pin::Pin,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -55,6 +58,25 @@ pub fn btleplug_factory() -> LinkFactory {
 pub const POLL_MS: u64 = 50;
 /// The lowest MTU at which a T1M item fits (S10, S29); below it is logged as a warning.
 pub const MIN_MTU: u16 = 45;
+/// UCg (AT.5): every Bluetooth call of a connect and every disconnect ends within this; an
+/// elapsed bound is a failed attempt (`LinkError::TimedOut`). The other link calls are bounded
+/// by it too (L9), so no CoreBluetooth call can hold the engine.
+pub const STEP_TIMEOUT_MS: u64 = 10_000;
+
+/// `call`, ended after `ms` with `LinkError::TimedOut` (logged `tape.step_timeout step=<name>`).
+async fn bounded<T>(
+    ms: u64,
+    step: &str,
+    call: impl Future<Output = Result<T, LinkError>>,
+) -> Result<T, LinkError> {
+    match tokio::time::timeout(Duration::from_millis(ms), call).await {
+        Ok(result) => result,
+        Err(_) => {
+            tracing::warn!("tape.step_timeout step={step}");
+            Err(LinkError::TimedOut)
+        }
+    }
+}
 
 /// What the connect sequence read, for the hardware check's `tape …` line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +95,8 @@ enum Command {
     Use(Option<String>),
     Scan(bool),
     Reconnect,
+    /// UCg: a measuring run is open (`true`) or the last one closed (`false`).
+    Attend(bool),
 }
 
 enum Outcome {
@@ -121,6 +145,8 @@ pub struct ReekonTape {
     request_memory: bool,
     /// Only for `manual` (the caller steps); the worker owns its runtime.
     runtime: Option<tokio::runtime::Runtime>,
+    /// `STEP_TIMEOUT_MS`; tests shorten it (`set_step_timeout_ms`).
+    step_timeout_ms: AtomicU64,
 }
 
 fn current_thread_runtime() -> tokio::runtime::Runtime {
@@ -190,7 +216,15 @@ impl ReekonTape {
             clock,
             request_memory,
             runtime,
+            step_timeout_ms: AtomicU64::new(STEP_TIMEOUT_MS),
         }
+    }
+    /// Test seam (UCg): the bound of every Bluetooth step, in real milliseconds.
+    pub fn set_step_timeout_ms(&self, ms: u64) {
+        self.step_timeout_ms.store(ms, Ordering::Relaxed);
+    }
+    fn step_ms(&self) -> u64 {
+        self.step_timeout_ms.load(Ordering::Relaxed)
     }
     fn worker(tape: &Arc<Self>) {
         let weak = Arc::downgrade(tape);
@@ -288,23 +322,102 @@ impl ReekonTape {
         let Some(link) = e.link.as_mut() else {
             return;
         };
+        let ms = self.step_ms();
         let result = if want {
-            link.start_scan(vec![BATTERY_SERVICE]).await
+            bounded(ms, "start_scan", link.start_scan(vec![BATTERY_SERVICE])).await
         } else {
-            link.stop_scan().await
+            bounded(ms, "stop_scan", link.stop_scan()).await
         };
         match result {
             Ok(()) => e.scanning = want,
             Err(error) => tracing::warn!("tape.scan on={want} error={error:?}"),
         }
     }
+    /// Disconnects the connected peer; an elapsed bound drops the handle all the same (AT.5).
     async fn drop_peer(&self, e: &mut Engine) {
+        let ms = self.step_ms();
         if let Some(peer) = e.peer.take()
             && let Some(link) = e.link.as_mut()
         {
-            let _ = link.disconnect(&peer).await;
+            let _ = bounded(ms, "disconnect", link.disconnect(&peer)).await;
         }
         self.set_info(None);
+    }
+    /// Bluetooth went off (an event, or `power()` said so): nothing to look for, `bluetooth_off`.
+    fn powered_off(&self, e: &mut Engine) {
+        e.peer = None;
+        self.set_info(None);
+        e.policy.stop();
+        if e.chosen.is_some() {
+            self.status(
+                e,
+                TapeStatus::NeedsAction {
+                    reason: NeedsActionReason::BluetoothOff,
+                },
+            );
+        }
+    }
+    /// AT.6: the system's power state now, used instead of the last event. `false`: Bluetooth is
+    /// off (`bluetooth_off` shown, nothing else). Without an answer the last event stands.
+    async fn reread_power(&self, e: &mut Engine) -> bool {
+        let ms = self.step_ms();
+        let Some(link) = e.link.as_mut() else {
+            return e.power != Some(LinkState::PoweredOff);
+        };
+        match bounded(ms, "power", link.power()).await {
+            Ok(state) => {
+                tracing::info!("tape.power {state:?}");
+                let before = e.power.replace(state);
+                if state == LinkState::PoweredOff {
+                    self.powered_off(e);
+                    return false;
+                }
+                if before == Some(LinkState::PoweredOff) {
+                    // The platform dropped any scan while Bluetooth was off.
+                    e.scanning = false;
+                }
+                true
+            }
+            Err(error) => {
+                tracing::warn!("tape.power error={error:?}");
+                e.power != Some(LinkState::PoweredOff)
+            }
+        }
+    }
+    /// AT.6: forget stale peripheral handles, never while a peer is connected (CoreBluetooth
+    /// would disconnect it silently); the target goes with them (P1).
+    async fn forget(&self, e: &mut Engine) {
+        if e.peer.is_some() {
+            return;
+        }
+        e.target = None;
+        let ms = self.step_ms();
+        if let Some(link) = e.link.as_mut()
+            && let Err(error) = bounded(ms, "forget", link.forget()).await
+        {
+            tracing::warn!("tape.forget error={error:?}");
+        }
+    }
+    /// AT.1: ask the system for a chosen tape it still holds connected; the first returned peer
+    /// not ignored becomes the target, as a sighting (one peer per retrieve, L12).
+    async fn retrieve(&self, e: &mut Engine, now: Instant) {
+        if !Self::looking(e) {
+            return;
+        }
+        let ms = self.step_ms();
+        let Some(link) = e.link.as_mut() else {
+            return;
+        };
+        match bounded(ms, "retrieve", link.retrieve_connected(vec![SYNC])).await {
+            Ok(peers) => {
+                tracing::info!("tape.retrieve found={}", peers.len());
+                if let Some(peer) = peers.into_iter().find(|p| !e.ignored.contains(p)) {
+                    e.target = Some(peer);
+                    e.policy.on_seen(now);
+                }
+            }
+            Err(error) => tracing::warn!("tape.retrieve error={error:?}"),
+        }
     }
 
     async fn command(&self, e: &mut Engine, command: Command) {
@@ -356,12 +469,21 @@ impl ReekonTape {
                 }
             }
             Command::Reconnect => {
-                if e.chosen.is_none() || e.power == Some(LinkState::PoweredOff) {
+                if e.chosen.is_none() {
                     return;
                 }
                 e.denied = false;
                 if !self.ensure_link(e).await && e.denied {
                     return;
+                }
+                // AT.6: re-read the power instead of trusting the last event; forget stale
+                // handles unless a peer is connected (tested before the peer is dropped, L6).
+                let connected = e.peer.is_some();
+                if !self.reread_power(e).await {
+                    return;
+                }
+                if !connected {
+                    self.forget(e).await;
                 }
                 self.drop_peer(e).await;
                 e.stopped = false;
@@ -370,6 +492,39 @@ impl ReekonTape {
                 e.policy.on_reconnect(now);
                 e.phase_status = Some(TapeStatus::Reconnecting);
                 self.status(e, TapeStatus::Reconnecting);
+            }
+            Command::Attend(on) => {
+                tracing::info!("tape.attend on={on}");
+                // AT.1 (v3, P1): a chosen tape, not connected, not stopped, not already
+                // attending and not in a fast phase still searching: first what Retry does.
+                let reread = on
+                    && e.chosen.is_some()
+                    && e.peer.is_none()
+                    && !e.stopped
+                    && !e.policy.attending()
+                    && !e.policy.fast_searching();
+                if !reread {
+                    e.policy.set_attending(on, now);
+                    return;
+                }
+                e.denied = false;
+                if !self.ensure_link(e).await && e.denied {
+                    e.policy.set_attending(on, now);
+                    return;
+                }
+                let was_off = e.power == Some(LinkState::PoweredOff);
+                if !self.reread_power(e).await {
+                    // Bluetooth off: shown; the policy only remembers the flag.
+                    e.policy.set_attending(on, now);
+                    return;
+                }
+                self.forget(e).await;
+                e.policy.set_attending(on, now);
+                if was_off {
+                    // The last event said off, the system says on: look for the tape now.
+                    e.policy.on_reconnect(now);
+                    e.phase_status = Some(TapeStatus::Reconnecting);
+                }
             }
         }
     }
@@ -413,24 +568,20 @@ impl ReekonTape {
             LinkEvent::State(state) => {
                 let before = e.power.replace(state);
                 match state {
-                    LinkState::PoweredOff => {
-                        e.peer = None;
-                        self.set_info(None);
-                        e.policy.stop();
-                        if e.chosen.is_some() {
-                            self.status(
-                                e,
-                                TapeStatus::NeedsAction {
-                                    reason: NeedsActionReason::BluetoothOff,
-                                },
-                            );
-                        }
-                    }
+                    LinkState::PoweredOff => self.powered_off(e),
                     LinkState::PoweredOn => {
                         if before.is_some() && before != Some(LinkState::PoweredOn) {
                             // The platform dropped any scan while Bluetooth was not on.
                             e.scanning = false;
                             if Self::looking(e) {
+                                // AT.6: back on after off: re-read the power, forget stale
+                                // handles (nothing is connected while looking).
+                                if before == Some(LinkState::PoweredOff) {
+                                    if !self.reread_power(e).await {
+                                        return;
+                                    }
+                                    self.forget(e).await;
+                                }
                                 e.policy.on_reconnect(now);
                                 if before == Some(LinkState::PoweredOff) {
                                     e.phase_status = Some(TapeStatus::Reconnecting);
@@ -452,7 +603,10 @@ impl ReekonTape {
                 if e.power != Some(LinkState::PoweredOff) {
                     e.policy.on_disconnect(now);
                     e.phase_status = Some(TapeStatus::Reconnecting);
-                    self.status(e, TapeStatus::Reconnecting);
+                    // While attending the policy shows `searching` at once (L13).
+                    if !e.policy.attending() {
+                        self.status(e, TapeStatus::Reconnecting);
+                    }
                 }
             }
             LinkEvent::Notification {
@@ -489,14 +643,16 @@ impl ReekonTape {
     }
 
     /// The connect sequence of MC-MT13, exactly, on one peer.
+    /// Every link call is bounded by the step timeout (AT.5).
     async fn sequence(&self, link: &mut dyn BleLink, peer: &str, chosen: &str) -> Outcome {
         fn step<T>(name: &str, result: Result<T, LinkError>) -> Result<T, LinkError> {
             tracing::info!("tape.connect step={name} ok={}", result.is_ok());
             result
         }
+        let ms = self.step_ms();
         macro_rules! try_step {
             ($name:expr, $call:expr) => {
-                match step($name, $call.await) {
+                match step($name, bounded(ms, $name, $call).await) {
                     Ok(value) => value,
                     Err(error) => return Outcome::Failed(error),
                 }
@@ -569,6 +725,7 @@ impl ReekonTape {
         if let Some(phase) = e.phase_status {
             self.status(e, phase);
         }
+        let ms = self.step_ms();
         let Some(link) = e.link.as_mut() else {
             return;
         };
@@ -593,21 +750,21 @@ impl ReekonTape {
                 }
             }
             Outcome::Fault(reason) => {
-                let _ = link.disconnect(&peer).await;
+                let _ = bounded(ms, "disconnect", link.disconnect(&peer)).await;
                 e.stopped = true;
                 e.target = None;
                 e.policy.stop();
                 self.status(e, TapeStatus::NeedsAction { reason });
             }
             Outcome::Mismatch => {
-                let _ = link.disconnect(&peer).await;
+                let _ = bounded(ms, "disconnect", link.disconnect(&peer)).await;
                 e.ignored.insert(peer);
                 e.target = None;
                 e.policy.on_serial_mismatch(started);
             }
             Outcome::Failed(error) => {
                 tracing::warn!("tape.connect failed error={error:?}");
-                let _ = link.disconnect(&peer).await;
+                let _ = bounded(ms, "disconnect", link.disconnect(&peer)).await;
                 e.policy.on_connect_failed(started);
             }
         }
@@ -629,6 +786,7 @@ impl ReekonTape {
             let now = self.clock.mono();
             match e.policy.next(now) {
                 PolicyAction::Wait => break,
+                PolicyAction::Retrieve => self.retrieve(e, now).await,
                 PolicyAction::StartScan | PolicyAction::StopScan => {}
                 PolicyAction::Connect => {
                     self.reconcile_scan(e).await;
@@ -657,6 +815,9 @@ impl TapePort for ReekonTape {
     }
     fn reconnect(&self) {
         self.commands.lock().unwrap().push_back(Command::Reconnect);
+    }
+    fn attend(&self, on: bool) {
+        self.commands.lock().unwrap().push_back(Command::Attend(on));
     }
     fn capabilities(&self) -> TapeCapabilities {
         TapeCapabilities {

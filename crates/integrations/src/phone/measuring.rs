@@ -376,32 +376,15 @@ pub(crate) async fn view_drawing(
             if run.run_id != query.run_id {
                 return Err(Error::RunChanged);
             }
-            let guide =
-                psm_core::services::dimension_guide::DimensionGuideService::new(h.store.as_ref())
-                    .for_session(run.session_id)?;
-            let shot = guide
+            let drawings = h.measuring_drawings(run.session_id)?;
+            let drawing = drawings
                 .views
                 .iter()
-                .find(|v| v.id == query.view_id)
-                .and_then(|v| v.container_id)
+                .find(|v| v.view_id == query.view_id)
+                .and_then(|v| v.drawing.as_ref())
+                .filter(|d| d.sha == query.sha)
                 .ok_or_else(|| Error::NotFound("drawing".into()))?;
-            let api = h
-                .illustrator
-                .as_ref()
-                .ok_or_else(|| Error::NotFound("drawing".into()))?;
-            let row = api
-                .example_get(query.view_id, shot)?
-                .ok_or_else(|| Error::NotFound("drawing".into()))?;
-            if row.state != psm_core::domain::dimension_guide::ExampleState::Ready {
-                return Err(Error::NotFound("drawing".into()));
-            }
-            let sha = row
-                .drawing_sha
-                .ok_or_else(|| Error::NotFound("drawing".into()))?;
-            let path = api
-                .example_path(query.view_id, shot)?
-                .ok_or_else(|| Error::NotFound("drawing".into()))?;
-            Ok((path, Some(sha)))
+            Ok((drawing.path.clone(), Some(drawing.sha.clone())))
         },
     )
     .await

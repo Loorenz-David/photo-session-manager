@@ -257,7 +257,8 @@ fn cr34_c14a_the_spots_call_asks_for_the_parts() {
     assert_eq!(requests.len(), 1, "exactly one spots call");
     let input = requests[0].as_str().unwrap();
     assert!(
-        input.ends_with("Parts: extension — along the top, left to right"),
+        // UCc re-derivation (PM.2): the question now tells how many parts are expected.
+        input.ends_with("Parts: extension — along the top, left to right — 2 expected"),
         "{input}"
     );
     let request = ModelRequest {
@@ -439,6 +440,9 @@ fn cr34_c16b_none_found_or_no_call_asks_where_each_part_is() {
         Some("Show where each extension starts and ends")
     );
     let s = tables_undrawn(json!(["50", "50"]), false, None);
+    // UCa LF: the no-key case is the local (code) drawing, which is opt-in since UCa.
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"local_fallback": true, "quiet_seconds": 1, "prices": prices()}));
     s.no_model_key();
     s.styled(1, DRAWING);
     s.draw();
@@ -452,12 +456,14 @@ fn cr34_c16b_none_found_or_no_call_asks_where_each_part_is() {
 
 #[test]
 fn cr34_c16c_a_part_off_the_drawing_is_dropped() {
-    let mut found = parts(2);
-    found[1]["end_x"] = json!(1.5);
-    let s = tables(json!(["50", "50"]), false, Some(found));
+    // UCc re-derivation (PM.3): one accepted part of two expected is now split by the entries'
+    // lengths, so the row keeps its meaning with three entries: one part dropped leaves two.
+    let mut found = parts(3);
+    found[2]["end_x"] = json!(1.5);
+    let s = tables(json!(["40", "40", "40"]), false, Some(found));
     assert_eq!(
         s.view(s.front).reason.as_deref(),
-        Some("Found 1 extension, the field has 2")
+        Some("Found 2 extensions, the field has 3")
     );
 }
 
@@ -515,8 +521,10 @@ fn cr34_c17b_a_parts_points_win() {
         .illustration_points_set(id, ext, Some(2), (0.6, 0.1), (0.9, 0.1))
         .unwrap();
     assert_eq!(human_keys(&s), [format!("{ext}:2")]);
-    let mask = mask();
-    let (w, h) = (f64::from(mask.width), f64::from(mask.height));
+    // UCc re-derivation (CS.3): the delivered drawing is cropped to its silhouette, so its size is
+    // the one `points_get` reports, not the recorded canvas.
+    let view = s.h.service.illustration_points_get(id).unwrap();
+    let (w, h) = (f64::from(view.width), f64::from(view.height));
     let entry = &geometry(&s)[ext.to_string()];
     assert_eq!(entry["parts"][0]["origin"], "model");
     assert_eq!(entry["parts"][1]["origin"], "human");

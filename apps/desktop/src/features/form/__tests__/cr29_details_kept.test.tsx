@@ -61,7 +61,7 @@ function def(key: string, label: string): Definition {
   return { integration: 'shopify', key, label, core_type: 'text', choices: [], validations: '{}', group: 'details', description: null, writable: true };
 }
 function value(key: string, text: string, extra: Partial<AttributeValue> = {}): AttributeValue {
-  return { item_id: I, key, value: JSON.stringify(text), valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, ...extra };
+  return { item_id: I, key, value: JSON.stringify(text), valid: true, provenance: 'ai', ai_confidence: 'high', ai_status: 'suggested', ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, waits_for_review: true, ...extra };
 }
 function field(definition: Definition, stored: AttributeValue | null = null): FormField {
   return { definition, value: stored, is_default: false, is_severity: false, selected: null, default: null, saved: [] };
@@ -77,7 +77,7 @@ const research = (): ResearchStatus => ({ reason: null, run: { id: 1, cost_micro
 const written = (): WriterStatus => ({
   reason: null, run: { id: 9, cost_micro_usd: 0, state: 'finished', trigger: 'write', stage_reached: 'write', error: null }, texts: [], attempts: [], regenerated: [],
   findings: [{ id: 12, kind: 'finding', type: 'field_vs_field', keys: ['designer'], text_field: '', text: 'texts written', mode: 'note' }],
-  steps: [], cost_micro_usd: 0, inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true, finished_at: null, not_offered: [],
+  steps: [], cost_micro_usd: 0, inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true, finished_at: null, not_offered: [], note_changed: false,
 } as unknown as WriterStatus);
 
 const never = <T,>() => new Promise<T>(() => undefined);

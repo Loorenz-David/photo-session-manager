@@ -93,6 +93,23 @@ pub struct SessionResearch {
     /// `failed`, `done` or `stopped`. A session with a writer run and no research run is listed
     /// with state `none`.
     pub writer: Option<WriterOverview>,
+    /// QS.4: the illustrator's state of the session, listed while it has an open `illustrate`
+    /// run, or is unpublished and has an illustration. A session listed only for it has state
+    /// `none`.
+    pub illustrator: Option<IllustratorOverview>,
+}
+
+/// QS.4: `state` is `drawing`, `waiting` (`before`: the fewest runs before one of its queued
+/// runs), `needs_you`, `failed` or `done`; `needs` = rows needing points, unapproved rows needing
+/// a check and (while `needs_approval`) unapproved rows to check; `failed` = failed rows; `sku`
+/// is the item's SKU (for the toast).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IllustratorOverview {
+    pub state: String,
+    pub before: Option<u32>,
+    pub needs: u32,
+    pub failed: u32,
+    pub sku: String,
 }
 
 /// A24: the writer's state of one session in the overview, and its item's SKU (for the toast).
@@ -129,6 +146,8 @@ pub trait ResearchApi: Send + Sync {
     fn spending(&self) -> Result<crate::spending::SpendingReport>;
     /// A6: the research state of every session that has one (or of `session` only), in one call.
     fn overview(&self, session: Option<i64>) -> Result<Vec<SessionResearch>>;
+    /// UCi TR (08A §7B.2): each key's record of the owner's checks, in the order given.
+    fn trust_records(&self, keys: &[String]) -> Result<Vec<crate::trust::TrustRecord>>;
     fn run(&self, session_id: i64) -> Result<()>;
     fn run_many(&self, session_ids: &[i64]) -> Result<BatchQueued>;
     fn session_changed(&self, session_id: i64);

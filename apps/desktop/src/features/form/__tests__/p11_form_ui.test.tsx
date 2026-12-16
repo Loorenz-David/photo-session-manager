@@ -87,7 +87,7 @@ function stored(key: string, value: unknown, extra: Partial<AttributeValue> = {}
     ai_sources: null,
     ai_prior: null,
     updated_at: 1,
-    conflict: false,
+    conflict: false, waits_for_review: false,
     ...extra,
   };
 }

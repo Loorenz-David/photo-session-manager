@@ -69,6 +69,19 @@ What the person sees; the mechanics are in `02_architecture.md` §Research.
   nothing until the person ticks fields**, and a new shop field stays empty until it is added (08B
   changelog 17). "Designer and maker" (`attribution_keys`) and the detailed-condition field only say
   *how* a chosen field is decided.
+- **Trusted fields and texts (UCi, 08A §7B, 08C §7A.5; E41).** A field research fills
+  (`research.trusted_keys`) or a writer text (`writer.trusted_keys`) can be marked "Doesn't need my approval"
+  (empty by default; UCj: a switch "Doesn't need my approval" per field under Settings → Research → "Fields
+  research fills" and per text in Settings → Writer → "Texts that need no approval", each with its record, saved at
+  once). Its suggestions stay AI suggestions but do not wait
+  for review: they are not counted in "n to review" (research status, sessions list and header), **Accept all** leaves
+  them as they are, and a publish sends them at **any** confidence (never withheld); a trusted `product.title` is
+  accepted inside the publish confirmation so the shop gets it. A **conflict** is always listed, trusted or not, and a
+  writer text still carrying a "Check:" note (low) is always listed. A later research run may still replace a trusted
+  suggestion. Turning trust off lists the suggestions again. Each field's record ("*a* of *n* approved unchanged" over
+  its last 100 checks, or "Not checked yet") is shown beside its switch. The form's AI review list, its badge, its
+  landing, "All checked ✓" and both Accept all counts leave trusted values out (conflicts stay listed); when only
+  trusted suggestions remain, the AI review tab says "*n* AI values you trust are filled in without waiting for you."
 - **Detailed condition** is never read from a photo: it is worked out from the condition levels
   that have a value, through the Settings → Research → "Detailed condition" table (worst filled
   level → grade; shipped default None/Minor → Very Good, Moderate → Good, Major → Worn; "Levels with
@@ -81,7 +94,11 @@ What the person sees; the mechanics are in `02_architecture.md` §Research.
   preset default"), the suggestion, confidence, reason and sources, and the same actions as the pill
   (`SuggestionBody`, shared with the popover, so the same rules and undo apply): Looks right / Clear, or a
   conflict's Keep previous / Use suggestion / Edit, where Edit goes to the field on its own step. **Show field**
-  goes to the field and opens its popover. **Accept all** is at the top of the tab. **Every review button answers at
+  goes to the field and opens its popover. **Accept all** is at the top of the tab. **Drawings (UCd, 08D §29):** the tab
+  ends with a **Drawings** section listing the session's drawings that need the owner (needs points, needs check not
+  approved, failed, and to check not approved while drawings are approved before publishing) as the strip's own cards
+  and actions; their large view and Place points open over the form's photo column. They count in the tab's badge and
+  "n to review" and make the form open on AI review, but never hold back **All checked ✓** or the writer. **Every review button answers at
   the tap (CR17, 08A §7 (a)):** Accept / Looks right, Keep previous, Dismiss / Clear, a conflict's Use suggestion and
   Keep previous, and Accept all show their result at once (the row leaves, the count drops, the field shows the
   value); the work runs in order behind, the form is read again once when it is done, a refusal brings the suggestion
@@ -94,7 +111,7 @@ What the person sees; the mechanics are in `02_architecture.md` §Research.
   reading is asked once per run and its other pages say "Skipped: <site> is blocking automated reading"; the shop's
   own product pages are read through Shopify's API, not its web pages; one read per product, no collection or
   category pages (A9); "Finished · n fields filled · n to review", why research cannot
-  run, Research / Run again, **Accept all**, which skips `low` suggestions and conflicts). Source
+  run, Research / Run again, **Accept all**, which skips `low` suggestions, conflicts and trusted rows). Source
   links open in the default browser. A checked value is never overwritten and a cleared value is
   never suggested again (HA1).
 - **Search this photo** (A12, owner 2026-11-18; since A35 (4) from the photo's right-click menu in the form): it opens a separate
@@ -188,6 +205,18 @@ What the person sees (W1–W4; the search texts come in W5).
   whole `writer` slot (validated, never rebuilds the App); the writer reads it at its next run. A changed instruction
   keeps the text it replaced as an earlier version; an instruction or example list equal to the shipped one is stored
   as the shipped default, so later builds' improvements reach it.
+- **Plain words, fewer questions (UCh, 08C §7A).** The shipped instruction (English and Swedish) asks for plain buyer
+  words (top, legs, frame, shelf…; no screws, stretchers or hidden parts; no list of what is missing) and carries the
+  owner's defaults; its style examples are the owner's own shop texts (a stool, a bookshelf, a dining table). The target
+  lengths come **only** from Settings → Writer: they are sent after the instruction (shipped or edited) and the check
+  uses the same numbers; a short description stays short (never padded). Settings saved before 2026-12-16 move once
+  from 60–120 / 45 words to 40–100 / 35, and an unedited old instruction follows the new one (an edited one is never
+  changed). The writer never asks about the item type, measurements, values research found, or condition fields left
+  at the shop default; it still asks how many are sold when several chairs are photographed and Quantity is empty.
+- **Notes for the publisher (UCh, 08C §7A.4; Mac only).** A free-text box on every form's Details step: the owner's
+  own research (maker, model, how to name the piece). Never published, never researched. The writer uses it for the
+  title and description (its names pass the check); when it changes after the texts were written, the writer block in
+  AI review says "Notes changed since the texts were written · Write texts" and nothing rewrites by itself.
 
 ## Conversations with Pricing (book `09B`; `docs/implementation/master_plan_conversations.md`; C1–C4 built)
 Beyo Pricing is the owner's second app, where a **pricer** prices one product at a time from what Session Manager
@@ -430,10 +459,14 @@ label printed itself. Same key and store as conversations; labels need the scope
 | **Conversation / message** (book `09B` §3; `domain/conversation.rs`) | One question thread about one product (Pricing calls it a *case*): `topic`, `blocking`, `status` open → answered → resolved (`resolved_by` asker or activation, known only when this Mac saw the event), `sku`, its messages (author `asker` = the pricer, `me` = this app's service account, `other`), optional quote (`field`, label, text), reply-to, attachments, `edited_at`. Core says *conversation, message, provider, store, asker, me*; no Pricing word in core (H7). Only conversations addressed to the photographer are kept. |
 | **Read mark** | Per conversation, per Mac: a message is unread when the asker wrote it after the mark; a conversation *has news* when it has an unread message (`mechanisms/conversation_rules.rs`). |
 | **Exported drawing shape** (CR35, book `08D` §20) | Settings → Illustrator → Exported shape is square by default. The Dimensions card and large view show the selected frame; changing it recomposes unpublished drawings without a model call. |
+| **Framing a drawing** (UCe, book `08D` §28.5, §29) | The drawing's large view (in the strip and in the form's AI review) has **Frame** while the drawing is to check, needs check or needs points: it opens the photo framing tool (Shape, Rotate and flip, straighten, crop handles, the same gestures) on the drawing alone, without its lines. **Done** stores the framing and recomposes the drawing at once (no AI call; lines and numbers are placed again on the framed drawing, sharp and level); **Cancel** changes nothing; **Reset framing** removes a stored framing. Place points, the measuring page, the exported WebP and Shopify show the framed drawing; a new drawing (Redraw, Use other) arrives unframed; framing a drawing of a published session counts as "Dimension drawing redrawn". |
+| **Illustrator status** (UCb, book `08D` §27.1, §27.4–§27.6) | Settings → Illustrator → **Use the local drawing when the AI drawing cannot be made** (off; off = a drawing the AI cannot make fails and waits for Redraw). A drawing's card (and its large view) says **Waiting · n before it** / **Waiting · next** while its run is queued and **Drawing…** only while it runs; a tap that is accepted shows **Waiting…** at once, a refused one **Already drawing** / **Already waiting** for up to 4 s. An **illustrator pill** beside the research and writer pills (sessions list, labels list, session header): **Drawing…**, **Drawing waits · n before it**, **Drawings need you · n**, **Drawing failed** / **n drawings failed**; none when done. A one-time notice **Drawings ready for <SKU>** when a session's drawings finish (not when they end failed). |
 | **Guide length** (CR34, book `08D` §19) | A `decimal` or `decimal_list` field shown by a Dimensions guide: a length in centimetres. The form shows `cm` beside it, research answers it as a measurement converted to cm, the writer states it with `cm`, the drawing labels it in cm. |
 | **Line placement and sum lines** (CR36, book `08D` §21) | In Settings → Dimensions a gap or named-spot line is drawn Outside (beside the piece, with extension lines) or Across (on what it measures); a gap line is Across by default, at a height in the opening (the card's "Drawn at", 50 % = the middle). "Sum of…" in a line's Measures draws the sum in cm of two or more dimensions as one line named "A + B"; the parts line's old "Show the total" became such a sum line at the update. |
 | **Dimensions guide in Settings** (VA2, VA3b; book `08E`) | Settings → Dimensions, per item type: **Measurements** (which shop fields the type is measured for, their names and order) and one **Views** page per view. A view is a shot of the shooting template drawn as an **example drawing** (made by AI when the owner asks: about 3¢; or taken free from the view's kept drawing or a recent piece's drawing). The owner sets a view's lines up by hand on that drawing: drag across the piece (the ends jump to its edges; ⌥ stops that), pick what the line measures, adjust it in the Assistant's card. Every change saves by itself and ⌘Z undoes it. **As published** shows the drawing as a customer will see it, with the numbers of the latest piece of the type. With sets, the page shows a set's differences from the Original (added, changed, left out). **The assistant** (VA4b; about ½¢ per line it reads): a drawn line turns grey ("Assistant is reading the line…"), then the round Assistant's card shows its **proposal** in one sentence (Accept, or change any part first), **one question** (answer with a button, in your words + Enter, or "Set it by hand instead"; it may offer to add a missing shop field) or says it **can't tell** (pick the measurement yourself). Answers that wait raise the Assistant's badge and pill; it never opens by itself. When the assistant is off (offline, no OpenAI key, the day's spending limit, research not set up) the page says why and everything works by hand; Redraw example and Try on recent pieces are disabled. **Try on recent pieces** (VA5b; about ½¢ per drawing tried, free when the view has no line drawn by example): in the Views page header; tick recent pieces of the type that have a drawing of this view, "Try on <n> drawings", and the view's lines are placed on each piece's drawing as on a new piece (nothing of a piece is changed). Click a line that landed wrong: it turns red and a row names it; **Fix on the example** goes back to the drawing with that line selected, and the assistant reads it again knowing where it landed wrong (its answer is a proposal to accept or change). "As published" shows each result as the picture a customer would see. Results and marks stay until the view's page is left. |
 | **Repeated parts** (CR34, book `08D` §19) | A guide line set up once (part name, side, optional total) that draws one segment per entry of a list field (Extensions `50, 50` → two 50 cm segments on one row). The spots call finds where each part starts and ends; Place points moves each part. |
+| **Measuring run** (book `10I`; UCf, `10I` §Corrections after a work day 11–13) | Measure (the tape button, or the phone's Fill item properties) opens one run per session. It opens straight on **Dimensions** when the type's set fields (the rule fields) are filled — an AI suggestion counts, at any confidence; an invalid stored value counts as empty — and on **Properties** when one is empty or the item has no type; the count fields never force Properties, and a run already open keeps its page (a phone joining it, a field filled meanwhile: Continue moves on). Each view shows the **item's own drawing** with its lines where they are placed (any approval state; not a removed or failed one, nor one still being drawn), else the view's example. Both screens read the drawings again by themselves when the item's illustrations, a view's example or a view's lines change while the run is open (the old drawing stays until the new one has loaded). Run ids are seeded from the clock, so a restart never reuses one. |
+| **The tape while measuring** (UCg, `10I` §Corrections after a work day 14–15) | While a measuring run is open (Mac popup or phone page) the app looks for the chosen tape all the time: it first takes a tape macOS already holds connected (no button press), else scans continuously and connects the moment the tape advertises, retrying after 1, 2, 4, 8 s and then every 8 s; it never shows "Away", "Not found" or "Connect failed" then, but **"Searching — press the tape's button"** (muted dot, no Health entry). Every Bluetooth step has a 10 s limit, so "Reconnecting…" cannot hang. Retry and Bluetooth coming back on re-read the Mac's Bluetooth state and forget stale handles. The Mac stays awake while a run is open. With no run open the tape behaves as before (fast phase, then one 10 s scan a minute). |
 | **Camera status** | `connected{name, link} · connecting{link} · busy{reason} · needs_action{reason, holder, message} · disconnected`; precedence in `10E` §Port changes. |
 
 ## The owner's standing product decisions (book `15`, `16_changelog.md`, `CLAUDE.md`)

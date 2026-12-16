@@ -26,11 +26,55 @@ pub fn spot_names(specs: &[LineSpec]) -> Vec<String> {
     }
     out.into_iter().collect()
 }
-/// One parts line the spots call is asked about (LC6 (d)).
+/// One parts line the spots call is asked about (LC6 (d)); `count` = the line's entry count,
+/// told to the model (PM.2).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartsQuestion {
     pub name: String,
     pub side: Side,
+    pub count: usize,
+}
+/// PM.1: the first word of an answer's side, lower case, letters only ("top, left to right" →
+/// "top"; " LEFT — top to bottom" → "left"). Empty when the side has no letter.
+pub fn side_word(side: &str) -> String {
+    side.chars()
+        .skip_while(|c| !c.is_alphabetic())
+        .take_while(|c| c.is_alphabetic())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+/// PM.3: one span divided into `lengths.len()` touching segments in the proportions of
+/// `lengths`, in order from the span's start to its end. Fewer than two lengths, or lengths that
+/// do not give a positive finite total, return the span itself (nothing guessed).
+pub fn split_span(span: PartEnds, lengths: &[f64]) -> Vec<PartEnds> {
+    let total: f64 = lengths.iter().sum();
+    if lengths.len() < 2
+        || !total.is_finite()
+        || total <= 0.0
+        || lengths.iter().any(|l| !l.is_finite() || *l < 0.0)
+    {
+        return vec![span];
+    }
+    let at = |t: f64| {
+        (
+            span.start.0 + (span.end.0 - span.start.0) * t,
+            span.start.1 + (span.end.1 - span.start.1) * t,
+        )
+    };
+    let mut out = Vec::with_capacity(lengths.len());
+    let mut run = 0.0;
+    let mut start = span.start;
+    for (i, length) in lengths.iter().enumerate() {
+        run += length;
+        let end = if i + 1 == lengths.len() {
+            span.end
+        } else {
+            at(run / total)
+        };
+        out.push(PartEnds { start, end });
+        start = end;
+    }
+    out
 }
 /// One part the model reports, normalised.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -89,17 +133,19 @@ pub fn accept(mask: &Mask, answers: &[SpotAnswer]) -> SpotMap {
 /// LC6 (e): each found part's two points pass the spot acceptance (a part with a rejected point
 /// is dropped); the kept parts of one `(name, side)` are sorted by their start along the side's
 /// axis (x for top and bottom, y for left and right), a part's ends swapped when its end comes
-/// first on that axis.
+/// first on that axis. PM.1: the key is `(name trimmed and lower case, side_word(side))`, so
+/// "Extension" / "top, left to right" answers the question `extension` along the top.
 pub fn accept_parts(
     mask: &Mask,
     answers: &[PartsAnswer],
 ) -> BTreeMap<(String, String), Vec<PartEnds>> {
     let mut out = BTreeMap::<(String, String), Vec<PartEnds>>::new();
     for answer in answers {
-        let vertical = matches!(answer.side.as_str(), "left" | "right");
+        let side = side_word(&answer.side);
+        let vertical = matches!(side.as_str(), "left" | "right");
         let axis = |p: (f64, f64)| if vertical { p.1 } else { p.0 };
         let kept = out
-            .entry((answer.name.clone(), answer.side.clone()))
+            .entry((answer.name.trim().to_lowercase(), side))
             .or_default();
         for part in &answer.found {
             if accepted(mask, part.start_x, part.start_y).is_none()

@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { SendBackPopover } from './SendBackPopover';
+import { DRAWING_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
 import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationNotOnPiece, illustrationRedraw, illustrationShowAgain, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
 
 /** What the strip gives a card and the large view to act with. */
@@ -10,6 +11,11 @@ export type DimensionHandlers = {
   busy: boolean;
   /** Runs one command, then reloads the strip. */
   run: (action: () => Promise<unknown>) => void;
+  /**
+   * UCb (RT.3–RT.4): runs an action that queues a drawing run for the card's view: "Waiting…" at once, "Already …" on
+   * a busy refusal (the promise rejects then, and on any other refusal). Without it the action goes through `run`.
+   */
+  queue?: (viewId: number, action: () => Promise<unknown>) => Promise<void>;
   onRemove: (card: IllustrationCard) => void;
   /** Reloads the strip after something a card's own popover did. */
   reload: () => void;
@@ -42,7 +48,9 @@ export function pillOf(card: IllustrationCard): { text: string; tone: 'review' |
 export function wordsOf(card: IllustrationCard): string | null {
   switch (card.state) {
     case 'waiting': return card.shot === null ? 'waiting for its shot' : `waiting for shot ${card.shot}`;
-    case 'drawing': return 'Drawing…';
+    // UCb (QS.2): a queued run says its place in line; "Drawing…" only while it runs.
+    case 'queued': return queuedWords(card.queue_before);
+    case 'drawing': return DRAWING_WORDS.drawing;
     // The engine's reason names the spot to find ("Show where "<spot>" is"); `unplaced` holds the lines' names, not spots.
     case 'needs_points': return card.reason ?? 'Show where the line goes';
     case 'needs_check':
@@ -55,6 +63,7 @@ export function wordsOf(card: IllustrationCard): string | null {
 export function actionsOf(card: IllustrationCard, needsApproval: boolean): DimensionAction[] {
   const id = card.illustration_id;
   switch (card.state) {
+    case 'queued':
     case 'drawing': return id !== null || card.source_photo_id !== null ? ['cancel'] : [];
     case 'removed': return ['draw'];
     case 'waiting': return [];
@@ -76,15 +85,34 @@ export function primaryOf(card: IllustrationCard): DimensionAction | null {
   return card.state === 'needs_points' ? 'place' : card.state === 'to_check' || card.state === 'needs_check' ? 'approve' : null;
 }
 
+/**
+ * UCb (RT.3–RT.4): what the card says — a note (an accepted action, a refusal) over its state's words — and whether that
+ * line is a reason (needs check, failed) or a state.
+ */
+export function cardWords(card: IllustrationCard, note: DrawingNote | undefined): { text: string | null; reason: boolean; dots: boolean } {
+  const noted = noteWords(card.state, note);
+  if (noted !== null) return { text: noted, reason: false, dots: false };
+  return { text: wordsOf(card), reason: card.state === 'needs_check' || card.state === 'failed', dots: card.state === 'drawing' };
+}
+
+/** A drawing that waits or runs shows faded behind its words. */
+export const fadedOf = (card: IllustrationCard) => card.state === 'out_of_date' || card.state === 'drawing' || card.state === 'queued';
+
+/** UCb (RT.4): an action that queues a run, through the strip's drawings lane when it has one. */
+export function queueAction(handlers: DimensionHandlers, card: IllustrationCard, action: () => Promise<unknown>): void {
+  if (handlers.queue) void handlers.queue(card.view_id, action).catch(() => undefined);
+  else handlers.run(action);
+}
+
 export function DimensionActions({ card, handlers, primary = false, className }: { card: IllustrationCard; handlers: DimensionHandlers; primary?: boolean; className: string }) {
   const id = card.illustration_id;
   const press = (action: DimensionAction) => {
     switch (action) {
       case 'approve': return handlers.run(() => illustrationApprove(id!));
       case 'unapprove': return handlers.run(() => illustrationUnapprove(id!));
-      case 'use_other': return handlers.run(() => illustrationUseOther(id!));
-      case 'redraw': return handlers.run(() => illustrationRedraw(id!));
-      case 'draw': return handlers.run(() => illustrationDraw(handlers.sessionId, card.view_id));
+      case 'use_other': return queueAction(handlers, card, () => illustrationUseOther(id!));
+      case 'redraw': return queueAction(handlers, card, () => illustrationRedraw(id!));
+      case 'draw': return queueAction(handlers, card, () => illustrationDraw(handlers.sessionId, card.view_id));
       // A view's first drawing has no illustration yet: it is cancelled by its source photo.
       case 'cancel': return handlers.run(() => (id !== null ? illustrationCancel(id) : illustrationCancelSource(handlers.sessionId, card.source_photo_id!)));
       case 'remove': return handlers.onRemove(card);
@@ -98,7 +126,7 @@ export function DimensionActions({ card, handlers, primary = false, className }:
   const dark = primary ? primaryOf(card) : null;
   return <div className={className}>
     {actions.map(action => action === 'send_back'
-      ? <SendBackPopover key={action} card={card} disabled={handlers.busy} onSent={handlers.reload}
+      ? <SendBackPopover key={action} card={card} disabled={handlers.busy} onSent={handlers.reload} queue={handlers.queue}
           onTapPiece={handlers.onTapPiece ? note => handlers.onTapPiece!(card, note) : undefined} />
       : <button key={action} type="button" disabled={handlers.busy} data-primary={action === dark || undefined} onClick={() => press(action)}>{LABEL[action]}</button>)}
   </div>;
@@ -126,12 +154,12 @@ export function ProgressDots() {
  * actions. The drawing opens the large view.
  */
 export function DimensionCard({ card, handlers, onOpen }: { card: IllustrationCard; handlers: DimensionHandlers; onOpen: (card: IllustrationCard) => void }) {
-  const words = wordsOf(card);
+  const words = cardWords(card, useDrawingNote(handlers.sessionId, card.view_id));
   const shown = card.webp_path !== null && card.state !== 'removed';
   return (
     <article className="dimension-card" aria-label={card.name} data-state={card.state} data-approved={card.approved || undefined}>
       <button type="button" className="dimension-card-open" aria-label={`Open ${card.name}`} onClick={() => onOpen(card)}>
-        {shown && <img className="dimension-card-image checker" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing`} data-faded={card.state === 'out_of_date' || card.state === 'drawing' || undefined} />}
+        {shown && <img className="dimension-card-image checker" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing`} data-faded={fadedOf(card) || undefined} />}
         {card.state === 'needs_points' && (
           <svg className="dimension-unplaced" data-testid="unplaced-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
             <line x1="82" y1="22" x2="82" y2="78" />
@@ -144,7 +172,7 @@ export function DimensionCard({ card, handlers, onOpen }: { card: IllustrationCa
         <strong>{card.name}</strong>
         <DimensionPill card={card} />
       </header>
-      {words && <p className={card.state === 'needs_check' || card.state === 'failed' ? 'dimension-card-reason' : 'dimension-card-state'}>{words}{card.state === 'drawing' && <ProgressDots />}</p>}
+      {words.text && <p className={words.reason ? 'dimension-card-reason' : 'dimension-card-state'}>{words.text}{words.dots && <ProgressDots />}</p>}
       <LeftOutLines card={card} handlers={handlers} />
       <DimensionActions card={card} handlers={handlers} className="dimension-card-actions" />
     </article>

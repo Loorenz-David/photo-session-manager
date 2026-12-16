@@ -15,7 +15,7 @@ export function stepOf(partial: Partial<Step> & { index: number; label: string }
 export function snapshotOf(partial: { rev?: number; run?: Partial<Run> | null; closed?: MeasuringSnapshot['closed'] } = {}): MeasuringSnapshot {
   const run: Run | null = partial.run === null ? null : {
     run_id: 3, session_id: 7, item_id: 70, header: { item_type: 'Dining table', id_line: '4412' }, page: 'properties', phase: null, position: null,
-    steps: [], empty_count: 0, last_write: null, notice: null, views: { mac: true, phones: [] }, ...partial.run,
+    steps: [], empty_count: 0, last_write: null, notice: null, views: { mac: true, phones: [] }, drawings_rev: 0, ...partial.run,
   };
   return { rev: partial.rev ?? 1000, run, closed: partial.closed ?? null };
 }

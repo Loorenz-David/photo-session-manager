@@ -10,7 +10,7 @@ import type { SessionResearch } from '@/services/research';
 import { SessionBadge } from '@/features/conversations/SessionBadge';
 import { SessionActionsMenu } from '@/features/sessions/DeleteSession';
 import { HoverPreview, Thumb } from '@/features/sessions/HoverPreview';
-import { ResearchPill, WriterPill } from '@/features/sessions/ResearchPill';
+import { IllustratorPill, ResearchPill, WriterPill } from '@/features/sessions/ResearchPill';
 import type { Pictures } from '@/features/sessions/usePictures';
 import { LabelDialog } from './LabelDialog';
 import { LabelMenuItem } from './LabelMenuItem';
@@ -67,6 +67,7 @@ export function LabelRow({ row, now, selected, onToggle, navigate, pictures, res
           {session?.arranged && <span className="pill">Arranged</span>}
           {session && <ResearchPill research={research} />}
           {session && <WriterPill research={research} />}
+          {session && <IllustratorPill research={research} />}
           {session && <SessionBadge badge={conversations} />}
           <LabelPill label={label} now={now} />
         </span>

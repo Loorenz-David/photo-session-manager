@@ -1,0 +1,136 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { publishShown, useShown } from '@/lib/query/shown';
+import { windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+
+/**
+ * UCb (book 08D §27.4–§27.5; master plan uc illustrator §4.4, §6 RT.3–RT.4, QS.2): the words a drawing's card says
+ * about its run. One registry, read by the small card and the large view, so they never disagree.
+ */
+export const DRAWING_WORDS = {
+  drawing: 'Drawing…',
+  /** RT.4: an accepted action, before the kept list shows its run. */
+  accepted: 'Waiting…',
+  next: 'Waiting · next',
+  before: (n: number) => `Waiting · ${n} before it`,
+  busy: { drawing: 'Already drawing', waiting: 'Already waiting' },
+} as const;
+
+/** UCe (08D §28.5, L9): the words of framing a drawing: the large view's button, the tool's Cancel and its Reset. */
+export const FRAME_WORDS = {
+  frame: 'Frame',
+  cancel: 'Cancel',
+  reset: 'Reset framing',
+} as const;
+
+/** QS.2 (D6): a queued card's place in line (the running run counts as one). */
+export function queuedWords(before: number | null | undefined): string {
+  if (before === null || before === undefined) return DRAWING_WORDS.accepted;
+  return before === 0 ? DRAWING_WORDS.next : DRAWING_WORDS.before(before);
+}
+
+export type BusyState = 'drawing' | 'waiting';
+
+/** RT.3: the state of an `illustration_busy` refusal (`data.state`), or `null` for any other failure. */
+export function busyState(cause: unknown): BusyState | null {
+  const failure = cause as { code?: string; data?: { state?: string } | null } | null;
+  if (!failure || failure.code !== 'illustration_busy') return null;
+  return failure.data?.state === 'waiting' ? 'waiting' : 'drawing';
+}
+
+/** RT.3: the words of a refused action ("Already drawing" / "Already waiting"), or `null` when it is no busy refusal. */
+export function busyWords(cause: unknown): string | null {
+  const state = busyState(cause);
+  return state === null ? null : DRAWING_WORDS.busy[state];
+}
+
+/** What a card says on top of its stored state: an accepted action waiting for the list, or a refusal. */
+export type DrawingNote = { kind: 'accepted' } | { kind: 'refused'; state: BusyState };
+/** The notes of one session's cards, by view id: the shown result of the session's drawings lane. */
+export type DrawingNotes = Readonly<Record<number, DrawingNote>>;
+
+/** The drawings' lane of a session (`qk.shown` subject). */
+export const drawingsLane = (sessionId: number) => `drawings:${sessionId}`;
+
+/** RT.3 (D4): how long a refusal stays on the card when no change message comes first. */
+export const REFUSAL_MS = 4000;
+
+/**
+ * The card's state words with its note laid over them: a refusal says "Already …"; an accepted action says
+ * "Waiting…" until the kept list shows the run (`queued` or `drawing`).
+ */
+export function noteWords(state: string, note: DrawingNote | undefined): string | null {
+  if (!note) return null;
+  if (note.kind === 'refused') return DRAWING_WORDS.busy[note.state];
+  return state === 'queued' || state === 'drawing' ? null : DRAWING_WORDS.accepted;
+}
+
+/** The note of one card as the strip last published it. */
+export function useDrawingNote(sessionId: number, viewId: number): DrawingNote | undefined {
+  return useShown<DrawingNotes>(drawingsLane(sessionId))?.[viewId];
+}
+
+/**
+ * The drawings' lane of a session (RT.3–RT.4): `queue(viewId, action)` shows "Waiting…" on that card at once and runs
+ * the action off the render path. Accepted: the list is read again and the note goes. Refused busy: the card says
+ * "Already drawing" / "Already waiting" until the next answer of the session's list or 4 s, whichever is first, and the
+ * promise rejects (so a popover can say it too). Any other refusal: the note goes, the list is read again, the promise
+ * rejects as before. The notes are published with `publishShown`, read by the card and the large view.
+ */
+export function useDrawingNotes(sessionId: number, reload: () => Promise<unknown>): {
+  queue: (viewId: number, action: () => Promise<unknown>) => Promise<void>;
+} {
+  const [notes, setNotes] = useState<DrawingNotes>({});
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+
+  const drop = useCallback((viewId: number, only?: DrawingNote['kind']) => {
+    setNotes(current => {
+      if (!(viewId in current) || (only && current[viewId].kind !== only)) return current;
+      const next = { ...current };
+      delete next[viewId];
+      return next;
+    });
+  }, []);
+
+  useEffect(() => { publishShown<DrawingNotes>(drawingsLane(sessionId), notes); }, [sessionId, notes]);
+
+  // RT.3: a new answer of the session's list (an `illustrations_changed`, a reload) ends every refusal.
+  useEffect(() => {
+    const key = JSON.stringify(qk.drawings(sessionId));
+    return windowClient().getQueryCache().subscribe(event => {
+      if (event.type !== 'updated' || event.action.type !== 'success' || JSON.stringify(event.query.queryKey) !== key) return;
+      setNotes(current => {
+        const kept = Object.entries(current).filter(([, note]) => note.kind !== 'refused');
+        return kept.length === Object.keys(current).length ? current : Object.fromEntries(kept);
+      });
+    });
+  }, [sessionId]);
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => { pending.forEach(clearTimeout); pending.clear(); };
+  }, []);
+
+  const queue = useCallback(async (viewId: number, action: () => Promise<unknown>) => {
+    const timer = timers.current.get(viewId);
+    if (timer) clearTimeout(timer);
+    setNotes(current => ({ ...current, [viewId]: { kind: 'accepted' } }));
+    try {
+      await action();
+    } catch (cause) {
+      const state = busyState(cause);
+      if (state) {
+        setNotes(current => ({ ...current, [viewId]: { kind: 'refused', state } }));
+        timers.current.set(viewId, setTimeout(() => { timers.current.delete(viewId); drop(viewId, 'refused'); }, REFUSAL_MS));
+      } else {
+        drop(viewId);
+        void reload();
+      }
+      throw cause;
+    }
+    await reload();
+    drop(viewId, 'accepted');
+  }, [drop, reload]);
+
+  return { queue };
+}

@@ -82,7 +82,8 @@ pub struct CheckContext {
     pub stability: bool,
 }
 
-const BANNED_WORDS: [&str; 33] = [
+/// UCh (08C §7A.2): the plain-words additions are appended at the end.
+const BANNED_WORDS: [&str; 44] = [
     "timeless",
     "elevate",
     "elevates",
@@ -116,9 +117,21 @@ const BANNED_WORDS: [&str; 33] = [
     "fantastisk",
     "otrolig",
     "unik",
+    "comprises",
+    "incorporating",
+    "provides",
+    "allowing",
+    "retains",
+    "longitudinal",
+    "transverse",
+    "fastener",
+    "fasteners",
+    "stretcher",
+    "stretchers",
 ];
 /// A29 (owner 2026-11-20): the restoration overstatements are banned too.
-const BANNED_PHRASES: [&str; 18] = [
+/// UCh (08C §7A.2): the plain-words phrases are appended at the end.
+const BANNED_PHRASES: [&str; 22] = [
     "completely restored",
     "fully restored",
     "full restoration",
@@ -137,6 +150,10 @@ const BANNED_PHRASES: [&str; 18] = [
     "perfekt för",
     "lyfter rummet",
     "tillför värme",
+    "consistent with",
+    "traces of use",
+    "following the work",
+    "as part of the restoration",
 ];
 /// Banned unless a fact value contains the word.
 const EXEMPT_BY_FACT: [&str; 3] = ["iconic", "ikonisk", "unik"];
@@ -353,7 +370,8 @@ fn swedish(language: &str) -> bool {
     language == "Swedish"
 }
 
-/// WC5.1.
+/// WC5.1. D-R7 (UCh, 08C §7A.1): the description's minimum is a target only; a description
+/// below it is no hit, so the retry never pads.
 fn length(name: &str, text: &str, lengths: &Lengths) -> Option<Hit> {
     let chars = text.chars().count();
     let words = word_count(text);
@@ -376,7 +394,7 @@ fn length(name: &str, text: &str, lengths: &Lengths) -> Option<Hit> {
         _ => return None,
     };
     let count = u32::try_from(count).unwrap_or(u32::MAX);
-    if count >= min && count <= max {
+    if count <= max && (count >= min || name == "description") {
         return None;
     }
     let range = if min == 0 {
@@ -881,8 +899,8 @@ mod tests {
     #[test]
     fn w2_c5b_description_length_in_words() {
         let at = |n: usize| codes(&one("description", &filler(n)), &ctx());
-        // A29 defaults: 40 to 100 words.
-        assert_eq!(at(39), [Length]);
+        // A29 defaults: 40 to 100 words; UCh D-R7: below the minimum is no hit.
+        assert_eq!(at(39), []);
         assert_eq!(at(40), []);
         assert_eq!(at(100), []);
         assert_eq!(at(101), [Length]);
@@ -1424,8 +1442,13 @@ mod tests {
         .collect()
     }
 
+    /// UCh·C6(c) (re-derives W2·C11(a) over the owner's examples): every part of every shipped
+    /// example passes the post-check of its language with default lengths and its own facts.
+    /// The one exception is the owner's Santos rosewood description, kept verbatim (C6(a)): its
+    /// ", adding" and ", bringing" are the post-check's ", <-ing>" pattern (one hit). Which of the
+    /// two rows gives way is the owner's decision (handoff card 1).
     #[test]
-    fn w2_c11a_every_shipped_example_passes() {
+    fn uch_c6c_every_shipped_example_passes_its_own_post_check() {
         for (examples, language) in [(&EXAMPLES_EN[..], "English"), (&EXAMPLES_SV[..], "Swedish")] {
             for e in examples {
                 let c = CheckContext {
@@ -1433,9 +1456,83 @@ mod tests {
                     facts: vec![e.fields.into()],
                     ..CheckContext::default()
                 };
-                assert_eq!(check(&example_texts(e), &c), [], "example {}", e.name);
+                let hits = check(&example_texts(e), &c);
+                if e.name == "C" {
+                    assert_eq!(
+                        hits,
+                        [hit(
+                            "description",
+                            Pattern,
+                            "the pattern \", <-ing>\"".into()
+                        )],
+                        "example C"
+                    );
+                } else {
+                    assert_eq!(hits, [], "example {}", e.name);
+                }
             }
         }
+    }
+
+    // UCh·C4(a) (D-R7): below the description's minimum is no hit; above its maximum is.
+    #[test]
+    fn uch_c4a_a_short_description_is_no_length_hit() {
+        let at = |n: usize| codes(&one("description", &filler(n)), &ctx());
+        assert_eq!(at(12), []);
+        assert_eq!(at(39), []);
+        assert_eq!(at(101), [Length]);
+    }
+
+    // UCh·C5: the plain-words banned list (08C §7A.2).
+    #[test]
+    fn uch_c5a_each_new_banned_word_is_a_hit_naming_it() {
+        for word in [
+            "comprises",
+            "incorporating",
+            "provides",
+            "allowing",
+            "retains",
+            "longitudinal",
+            "transverse",
+            "fastener",
+            "fasteners",
+            "stretcher",
+            "stretchers",
+        ] {
+            let hits = check(&description_with(&format!("The frame {word} it.")), &ctx());
+            assert_eq!(hits.len(), 1, "{word}: {hits:?}");
+            assert_eq!(hits[0].code, Banned, "{word}");
+            assert_eq!(hits[0].detail, format!("banned word \"{word}\""), "{word}");
+        }
+    }
+
+    #[test]
+    fn uch_c5b_each_new_banned_phrase_is_a_hit_in_any_case() {
+        for (phrase, named) in [
+            ("consistent with", "consistent with"),
+            ("traces of use", "traces of use"),
+            ("following the work", "following the work"),
+            ("as part of the restoration", "as part of the restoration"),
+            ("Traces Of Use", "traces of use"),
+        ] {
+            let hits = check(
+                &description_with(&format!("The top shows {phrase} here.")),
+                &ctx(),
+            );
+            assert_eq!(hits.len(), 1, "{phrase}: {hits:?}");
+            assert_eq!(hits[0].code, Banned, "{phrase}");
+            assert_eq!(
+                hits[0].detail,
+                format!("banned word \"{named}\""),
+                "{phrase}"
+            );
+        }
+    }
+
+    #[test]
+    fn uch_c5c_the_lists_hold_44_words_and_22_phrases() {
+        assert_eq!(BANNED_WORDS.len(), 44);
+        assert_eq!(BANNED_PHRASES.len(), 22);
     }
 
     #[test]

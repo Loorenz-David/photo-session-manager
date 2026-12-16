@@ -22,6 +22,7 @@ fn row(session_id: i64, state: &str, position: Option<usize>, to_review: usize) 
         to_review,
         reason: None,
         writer: None,
+        illustrator: None,
     }
 }
 

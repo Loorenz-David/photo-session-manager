@@ -35,7 +35,7 @@ const item: Item = { id: ITEM_ID, sku: 'TABLE-1', folder_key: 'TABLE-1', barcode
 const def = (key: string, core_type: string, label: string, validations: Record<string, unknown> = {}, group: Group = 'details'): Definition =>
   ({ integration: 'shopify', key, label, core_type, choices: [], validations: JSON.stringify(validations), group, description: null, writable: true });
 const EXTENSIONS = def(MX, 'decimal_list', 'Extensions', { min: '0', length_cm: true });
-const stored = (key: string, value: unknown): AttributeValue => ({ item_id: ITEM_ID, key, value: JSON.stringify(value), valid: true, provenance: 'human', ai_confidence: null, ai_status: null, ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false });
+const stored = (key: string, value: unknown): AttributeValue => ({ item_id: ITEM_ID, key, value: JSON.stringify(value), valid: true, provenance: 'human', ai_confidence: null, ai_status: null, ai_reason: null, ai_sources: null, ai_prior: null, updated_at: 1, conflict: false, waits_for_review: false });
 const field = (definition: Definition, value: AttributeValue | null): FormField => ({ definition, value, is_default: false, is_severity: false, selected: null, default: null, saved: [] });
 const form = (fields: FormField[]): Form => ({ item_id: ITEM_ID, item_type_from_integration: false, groups: (['details', 'condition', 'product'] as Group[]).map(group => ({ group, fields: group === 'details' ? fields : [], filled: 0, total: group === 'details' ? fields.length : 0 })) });
 

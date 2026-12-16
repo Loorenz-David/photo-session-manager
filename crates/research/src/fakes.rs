@@ -670,6 +670,19 @@ impl FakeImageEdit {
         self.core.clear_hook();
     }
 }
+/// UCc CS.2: a recorded whole-photo drawing as the style call answers the crop it is sent — the
+/// drawing cut to the style crop (`run::style_box`) of its own silhouette, which is what a test's
+/// `FakeCutout` of that silhouette makes the call send. Built at run time; fixtures are never
+/// edited.
+pub fn drawing_of_crop(png: &[u8]) -> Vec<u8> {
+    let rgb = image::load_from_memory(png)
+        .expect("a drawing PNG")
+        .to_rgb8();
+    let mask = psm_illustrate::clear::clear_white(&rgb).silhouette;
+    let b = crate::illustrator::run::style_box(&mask);
+    let crop = image::imageops::crop_imm(&rgb, b.x0, b.y0, b.width(), b.height()).to_image();
+    crate::illustrator::images::rgb_png(&crop).expect("a PNG")
+}
 impl ImageEditProvider for FakeImageEdit {
     fn id(&self) -> String {
         Self::ID.into()

@@ -50,6 +50,8 @@ commands:
                   key; writes <data>/scores.json
   guide-set       --data-dir <dir> --item-type <type> --file <guide.json>
   guide-show      --data-dir <dir> --item-type <type>
+  guide-advice    --data-dir <dir>: per item type, view and line, the setup advice (width by
+                  Extent, seat depth's two ends, parts named as parts); nothing is written
 options: --pieces <a-b>  --test-file <path>  --corrections <path>  --routes <r,…>  --models <a,b,c>  --stages <s,…>  --efforts <e,…>";
 
 /// Parsed command line.
@@ -176,6 +178,15 @@ pub fn run_with(
         Some("guide-set" | "guide-show")
     ) {
         return match guide::run(args, out) {
+            Ok(()) => 0,
+            Err(error) => {
+                let _ = writeln!(out, "psm-research: {error}");
+                1
+            }
+        };
+    }
+    if args.first().map(String::as_str) == Some("guide-advice") {
+        return match guide::advice(args, out) {
             Ok(()) => 0,
             Err(error) => {
                 let _ = writeln!(out, "psm-research: {error}");

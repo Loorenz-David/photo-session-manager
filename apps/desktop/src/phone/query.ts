@@ -12,7 +12,7 @@
  * only here, as the query function of its key (`pk`); the read guard (`lib/query/readGuard.ts`, CR31·C7) refuses an
  * import of one anywhere else under `phone/`.
  */
-import { isCancelledError, QueryClient, useQuery, type DefaultError, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
+import { isCancelledError, keepPreviousData, QueryClient, useQuery, type DefaultError, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
 import {
   type ItemHit, measuring, measuringDrawings, type MeasuringDrawings, type MeasuringProperties, measuringProperties, type MeasuringSnapshot, type PhoneSession, type PhoneSessionView, searchItems, searchSessions, session,
   sessionFields, type SessionRow, sessionsPage, type TapeState, tapeState,
@@ -39,8 +39,8 @@ export const pk = {
   tape: () => ['tape'] as const,
   /** MT4: the Properties page of session `s` (MC-MT12). */
   measuringProperties: (s: number) => ['measuring', 'properties', s] as const,
-  /** MTC3: run `runId`'s drawings (every view's example drawing and its placed lines), read once per run. */
-  measuringDrawings: (runId: number, ruleId: number | null) => ['measuring', 'drawings', runId, ruleId] as const,
+  /** MTC3/UCf: run `runId`'s drawings (every view's item drawing or example and its placed lines), read once per run and drawings revision. */
+  measuringDrawings: (runId: number, ruleId: number | null, drawingsRev: number) => ['measuring', 'drawings', runId, ruleId, drawingsRev] as const,
 };
 
 /** QC9: a new client with QC1's settings. */
@@ -239,7 +239,7 @@ export function measuringSessionChanged(s: number | null): void {
  * MTC3 (10I §Corrections 1–2): the run's drawings, read once per run (kept for the page's life: a view's file changes
  * only with a new example drawing, and its address carries the file's sha).
  */
-/** Keyed by the run and the rule its properties select now, so switching the rule reads that rule's drawings. */
-export function useMeasuringDrawings(token: string, runId: number | null, ruleId: number | null = null): MeasuringDrawings | undefined {
-  return usePhoneQuery<MeasuringDrawings>({ queryKey: pk.measuringDrawings(runId ?? 0, ruleId), queryFn: () => measuringDrawings(token), enabled: runId !== null }).data;
+/** Keyed by the run, the rule its properties select now and the run's `drawings_rev` (UCf), so a new rule or a changed drawing is read again; the previous answer stays shown meanwhile. */
+export function useMeasuringDrawings(token: string, runId: number | null, ruleId: number | null = null, drawingsRev = 0): MeasuringDrawings | undefined {
+  return usePhoneQuery<MeasuringDrawings>({ queryKey: pk.measuringDrawings(runId ?? 0, ruleId, drawingsRev), queryFn: () => measuringDrawings(token), enabled: runId !== null, placeholderData: keepPreviousData }).data;
 }

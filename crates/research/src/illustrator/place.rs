@@ -9,6 +9,7 @@ use psm_core::{
     Error, Result,
     domain::{
         attribute::{AiStatus, CoreType},
+        composition::{CompositionKind, CompositionValues, Flip},
         dimension_guide::{DimensionGuide, GuideLine},
         illustration::{CheckOutcome, DrawingSource, IllustrationDrawing, IllustrationState},
     },
@@ -19,6 +20,7 @@ use psm_illustrate::{
     clear::{Cleared, clear_white},
     compose::{ComposeOptions, Frame, compose},
     encode::{MAX_COLOURS, reduce_colours, webp_lossless},
+    frame::{DrawingFrame, frame_drawing, framed_size, map_point, unmap_point},
     label::cm_label,
     layer::{DrawnLine, stacked_rows},
     lines::{
@@ -26,7 +28,8 @@ use psm_illustrate::{
         Side, SpotRef, Unplaced, place, place_parts,
     },
     mask::Mask,
-    spots::{PartsQuestion, SpotMap},
+    measured::{Scale, ScaleSource, SpotEnd, complete, correct, scale_of},
+    spots::{PartsQuestion, SpotMap, split_span},
 };
 use rusqlite::OptionalExtension;
 use serde_json::{Value as Json, json};
@@ -37,10 +40,63 @@ use crate::store::db;
 pub fn code_reason(why: &str) -> String {
     format!("Drawn without style — {why}")
 }
+
+/// LF.2: the plain words for why no AI drawing could be made (a gate reason, or the style
+/// call's failure text); a provider text mentioning credit or quota reads "No AI credit left".
+pub fn plain_failure(why: &str) -> String {
+    match why {
+        "no key" => "No AI key is set".into(),
+        "day limit" => "The day's AI limit is reached".into(),
+        "cost limit" => "The run's AI cost limit is reached".into(),
+        "price missing" => "The drawing model has no price".into(),
+        "offline" => "Offline".into(),
+        _ if why.to_ascii_lowercase().contains("credit")
+            || why.to_ascii_lowercase().contains("quota") =>
+        {
+            "No AI credit left".into()
+        }
+        _ => format!(
+            "The AI drawing failed: {}",
+            why.strip_prefix("the style call failed: ").unwrap_or(why)
+        ),
+    }
+}
+#[cfg(test)]
+mod uca_failure_tests {
+    use super::plain_failure;
+    #[test]
+    fn uca_c2e_plain_failure_words() {
+        for (input, expected) in [
+            ("no key", "No AI key is set"),
+            ("day limit", "The day's AI limit is reached"),
+            ("cost limit", "The run's AI cost limit is reached"),
+            ("price missing", "The drawing model has no price"),
+            ("offline", "Offline"),
+            (
+                "the style call failed: You have no CREDITS remaining",
+                "No AI credit left",
+            ),
+            (
+                "the style call failed: insufficient_quota",
+                "No AI credit left",
+            ),
+            (
+                "the style call failed: server error",
+                "The AI drawing failed: server error",
+            ),
+        ] {
+            assert_eq!(plain_failure(input), expected);
+        }
+    }
+}
 /// DI3.3: the backstop's reason.
 pub const BACKSTOP_REASON: &str = "The drawing's shape differs from the photo";
 /// DI3.5: no cut-out and no style.
 pub const NO_CUTOUT_REASON: &str = "The piece could not be cut out of the photo";
+/// CS.1 (UCc): no cut-out, so no style call; the run fails with this reason.
+pub const NO_PIECE_REASON: &str = "Could not find the piece in the photo";
+/// CS.2 (UCc): the backstop's reason when the drawing's position or fill differs from the photo.
+pub const PLACEMENT_REASON: &str = "The drawing's position or size differs from the photo";
 /// DI1.5: a value whose unit has no declared length.
 pub const UNKNOWN_UNIT: &str = "unknown unit";
 
@@ -401,6 +457,74 @@ pub fn store_export_shape(
     Ok(())
 }
 
+/// FR.1 (UCe): the view's stored framing (`None`: none, or a value that no longer parses).
+pub fn stored_framing(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<Option<CompositionValues>> {
+    let text: Option<Option<String>> = conn
+        .query_row(
+            "SELECT framing FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            rusqlite::params![session_id, view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(text
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok()))
+}
+
+/// FR.1 / FR.3 (UCe): writes the view's framing (`None` clears it).
+pub fn store_framing(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    framing: Option<&CompositionValues>,
+) -> Result<()> {
+    let text = framing
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| Error::InvalidData(e.to_string()))?;
+    conn.execute(
+        "UPDATE illustrations SET framing=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, text],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// FR.1 (UCe): a framing (JSON of `CompositionValues`) checked on the drawing's frame (the
+/// stored drawing PNG's width × height) by `mechanisms::composition::validate`; a split is
+/// refused. Every refusal is `invalid_value`.
+pub fn parse_framing(text: &str, size: (u32, u32)) -> Result<CompositionValues> {
+    let values: CompositionValues =
+        serde_json::from_str(text).map_err(|e| Error::InvalidValue(format!("framing: {e}")))?;
+    if values.kind != CompositionKind::Normal {
+        return Err(Error::InvalidValue("framing: split".into()));
+    }
+    psm_core::mechanisms::composition::validate(
+        &values,
+        psm_core::domain::composition::Frame {
+            w: i64::from(size.0),
+            h: i64::from(size.1),
+        },
+    )
+    .map_err(|code| Error::InvalidValue(format!("framing: {code}")))?;
+    Ok(values)
+}
+
+/// FR.1 → the engine's frame (HD7: the engine knows no `psm-*` type).
+pub fn drawing_frame(values: &CompositionValues) -> DrawingFrame {
+    DrawingFrame {
+        quarter_turns: values.quarter_turns,
+        flip_horizontal: values.flip == Flip::Horizontal,
+        straighten: values.straighten,
+        rect: (values.rect.x, values.rect.y, values.rect.w, values.rect.h),
+    }
+}
+
 /// LA6 (f) (CR36): the drawn layout a WebP composed now has. Raise it when a change to the drawn
 /// layout must reach unpublished drawings: `redraw_shape` then recomposes each settled drawing of
 /// an unpublished session once, with no call.
@@ -445,8 +569,30 @@ pub fn store_layout_version(
 
 /// LA6 (g) (CR36): the placements of a settled drawing with no call: the stored geometry for the
 /// lines that have an entry in it, and the rule (`place_lines` with no model answer, the human
-/// points kept) for the others (a sum line the update added has none).
+/// points kept) for the others (a sum line the update added has none). MV.2 (UCc): the stored
+/// model points are checked against the values of now (a value recomposition corrects them).
 pub fn settled_placements(
+    geometry: &str,
+    silhouette: &Mask,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
+    let placed = settled_unmeasured(geometry, silhouette, guide, lines, human, values);
+    measure_lines(
+        silhouette,
+        guide,
+        lines,
+        placed,
+        &SpotMap::new(),
+        human,
+        values,
+    )
+    .0
+}
+
+fn settled_unmeasured(
     geometry: &str,
     silhouette: &Mask,
     guide: &DimensionGuide,
@@ -691,7 +837,10 @@ pub fn part_humans(
 }
 
 /// DI2.7 precedence per line: human, else the model's spots, else the rule; a parts line by
-/// `place_parts` with the model's parts of that line and its `m` entries (LC6 (f)).
+/// `place_parts` with the model's parts of that line and its `m` entries (LC6 (f)); PM.3: one
+/// model span where `m ≥ 2` parts are expected is split in the proportions of the entries' cm
+/// (the stored `model` keeps the span). MV (UCc): the measured values then check and complete
+/// the model points (`measure_lines`).
 pub fn place_lines(
     silhouette: &Mask,
     guide: &DimensionGuide,
@@ -701,18 +850,37 @@ pub fn place_lines(
     human: &HashMap<String, NormEnds>,
     values: &ValuesSnapshot,
 ) -> Vec<(LineSpec, Placed)> {
-    lines
+    place_lines_measured(silhouette, guide, lines, spots, parts, human, values).0
+}
+
+/// `place_lines` with the lines MV changed (for the run's `illustrator.measured` log).
+pub fn place_lines_measured(
+    silhouette: &Mask,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    spots: &SpotMap,
+    parts: &ModelParts,
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> (Vec<(LineSpec, Placed)>, Vec<Measured>) {
+    let placed: Vec<(LineSpec, Placed)> = lines
         .iter()
         .map(|line| {
             let spec = line_spec(line);
             let placed = if matches!(spec.rule, Rule::Parts { .. }) {
                 let m = part_count(guide, line, values);
                 let model = parts.get(&spec.id).cloned();
+                let split = match model.as_deref() {
+                    Some([span]) if m >= 2 => {
+                        Some(split_span(*span, &part_entries_cm(guide, line, values)))
+                    }
+                    _ => None,
+                };
                 Placed::Parts {
                     placement: place_parts(
                         silhouette,
                         &spec,
-                        model.as_deref(),
+                        split.as_deref().or(model.as_deref()),
                         &part_humans(human, &spec.id, m),
                         m,
                     ),
@@ -741,7 +909,150 @@ pub fn place_lines(
             };
             (landed, placed)
         })
-        .collect()
+        .collect();
+    measure_lines(silhouette, guide, lines, placed, spots, human, values)
+}
+
+/// PM.3: a parts line's entries in cm, in entry order (as the labels read them).
+fn part_entries_cm(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> Vec<f64> {
+    line_key(guide, line)
+        .and_then(|key| values.get(&key))
+        .map(lengths::entries_cm)
+        .unwrap_or_default()
+}
+
+/// MV: a line's value in cm — a decimal field, or the sum of a list's entries, summed over a sum
+/// line's fields; `None` when a field has no value or holds no decimal (a Dimension value).
+pub fn line_cm(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> Option<f64> {
+    let keys = line_keys(guide, line);
+    if keys.is_empty() {
+        return None;
+    }
+    let mut total = 0.0;
+    for key in keys {
+        let entries = lengths::entries_cm(values.get(&key)?);
+        if entries.is_empty() {
+            return None;
+        }
+        total += entries.iter().sum::<f64>();
+    }
+    Some(total)
+}
+
+/// MV.4: one line whose model points the measured values changed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Measured {
+    pub line_id: String,
+    /// `"corrected"` (MV.2) or `"completed"` (MV.3).
+    pub kind: &'static str,
+    /// The model pair's length in drawing pixels (0 for a completed line).
+    pub model_px: f64,
+    /// The measured length: cm × the view's scale.
+    pub measured_px: f64,
+}
+
+/// MV.1: the view's scale from its lines placed by rule (`extent`, `gap`, straight) with a value.
+fn view_scale(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    placed: &[(LineSpec, Placed)],
+    values: &ValuesSnapshot,
+) -> Scale {
+    let sources: Vec<ScaleSource> = lines
+        .iter()
+        .zip(placed)
+        .filter_map(|(line, (spec, placed))| {
+            if !matches!(spec.rule, Rule::Extent | Rule::Gap { .. })
+                || spec.direction != psm_illustrate::lines::Direction::Straight
+            {
+                return None;
+            }
+            let Placed::One(Placement::Placed(ends)) = placed else {
+                return None;
+            };
+            Some(ScaleSource {
+                ends: ends.clone(),
+                cm: line_cm(guide, line, values)?,
+            })
+        })
+        .collect();
+    scale_of(&sources)
+}
+
+/// MV.2–MV.4: with the view's scale, a model-placed `spots`/`example` line with a value and no
+/// human points is corrected when more than 8 % off; a straight `spots` line with one named end
+/// found is completed. Human points always win; changed points stay model points.
+pub fn measure_lines(
+    silhouette: &Mask,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    mut placed: Vec<(LineSpec, Placed)>,
+    spots: &SpotMap,
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> (Vec<(LineSpec, Placed)>, Vec<Measured>) {
+    let scale = view_scale(guide, lines, &placed, values);
+    let mut notes = Vec::new();
+    if scale.horizontal.is_none() && scale.vertical.is_none() {
+        return (placed, notes);
+    }
+    let per_cm = |a: (f64, f64), b: (f64, f64)| {
+        if (b.0 - a.0).abs() >= (b.1 - a.1).abs() {
+            scale.horizontal
+        } else {
+            scale.vertical
+        }
+    };
+    for (line, (spec, slot)) in lines.iter().zip(placed.iter_mut()) {
+        if human.contains_key(&spec.id) {
+            continue;
+        }
+        let Some(cm) = line_cm(guide, line, values) else {
+            continue;
+        };
+        let Placed::One(placement) = slot else {
+            continue;
+        };
+        match placement {
+            Placement::Placed(ends) => {
+                if let Some(fixed) = correct(ends, spec, cm, &scale, silhouette) {
+                    let model_px = (ends.b.0 - ends.a.0).hypot(ends.b.1 - ends.a.1);
+                    notes.push(Measured {
+                        line_id: spec.id.clone(),
+                        kind: "corrected",
+                        model_px,
+                        measured_px: cm * per_cm(ends.a, ends.b).unwrap_or(0.0),
+                    });
+                    *ends = fixed;
+                }
+            }
+            Placement::Unplaced(Unplaced::SpotNotFound(_)) => {
+                let Rule::Spots {
+                    a: SpotRef::Named(a),
+                    b: SpotRef::Named(b),
+                } = &spec.rule
+                else {
+                    continue;
+                };
+                let found = match (spots.get(a), spots.get(b)) {
+                    (Some(p), None) => SpotEnd::A(*p),
+                    (None, Some(q)) => SpotEnd::B(*q),
+                    _ => continue,
+                };
+                if let Some(done) = complete(spec, found, cm, &scale, silhouette) {
+                    notes.push(Measured {
+                        line_id: spec.id.clone(),
+                        kind: "completed",
+                        model_px: 0.0,
+                        measured_px: (done.b.0 - done.a.0).hypot(done.b.1 - done.a.1),
+                    });
+                    *placement = Placement::Placed(done);
+                }
+            }
+            Placement::Unplaced(_) => {}
+        }
+    }
+    (placed, notes)
 }
 
 /// LC6 (d): the parts questions of a view: each parts line with at least one entry and some part
@@ -764,12 +1075,14 @@ pub fn parts_questions(
             (m >= 1 && open).then(|| PartsQuestion {
                 name: part.clone(),
                 side: spec.side,
+                count: m,
             })
         })
         .collect()
 }
 
-/// The model's parts of each parts line from one answer, by the line's `(part, side)`.
+/// The model's parts of each parts line from one answer, by the line's `(part, side)` (PM.1:
+/// the part word trimmed and lower case, as `accept_parts` keys the answers).
 pub fn model_parts_of(lines: &[GuideLine], found: &FoundParts) -> ModelParts {
     lines
         .iter()
@@ -779,7 +1092,7 @@ pub fn model_parts_of(lines: &[GuideLine], found: &FoundParts) -> ModelParts {
                 return None;
             };
             found
-                .get(&(part.clone(), side_name(spec.side).to_owned()))
+                .get(&(part.trim().to_lowercase(), side_name(spec.side).to_owned()))
                 .map(|parts| (spec.id.clone(), parts.clone()))
         })
         .collect()
@@ -1180,6 +1493,349 @@ pub fn cleared_drawing(png: &std::path::Path) -> Result<Cleared> {
     Ok(clear_white(&rgb))
 }
 
+/// FR.6 (UCe): a session drawing loaded once, both layers: the unframed one (where spots,
+/// parts and example answers are accepted and where stored points live) and the framed one
+/// (where lines are placed and drawn; its silhouette is `Mask::from_alpha` of the framed layer).
+/// Without a framing the framed layer is the unframed one and every mapping is the identity.
+pub struct FramedDrawing {
+    pub unframed: Cleared,
+    pub framed: Cleared,
+    pub frame: Option<DrawingFrame>,
+    /// The unframed layer's width × height.
+    pub size: (u32, u32),
+    /// The framed layer's width × height (`framed_size`, the pixel rule).
+    pub framed_size: (u32, u32),
+}
+
+/// FR.6: the one loading point of a session drawing to compose, show or place it.
+pub fn framed_drawing(
+    png: &std::path::Path,
+    framing: Option<&DrawingFrame>,
+) -> Result<FramedDrawing> {
+    Ok(FramedDrawing::from_cleared(cleared_drawing(png)?, framing))
+}
+
+impl FramedDrawing {
+    pub fn from_cleared(unframed: Cleared, framing: Option<&DrawingFrame>) -> Self {
+        let size = unframed.drawing.dimensions();
+        let (framed, out_size) = match framing {
+            Some(frame) => {
+                let drawing = frame_drawing(&unframed.drawing, frame);
+                let silhouette = Mask::from_alpha(&drawing);
+                (
+                    Cleared {
+                        drawing,
+                        silhouette,
+                    },
+                    framed_size(frame, size),
+                )
+            }
+            None => (
+                Cleared {
+                    drawing: unframed.drawing.clone(),
+                    silhouette: unframed.silhouette.clone(),
+                },
+                size,
+            ),
+        };
+        Self {
+            unframed,
+            framed,
+            frame: framing.copied(),
+            size,
+            framed_size: out_size,
+        }
+    }
+
+    /// An unframed point (normalised) in the framed layer (normalised); `None` outside the crop.
+    pub fn map_norm(&self, p: (f64, f64)) -> Option<(f64, f64)> {
+        match &self.frame {
+            None => Some(p),
+            Some(frame) => map_point(frame, self.size, p),
+        }
+    }
+
+    /// A framed point (normalised) back in the unframed layer (normalised).
+    pub fn unmap_norm(&self, p: (f64, f64)) -> (f64, f64) {
+        match &self.frame {
+            None => p,
+            Some(frame) => unmap_point(frame, self.size, p),
+        }
+    }
+
+    /// An unframed point (pixels) in the framed layer (pixels).
+    pub fn map_px(&self, p: (f64, f64)) -> Option<(f64, f64)> {
+        let Some(frame) = &self.frame else {
+            return Some(p);
+        };
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let (fw, fh) = (f64::from(self.framed_size.0), f64::from(self.framed_size.1));
+        map_point(frame, self.size, (p.0 / w, p.1 / h)).map(|q| (q.0 * fw, q.1 * fh))
+    }
+
+    /// A framed point (pixels) back in the unframed layer (pixels).
+    pub fn unmap_px(&self, p: (f64, f64)) -> (f64, f64) {
+        let Some(frame) = &self.frame else {
+            return p;
+        };
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let (fw, fh) = (f64::from(self.framed_size.0), f64::from(self.framed_size.1));
+        let q = unmap_point(frame, self.size, (p.0 / fw, p.1 / fh));
+        (q.0 * w, q.1 * h)
+    }
+
+    /// FR.6 (2): accepted spots (pixels) moved into the framed layer; one outside the crop is
+    /// dropped (its line takes its missing outcome).
+    pub fn map_spots(&self, spots: &SpotMap) -> SpotMap {
+        spots
+            .iter()
+            .filter_map(|(name, p)| self.map_px(*p).map(|q| (name.clone(), q)))
+            .collect()
+    }
+
+    /// FR.6 (2): the model's parts moved into the framed layer, their order kept; a line with a
+    /// part outside the crop loses its model parts (parts `NotFound`).
+    pub fn map_parts(&self, parts: &ModelParts) -> ModelParts {
+        parts
+            .iter()
+            .filter_map(|(id, list)| {
+                list.iter()
+                    .map(|p| {
+                        Some(PartEnds {
+                            start: self.map_norm(p.start)?,
+                            end: self.map_norm(p.end)?,
+                        })
+                    })
+                    .collect::<Option<Vec<_>>>()
+                    .map(|list| (id.clone(), list))
+            })
+            .collect()
+    }
+
+    /// FR.6 (2): the photographer's points moved into the framed layer; points outside the crop
+    /// are dropped (the line falls back to the model or its rule).
+    pub fn map_human(&self, human: &HashMap<String, NormEnds>) -> HashMap<String, NormEnds> {
+        human
+            .iter()
+            .filter_map(|(key, ends)| {
+                Some((
+                    key.clone(),
+                    NormEnds {
+                        a: self.map_norm(ends.a)?,
+                        b: self.map_norm(ends.b)?,
+                    },
+                ))
+            })
+            .collect()
+    }
+
+    /// FR.6 (4): a geometry placed on the framed layer, stored in unframed coordinates (every
+    /// placed end, rule lines included; model parts normalised; the beside side as it landed).
+    pub fn unmap_geometry(&self, framed: &str) -> String {
+        if self.frame.is_none() {
+            return framed.to_owned();
+        }
+        let mut geometry: Json = serde_json::from_str(framed).unwrap_or(Json::Null);
+        let px = |v: &mut Json| {
+            if let Some((x, y)) = point_of(v) {
+                let (x, y) = self.unmap_px((x, y));
+                *v = json!([x, y]);
+            }
+        };
+        let norm = |v: &mut Json| {
+            if let Some((x, y)) = point_of(v) {
+                let (x, y) = self.unmap_norm((x, y));
+                *v = json!([x, y]);
+            }
+        };
+        if let Some(entries) = geometry.as_object_mut() {
+            for entry in entries.values_mut() {
+                px(&mut entry["a"]);
+                px(&mut entry["b"]);
+                if let Some(parts) = entry.get_mut("parts").and_then(Json::as_array_mut) {
+                    for part in parts {
+                        px(&mut part["a"]);
+                        px(&mut part["b"]);
+                    }
+                }
+                if let Some(parts) = entry.get_mut("model_parts").and_then(Json::as_array_mut) {
+                    for part in parts {
+                        norm(&mut part["start"]);
+                        norm(&mut part["end"]);
+                    }
+                }
+            }
+        }
+        geometry.to_string()
+    }
+
+    /// FR.6: a stored (unframed) geometry in the framed layer, for what is drawn or shown from
+    /// it; a line with an end outside the crop becomes unplaced.
+    pub fn map_geometry(&self, stored: &str) -> String {
+        if self.frame.is_none() {
+            return stored.to_owned();
+        }
+        let mut geometry: Json = serde_json::from_str(stored).unwrap_or(Json::Null);
+        let px = |v: &Json| point_of(v).map(|p| self.map_px(p));
+        if let Some(entries) = geometry.as_object_mut() {
+            for entry in entries.values_mut() {
+                if entry["rule"] == "parts" {
+                    let mapped: Option<Vec<Json>> = entry["parts"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|part| {
+                            let a = px(&part["a"]).flatten()?;
+                            let b = px(&part["b"]).flatten()?;
+                            let mut part = part.clone();
+                            part["a"] = json!([a.0, a.1]);
+                            part["b"] = json!([b.0, b.1]);
+                            Some(part)
+                        })
+                        .collect();
+                    match mapped {
+                        Some(parts) => entry["parts"] = Json::Array(parts),
+                        None => {
+                            entry["parts"] = json!([]);
+                            entry["unplaced"] = json!("parts_not_found");
+                        }
+                    }
+                    let model: Option<Vec<PartEnds>> =
+                        serde_json::from_value(entry["model_parts"].clone()).ok();
+                    entry["model_parts"] = model
+                        .and_then(|model| {
+                            self.map_parts(&ModelParts::from([(String::new(), model)]))
+                                .remove("")
+                        })
+                        .map_or(Json::Null, |parts| json!(parts));
+                    continue;
+                }
+                match (px(&entry["a"]), px(&entry["b"])) {
+                    (Some(Some(a)), Some(Some(b))) => {
+                        entry["a"] = json!([a.0, a.1]);
+                        entry["b"] = json!([b.0, b.1]);
+                    }
+                    (Some(_), Some(_)) => {
+                        entry["a"] = Json::Null;
+                        entry["b"] = Json::Null;
+                        entry["origin"] = Json::Null;
+                        entry["unplaced"] = json!("no_outline");
+                    }
+                    _ => {}
+                }
+            }
+        }
+        geometry.to_string()
+    }
+}
+
+fn point_of(v: &Json) -> Option<(f64, f64)> {
+    Some((v.get(0)?.as_f64()?, v.get(1)?.as_f64()?))
+}
+
+/// FR.6 (1): the model's answers a stored (unframed) geometry keeps: each model-placed `spots`
+/// line's named ends, each `example` line's ends, each parts line's model parts. Rule ends,
+/// floor ends and human ends are not answers (they are placed again, or come from the
+/// photographer's points).
+pub fn stored_answers(geometry: &str, lines: &[GuideLine]) -> (SpotMap, ModelParts) {
+    let geometry: Json = serde_json::from_str(geometry).unwrap_or(Json::Null);
+    let mut spots = SpotMap::new();
+    let mut parts = ModelParts::new();
+    for line in lines {
+        let spec = line_spec(line);
+        let entry = &geometry[&spec.id];
+        let model = entry["origin"] == "model";
+        let (a, b) = (point_of(&entry["a"]), point_of(&entry["b"]));
+        match &spec.rule {
+            Rule::Spots { a: ra, b: rb } if model => {
+                for (r, p) in [(ra, a), (rb, b)] {
+                    if let (SpotRef::Named(name), Some(p)) = (r, p) {
+                        spots.entry(name.clone()).or_insert(p);
+                    }
+                }
+            }
+            Rule::Example if model => {
+                if let (Some(a), Some(b)) = (a, b) {
+                    spots.entry(format!("example:{}:a", spec.id)).or_insert(a);
+                    spots.entry(format!("example:{}:b", spec.id)).or_insert(b);
+                }
+            }
+            Rule::Parts { .. } => {
+                if let Ok(model) =
+                    serde_json::from_value::<Vec<PartEnds>>(entry["model_parts"].clone())
+                {
+                    parts.insert(spec.id.clone(), model);
+                }
+            }
+            _ => {}
+        }
+    }
+    (spots, parts)
+}
+
+/// FR.2 / FR.6: a drawing's lines placed again from what its stored geometry keeps (model
+/// answers, `stored_answers`) and the photographer's points, mapped into the framed layer, with
+/// rule lines placed on the framed silhouette (`place_lines_measured`, once): how a framed view's
+/// settled recompositions (values, shape, points shown) read their stored geometry.
+pub fn restored_placements(
+    geometry: &str,
+    drawing: &FramedDrawing,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
+    let (spots, parts) = stored_answers(geometry, lines);
+    place_framed(drawing, guide, lines, &spots, &parts, human, values).0
+}
+
+/// `settled_placements` on the framed layer: unchanged without a framing; with one, the lines
+/// are placed again from the stored answers mapped into the framed layer (`restored_placements`).
+pub fn settled_framed(
+    geometry: &str,
+    drawing: &FramedDrawing,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
+    if drawing.frame.is_none() {
+        settled_placements(
+            geometry,
+            &drawing.unframed.silhouette,
+            guide,
+            lines,
+            human,
+            values,
+        )
+    } else {
+        restored_placements(geometry, drawing, guide, lines, human, values)
+    }
+}
+
+/// FR.6: `place_lines_measured` for accepted answers and human points in unframed coordinates:
+/// mapped into the framed layer, placed once on its silhouette.
+#[allow(clippy::too_many_arguments)] // The placing inputs of `place_lines_measured` plus the drawing.
+pub fn place_framed(
+    drawing: &FramedDrawing,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    spots: &SpotMap,
+    parts: &ModelParts,
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> (Vec<(LineSpec, Placed)>, Vec<Measured>) {
+    place_lines_measured(
+        &drawing.framed.silhouette,
+        guide,
+        lines,
+        &drawing.map_spots(spots),
+        &drawing.map_parts(parts),
+        &drawing.map_human(human),
+        values,
+    )
+}
+
 /// One view drawn: its lines with labels, and whether a unit was unknown.
 pub struct Drawn {
     pub lines: Vec<DrawnLine>,
@@ -1437,6 +2093,35 @@ pub fn compose_view(
         shape,
         crossings,
     }
+}
+
+/// FR.2 / FR.6: `compose_view` on the framed layer, `placed` in its coordinates; the stored
+/// geometry is unmapped into the unframed drawing's coordinates.
+#[allow(clippy::too_many_arguments)] // As `compose_view`.
+pub fn compose_framed(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    drawing: &IllustrationDrawing,
+    framed: &FramedDrawing,
+    placed: &[(LineSpec, Placed)],
+    values: &ValuesSnapshot,
+    lengths: &HashMap<String, Json>,
+    shape: super::config::ExportShape,
+    marked: &HashSet<i64>,
+) -> Composed {
+    let mut composed = compose_view(
+        guide,
+        lines,
+        drawing,
+        &framed.framed,
+        placed,
+        values,
+        lengths,
+        shape,
+        marked,
+    );
+    composed.geometry = framed.unmap_geometry(&composed.geometry);
+    composed
 }
 
 #[cfg(test)]

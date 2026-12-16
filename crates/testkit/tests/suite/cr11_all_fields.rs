@@ -242,6 +242,8 @@ fn cr11_c6a_rule_fields_are_every_form_field_but_photo_lists() {
             "custom.folding",
             "custom.notes",
             "local.restoration",
+            // UCh: "Notes for the publisher" is a form field too (re-derived).
+            "local.writer_note",
         ]
     );
 }

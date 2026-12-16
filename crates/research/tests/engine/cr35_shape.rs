@@ -355,10 +355,10 @@ fn cr35_c9b_unreadable_drawing_skipped_other_recomposed() {
     styled_wide(&s, 1);
     s.draw();
     {
-        let mut rgb = image::load_from_memory(&wide()).unwrap().to_rgb8();
-        rgb.put_pixel(0, 0, image::Rgb([250, 250, 250]));
+        // UCc re-derivation (CS.3): another drawing by a pixel inside the piece (a white corner
+        // pixel is cropped away, which would give the side the front's very PNG).
         s.cut("sideboard_front");
-        s.style(png(&rgb));
+        s.style(crate::id2_runs::tweaked(&wide()));
         s.check("check:1", "sideboard_front");
         s.shoot(2, "sideboard_front");
     }

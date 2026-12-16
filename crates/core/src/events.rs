@@ -109,6 +109,9 @@ pub enum AppEvent {
     TapeCandidatesChanged {
         candidates: Vec<crate::domain::tape::TapeCandidate>,
     },
+    GuideSaved {
+        item_type: String,
+    },
 }
 
 /// `export_progress.state` (master plan §6.7).

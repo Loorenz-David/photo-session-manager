@@ -9,6 +9,8 @@ pub enum TapeCall {
     UseDevice(Option<String>),
     Scan(bool),
     Reconnect,
+    /// UCg: the runtime told the port whether a measuring run is open.
+    Attend(bool),
 }
 
 #[derive(Default)]
@@ -87,6 +89,9 @@ impl TapePort for FakeTape {
     }
     fn reconnect(&self) {
         self.calls.lock().unwrap().push(TapeCall::Reconnect);
+    }
+    fn attend(&self, on: bool) {
+        self.calls.lock().unwrap().push(TapeCall::Attend(on));
     }
     fn capabilities(&self) -> TapeCapabilities {
         TapeCapabilities {

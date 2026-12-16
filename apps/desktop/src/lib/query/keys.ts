@@ -46,6 +46,8 @@ export const qk = {
   remote: (sessionId: number) => ['session', sessionId, 'remote'] as const,
   /** A drawing's placed points (by its illustration id). */
   points: (illustrationId: number) => ['illustration', illustrationId, 'points'] as const,
+  /** UCe: a drawing's stored framing and its unframed layer (by its illustration id). */
+  drawingFrame: (illustrationId: number) => ['illustration', illustrationId, 'frame'] as const,
   publishPage: (sessionId: number) => ['session', sessionId, 'publish-page'] as const,
   /** The camera support (Sony's SDK) installed (`null`: none). */
   cameraSupport: () => ['camera', 'support'] as const,
@@ -160,6 +162,8 @@ export const qk = {
   workState: () => ['work', 'state'] as const,
   /** MG8: whether a session's ⋯ menu offers "Time on this item was wrong…" (09D §8). */
   workItem: (sessionId: number) => ['work', 'item', sessionId] as const,
-  /** MTC2: the run's drawings (every view's example drawing and its placed lines), one read per run. */
-  measuringDrawings: (runId: number, ruleId: number | null) => ['measuring', 'drawings', runId, ruleId] as const,
+  /** MTC2/UCf: the run's drawings (every view's item drawing or example and its placed lines), one read per run and drawings revision. */
+  measuringDrawings: (runId: number, ruleId: number | null, drawingsRev: number) => ['measuring', 'drawings', runId, ruleId, drawingsRev] as const,
+  /** UCj (08A §7B.2): the records ("a of n approved unchanged") of the listed fields, one read per list of keys. */
+  trustRecords: (keys: readonly string[]) => ['research', 'trust-records', keys.join(',')] as const,
 };

@@ -29,7 +29,7 @@ use psm_research::{
     domain::Stage,
     fakes::{FakeImageEdit, FakeModel},
     illustrate::{cutout::FakeCutout, mask::Mask, ports::style_prompt},
-    illustrator::{api::IllustratorApi, images::mask_png},
+    illustrator::{api::IllustratorApi, images::mask_png, place},
 };
 use psm_testkit::TestApp;
 use serde_json::{Value as Json, json};
@@ -488,11 +488,15 @@ fn ic4_c5b_no_framing_keeps_the_object_nearest_the_centre() {
     );
 }
 
+/// UCc re-derivation (CS.1): old = a framing around nothing sends the whole photo to the style
+/// call and the check runs without the backstop; new = no style call, the run `failed` with
+/// `NO_PIECE_REASON`, the view `failed` with it (CS.1 replaces IMG's whole-frame style input).
 #[test]
-fn ic4_c5c_framing_around_nothing_draws_the_whole_photo() {
+fn ic4_c5c_framing_around_nothing_finds_no_piece() {
     let s = sideboards(5);
     let photo = s.front_delivered(Some((0.80, 0.00, 0.20, 0.20)));
-    let run = s.runs(photo)[0].0;
+    let runs = s.runs(photo);
+    let run = runs[0].0;
     let (output, _) = s.cutout_of(run);
     assert_eq!(
         output,
@@ -503,31 +507,23 @@ fn ic4_c5c_framing_around_nothing_draws_the_whole_photo() {
         s.cutout_steps(run),
         ["Cut out the piece: no object inside the framing (2 seen)"]
     );
-    let requests = s.a.research_fakes().image.requests();
-    assert_eq!(requests.len(), 1, "the style call is made");
-    let (sha, _) = &requests[0].images[0];
-    let sent = psm_research::files::ResearchFiles::new(&s.a.app.paths.root).path(sha);
-    let (sw, sh) = image::image_dimensions(sent).unwrap();
-    let (pw, ph) = image::load_from_memory(&fixture("photos/sideboard_front.jpg"))
-        .map(|i| (i.width(), i.height()))
-        .unwrap();
     assert!(
-        ((f64::from(sw) / f64::from(sh)) / (f64::from(pw) / f64::from(ph)) - 1.0).abs() <= 0.01,
-        "the whole photo"
+        s.a.research_fakes().image.requests().is_empty(),
+        "no style call"
     );
-    let check: Json = s
+    assert_eq!(runs[0].3, "failed");
+    let (error, state, reason): (Option<String>, String, Option<String>) = s
         .db()
         .query_row(
-            "SELECT output FROM research_stage_outputs WHERE run_id=?1 AND unit_key='check:1'",
-            [run],
-            |r| Ok(serde_json::from_str(&r.get::<_, String>(0)?).unwrap()),
+            "SELECT r.error, i.state, i.reason FROM research_runs r, illustrations i \
+             WHERE r.id=?1 AND i.session_id=?2 AND i.view_id=?3",
+            rusqlite::params![run, s.session, s.front],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .unwrap();
-    assert_ne!(
-        check["outcome"], "backstop",
-        "no backstop without a cut-out"
-    );
-    assert!(check["iou"].is_null(), "the backstop was skipped");
+    assert_eq!(error.as_deref(), Some(place::NO_PIECE_REASON));
+    assert_eq!(state, "failed");
+    assert_eq!(reason.as_deref(), Some(place::NO_PIECE_REASON));
 }
 
 #[test]

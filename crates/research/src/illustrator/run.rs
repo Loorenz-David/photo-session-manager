@@ -3,7 +3,9 @@
 //! commits its output in one transaction and never runs again, so a run resumes after a crash
 //! without repeating a committed call. Every call goes through the gateway; a call that cannot
 //! run, or fails, is a fallback reason (a code drawing, a check that could not run, spots not
-//! found), never the end of the run.
+//! found), never the end of the run. UCc CS: a failed cut-out ends the run before any call; the
+//! check unit's backstop also compares position and fill; a delivered drawing is cropped to its
+//! silhouette.
 
 use psm_core::{
     Error, Result,
@@ -19,11 +21,12 @@ use psm_core::{
     domain::composition::Frame, mechanisms::composition::source_box, ports::store::StoreTx,
 };
 use psm_illustrate::{
-    backstop::{IOU_MIN, iou_by_box},
+    backstop::{IOU_MIN, PlacementDiff, iou_by_box, placement_differs},
     choose::{ChosenBy, CutHint, NormBox},
+    clear::{SILHOUETTE_BORDER_SHARE, crop_to_silhouette},
     code_drawing::code_drawing,
     error::IllustrateError,
-    mask::Mask,
+    mask::{Mask, PxBox},
     ports::{
         CHECK_INSTRUCTION, CheckAnswer, SPOTS_INSTRUCTION, SpotAnswer, spots_input_text,
         style_prompt,
@@ -378,6 +381,22 @@ impl Runner<'_> {
                 log_stage(self.run_id(), "clear", "ok");
                 let mut iou = None;
                 if let Some(mask) = mask {
+                    // CS.2: position and fill against the photo crop the style call was sent.
+                    if let Some(diff) =
+                        placement_differs(&cleared.silhouette, &mask.cropped(style_box(mask)))
+                    {
+                        let outcome = match diff {
+                            PlacementDiff::Position => "position",
+                            PlacementDiff::Fill => "fill",
+                        };
+                        log_stage(self.run_id(), "backstop", outcome);
+                        return commit(
+                            json!({"outcome": "backstop", "findings": [], "iou": null,
+                                   "reason": place::PLACEMENT_REASON}),
+                            "the drawing's position or size differs from the photo",
+                            Stage::Check,
+                        );
+                    }
                     let value = iou_by_box(&cleared.silhouette, mask);
                     iou = Some(value);
                     if value < IOU_MIN {
@@ -588,6 +607,21 @@ impl Runner<'_> {
     }
 }
 
+/// CS.2: the pixel box of `style_rect(mask)` on the mask (the photo crop the style call sees).
+pub fn style_box(mask: &Mask) -> PxBox {
+    let r = style_rect(Some(mask));
+    let (w, h) = (f64::from(mask.width), f64::from(mask.height));
+    let last = |v: f64, n: u32| (v.ceil() as u32).clamp(1, n.max(1)) - 1;
+    let x0 = ((r.x * w).floor() as u32).min(mask.width.saturating_sub(1));
+    let y0 = ((r.y * h).floor() as u32).min(mask.height.saturating_sub(1));
+    PxBox {
+        x0,
+        y0,
+        x1: last((r.x + r.w) * w, mask.width).max(x0),
+        y1: last((r.y + r.h) * h, mask.height).max(y0),
+    }
+}
+
 /// Runs a started `illustrate` run.
 pub(crate) fn execute(svc: &ResearchService, run: RunRow) -> Result<ExecuteOutcome> {
     let config = ResearchConfig::from_snapshot(run.settings_snapshot.as_deref())?;
@@ -634,6 +668,11 @@ struct Delivery {
     drawing: Option<IllustrationDrawing>,
     /// An existing drawing row reused by a `place` run.
     existing: bool,
+    /// LF.1: with no drawing and the local drawing off, the call's reason in plain words; the
+    /// run's `error` and every view's reason.
+    failure: Option<String>,
+    /// DL: the cut-out mask the style call was cropped by (`None` for a `place` run).
+    mask: Option<Mask>,
 }
 
 impl Runner<'_> {
@@ -650,6 +689,8 @@ impl Runner<'_> {
             Some(drawing) => Delivery {
                 drawing: Some(drawing),
                 existing: true,
+                failure: None,
+                mask: None,
             },
             None => self.draw()?,
         };
@@ -746,92 +787,131 @@ impl Runner<'_> {
             &example_lines,
             &example_answers,
             example_called,
+            &values,
         )
     }
 
-    /// Cut-out, styled attempts with their checks, or the code drawing (DI3).
+    /// Cut-out, styled attempts with their checks, or (only with `local_fallback`, LF.1) the
+    /// code drawing (DI3).
     fn draw(&self) -> Result<Delivery> {
-        let mask = self.cutout()?;
+        // CS.1: no cut-out, no style call; the run fails saying the piece was not found.
+        let Some(mask) = self.cutout()? else {
+            return Ok(Delivery {
+                drawing: None,
+                existing: false,
+                failure: Some(place::NO_PIECE_REASON.to_owned()),
+                mask: None,
+            });
+        };
         let note = self.job.note.as_deref();
-        let first = self.style(1, note, mask.as_ref())?;
+        let first = self.style(1, note, Some(&mask))?;
         let svc = self.ctx.svc;
         let now = svc.clock.now_ms();
-        let row = |png: String, other: Option<String>, source, checked: &Checked, reason| {
-            IllustrationDrawing {
+        // CS.3: a delivered attempt is its PNG cropped to the silhouette (check and backstop
+        // used the raw answer).
+        let cropped = |png: &str| -> Result<String> {
+            let rgb = image::open(self.files.png_path(png))
+                .map_err(|e| Error::InvalidData(format!("drawing {png}: {e}")))?
+                .to_rgb8();
+            self.files.put_png(&rgb_png(&crop_to_silhouette(
+                &rgb,
+                SILHOUETTE_BORDER_SHARE,
+            ))?)
+        };
+        let row = |png: &str,
+                   other: Option<&str>,
+                   source,
+                   checked: &Checked,
+                   reason|
+         -> Result<IllustrationDrawing> {
+            Ok(IllustrationDrawing {
                 id: 0,
                 session_id: self.ctx.run.session_id,
                 item_id: self.ctx.run.item_id,
                 source_photo_id: self.job.photo_id,
                 run_id: Some(self.run_id()),
-                drawing_sha: png,
-                other_sha: other,
+                drawing_sha: cropped(png)?,
+                other_sha: other.map(cropped).transpose()?,
                 source,
                 check: checked.outcome,
                 reason,
                 findings: checked.findings.clone(),
                 iou: checked.iou,
                 created_at: now,
-            }
+            })
         };
         let Some(png1) = first.png else {
             let why = first
                 .fallback
                 .unwrap_or_else(|| "the style call failed".into());
-            let Some(mask) = mask.as_ref() else {
+            if !self.settings.local_fallback {
                 return Ok(Delivery {
                     drawing: None,
                     existing: false,
+                    failure: Some(place::plain_failure(&why)),
+                    mask: None,
                 });
-            };
+            }
             return Ok(Delivery {
-                drawing: self.code(mask)?.map(|png| {
-                    row(
-                        png,
-                        None,
-                        DrawingSource::Code,
-                        &Checked {
-                            outcome: CheckOutcome::NotChecked,
-                            findings: Vec::new(),
-                            reason: None,
-                            iou: None,
-                        },
-                        Some(place::code_reason(&why)),
-                    )
-                }),
+                drawing: self
+                    .code(&mask)?
+                    .map(|png| {
+                        row(
+                            &png,
+                            None,
+                            DrawingSource::Code,
+                            &Checked {
+                                outcome: CheckOutcome::NotChecked,
+                                findings: Vec::new(),
+                                reason: None,
+                                iou: None,
+                            },
+                            Some(place::code_reason(&why)),
+                        )
+                    })
+                    .transpose()?,
                 existing: false,
+                failure: None,
+                mask: Some(mask.clone()),
             });
         };
-        let check1 = self.check(1, &png1, mask.as_ref())?;
+        let check1 = self.check(1, &png1, Some(&mask))?;
         if check1.outcome != CheckOutcome::Findings {
             let reason = check1.reason.clone();
             return Ok(Delivery {
-                drawing: Some(row(png1, None, DrawingSource::Styled, &check1, reason)),
+                drawing: Some(row(&png1, None, DrawingSource::Styled, &check1, reason)?),
                 existing: false,
+                failure: None,
+                mask: Some(mask.clone()),
             });
         }
         let retry_note = match note {
             Some(note) => format!("{note}; {}", check1.findings.join("; ")),
             None => check1.findings.join("; "),
         };
-        let second = self.style(2, Some(&retry_note), mask.as_ref())?;
+        let second = self.style(2, Some(&retry_note), Some(&mask))?;
         let Some(png2) = second.png else {
             let reason = check1.reason.clone();
             return Ok(Delivery {
-                drawing: Some(row(png1, None, DrawingSource::Styled, &check1, reason)),
+                drawing: Some(row(&png1, None, DrawingSource::Styled, &check1, reason)?),
                 existing: false,
+                failure: None,
+                mask: Some(mask.clone()),
             });
         };
-        let check2 = self.check(2, &png2, mask.as_ref())?;
+        let check2 = self.check(2, &png2, Some(&mask))?;
         let reason = check2.reason.clone();
         Ok(Delivery {
             drawing: Some(row(
-                png2,
-                Some(png1),
+                &png2,
+                Some(&png1),
                 DrawingSource::Styled,
                 &check2,
                 reason,
-            )),
+            )?),
             existing: false,
+            failure: None,
+            mask: Some(mask),
         })
     }
 
@@ -849,29 +929,32 @@ impl Runner<'_> {
         example_lines: &[example::Line],
         example_answers: &[example::Answer],
         example_called: bool,
+        asked_values: &place::ValuesSnapshot,
     ) -> Result<ExecuteOutcome> {
         let svc = self.ctx.svc;
         let run = &self.ctx.run;
         let now = svc.clock.now_ms();
+        // FR.6 (UCe): loaded once; answers are accepted on the unframed layer.
         let cleared = match &delivery.drawing {
-            Some(d) => Some(place::cleared_drawing(
+            Some(d) => Some(place::framed_drawing(
                 &self.files.png_path(&d.drawing_sha),
+                None,
             )?),
             None => None,
         };
         let mut spots = cleared
             .as_ref()
-            .map(|c| accept(&c.silhouette, answers))
+            .map(|c| accept(&c.unframed.silhouette, answers))
             .unwrap_or_default();
         let example_found = cleared
             .as_ref()
-            .map(|c| example::counted(&c.silhouette, example_lines, example_answers));
+            .map(|c| example::counted(&c.unframed.silhouette, example_lines, example_answers));
         if let Some((accepted, _)) = &example_found {
             spots.extend(accepted.clone());
         }
         let found = cleared
             .as_ref()
-            .map(|c| accept_parts(&c.silhouette, parts))
+            .map(|c| accept_parts(&c.unframed.silhouette, parts))
             .unwrap_or_default();
         let keys: Vec<String> = views
             .iter()
@@ -920,8 +1003,32 @@ impl Runner<'_> {
             };
             match (&delivery.drawing, &cleared) {
                 (Some(drawing), Some(cleared)) => {
-                    let placed = place::place_lines(
-                        &cleared.silhouette,
+                    // FR.3 (UCe): the view's framing holds while it keeps its drawing (a `place`
+                    // run on the same drawing); a new drawing is composed unframed.
+                    let framing = match previous {
+                        Some(p) if delivery.existing && p.drawing_id == Some(drawing.id) => {
+                            svc.store.research_transaction(|tx| {
+                                place::stored_framing(tx.conn(), run.session_id, view.id)
+                            })?
+                        }
+                        _ => None,
+                    };
+                    let reframed;
+                    let framed = match framing {
+                        Some(values) => {
+                            reframed = place::FramedDrawing::from_cleared(
+                                psm_illustrate::clear::Cleared {
+                                    drawing: cleared.unframed.drawing.clone(),
+                                    silhouette: cleared.unframed.silhouette.clone(),
+                                },
+                                Some(&place::drawing_frame(&values)),
+                            );
+                            &reframed
+                        }
+                        None => cleared,
+                    };
+                    let (placed, measured) = place::place_framed(
+                        framed,
                         guide,
                         &lines,
                         &spots,
@@ -929,8 +1036,12 @@ impl Runner<'_> {
                         &place::human_points(&human_text),
                         &values,
                     );
-                    let composed = place::compose_view(
-                        guide, &lines, drawing, cleared, &placed, &values, &lengths, shape, &marked,
+                    // MV.4: the lines the measured values changed.
+                    for m in &measured {
+                        tracing::info!(target: LOG, "illustrator.measured run={} line={} kind={} model_px={} measured_px={}", run.id, m.line_id, m.kind, m.model_px.round() as i64, m.measured_px.round() as i64);
+                    }
+                    let composed = place::compose_framed(
+                        guide, &lines, drawing, framed, &placed, &values, &lengths, shape, &marked,
                     );
                     row.state = composed.state;
                     row.reason = composed.reason;
@@ -947,7 +1058,7 @@ impl Runner<'_> {
                 _ => {
                     let (state, reason) = place::view_outcome(None, &[], false);
                     row.state = state;
-                    row.reason = reason;
+                    row.reason = delivery.failure.clone().or(reason);
                 }
             }
             planned.push(row);
@@ -1012,7 +1123,12 @@ impl Runner<'_> {
                         RunState::Failed
                     }
                     .as_str(),
-                    (!delivered).then_some(place::NO_CUTOUT_REASON),
+                    (!delivered).then_some(
+                        delivery
+                            .failure
+                            .as_deref()
+                            .unwrap_or(place::NO_CUTOUT_REASON)
+                    ),
                     now,
                     run.id
                 ],
@@ -1022,6 +1138,44 @@ impl Runner<'_> {
         })?;
         if !finished {
             return Ok(ExecuteOutcome::NotRunning);
+        }
+        // FU.1–2: a line whose value arrived while the run asked its questions, now unplaced,
+        // gets one more placing run (only where an automatic run may be queued).
+        if delivered && svc.illustrator_settings().auto && !svc.session_published(run.session_id)? {
+            let mut arrived = 0usize;
+            for row in &planned {
+                let lines = place::view_lines(guide, row.view_id);
+                let placed = place::placements_from_geometry(&row.geometry, &lines);
+                let human = place::human_points(&row.human_points);
+                let marks = svc.store.research_transaction(|tx| {
+                    place::stored_not_on_piece(tx.conn(), run.session_id, row.view_id)
+                })?;
+                let left_out = place::not_on_piece_lines(guide, &lines, &marks);
+                for (line, (_, position)) in lines.iter().zip(placed.iter()) {
+                    if !place::has_value(guide, line, asked_values)
+                        && place::has_value(guide, line, &values)
+                        && !position.is_placed()
+                        && !human.contains_key(&line.id.to_string())
+                        && !left_out.contains(&line.id)
+                    {
+                        arrived += 1;
+                    }
+                }
+            }
+            // FU.3: an ordinary `place` run; busy is ignored (the automatic paths never answer).
+            if arrived > 0
+                && let super::trigger::Queued::Queued(_) = svc.queue_illustrate(
+                    run.session_id,
+                    run.item_id,
+                    IllustratorJob {
+                        photo_id: self.job.photo_id,
+                        kind: RunKind::Place,
+                        note: None,
+                    },
+                )?
+            {
+                tracing::info!(target: LOG, "illustrator.follow_up run={} session={} photo={} lines={arrived}", run.id, run.session_id, self.job.photo_id);
+            }
         }
         if example_called {
             let id = svc.store.research_transaction(|tx| {
@@ -1037,6 +1191,38 @@ impl Runner<'_> {
             session_id: run.session_id,
         });
         svc.changed(run.session_id);
+        // §4.6: a run that ends with no drawing says why in plain words.
+        if !delivered {
+            let reason = delivery
+                .failure
+                .as_deref()
+                .unwrap_or(place::NO_CUTOUT_REASON);
+            tracing::info!(target: LOG, "illustrator.failed run={} session={} reason={reason}", run.id, run.session_id);
+        }
+        // DL: one line per delivered drawing, its geometry and the crop the style call was sent.
+        if let (Some(drawing), Some(cleared)) = (&delivery.drawing, &cleared)
+            && let Some(stats) = cleared.unframed.silhouette.stats()
+        {
+            let (w, h) = image::image_dimensions(self.files.png_path(&drawing.drawing_sha))
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let bbox = stats.bbox;
+            let mask = delivery.mask.as_ref().and_then(Mask::bbox).map_or_else(
+                || "none".to_owned(),
+                |b| format!("{},{},{},{}", b.x0, b.y0, b.x1, b.y1),
+            );
+            let crop = delivery.mask.as_ref().map_or_else(
+                || "none".to_owned(),
+                |mask| {
+                    let r = style_rect(Some(mask));
+                    format!("{:.3},{:.3},{:.3},{:.3}", r.x, r.y, r.w, r.h)
+                },
+            );
+            tracing::info!(target: LOG,
+                "illustrator.drawing run={} session={} drawing={} size={}x{} silhouette={},{},{},{} fill={:.3} offset={:.3},{:.3} mask={} crop={}",
+                run.id, run.session_id, drawing.drawing_sha, w, h,
+                bbox.x0, bbox.y0, bbox.x1, bbox.y1,
+                stats.fill, stats.offset.0, stats.offset.1, mask, crop);
+        }
         match &delivery.drawing {
             Some(drawing) => tracing::info!(
                 target: LOG,

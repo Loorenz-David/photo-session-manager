@@ -22,8 +22,10 @@ export type IllustratorSettings = {
   prices: PriceRow[];
   max_corrections: number;
   export: { shape: string };
+  /** UCb (08D §27.1, master plan uc illustrator §4.1): missing reads as off. */
+  local_fallback?: boolean;
 };
-type ErrorAt = 'auto' | 'needs_approval' | 'style' | 'examples' | 'max_corrections' | 'models' | 'export';
+type ErrorAt = 'auto' | 'needs_approval' | 'local_fallback' | 'style' | 'examples' | 'max_corrections' | 'models' | 'export';
 
 const MAX_EXAMPLES = 3;
 const QUALITIES = ['low', 'medium', 'high'];
@@ -118,6 +120,10 @@ export function IllustratorSection({ active }: { active: boolean }) {
     <div className="illustrator-row">
       <div className="illustrator-row-text"><b>Approve before publishing</b><span>Drawings you have not approved are not sent to the shop.</span>{errorAt('needs_approval')}</div>
       <Switch label="Approve before publishing" checked={settings.needs_approval} onChange={needs_approval => void save({ needs_approval }, 'needs_approval')} />
+    </div>
+    <div className="illustrator-row">
+      <div className="illustrator-row-text"><b>Use the local drawing when the AI drawing cannot be made</b><span>Off: the drawing waits for Redraw. The local drawing is a rough outline.</span>{errorAt('local_fallback')}</div>
+      <Switch label="Use the local drawing when the AI drawing cannot be made" checked={settings.local_fallback === true} onChange={local_fallback => void save({ local_fallback }, 'local_fallback')} />
     </div>
 
     <div className="illustrator-row illustrator-row-top">
