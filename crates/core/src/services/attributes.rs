@@ -41,6 +41,9 @@ pub const PRODUCT_SEO_TITLE: &str = "product.seo_title";
 pub const PRODUCT_SEO_DESCRIPTION: &str = "product.seo_description";
 /// WC8-R: the workshop's restoration steps, app-local (never published, never researched).
 pub const LOCAL_RESTORATION: &str = "local.restoration";
+/// UCh (book 08C §7A.4): "Notes for the publisher", app-local (never published, never
+/// researched), sent to the writer as the owner's own research.
+pub const LOCAL_WRITER_NOTE: &str = "local.writer_note";
 /// WC8-R: the choices of [`LOCAL_RESTORATION`], canonical English, in this order.
 pub const RESTORATION_CHOICES: [&str; 14] = [
     "Cleaned",
@@ -62,10 +65,12 @@ const PRODUCT_FIELDS: [&str; 3] = [PRODUCT_TITLE, PRODUCT_DESCRIPTION, PRODUCT_T
 
 /// WC8.1: built-in keys every step of their group shows even when a stored layout lacks them
 /// (appended at the end of the step, in this order). W6: `local.restoration` (Condition, WC8-R).
-const ALWAYS_PRESENT: [(AttributeGroup, &str); 3] = [
+/// UCh: `local.writer_note` (Details, 08C §7A.4).
+const ALWAYS_PRESENT: [(AttributeGroup, &str); 4] = [
     (AttributeGroup::Product, PRODUCT_SEO_TITLE),
     (AttributeGroup::Product, PRODUCT_SEO_DESCRIPTION),
     (AttributeGroup::Condition, LOCAL_RESTORATION),
+    (AttributeGroup::Details, LOCAL_WRITER_NOTE),
 ];
 
 /// WC8.1: `layout` (one step of `group`) with every always-present key of `group` it lacks
@@ -84,7 +89,7 @@ fn append_always_present(group: AttributeGroup, mut layout: Vec<PresetField>) ->
 
 /// Title, description and tags: always present, never removable (ch08 §Groups and presets); the
 /// two search texts (WC8.1) are always present too; so is "Restoration done" in the Condition
-/// step (WC8-R).
+/// step (WC8-R) and "Notes for the publisher" in the Details step (UCh).
 pub fn builtin_definitions() -> Vec<Definition> {
     let mut all: Vec<Definition> = [
         (PRODUCT_TITLE, "Title", CoreType::Text),
@@ -121,6 +126,17 @@ pub fn builtin_definitions() -> Vec<Definition> {
             .collect(),
         validations: serde_json::json!({}),
         group: AttributeGroup::Condition,
+        description: None,
+        writable: true,
+    });
+    all.push(Definition {
+        integration: CORE_INTEGRATION.into(),
+        key: LOCAL_WRITER_NOTE.into(),
+        label: "Notes for the publisher".into(),
+        core_type: CoreType::Textarea,
+        choices: Vec::new(),
+        validations: serde_json::json!({}),
+        group: AttributeGroup::Details,
         description: None,
         writable: true,
     });

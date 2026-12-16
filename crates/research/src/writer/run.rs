@@ -622,11 +622,13 @@ fn check_list(requested: &[String], texts: &BTreeMap<String, Drafted>) -> Vec<(S
 /// form snapshot, the run's settings and the attribution names stored now.
 fn check_context(ctx: &Ctx<'_>, input: &Json, settings: &WriterSettings) -> Result<CheckContext> {
     let fields: Vec<&Json> = input["fields"].as_array().into_iter().flatten().collect();
-    let facts: Vec<String> = fields
+    let mut facts: Vec<String> = fields
         .iter()
         .filter(|f| f["fact"].as_bool() == Some(true))
         .filter_map(|f| f["value"].as_str().map(str::to_owned))
         .collect();
+    // UCh (08C §7A.4): the owner's notes are facts the texts may state.
+    facts.extend(input["owner_note"].as_str().map(str::to_owned));
     let notes: Vec<String> = input["note"]
         .as_array()
         .into_iter()

@@ -215,3 +215,85 @@ fn uch_c8b_without_a_guide_a_question_on_a_width_field_is_asked() {
     let run = run_with(&h, asking(&[(&[WIDTH], "Is the width 120 cm?")]), None);
     assert_eq!(stored_questions(&h, run), ["Is the width 120 cm?"]);
 }
+
+// UCh·C10 (08C §7A.4): the owner's note reaches the writer as `owner_note` and as facts.
+const NOTE: &str = psm_core::services::attributes::LOCAL_WRITER_NOTE;
+
+/// The input of the run's first write call.
+fn first_input(h: &Harness) -> Json {
+    write_requests(h)[0].input.clone()
+}
+
+fn with_note(h: &Harness, note: &str) {
+    put(h, NOTE, json!(note), Provenance::Human, None, None);
+}
+
+#[test]
+fn uch_c10a_the_note_is_sent_trimmed_as_owner_note_never_as_a_field() {
+    let h = texts_harness(true);
+    with_note(&h, "  Model 6431 by Børge Mogensen  ");
+    run_with(&h, answer(CLEAN_TITLE, &[description_of(60).as_str()], CLEAN_REPORT), None);
+    let input = first_input(&h);
+    assert_eq!(input["owner_note"], json!("Model 6431 by Børge Mogensen"));
+    let keys: Vec<&str> = input["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["key"].as_str().unwrap())
+        .collect();
+    assert!(!keys.contains(&NOTE), "{keys:?}");
+}
+
+#[test]
+fn uch_c10b_a_blank_note_is_not_sent() {
+    let h = texts_harness(true);
+    with_note(&h, "   ");
+    run_with(&h, answer(CLEAN_TITLE, &[description_of(60).as_str()], CLEAN_REPORT), None);
+    assert!(first_input(&h).get("owner_note").is_none(), "{}", first_input(&h));
+}
+
+/// The codes of the first attempt's hits of a run.
+fn first_codes(h: &Harness, run: i64) -> Vec<String> {
+    result_of(h, run)["hits"][0]["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|hit| hit["code"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn uch_c10c_names_from_the_note_are_facts_for_the_post_check() {
+    let named = "Designed by Børge Mogensen in Denmark. Model 6431 is a dining chair with a frame \
+                 of solid teak and a seat of woven papercord. We cleaned the frame, oiled the teak \
+                 and rewove the seat with new natural papercord, so the chair is ready for daily \
+                 use again at a dining table.";
+    let run_named = |note: Option<&str>| {
+        let h = texts_harness(true);
+        // An unchecked, low designer suggestion: an attribution name that is no fact.
+        put(
+            &h,
+            DESIGNER,
+            json!("Børge Mogensen"),
+            Provenance::Ai,
+            Some(AiStatus::Suggested),
+            Some(AiConfidence::Low),
+        );
+        if let Some(note) = note {
+            with_note(&h, note);
+        }
+        let retry = json!({
+            "texts": {"description": {"text": named, "facts": [], "reason": "Again."}},
+            "findings": [], "questions": [],
+        });
+        let run = run_with(&h, answer(CLEAN_TITLE, &[named], CLEAN_REPORT), Some(retry));
+        first_codes(&h, run)
+    };
+    // Without the note the designer is a Names hit (the control).
+    assert!(run_named(None).contains(&"names".to_owned()));
+    let with = run_named(Some("  Model 6431 by Børge Mogensen  "));
+    assert!(
+        !with.iter().any(|c| c == "names" || c == "models"),
+        "{with:?}"
+    );
+}
