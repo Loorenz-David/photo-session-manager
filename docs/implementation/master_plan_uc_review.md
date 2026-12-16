@@ -286,8 +286,11 @@ this file; a phase plan is never patched into divergence.
      calls it on every `attend(on)`, a tape chosen or not). `on_reconnect` and `on_disconnect` while the flag is set
      enter the attend phase (`Retrieve`, `Status(Searching)`, `StartScan` unless scanning), not the fast phase, so
      `Use(Some)`, Retry, a `PoweredOn` after `PoweredOff` and a disconnect all attend while a run is open. `power()` and
-     `forget()` run only on `attend(true)` (a tape chosen, not connected, not stopped), Retry and `PoweredOn` (AT.6),
-     never on `Use` or a disconnect. While attending, the adapter's `Disconnected` branch shows no `Reconnecting`
+     `forget()` run only on `attend(true)` (a tape chosen, not connected, not stopped, and the policy **not** in a fast
+     phase still searching with no sighting — the book's "nothing when already searching", v3 P1), Retry and `PoweredOn`
+     (AT.6), never on `Use` or a disconnect; when they run on `attend(true)` the adapter also clears `target`, as Retry
+     does. How the adapter reads the policy's state (a `pub fn` query on `ReconnectPolicy` or a flag copied in `Engine`)
+     is the implementer's choice (P2). While attending, the adapter's `Disconnected` branch shows no `Reconnecting`
      before the policy's `Searching` (L13).
   2. In the attend phase: the scan runs whenever no attempt runs; the first sighting of the chosen tape with no attempt
      due starts one at once; after the k-th failed attempt (k ≥ 1, reported at the attempt's start instant `t`) the next
@@ -516,6 +519,8 @@ Each plan file's **Tracker** line is that milestone's row (sessions change only 
 | **Total** | **12** | **44** | **153** | | | | |
 
 ## 12. Log
+- **v3 (2026-12-16, orchestrator).** UCg projection r0 (plan v2) P1–P4: `attend(true)` skips `power()`/`forget()` in a
+  fast phase still searching and clears `target` when it runs them; P2 delegated; rig and counting wording in the plan.
 - **v2 (2026-12-16, orchestrator).** UCg projection r0 amendments L1–L15 folded in: AT.1 retrieve on a still-searching
   fast phase; `attending` kept by the policy across `stop()`, entered from `on_reconnect`/`on_disconnect`; AT.5 other
   calls may be bounded; AT.6 forget test before Retry drops the peer. No book change (each point is 10I §14 as written).

@@ -183,7 +183,8 @@ None new (the adapter's rows are behaviour rows over `ScriptedLink`).
    identifiers: None, services: Some(services) })` → their ids (each also lands in the peers map, as a scanned one);
    `adapter_state()` → `LinkState`; `clear_peripherals()` and an emptied peers map. `ScriptedLink` per §4.2.
 3. Adapter: `attend(on)` → only when a tape is chosen and the engine is not stopped by `update_needed`/`protocol`;
-   `attend(true)` with a chosen tape, not connected and not stopped first does Retry's `power()` / `forget()` (AT.1,
+   `attend(true)` with a chosen tape, not connected, not stopped and the policy not in a fast phase still searching
+   with no sighting (v3, P1) first does Retry's `power()` / `forget()` and clears `target` as Retry does (AT.1,
    AT.6; `PoweredOff` → `bluetooth_off` and the policy only records the flag), then `policy.set_attending(on, now)`;
    with no tape chosen it only calls `policy.set_attending(on, now)` (no link call). `Use(Some)`, Reconnect and
    `PoweredOn` call `on_reconnect` as today, which attends when the flag is set (AT.1 v2). While attending the
@@ -202,7 +203,7 @@ None new (the adapter's rows are behaviour rows over `ScriptedLink`).
 ### Criteria (4 criteria, 13 rows)
 | Row | Boundary | Input | Exact outcome | Trace |
 |---|---|---|---|---|
-| UCg·C3(a) | `ReekonTape` over `ScriptedLink` (`ucg_attend.rs`). **Rig start for C3, C5(d), C6 (L4):** tape chosen (`use_device`, `step`), clock +60 s and `step` (the fast phase ended unseen: `NotFound`, scan stopped); Bluetooth on (`Script.power` unset = on). Calls and events are counted from `attend(true)` (C3, C6) or from the trigger (C5) | `Script.retrieved = [PEER]` (the chosen tape, serial matching); `attend(true)`; step | calls start `power`, `forget`, `retrieve:<SYNC>`, then the connect sequence to `PEER` (no `start_scan` before it); final status `Connected` | 10I §14 "on the run's open … exactly what Retry does", "first asks the system for a tape it still holds connected"; AT.1 |
+| UCg·C3(a) | `ReekonTape` over `ScriptedLink` (`ucg_attend.rs`). **Rig start for C3(a)–(c), C5(d), C6 (L4, P3, P4):** `ReekonTape::manual_without_memory` on a `ManualClock` the test keeps (the `Rig::built(script, clock, false)` shape); tape chosen (`use_device`, `step`), clock +60 s and `step` (the fast phase ended unseen: `NotFound`, scan stopped); Bluetooth on (`Script.power` unset = on). Calls and events are counted from `attend(true)` (C3, C6) or from the trigger (C5; for C5(d) from the `PoweredOn` event). C3(d) uses a fresh rig with nothing chosen | `Script.retrieved = [PEER]` (the chosen tape, serial matching); `attend(true)`; step | calls start `power`, `forget`, `retrieve:<SYNC>`, then the connect sequence to `PEER` (no `start_scan` before it); final status `Connected` | 10I §14 "on the run's open … exactly what Retry does", "first asks the system for a tape it still holds connected"; AT.1 |
 | UCg·C3(b) | the same | `retrieved = []`; `attend(true)`; step | calls `[power, forget, retrieve:<SYNC>, start_scan:<BATTERY>]`; status `Searching`; then an advert of the chosen tape → the connect sequence starts at once; `Connected` | AT.1, AT.2 |
 | UCg·C3(c) | the same | `retrieved = [OTHER]` whose Serial Number is not the chosen device id | the attempt ends as a serial mismatch; `OTHER` is ignored; `start_scan:<BATTERY>` follows; status `Searching`; never `Connected` to `OTHER` | MC-MT13 (Serial Number), §7.3 "no advert" |
 | UCg·C3(d) | the same | no tape chosen; `attend(true)` | no link call; status unchanged | AT.1 "no chosen tape → nothing" |
@@ -213,7 +214,7 @@ None new (the adapter's rows are behaviour rows over `ScriptedLink`).
 | UCg·C5(b) | the same | `PoweredOff`; `power = PoweredOff`; Retry | calls `[power]`; status `NeedsAction{BluetoothOff}` | AT.6 |
 | UCg·C5(c) | the same | connected; Retry | no `forget` in the calls | AT.6 "not while a peer is connected", §7.3 |
 | UCg·C5(d) | the same, attending | `PoweredOff`, then a `PoweredOn` event | calls `[power, forget, retrieve:<SYNC>, start_scan:<BATTERY>]`; status `Searching` | AT.6 + AT.1 |
-| UCg·C6(a) | the same, attending, the tape never seen | 300 s on the manual clock, stepping at every deadline | status stays `Searching`; no `Disconnected{Away}`, `NeedsAction{NotFound}` or `NeedsAction{ConnectFailed}` event; `start_scan` recorded once and no `stop_scan` | 10I §14 "never gives up"; D-R6 |
+| UCg·C6(a) | the same, attending, the tape never seen | advance the manual clock 1 s and step, repeated to 300 s (P4) | status stays `Searching`; no `Disconnected{Away}`, `NeedsAction{NotFound}` or `NeedsAction{ConnectFailed}` event; `start_scan` recorded once and no `stop_scan` | 10I §14 "never gives up"; D-R6 |
 | UCg·C6(b) | the same | then `attend(false)` | `stop_scan:` recorded; status `NeedsAction{NotFound}`; 60 s later one 10 s scan | AT.4, MC-MT5 slow phase |
 
 ### Unit test commands
@@ -283,7 +284,7 @@ The reviewer runs, once: `cargo test -p psm-integrations --lib measuring::reconn
 mechanisms::tape` · `cargo test -p psm-testkit --test suite -- tape::` · `cd apps/desktop && npx vitest run
 src/features/measuring src/phone`. The implementer's closing stamp stands. Also check by reading: the non-attending
 paths of `reconnect.rs` are unchanged (diff); every `sequence` link call and `disconnect` sits inside the bound;
-`forget` is never called with a connected peer; the two `[data-status='searching']` dot selectors are present (L7); `BtleplugLink`'s calls match §7.3's signatures; no test creates a
+`forget` is never called with a connected peer nor with `target` set (P1); the two `[data-status='searching']` dot selectors are present (L7); `BtleplugLink`'s calls match §7.3's signatures; no test creates a
 btleplug `Manager`.
 
 ## Manual try-out (the narrative is built from this)
@@ -306,5 +307,8 @@ Record what you saw (pass or what happened) in `docs/intention/evidence/reekon_t
 - **v2 (2026-12-16, orchestrator).** Projection r0 (`handoff_UCg_tape_attends_projection_r0.md`) amendments L1–L15
   folded in: C1(b) adds 39 s; C1(d) retrieves; one rig start for C3/C5(d)/C6; C4(b) fixture; C5(c) order; C7 wording
   and rearm route; C8 kept as a regression guard plus a read check; L9–L15 delegated as stated.
+
+- **v3 (2026-12-16, orchestrator).** Projection r0 on v2: P1 (no `power`/`forget` in a fast phase still searching;
+  clear `target` when they run), P2 delegated, P3 rig constructor, P4 counting origins and C6(a) cadence.
 
 ## Review log
