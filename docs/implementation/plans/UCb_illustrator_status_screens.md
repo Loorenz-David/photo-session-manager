@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCb — Illustrator status screens (book `08D` §27.1, §27.4–§27.6; changelog E39; corrections UC1 toggle, UC3–UC4 screens)
 
-**Tracker:** IMPLEMENTED (2026-12-16, codex [Claude Opus 5.5 implementer session]; U1 built: local-drawing switch, queued/drawing card words, Waiting…/Already … notes, illustrator pill + Drawings ready notice, overview re-read on illustrations_changed; 21 new window tests, npm test 334 files green)
+**Tracker:** APPROVED (2026-12-16, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 20 declared paths of `d45d9669`; window tests 161 files / 1025 green and typecheck clean (reviewer run); all 19 rows have a boundary test that fails on a wrong outcome; assumptions consistent with 08D §27; H1–H8 hold; `cr18_c7c` installer timing red on this Mac, untouched by UCb (backlog note); 3 notes)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCa_illustrator_runtime.md`.)
@@ -141,3 +141,26 @@ Full gate (master plan §3), once.
 - **Deviations:** none (no backend change).
 - **Re-derived (§8):** `id3_strip.test.tsx` `id3_c17b_first_drawing_is_cancelled_by_its_source_photo` — its queued
   first drawing is mocked `state: 'queued'` (was `'drawing'`); every other `'drawing'` mock means running and stays.
+
+### 2026-12-16 · review r1 (opus, pipeline-reviewer) — APPROVED_WITH_NOTES
+- **Perimeter:** `git show --stat d45d9669` = the 20 paths the handoff declares (13 production/test files, 2 guide
+  files, the plan file); nothing extra, nothing missing.
+- **Checks (reviewer run, checkpoint tree):** `npx vitest run src/features/workspace src/features/sessions
+  src/features/settings src/features/shell src/features/labels src/lib/query` 161 files / 1025 passed (includes
+  `cr30_read_guard`); `npm run typecheck` clean. Implementer's full-suite stamp stands for clippy, fmt, `npm test` and
+  the other crates. `cr18_smooth_updates::cr18_c7c` re-run alone: still red (9.6 s vs < 6 s); UCb changes nothing it
+  runs (no Rust, no `tools/release/`), UCa's review passed the same script — environmental, backlog note, not B4.
+- **Rows verified by reading code and test:** C1 (switch off when missing, saves `{local_fallback: true}` once, shows
+  the answer's value — the test makes the engine answer `true` to an "off" tap — and a refusal in the row); C2 (`queued`
+  → `queuedWords`, no dots, [Cancel]; `drawing` → dots; the large view reads the same `cardWords`); C3 (busy refusals
+  through `useDrawingNotes.queue` → "Already …", pill/state untouched, Redraw enabled; Send back's popover via
+  `busyWords`; cleared on the next `qk.drawings(s)` success or `REFUSAL_MS`, both tested at the boundary); C4
+  ("Waiting…" on card and large view while the command is pending, Redraw called once; replaced by the list's
+  `queued`; a busy rejection restores the stored state and its actions); C5 (pill words, dot, order beside research
+  and writer in the sessions row, labels row and header; word table as the plan's core mechanism); C6 (one toast on
+  drawing → needs_you across two reads; none on first read or → failed; one when the row goes); C7 (bridge offers
+  `qk.researchOverview(null)` on `illustrations_changed`, one in flight + one after, drawings read as before).
+- **Assumptions:** none contradicts 08D §27; reported to the owner in the narrative.
+- **H1–H8:** window-only change; no external write, no RAW, no pixels, no automation, no core change.
+- **Notes** (`backlog_uc_illustrator/UCb_illustrator_status_screens.md`): the installer timing test; "Drawings ready"
+  after a cancel; an empty overview answer counting as "not listed".
