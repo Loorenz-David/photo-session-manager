@@ -1554,7 +1554,7 @@ Core: `domain/research.rs` (`Feedback`, `FeedbackAction`), `mechanisms/{name_key
 publish_partition.rs}`, `PublishStep::Held`, `RowLabel::WaitingForYou`, `AppEvent::ResearchChanged`,
 `Imaging::render_research` (implemented in `crates/infra/src/imaging/research.rs`),
 `CommerceAdapter::public_listing`. Commands: `apps/desktop/src-tauri/src/commands/research.rs`
-(`research_status`, `research_run`, `research_run_many`, `research_settings_reset`, `research_secrets_set`,
+(`research_status`, `research_run`, `research_run_many`, `research_trust_records` (UCi), `research_settings_reset`, `research_secrets_set`,
 `research_secrets_state`, `research_site_add`, `research_site_remove`, `research_sites_reorder`,
 `research_export`; each answers `research_unavailable` when the engine could not be built, and the
 rest of the app works: HA4), `commands/writer.rs` (W1 `writer_note`, `writer_look_again`; W3 `writer_status`, `writer_request(session_id, origin)`, `writer_request_many(session_ids)` with origins `next_to_review` / `all_checked` / `write_texts`, `writer_finding_answer`, `writer_finding_dismiss`; W4 `writer_settings_get`, `writer_settings_save(value)` (the whole slot; the versions rule `WriterSettings::saved_over` / `push_version`), `writer_instruction_reset(language)`, `writer_preview(language)` (built by `writer::run::request_of`, the function a run's call uses, over `writer::input::assemble`); same refusal), `session_arrange_next` in `commands/sessions.rs`, `ResearchSettingsDto`
@@ -1580,6 +1580,24 @@ folder**: the panel and pills are in `features/form/` (`ResearchPanel.tsx`, `AiP
 `AiPill.tsx`), the settings in `features/settings/` (`ResearchSection.tsx`, `ShopFieldPicker.tsx`),
 conflicts in `features/publish/ConflictList.tsx`, the button in `features/shell/Header.tsx`, the
 "Arranged" pill in `features/sessions/SessionRow.tsx`.
+**Trusted fields (UCi; 08A §7B, 08B MC-A10 amended; master_plan_uc_review §4.4, §5 WR, PT, TR).** One predicate,
+`psm_core::mechanisms::review::waits_for_review(row, definition, &TrustedKeys)` (with `is_trusted`), decides whether
+an AI suggestion waits for review: a live `ai` + `suggested` row that is not trusted, or is a conflict. Its readers:
+`ResearchService::derived_counts` (so `status.to_review`, `overview` and the sessions' pills), `partition(values,
+definitions, layout, trusted)` (a trusted low row with no prior is frozen, never withheld; a trusted conflict stays
+pending), `AttributesService::accept_all_with(item, trusted)` (skips trusted rows; `accept_all` = nothing trusted) and
+`AttributeValueDto.waits_for_review` (set by `AttributeValueDto::of` with the definition and the trust; `From<Value>`
+uses the untrusted rule). Trust lives in the settings keys `research.trusted_keys` (∩ `fill_keys`) and
+`writer.trusted_keys` (∩ the writer's five text keys; refused on save otherwise; carried by Export/Import), combined by
+`psm_research::trust::trusted_keys`. Core reads it through the port `ports::trust::TrustSource`; the app's
+implementation is `psm_integrations::trust::SettingsTrust { paths }` (reads `settings.json` at each call), wired with
+`PublishService::set_trust`. A publish reads the trust **once per preview and once per confirmation** (the confirm's
+preview and its `SuggestionsChanged` recheck share it); inside the confirmation transaction a trusted, non-conflict
+`product.title` suggestion is accepted by `services::attributes::accept_trusted_title` (status `accepted`, prior
+dropped, one `research_feedback` row with `FeedbackAction::Trusted`, `items.title` set, **no** undo step) before the
+title is frozen. The record: `ResearchService::trust_records(keys)` (`TRUST_RECORD_WINDOW` = 100 latest checks per key
+over all items; actions `accepted`/`edited`/`cleared`/`kept_previous`; `trusted` is not a check) → command
+`research_trust_records` → `services/research.ts` `trustRecords` (read guard class `read`).
 **Review queue (A19).** `features/sessions/reviewQueue.ts`: `useReviewQueue(current)` reads the sessions list's
 order (`listSessions({filter: 'all'})`) and every session's research state (`useResearchOverview(null)`); a session
 waits when its state is `to_review` (`waitingForReview`). `nextToReview(order, waiting, current)` is the first waiting

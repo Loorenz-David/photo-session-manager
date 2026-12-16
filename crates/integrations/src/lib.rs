@@ -983,6 +983,10 @@ impl App {
             service.set_drawings(Arc::new(IllustratorPublishDrawings {
                 paths: paths.clone(),
             }));
+            // UCi (PT): the owner's trusted fields and texts, read live at each publish.
+            service.set_trust(Arc::new(trust::SettingsTrust {
+                paths: paths.clone(),
+            }));
             service
         });
         let mut previews = PreviewService::new(

@@ -405,7 +405,8 @@ pub async fn attribute_values_set(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
-/// "Accept all": suggested AI values except low-confidence ones become accepted. Returns the count.
+/// "Accept all": suggested AI values except low-confidence ones, conflicts and trusted ones (UCi,
+/// 08A §7B.3) become accepted. Returns the count.
 #[tauri::command]
 #[specta::specta]
 pub async fn attribute_ai_accept_all(
@@ -420,7 +421,7 @@ pub async fn attribute_ai_accept_all(
             "attribute_ai_accept_all",
             item_id.0,
             request_id,
-            |s| s.accept_all(item_id.0),
+            |s| s.accept_all_with(item_id.0, &trusted(&app)),
         )
         .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
     })

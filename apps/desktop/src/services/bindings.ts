@@ -126,7 +126,10 @@ export const commands = {
 	 *  definition, verbatim with `valid = false` (MC-9).
 	 */
 	attributeValuesSet: (itemId: CommandId, key: string, value: string) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_values_set", { itemId, key, value })),
-	/**  "Accept all": suggested AI values except low-confidence ones become accepted. Returns the count. */
+	/**
+	 *  "Accept all": suggested AI values except low-confidence ones, conflicts and trusted ones (UCi,
+	 *  08A §7B.3) become accepted. Returns the count.
+	 */
 	attributeAiAcceptAll: (itemId: CommandId, requestId: string | null) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_ai_accept_all", { itemId, requestId })),
 	attributeAiClear: (itemId: CommandId, key: string, requestId: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("attribute_ai_clear", { itemId, key, requestId })),
 	/**  "Looks right" on a suggestion (MC-A12): `ai` + `suggested` becomes `ai` + `accepted`. */

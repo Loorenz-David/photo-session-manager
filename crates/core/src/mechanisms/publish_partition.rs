@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value as Json;
 
 use crate::domain::attribute::{AiConfidence, AiStatus, Definition, Provenance, Value};
+use crate::mechanisms::review::{TrustedKeys, waits_for_review};
 use crate::mechanisms::sameness::same;
 
 /// The built-in title field (its home is `items.title`, ch05).
@@ -30,7 +31,8 @@ pub fn is_conflict(definition: &Definition, row: &Value) -> bool {
 pub struct Partition {
     /// Every live, valid row except the withheld and pending ones: key → canonical value.
     pub frozen: BTreeMap<String, Json>,
-    /// `ai` + `suggested` + `low` with no prior: left out for good.
+    /// `ai` + `suggested` + `low` with no prior that waits for review (not trusted): left out
+    /// for good.
     pub withheld: Vec<String>,
     /// Conflicts whose key is in the item's current layout: left out until resolved.
     pub pending: BTreeMap<String, Value>,
@@ -50,7 +52,9 @@ fn origin(class: &str, row: &Value) -> Json {
 
 /// MC-A10 at confirmation. `values` are the item's stored rows, `definitions` the integration's
 /// active definitions, `layout` every key of the item's current layout (all three steps).
-/// - withheld: live `ai` + `suggested` + `low` with no `ai_prior`;
+/// - withheld: live `ai` + `suggested` + `low` with no `ai_prior` that waits for review (PT,
+///   08B MC-A10 amended: a trusted row is never withheld; it freezes at any confidence, and a
+///   writer text still `low` is not trusted, 08C §7A.5);
 /// - pending: a conflict (MC-A1) whose key is in the layout and has a definition;
 /// - left out entirely: a conflict whose key is not in the layout, and any `ai` + `suggested`
 ///   row with an `ai_prior` whose key has no definition (no type for `S`: fail closed);
@@ -62,6 +66,7 @@ pub fn partition(
     values: &[Value],
     definitions: &[Definition],
     layout: &BTreeSet<String>,
+    trusted: &TrustedKeys,
 ) -> Partition {
     let mut out = Partition::default();
     for row in values
@@ -82,7 +87,10 @@ pub fn partition(
                 }
                 continue;
             }
-        } else if suggested && row.ai_confidence == Some(AiConfidence::Low) {
+        } else if suggested
+            && row.ai_confidence == Some(AiConfidence::Low)
+            && waits_for_review(row, definition, trusted)
+        {
             out.origin.insert(row.key.clone(), origin("withheld", row));
             out.withheld.push(row.key.clone());
             continue;
@@ -194,7 +202,12 @@ mod tests {
             invalid,
             cleared,
         ];
-        let p = partition(&values, &defs, &keys(&["a", "b", "c", "d", "e", "f", "g"]));
+        let p = partition(
+            &values,
+            &defs,
+            &keys(&["a", "b", "c", "d", "e", "f", "g"]),
+            &TrustedKeys::default(),
+        );
         assert_eq!(
             p.frozen.keys().cloned().collect::<Vec<_>>(),
             vec!["a", "b", "e"]
@@ -220,7 +233,7 @@ mod tests {
             ai("gone_low", "X", AiConfidence::Low, None),
             row("plain", "P", Provenance::Default),
         ];
-        let p = partition(&values, &defs, &keys(&["in"]));
+        let p = partition(&values, &defs, &keys(&["in"]), &TrustedKeys::default());
         assert_eq!(p.pending.keys().cloned().collect::<Vec<_>>(), vec!["in"]);
         assert_eq!(p.withheld, vec!["gone_low"]);
         assert_eq!(p.frozen.keys().cloned().collect::<Vec<_>>(), vec!["plain"]);
@@ -256,6 +269,7 @@ mod tests {
                 &[title.clone(), row("k", "Oak", Provenance::Human)],
                 &defs,
                 &all,
+                &TrustedKeys::default(),
             );
             assert_eq!(keys_of(&p.frozen), vec!["k"], "{title:?}");
             assert!(p.withheld.is_empty(), "{title:?}");
@@ -266,5 +280,72 @@ mod tests {
 
     fn keys_of<T>(map: &BTreeMap<String, T>) -> Vec<String> {
         map.keys().cloned().collect()
+    }
+
+    fn research(keys: &[&str]) -> TrustedKeys {
+        TrustedKeys {
+            research: keys.iter().map(|k| k.to_string()).collect(),
+            writer: BTreeSet::new(),
+        }
+    }
+
+    #[test]
+    fn uci_c6a_a_trusted_low_suggestion_is_frozen() {
+        let p = partition(
+            &[ai("country", "Denmark", AiConfidence::Low, None)],
+            &[def("country")],
+            &keys(&["country"]),
+            &research(&["country"]),
+        );
+        assert_eq!(keys_of(&p.frozen), vec!["country"]);
+        assert_eq!(p.frozen["country"], Json::String("Denmark".into()));
+        assert!(p.withheld.is_empty());
+        assert_eq!(p.origin["country"]["class"], "frozen");
+    }
+
+    #[test]
+    fn uci_c6b_an_untrusted_low_suggestion_is_withheld() {
+        let p = partition(
+            &[ai("country", "Denmark", AiConfidence::Low, None)],
+            &[def("country")],
+            &keys(&["country"]),
+            &TrustedKeys::default(),
+        );
+        assert_eq!(p.withheld, vec!["country"]);
+        assert!(p.frozen.is_empty());
+    }
+
+    #[test]
+    fn uci_c6c_a_trusted_conflict_is_still_pending() {
+        let p = partition(
+            &[ai("country", "Denmark", AiConfidence::Low, Some("Sweden"))],
+            &[def("country")],
+            &keys(&["country"]),
+            &research(&["country"]),
+        );
+        assert_eq!(keys_of(&p.pending), vec!["country"]);
+        assert!(!p.frozen.contains_key("country"));
+        assert!(p.withheld.is_empty());
+    }
+
+    #[test]
+    fn uci_c6d_a_trusted_text_still_low_is_withheld() {
+        let trusted = TrustedKeys {
+            research: BTreeSet::new(),
+            writer: ["product.description".to_owned()].into(),
+        };
+        let p = partition(
+            &[ai(
+                "product.description",
+                "A stool.",
+                AiConfidence::Low,
+                None,
+            )],
+            &[def("product.description")],
+            &keys(&["product.description"]),
+            &trusted,
+        );
+        assert_eq!(p.withheld, vec!["product.description"]);
+        assert!(p.frozen.is_empty());
     }
 }

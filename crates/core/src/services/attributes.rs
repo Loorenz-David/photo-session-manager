@@ -17,6 +17,7 @@ use crate::{
     },
     mechanisms::{
         publish_partition::is_conflict,
+        review::{TrustedKeys, is_trusted},
         source_link::{self, Kept, Outcome},
         values::{
             PhotoId, canonical_json, canonicalize, is_severity_set, selected_condition_photos,
@@ -361,6 +362,54 @@ fn title_follows(
         });
     }
     Ok(())
+}
+
+/// PT (UCi; 08B MC-A10 amended): inside the publish confirmation's transaction, a `product.title`
+/// row that is `ai` + `suggested`, trusted and not a conflict is accepted: status `accepted`,
+/// prior dropped, one `trusted` feedback row, `items.title` set to it (the title-follows rule of
+/// WC4.7), and **no** undo step (the publish confirmation is the recorded confirmation, H1).
+/// Returns whether it accepted the title.
+pub(crate) fn accept_trusted_title(
+    tx: &mut dyn StoreTx,
+    item_id: i64,
+    trusted: &TrustedKeys,
+    now: i64,
+) -> Result<bool> {
+    let Some(before) = tx.attribute_values(item_id)?.into_iter().find(|v| {
+        v.key == PRODUCT_TITLE
+            && v.is_live()
+            && v.provenance == Provenance::Ai
+            && v.ai_status == Some(AiStatus::Suggested)
+    }) else {
+        return Ok(false);
+    };
+    let definition = builtin_definitions()
+        .into_iter()
+        .find(|d| d.key == PRODUCT_TITLE)
+        .ok_or_else(|| Error::InvalidData("no title definition".into()))?;
+    if !is_trusted(&before, trusted) || is_conflict(&definition, &before) {
+        return Ok(false);
+    }
+    let Some(text) = title_text(&before) else {
+        return Ok(false);
+    };
+    let after = accepted(&before, now);
+    tx.put_attribute_value(&after)?;
+    tx.insert_feedback(&Feedback {
+        id: 0,
+        item_id,
+        key: PRODUCT_TITLE.to_owned(),
+        suggested_value: before.value.clone(),
+        confidence: before.ai_confidence.unwrap_or(AiConfidence::Low),
+        final_value: Some(after.value.clone()),
+        action: FeedbackAction::Trusted,
+        at: now,
+        step_token: None,
+    })?;
+    if tx.item(item_id)?.title != text {
+        tx.update_item_title(item_id, &text, now)?;
+    }
+    Ok(true)
 }
 
 /// The item's title as a `human` value row (not stored): what a title action leaves.
@@ -1043,8 +1092,14 @@ impl<'a> AttributesService<'a> {
 
     /// "Accept all": every suggested AI value except low-confidence ones and conflicts (R-IA1)
     /// becomes `accepted`, its `ai_prior` dropped, each with an `accepted` feedback row (MC-A12).
-    /// Returns how many were accepted.
+    /// Returns how many were accepted. Nothing is trusted here (`accept_all_with`).
     pub fn accept_all(&self, item_id: i64) -> Result<usize> {
+        self.accept_all_with(item_id, &TrustedKeys::default())
+    }
+
+    /// "Accept all" with the owner's trust (UCi, 08A §7B.3): as [`Self::accept_all`], and a
+    /// trusted row is left as it is (it does not wait for review, so it is not the owner's check).
+    pub fn accept_all_with(&self, item_id: i64, trusted: &TrustedKeys) -> Result<usize> {
         let mut count = 0;
         self.act(item_id, &mut |tx, ctx, act| {
             count = 0;
@@ -1054,6 +1109,7 @@ impl<'a> AttributesService<'a> {
                 if before.provenance != Provenance::Ai
                     || before.ai_status != Some(AiStatus::Suggested)
                     || before.ai_confidence == Some(AiConfidence::Low)
+                    || is_trusted(&before, trusted)
                 {
                     continue;
                 }

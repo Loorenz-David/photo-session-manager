@@ -445,3 +445,10 @@ two dot selectors (`features/measuring/measuring.css` `.mt-menu-dot`, `phone/com
 `lengths_text`, the post-check `length` rule, `WRITER_DEFAULTS_VERSION` (and a frozen `_V<n>` copy of the text it
 replaces, read by `from_slot`). Add a `local.*` field → also `never_written`, the writer's `visible_keys`
 (`writer/input.rs::visible_of`), and check that publish sends no `local.*` key.
+
+**What waits for review (UCi, 2026-12-16).** Change what waits for review → only `crates/core/src/mechanisms/review.rs`
+(`is_trusted`, `waits_for_review`); its readers: `ResearchService::derived_counts`, `publish_partition::partition`,
+`AttributesService::accept_all_with`, `AttributeValueDto::of`, and the window's lists (UCj, through the DTO field). Add a
+trusted-keys source → `psm_research::trust::trusted_keys` and `psm_integrations::trust::SettingsTrust`. Add a
+`FeedbackAction` → decide whether `trust_records` counts it as a person's check (`trust.rs` `CHECKS`). Add a writer
+text key → `writer::input::text_keys` is also what `writer.trusted_keys` is validated and intersected against.
