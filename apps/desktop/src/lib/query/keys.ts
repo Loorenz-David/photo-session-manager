@@ -46,6 +46,8 @@ export const qk = {
   remote: (sessionId: number) => ['session', sessionId, 'remote'] as const,
   /** A drawing's placed points (by its illustration id). */
   points: (illustrationId: number) => ['illustration', illustrationId, 'points'] as const,
+  /** UCe: a drawing's stored framing and its unframed layer (by its illustration id). */
+  drawingFrame: (illustrationId: number) => ['illustration', illustrationId, 'frame'] as const,
   publishPage: (sessionId: number) => ['session', sessionId, 'publish-page'] as const,
   /** The camera support (Sony's SDK) installed (`null`: none). */
   cameraSupport: () => ['camera', 'support'] as const,

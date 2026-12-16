@@ -28,8 +28,8 @@ export function reviewText(reason: string | null): string {
   return reason === 'geometry' ? 'Changed in Capture One: straighten here instead' : 'Capture One changed this photo’s frame — check the framing and press Return';
 }
 
-/** During a trim the overlay draws the trimmed rect inside the fixed frame box; otherwise the frame box itself. */
-function drawnBox(state: ComposeState): Box {
+/** During a trim the overlay draws the trimmed rect inside the fixed frame box; otherwise the frame box itself (UCe: the drawing's framing tool draws it too). */
+export function drawnBox(state: ComposeState): Box {
   const box = state.view.frameBox;
   if (state.phase.kind !== 'trimming') return box;
   const start = state.phase.startRect;

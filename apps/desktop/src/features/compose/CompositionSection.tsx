@@ -28,7 +28,8 @@ export const SHAPE_OPTIONS: readonly { value: string; label: string }[] = [
 ];
 
 type CompositionSectionProps = {
-  photo: Photo;
+  /** UCe (L8): absent when framing a drawing; then the Normal | Split segment and the output preview are hidden. */
+  photo?: Photo;
   /** The machine's published state (what the controls show). */
   state: ComposeState;
   controller: ComposeController;
@@ -39,6 +40,8 @@ type CompositionSectionProps = {
   straightenGrid: boolean;
   onStraightenGrid: (value: boolean) => void;
   onStraightening: (value: boolean) => void;
+  /** UCe (L9): the Reset button's words when framing a drawing ("Reset framing"); a photo's reads "Reset". */
+  resetLabel?: string;
 };
 
 /**
@@ -47,7 +50,7 @@ type CompositionSectionProps = {
  * machine as a `SetValues` of `refit(values, change)`; the straighten slider is live on `input` and saves on `change`;
  * while split the frame is 2:1 and the preview shows the two squares, Left and Right.
  */
-export function CompositionSection({ photo, state, controller, onReset, onDone, overlay, onOverlay, straightenGrid, onStraightenGrid, onStraightening }: CompositionSectionProps) {
+export function CompositionSection({ photo, state, controller, onReset, onDone, overlay, onOverlay, straightenGrid, onStraightenGrid, onStraightening, resetLabel = 'Reset' }: CompositionSectionProps) {
   const { values } = state;
   const [nudgeOpen, setNudgeOpen] = useState(false);
   useEffect(() => {
@@ -77,7 +80,7 @@ export function CompositionSection({ photo, state, controller, onReset, onDone, 
   const straighten = values.straighten ?? 0;
   return (
     <div className="composition-section">
-      <div className="compose-kind" role="group" aria-label="Kind">
+      {photo && <div className="compose-kind" role="group" aria-label="Kind">
         <Hint text={{ name: 'Normal', key: 'S', description: 'One frame, one file' }}><button type="button" className="compose-segment" aria-pressed={values.kind === 'normal'} onClick={() => setKind('normal')}>
           Normal
         </button></Hint>
@@ -89,7 +92,7 @@ export function CompositionSection({ photo, state, controller, onReset, onDone, 
         >
           Split
         </button></Hint>
-      </div>
+      </div>}
 
       <div className="compose-field">
         <label htmlFor="compose-shape">Shape</label>
@@ -125,14 +128,14 @@ export function CompositionSection({ photo, state, controller, onReset, onDone, 
         </Popover.Root>
       </StraightenControl>
 
-      {photo.composition.frame && (values.kind === 'split' ? <SplitPreviews photo={photo} values={values} frame={state.frame} /> : <OutputPreview photo={photo} values={values} frame={state.frame} />)}
+      {photo?.composition.frame && (values.kind === 'split' ? <SplitPreviews photo={photo} values={values} frame={state.frame} /> : <OutputPreview photo={photo} values={values} frame={state.frame} />)}
 
       <div className="compose-actions">
         <Hint text={{ name: 'Centre', key: '.', description: 'Centres the frame on the photo' }}><button type="button" className="compose-tool" onClick={() => set({ kind: 'centre' })}>
           Centre
         </button></Hint>
-        <Hint text={{ name: 'Reset', key: '⌘⌥R', description: 'Back to the default framing' }}><button type="button" className="compose-tool" onClick={onReset}>
-          Reset
+        <Hint text={{ name: resetLabel, key: '⌘⌥R', description: 'Back to the default framing' }}><button type="button" className="compose-tool" onClick={onReset}>
+          {resetLabel}
         </button></Hint>
         <Hint text={{ name: 'Done', key: 'Return', description: 'Keeps the changes and leaves the editor' }}><button type="button" className="compose-done tools-done" onClick={onDone}>
           Done

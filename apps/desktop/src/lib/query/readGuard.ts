@@ -46,6 +46,7 @@ export const CLASSES: ClassTable = {
     'workItem', // MG6: whether the correction is offered (key `['work','item',sessionId]`)
     'measuringDrawingsGet', // MTC2: the run's drawings, read once per run
     'trustRecords', // UCi: each trusted field's record (Settings › Research and Writer, UCj)
+    'illustrationFrameGet', // UCe: a drawing's framing and unframed layer (key `['illustration',id,'frame']`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -92,6 +93,7 @@ export const CLASSES: ClassTable = {
     'illustrationApprove', 'illustrationUnapprove', 'illustrationRemove', 'illustrationDraw', 'illustrationRedraw', 'illustrationCancel',
     'illustrationCancelSource', 'illustrationUseOther', 'illustrationPointsSet', 'illustrationPointsReset', 'illustrationNotOnPiece', 'illustrationShowAgain', 'illustrationSendBack',
     'illustrationTapPiece', 'illustrationKeepAsGuide', 'illustratorExampleAdd', 'pickStyleExample', 'illustratorSettingsSave',
+    'illustrationFrameSet', 'illustrationFrameClear', // UCe: store or clear a drawing's framing
     'createItem', 'setItemType', 'refreshItem', 'adoptItem',
     'labelsSelectAll', 'labelsOpen', 'labelsGenerate', 'labelsPartial', 'labelsDownload',
     'phonePairingCreate', 'phonePairingRename', 'phonePairingRevoke',

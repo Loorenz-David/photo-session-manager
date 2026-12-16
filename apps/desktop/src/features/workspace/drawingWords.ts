@@ -16,6 +16,13 @@ export const DRAWING_WORDS = {
   busy: { drawing: 'Already drawing', waiting: 'Already waiting' },
 } as const;
 
+/** UCe (08D §28.5, L9): the words of framing a drawing: the large view's button, the tool's Cancel and its Reset. */
+export const FRAME_WORDS = {
+  frame: 'Frame',
+  cancel: 'Cancel',
+  reset: 'Reset framing',
+} as const;
+
 /** QS.2 (D6): a queued card's place in line (the running run counts as one). */
 export function queuedWords(before: number | null | undefined): string {
   if (before === null || before === undefined) return DRAWING_WORDS.accepted;

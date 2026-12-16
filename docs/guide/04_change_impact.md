@@ -505,4 +505,7 @@ check and spots steps and Settings' candidates). Stored `geometry` and `human_po
 coordinates: a new reader of stored geometry maps it (`settled_framed`, `FramedDrawing::map_geometry`), a new writer
 unmaps (`compose_framed`, `unmap_norm`). A new path that changes a view's drawing image → clear `illustrations.framing`
 (as `put_illustration` on a new `drawing_id` and `swap_attempts` do). Change the framing values or their validation →
-also `features/workspace/DrawingFrameEditor.tsx` (the window's opening values).
+also `features/workspace/DrawingFrameEditor.tsx` (the window's opening values). The drawing's framing tool reuses the photo tool
+(`features/compose/`: machine, `useComposeGesture`, `CompositionSection`, `ComposeFrame`, `Handles`, `EditorToolbar`,
+`ComposeStage`'s `drawnBox`): a change to those props or to `ComposeSubject` (`{ id, composition }`) → check
+`DrawingFrameEditor.tsx` and `features/workspace/__tests__/uce_frame.test.tsx` too.

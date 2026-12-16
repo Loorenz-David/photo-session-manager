@@ -12,7 +12,7 @@ import { cameraFingerprintPending, cameraFtpAddress, cameraHelperLog, cameraFtpP
 import type { SessionFilter } from '@/services/bindings';
 import { integrationKind } from '@/services/export';
 import { historyGet } from '@/services/history';
-import { illustrationPointsGet } from '@/services/illustrations';
+import { illustrationFrameGet, illustrationPointsGet } from '@/services/illustrations';
 import { listItemTypes, searchItems } from '@/services/items';
 import { getSessionView } from '@/services/photos';
 import { notificationsList, publishActivity, publishPagePhotos, publishPreview } from '@/services/publish';
@@ -96,6 +96,8 @@ export const reads = {
   history: (sessionId: number) => queryOptions({ queryKey: qk.history(sessionId), queryFn: () => historyGet(sessionId) }),
   remote: (sessionId: number) => queryOptions({ queryKey: qk.remote(sessionId), queryFn: () => getRemote(sessionId) }),
   points: (illustrationId: number) => queryOptions({ queryKey: qk.points(illustrationId), queryFn: () => illustrationPointsGet(illustrationId) }),
+  /** UCe: a drawing's stored framing and its unframed layer. */
+  drawingFrame: (illustrationId: number) => queryOptions({ queryKey: qk.drawingFrame(illustrationId), queryFn: () => illustrationFrameGet(illustrationId) }),
   publishPage: (sessionId: number) => queryOptions({ queryKey: qk.publishPage(sessionId), queryFn: () => publishPagePhotos(sessionId) }),
   /** The local items matching a typed text (a search key: kept `SEARCH_GC_MS` unobserved). */
   itemSearch: (query: string) => queryOptions({ queryKey: qk.itemSearch(query), queryFn: () => searchItems(query) }),

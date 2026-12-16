@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { commands, type IllustrationCardDto_Serialize, type IllustrationsViewDto_Serialize, type KeepResultDto, type PlaceLineDto_Serialize, type PlaceViewDto_Serialize, type StyleExampleDto } from './bindings';
+import { commands, type DrawingFrameDto_Serialize, type IllustrationCardDto_Serialize, type IllustrationsViewDto_Serialize, type KeepResultDto, type PlaceLineDto_Serialize, type PlaceViewDto_Serialize, type StyleExampleDto } from './bindings';
 import { previewUrl, unwrap } from './sessions';
 
 /** ID2 (master plan illustrator §4.6): the illustrator's commands. Each rejects with `research_unavailable` when
@@ -14,6 +14,8 @@ export type Point = { x: number; y: number };
 export type PlaceLine = Omit<PlaceLineDto_Serialize, 'a' | 'b'> & { a: Point | null; b: Point | null };
 export type PlaceView = Omit<PlaceViewDto_Serialize, 'lines'> & { lines: PlaceLine[] };
 export type StyleExample = StyleExampleDto;
+/** UCe (08D §28.5): a drawing's stored framing (`framing`: CompositionValues JSON, null when none) and its unframed layer. */
+export type DrawingFrame = DrawingFrameDto_Serialize;
 
 /** The session's strip: one card per guide view of its item type (none: no strip). */
 export async function illustrationsList(sessionId: number): Promise<IllustrationsView> {
@@ -66,6 +68,18 @@ export async function illustrationPointsGet(id: number): Promise<PlaceView> {
   const view = unwrap(await commands.illustrationPointsGet(id));
   const point = (p: { x: number | null; y: number | null } | null): Point | null => (p && p.x !== null && p.y !== null ? { x: p.x, y: p.y } : null);
   return { ...view, lines: view.lines.map(line => ({ ...line, a: point(line.a), b: point(line.b) })) };
+}
+/** UCe (FR.1): the drawing's stored framing and the unframed drawing layer (`drawing_path`, `width` × `height`) the tool frames. */
+export async function illustrationFrameGet(id: number): Promise<DrawingFrame> {
+  return unwrap(await commands.illustrationFrameGet(id));
+}
+/** UCe (FR.1): stores a framing (CompositionValues JSON, kind `normal`) and recomposes the drawing once, without a call. */
+export async function illustrationFrameSet(id: number, framing: string): Promise<void> {
+  unwrap(await commands.illustrationFrameSet(id, framing));
+}
+/** UCe (FR.3): clears the drawing's framing; the drawing is recomposed unframed. */
+export async function illustrationFrameClear(id: number): Promise<void> {
+  unwrap(await commands.illustrationFrameClear(id));
 }
 export async function illustrationSendBack(id: number, note: string): Promise<void> {
   unwrap(await commands.illustrationSendBack(id, note));

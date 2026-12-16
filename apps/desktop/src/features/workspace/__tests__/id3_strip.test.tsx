@@ -204,7 +204,8 @@ it('id3_c20c_large_view_buttons_and_the_one_primary', async () => {
   let shown = await showCard(front());
   fireEvent.click(within(shown).getByRole('button', { name: 'Open Front' }));
   let view = await large('Front');
-  expect([...actions(view)].sort()).toEqual(['Approve', 'Place points', 'Redraw', 'Remove', 'Send back']);
+  // UCe (08D §28.5, §29): Frame is among the large view's actions.
+  expect([...actions(view)].sort()).toEqual(['Approve', 'Frame', 'Place points', 'Redraw', 'Remove', 'Send back']);
   expect(Array.from(view.querySelectorAll('[data-primary]')).map(button => button.textContent)).toEqual(['Approve']);
   fireEvent.click(within(view).getByRole('button', { name: 'Approve' }));
   await waitFor(() => expect(illustrationApprove).toHaveBeenCalledWith(21));

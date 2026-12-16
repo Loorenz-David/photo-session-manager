@@ -235,6 +235,9 @@ body > .dimension-stage { position: fixed; z-index: 40; }
 .dimension-stage-actions button { padding: 5px 12px; border-radius: 6px; font-size: var(--text-sm); }
 .dimension-stage-actions button[data-primary] { background: var(--color-text); color: var(--color-bg); border-color: transparent; }
 .place-points { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* UCe (08D §28.5): the framing tool on a drawing: the photo tool's panel beside a stage the size of the large view. */
+.drawing-frame { flex: 1; min-height: 0; display: flex; }
+.drawing-frame-stage { position: relative; flex: 1; min-width: 0; margin: 0 var(--space-3) var(--space-3); border-radius: 8px; overflow: hidden; }
 .place-bar { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3) var(--space-2); font-size: var(--text-sm); }
 .place-list { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 /* IC4 (PP1, PP2): every line by name; the picked one dark. */

@@ -6,12 +6,15 @@ import { illustrationTapPiece, illustrationUrl, type IllustrationCard, type Poin
 import { PlacePoints, toNormalised } from './PlacePoints';
 import { CORRECTION_LIMIT } from './SendBackPopover';
 import { cardWords, DimensionActions, DimensionPill, fadedOf, LeftOutLines, ProgressDots, type DimensionHandlers } from './DimensionCard';
-import { busyWords, useDrawingNote } from './drawingWords';
+import { DrawingFrameEditor } from './DrawingFrameEditor';
+import { busyWords, FRAME_WORDS, useDrawingNote } from './drawingWords';
 
 /** Where the large view mounts: over the photo stage (`Stage` renders the root), else over the window. */
 export const DIMENSION_STAGE_ROOT = 'dimension-stage-root';
 /** The workspace's own keys (useWorkspaceKeyboard): held back while the large view is open, so "A" does not approve the photo under it. */
 const WORKSPACE_KEYS = new Set(['a', 'c', 'backspace', 'delete', ' ', 'f', 'i']);
+/** UCe (FR.1): the states whose drawing can be framed (the engine's `illustration_frame_set` takes these). */
+const FRAMEABLE = new Set(['to_check', 'needs_check', 'needs_points']);
 
 type DimensionStageProps = {
   card: IllustrationCard;
@@ -59,11 +62,13 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
     setTapNote(tapRequest.note);
     setTapError(null);
   }, [tapRequest]);
+  /** UCe (08D §28.5): the framing tool is open in place of the drawing. */
+  const [framing, setFraming] = useState(false);
   const root = useRef<HTMLElement>(null);
   const stopTapping = () => { setTapping(false); setTapped(null); setTapError(null); };
-  // Esc leaves Place points or tap mode first, then the large view.
+  // Esc leaves Place points, the framing tool (as Cancel) or tap mode first, then the large view.
   const close = useRef(onClose);
-  close.current = placing ? () => onPlacing(false) : tapping ? stopTapping : onClose;
+  close.current = placing ? () => onPlacing(false) : framing ? () => setFraming(false) : tapping ? stopTapping : onClose;
 
   useEffect(() => { root.current?.focus(); }, []);
   useEffect(() => {
@@ -91,6 +96,8 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
   const photo = showing === 'photo' && photoUrl !== null;
   // TP2 / IS9: a drawing can be redrawn from a tapped piece where Send back can (not removed, not while drawing).
   const tappable = card.illustration_id !== null && drawn && card.state !== 'drawing' && card.state !== 'queued';
+  // UCe: Frame where the card has a drawing the engine can frame (not drawing, queued or removed).
+  const frameable = card.illustration_id !== null && card.webp_path !== null && FRAMEABLE.has(card.state);
   const atLimit = card.corrections_today >= card.max_corrections;
   // TP3: the stored tap of the source photo, shown on Photo without tap mode.
   const stored = card.piece_tap;
@@ -125,7 +132,7 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
       <div className="stage-bar">
         <span className="stage-place"><strong>{card.name}</strong> · {index} of {total}</span>
         <DimensionPill card={card} />
-        {!placing && <span className="dimension-switch" role="group" aria-label="Show">
+        {!placing && !framing && <span className="dimension-switch" role="group" aria-label="Show">
           <button type="button" aria-pressed={!photo} onClick={() => { stopTapping(); setShowing('drawing'); }}>Drawing</button>
           <button type="button" aria-pressed={photo} disabled={photoUrl === null} onClick={() => setShowing('photo')}>Photo</button>
         </span>}
@@ -133,6 +140,8 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
       </div>
       {placing && card.illustration_id !== null
         ? <PlacePoints card={card} photoUrl={photoUrl} onCancel={() => onPlacing(false)} onDone={() => { onPlacing(false); handlers.reload(); }} />
+        : framing && card.illustration_id !== null
+        ? <DrawingFrameEditor id={card.illustration_id} name={card.name} onCancel={() => setFraming(false)} onDone={() => { setFraming(false); handlers.reload(); }} />
         : <>
       <div className="dimension-stage-body">
         {photo
@@ -158,6 +167,9 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
             <button type="button" data-primary disabled={tapBusy || tapped === null || atLimit} onClick={() => void redrawFromPiece()}>Redraw from this piece</button>
           </div>
         : <>
+            {!photo && frameable && <div className="dimension-stage-actions dimension-stage-frame-actions">
+              <button type="button" disabled={handlers.busy} onClick={() => { stopTapping(); setFraming(true); }}>{FRAME_WORDS.frame}</button>
+            </div>}
             {photo && tappable && <div className="dimension-stage-actions dimension-stage-tap-actions">
               <button type="button" disabled={handlers.busy} onClick={() => { setTapping(true); setTapped(null); setTapNote(null); setTapError(null); }}>Tap the piece</button>
             </div>}
