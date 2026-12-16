@@ -4,6 +4,7 @@
 //! change.
 
 pub mod actions;
+pub mod advice;
 pub mod api;
 pub mod config;
 pub mod example;

@@ -22,7 +22,7 @@ The session header reads `session_row(id)` through `SessionsService::row`; it sh
 
 ## Crates and their key modules
 ### `crates/illustrate` (psm-illustrate)
-Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the six house colours (outline, cream for every part including handles and metal, light greige for upholstery, white, and the outline's blend with each fill) before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose` (with an As drawn or fitted ratio `Frame`), and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, (`line_svg` takes the drawing's mask: an extension line starts a small gap past the piece's last pixel on its way out, and an Across gap is drawn between the opening's inner edges at its height), then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
+Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the six house colours (outline, cream for every part including handles and metal, light greige for upholstery, white, and the outline's blend with each fill) before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres; `measured` checks and completes model points against the view's measured scale (UCc). `clear::crop_to_silhouette` crops a delivered drawing to its silhouette, and `backstop` compares a drawing with the photo by box (IoU) and by position and fill (`placement_differs`). `layer`, `compose` (with an As drawn or fitted ratio `Frame`), and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, (`line_svg` takes the drawing's mask: an extension line starts a small gap past the piece's last pixel on its way out, and an Across gap is drawn between the opening's inner edges at its height), then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
 
 ### `crates/core` (psm-core)
 | Module | Holds |
@@ -1758,6 +1758,29 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
     published), logged `illustrator.follow_up`.
   - *Log line per drawing:* `illustrator.drawing` (size, `Mask::stats` of the cleared silhouette, the cut-out box and
     `style_rect`), `crates/illustrate/src/mask.rs` `SilhouetteStats`.
+- **Accuracy after the 2026-12-16 usage corrections** (UCc; book `08D` §28.1–§28.4; `master_plan_uc_illustrator.md` §6
+  PM, MV, CS):
+  - *Parts matched and told how many:* the spots question says `… — <n> expected` (`ports::spots_input_text`,
+    `PartsQuestion.count` = `place::part_count`); `spots::accept_parts` keys an answer by its name (trimmed, lower case)
+    and `side_word(side)` (the side's first word), as `place::model_parts_of` looks it up. One accepted span where
+    `n ≥ 2` parts are expected is split by the entries' cm (`spots::split_span`, in `place::place_lines_measured`).
+  - *Measured values (engine `crates/illustrate/src/measured.rs`):* `scale_of` takes px per cm from the view's lines
+    placed by rule (`extent`, `gap`, straight, a decimal value in cm); `correct` moves one end of a model `spots`/`example`
+    line more than `MEASURED_TOLERANCE` (8 %) off its value (keeping a floor end, else the end farther from the piece's
+    centre, a tie keeping `a`); `complete` adds the missing end of a straight `spots` line with one named end found.
+    Research runs them in `place::measure_lines` after every placement (`place_lines`, `settled_placements`), never on
+    a line with human points; a run logs `illustrator.measured`.
+  - *The cut-out comes first:* no mask → no style call, the run and its views fail with `place::NO_PIECE_REASON`
+    ("Could not find the piece in the photo"); the whole photo is never sent.
+  - *Backstop on position and fill:* the check unit compares the raw drawing's silhouette with the cut-out mask cropped
+    to `run::style_box` (the pixel box of `style_rect`) by `backstop::placement_differs` (`POSITION_MAX` 0.10,
+    `FILL_MAX` 0.25) before the IoU: outcome `backstop`, reason `place::PLACEMENT_REASON`, no check call, no retry.
+  - *A drawing cropped to its silhouette:* each delivered attempt is stored as `clear::crop_to_silhouette(png,
+    SILHOUETTE_BORDER_SHARE)` (the silhouette's box plus 4 % of its longer side each side, white past the canvas) and
+    that PNG is `drawing_sha` / `other_sha`; check and backstop used the raw answer. Older drawings keep their canvas.
+  - *Setup advice:* `SETUP_INSTRUCTION` (`setup.rs`) asks for the extent rule for a chair's width, both named ends of a
+    seat depth and parts named as parts; `illustrator/advice.rs` `spec_advice` gives the same advice per stored line,
+    printed by the tool's `psm-research guide-advice --data-dir <dir>` (nothing is written).
 
 ## Persistence
 The SQLite store has one shared connection. Every acquisition records wait and hold time through `StoreGuard`; `store.slow` names the caller and current scope when either takes at least 50 ms. Session and template screen views each use one acquisition. Provider calls to Capture One, the camera, the shop, Pricing and research mark `store.held_across` if a store transaction still holds the connection at their entry; move such calls between read and write transactions.

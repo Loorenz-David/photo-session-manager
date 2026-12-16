@@ -152,7 +152,9 @@ impl Ill {
     /// The styled pass for `name`: cut-out, the image edit's drawing, a passing check.
     pub(crate) fn styled(&self, name: &str) {
         self.fakes().cutout.set(FakeCutout::new(silhouette(name)));
-        self.fakes().image.reply(psm_research::fakes::drawing_of_crop(&drawing(name)), None);
+        self.fakes()
+            .image
+            .reply(psm_research::fakes::drawing_of_crop(&drawing(name)), None);
         self.fakes()
             .model
             .reply(Stage::Check, "check:1", check_answer(name));

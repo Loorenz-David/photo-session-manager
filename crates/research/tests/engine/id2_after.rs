@@ -24,7 +24,8 @@ use psm_research::{
 use serde_json::{Value as Json, json};
 
 use crate::id2_runs::{
-    H, Ill, SEAT, TYPE, W, drawing, ill, png, prices, seat_answer, sha, silhouette, tampered,
+    H, Ill, SEAT, TYPE, W, delivered_sha, drawing, ill, png, prices, seat_answer, sha, silhouette,
+    tampered,
 };
 
 fn svc(s: &Ill) -> &ResearchService {
@@ -504,7 +505,10 @@ fn id2_c25a_use_other_attempt_swaps_and_places() {
     let d = s.drawing_of(photo);
     // UCc CS.3: the attempts are delivered cropped to their silhouettes.
     assert_eq!(d.drawing_sha, delivered_sha(&first));
-    assert_eq!(d.other_sha.as_deref(), Some(delivered_sha(&second).as_str()));
+    assert_eq!(
+        d.other_sha.as_deref(),
+        Some(delivered_sha(&second).as_str())
+    );
     let runs = s.runs();
     assert_eq!(job_of(&runs[1]).unwrap().kind, RunKind::Place);
     s.h.tick(0);

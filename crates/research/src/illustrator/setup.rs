@@ -116,7 +116,7 @@ pub fn setup_schema() -> serde_json::Value {
     })
 }
 
-pub const SETUP_INSTRUCTION: &str = "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema. Set beside to true when the line measures one part of the piece that stands away from the piece's middle (its ends lie on that part, for example the height of a cabinet at one end of a bench) or when the person's words name a part (\"the cabinet\", \"the drawer unit\"), and then say in the sentence that the line will stand beside that part on each piece, whichever side it is on; otherwise false.";
+pub const SETUP_INSTRUCTION: &str = "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema. Set beside to true when the line measures one part of the piece that stands away from the piece's middle (its ends lie on that part, for example the height of a cabinet at one end of a bench) or when the person's words name a part (\"the cabinet\", \"the drawer unit\"), and then say in the sentence that the line will stand beside that part on each piece, whichever side it is on; otherwise false. For a chair's or a seat's overall width, propose the extent rule (outermost left to outermost right of the silhouette). For a seat depth, name both ends: \"front edge of the seat\" and \"where the seat meets the backrest\". For repeated parts, name the parts themselves (for an extending table \"leaf\"), never the field.";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AssistantStatus {

@@ -510,7 +510,16 @@ pub fn settled_placements(
     values: &ValuesSnapshot,
 ) -> Vec<(LineSpec, Placed)> {
     let placed = settled_unmeasured(geometry, silhouette, guide, lines, human, values);
-    measure_lines(silhouette, guide, lines, placed, &SpotMap::new(), human, values).0
+    measure_lines(
+        silhouette,
+        guide,
+        lines,
+        placed,
+        &SpotMap::new(),
+        human,
+        values,
+    )
+    .0
 }
 
 fn settled_unmeasured(
@@ -792,7 +801,9 @@ pub fn place_lines_measured(
                 let m = part_count(guide, line, values);
                 let model = parts.get(&spec.id).cloned();
                 let split = match model.as_deref() {
-                    Some([span]) if m >= 2 => Some(split_span(*span, &part_entries_cm(guide, line, values))),
+                    Some([span]) if m >= 2 => {
+                        Some(split_span(*span, &part_entries_cm(guide, line, values)))
+                    }
                     _ => None,
                 };
                 Placed::Parts {
@@ -836,7 +847,7 @@ pub fn place_lines_measured(
 fn part_entries_cm(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> Vec<f64> {
     line_key(guide, line)
         .and_then(|key| values.get(&key))
-        .map(|value| lengths::entries_cm(value))
+        .map(lengths::entries_cm)
         .unwrap_or_default()
 }
 

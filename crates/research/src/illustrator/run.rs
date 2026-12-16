@@ -23,8 +23,8 @@ use psm_core::{
 use psm_illustrate::{
     backstop::{IOU_MIN, PlacementDiff, iou_by_box, placement_differs},
     choose::{ChosenBy, CutHint, NormBox},
-    code_drawing::code_drawing,
     clear::{SILHOUETTE_BORDER_SHARE, crop_to_silhouette},
+    code_drawing::code_drawing,
     error::IllustrateError,
     mask::{Mask, PxBox},
     ports::{
@@ -813,8 +813,10 @@ impl Runner<'_> {
             let rgb = image::open(self.files.png_path(png))
                 .map_err(|e| Error::InvalidData(format!("drawing {png}: {e}")))?
                 .to_rgb8();
-            self.files
-                .put_png(&rgb_png(&crop_to_silhouette(&rgb, SILHOUETTE_BORDER_SHARE))?)
+            self.files.put_png(&rgb_png(&crop_to_silhouette(
+                &rgb,
+                SILHOUETTE_BORDER_SHARE,
+            ))?)
         };
         let row = |png: &str,
                    other: Option<&str>,

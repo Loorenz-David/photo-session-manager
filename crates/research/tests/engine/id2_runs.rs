@@ -80,7 +80,11 @@ pub(crate) fn tweaked(bytes: &[u8]) -> Vec<u8> {
     let (x, y) = ((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
     let mut p = *rgb.get_pixel(x, y);
     p.0 = if p.0.iter().all(|c| *c >= 245) {
-        if p.0 == [250, 250, 250] { [251, 251, 251] } else { [250, 250, 250] }
+        if p.0 == [250, 250, 250] {
+            [251, 251, 251]
+        } else {
+            [250, 250, 250]
+        }
     } else {
         [p.0[0] ^ 1, p.0[1], p.0[2]]
     };
@@ -92,11 +96,13 @@ pub(crate) fn tweaked(bytes: &[u8]) -> Vec<u8> {
 pub(crate) fn delivered_sha(png: &[u8]) -> String {
     let answered = fakes::drawing_of_crop(png);
     let rgb = image::load_from_memory(&answered).unwrap().to_rgb8();
-    sha(&psm_research::illustrator::images::rgb_png(&crop_to_silhouette(
-        &rgb,
-        SILHOUETTE_BORDER_SHARE,
-    ))
-    .unwrap())
+    sha(
+        &psm_research::illustrator::images::rgb_png(&crop_to_silhouette(
+            &rgb,
+            SILHOUETTE_BORDER_SHARE,
+        ))
+        .unwrap(),
+    )
 }
 /// UCc CS.3: where the delivered drawing of the recorded drawing `name` starts on the recorded
 /// canvas (its silhouette box less the border; negative where the border passes the canvas edge),
