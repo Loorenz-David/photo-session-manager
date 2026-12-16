@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCg — The tape attends while measuring (book `10I` §Corrections after a work day 14–16; E43; correction UC20)
 
-**Tracker:** IMPLEMENTED (2026-12-16, opus (pipeline-implementer), U1–U3 built; closing gate green: workspace 4701 passed, clippy, fmt, typecheck, npm test 2356 passed)
+**Tracker:** APPROVED (2026-12-16, opus, review r1: APPROVED_WITH_NOTES — 29 rows verified at their boundaries; review-mode checks green; H1–H8 hold; notes N1–N3 in the lane backlog)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCf_measuring_opens_and_drawings.md`.)
@@ -346,3 +346,29 @@ answer (error or bound) keeps the last event's state.
 a run is open (U3), so in U2 it still passed with its old outcome. `mt5_c6c` was re-derived in U2 as declared. No other
 `mt5_*` test changed. (c) The C1(h) row has its own test `ucg_c1h_…` (the `mt5_c4a` input after attending was set and
 cleared while connected, the same exact trace) besides `mt5_c4a` unchanged.
+
+### 2026-12-16 · review r1 (Opus 5.5, `pipeline-reviewer`) — APPROVED_WITH_NOTES
+**Perimeter.** `git diff --stat 9eb4b5d2^ 751d2c77` = the 27 declared paths exactly (U1–U3 + closing); nothing extra
+or missing.
+**Checks (Review mode, once, one after the other).** `cargo test -p psm-integrations --lib measuring::reconnect` 11
+passed · `cargo test -p psm-core mechanisms::tape` 5 passed · `cargo test -p psm-testkit --test suite -- tape::` 174
+passed · `npx vitest run src/features/measuring src/phone` 67 files / 580 passed. The implementer's closing stamp
+(workspace 4701, clippy, fmt, typecheck, npm test 2356) stands.
+**Verified correct.** Non-attending paths of `reconnect.rs` unchanged (every change is an `attending` /
+`Phase::Attend` branch; `mt5_c4a/b/c` untouched and green). AT.1: `enter_attend` resets k, drops a pending attempt,
+pushes `Retrieve`, `Searching`, `StartScan` unless scanning; `fast_searching()` gates the Retry-like re-read (v3 P1).
+AT.2 schedule 0/1/3/7/15/23/…/8 s, scan during every wait, never away/not_found/connect_failed (C1(b)(c), C6(a)).
+AT.4 slow phase anchored at `now`, status by `ever_seen` (C1(f)(g), C6(b)). AT.5: `bounded()` wraps every
+`sequence` step (macro), every `disconnect` (drop_peer, Fault, Mismatch, Failed) and scan/retrieve/power/forget;
+a hung disconnect still takes the peer (`e.peer.take()` before the call). AT.6: `power()` replaces the last event;
+`forget()` returns early while a peer is connected and clears `target` (P1), and Retry samples `connected` before
+`drop_peer` (L6). `BtleplugLink` uses `retrieve_peripherals(RetrievePeripheralsOptions { identifiers: None, services:
+Some(..) })`, `adapter_state()`, `clear_peripherals()` per §7.3; no test creates a btleplug `Manager`. AW: `follow_runs`
+runs after every `with_ctx` action (even a failing one) and in `wake`; rearm and phone join call nothing (C7(c)).
+Health is set only by `NeedsAction` (C7(d)). Both `[data-status='searching']` selectors present. Every row's test
+asserts the exact outcome at the row's boundary and fails on a wrong one; no test is implementation-coupled.
+Re-derivations of `mt5_c6b` / `mt5_c6c` exactly as declared. Assumptions 1–10 are within AT/AW; none contradicts
+10I §14–15. H1–H8 hold (core gains only the generic `Searching` and `attend`; the Tauri change is a DTO variant).
+**Notes** (lane backlog `backlog_uc_review/UCg_tape_attends.md`): N1 Retry/Bluetooth-back during a run emits
+`Reconnecting` then `Searching` in one step; N2 the system is asked for a connected tape only on entering the attend
+phase; N3 the closing full suite ran detached (flow §4A says never in the background; disclosed, one cargo at a time).
