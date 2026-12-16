@@ -31,3 +31,8 @@ Not run. The owner's steps: `plans/UCg_tape_attends.md` §Manual try-out; the re
 `docs/intention/evidence/reekon_t1m.md` §Probes.
 
 ## Log
+
+## Needs the owner
+- **UCh card 1 (2026-12-16):** the Santos rosewood shop text as a writer example — keep it word for word, adjust its
+  two ", adding…" / ", bringing…" phrases (recommended), or let the checker allow that shape. On silence: verbatim.
+  Asked in the conversation on 2026-12-16.
