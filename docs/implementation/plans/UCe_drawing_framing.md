@@ -38,6 +38,8 @@ One runner phase of 2 units, **in order**; a `CHECKPOINT (not approved):` commit
 - **UI:** no Claude Design; reuse `features/compose/{machine.ts, geometry.ts, ComposeFrame.tsx, Handles.tsx,
   StraightenControl.tsx, EditorToolbar.tsx, useComposeGesture.ts}`; no new colour; button and hint texts live in
   `features/workspace/drawingWords.ts` (UCb's registry).
+- **Amendments v2** (projection r0, 2026-12-16): the section **Amendments v2** below replaces the tasks and rows it
+  names. Read it before the units.
 - **Reviewer notes** go to `docs/implementation/backlog_uc_illustrator/UCe_drawing_framing.md`.
 
 | Unit | What it builds | Criteria | Changes app files |
@@ -161,6 +163,48 @@ needs the framed size from `points_get`), drawingWords.ts}`, `apps/desktop/src/s
 **Unit test commands:** `cd apps/desktop && npx vitest run src/features/workspace/__tests__/uce_frame.test.tsx` ·
 `npx vitest run src/features/workspace src/features/form src/features/compose` · `npm run typecheck`.
 
+## Amendments v2 (projection r0 L1–L15; these replace what they name)
+- **Precondition (L14):** lane R (`feature/uc-review`) is merged into this branch and `bindings.ts` regenerated before
+  this phase's implementer starts (the orchestrator does it).
+- **U1 task 3 (L1)** is replaced by master plan FR.6 v2: one loader returns both layers; accept on unframed, map, place
+  once on framed, store unmapped; every stored-geometry reader maps first.
+- **`map_point` units (L2):** master plan §4.3 v2 (pixel-rule normalisation of the framed space; `None` only beyond
+  1e-9 outside the crop, else clamped). C1(c) states that tolerance.
+- **FR.3 (L3):** framing is cleared when `drawing_id` **or** `drawing_sha` changes. New row **UCe·C5(c)**:
+  `illustration_use_other` on a framed `needs_check` drawing → `framing` NULL, its WebP unframed (by L4's observable).
+- **Observable for framed vs unframed (L4):** C2(a), C5(a), C5(b), C5(c) set `illustrator.export.shape = as_drawn` and
+  use a landscape layer; the outcome is the WebP's orientation: portrait after a 1-turn framing, landscape unframed. C2(a)
+  replaces "its size is the framed layer's plus the lines' frame" with that; C5(a) may instead compare bytes with the WebP
+  `frame_set` produced for the same framing.
+- **C4(b) (L5):** `illustration_render` returns a WebP composed at `Frame::AsDrawn`; the outcome is portrait for a 1-turn
+  framing of a landscape layer (landscape before it), its lines drawn from the mapped geometry.
+- **C3(b) (L6):** the spots and human lines' stored ends are unchanged within 1e-6 px; `human_points` byte-equal (rule
+  lines are placed again and stored again by design).
+- **C2(a) (L7):** the stored `framing` is compared **parsed** with the input's values; the outcome also has **one
+  `illustrations_changed` for the session** (L15).
+- **U2 (L8):** the photo tool's controls live in `features/compose/CompositionSection.tsx`, not `EditorToolbar.tsx`.
+  Perimeter adds `CompositionSection.tsx` and `useComposeGesture.ts` with a narrowing change only: the gesture takes
+  `{ id, composition }`; the section's `photo` becomes optional and without it the Normal/Split segment and the output
+  preview are hidden. C8 reads "the photo tool's controls (Shape, Rotate and flip, straighten)". The tests under
+  `features/compose/__tests__/` stay green unchanged (the no-regression check).
+- **Editor behaviour (L9, delegated and fixed here):** `CompositionSection`'s **Reset** clears: one
+  `illustrationFrameClear` at once (only when a framing is stored), then the tool closes; `EditorToolbar`'s Revert keeps
+  its photo meaning (back to the opening values, no call). The machine's `Save` effects are held and **Done** sends the
+  last values once; Done with values equal to the opening ones sends nothing. Opening values with no framing stored:
+  `{kind: normal, shape: original, orientation: named, quarter_turns: 0, flip: none, straighten: 0, rect: (0,0,1,1)}` on
+  the layer's width × height. Words "Cancel" and "Reset framing" in `drawingWords.ts`. C9(c) reads: "a stored framing;
+  the section's Reset → `illustrationFrameClear` called once; the tool closes".
+- **Split (L10):** FR.1 kind `split` → `invalid_value`, nothing stored; added to C2(b)'s inputs.
+- **Delegated (L11):** framed silhouette = `Mask::from_alpha(framed layer)`; bilinear resampling for straighten;
+  transparent where straighten uncovers the canvas.
+- **C1 fixtures (L12):** C1(a) uses `flip_horizontal: false`. C1(c) uses a 400 × 200 layer; its 20 points are framed
+  points unmapped (each inside the crop), plus one point at (0.02, 0.02) of the unframed layer → `None`.
+- **Measuring page (L13):** new row **UCe·C4(e)** (testkit): `measuring_drawings` for a session with a framed drawing
+  returns the framed layer's size and framed points. C4(c) (Keep as guide) stays as a data row; the narrative must not
+  name Keep as guide as how measuring shows framing.
+- **Frame cache (L15, delegated):** `illustrationFrameSet`/`Clear` invalidate `qk.drawingFrame(id)` on success, or the
+  editor reads it fresh on open.
+
 ## Files expected to change
 As U1 and U2 **Files**.
 
@@ -189,3 +233,4 @@ commands), `04_change_impact.md` (append: every drawing load goes through `frame
 `05_working.md` (`illustrator.framed`).
 
 ## Review log
+- **Plan v2 (2026-12-16, orchestrator).** Projection r0 L1–L15 folded in (section Amendments v2); lane R merged first.

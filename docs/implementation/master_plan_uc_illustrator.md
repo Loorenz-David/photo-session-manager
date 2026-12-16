@@ -109,7 +109,9 @@ change amends this file, never a plan patched into divergence.
 - UCe: new `frame.rs`: `DrawingFrame { quarter_turns: u8, flip_horizontal: bool, straighten: f64, rect: (f64, f64, f64,
   f64) }` (rect = x, y, w, h fractions of the turned, flipped, unstraightened drawing, 10D MC-27's meaning),
   `frame_drawing(img: &RgbaImage, frame: &DrawingFrame) -> RgbaImage`, `map_point(frame: &DrawingFrame, size: (u32,
-  u32), p: (f64, f64)) -> Option<(f64, f64)>` (normalised in, normalised out; `None` outside the crop),
+  u32), p: (f64, f64)) -> Option<(f64, f64)>` (normalised in, normalised out; the unframed space normalised by the
+  layer's width × height, the framed space by `framed_size` (pixel rule); `None` only when the point is outside the crop
+  by more than 1e-9 normalised, else clamped to [0, 1] — v2, UCe projection L2),
   `unmap_point(frame: &DrawingFrame, size: (u32, u32), p: (f64, f64)) -> (f64, f64)` (its inverse),
   `framed_size(frame, size) -> (u32, u32)`.
 
@@ -353,16 +355,27 @@ three decimals (`none` likewise). Numbers: integers for pixels, three decimals f
    framed layer; `points_set` stores them through `unmap_point` (new, the inverse). Setting a framing is one recompose,
    no call (`illustrator.framed … calls=0`); approval is kept unless the view becomes `needs_points` (as a value change,
    §6.5).
-3. Cleared when a run delivers a new drawing to the view (`drawing_id` changes); a `place` run on the same drawing keeps
+3. Cleared whenever the view's drawing **image** changes (`drawing_id` **or** `drawing_sha`, so Use other attempt clears
+   it too — v2, L3); a `place` run on the same drawing keeps
    it; `frame_clear` sets it to NULL and recomposes, giving the unframed WebP again (same bytes as before the framing
    when nothing else changed).
 4. Every output is framed: the card/large view WebP, `illustration_render`, `points_get` (framed layer and size, so
    Place points works on it as shown), the publish file (the composed WebP), and **Keep as guide** (the framed layer
    and the framed geometry, `actions.rs` ~1710). The measuring page (Mac and phone, `AppHandles::measuring_drawings`)
-   reads the guide's examples (`example_get`), never a session's drawing row, so it needs no change (D17).
+   reads the item's own drawing through `points_get` once lane R's UCf is merged (v2, L13), so it shows the framed
+   drawing with no change of its own (D17).
 6. One loading point: every site that loads a session drawing to compose, show or place it (`actions.rs` ~417, ~658,
    ~802, ~1292, ~1373, ~1473, ~1710, ~1768; `run.rs` `result` ~857) goes through one new
-   `place::framed_drawing(png_path, framing: Option<&DrawingFrame>) -> Result<Cleared>` (cleared, then framed). The
+   `place::framed_drawing(png_path, framing: Option<&DrawingFrame>)`, which returns **both** layers (v2, L1): the
+   unframed `Cleared`, the framed `Cleared` (silhouette = `Mask::from_alpha` of the framed layer), the `DrawingFrame` and
+   both sizes. Order at every site: (1) spots, parts and example answers are accepted on the **unframed** silhouette
+   (parts sorted there); (2) every accepted spot, model part end and human point is mapped into the framed space,
+   keeping the parts' order; an input mapped outside the crop is dropped and its line takes its existing missing
+   outcome (`SpotNotFound` / parts `NotFound`); (3) `place_lines_measured` runs once on the **framed** silhouette (rule,
+   floor, parts, MV in one space); (4) `geometry` stores every placed end unmapped, rule lines included, and the
+   beside `side` as it landed on the framed drawing. Every site that draws or shows from **stored** geometry
+   (`points_get` `settled_placements`, `illustration_render` `placements_from_geometry`, Keep as guide, the redraw
+   paths) maps each end first; an end that does not map makes the line unplaced. The
    run's own style, check and spots steps (`run.rs` ~377, ~510, ~567) and Settings' candidates (`setup.rs` ~1969) keep
    the raw drawing (a new drawing clears the framing anyway).
 5. Changing the framing of a published session's drawing marks it changed after publishing as a redraw
@@ -385,8 +398,9 @@ three decimals (`none` likewise). Numbers: integers for pixels, three decimals f
 - D14 The advice list instead of rewriting the owner's guides; the narrative names what the evidence shows.
 - D15 Framing is per drawing view (`illustrations` row), beside `export_shape`; a framing keeps approval.
 - D16 Exact pixel sizes, the pill's tone and the section's spacing follow existing styles (no new colour).
-- D17 The measuring page shows the guide's examples, not session drawings, so "the measuring page shows the framed
-  drawing" (08D §28.5) is met by Keep as guide keeping the framed drawing; the measuring page itself is unchanged.
+- D17 (v2, L13) After lane R's merge the measuring page reads the item's own drawing through `points_get`, so "the
+  measuring page shows the framed drawing" (08D §28.5) is met there; Keep as guide also keeps the framed drawing but has
+  no caller in the window (10I D46), so no narrative names it as the route.
 
 ## 8. Declared re-derivations (old → new; each listed again in its plan's handoff)
 UCa:
@@ -445,4 +459,8 @@ append-only. `bindings.ts` is regenerated on every merge.
 The authoritative row is each plan file's Tracker line (sessions change only that line).
 
 ## 12. Log
+- **v2 (2026-12-16, orchestrator).** UCe projection r0 L1–L15 folded in: FR.6 one loader returning both layers and the
+  accept-unframed / place-framed / store-unmapped order; §4.3 `map_point` units and tolerance; FR.3 cleared on any image
+  change; FR.4/D17 the measuring page shows framing through `points_get` after lane R's merge; lane R merged into this
+  branch before UCe's implementer starts (L14).
 - 2026-12-16 v1 (planner, Claude Opus 5.5): written from `prompts/reviewer/uc_illustrator_plan_r1.md`.
