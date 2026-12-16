@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCd — Drawings in the AI review (book `08D` §29; changelog E41; correction UC14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, codex; U1 built: Drawings section at the end of AI review, shared `useDimensionStage`, counts + landing, large view over the media column; 13 row tests green; handoff `handoffs/implementer/handoff_UCd_drawings_in_review_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCc_illustrator_accuracy.md`.)
@@ -129,3 +129,14 @@ Full gate (master plan §3), once.
 suggestions only).
 
 ## Review log
+- **2026-12-16 implement r1 (Claude Opus, `pipeline-implementer`).** Built U1: `useDimensionStage` (the strip's
+  handlers and open-view state, now shared), `RemoveDrawingDialog` (exported from `DimensionsStrip.tsx`),
+  `DimensionStage container`, `ReviewDrawings` (`reviewDrawings`, `useReviewDrawingsCount`, heading "Drawings"), the
+  section after `ReviewBody` in `AiReviewTab`, `FormDialog` counts (`toReviewCount`), landing condition and a
+  `[data-drawings-stage]` layer in a `relative` wrapper around `MediaColumn`. Tests
+  `features/form/__tests__/ucd_review_drawings.test.tsx` (13, rows C1–C7). Assumptions: the section is rendered after
+  `ReviewBody` (once) rather than inside each branch (same DOM outcome, less churn in lane R's file); approval filters
+  only needs check / to check (RV.1 literal); the large view numbers the card in the session's whole list and stays
+  open after its card leaves the list; Esc in the large view ignores the dialog it is mounted in (fix needed for RV.4).
+  Deviations: none. Re-derivations: none (existing form tests seed no drawings; all 459 form/workspace tests unchanged
+  and green).
