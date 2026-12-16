@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCd — Drawings in the AI review (book `08D` §29; changelog E41; correction UC14)
 
-**Tracker:** IMPLEMENTED (2026-12-16, codex; U1 built: Drawings section at the end of AI review, shared `useDimensionStage`, counts + landing, large view over the media column; 13 row tests green; handoff `handoffs/implementer/handoff_UCd_drawings_in_review_implement_r1.md`)
+**Tracker:** APPROVED (2026-12-16, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 10 declared paths of `3d517cce`; reviewer run green: form + workspace vitest 71 files / 459, typecheck clean; no Rust changed, implementer's full-suite/clippy/fmt stamp stands; all 7 rows have a boundary test that fails on a wrong outcome; assumptions consistent with 08D §29; H1–H8 hold; 3 notes)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCc_illustrator_accuracy.md`.)
@@ -140,3 +140,22 @@ suggestions only).
   open after its card leaves the list; Esc in the large view ignores the dialog it is mounted in (fix needed for RV.4).
   Deviations: none. Re-derivations: none (existing form tests seed no drawings; all 459 form/workspace tests unchanged
   and green).
+- **2026-12-16 review r1 (Claude Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Perimeter: `git show --stat
+  3d517cce` = the 10 declared paths exactly (tracker/handoff in `0aa158ff`). Checks (reviewer, clean tree): `npx vitest
+  run src/features/form src/features/workspace` 71 files / 459 passed; `npm run typecheck` clean; frontend-only diff, so
+  the implementer's `cargo test --workspace` / clippy / fmt / `npm test` stamp stands. Verified correct: `reviewDrawings`
+  matches RV.1 (needs_points, failed always; needs_check not approved; to_check not approved only while
+  `needs_approval`; view order; everything else excluded) and is the single rule behind the section and
+  `useReviewDrawingsCount` (C1, C4 agree); the section renders after `ReviewBody` in `AiReviewTab`, so it is the panel's
+  last element in all three branches, and the suggestion rows and `allChecked`/`requestTexts`/`waitingSuggestions` are
+  untouched (shared-file rule held); badge and "n to review" read `toReviewCount`; landing adds `drawingsToReview > 0`
+  and still runs once with a field position winning; `useDimensionStage` is a faithful move of the strip's state
+  (strip tests untouched and green); `DimensionStage` portals to `container ?? #dimension-stage-root ?? body` and its
+  window-capture Esc handler now ignores only the dialog that contains it, which runs before Radix's document-capture
+  Esc, so Esc closes the view not the form. Tests: C1(a)/(b) exact name lists plus outerHTML equality with the strip;
+  C2 `lastElementChild` per branch and (d) absence; C3 drives section and strip and compares exact call args; C4 exact
+  5/1 counts and header labels; C5 (a)–(c) selected tabs; C6 `requestTexts` calls `[[7,'all_checked']]`; C7 container
+  membership, not workspace root / body, Close and Esc keep the form open. Each fails on a wrong outcome. Assumptions
+  1–8 are consistent with 08D §29 (none B1). H1–H8: no backend, command, event, write or pixel work. Notes (3, in
+  `backlog_uc_illustrator/UCd_drawings_in_review.md`): landing misses drawings read after the form (scratch-test
+  probe confirmed, file deleted); two "Waiting…" lanes; `useDrawingNotes(-1)`.
