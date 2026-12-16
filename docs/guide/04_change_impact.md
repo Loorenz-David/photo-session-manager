@@ -452,3 +452,9 @@ replaces, read by `from_slot`). Add a `local.*` field → also `never_written`, 
 trusted-keys source → `psm_research::trust::trusted_keys` and `psm_integrations::trust::SettingsTrust`. Add a
 `FeedbackAction` → decide whether `trust_records` counts it as a person's check (`trust.rs` `CHECKS`). Add a writer
 text key → `writer::input::text_keys` is also what `writer.trusted_keys` is validated and intersected against.
+
+**Change the review rule (UCj, 2026-12-16).** Change the review rule → `crates/core/src/mechanisms/review.rs` only; the
+window reads `waits_for_review` (`features/form/useReviewDecisions.ts` `waitsForReview`) — never recompute it in a
+component. Add a writer text → also `features/settings/WriterSection.tsx` `texts` and `trustWords.ts`
+`WRITER_TEXT_LABELS` (the trust switches). A new screen that shows a review count → it reads a key `trustChanged()`
+(`lib/query/reads.ts`) marks changed, or add its prefix there.

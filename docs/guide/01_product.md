@@ -71,13 +71,17 @@ What the person sees; the mechanics are in `02_architecture.md` §Research.
   *how* a chosen field is decided.
 - **Trusted fields and texts (UCi, 08A §7B, 08C §7A.5; E41).** A field research fills
   (`research.trusted_keys`) or a writer text (`writer.trusted_keys`) can be marked "Doesn't need my approval"
-  (empty by default; until UCj only by editing `settings.json`). Its suggestions stay AI suggestions but do not wait
+  (empty by default; UCj: a switch "Doesn't need my approval" per field under Settings → Research → "Fields
+  research fills" and per text in Settings → Writer → "Texts that need no approval", each with its record, saved at
+  once). Its suggestions stay AI suggestions but do not wait
   for review: they are not counted in "n to review" (research status, sessions list and header), **Accept all** leaves
   them as they are, and a publish sends them at **any** confidence (never withheld); a trusted `product.title` is
   accepted inside the publish confirmation so the shop gets it. A **conflict** is always listed, trusted or not, and a
   writer text still carrying a "Check:" note (low) is always listed. A later research run may still replace a trusted
   suggestion. Turning trust off lists the suggestions again. Each field's record ("*a* of *n* approved unchanged" over
-  its last 100 checks) is served for the settings screens (UCj).
+  its last 100 checks, or "Not checked yet") is shown beside its switch. The form's AI review list, its badge, its
+  landing, "All checked ✓" and both Accept all counts leave trusted values out (conflicts stay listed); when only
+  trusted suggestions remain, the AI review tab says "*n* AI values you trust are filled in without waiting for you."
 - **Detailed condition** is never read from a photo: it is worked out from the condition levels
   that have a value, through the Settings → Research → "Detailed condition" table (worst filled
   level → grade; shipped default None/Minor → Very Good, Moderate → Good, Major → Worn; "Levels with

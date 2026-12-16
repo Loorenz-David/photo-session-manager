@@ -1888,6 +1888,13 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `templateWritten()` (every kept `templateView(*)` stale, so the next open of a session reads it). The template
   editor publishes its shown template to `qk.shown('template:<id>')` (QC5). The search window, which loads the same
   bundle in its own webview, reads through its own `windowClient()`.
+  **UCj (trusted fields, 08A §7B):** the form's review selectors (`FormDialog.tsx` `toReview`, the AI review list,
+  its badge, landing and "All checked", `acceptAllKeys`, the Research panel's Accept-all count) read the server's
+  `AttributeValueDto.waits_for_review` through one helper, `useReviewDecisions.ts` `waitsForReview` (with
+  `acceptedByAll` for Accept all and `trustedSuggestion` for the AI review tab's trusted line); an optimistic accept
+  sets `waits_for_review: false`. Settings › Research and › Writer show `TrustList` (`features/settings/TrustList.tsx`)
+  with one read `reads.trustRecords(keys)` (`qk.trustRecords`); a saved switch calls `trustChanged()` (`reads.ts`),
+  which marks `['form']`, `['research','status']` and `['research','overview']` changed (read again where shown).
 - **`phone/query.ts` — the phone's own TanStack Query client (CR31, `master_plan_corrections.md` §5 QC9).** The
   phone's page runs in Safari and cannot share the Mac window's memory; it has its own client with QC1's settings
   (`networkMode: 'always'` matters here: the phone reaches the Mac over a Wi-Fi often without internet, and TanStack's

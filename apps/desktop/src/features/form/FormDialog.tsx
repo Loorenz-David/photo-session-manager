@@ -48,7 +48,7 @@ import { REVIEW_LABEL, REVIEW_STEP, STEP_LABEL, StepTabs, type Step } from './St
 import { StockFields } from './StockFields';
 import { useWriterStatus } from './WriterBlock';
 import { isEmptyValue, storedValue, useFormState, type SaveState } from './useFormState';
-import { useReviewDecisions } from './useReviewDecisions';
+import { acceptedByAll, trustedSuggestion, useReviewDecisions, waitsForReview } from './useReviewDecisions';
 
 const STEPS: Group[] = ['details', 'condition', 'product'];
 
@@ -95,9 +95,9 @@ type FormDialogProps = {
   field?: FormFieldJump | null;
 };
 
-/** "n to review" (08B MC-A10, derived): the form's fields holding a live `ai` + `suggested` value, at every confidence. */
+/** "n to review" (08B MC-A10, derived; UCj WR): the form's fields whose value waits for review (`waitsForReview`), at every confidence. */
 export function toReview(fields: FormField[]): number {
-  return fields.filter(field => field.value?.provenance === 'ai' && field.value.ai_status === 'suggested').length;
+  return fields.filter(field => waitsForReview(field.value)).length;
 }
 
 /**
@@ -267,9 +267,11 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
   const conditionPhotos = useMemo(() => displayOrder(photos).condition, [photos]);
   const aiFields = fields.filter(field => field.value?.provenance === 'ai');
   // A6: the "to review" list, in step and form order; Accept all's count as in the research panel (MC-A12).
+  // UCj (WR, 08A §7B.3): only the values that wait for review (`waitsForReview`); trusted ones are filled in, not listed.
   const reviewEntries: ReviewEntry[] = (form?.groups ?? []).flatMap(g =>
-    g.fields.filter(field => field.value?.provenance === 'ai' && field.value.ai_status === 'suggested').map(field => ({ field, group: g.group })));
-  const acceptable = reviewEntries.filter(entry => entry.field.value!.ai_confidence !== 'low' && !entry.field.value!.conflict).length;
+    g.fields.filter(field => waitsForReview(field.value)).map(field => ({ field, group: g.group })));
+  const acceptable = reviewEntries.filter(entry => acceptedByAll(entry.field.value)).length;
+  const trustedSuggestions = fields.filter(field => trustedSuggestion(field.value)).length;
   // A19: opened from Details or D (no position), the form lands on AI review when suggestions wait: once, on its
   // first read, so moving between steps afterwards is the owner's.
   const landed = useRef(!reviewFirst || Boolean(position));
@@ -473,6 +475,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                 <AiReviewTab
                   entries={reviewEntries}
                   acceptable={acceptable}
+                  trusted={trustedSuggestions}
                   status={researchState.status}
                   anyAi={aiFields.length > 0}
                   onLooksRight={f => decisions.decide('accept', f.definition.key, id => acceptSuggestion(item.id, f.definition.key, id), 'Could not accept')}
