@@ -427,13 +427,19 @@ pub const RESULT_UNIT: &str = "result";
 /// The hit added to a text whose rewrite the run cost limit stopped (WC5, WC7).
 pub const NOT_RECHECKED: &str = "not checked again: run cost limit";
 
-/// The instructions a writer call sends: the instruction text, the title formula, the dimensions
-/// line and the examples (each "Example <name>" with its fields and texts).
+/// The instructions a writer call sends: the instruction text, the target lengths, the title
+/// formula, the dimensions line and the examples (each "Example <name>" with its fields and
+/// texts).
 pub fn instructions_text(snapshot: &WriterSnapshot) -> String {
     let language = snapshot.settings.language.as_str();
     let settings = &snapshot.settings;
+    // WL (UCh, D-R8): the lengths follow every instruction, shipped or edited, from the stored
+    // `Lengths` the post-check reads too.
+    let mut out = vec![
+        snapshot.instruction.clone(),
+        defaults::lengths_text(&settings.lengths, language),
+    ];
     // A23: the four switches decide which built-in parts are sent.
-    let mut out = vec![snapshot.instruction.clone()];
     let grade = if settings.grade_word {
         defaults::GRADE_ON
     } else {

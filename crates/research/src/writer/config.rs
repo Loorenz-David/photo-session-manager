@@ -28,7 +28,9 @@ pub const MAX_QUESTIONS_LIMIT: u32 = 10;
 pub const VERSIONS_MAX: usize = 20;
 /// CR17 WR3: the shipped defaults a stored slot follows (`WriterSettings::defaults_version`).
 /// 1: `missing_in_text` is a note, and the instruction holds the company's rules (WR5).
-pub const WRITER_DEFAULTS_VERSION: u32 = 1;
+/// 2 (UCh, WU): the pre-A29 lengths follow today's defaults, and the instruction shipped until
+/// 2026-12-16 follows the plain-words one.
+pub const WRITER_DEFAULTS_VERSION: u32 = 2;
 
 /// An earlier saved instruction text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -309,29 +311,47 @@ impl WriterSettings {
     /// its default, and a field held in another shape is ignored with a warning. WR3 (CR17): a
     /// slot stored before v9 (`defaults_version` < 1) is upgraded once, in memory: `missing_in_text`
     /// "ask" becomes "note", an instruction equal to the old shipped text becomes the shipped
-    /// default (`None`); the next save stores it. A slot already at 1 is read as stored.
+    /// default (`None`); the next save stores it.
+    /// WU (UCh, book 08C §7A.1): a slot below 2 is upgraded once more: description 60–120 words
+    /// becomes 40–100, a condition report of 45 words becomes 35 (each on its own), and an
+    /// instruction equal to the one shipped until 2026-12-16 becomes the shipped default. Lengths
+    /// and instructions the owner changed are kept. A slot at 2 is read as stored.
     pub fn from_slot(slot: Option<&Json>) -> Self {
         let mut settings = Self::read_slot(slot);
         if settings.defaults_version < WRITER_DEFAULTS_VERSION {
-            if settings.safeguard.missing_in_text == "ask" {
-                settings.safeguard.missing_in_text = "note".to_owned();
-            }
-            for (language, old) in [
-                ("English", defaults::INSTRUCTION_EN_V0),
-                ("Swedish", defaults::INSTRUCTION_SV_V0),
-            ] {
-                if let Some(instruction) = settings.instructions.get_mut(language)
-                    && instruction
-                        .text
-                        .as_deref()
-                        .is_some_and(|text| text.trim_end() == old.trim_end())
-                {
-                    instruction.text = None;
+            if settings.defaults_version < 1 {
+                if settings.safeguard.missing_in_text == "ask" {
+                    settings.safeguard.missing_in_text = "note".to_owned();
                 }
+                settings.follow_shipped(defaults::INSTRUCTION_EN_V0, defaults::INSTRUCTION_SV_V0);
             }
+            let lengths = &mut settings.lengths;
+            if lengths.description_min_words == 60 && lengths.description_max_words == 120 {
+                lengths.description_min_words = 40;
+                lengths.description_max_words = 100;
+            }
+            if lengths.condition_max_words == 45 {
+                lengths.condition_max_words = 35;
+            }
+            settings.follow_shipped(defaults::INSTRUCTION_EN_V1, defaults::INSTRUCTION_SV_V1);
             settings.defaults_version = WRITER_DEFAULTS_VERSION;
         }
         settings
+    }
+
+    /// An instruction equal (trailing whitespace trimmed) to an earlier shipped text of its
+    /// language becomes the shipped default (`None`).
+    fn follow_shipped(&mut self, english: &str, swedish: &str) {
+        for (language, old) in [("English", english), ("Swedish", swedish)] {
+            if let Some(instruction) = self.instructions.get_mut(language)
+                && instruction
+                    .text
+                    .as_deref()
+                    .is_some_and(|text| text.trim_end() == old.trim_end())
+            {
+                instruction.text = None;
+            }
+        }
     }
 
     fn read_slot(slot: Option<&Json>) -> Self {
@@ -550,7 +570,7 @@ mod tests {
                 "stability_sentence": false,
                 "title_formula": false,
                 "dimensions_line": false,
-                "defaults_version": 1,
+                "defaults_version": 2,
             })
         );
     }
@@ -573,7 +593,10 @@ mod tests {
             settings.resolved_instruction("Swedish"),
             defaults::INSTRUCTION_SV
         );
-        assert_eq!(names(settings.resolved_examples("Swedish")), ["D"]);
+        assert_eq!(
+            names(settings.resolved_examples("Swedish")),
+            ["D", "E", "F"]
+        );
         settings.instructions.insert(
             "English".into(),
             Instruction {
@@ -746,7 +769,7 @@ mod tests {
             WriterSettings::default().defaults_version,
             WRITER_DEFAULTS_VERSION
         );
-        assert_eq!(WRITER_DEFAULTS_VERSION, 1);
+        assert_eq!(WRITER_DEFAULTS_VERSION, 2);
     }
 
     #[test]
@@ -760,7 +783,7 @@ mod tests {
         let read = WriterSettings::from_slot(Some(&old));
         assert_eq!(read.safeguard.missing_in_text, "note");
         assert_eq!(read.instructions["English"].text, None);
-        assert_eq!(read.defaults_version, 1);
+        assert_eq!(read.defaults_version, 2);
         assert_eq!(
             read.resolved_instruction("English"),
             defaults::INSTRUCTION_EN
@@ -779,5 +802,101 @@ mod tests {
             read.instructions["English"].text.as_deref(),
             Some("My own words.")
         );
+    }
+
+    // UCh·C3 (WU): the one-time upgrade of a slot below 2.
+    fn slot(version: u32, min: u32, max: u32, condition: u32) -> Json {
+        let mut slot = serde_json::to_value(WriterSettings::default()).unwrap();
+        slot["defaults_version"] = json!(version);
+        slot["lengths"]["description_min_words"] = json!(min);
+        slot["lengths"]["description_max_words"] = json!(max);
+        slot["lengths"]["condition_max_words"] = json!(condition);
+        slot
+    }
+
+    #[test]
+    fn uch_c3a_the_pre_a29_lengths_are_upgraded_once() {
+        let read = WriterSettings::from_slot(Some(&slot(1, 60, 120, 45)));
+        assert_eq!(
+            read.lengths,
+            Lengths {
+                description_min_words: 40,
+                description_max_words: 100,
+                condition_max_words: 35,
+                ..Lengths::default()
+            }
+        );
+        assert_eq!(read.defaults_version, 2);
+        assert_eq!(read.lengths.title_max, 70);
+        assert_eq!(read.lengths.seo_title_max, 60);
+        assert_eq!(
+            (
+                read.lengths.seo_description_min,
+                read.lengths.seo_description_max
+            ),
+            (120, 155)
+        );
+        assert_eq!(read.instructions.get("English"), None);
+    }
+
+    #[test]
+    fn uch_c3b_a_changed_condition_length_is_kept() {
+        let read = WriterSettings::from_slot(Some(&slot(1, 60, 120, 50)));
+        assert_eq!(
+            (
+                read.lengths.description_min_words,
+                read.lengths.description_max_words,
+                read.lengths.condition_max_words
+            ),
+            (40, 100, 50)
+        );
+    }
+
+    #[test]
+    fn uch_c3c_a_changed_description_length_is_kept() {
+        let read = WriterSettings::from_slot(Some(&slot(1, 70, 110, 45)));
+        assert_eq!(
+            (
+                read.lengths.description_min_words,
+                read.lengths.description_max_words,
+                read.lengths.condition_max_words
+            ),
+            (70, 110, 35)
+        );
+    }
+
+    #[test]
+    fn uch_c3d_the_old_shipped_instruction_follows_and_an_own_one_is_kept() {
+        let mut old = slot(1, 40, 100, 35);
+        old["instructions"] = json!({
+            "English": {"text": format!("{}\n  ", defaults::INSTRUCTION_EN_V1), "versions": []}
+        });
+        let read = WriterSettings::from_slot(Some(&old));
+        assert_eq!(read.instructions["English"].text, None);
+        assert_eq!(
+            read.resolved_instruction("English"),
+            defaults::INSTRUCTION_EN
+        );
+        let mut mine = slot(1, 40, 100, 35);
+        mine["instructions"] = json!({"English": {"text": "My own words", "versions": []}});
+        let read = WriterSettings::from_slot(Some(&mine));
+        assert_eq!(
+            read.instructions["English"].text.as_deref(),
+            Some("My own words")
+        );
+    }
+
+    #[test]
+    fn uch_c3e_a_slot_at_2_is_read_as_stored() {
+        let read = WriterSettings::from_slot(Some(&slot(2, 60, 120, 45)));
+        assert_eq!(
+            (
+                read.lengths.description_min_words,
+                read.lengths.description_max_words,
+                read.lengths.condition_max_words
+            ),
+            (60, 120, 45)
+        );
+        assert_eq!(read.defaults_version, 2);
     }
 }

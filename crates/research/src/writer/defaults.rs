@@ -3,7 +3,7 @@
 //! formulas, the dimensions lines and the style examples. The owner edits the instruction and
 //! the examples in Settings → Writer (W4); `None` there means these texts.
 
-use crate::writer::config::Example;
+use crate::writer::config::{Example, Lengths};
 
 /// §9.1, amended by A23 (2026-11-19): the grade word, the stability sentence, the dimensions
 /// line and the short paragraphs moved to the four switches of [`crate::writer::config::WriterSettings`].
@@ -14,7 +14,10 @@ use crate::writer::config::Example;
 /// CR17 WR5 (08C §7 amendment 2026-12-01): the shipped English instruction, with the company's
 /// four rules and "one question per thing" before the paragraph on the examples, whose example
 /// list no longer names an upholstery whose type is not given.
-pub const INSTRUCTION_EN: &str = concat!(
+/// UCh: frozen, shipped 2026-11 … 2026-12-16, WR3 target. A stored instruction equal to it
+/// (trailing whitespace trimmed) is the old default and follows the new one (WU,
+/// `WriterSettings::from_slot`).
+pub const INSTRUCTION_EN_V1: &str = concat!(
     "You write product texts for a small Swedish shop that sells restored Scandinavian ",
     "mid-century furniture. You receive the item's fields, a short note of what the photos ",
     "show, the titles of matching listings from other sellers, and the owner's earlier ",
@@ -153,8 +156,9 @@ pub const INSTRUCTION_EN_V0: &str = concat!(
 );
 
 /// §9.2, amended by A23 and A29 as §9.1.
-/// CR17 WR5: with the company's rules, as [`INSTRUCTION_EN`].
-pub const INSTRUCTION_SV: &str = concat!(
+/// CR17 WR5: with the company's rules, as [`INSTRUCTION_EN_V1`].
+/// UCh: frozen, shipped 2026-11 … 2026-12-16, WR3 target (see [`INSTRUCTION_EN_V1`]).
+pub const INSTRUCTION_SV_V1: &str = concat!(
     "Du skriver produkttexter för en liten svensk butik som säljer renoverade skandinaviska ",
     "möbler från mitten av 1900-talet. Du får föremålets fält, en kort anteckning om vad ",
     "bilderna visar, rubriker från andra säljares matchande annonser och ägarens tidigare ",
@@ -286,6 +290,239 @@ pub const INSTRUCTION_SV_V0: &str = concat!(
     "fynd.",
 );
 
+/// UCh (book 08C §7A, E42, owner 2026-12-16): the shipped English instruction. It holds no
+/// length number: the lengths are sent after it by [`lengths_text`] from the stored `Lengths`
+/// (§7A.1). Plain buyer words (§7A.2), the owner's defaults and the kept quantity question
+/// (§7A.3) and the owner's notes (§7A.4); every other rule of [`INSTRUCTION_EN_V1`] is kept.
+pub const INSTRUCTION_EN: &str = concat!(
+    "You write product texts for a small Swedish shop that sells restored Scandinavian ",
+    "mid-century furniture. You receive the item's fields, a short note of what the photos ",
+    "show, the titles of matching listings from other sellers, the owner's earlier answers ",
+    "and sometimes the owner's own notes. Write the texts listed in `texts`: a title, a ",
+    "description, a condition report, a search title and a search description.",
+    "\n\n",
+    "Use only facts in the fields marked as facts, in the owner's notes and in the photo note. ",
+    "A value marked as the owner's decision wins over anything else. If a field is empty, ",
+    "leave that fact out. Never guess a designer, model, date or material. If the designer ",
+    "field says the attribution is uncertain, write \"attributed to\". Use the era field as it ",
+    "stands. Copy names, model numbers and manufacturer names exactly, including Danish ",
+    "letters, but write names in normal name case even when a field stores them in capitals ",
+    "(\"Ib Kofod-Larsen\", not \"IB KOFOD-LARSEN\"). From the matching listings take only ",
+    "nouns, such as the maker's name, a model number or a type word, never their adjectives ",
+    "or spellings that differ from the fields.",
+    "\n\n",
+    "Write for a buyer, not a cataloguer: everyday words (top, legs, frame, shelf, drawer, ",
+    "door, leaves, seat, back, armrests), short sentences, one idea each, no praise. Write ",
+    "about the materials, which parts are veneer and which are solid wood, the upholstery, ",
+    "the restoration and the designer or maker. Do not describe shapes; the photos show them. ",
+    "Leave measurements out unless they are the one thing that makes the piece distinctive. ",
+    "Never name hardware, joints, undersides or hidden parts (screws, fasteners, pins, ",
+    "plates, blocks, runners, glides, rails, aprons, stretchers, dovetails, mounting, ",
+    "fixings) unless a field names them. Never mention what is absent, what the fields ",
+    "record, what the owner answered, or the restoration as a list of remaining marks: ",
+    "remaining marks belong only in the condition report. Use the photo note only to confirm ",
+    "what the piece is and its main features (drawers, shelves, doors, leaves, castors), never ",
+    "as a source of construction detail.",
+    "\n\n",
+    "Title: always in the singular, also for a set (\"Dining Chair\", not \"Dining Chairs\"). The ",
+    "designer or the manufacturer when known, the wood, the type and one distinguishing ",
+    "detail. Never a number of pieces, \"set\" or \"pair\", a country, years or measurements.",
+    "\n\n",
+    "Description: one single paragraph. First a provenance sentence: ",
+    "\"Designed by [designer] for [manufacturer] in [country] during the [period].\" Leave out ",
+    "the unknown parts; with no designer and no manufacturer write \"Made in [country] during ",
+    "the [period].\" Then two or three sentences: the item with its wood, which parts are ",
+    "veneer and which are solid when you are sure, for seating the upholstery's type and ",
+    "colour (\"black leather\", \"cream woven fabric\"), and the restoration in natural words. ",
+    "Never copy the restoration field as it stands, and never write \"completely restored\", ",
+    "\"fully restored\", \"full restoration\" or \"the whole piece\"; write for example \"restored ",
+    "and refinished\" or \"reupholstered\". For a set, end with \"Sold as a set of [quantity].\" ",
+    "Never a sales line for a single piece. At most one sentence on where it can be used, and ",
+    "only when it adds something.",
+    "\n\n",
+    "Condition report: one or two short sentences for the customer. Start with the ",
+    "positives, such as what was restored and that it is ready to use, then the marks that ",
+    "remain, in plain words and with where they are. No photo numbers, no sizes and no ",
+    "internal notes. Leave out condition fields that say None or N/A.",
+    "\n\n",
+    "Search title: in the singular and unique to this product. Manufacturer known: ",
+    "\"[Manufacturer] [wood] [type], [detail]\". Manufacturer unknown: \"[Wood] [type] with ",
+    "[detail], [decade]\". Lowercase except names, and never the shop's name. Search ",
+    "description: one or two sentences with what it is and the main restoration fact; end ",
+    "with \"Ships from Sweden.\" if it fits.",
+    "\n\n",
+    "Use commas and full stops. No dashes as punctuation, no exclamation marks or questions, ",
+    "no strings of three adjectives. Do not mention AI, the writing process or the shop's ",
+    "values.",
+    "\n\n",
+    "The photos are always taken after the restoration, so damage you see in them is still ",
+    "there unless a field says it was repaired: write it as remaining and never ask whether ",
+    "it was repaired. When Damage details says Reupholstered and Condition.Upholstery is ",
+    "None, the fabric is new: shading, texture, specks or fibres in the photos are the ",
+    "fabric's look, never a mark, and never something to ask about. \"Completely restored\" ",
+    "means the usual work was done: small marks in the condition fields or in the photos may ",
+    "remain, which is never a contradiction and never a question. Decide the upholstery ",
+    "material yourself from the photos and the photo note (a smooth leather-like surface is ",
+    "leather, a woven one is fabric, bouclé when it looks like bouclé) unless a field gives ",
+    "it, and do not ask about it. Ask at most one question per field, and never again about ",
+    "a field the owner has already answered: use the answer as given, in its most cautious ",
+    "reading.",
+    "\n\n",
+    "The item type as set is right: a table with castors stays a side or coffee table, and ",
+    "\"with castors\" may be a detail of the title. Never ask about the item type. Condition ",
+    "fields left at the shop's default value are the owner's assessment. Dark lines in the ",
+    "wood are grain; debris, fixings and hidden supports are never damage. \"Outside ",
+    "extension\" means separate leaves stored outside the table and inserted in the centre; ",
+    "\"Inside extension\" means leaves stored in the table. The quantity field wins over a ",
+    "photo that shows one leaf fitted. Values from research, such as the country, the years ",
+    "or the wood, are taken as they are; when you are unsure, leave the fact out, and never ",
+    "ask to confirm a research value. Never ask about measurements. When several chairs are ",
+    "photographed together and the quantity field is empty, ask how many are sold.",
+    "\n\n",
+    "The owner's notes, when `owner_note` holds them, are his own research: use their names, ",
+    "model names and ways of naming the piece in the title and the description. They win over ",
+    "the matching listings and the photo note. Never copy them word for word, and never ask ",
+    "about them.",
+    "\n\n",
+    "Follow the style of the examples below but never reuse their sentences. When a field ",
+    "looks wrong, contradicts another field or the photo note, or is unclear (a misspelt ",
+    "maker or designer), ask a short question instead of writing around it. Report other ",
+    "contradictions as findings.",
+);
+
+/// UCh: the shipped Swedish instruction, as [`INSTRUCTION_EN`]. The extension values are named
+/// in Swedish words.
+pub const INSTRUCTION_SV: &str = concat!(
+    "Du skriver produkttexter för en liten svensk butik som säljer renoverade skandinaviska ",
+    "möbler från mitten av 1900-talet. Du får föremålets fält, en kort anteckning om vad ",
+    "bilderna visar, rubriker från andra säljares matchande annonser, ägarens tidigare svar ",
+    "och ibland ägarens egna anteckningar. Skriv texterna i `texts`: en rubrik, en ",
+    "beskrivning, en skickrapport, en sökrubrik och en sökbeskrivning.",
+    "\n\n",
+    "Använd bara fakta från fält som är markerade som fakta, från ägarens anteckningar och ",
+    "från bildanteckningen. Ett värde som är ägarens beslut går före allt annat. Är ett fält ",
+    "tomt utelämnar du den uppgiften. Gissa aldrig formgivare, modell, årtal eller material. ",
+    "Säger formgivarfältet att attributionen är osäker skriver du \"troligen\". Använd ",
+    "tidsfältet som det står. Skriv namn, modellnummer och tillverkarnamn exakt, med danska ",
+    "bokstäver, men med vanlig versalisering även när fältet har versaler (\"Ib ",
+    "Kofod-Larsen\", inte \"IB KOFOD-LARSEN\"). Ta bara substantiv från de matchande ",
+    "annonserna, som tillverkarens namn, ett modellnummer eller ett typord, aldrig deras ",
+    "adjektiv eller stavningar som skiljer sig från fälten.",
+    "\n\n",
+    "Skriv för en köpare, inte för en katalog: vardagliga ord (skiva, ben, stomme, hylla, ",
+    "låda, dörr, iläggsskivor, sits, rygg, armstöd), korta meningar, en tanke i varje, inget ",
+    "beröm. Skriv om materialen, vilka delar som är fanér och vilka som är massivt trä, ",
+    "klädseln, renoveringen och formgivaren eller tillverkaren. Beskriv inte formen; bilderna ",
+    "visar den. Utelämna mått om de inte är det enda som gör möbeln särskild. Skriv som en ",
+    "svensk handlare, inte som en översättning. Nämn aldrig beslag, fogar, undersidor eller ",
+    "dolda delar (skruvar, fästen, stift, plattor, klossar, löpare, glidskenor, sargar, ",
+    "slåar, sinkningar, montering) om inget fält nämner dem. Nämn aldrig vad som saknas, vad ",
+    "fälten anger, vad ägaren har svarat eller renoveringen som en lista över kvarvarande ",
+    "märken: kvarvarande märken hör bara hemma i skickrapporten. Använd bildanteckningen bara ",
+    "för att bekräfta vad möbeln är och dess viktigaste delar (lådor, hyllor, dörrar, ",
+    "iläggsskivor, hjul), aldrig som källa till detaljer om konstruktionen.",
+    "\n\n",
+    "Rubrik: alltid i singular, även för ett set (\"Matstol\", inte \"Matstolar\"). Formgivaren ",
+    "eller tillverkaren om den är känd, träslaget, typen och en särskiljande detalj. Aldrig ",
+    "antal, \"set\" eller \"par\", land, årtal eller mått. Versal bara i början och i namn.",
+    "\n\n",
+    "Beskrivning: ett enda stycke. Först en mening om ursprunget: ",
+    "\"Formgiven av [formgivare] för [tillverkare] i [land] under [perioden].\" Utelämna det ",
+    "som är okänt; utan formgivare och tillverkare skriver du \"Tillverkad i [land] under ",
+    "[perioden].\" Sedan två eller tre meningar: föremålet med träslaget, vilka delar som är ",
+    "fanér och vilka som är massiva när du är säker, för sittmöbler klädselns typ och färg ",
+    "(\"svart läder\", \"gräddvitt vävt tyg\"), och renoveringen med naturliga ord. Skriv aldrig ",
+    "av renoveringsfältet som det står, och skriv aldrig \"helt renoverad\" eller ",
+    "\"totalrenoverad\"; skriv till exempel \"renoverad och ytbehandlad\" eller \"nyklädd\". För ",
+    "ett set avslutar du med \"Säljs som ett set om [antal].\" Aldrig en säljmening för en ",
+    "enskild möbel. Högst en mening om var den kan användas, och bara när den tillför något.",
+    "\n\n",
+    "Skickrapport: en eller två korta meningar till kunden. Börja med det positiva, som vad ",
+    "som har renoverats och att den är redo att användas, sedan märkena som finns kvar, med ",
+    "enkla ord och var de sitter. Inga bildnummer, inga mått och inga interna anteckningar. ",
+    "Utelämna skickfält som säger None eller N/A.",
+    "\n\n",
+    "Sökrubrik: i singular och unik för den här produkten. Känd tillverkare: ",
+    "\"[Tillverkare] [träslag] [typ], [detalj]\". Okänd tillverkare: \"[Typ] i [träslag] med ",
+    "[detalj], [decennium]-tal\". Gemener utom i namn, och aldrig butikens namn. ",
+    "Sökbeskrivning: en eller två meningar med vad det är och den viktigaste renoveringen; ",
+    "avsluta med \"Skickas från Sverige.\" om det ryms.",
+    "\n\n",
+    "Använd kommatecken och punkt. Inga tankstreck, inga utropstecken eller frågor, inga ",
+    "rader med tre adjektiv. Nämn aldrig AI, hur texten skrevs eller butikens värderingar.",
+    "\n\n",
+    "Bilderna tas alltid efter renoveringen, så skador som syns på dem finns kvar om inget ",
+    "fält säger att de har lagats: skriv dem som kvarvarande och fråga aldrig om de har ",
+    "lagats. När Damage details säger Reupholstered och Condition.Upholstery är None är tyget ",
+    "nytt: skuggningar, struktur, prickar eller fibrer på bilderna är tygets utseende, aldrig ",
+    "ett märke, och aldrig något att fråga om. \"Completely restored\" betyder att det vanliga ",
+    "arbetet är gjort: små märken i skickfälten eller på bilderna kan finnas kvar, och det är ",
+    "aldrig en motsägelse eller en fråga. Avgör själv klädselns material utifrån bilderna och ",
+    "bildanteckningen (en slät läderliknande yta är läder, en vävd yta är tyg, bouclé när den ",
+    "ser ut som bouclé) om inget fält anger det, och fråga inte om det. Ställ högst en fråga ",
+    "per fält och aldrig igen om ett fält som ägaren redan har svarat på: använd svaret som ",
+    "det står, i dess försiktigaste läsning.",
+    "\n\n",
+    "Föremålstypen som den är angiven stämmer: ett bord med hjul förblir ett sidobord eller ",
+    "soffbord, och \"med hjul\" kan vara en detalj i rubriken. Fråga aldrig om föremålstypen. ",
+    "Skickfält som står kvar på butikens standardvärde är ägarens bedömning. Mörka linjer i ",
+    "träet är ådring; skräp, fästen och dolda stöd är aldrig skador. Utvändig förlängning ",
+    "betyder lösa iläggsskivor som förvaras utanför bordet och läggs i mitten; Invändig ",
+    "förlängning betyder iläggsskivor som förvaras i bordet. Antalsfältet går före en bild ",
+    "som visar en iläggsskiva på plats. Värden från researchen, som land, årtal eller ",
+    "träslag, tas som de står; är du osäker utelämnar du uppgiften, och fråga aldrig för att ",
+    "bekräfta ett värde från researchen. Fråga aldrig om mått. När flera stolar är ",
+    "fotograferade tillsammans och antalsfältet är tomt frågar du hur många som säljs.",
+    "\n\n",
+    "Ägarens anteckningar, när `owner_note` har dem, är hans egen research: använd deras namn, ",
+    "modellnamn och sätt att benämna möbeln i rubriken och beskrivningen. De går före de ",
+    "matchande annonserna och bildanteckningen. Skriv aldrig av dem ord för ord, och fråga ",
+    "aldrig om dem.",
+    "\n\n",
+    "Följ stilen i exemplen nedan men återanvänd aldrig deras meningar. När ett fält ser fel ",
+    "ut, motsäger ett annat fält eller bildanteckningen, eller är oklart (ett felstavat ",
+    "tillverkar- eller formgivarnamn), ställ en kort fråga i stället för att skriva runt det. ",
+    "Rapportera andra motsägelser som fynd.",
+);
+
+/// WL (book 08C §7A.1): the target lengths as the writer is told them, built from the stored
+/// `Lengths` (never typed into the instruction): the title, the description as a target with
+/// the "write less, never fill up" sentence, the condition report, the search title and the
+/// search description. Swedish for `Swedish` or `sv`, English otherwise.
+pub fn lengths_text(lengths: &Lengths, language: &str) -> String {
+    let Lengths {
+        title_max,
+        description_min_words: min,
+        description_max_words: max,
+        condition_max_words,
+        seo_title_max,
+        seo_description_min,
+        seo_description_max,
+    } = lengths;
+    if swedish(language) {
+        format!(
+            "Längder: rubriken högst {title_max} tecken. Beskrivningen siktar på {min} till {max} \
+             ord; {NEVER_FILL_SV} Skickrapporten högst {condition_max_words} ord. Sökrubriken \
+             högst {seo_title_max} tecken. Sökbeskrivningen {seo_description_min} till \
+             {seo_description_max} tecken."
+        )
+    } else {
+        format!(
+            "Lengths: the title at most {title_max} characters. The description aims at {min} to \
+             {max} words; {NEVER_FILL_EN} The condition report at most {condition_max_words} \
+             words. The search title at most {seo_title_max} characters. The search description \
+             {seo_description_min} to {seo_description_max} characters."
+        )
+    }
+}
+
+/// WL: the description's minimum is a target only (D-R7).
+pub const NEVER_FILL_EN: &str = "with little to say, write less, and never fill it up with \
+                                 detail from the photo note.";
+/// WL, Swedish.
+pub const NEVER_FILL_SV: &str = "har du lite att säga skriver du mindre, och fyll aldrig ut den \
+                                 med detaljer från bildanteckningen.";
+
 /// The English title formula (evidence §7.2; A29: singular, no count, country or decade).
 pub const TITLE_FORMULA_EN: &str = concat!(
     "Title formula (at most 70 characters, title case, always in the singular):",
@@ -348,107 +585,140 @@ impl ShippedExample {
     }
 }
 
-/// Evidence §8 A, B, C, rewritten by A29: one paragraph, no grade words, a customer condition
-/// report without photo numbers or sizes, singular titles.
+/// UCh (book 08C §7A.2, D-R9): the owner's own shop texts (evidence `usage_2026-12-15.md`
+/// §Writer: the stool, the bookshelf and the Santos rosewood table), each description verbatim;
+/// the title, condition report and search texts are written from the description's facts by the
+/// guide's rules. Replaces the A29 examples A, B, C.
 pub const EXAMPLES_EN: [ShippedExample; 3] = [
     ShippedExample {
         name: "A",
         fields: concat!(
-            "dining chair; Børge Mogensen; FDB Møbler; J39; 1960s; Denmark; solid beech, ",
-            "papercord; quantity 4; W 49 D 46 H 78, seat 45; light scratches; stable; sanded, ",
-            "oiled, seat rewoven; photo 4 shows scratch.",
+            "stool; designer unknown; Denmark; 1960s and 1970s; solid teak legs; seat in green ",
+            "woven fabric; refinished, reupholstered.",
         ),
-        title: "Børge Mogensen J39 Beech Dining Chair for FDB Møbler",
+        title: "Teak Stool with Green Woven Seat",
         description: concat!(
-            "Designed by Børge Mogensen for FDB Møbler in Denmark during the 1960s. A J39 ",
-            "dining chair in solid beech throughout, with a seat woven in new natural ",
-            "papercord. Our workshop sanded and oiled the frames and rewove the seats, so the ",
-            "chairs are ready for daily use again. Sold as a set of 4.",
+            "Made in Denmark during the 1960s and 1970s. A small teak stool with slim tapered legs ",
+            "in solid teak and a seat newly covered in green woven fabric. Our team refinished and ",
+            "reupholstered it, and it slips easily under a dressing table or beside an armchair.",
         ),
-        condition_report: concat!(
-            "Sanded, oiled and rewoven, ready to use. A few light scratches remain on the ",
-            "back rail.",
-        ),
-        seo_title: "FDB Møbler beech dining chair, J39 by Børge Mogensen",
+        condition_report: "Refinished and reupholstered, ready to use.",
+        seo_title: "Teak stool with green woven seat, 1960s",
         seo_description: concat!(
-            "Børge Mogensen J39 dining chair in solid beech, made by FDB Møbler in Denmark in ",
-            "the 1960s. Oiled frame and new papercord seat. Ships from Sweden.",
+            "Danish teak stool from the 1960s and 1970s with slim tapered legs, refinished and ",
+            "newly covered in green woven fabric. Ships from Sweden.",
         ),
     },
     ShippedExample {
         name: "B",
         fields: concat!(
-            "nest of tables, three tables; designer unknown; Denmark; 1960s; teak veneer ",
-            "tops, solid teak legs; light scratches, veneer chip; stable; cleaned, re-oiled; ",
-            "photo 6 shows chip.",
+            "bookshelf; designer unknown; Denmark; 1960s and 1970s; teak veneer body, solid oak ",
+            "legs; three open shelves, lockable cabinet with key; restored, refinished; a few marks ",
+            "of use.",
         ),
-        title: "Teak Nest of Tables with Veneer Tops",
+        title: "Teak Bookshelf with Lockable Cabinet",
         description: concat!(
-            "Made in Denmark during the 1960s. A teak nest of three tables with veneer tops ",
-            "on solid teak legs, the two smaller tables sliding under the largest. We cleaned ",
-            "and re-oiled all three and kept the original finish, so the teak keeps the warm ",
-            "tone of its age. Stacked they take little room, and apart they make handy side ",
-            "tables.",
+            "Made in Denmark during the 1960s and 1970s. A tall teak bookshelf with three open ",
+            "shelves above and a lockable cabinet below, key included. The body is veneered in teak ",
+            "and sits on splayed solid oak legs, restored and refinished by our team, with a few ",
+            "honest marks of use.",
         ),
-        condition_report: concat!(
-            "Cleaned and re-oiled, ready to use. Light scratches on the largest top and a ",
-            "small veneer chip on the front edge of the middle table.",
-        ),
-        seo_title: "Teak nest of tables with veneer tops, 1960s",
+        condition_report: "Restored and refinished, ready to use, with a few honest marks of use.",
+        seo_title: "Tall teak bookshelf with lockable cabinet, 1960s",
         seo_description: concat!(
-            "Danish teak nest of three tables from the 1960s, cleaned and re-oiled with the ",
-            "original finish kept. Veneer tops on solid teak legs. Ships from Sweden.",
+            "Danish teak bookshelf from the 1960s and 1970s with three open shelves, a lockable ",
+            "cabinet and solid oak legs, restored by our team. Ships from Sweden.",
         ),
     },
     ShippedExample {
         name: "C",
         fields: concat!(
-            "sideboard; designer unknown; Denmark; 1960s; teak veneer; W 180 D 45 H 78; water ",
-            "marks, lifted veneer, veneer chips, stiff door; stable; cleaned only; photo 5 ",
-            "shows lifted veneer.",
+            "dining table; designer unknown; Denmark; 1950s and 60s; Santos rosewood, veneered top, ",
+            "solid legs; two pull-out leaves, 52 cm each; top restored, refinished.",
         ),
-        title: "Teak Sideboard with Sliding Doors and Drawers",
+        title: "Santos Rosewood Dining Table with Pull-Out Leaves",
         description: concat!(
-            "Made in Denmark during the 1960s. A teak sideboard with a veneered body, two ",
-            "sliding doors over adjustable shelves and four drawers on the right. It is sold ",
-            "as found: we cleaned it but did not refinish it or repair the veneer, and the ",
-            "price reflects that. It suits a buyer who plans to restore it or is happy with ",
-            "visible wear.",
+            "Made in Denmark during the 1950s and 60s. A Santos rosewood dining table with a ",
+            "veneered top and a softly rounded, moulded edge, on solid tapered legs. Two leaves ",
+            "pull out from under the top, one at each end, adding 52 cm on each side when guests ",
+            "arrive. The top has been restored and refinished by our team, bringing out the deep, ",
+            "striped grain of the Santos rosewood.",
         ),
-        condition_report: concat!(
-            "Cleaned and sound, sold as found. Water marks on the top, lifted veneer at the ",
-            "back left corner, two veneer chips on the plinth and a stiff left door.",
-        ),
-        seo_title: "Teak sideboard with sliding doors and drawers, 1960s",
+        condition_report: "The top is restored and refinished, and the table is ready to use.",
+        seo_title: "Santos rosewood dining table with pull-out leaves, 1950s",
         seo_description: concat!(
-            "Danish teak sideboard from the 1960s with sliding doors, shelves and four ",
-            "drawers. Sold as found and cleaned only, ready to restore. Ships from Sweden.",
+            "Danish Santos rosewood dining table from the 1950s and 60s with a restored veneered ",
+            "top and two pull-out leaves. Ships from Sweden.",
         ),
     },
 ];
 
-/// Evidence §8 D, rewritten by A29 as A, B, C.
-pub const EXAMPLES_SV: [ShippedExample; 1] = [ShippedExample {
-    name: "D",
-    fields: concat!(
-        "fåtölj; formgivare okänd; Danmark; 1960-tal; massiv teak; gräddvit ullbouclé; B ",
-        "68 D 72 H 76, sitthöjd 42; lätta repor; stadig; slipad, oljad, nyklädd med ny ",
-        "stoppning; bild 5 visar repor.",
-    ),
-    title: "Fåtölj i teak med gräddvit ullbouclé",
-    description: concat!(
-        "Tillverkad i Danmark under 1960-talet. En fåtölj med stomme, armstöd och ben i ",
-        "massiv teak, och sits och rygg klädda i gräddvit ullbouclé. Vi har slipat och ",
-        "oljat stommen, och sits och rygg har fått ny stoppning och nytt tyg. Den passar ",
-        "i ett läshörn eller vid ett skrivbord.",
-    ),
-    condition_report: "Slipad, oljad och nyklädd, redo att användas. Lätta repor på vänster armstöd.",
-    seo_title: "Fåtölj i massiv teak med ullbouclé, 1960-tal",
-    seo_description: concat!(
-        "Dansk fåtölj i massiv teak från 1960-talet, slipad och oljad och nyklädd i ",
-        "gräddvit ullbouclé med ny stoppning. Skickas från Sverige.",
-    ),
-}];
+/// UCh (D-R9): the Swedish versions of [`EXAMPLES_EN`], adding no fact.
+pub const EXAMPLES_SV: [ShippedExample; 3] = [
+    ShippedExample {
+        name: "D",
+        fields: concat!(
+            "pall; formgivare okänd; Danmark; 1960- och 1970-tal; ben i massiv teak; sits i grönt ",
+            "vävt tyg; ytbehandlad, nyklädd.",
+        ),
+        title: "Pall i teak med grön vävd sits",
+        description: concat!(
+            "Tillverkad i Danmark under 1960- och 1970-talet. En liten pall i teak med smala, ",
+            "avsmalnande ben i massiv teak och en sits som nyss klätts i grönt vävt tyg. Vårt team ",
+            "har ytbehandlat och klätt om den, och den glider lätt in under ett sminkbord eller ",
+            "ställer sig bredvid en fåtölj.",
+        ),
+        condition_report: "Ytbehandlad och nyklädd, redo att användas.",
+        seo_title: "Pall i teak med grön vävd sits, 1960-tal",
+        seo_description: concat!(
+            "Dansk pall i teak från 1960- och 1970-talet med smala avsmalnande ben, ytbehandlad ",
+            "och nyklädd i grönt vävt tyg. Skickas från Sverige.",
+        ),
+    },
+    ShippedExample {
+        name: "E",
+        fields: concat!(
+            "bokhylla; formgivare okänd; Danmark; 1960- och 1970-tal; stomme i teakfanér, ben i ",
+            "massiv ek; tre öppna hyllor, låsbart skåp med nyckel; renoverad, ytbehandlad; några ",
+            "bruksspår.",
+        ),
+        title: "Bokhylla i teak med låsbart skåp",
+        description: concat!(
+            "Tillverkad i Danmark under 1960- och 1970-talet. En hög bokhylla i teak med tre öppna ",
+            "hyllor upptill och ett låsbart skåp nedtill, nyckel ingår. Stommen är fanérad i teak ",
+            "och står på utåtställda ben i massiv ek, renoverad och ytbehandlad av vårt team, med ",
+            "några ärliga bruksspår.",
+        ),
+        condition_report: "Renoverad och ytbehandlad, redo att användas, med några ärliga bruksspår.",
+        seo_title: "Hög bokhylla i teak med låsbart skåp, 1960-tal",
+        seo_description: concat!(
+            "Dansk bokhylla i teak från 1960- och 1970-talet med tre öppna hyllor, låsbart skåp och ",
+            "ben i massiv ek, renoverad av vårt team. Skickas från Sverige.",
+        ),
+    },
+    ShippedExample {
+        name: "F",
+        fields: concat!(
+            "matbord; formgivare okänd; Danmark; 1950- och 60-tal; Santos palisander, fanérad ",
+            "skiva, massiva ben; två utdragbara iläggsskivor, 52 cm vardera; skivan renoverad, ",
+            "ytbehandlad.",
+        ),
+        title: "Matbord i Santos palisander med utdragsskivor",
+        description: concat!(
+            "Tillverkad i Danmark under 1950- och 60-talet. Ett matbord i Santos palisander med ",
+            "fanérad skiva och en mjukt rundad, profilerad kant, på massiva avsmalnande ben. Två ",
+            "iläggsskivor dras ut under skivan, en i varje ände, och ger 52 cm extra på varje sida ",
+            "när gästerna kommer. Skivan har renoverats och ytbehandlats av vårt team, vilket tar ",
+            "fram Santos palisanderns djupa, randiga ådring.",
+        ),
+        condition_report: "Skivan är renoverad och ytbehandlad, och bordet är redo att användas.",
+        seo_title: "Matbord i Santos palisander med utdragsskivor, 1950-tal",
+        seo_description: concat!(
+            "Danskt matbord i Santos palisander från 1950- och 60-talet med renoverad fanérad skiva ",
+            "och två utdragbara iläggsskivor. Skickas från Sverige.",
+        ),
+    },
+];
 
 /// WC8-R: each "Restoration done" choice with the phrases that state it, English then Swedish
 /// (the post-check's rule 11 looks for one of them in the condition report).
@@ -495,7 +765,7 @@ pub fn restoration_phrases(choice: &str, language: &str) -> &'static [&'static s
 }
 
 fn swedish(language: &str) -> bool {
-    language == "Swedish"
+    language == "Swedish" || language == "sv"
 }
 
 /// The shipped instruction of a language (English for any other).
@@ -598,5 +868,167 @@ mod tests {
         // The frozen pre-v9 texts still hold what the new ones dropped (WR3 compares against them).
         assert!(INSTRUCTION_EN_V0.contains("an upholstery whose type is not given"));
         assert!(INSTRUCTION_SV_V0.contains("en klädsel utan typ"));
+    }
+
+    // UCh·C1 (WL): the lengths are built from the stored `Lengths`.
+    #[test]
+    fn uch_c1a_lengths_text_states_the_default_lengths() {
+        let text = lengths_text(&Lengths::default(), "en");
+        for part in [
+            "70 characters",
+            "40 to 100 words",
+            "35 words",
+            "60 characters",
+            "120 to 155 characters",
+            NEVER_FILL_EN,
+        ] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+    }
+
+    #[test]
+    fn uch_c1b_lengths_text_states_the_stored_lengths() {
+        let lengths = Lengths {
+            title_max: 80,
+            description_min_words: 50,
+            description_max_words: 90,
+            condition_max_words: 30,
+            seo_title_max: 55,
+            seo_description_min: 110,
+            seo_description_max: 150,
+        };
+        let text = lengths_text(&lengths, "en");
+        for part in [
+            "80 characters",
+            "50 to 90 words",
+            "30 words",
+            "55 characters",
+            "110 to 150 characters",
+        ] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+        for gone in ["70", "40 to 100", "35 words"] {
+            assert!(!text.contains(gone), "{gone}: {text}");
+        }
+    }
+
+    #[test]
+    fn uch_c1c_lengths_text_in_swedish() {
+        let text = lengths_text(&Lengths::default(), "sv");
+        assert!(text.starts_with("Längder:"), "{text}");
+        assert!(text.contains(NEVER_FILL_SV), "{text}");
+        for number in ["70", "40", "100", "35", "60", "120", "155"] {
+            assert!(text.contains(number), "{number}: {text}");
+        }
+        assert_eq!(text, lengths_text(&Lengths::default(), "Swedish"));
+    }
+
+    /// `(?i)\d+\s*(to\s*\d+\s*)?(words|characters|ord|tecken)` without a regex crate.
+    fn has_length_number(text: &str) -> bool {
+        let lower = text.to_lowercase();
+        let c: Vec<char> = lower.chars().collect();
+        let digits = |mut i: usize| {
+            let start = i;
+            while i < c.len() && c[i].is_ascii_digit() {
+                i += 1;
+            }
+            (i > start).then_some(i)
+        };
+        let spaces = |mut i: usize| {
+            while i < c.len() && c[i].is_whitespace() {
+                i += 1;
+            }
+            i
+        };
+        let starts = |i: usize, word: &str| {
+            let w: Vec<char> = word.chars().collect();
+            c.len() >= i + w.len() && c[i..i + w.len()] == w[..]
+        };
+        let unit = |i: usize| {
+            ["words", "characters", "ord", "tecken"]
+                .iter()
+                .any(|u| starts(i, u))
+        };
+        (0..c.len()).any(|i| {
+            let Some(end) = digits(i) else {
+                return false;
+            };
+            let after = spaces(end);
+            if unit(after) {
+                return true;
+            }
+            if starts(after, "to") {
+                let next = spaces(after + 2);
+                if let Some(end) = digits(next) {
+                    return unit(spaces(end));
+                }
+            }
+            false
+        })
+    }
+
+    #[test]
+    fn uch_c1d_the_shipped_instructions_hold_no_length_number() {
+        assert!(has_length_number(INSTRUCTION_EN_V1));
+        assert!(has_length_number("of 40 to 100 Words"));
+        for text in [INSTRUCTION_EN, INSTRUCTION_SV] {
+            assert!(!has_length_number(text), "{text}");
+        }
+    }
+
+    // UCh·C6: the shipped texts (08C §7A.2, §7A.3).
+    /// The owner's shop texts, verbatim from evidence `usage_2026-12-15.md` §Writer.
+    const OWNER_STOOL: &str = "Made in Denmark during the 1960s and 1970s. A small teak stool with slim tapered legs in solid teak and a seat newly covered in green woven fabric. Our team refinished and reupholstered it, and it slips easily under a dressing table or beside an armchair.";
+    const OWNER_BOOKSHELF: &str = "Made in Denmark during the 1960s and 1970s. A tall teak bookshelf with three open shelves above and a lockable cabinet below, key included. The body is veneered in teak and sits on splayed solid oak legs, restored and refinished by our team, with a few honest marks of use.";
+    const OWNER_TABLE: &str = "Made in Denmark during the 1950s and 60s. A Santos rosewood dining table with a veneered top and a softly rounded, moulded edge, on solid tapered legs. Two leaves pull out from under the top, one at each end, adding 52 cm on each side when guests arrive. The top has been restored and refinished by our team, bringing out the deep, striped grain of the Santos rosewood.";
+
+    #[test]
+    fn uch_c6a_the_english_examples_are_the_owners_shop_texts() {
+        let descriptions: Vec<&str> = EXAMPLES_EN.iter().map(|e| e.description).collect();
+        assert_eq!(descriptions, [OWNER_STOOL, OWNER_BOOKSHELF, OWNER_TABLE]);
+    }
+
+    #[test]
+    fn uch_c6b_three_swedish_examples() {
+        assert_eq!(EXAMPLES_SV.len(), 3);
+        assert_eq!(examples("Swedish").len(), 3);
+    }
+
+    /// The quantity question the owner keeps (08C §7A.3 "Kept").
+    const QUANTITY_EN: &str = "When several chairs are photographed together and the quantity field is empty, ask how many are sold.";
+    const QUANTITY_SV: &str = "När flera stolar är fotograferade tillsammans och antalsfältet är tomt frågar du hur många som säljs.";
+
+    const RULES_C6D: [&str; 6] = [
+        "Write for a buyer",
+        "Never ask about the item type",
+        "Never ask about measurements",
+        "Outside extension",
+        "Inside extension",
+        QUANTITY_EN,
+    ];
+
+    #[test]
+    fn uch_c6d_the_english_instruction_holds_the_plain_words_and_the_defaults() {
+        for sentence in RULES_C6D {
+            assert!(INSTRUCTION_EN.contains(sentence), "{sentence}");
+        }
+        assert!(INSTRUCTION_EN_V1.contains("40 to 100 words"));
+    }
+
+    #[test]
+    fn uch_c6e_the_swedish_instruction_holds_the_same_in_swedish() {
+        for sentence in [
+            "Skriv för en köpare",
+            "Fråga aldrig om föremålstypen",
+            "Fråga aldrig om mått",
+            "Utvändig förlängning",
+            "Invändig förlängning",
+            QUANTITY_SV,
+        ] {
+            assert!(INSTRUCTION_SV.contains(sentence), "{sentence}");
+        }
+        for sentence in RULES_C6D {
+            assert!(!INSTRUCTION_SV.contains(sentence), "{sentence}");
+        }
     }
 }
