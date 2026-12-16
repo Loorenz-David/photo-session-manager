@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCe — Framing a drawing (book `08D` §28.5, amends §20.2; changelog E40; correction UC11)
 
-**Tracker:** IMPLEMENTED (2026-12-16, claude-opus-5.5; U1 `3cdf6d60`, U2 `f8e2a6cb`, closing commit after them; all 25 rows have a boundary test; full gate green after two closing fixes (query-plan scan, id2 column list); two unrelated load flakes noted in the handoff)
+**Tracker:** APPROVED (2026-12-16, opus; review r1 APPROVED_WITH_NOTES: perimeter = the declared paths of U1 `3cdf6d60`, U2 `f8e2a6cb`, closing `b7b99890`; all 25 rows have a boundary test that fails on a wrong outcome; phase tests, illustrator suite, clippy, fmt, typecheck and the touched UI folders green (reviewer run); no assumption contradicts 08D §28.5; H1–H8 hold; 4 backlog notes)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCd_drawings_in_review.md`.)
@@ -263,3 +263,30 @@ commands), `04_change_impact.md` (append: every drawing load goes through `frame
   `id3_strip::id3_c20c` lists Frame among the large view's actions (08D §29). Closing fix: Use other's framing clear
   goes through the session key (the query-plan check flagged a scan). Tracker actor is the model that ran (the prompt
   said `codex`).
+- **2026-12-16 review r1 (Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Gate: tracker IMPLEMENTED, checkpoints
+  `3cdf6d60`, `f8e2a6cb`, `b7b99890` in `git log`. Perimeter: `git diff --stat 3cdf6d60^ b7b99890` = the handoff's
+  declared files (the plan's file lists plus the disclosed `ComposeStage.tsx`, `workspace.css`, `id3_strip.test.tsx`,
+  `id2_guide.rs`; `bindings.ts` lives at `src/services/`). Checks run once on that tree: `psm-illustrate uce_frame::`
+  3 ok; `psm-research uce_framing::` 11 ok; research `id2_ cr35_shape:: id3_` 83 ok; testkit `illustrator::` 152 ok;
+  `p01_storage_identity` 20 ok; desktop `id2_c29c` + `export_bindings` ok (bindings unchanged); clippy `-D warnings`,
+  fmt, typecheck clean; vitest workspace + form + compose 101 files / 689 ok. The full-suite stamp stands (one
+  `p29 c8b` render-job flake, unrelated). **Verified correct:** `frame.rs` matches MC-28 as `render.rs` does it (turn
+  index map `(H0−1−y, x)`, flip after the turns in the turned frame, straighten `s = c + R(−θ)(p − c)`, MC-27 rounding);
+  `map_point`/`unmap_point` are exact inverses (continuous turn `(h0−y, x)` agrees with the pixel-centre map; the
+  forward straighten is the transpose); the C1(b) deviation is a real plan defect, and the corrected fixture tests the same
+  rule. Every session-drawing reader goes through `framed_of`/`framed_drawing`: line changes, value changes, shape
+  redraw, not on piece, points get/set, keep as guide, render, the run's compose. The model stages (check, spots,
+  example) and accept stay on the unframed layer (FR.6 (1)). Geometry and `human_points` are stored unframed
+  (`compose_framed` → `unmap_geometry`; `points_set` unmaps). FR.3: `put_illustration` clears on a new `drawing_id`,
+  `swap_attempts` on Use other, and the run keeps the framing only for `delivery.existing` with the same `drawing_id`.
+  C6 goes through `store_redrawn` → `DrawingChange::Redrawn`. `frame_set` validates with `mechanisms::composition::
+  validate` on the PNG's size and refuses `split`. Tests read per row: each asserts the row's outcome at its boundary
+  and would fail on a wrong one (portrait/landscape and byte equality for framed vs unframed; parsed framing; counts of
+  the log line and the event; mapped points against `map_point` of the stored ends; the UI rows assert the exact call
+  and its JSON). Assumptions: none contradicts 08D §28.5 (Frame on to check / needs check / needs points only is a
+  narrowing reported to the owner). H1–H8: no external write, no RAW touched, the pixel work is the illustrator's own
+  composition (08D) and adds nothing to photos, commands thin, no `psm-*` dependency in `psm-illustrate` (HD7).
+  **Notes** (`backlog_uc_illustrator/UCe_drawing_framing.md`): (1) the photo tool's picture applies an odd turn + flip
+  in the opposite order from the MC-28 renderers (pre-existing, now reaches drawings; read, not probed); (2) `frame_set`
+  writes framing and the row in two transactions; (3) frameable states listed twice; (4) plan lesson on C1(b).
+  Probe files: none (flow.md §4: no mutation probes).
