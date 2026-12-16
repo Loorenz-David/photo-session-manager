@@ -10,7 +10,9 @@ import type { Item } from '@/services/items';
 import { addResearchSite, exportResearch, removeResearchSite, reorderResearchSites, resetResearchSettings, setResearchSecrets, type ResearchSecretsState } from '@/services/research';
 import { pickFolder, saveResearchSettings, type ResearchSettings } from '@/services/settings';
 import { ShopFieldPicker, shopFieldsOf } from './ShopFieldPicker';
-import { freshRead, keptOrRead, reads } from '@/lib/query';
+import { freshRead, keptOrRead, reads, trustChanged } from '@/lib/query';
+import { TrustList } from './TrustList';
+import { RESEARCH_TRUST_LIST } from './trustWords';
 
 /** The three research keys, by the account each is stored under (master_plan_research §3, §6.6). */
 const KEYS = [
@@ -232,6 +234,26 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
     }
   };
 
+  /**
+   * UCj (08A §7B.1, D-R15): a "Doesn't need my approval" switch saves at once through the section's save; the switch
+   * shows the new state at once and the old one again when the save fails (the error line says why). A saved change is
+   * read again by the form, research status and sessions' counts where shown.
+   */
+  const saveTrust = async (trusted_keys: string[]) => {
+    const before = research.trusted_keys;
+    setResearch(current => ({ ...current, trusted_keys }));
+    try {
+      const saved = await saveResearchSettings({ ...research, trusted_keys });
+      setResearch(current => ({ ...current, trusted_keys: saved?.trusted_keys ?? trusted_keys }));
+      setError(null);
+      void trustChanged();
+    } catch (failure) {
+      setResearch(current => ({ ...current, trusted_keys: before }));
+      setError(message(failure));
+    }
+  };
+  const fieldLabels = Object.fromEntries(definitions.map(definition => [definition.key, definition.label]));
+
   const stages = Object.entries(research.stages);
   const editStage = (name: string, patch: Partial<ResearchSettings['stages'][string]>) =>
     edit({ stages: { ...research.stages, [name]: { ...research.stages[name], ...patch } } });
@@ -397,6 +419,8 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
           chosen={research.fill_keys} eligible={researchFillable} onChange={keys => edit({ fill_keys: keys })} />
         {research.fill_keys.length === 0 && <p className="health-detail">No field is chosen: research will not fill anything.</p>}
       </div>
+      <TrustList name={RESEARCH_TRUST_LIST} keys={research.fill_keys} labels={fieldLabels} trusted={research.trusted_keys}
+        onChange={keys => void saveTrust(keys)} />
 
       <div role="group" aria-label="Source link field" className="flex flex-col gap-2">
         <label htmlFor="source-link-field">Source link field</label>

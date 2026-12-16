@@ -162,4 +162,6 @@ export const qk = {
   workItem: (sessionId: number) => ['work', 'item', sessionId] as const,
   /** MTC2/UCf: the run's drawings (every view's item drawing or example and its placed lines), one read per run and drawings revision. */
   measuringDrawings: (runId: number, ruleId: number | null, drawingsRev: number) => ['measuring', 'drawings', runId, ruleId, drawingsRev] as const,
+  /** UCj (08A §7B.2): the records ("a of n approved unchanged") of the listed fields, one read per list of keys. */
+  trustRecords: (keys: readonly string[]) => ['research', 'trust-records', keys.join(',')] as const,
 };
