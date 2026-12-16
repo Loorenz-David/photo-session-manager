@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCj — Trusted fields, screens (book `08A` §7B.1–7B.4; `08C` §7A.5; E41; corrections "UC12–13 screens")
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, codex, implement r1: U1 1cc60c4e, U2 872d9d1e; 21 rows tested in `ucj_trust_switches` and `ucj_review_lists`; build, typecheck, npm test green; no Rust change)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCi_trusted_fields.md`.)
@@ -205,3 +205,28 @@ In this worktree, on scratch data (`cd apps/desktop && PSM_DATA_DIR=$HOME/psm-uc
 5. Switch both off: the values wait for review again.
 
 ## Review log
+
+### 2026-12-16 — implement r1 (runner implementer, Claude Opus 5.5)
+- **Built.** U1: `trustWords.ts`, `TrustList.tsx` (rows: name, the kit `Switch` "Doesn't need my approval", the record from
+  one `reads.trustRecords(keys)` read); Settings › Research shows it under "Fields research fills" over `fill_keys`,
+  Settings › Writer as a group "Texts that need no approval" over the five texts (condition report key from
+  `condition_report_key`); a switch saves at once (`saveResearchSettings` / `writerSettingsSave`), puts the old state
+  back and shows the section's error line on a refusal, and on success calls `trustChanged()` (prefix invalidation of
+  `['form']`, `['research','status']`, `['research','overview']`, `refetchType: 'active'`). `qk.trustRecords`,
+  `reads.trustRecords`, `trustChanged` appended. U2: `waitsForReview`, `acceptedByAll`, `trustedSuggestion` in
+  `useReviewDecisions.ts`; `toReview`, `reviewEntries`, `acceptable`, `acceptAllKeys`, the Research panel's count read
+  them; the optimistic accept sets `waits_for_review: false`; `reviewWords.ts` `trustedNote(n)` under "All checked ✓" /
+  "Nothing to confirm". Guide 01, 02, 04 updated.
+- **Assumptions.** (1) `waitsForReview(v)` = `ai` ∧ `suggested` ∧ (`waits_for_review ?? true`) rather than the plan's
+  `waits_for_review ?? (ai ∧ suggested)`: the same answer for every server row (the server sets `true` only on live `ai`
+  `suggested` rows), and the existing fixtures, which UCi gave `waits_for_review: true` on accepted and human values
+  too, keep today's lists with no fixture edit. (2) The Research switch saves the section's shown block with the new
+  `trusted_keys` (as the plan says), so other unsaved edits on the page are saved with it; the Writer switch likewise
+  saves the shown writer settings (the banned-words box's unsaved text is not included, it is saved by Save). (3) The
+  Research trust list sits just below the "Fields research fills" group (inside it would change that group's list items,
+  which `r13_research_fills` counts). (4) The list's names and the help line ("Fields that need no approval", "Texts
+  that need no approval", one explanatory sentence) are new texts in `trustWords.ts`. (5) While records load, the
+  record cell is empty.
+- **Deviations.** `FormDialog.tsx` gains one prop line passing `trusted={trustedSuggestions}` to `AiReviewTab` (and the
+  count beside the selectors); `AiReviewTab.tsx` gains the optional prop `trusted` besides the two empty-state lines —
+  the tab has no other way to know the trusted count. No fixture edits, no Rust change.
