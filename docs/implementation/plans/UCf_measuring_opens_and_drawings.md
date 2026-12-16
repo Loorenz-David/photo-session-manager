@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCf — Measuring opens on Dimensions, the item's drawing (book `10I` §Corrections after a work day 11–13; E43; corrections UC18–UC19)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, codex → claude-opus fallback: U1–U2 built, the 30 rows tested, closing gate green)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The first milestone of lane R:
 no gate.)
@@ -259,3 +259,36 @@ npm run tauri -- dev`), with an item type that has views and lines set up and a 
    one's.
 
 ## Review log
+
+### 2026-12-16 · implement r1 (U1 by Codex gpt-6-sol, checkpoint `3d1ac13d`; Codex ran out of usage mid-U2, the runner continued on Claude Opus, which finished U2 and verified both units)
+**Built.** U1: `property_filled` (PF) with the C1 unit tests; `MeasureCtx.needs_properties` (renamed), read only when
+arming; `properties::needs_properties(h, s) -> bool` over `session_actions::fields` (the set fields, not the count keys);
+`AppHandles::measuring_drawings` reads `IllustratorApi::list` once and, per view in guide order, the illustration's
+`points_get` layer and placed lines (parts lines folded per D-R3), any refusal/removed/failed/no card → the example branch
+unchanged; the phone `view_drawing` serves the view's current drawing from `measuring_drawings` when the sha matches,
+else 404. U2: `RunView.drawings_rev` (`#[serde(default)]`), `MeasuringService::drawings_changed`, run ids seeded
+`max(1, seed_ms) × 1000`; `AppEvent::GuideSaved { item_type }` emitted by `illustrator_guide_saved`, an arm in the Tauri
+event match that sends nothing; the runtime's `Observer` queues `IllustrationsChanged`, `GuideExampleChanged`,
+`GuideSaved` → `drawings_changed` (log `measuring.drawings_changed run=<id> rev=<n>`); `MeasuringRunDto.drawings_rev`
+(`#[serde(default)]`), bindings regenerated; window `qk`/`reads.measuringDrawings(runId, ruleId, drawingsRev)` and phone
+`pk`/`useMeasuringDrawings(…, drawingsRev)` with `placeholderData: keepPreviousData`; fixtures gain `drawings_rev: 0`;
+guide rows (01, 02, 04).
+**Tests strengthened during verification (U1 rows).** C3(a)/C4(d): the fixture's item drawing now has an outline (a
+blank page has no silhouette, so `points_get` left every line unplaced and the old C3(a) compared `None` with `None`);
+both Front lines are placed by hand and their exact fractions and dimension ids are asserted; C3(c): asserts Front's
+**example** path and sha (the old test compared only width/height, which the item drawing shared) and covers "waiting,
+no drawing row" as `state='drawing', drawing_id=NULL`; C3(a)'s state is `needs_check` as the row says; C4(a) asserts the
+listed sha is not the example's; C4(d) follows the command body (the open run's session → `measuring_drawings`).
+**Assumptions.** (1) `needs_properties` answers true (Properties) when its read fails (no item, a store error): the page
+that lets the person fix the item is the safe one. (2) The window/phone read keeps the previous drawing with
+`placeholderData: keepPreviousData` (the plan's delegated choice). (3) `MeasuringRunDto.drawings_rev` carries
+`#[serde(default)]` like `RunView`'s, so its Deserialize binding is optional. (4) `01_product.md` had no measuring row;
+one vocabulary row "Measuring run" was added.
+**Deviations.** One undeclared re-derivation, same kind as the declared `mt1_c5f`: `mt1_run.rs`
+`mt1_c6f_an_old_run_id_cannot_type_into_the_new_run` `open(..) == 2` → `== old + 1` (literal run id; the row's point,
+the old id refused, unchanged). The U1 test strengthening lands in the U2 checkpoint (U1 was committed before
+verification; no history rewrite).
+**Closing gate.** `npm run build` ok · `cargo test --workspace --no-fail-fast` run as `--exclude psm-testkit` (ok) then
+`-p psm-testkit` (2759/2762; the 3 failures `mg7_c6a`, `p29 c8b`, `p50 c6b` are timing flakes outside this milestone,
+all pass re-run alone) · clippy ok · fmt ok · typecheck ok · `npm test` 2354/2354.
+

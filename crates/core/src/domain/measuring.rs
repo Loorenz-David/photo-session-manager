@@ -57,6 +57,8 @@ pub struct RunView {
     /// drawings by it, so a property that switches the rule shows that rule's drawings (owner 2026-12-13).
     #[serde(default)]
     pub rule_id: Option<i64>,
+    #[serde(default)]
+    pub drawings_rev: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

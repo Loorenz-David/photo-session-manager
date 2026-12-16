@@ -47,6 +47,10 @@ pub struct MeasuringRunDto {
     #[serde(default)]
     #[specta(type = Option<specta_typescript::Number>)]
     pub rule_id: Option<i64>,
+    /// 10I §13: moves when the run's drawings change (an illustration, an example, a view's lines).
+    #[serde(default)]
+    #[specta(type = specta_typescript::Number)]
+    pub drawings_rev: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]

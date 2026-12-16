@@ -4,6 +4,11 @@ use psm_core::{
     domain::dimension_guide::{ExampleState, ViewExample},
     services::{dimension_guide::DimensionGuideService, templates::TemplatesService},
 };
+use psm_core::{
+    domain::measuring::{MeasuringSnapshot, View},
+    events::AppEvent,
+    ports::events::EventSink,
+};
 use psm_infra::imaging::ImageOpsImpl;
 use psm_research::illustrator::files::{GuideFiles, IllustrationFiles};
 use psm_testkit::{TestApp, phone::TestPhone, tape::TestTape};
@@ -51,16 +56,27 @@ fn fixture() -> (TestApp, TestTape, i64, i64, i64, i64) {
         .unwrap();
         guide.line_set(view, dimension, spec).unwrap();
     }
-    let image = RgbaImage::from_pixel(100, 80, Rgba([255, 255, 255, 255]));
-    let mut png = std::io::Cursor::new(Vec::new());
-    DynamicImage::ImageRgba8(image)
-        .write_to(&mut png, ImageFormat::Png)
-        .unwrap();
-    let bytes = png.into_inner();
+    // The example is a blank page; the item's drawing has an outline (a dark block), so its lines can be placed.
+    let png = |image: RgbaImage| {
+        let mut png = std::io::Cursor::new(Vec::new());
+        DynamicImage::ImageRgba8(image)
+            .write_to(&mut png, ImageFormat::Png)
+            .unwrap();
+        png.into_inner()
+    };
+    let blank = RgbaImage::from_pixel(100, 80, Rgba([255, 255, 255, 255]));
+    let mut drawn = blank.clone();
+    for x in 20..80 {
+        for y in 20..60 {
+            drawn.put_pixel(x, y, Rgba([0, 0, 0, 255]));
+        }
+    }
     let sha = IllustrationFiles::new(&a.app.paths.root)
-        .put_png(&bytes)
+        .put_png(&png(drawn))
         .unwrap();
-    let example_sha = GuideFiles::new(&a.app.paths.root).put_png(&bytes).unwrap();
+    let example_sha = GuideFiles::new(&a.app.paths.root)
+        .put_png(&png(blank))
+        .unwrap();
     for view_id in [front, side] {
         a.store()
             .view_example_set(&ViewExample {
@@ -80,17 +96,77 @@ fn fixture() -> (TestApp, TestTape, i64, i64, i64, i64) {
         VALUES (?1,?2,1,?3,'styled','findings',1)", params![session, item, sha]).unwrap();
     let drawing_id = db.last_insert_rowid();
     db.execute("INSERT INTO illustrations(session_id,item_id,view_id,drawing_id,source_photo_id,state,changed_at)
-        VALUES (?1,?2,?3,?4,1,'to_check',1)", params![session, item, front, drawing_id]).unwrap();
+        VALUES (?1,?2,?3,?4,1,'needs_check',1)", params![session, item, front, drawing_id]).unwrap();
     let illustration_id = db.last_insert_rowid();
     (a, t, session, front, side, illustration_id)
 }
 
-#[test]
-fn ucf_c3a_item_drawing_is_read_with_its_lines() {
-    let (a, _t, session, front, _, id) = fixture();
+/// One placed line: (line id, dimension id, end a, end b), ends as fractions of the drawing.
+type PlacedLine = (i64, i64, (f64, f64), (f64, f64));
+
+/// Places both Front lines by hand (fractions of the drawing) and returns them, in guide order.
+fn place_front(a: &TestApp, front: i64, id: i64) -> Vec<PlacedLine> {
+    let lines: Vec<_> = DimensionGuideService::new(a.store())
+        .get("table")
+        .unwrap()
+        .lines
+        .into_iter()
+        .filter(|l| l.view_id == front)
+        .collect();
+    assert_eq!(lines.len(), 2);
+    let placed: Vec<_> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            let y = 0.25 + 0.5 * i as f64;
+            (l.id, l.dimension_id, (0.125, y), (0.875, y))
+        })
+        .collect();
+    let points: serde_json::Map<_, _> = placed
+        .iter()
+        .map(|(line, _, a, b)| (line.to_string(), json!({"a": [a.0, a.1], "b": [b.0, b.1]})))
+        .collect();
+    Connection::open(a.app.paths.db())
+        .unwrap()
+        .execute(
+            "UPDATE illustrations SET human_points=?1 WHERE id=?2",
+            params![serde_json::Value::Object(points).to_string(), id],
+        )
+        .unwrap();
+    placed
+}
+
+/// The view's example answer, as `measuring_drawings` gave it at `bbd5adc9`: (path, sha).
+fn example_of(a: &TestApp, view: i64) -> (std::path::PathBuf, String) {
     let api = a.app.illustrator.as_ref().unwrap();
-    let place = api.points_get(id).unwrap();
-    let got = a.app.handles().measuring_drawings(session).unwrap();
+    let shot = DimensionGuideService::new(a.store())
+        .get("table")
+        .unwrap()
+        .views
+        .into_iter()
+        .find(|v| v.id == view)
+        .unwrap()
+        .container_id
+        .unwrap();
+    (
+        api.example_path(view, shot).unwrap().unwrap(),
+        api.example_get(view, shot)
+            .unwrap()
+            .unwrap()
+            .drawing_sha
+            .unwrap(),
+    )
+}
+
+/// C3(a)'s expected Front answer, checked against one read of the drawings.
+fn assert_item_drawing(
+    a: &TestApp,
+    got: &psm_core::domain::measuring::MeasuringDrawings,
+    front: i64,
+    id: i64,
+    placed: &[PlacedLine],
+) {
+    let place = a.app.illustrator.as_ref().unwrap().points_get(id).unwrap();
     let front_view = &got.views[0];
     assert_eq!(front_view.view_id, front);
     let file = front_view.drawing.as_ref().unwrap();
@@ -98,13 +174,36 @@ fn ucf_c3a_item_drawing_is_read_with_its_lines() {
         (&file.path, file.width, file.height),
         (&place.drawing_path, place.width, place.height)
     );
-    assert_eq!(file.sha, file.path.file_stem().unwrap().to_str().unwrap());
-    assert_eq!(front_view.lines.len(), 2);
-    for (got, want) in front_view.lines.iter().zip(place.lines.iter()) {
-        assert_eq!(got.line_id, want.line_id);
-        assert_eq!(got.a.as_ref().map(|p| (p.x, p.y)), want.a);
-        assert_eq!(got.b.as_ref().map(|p| (p.x, p.y)), want.b);
-    }
+    assert_eq!(
+        file.sha,
+        place.drawing_path.file_stem().unwrap().to_str().unwrap()
+    );
+    assert_ne!(file.sha, example_of(a, front).1);
+    let lines: Vec<_> = front_view
+        .lines
+        .iter()
+        .map(|l| {
+            (
+                l.line_id,
+                l.dimension_id,
+                l.a.as_ref().map(|p| (p.x, p.y)),
+                l.b.as_ref().map(|p| (p.x, p.y)),
+            )
+        })
+        .collect();
+    let want: Vec<_> = placed
+        .iter()
+        .map(|(line, dim, a, b)| (*line, *dim, Some(*a), Some(*b)))
+        .collect();
+    assert_eq!(lines, want);
+}
+
+#[test]
+fn ucf_c3a_item_drawing_is_read_with_its_lines() {
+    let (a, _t, session, front, _, id) = fixture();
+    let placed = place_front(&a, front, id);
+    let got = a.app.handles().measuring_drawings(session).unwrap();
+    assert_item_drawing(&a, &got, front, id, &placed);
 }
 
 #[test]
@@ -137,29 +236,35 @@ fn ucf_c3b_an_unillustrated_view_uses_its_example() {
 }
 
 #[test]
-fn ucf_c3c_removed_or_failed_item_drawing_falls_back() {
-    let (a, _t, session, _, _, id) = fixture();
+fn ucf_c3c_removed_failed_or_undrawn_item_drawing_falls_back() {
+    let (a, _t, session, front, _, id) = fixture();
+    let (path, sha) = example_of(&a, front);
     let db = Connection::open(a.app.paths.db()).unwrap();
+    let front_file = |label: &str| {
+        let got = a.app.handles().measuring_drawings(session).unwrap();
+        assert_eq!(got.views[0].view_id, front, "{label}");
+        let file = got.views[0].drawing.clone().unwrap();
+        assert_eq!(
+            (file.path, file.sha),
+            (path.clone(), sha.clone()),
+            "{label}"
+        );
+    };
     for state in ["removed", "failed"] {
         db.execute(
             "UPDATE illustrations SET state=?1 WHERE id=?2",
             params![state, id],
         )
         .unwrap();
-        let got = a.app.handles().measuring_drawings(session).unwrap();
-        let file = got.views[0].drawing.as_ref().unwrap();
-        assert_eq!((file.width, file.height), (100, 80), "{state}");
+        front_file(state);
     }
-    db.execute("DELETE FROM illustrations WHERE id=?1", [id])
-        .unwrap();
-    let waiting = a.app.handles().measuring_drawings(session).unwrap();
-    assert_eq!(
-        (
-            waiting.views[0].drawing.as_ref().unwrap().width,
-            waiting.views[0].drawing.as_ref().unwrap().height
-        ),
-        (100, 80)
-    );
+    // Waiting: the illustration is being drawn, no drawing row yet (`points_get` refuses).
+    db.execute(
+        "UPDATE illustrations SET state='drawing', drawing_id=NULL WHERE id=?1",
+        [id],
+    )
+    .unwrap();
+    front_file("waiting");
 }
 
 #[test]
@@ -275,6 +380,7 @@ fn ucf_c4a_phone_serves_the_item_drawing_listed_by_drawings() {
         .unwrap();
     let expected = a.app.handles().measuring_drawings(session).unwrap();
     let file = expected.views[0].drawing.as_ref().unwrap();
+    assert_ne!(file.sha, example_of(&a, front).1);
     let (phone, token) = phone(&a, &t);
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -390,18 +496,122 @@ fn ucf_c4c_phone_serves_the_other_views_example() {
 }
 
 #[test]
-fn ucf_c4d_mac_drawings_read_uses_the_item_drawing() {
-    let (a, _t, session, front, _, _) = fixture();
-    let got = a.app.handles().measuring_drawings(session).unwrap();
-    assert_eq!(got.views[0].view_id, front);
+fn ucf_c4d_mac_drawings_command_reads_the_item_drawing() {
+    let (a, t, session, front, _, id) = fixture();
+    let placed = place_front(&a, front, id);
+    let run = t.runtime.open(View::Mac, session).unwrap().run.unwrap();
+    // `measuring_drawings_get(run_id)`'s body: the open run of that id → its session's drawings.
+    let open = t.runtime.snapshot().run.unwrap();
+    assert_eq!(open.run_id, run.run_id);
+    let got = a.app.handles().measuring_drawings(open.session_id).unwrap();
+    assert_item_drawing(&a, &got, front, id, &placed);
+}
+
+fn changes(t: &TestTape) -> Vec<MeasuringSnapshot> {
+    t.events()
+        .into_iter()
+        .filter_map(|e| match e {
+            AppEvent::MeasuringChanged { snapshot } => Some(snapshot),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn ucf_c5a_illustration_change_refreshes_its_open_run() {
+    let (a, t, session, _, _, _) = fixture();
+    let before = t.runtime.open(View::Mac, session).unwrap();
+    let count = changes(&t).len();
+    a.app.handles().events.emit(AppEvent::IllustrationsChanged {
+        session_id: session,
+    });
+    t.runtime.pump().unwrap();
+    let after = changes(&t);
+    assert_eq!(after.len(), count + 1);
+    let now = &after[count];
+    assert!(now.rev > before.rev);
+    let (old, new) = (before.run.unwrap(), now.run.as_ref().unwrap());
+    assert_eq!((old.drawings_rev, new.drawings_rev), (0, 1));
     assert_eq!(
-        got.views[0]
-            .drawing
-            .as_ref()
-            .unwrap()
-            .path
-            .extension()
-            .unwrap(),
-        "webp"
+        (new.run_id, new.page, new.position),
+        (old.run_id, old.page, old.position)
+    );
+}
+
+#[test]
+fn ucf_c5b_other_sessions_illustration_does_not_refresh() {
+    let (a, t, session, _, _, _) = fixture();
+    t.runtime.open(View::Mac, session).unwrap();
+    let count = changes(&t).len();
+    a.app.handles().events.emit(AppEvent::IllustrationsChanged {
+        session_id: session + 1,
+    });
+    t.runtime.pump().unwrap();
+    assert_eq!(changes(&t).len(), count);
+    assert_eq!(t.runtime.snapshot().run.unwrap().drawings_rev, 0);
+}
+
+#[test]
+fn ucf_c5c_example_and_guide_changes_each_refresh() {
+    let (a, t, session, front, _, _) = fixture();
+    t.runtime.open(View::Mac, session).unwrap();
+    let count = changes(&t).len();
+    a.app.handles().events.emit(AppEvent::GuideExampleChanged {
+        view_id: front,
+        container_id: 1,
+    });
+    a.app.handles().events.emit(AppEvent::GuideSaved {
+        item_type: "table".into(),
+    });
+    t.runtime.pump().unwrap();
+    let got = changes(&t);
+    assert_eq!(got.len(), count + 2);
+    assert_eq!(got[count].run.as_ref().unwrap().drawings_rev, 1);
+    assert_eq!(got[count + 1].run.as_ref().unwrap().drawings_rev, 2);
+}
+
+#[test]
+fn ucf_c5d_no_open_run_emits_no_drawing_change() {
+    let (a, t, session, front, _, _) = fixture();
+    let id = t
+        .runtime
+        .open(View::Mac, session)
+        .unwrap()
+        .run
+        .unwrap()
+        .run_id;
+    t.runtime.done(id).unwrap();
+    let count = changes(&t).len();
+    for event in [
+        AppEvent::IllustrationsChanged {
+            session_id: session,
+        },
+        AppEvent::GuideExampleChanged {
+            view_id: front,
+            container_id: 1,
+        },
+        AppEvent::GuideSaved {
+            item_type: "table".into(),
+        },
+    ] {
+        a.app.handles().events.emit(event);
+    }
+    t.runtime.pump().unwrap();
+    assert_eq!(changes(&t).len(), count);
+}
+
+#[test]
+fn ucf_c5e_guide_saved_emits_one_internal_event() {
+    let (a, t, _, _, _, _) = fixture();
+    let before = t.events().len();
+    a.app.illustrator.as_ref().unwrap().guide_saved("table");
+    let events = t.events();
+    assert_eq!(
+        events[before..]
+            .iter()
+            .filter(|e| matches!(e,
+        AppEvent::GuideSaved { item_type } if item_type == "table"))
+            .count(),
+        1
     );
 }

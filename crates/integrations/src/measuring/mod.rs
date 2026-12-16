@@ -58,7 +58,11 @@ impl EventSink for Observer {
     fn emit(&self, event: AppEvent) {
         if matches!(
             event,
-            AppEvent::SessionChanged { .. } | AppEvent::ActiveSessionChanged { .. }
+            AppEvent::SessionChanged { .. }
+                | AppEvent::ActiveSessionChanged { .. }
+                | AppEvent::IllustrationsChanged { .. }
+                | AppEvent::GuideExampleChanged { .. }
+                | AppEvent::GuideSaved { .. }
         ) {
             self.0.push(Input::App(event));
         }
@@ -160,7 +164,7 @@ impl MeasuringRuntime {
         // MC-MT10: the same change notice the Mac form's write makes.
         let item_changed = |id| h.kept.item_changed(id);
         // 10I §11: only an empty set field, or a missing item type, asks for Properties.
-        let needs_properties = |session| properties::needs_properties(&h, session).unwrap_or(true);
+        let needs_properties = |session| properties::needs_properties(&h, session);
         let ctx = MeasureCtx {
             store: h.store.as_ref(),
             clock: self.clock.as_ref(),
@@ -269,6 +273,14 @@ impl MeasuringRuntime {
             }
             Input::App(AppEvent::ActiveSessionChanged { session_id }) => {
                 self.with_ctx(holder, |run, ctx| run.active_changed(ctx, session_id))?;
+            }
+            Input::App(AppEvent::IllustrationsChanged { session_id }) => {
+                self.with_ctx(holder, |run, ctx| {
+                    run.drawings_changed(ctx, Some(session_id)).map(drop)
+                })?;
+            }
+            Input::App(AppEvent::GuideExampleChanged { .. } | AppEvent::GuideSaved { .. }) => {
+                self.with_ctx(holder, |run, ctx| run.drawings_changed(ctx, None).map(drop))?;
             }
             Input::App(_) => {}
         }

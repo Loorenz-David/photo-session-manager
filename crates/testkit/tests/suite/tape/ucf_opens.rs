@@ -1,5 +1,7 @@
 use super::{counted, put, round_rule, table};
 use psm_core::domain::measuring::{Page, Position, View};
+use psm_core::ports::clock::Clock;
+use psm_testkit::tape::TestTape;
 use serde_json::json;
 
 #[test]
@@ -93,4 +95,59 @@ fn ucf_c2e_filling_while_open_waits_for_continue() {
             .page,
         Page::Dimensions
     );
+}
+
+#[test]
+fn ucf_c6a_run_id_uses_the_clock_seed() {
+    let (a, _, session, _) = table();
+    a.clock.advance(5);
+    let t = TestTape::start(&a);
+    assert_eq!(a.clock.now_ms(), 5);
+    let run = t.runtime.open(View::Mac, session).unwrap().run.unwrap();
+    assert_eq!(run.run_id, 5_000);
+}
+
+#[test]
+fn ucf_c6b_restarted_services_use_different_clock_seeds() {
+    let (a, _, session, _) = table();
+    a.clock.advance(5);
+    let first = TestTape::start(&a);
+    let first_id = first
+        .runtime
+        .open(View::Mac, session)
+        .unwrap()
+        .run
+        .unwrap()
+        .run_id;
+    a.clock.advance(1);
+    let second = TestTape::start(&a);
+    let second_id = second
+        .runtime
+        .open(View::Mac, session)
+        .unwrap()
+        .run
+        .unwrap()
+        .run_id;
+    assert_eq!((first_id, second_id), (5_000, 6_000));
+}
+
+#[test]
+fn ucf_c6c_one_service_assigns_consecutive_ids_even_with_zero_seed() {
+    let (_a, t, session, _) = table();
+    let first = t
+        .runtime
+        .open(View::Mac, session)
+        .unwrap()
+        .run
+        .unwrap()
+        .run_id;
+    t.runtime.done(first).unwrap();
+    let second = t
+        .runtime
+        .open(View::Mac, session)
+        .unwrap()
+        .run
+        .unwrap()
+        .run_id;
+    assert_eq!((first, second), (1_000, 1_001));
 }

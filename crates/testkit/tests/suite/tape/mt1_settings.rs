@@ -356,17 +356,15 @@ fn mt1_c19ab_properties_adds_count_field_and_rejects_unrelated_field() {
 #[test]
 fn mt1_c19d_header_uses_barcode_when_sku_is_empty() {
     let (a, t, session, item) = table();
-    assert_eq!(
-        t.runtime
-            .open(View::Mac, session)
-            .unwrap()
-            .run
-            .unwrap()
-            .header
-            .id_line,
-        "T-1"
-    );
-    t.runtime.done(1).unwrap();
+    let id = t
+        .runtime
+        .open(View::Mac, session)
+        .unwrap()
+        .run
+        .unwrap()
+        .run_id;
+    assert_eq!(t.runtime.snapshot().run.unwrap().header.id_line, "T-1");
+    t.runtime.done(id).unwrap();
     let conn = rusqlite::Connection::open(a.app.paths.db()).unwrap();
     conn.execute(
         "UPDATE items SET sku = '', barcode = '4006381333931' WHERE id = ?1",

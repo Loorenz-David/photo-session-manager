@@ -3325,6 +3325,7 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     serde_json::json!({"candidates": candidates}),
                 );
             }
+            AppEvent::GuideSaved { .. } => {}
         }
     }
     /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.

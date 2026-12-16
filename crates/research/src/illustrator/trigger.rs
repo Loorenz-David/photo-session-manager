@@ -72,6 +72,9 @@ impl ResearchService {
         if let Ok(mut state) = self.state.lock() {
             state.illustrator.guide_saved.insert(item_type.to_owned());
         }
+        self.events.emit(psm_core::events::AppEvent::GuideSaved {
+            item_type: item_type.to_owned(),
+        });
     }
 
     /// Each container of the session's template → the photo placed in it now (DI5.2: the

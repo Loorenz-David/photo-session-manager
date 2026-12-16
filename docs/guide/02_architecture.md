@@ -2650,6 +2650,29 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 A list count with no valid count field comes from the answer held for that step in the open run, then the stored list length when it has entries (10I §Corrections 4). The current step freezes its count for that visit.
 
+**Opening page, the item's drawing, drawings refresh, run ids (UCf, 10I §Corrections 11–13).** Only arming reads the
+page: `MeasureCtx.needs_properties` (was `has_properties`) is the closure `with_ctx` builds over
+`measuring/properties.rs` `needs_properties(h, session)`: true when the item's type is blank or some key of
+`session_actions::fields` (the set fields; **not** `properties::fields`, which adds MC-MT12's count keys) has a form
+value that is not `psm_core::mechanisms::measuring::property_filled` (live, valid, not null/blank/`[]`; provenance and
+confidence never matter); a read error opens Properties. Joining keeps the run's page. `AppHandles::measuring_drawings`
+calls `IllustratorApi::list(session)` once and, per guide view in order, reads the view's illustration (a card with an
+`illustration_id`, state not `removed`/`failed`) with `points_get` (the drawing layer as
+`illustrations/render/<sha256>.webp`, its stem is the `sha`; each line's placed ends as fractions, a parts line folded to
+one line from part 1's `a` to the last part's `b` when every part is placed, else unplaced); any `points_get` refusal or
+no card → the view's example branch unchanged (views mix). The phone's `view_drawing` serves the view's current drawing
+from `measuring_drawings` when the query `sha` matches it (one path for both sources), else 404 `not_found`.
+`RunView.drawings_rev` is 0 at arming; the runtime's `Observer` also queues `IllustrationsChanged { session_id }`
+(→ `MeasuringService::drawings_changed(Some(session))`, only the run of that session), `GuideExampleChanged` and
+`AppEvent::GuideSaved { item_type }` (→ `drawings_changed(None)`); each bump emits one whole snapshot (log
+`measuring.drawings_changed run=<id> rev=<n>`), no run → nothing. `GuideSaved` is raised by
+`ResearchService::illustrator_guide_saved` (every Settings › Dimensions/Views save that tells the illustrator) and is
+internal: the Tauri event match forwards nothing. The window keys the drawings
+`qk.measuringDrawings(runId, ruleId, drawingsRev)` and the phone `pk.measuringDrawings(…)`, both with
+`placeholderData: keepPreviousData` so the old drawing stays while the new key loads. `MeasuringService::new(seed_ms)`
+seeds the first run id at `max(1, seed_ms) × 1000` like `rev` (+1 per run), so a restart never reuses an id or a kept
+drawings key.
+
 ### The Mac measuring popup (MT2)
 
 `features/measuring/MeasuringHost` is mounted once in `App` (inside every route's tree). It shows `MeasuringPopup` while the
@@ -2663,7 +2686,7 @@ StrictMode). The popup draws only the snapshot: Properties (`measuring_propertie
 `writeAnswer(qk.measuringProperties(s))`), then Dimensions (`DimensionsStep`: the list, the current `StepCard`, the
 `CountQuestion` while `asking_count`, Done; a row of a step with `measured = false` that is not current shows "Not
 measured" with a warning dot, MTC2), the drawing (`StepDrawing`, MTC2: the **view's example drawing** from the run's one
-read `measuring_drawings_get` → `qk.measuringDrawings(runId)`, every file preloaded with `new Image()`, the previous
+read `measuring_drawings_get` → `qk.measuringDrawings(runId, ruleId, drawingsRev)` (UCf: the item's own drawing per view, else the example), every file preloaded with `new Image()`, the previous
 drawing kept until the next has loaded; all the view's placed lines drawn over it as SVG, the current one highlighted
 with its value; a step with no line and Done show the first view's drawing whole; a view with no ready example says
 "No drawing for this view yet — make one in Settings › Views"; zoomed with `lib/measuring/zoom.ts` `zoomToLine`, the

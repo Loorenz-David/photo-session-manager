@@ -2890,6 +2890,8 @@ export type MeasuringRunDto_Deserialize = {
 	notice?: MeasuringNoticeDto | null,
 	views: MeasuringViewsDto,
 	rule_id?: number | null,
+	/**  10I §13: moves when the run's drawings change (an illustration, an example, a view's lines). */
+	drawings_rev?: number,
 };
 
 export type MeasuringRunDto_Serialize = {
@@ -2906,6 +2908,8 @@ export type MeasuringRunDto_Serialize = {
 	notice: MeasuringNoticeDto | null,
 	views: MeasuringViewsDto,
 	rule_id: number | null,
+	/**  10I §13: moves when the run's drawings change (an illustration, an example, a view's lines). */
+	drawings_rev: number,
 };
 
 /**  MC-MT11's snapshot (`psm_core::domain::measuring::MeasuringSnapshot`). */

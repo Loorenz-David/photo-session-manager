@@ -423,3 +423,10 @@ none: `continue`, `done` are left to the answer) and its send on both screens (`
 `features/measuring/runAction.ts` `sendRunAction`). Tests: `cd apps/desktop && npx vitest run src/phone/__tests__/mtc3_*
 src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
 
+**The measuring run's drawings and opening page (UCf, 10I §Corrections 11–13).** Change the item's drawing read or
+`points_get`'s file naming → also `AppHandles::measuring_drawings`, the phone `view_drawing` sha check and
+`crates/testkit/tests/suite/tape/ucf_drawings.rs`. Add an event that changes a view or an illustration → also the
+measuring runtime's `Observer` (`crates/integrations/src/measuring/mod.rs`, `drawings_changed`), or an open run keeps
+showing the old drawing. Change what counts as a filled field → `property_filled` (`mechanisms/measuring.rs`) and
+`properties::needs_properties`, which reads the set fields of `session_actions::fields` only (adding the count fields
+there would send count-only types back to Properties).

@@ -17,7 +17,11 @@ pub struct PropertiesView {
     pub item_types: Vec<String>,
 }
 
-pub fn needs_properties(h: &AppHandles, session_id: i64) -> Result<bool> {
+pub fn needs_properties(h: &AppHandles, session_id: i64) -> bool {
+    needs_properties_read(h, session_id).unwrap_or(true)
+}
+
+fn needs_properties_read(h: &AppHandles, session_id: i64) -> Result<bool> {
     let Some(item_id) = session_actions::item_of(h, session_id)? else {
         return Ok(true);
     };
