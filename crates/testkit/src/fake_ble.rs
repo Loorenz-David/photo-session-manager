@@ -175,7 +175,8 @@ impl BleLink for ScriptedLink {
         Ok(())
     }
     async fn subscribe(&mut self, peer: &str, characteristic: Uuid) -> Result<(), LinkError> {
-        self.call(format!("subscribe:{peer}:{characteristic}")).await
+        self.call(format!("subscribe:{peer}:{characteristic}"))
+            .await
     }
     async fn mtu(&mut self, peer: &str) -> Result<u16, LinkError> {
         self.call(format!("mtu:{peer}")).await?;

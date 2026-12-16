@@ -134,7 +134,12 @@ fn ucg_c3b_attend_with_nothing_held_scans_then_connects_at_sight() {
     rig.tape.step();
     assert_eq!(
         rig.calls_from(from),
-        ["power".to_string(), "forget".into(), retrieve(), start_scan()]
+        [
+            "power".to_string(),
+            "forget".into(),
+            retrieve(),
+            start_scan()
+        ]
     );
     assert_eq!(rig.status(), Some(TapeStatus::Searching));
 
@@ -183,7 +188,12 @@ fn ucg_c3c_a_held_tape_with_another_serial_is_ignored() {
     rig.tape.step();
     assert_eq!(
         rig.calls_from(from),
-        ["power".to_string(), "forget".into(), retrieve(), start_scan()]
+        [
+            "power".to_string(),
+            "forget".into(),
+            retrieve(),
+            start_scan()
+        ]
     );
     assert_eq!(rig.status(), Some(TapeStatus::Searching));
     assert!(!rig.statuses().contains(&TapeStatus::Connected));
@@ -273,7 +283,10 @@ fn ucg_c4c_a_hanging_subscribe_fails_the_attempt_and_the_fast_schedule_continues
     let calls = rig.calls_from(from);
     assert_eq!(rig.count(from, &connect), 1);
     // The attempt ended at the hanging subscribe: the peer is let go, nothing is connected.
-    let subscribe = calls.iter().position(|c| c.starts_with("subscribe:")).unwrap();
+    let subscribe = calls
+        .iter()
+        .position(|c| c.starts_with("subscribe:"))
+        .unwrap();
     assert_eq!(calls[subscribe + 1..], [format!("disconnect:{PEER}")]);
     assert!(!rig.statuses().contains(&TapeStatus::Connected));
 
@@ -341,7 +354,12 @@ fn ucg_c5d_bluetooth_back_on_while_attending_rereads_forgets_and_retrieves() {
     rig.tape.step();
     assert_eq!(
         rig.calls_from(from),
-        ["power".to_string(), "forget".into(), retrieve(), start_scan()]
+        [
+            "power".to_string(),
+            "forget".into(),
+            retrieve(),
+            start_scan()
+        ]
     );
     assert_eq!(rig.status(), Some(TapeStatus::Searching));
 }
@@ -384,7 +402,10 @@ fn ucg_c6b_attend_off_returns_to_the_slow_phase() {
     assert_eq!(rig.calls_from(from), ["stop_scan"]);
     rig.clock.advance(1);
     rig.tape.step();
-    assert_eq!(rig.calls_from(from), ["stop_scan".to_string(), start_scan()]);
+    assert_eq!(
+        rig.calls_from(from),
+        ["stop_scan".to_string(), start_scan()]
+    );
     rig.clock.advance(10_000);
     rig.tape.step();
     assert_eq!(

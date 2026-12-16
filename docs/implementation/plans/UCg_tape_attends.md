@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCg — The tape attends while measuring (book `10I` §Corrections after a work day 14–16; E43; correction UC20)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, opus (pipeline-implementer), U1–U3 built; closing gate green: workspace 4701 passed, clippy, fmt, typecheck, npm test 2356 passed)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCf_measuring_opens_and_drawings.md`.)
@@ -313,3 +313,36 @@ Record what you saw (pass or what happened) in `docs/intention/evidence/reekon_t
   is not run a third time: the second round said the plan can be built and its four points are folded in verbatim.
 
 ## Review log
+
+### 2026-12-16 · implement r1 (Claude Opus 5.5, `pipeline-implementer`; checkpoints U1 `9eb4b5d2`, U2 `d9234b25`, U3 `8b795e15`)
+**Built.** U1: `TapeStatus::Searching` (wire `searching`, text "Searching — press the tape's button"),
+`TapeStatusDto::Searching`; `ReconnectPolicy` gains `attending` (kept across `stop()`), `Phase::Attend`,
+`PolicyAction::Retrieve`, `ATTEND_RETRY_MS`, `ATTEND_RETRY_EVERY_MS`, `set_attending`, and the attend branches of
+`on_disconnect`, `on_reconnect`, `on_seen`, `on_connect_failed`, `on_serial_mismatch`, `next_deadline`, `next`; every
+non-attending path is unchanged (`mt5_c4a/b/c` pass untouched). U2: `TapePort::attend` (DevTape/NoTape nothing, FakeTape
+`TapeCall::Attend`); `BleLink::retrieve_connected`/`power`/`forget` (`BtleplugLink`: `retrieve_peripherals` with a
+services selector, each peer into the peers map; `adapter_state`; `clear_peripherals` + emptied peers and notification
+maps); `ReekonTape`: `Command::Attend`, the `Retrieve` arm, `STEP_TIMEOUT_MS` + `set_step_timeout_ms`, a `bounded` helper
+around every link call of `sequence`, every `disconnect`, and also scan/retrieve/power/forget (L9); Retry and `PoweredOn`
+after `PoweredOff` re-read `power()` and `forget()` (not while connected, tested before Retry drops the peer);
+`ScriptedLink` `retrieved`/`power`/`hang`. U3: `MeasuringRuntime::follow_runs` (inside `with_ctx` after every action,
+and in `wake`), `set_sleep_inhibitor` (`manual`: a no-op inhibitor; `start`: `IokitSleepInhibitor`), `TestTape.sleep`;
+the two `[data-status='searching']` dot selectors; bindings regenerated; guide 01–04.
+**Assumptions.** (1) P2: the adapter reads the policy through two `pub fn` queries, `attending()` and `fast_searching()`
+(a fast phase still scanning with no sighting, no failure, no attempt). (2) `attend(true)` when the policy is already
+attending does nothing more (the book's "nothing when … already searching"). (3) `attend(true)` when the last event said
+Bluetooth off but `power()` says on: the flag is set and the policy enters the attend phase at once (`on_reconnect`),
+"exactly what Retry does"; `power()` saying off shows `bluetooth_off` and only records the flag. (4) `attend(true)`
+clears `denied` and retries the link like Retry; it does not clear `ignored` (not named in AT.1). (5) AT.6 on a
+`PoweredOn` event runs only while the adapter is looking for a chosen tape (no `power`/`forget` with no tape chosen).
+(6) In the attend phase the scan of a wait stops just before the attempt (`StopScan` then `Connect`, as the fast phase
+at a sighting). (7) L13 only: while attending the `Disconnected` branch skips `Reconnecting`; Retry and `PoweredOn` still
+show `Reconnecting` before the policy's `Searching` (same step). (8) L10/L11/L12/L14/L15 as delegated: k restarts at
+attend entry; the scan runs during every wait; one retrieved peer per retrieve, ignored ones skipped; a failed sleep
+hold is logged `measuring.sleep hold error=…`; the phone C8 test uses the fake-Mac harness. (9) A missing `power()`
+answer (error or bound) keeps the last event's state.
+**Deviations.** (a) U1 added a no-op `PolicyAction::Retrieve` arm to `adapter.rs` (compiler-required; U2 replaced it).
+(b) The declared `mt5_c6b` re-derivation landed in U3, not U2: its new outcome needs the runtime to tell the port that
+a run is open (U3), so in U2 it still passed with its old outcome. `mt5_c6c` was re-derived in U2 as declared. No other
+`mt5_*` test changed. (c) The C1(h) row has its own test `ucg_c1h_…` (the `mt5_c4a` input after attending was set and
+cleared while connected, the same exact trace) besides `mt5_c4a` unchanged.

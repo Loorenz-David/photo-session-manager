@@ -76,12 +76,16 @@ pub enum NeedsActionReason {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum TapeStatus {
-    Disconnected { reason: DisconnectedReason },
+    Disconnected {
+        reason: DisconnectedReason,
+    },
     Connecting,
     Syncing,
     Connected,
     Reconnecting,
-    NeedsAction { reason: NeedsActionReason },
+    NeedsAction {
+        reason: NeedsActionReason,
+    },
     /// UCg (10I §Corrections 14): the adapter attends while a measuring run is open and has not
     /// reached the tape yet.
     Searching,
