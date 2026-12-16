@@ -277,7 +277,18 @@ this file; a phase plan is never patched into divergence.
      `forget()`), then the policy enters the **attend phase**: first `Retrieve` (the adapter calls `retrieve_connected([SYNC])`; a returned peer becomes the target and an attempt starts
      at once, status `connecting`/`reconnecting` as `phase_status` says); with none, status `searching` and a continuous
      scan (Battery filter, as today). A fast phase still searching becomes the attend phase without restarting its
-     scan. Connected, or no chosen tape → nothing but remembering `attending`.
+     scan (v2, projection L1): it pushes `Retrieve` and `Status(Searching)`, no new `StartScan`, so a run opened in the
+     first minute after launch or after a disconnect still takes a tape macOS holds connected. Any other fast phase
+     (failed, or waiting to retry after a sighting) and the slow phase enter the attend phase as above. Entering the
+     attend phase restarts its failure count k at 0 and clears a pending attempt. Connected → nothing but remembering.
+     **Where `attending` lives (v2, projection L2):** the policy keeps an `attending` flag that `set_attending` sets
+     and that `stop()` does **not** clear; `set_attending(true)` while the policy is `Idle` only records it (the adapter
+     calls it on every `attend(on)`, a tape chosen or not). `on_reconnect` and `on_disconnect` while the flag is set
+     enter the attend phase (`Retrieve`, `Status(Searching)`, `StartScan` unless scanning), not the fast phase, so
+     `Use(Some)`, Retry, a `PoweredOn` after `PoweredOff` and a disconnect all attend while a run is open. `power()` and
+     `forget()` run only on `attend(true)` (a tape chosen, not connected, not stopped), Retry and `PoweredOn` (AT.6),
+     never on `Use` or a disconnect. While attending, the adapter's `Disconnected` branch shows no `Reconnecting`
+     before the policy's `Searching` (L13).
   2. In the attend phase: the scan runs whenever no attempt runs; the first sighting of the chosen tape with no attempt
      due starts one at once; after the k-th failed attempt (k ≥ 1, reported at the attempt's start instant `t`) the next
      attempt is due at `t + ATTEND_RETRY_MS[min(k, 4) − 1]` for k ≤ 4 and `t + ATTEND_RETRY_EVERY_MS` after, to the
@@ -290,10 +301,12 @@ this file; a phase plan is never patched into divergence.
      `disconnected · away` if the tape was seen since start, else `needs_action · not_found`; the scan stops; the next
      10 s scan starts at `now + SLOW_EVERY_MS`. While connected: nothing.
   5. Every link call of the connect sequence and every `disconnect` is bounded by `STEP_TIMEOUT_MS`; an elapsed bound is
-     a failed attempt (`LinkError::TimedOut`); an elapsed `disconnect` drops the peer handle as disconnected.
+     a failed attempt (`LinkError::TimedOut`); an elapsed `disconnect` drops the peer handle as disconnected. The
+     implementer may bound the other link calls (`retrieve_connected`, `power`, `forget`, `start_scan`, `stop_scan`) too;
+     no row (L9).
   6. On Retry (`Command::Reconnect`) and on a `PoweredOn` event after `PoweredOff`, the adapter calls `power()` and uses
      its answer instead of the last event (`PoweredOff` → `needs_action · bluetooth_off`, nothing else), then `forget()`
-     (not while a peer is connected), then proceeds as today (fast phase, or attend phase when attending). Retry while
+     (not while a peer is connected — tested **before** Retry drops the peer, L6), then proceeds as today (fast phase, or attend phase when attending). Retry while
      the last event said `PoweredOff` but `power()` answers `PoweredOn` reconnects (the latent no-op of the evidence).
   Not attending: every behaviour of MC-MT5 at `bbd5adc9` is unchanged.
 - **AW — attending and awake follow the open runs (`10I` §14–15).** After every runtime action and `wake()`, the
@@ -503,6 +516,9 @@ Each plan file's **Tracker** line is that milestone's row (sessions change only 
 | **Total** | **12** | **44** | **153** | | | | |
 
 ## 12. Log
+- **v2 (2026-12-16, orchestrator).** UCg projection r0 amendments L1–L15 folded in: AT.1 retrieve on a still-searching
+  fast phase; `attending` kept by the policy across `stop()`, entered from `on_reconnect`/`on_disconnect`; AT.5 other
+  calls may be bounded; AT.6 forget test before Retry drops the peer. No book change (each point is 10I §14 as written).
 - **v1 (2026-12-16, planner).** Created from the book amendments E41–E43 and lane R of `corrections_2026-12-16.md`.
   Planning findings beyond the list (verified at `bbd5adc9`): `points_get` renders the drawing layer to a
   content-addressed file (`render_to_file`), so the item's drawing has a stable sha without a new illustrator method;

@@ -126,13 +126,16 @@ exhaustive match the compiler names.
 1. `TapeStatus::Searching` (serde `searching`), `status_text` per §4.2, `TapeStatusDto` mapping.
 2. `set_attending(on, now)`: on → per AT.1 (from Idle-with-target, Slow, or a Fast that already failed: enter
    `Phase::Attend`, push `Retrieve`, then `Status(Searching)` and `StartScan` unless scanning; from a Fast still looking:
-   become Attend without a new `StartScan`, `Status(Searching)`); Connected → remember only. Off → per AT.4 (Attend →
+   become Attend with `Retrieve` and `Status(Searching)`, no new `StartScan`); Idle → record only; Connected → remember
+   only. Entering Attend restarts k at 0 and clears a pending attempt (L10). The flag survives `stop()`; `on_reconnect`
+   and `on_disconnect` while it is set enter Attend (master plan AT.1, v2). Off → per AT.4 (Attend →
    `Slow { anchor: now, k: 1 }`, `StopScan`, the away/not_found status by `ever_seen`); Connected → remember only.
-   The policy does not know whether a tape is chosen: the adapter calls `set_attending(true)` only with a chosen tape
-   (U2) and keeps `Idle` otherwise.
-3. Attend branches: `on_disconnect` while attending → Attend (as step 2's entry); `on_seen` → an attempt now if none is
+   The policy does not know whether a tape is chosen: the adapter calls `set_attending(on)` on every `attend(on)`; with
+   no tape chosen the policy is `Idle` and only records the flag.
+3. Attend branches: `on_disconnect` and `on_reconnect` while attending → Attend (as step 2's entry); `on_seen` → an attempt now if none is
    due; `on_connect_failed` → the next attempt due per AT.2 (k-th failure → `ATTEND_RETRY_MS[min(k,4)−1]`, then
-   `ATTEND_RETRY_EVERY_MS`), `Status(Searching)`, scan again while waiting; never a `ConnectFailed`/`NotFound`/`Away`
+   `ATTEND_RETRY_EVERY_MS`), `Status(Searching)`, scan again while waiting (also when Attend is entered from a fast phase
+   waiting after a sighting, L11); never a `ConnectFailed`/`NotFound`/`Away`
    status; `next_deadline` covers the attempt due.
 4. Keep every non-attending path byte-for-byte; the `mt5_c4*` unit tests must pass unchanged.
 
@@ -140,9 +143,9 @@ exhaustive match the compiler names.
 | Row | Boundary | Input | Exact outcome | Trace |
 |---|---|---|---|---|
 | UCg·C1(a) | `ReconnectPolicy` (unit; the file's `trace` helper) | a slow phase (fast phase ended unseen); `set_attending(true, t)` | actions at `t`: `Retrieve`, `Status(Searching)`, `StartScan`; then `Wait` | 10I §14 "first ask the system for a connected tape, else scan continuously"; AT.1 |
-| UCg·C1(b) | the same | attending, a sighting at 0 s, every attempt failing (`on_connect_failed` at its start), traced 0–40 s | `Connect` at 0, 1, 3, 7, 15, 23, 31 s exactly; between attempts `Status(Searching)` (once per wait, no repeats); no other status | 10I §14 "1, 2, 4, 8 s, then every 8 s"; AT.2 |
+| UCg·C1(b) | the same | attending, a sighting at 0 s, every attempt failing (`on_connect_failed` at its start), traced 0–40 s | `Connect` at 0, 1, 3, 7, 15, 23, 31, 39 s exactly (filter the trace to `Connect` and `Status`); between attempts `Status(Searching)` (once per wait, no repeats); no other status | 10I §14 "1, 2, 4, 8 s, then every 8 s"; AT.2 |
 | UCg·C1(c) | the same | as C1(b), traced to 300 s | `Connect` every 8 s to the end; never `Status(NeedsAction{ConnectFailed})`, `Status(NeedsAction{NotFound})`, `Status(Disconnected{Away})`; `wants_scan()` true at every wait | 10I §14 "never gives up while a run is open"; D-R6 |
-| UCg·C1(d) | the same | a fast phase at 5 s, still scanning, no sighting; `set_attending(true)` | `Status(Searching)` only — no second `StartScan`, no `Retrieve` | AT.1 "becomes the attend phase without restarting its scan" |
+| UCg·C1(d) | the same | a fast phase at 5 s, still scanning, no sighting; `set_attending(true)` | `Retrieve`, `Status(Searching)` — no second `StartScan` | AT.1 (v2, L1) "becomes the attend phase without restarting its scan"; 10I §14 "it first asks the system" |
 | UCg·C1(e) | the same | `on_connected`; `set_attending(true)`; then `on_disconnect(t)` | nothing at `set_attending`; at the disconnect: `Retrieve`, `Status(Searching)`, `StartScan` | AT.1 "Connected → nothing", AT.3 |
 | UCg·C1(f) | the same | attending, never seen; `set_attending(false, t)` at 20 s | `StopScan`, `Status(NeedsAction{NotFound})`; next `StartScan` at `t + 60 s` (and not before) | AT.4 |
 | UCg·C1(g) | the same | attending, seen once, an attempt failed; `set_attending(false, t)` | `StopScan`, `Status(Disconnected{Away})`; next `StartScan` at `t + 60 s` | AT.4 |
@@ -180,26 +183,31 @@ None new (the adapter's rows are behaviour rows over `ScriptedLink`).
    identifiers: None, services: Some(services) })` → their ids (each also lands in the peers map, as a scanned one);
    `adapter_state()` → `LinkState`; `clear_peripherals()` and an emptied peers map. `ScriptedLink` per §4.2.
 3. Adapter: `attend(on)` → only when a tape is chosen and the engine is not stopped by `update_needed`/`protocol`;
-   `attend(true)` while not connected and not already searching first does Retry's `power()` / `forget()` (AT.1, AT.6),
-   then `policy.set_attending(on, now)`; `Retrieve` → `link.retrieve_connected(vec![SYNC])`; the first returned peer becomes the
+   `attend(true)` with a chosen tape, not connected and not stopped first does Retry's `power()` / `forget()` (AT.1,
+   AT.6; `PoweredOff` → `bluetooth_off` and the policy only records the flag), then `policy.set_attending(on, now)`;
+   with no tape chosen it only calls `policy.set_attending(on, now)` (no link call). `Use(Some)`, Reconnect and
+   `PoweredOn` call `on_reconnect` as today, which attends when the flag is set (AT.1 v2). While attending the
+   `Disconnected` branch skips `Reconnecting` (L13). Retrieved peers in `ignored` are skipped; the first remaining
+   peer becomes the target; one retrieve tries one peer (L12); `Retrieve` → `link.retrieve_connected(vec![SYNC])`; the first returned peer becomes the
    target and `policy.on_seen(now)` (a retrieved peer is a sighting); none → nothing (the policy's scan follows). Log
    `tape.attend on=`, `tape.retrieve found=`.
 4. Wrap every link call of `sequence` and every `disconnect` in `tokio::time::timeout(step_timeout)`; elapsed → a
    failed attempt (`LinkError::TimedOut`), log `tape.step_timeout step=<name>`; an elapsed `disconnect` drops the peer
    handle as disconnected.
 5. Reconnect command and `PoweredOn` after `PoweredOff` per AT.6 (`power()` first; `forget()` only when no peer is
-   connected).
+   connected — that test is taken **before** Retry's `drop_peer`, L6). Bounding `retrieve_connected`, `power`,
+   `forget`, `start_scan`, `stop_scan` too is the implementer's choice (L9).
 6. Re-derive `mt5_c6b` / `mt5_c6c` (and only what §How to work allows); run the unit commands.
 
 ### Criteria (4 criteria, 13 rows)
 | Row | Boundary | Input | Exact outcome | Trace |
 |---|---|---|---|---|
-| UCg·C3(a) | `ReekonTape` over `ScriptedLink` (`ucg_attend.rs`), a tape chosen, not connected, Bluetooth on (`Script.power` unset = on) | `Script.retrieved = [PEER]` (the chosen tape, serial matching); `attend(true)`; step | calls start `power`, `forget`, `retrieve:<SYNC>`, then the connect sequence to `PEER` (no `start_scan` before it); final status `Connected` | 10I §14 "on the run's open … exactly what Retry does", "first asks the system for a tape it still holds connected"; AT.1 |
+| UCg·C3(a) | `ReekonTape` over `ScriptedLink` (`ucg_attend.rs`). **Rig start for C3, C5(d), C6 (L4):** tape chosen (`use_device`, `step`), clock +60 s and `step` (the fast phase ended unseen: `NotFound`, scan stopped); Bluetooth on (`Script.power` unset = on). Calls and events are counted from `attend(true)` (C3, C6) or from the trigger (C5) | `Script.retrieved = [PEER]` (the chosen tape, serial matching); `attend(true)`; step | calls start `power`, `forget`, `retrieve:<SYNC>`, then the connect sequence to `PEER` (no `start_scan` before it); final status `Connected` | 10I §14 "on the run's open … exactly what Retry does", "first asks the system for a tape it still holds connected"; AT.1 |
 | UCg·C3(b) | the same | `retrieved = []`; `attend(true)`; step | calls `[power, forget, retrieve:<SYNC>, start_scan:<BATTERY>]`; status `Searching`; then an advert of the chosen tape → the connect sequence starts at once; `Connected` | AT.1, AT.2 |
 | UCg·C3(c) | the same | `retrieved = [OTHER]` whose Serial Number is not the chosen device id | the attempt ends as a serial mismatch; `OTHER` is ignored; `start_scan:<BATTERY>` follows; status `Searching`; never `Connected` to `OTHER` | MC-MT13 (Serial Number), §7.3 "no advert" |
 | UCg·C3(d) | the same | no tape chosen; `attend(true)` | no link call; status unchanged | AT.1 "no chosen tape → nothing" |
-| UCg·C4(a) | the same, `set_step_timeout_ms(50)` | attending; the tape seen; `Script.hang = "discover"` | the attempt ends after the bound (calls show `discover` then the next attempt's `connect` after the 1 s wait on the manual clock); status `Searching` between; no `Reconnecting` that stays | 10I §14 "every Bluetooth step is time-bounded"; AT.5 |
-| UCg·C4(b) | the same | connected; `hang = "disconnect"`; a forced disconnect (Use another tape) | `disconnect` recorded once; after the bound the handle is dropped and the next tape's attempt starts (`connect:<NEW>` recorded) | AT.5 |
+| UCg·C4(a) | the same, `set_step_timeout_ms(50)` | attending; the tape seen; `Script.hang = "discover"` | the attempt ends after the bound (calls show `discover` then the next attempt's `connect` after the 1 s wait on the manual clock, as a subsequence); the status after the elapsed attempt is `Searching` | 10I §14 "every Bluetooth step is time-bounded"; AT.5 |
+| UCg·C4(b) | the same | not attending; connected; `hang = "disconnect"`; Use another tape NEW (a second peer id and device id via `fixtures::tape_advert`); before NEW's attempt set `reads[SERIAL_NUMBER]` to NEW's device id and push NEW's advert after the `Use` (L5) | `disconnect:<PEER>` recorded once; after the bound the handle is dropped and NEW's attempt starts (`connect:<NEW>` recorded) | AT.5 |
 | UCg·C4(c) | the same, not attending | `hang = "subscribe"`, tape seen | the attempt fails after the bound and the MC-MT5 fast schedule continues (next `connect` after 1 s) | AT.5 applies always |
 | UCg·C5(a) | the same, not attending | `PoweredOff` event; then the system (script `power = PoweredOn`) without a `PoweredOn` event; Retry | calls `[power, forget, start_scan:<BATTERY>]`; status `Reconnecting` | 10I §14 "Retry re-reads Bluetooth and forgets stale handles"; AT.6 (the evidence's no-op) |
 | UCg·C5(b) | the same | `PoweredOff`; `power = PoweredOff`; Retry | calls `[power]`; status `NeedsAction{BluetoothOff}` | AT.6 |
@@ -237,17 +245,18 @@ None new.
    hold|release`.
 2. `TestTape::start` / `start_following` bind a `FakeSleepInhibitor` into `sleep`.
 3. CSS: add `[data-status='searching']` to the muted dot selectors on both screens.
-4. Regenerate bindings; guide rows; unit commands; closing gate.
+4. Regenerate bindings; guide rows; unit commands; closing gate. If `SleepInhibitor::hold` fails, log
+   `measuring.sleep hold error=…` and continue (L14).
 
 ### Criteria (2 criteria, 6 rows)
 | Row | Boundary | Input | Exact outcome | Trace |
 |---|---|---|---|---|
-| UCg·C7(a) | `MeasuringRuntime` with `FakeTape` and `FakeSleepInhibitor` (`ucg_runtime.rs`, `TestTape`) | open a run | `fake.calls()` ends with `Attend(true)`; `sleep.held()` true; `sleep.holds()` = 1 with reason `"Measuring with the tape"` | 10I §14 "while a run is open", §15 "the Mac stays awake"; AW |
-| UCg·C7(b) | the same | then `done(run_id)` | `Attend(false)` recorded once; `sleep.held()` false | AW |
-| UCg·C7(c) | the same | open item A, then open item B (a rearm: A's run closes, B's opens in one action); then the phone joins B | no `Attend` call after the first; `sleep.holds()` still 1 | AW "a rearm calls nothing" |
+| UCg·C7(a) | `MeasuringRuntime` with `FakeTape` and `FakeSleepInhibitor` (`ucg_runtime.rs`, `TestTape`) | open a run | `fake.calls()` ends with `Attend(true)`; `sleep.held()` = `Some("Measuring with the tape")`; `sleep.holds()` = 1 | 10I §14 "while a run is open", §15 "the Mac stays awake"; AW |
+| UCg·C7(b) | the same | then `done(run_id)` | `Attend(false)` recorded once; `sleep.held()` = `None` | AW |
+| UCg·C7(c) | the same | open item A, then the rearm route of `mt1_run.rs` `mt1_c5f` (same session, the item swapped without an event, then `open`: A's run closes and B's opens in one action); then the phone joins B (L8) | no `Attend` call after the first; `sleep.holds()` still 1 | AW "a rearm calls nothing" |
 | UCg·C7(d) | the same | the fake tape reports status `Searching` during a run | the app's health has no `tape` entry (only `NeedsAction` sets it, as at `bbd5adc9`) | D-R5 |
-| UCg·C8(a) | Mac `TapeMenu.tsx` (`vi.mock('@/services/measuring')`) | tape state `{status: 'searching', text: "Searching — press the tape's button"}` | the menu shows that text; its `.mt-menu-dot` has `data-status="searching"` | 10I §14 "both screens show the words" |
-| UCg·C8(b) | phone `TapeDrawer.tsx` (`vi.mock('../api')`) | the same state over the phone's tape message | `tape-status` shows the same text; `.pm-dot` has `data-status="searching"` | 10I §14 |
+| UCg·C8(a) | Mac `TapeMenu.tsx` (`vi.mock('@/services/measuring')`) | tape state `{status: 'searching', text: "Searching — press the tape's button"}` | the menu shows that text; its `.mt-menu-dot` has `data-status="searching"` | 10I §14 "both screens show the words" (C8 is a regression guard for the new wire value, exercised with the regenerated `bindings.ts` by `npm run typecheck`, L7) |
+| UCg·C8(b) | phone `TapeDrawer.tsx` (`vi.mock('../api')` or the fake-Mac harness of `mt4_drawer.test.tsx`, implementer's choice, L15) | the same state over the phone's tape message | `tape-status` shows the same text; `.pm-dot` has `data-status="searching"` | 10I §14 |
 
 ### Unit test commands
 `cargo test -p psm-testkit --test suite -- tape::` · `cargo test -p psm-desktop --lib` ·
@@ -274,7 +283,7 @@ The reviewer runs, once: `cargo test -p psm-integrations --lib measuring::reconn
 mechanisms::tape` · `cargo test -p psm-testkit --test suite -- tape::` · `cd apps/desktop && npx vitest run
 src/features/measuring src/phone`. The implementer's closing stamp stands. Also check by reading: the non-attending
 paths of `reconnect.rs` are unchanged (diff); every `sequence` link call and `disconnect` sits inside the bound;
-`forget` is never called with a connected peer; `BtleplugLink`'s calls match §7.3's signatures; no test creates a
+`forget` is never called with a connected peer; the two `[data-status='searching']` dot selectors are present (L7); `BtleplugLink`'s calls match §7.3's signatures; no test creates a
 btleplug `Manager`.
 
 ## Manual try-out (the narrative is built from this)
@@ -292,5 +301,10 @@ This is the hardware check of `10I` §16, with the real tape, on the dev Mac (bu
    usual again.
 6. Close Measure and wait: after a minute the tape status reads "Away" or "Not found" as before.
 Record what you saw (pass or what happened) in `docs/intention/evidence/reekon_t1m.md` §Probes, dated.
+
+## Plan log
+- **v2 (2026-12-16, orchestrator).** Projection r0 (`handoff_UCg_tape_attends_projection_r0.md`) amendments L1–L15
+  folded in: C1(b) adds 39 s; C1(d) retrieves; one rig start for C3/C5(d)/C6; C4(b) fixture; C5(c) order; C7 wording
+  and rearm route; C8 kept as a regression guard plus a read check; L9–L15 delegated as stated.
 
 ## Review log
