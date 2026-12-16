@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCf — Measuring opens on Dimensions, the item's drawing (book `10I` §Corrections after a work day 11–13; E43; corrections UC18–UC19)
 
-**Tracker:** IMPLEMENTED (2026-12-16, codex → claude-opus fallback: U1–U2 built, the 30 rows tested, closing gate green)
+**Tracker:** CHANGES_REQUESTED (2026-12-16, opus: review r1, one B2 — C2(e)'s "stays on Properties" never reaches the runtime; production holds, 29/30 rows proved)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The first milestone of lane R:
 no gate.)
@@ -292,3 +292,29 @@ verification; no history rewrite).
 `-p psm-testkit` (2759/2762; the 3 failures `mg7_c6a`, `p29 c8b`, `p50 c6b` are timing flakes outside this milestone,
 all pass re-run alone) · clippy ok · fmt ok · typecheck ok · `npm test` 2354/2354.
 
+
+### 2026-12-16 · review r1 (opus) — CHANGES_REQUESTED
+**Perimeter.** `3d1ac13d` + `5d1f35d1` = the declared paths exactly (10 + 27; `PhoneDimensions.tsx` disclosed in the
+handoff, needed to pass `drawings_rev`). **Checks (Review mode, once):** `cargo test -p psm-core mechanisms::measuring`
+8/8 · `--test suite -- tape::` 157/157 · `vitest run src/features/measuring src/phone` 578/578 · `npm run typecheck` ok.
+Implementer's closing stamp stands (3 flakes outside the milestone, see notes).
+**Verified correct.** PF exactly per §5 (live+valid, null/blank/`[]` empty, `0`/`false`/object values, provenance
+ignored). NP: `needs_properties` reads `session_actions::fields` (set fields, not the count keys), blank type → true,
+no set fields → false; read only on arming in `attach`. ID: `list` once, card of the view with an id and state not
+`removed`/`failed`, `points_get` error → the unchanged example branch; sha = file stem; parts fold per D-R3; guide order.
+Phone `view_drawing` serves `measuring_drawings`' current file only on a sha match (one path for both sources). DR:
+Observer forwards the three events, `drawings_changed` bumps only the open run (session filter for
+`IllustrationsChanged`), no run → no snapshot; `GuideSaved` emitted in `illustrator_guide_saved`, Tauri arm sends
+nothing; DTO built by serde from `RunView` so `drawings_rev` reaches both screens. Run ids `max(1,seed)×1000`, +1 per run.
+Window/phone keys carry `drawings_rev` with `keepPreviousData`. Rows C1(a–c), C2(a–d), C3(a–e), C4(a–d), C5(a–e),
+C6(a–c), C7(a–c), C8(a–b) each observe their outcome at the row's boundary and fail on a wrong one. Declared
+re-derivations match the list with old/new outcomes; one undeclared (`mt1_c6f`, a literal run id, same kind as
+`mt1_c5f`) accepted. Assumptions 1–5 do not contradict the book. H1–H8 hold.
+**Findings.** **UCf-R1-B1 (B2, route: production — test file only).** `ucf_c2e_filling_while_open_waits_for_continue`
+sets `material` with `put` (the attributes service directly), never through the runtime's `field_set`, and never
+pumps; `t.runtime.snapshot()` then just returns the held snapshot, so "the run stays on Properties" cannot fail even if
+a field write re-ran the arming decision. Authority: plan row C2(e) (input "`field_set` while the run is on Properties",
+10I §11 "only arming reads it", NP). Correction: set the value with `t.runtime.field_set(run.run_id, "material",
+Some(json!("oak")))` and assert the page from its effect (`t.runtime.snapshot()` after it, and/or the emitted
+`MeasuringChanged` snapshots) is still `Properties`, then Continue → `Dimensions`. Files: `crates/testkit/tests/suite/tape/ucf_opens.rs`.
+**Notes** → `docs/implementation/backlog_uc_review/UCf_measuring_opens_and_drawings.md` (N1–N6).
