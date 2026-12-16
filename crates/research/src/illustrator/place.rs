@@ -813,6 +813,7 @@ pub fn parts_questions(
             (m >= 1 && open).then(|| PartsQuestion {
                 name: part.clone(),
                 side: spec.side,
+                count: m,
             })
         })
         .collect()

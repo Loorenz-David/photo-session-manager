@@ -1,9 +1,11 @@
 use crate::mask::Mask;
-use image::{RgbImage, Rgba, RgbaImage};
+use image::{Rgb, RgbImage, Rgba, RgbaImage};
 use std::collections::VecDeque;
 
 pub const WHITE_MIN: u8 = 245;
 pub const ENCLOSED_MIN_SHARE: f64 = 0.0001;
+/// CS.3: the border around a delivered drawing's silhouette, a share of the bbox's longer side.
+pub const SILHOUETTE_BORDER_SHARE: f64 = 0.04;
 pub struct Cleared {
     pub drawing: RgbaImage,
     pub silhouette: Mask,
@@ -81,4 +83,38 @@ pub fn clear_white(input: &RgbImage) -> Cleared {
         drawing,
         silhouette,
     }
+}
+
+/// CS.3: the drawing cropped to its silhouette (every pixel that is not white, `WHITE_MIN`) plus a
+/// border of `border_share` × the bbox's longer side (rounded) on each side; where the border
+/// passes the canvas edge it is white. An image with no silhouette is returned unchanged.
+pub fn crop_to_silhouette(rgb: &RgbImage, border_share: f64) -> RgbImage {
+    let (w, h) = rgb.dimensions();
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    for (x, y, p) in rgb.enumerate_pixels() {
+        if !p.0.iter().all(|c| *c >= WHITE_MIN) {
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x);
+            y1 = y1.max(y);
+        }
+    }
+    if x0 == u32::MAX || w == 0 || h == 0 {
+        return rgb.clone();
+    }
+    let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
+    let border = (border_share.max(0.0) * f64::from(bw.max(bh))).round() as u32;
+    let (ow, oh) = (bw + 2 * border, bh + 2 * border);
+    let (left, top) = (
+        i64::from(x0) - i64::from(border),
+        i64::from(y0) - i64::from(border),
+    );
+    RgbImage::from_fn(ow, oh, |x, y| {
+        let (sx, sy) = (left + i64::from(x), top + i64::from(y));
+        if sx >= 0 && sy >= 0 && sx < i64::from(w) && sy < i64::from(h) {
+            *rgb.get_pixel(sx as u32, sy as u32)
+        } else {
+            Rgb([255, 255, 255])
+        }
+    })
 }

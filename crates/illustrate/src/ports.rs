@@ -12,7 +12,7 @@ pub fn style_prompt(instruction: &str, correction: Option<&str>) -> String {
     }
 }
 /// The spots call's input: the spot names (when any), then one `Parts:` line per parts question
-/// (LC6 (d); the count is never sent).
+/// (LC6 (d)), each telling how many parts are expected (PM.2).
 pub fn spots_input_text(names: &[String], parts: &[crate::spots::PartsQuestion]) -> String {
     use crate::lines::Side;
     let mut lines = Vec::new();
@@ -27,8 +27,8 @@ pub fn spots_input_text(names: &[String], parts: &[crate::spots::PartsQuestion])
             Side::Right => ("right", "top to bottom"),
         };
         lines.push(format!(
-            "Parts: {} — along the {side}, {order}",
-            question.name
+            "Parts: {} — along the {side}, {order} — {} expected",
+            question.name, question.count
         ));
     }
     lines.join("\n")
