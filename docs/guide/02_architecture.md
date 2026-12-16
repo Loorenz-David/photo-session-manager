@@ -2644,6 +2644,26 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 **REEKON adapter (MT5).** `measuring/reekon/` holds the T1M adapter behind `TapePort`: `decode.rs` (Comm bytes → item / ignored / malformed), `advert.rs` (scan result → `TapeCandidate`, keyboard mode, firmware text), `link.rs` (`BleLink`, our seam over btleplug 0.13.5, and `BtleplugLink`), `adapter.rs` (`ReekonTape`: the connect sequence, notifications, Bluetooth state, battery). `measuring/reconnect.rs` is the pure reconnect policy (fast phase, 5 attempts, slow scans) the adapter feeds with `clock.mono()`. Port commands are queued under their own lock and applied by `step()`, so a 10 s connect never blocks a command; production runs `step()` every 50 ms on a worker thread whose current-thread tokio runtime also drives btleplug's spawned tasks between steps (`ReekonTape::started` / `new`); tests step `ReekonTape::manual` on `ScriptedLink` (`testkit/src/fake_ble.rs`). The Bluetooth link (and so the macOS prompt) is made only when a tape is chosen or Settings › Tape scans. Production subscribes and emits Connected directly, with no memory sync window. The explicit memory-request mode still emits `SyncRequested`, so the service's stored-reading guard stays available. `run()` binds the port through `measuring::bind_port(port_kind(...), btleplug_factory(), clock)`: the development tape in a debug build with `PSM_DEV_TAPE=1`, else the REEKON adapter. `psm-tape-check` (`src/bin/psm_tape_check.rs`, formatting and arguments in `reekon/check.rs`) runs the same adapter and `TapeService` for the owner's hardware probes; `build.rs` embeds `tape_check_Info.plist` into that binary only.
 
+**The tape attends while a run is open (UCg, 10I §Corrections 14–15, master plan uc_review §5 AT/AW).**
+`MeasuringRuntime::follow_runs` runs after every action (inside `with_ctx`) and `wake`: when "a run is open"
+(`MeasuringService::run_id().is_some()`) differs from what it last told the port, it calls `TapePort::attend(open)` and
+holds / releases its own idle-sleep assertion ("Measuring with the tape"; `set_sleep_inhibitor` is the test seam, `manual`
+binds a no-op inhibitor, `start` binds `psm_infra::sleep::IokitSleepInhibitor`; logs `measuring.sleep hold|release`). A
+rearm (one run closes and the next opens in one action) calls nothing. `DevTape`/`NoTape` ignore `attend`; `FakeTape`
+records `TapeCall::Attend`. In `ReekonTape`, `Command::Attend(on)` sets `ReconnectPolicy::set_attending` (the flag
+survives `stop()`); with a chosen tape not connected, not stopped, not already attending and not in a fast phase still
+searching, it first does Retry's re-read (`BleLink::power`, then `forget`, `target` cleared). While attending
+`on_reconnect`/`on_disconnect` enter the policy's **attend phase**: `PolicyAction::Retrieve` first (the adapter calls
+`BleLink::retrieve_connected([SYNC])`, btleplug's `retrieve_peripherals` with a services selector; the first returned
+peer not ignored becomes the target as a sighting, matched by the Serial Number check), `Status(Searching)`, a continuous
+scan; failed attempts retry after `ATTEND_RETRY_MS` (1, 2, 4, 8 s) then every `ATTEND_RETRY_EVERY_MS` (8 s); never
+away / not_found / connect_failed. `set_attending(false)` → the slow phase anchored at that instant. Every link call of
+the connect sequence, every `disconnect` (and scan, retrieve, power, forget) is bounded by `STEP_TIMEOUT_MS` (10 s,
+`tokio::time::timeout`; elapsed → `LinkError::TimedOut`, log `tape.step_timeout step=<name>`); tests shorten it with
+`ReekonTape::set_step_timeout_ms`. Retry and a `PoweredOn` after `PoweredOff` call `power()` first (its answer replaces
+the last event) and `forget()` (`clear_peripherals`) unless a peer is connected. `ScriptedLink` scripts `retrieved`,
+`power` and `hang` (a call that never completes).
+
 **Phone API (MT3).** `phone/measuring.rs` serves paired GETs of the full measuring snapshot and tape state, action routes that call the same `MeasuringRuntime` methods as the Mac, and the run's view drawings (MTC1: one read per run, the files by view; the old per-line drawing and lines reads are gone). Action answers nest the snapshot under `measuring` because the phone action wrapper adds the session feed's own `rev` at the top level. `phone/ws.rs` forwards full `measuring` and `tape` events. The server holds one measuring runtime across App rebuilds; open socket counts feed the run's 60 second per pairing grace deadline. The phone page itself is MT4.
 
 `TapePort` receives status, candidate, sync, battery and measurement events. `TapeService` owns duplicate memory and the sync window, and produces live or stored readings. `MeasuringRuntime` lives outside `App`, so its run survives an `App` rebuild. Each action resolves the current `AppHandles`; its observer only queues session events for the next pump. The runtime's pump handles tape and session events, and wake closes deadlines and reapplies Health after a rebuild. `MeasuringService` owns the run's page, position, notices and revisioned whole snapshot. Tauri emits whole `measuring_changed`, `tape_changed` and `tape_candidates_changed` payloads; the window bridge keeps the highest measuring revision.

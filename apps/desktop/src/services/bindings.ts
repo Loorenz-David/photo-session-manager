@@ -4957,7 +4957,7 @@ export type TapeStateDto_Serialize = {
 	text: string,
 };
 
-export type TapeStatusDto = "disconnected" | "connecting" | "syncing" | "connected" | "reconnecting" | "needs_action";
+export type TapeStatusDto = "disconnected" | "connecting" | "syncing" | "connected" | "reconnecting" | "needs_action" | "searching";
 
 export type TemplateDto = TemplateDto_Serialize | TemplateDto_Deserialize;
 

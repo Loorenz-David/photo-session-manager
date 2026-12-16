@@ -430,3 +430,13 @@ measuring runtime's `Observer` (`crates/integrations/src/measuring/mod.rs`, `dra
 showing the old drawing. Change what counts as a filled field → `property_filled` (`mechanisms/measuring.rs`) and
 `properties::needs_properties`, which reads the set fields of `session_actions::fields` only (adding the count fields
 there would send count-only types back to Properties).
+
+**The tape attends (UCg, 10I §Corrections 14–15).** Change `ReconnectPolicy` → also
+`crates/testkit/tests/suite/tape/ucg_attend.rs`, the `mt5_c4*` traces and `ucg_c1*` unit tests in `reconnect.rs`, and
+the owner's hardware check (10I §16). Upgrade btleplug → re-ground `retrieve_peripherals`, `clear_peripherals`,
+`adapter_state` (master_plan_uc_review §7.3) and `BtleplugLink`'s `retrieve_connected`, `power`, `forget`. Add a
+`BleLink` call → `ScriptedLink` (`fake_ble.rs`) and the adapter's `bounded`. Add a `MeasuringRuntime` action that can
+open or close a run outside `with_ctx` → call `follow_runs`, or the tape is not told and the Mac sleeps or stays awake
+wrongly (`ucg_runtime.rs`). Add a `TapeStatus` → `status_text`, `TapeStatusDto`, the regenerated `bindings.ts`, and the
+two dot selectors (`features/measuring/measuring.css` `.mt-menu-dot`, `phone/components/measuring/measuring.css`
+`.pm-dot`).

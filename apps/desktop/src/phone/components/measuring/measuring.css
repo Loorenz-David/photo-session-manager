@@ -167,4 +167,4 @@
 .pm-dot { width: 8px; height: 8px; border-radius: 50%; background: #cfcfcc; flex: none; }
 .pm-dot[data-status='connected'] { background: oklch(0.62 0.15 150); }
 .pm-dot[data-status='needs_action'] { background: oklch(0.66 0.16 55); }
-.pm-dot[data-status='connecting'], .pm-dot[data-status='syncing'], .pm-dot[data-status='reconnecting'] { background: #8a8a87; }
+.pm-dot[data-status='connecting'], .pm-dot[data-status='syncing'], .pm-dot[data-status='reconnecting'], .pm-dot[data-status='searching'] { background: #8a8a87; }

@@ -9,6 +9,7 @@ mod mtc2_start_over;
 mod ucf_drawings;
 mod ucf_opens;
 mod ucg_attend;
+mod ucg_runtime;
 
 use psm_core::{
     domain::{

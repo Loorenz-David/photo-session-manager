@@ -393,10 +393,12 @@ fn mt5_c6b_disconnect_starts_the_fast_phase_and_keeps_the_run() {
     let calls = r.rig.calls().len();
     r.rig.push(LinkEvent::Disconnected(PEER.into()));
     r.step();
-    assert_eq!(r.runtime.tape_state().status, TapeStatus::Reconnecting);
+    // UCg (declared re-derivation): a run is open, so the adapter attends: it asks the system
+    // first and shows `searching` (was `Reconnecting`, `[start_scan:<BATTERY>]`).
+    assert_eq!(r.runtime.tape_state().status, TapeStatus::Searching);
     assert_eq!(
         r.rig.calls()[calls..],
-        [format!("start_scan:{BATTERY_SERVICE}")]
+        [format!("retrieve:{SYNC}"), format!("start_scan:{BATTERY_SERVICE}")]
     );
     assert_eq!(r.runtime.snapshot().run, before);
 }

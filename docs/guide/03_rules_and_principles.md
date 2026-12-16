@@ -420,3 +420,10 @@ panel, the browser stays on the right (`10D`).
 Tests and sessions never start a Bluetooth scan or create a BLE manager. Only the tape Settings action starts a scan. The run holder's event observer queues and wakes; it never takes the run lock from an event callback. Every run action resolves the current App handles, including after a settings rebuild.
 
 MT5's protocol fixtures are constructed byte by byte from the REEKON SDK facts recorded in `docs/intention/evidence/reekon_t1m.md` (S1–S33). Automated tests exercise `ScriptedLink`; only the owner's hardware check creates a real Bluetooth manager.
+
+**Every Bluetooth step is time-bounded** (UCg, 10I §Corrections 14): a link call of the connect sequence and every
+disconnect go through the adapter's `bounded` (`STEP_TIMEOUT_MS`); a new link call does too, or a CoreBluetooth call
+without a reply holds the engine and the status hangs. **The adapter never gives up while a run is open**: in the attend
+phase no status but `searching` (and `keyboard_mode`, a fault, `bluetooth_off`) is shown and the retries never end; the
+60 s fast phase and its end statuses apply only with no run open. `forget` (CoreBluetooth `clear_peripherals`) is never
+called while a peer is connected (it would disconnect it silently).

@@ -23,6 +23,7 @@ use psm_core::{
         activity::{ActivitySignal, ActivitySource},
         clock::Clock,
         events::EventSink,
+        system::SleepInhibitor,
         tape::TapePort,
     },
     services::{
@@ -32,9 +33,21 @@ use psm_core::{
 };
 use std::{
     collections::VecDeque,
-    sync::{Arc, Condvar, Mutex, Weak},
+    sync::{Arc, Condvar, Mutex, RwLock, Weak},
     time::Duration,
 };
+
+/// The idle-sleep assertion's reason while a measuring run is open (10I §Corrections 15, AW).
+pub const SLEEP_REASON: &str = "Measuring with the tape";
+
+/// `manual`'s inhibitor: holds nothing (tests bind a fake; `start` binds IOKit's).
+struct NoSleepInhibitor;
+impl SleepInhibitor for NoSleepInhibitor {
+    fn hold(&self, _reason: &str) -> Result<()> {
+        Ok(())
+    }
+    fn release(&self) {}
+}
 
 enum Input {
     Tape(TapeEvent, Received),
@@ -73,6 +86,8 @@ struct Holder {
     run: MeasuringService,
     last_health: Option<Arc<psm_core::services::health::HealthService>>,
     last_events: Option<Arc<crate::EventHub>>,
+    /// AW: whether the port was last told that a run is open.
+    attending: bool,
 }
 
 pub struct MeasuringRuntime {
@@ -81,6 +96,8 @@ pub struct MeasuringRuntime {
     clock: Arc<dyn Clock>,
     queue: Arc<Queue>,
     holder: Mutex<Holder>,
+    /// AW: held while a run is open; `set_sleep_inhibitor` is the test seam.
+    sleep: RwLock<Arc<dyn SleepInhibitor>>,
 }
 
 impl MeasuringRuntime {
@@ -110,7 +127,9 @@ impl MeasuringRuntime {
                 run: MeasuringService::new(clock.now_ms()),
                 last_health: None,
                 last_events: None,
+                attending: false,
             }),
+            sleep: RwLock::new(Arc::new(NoSleepInhibitor)),
         });
         if let Ok(h) = (runtime.handles)() {
             runtime.follow_events(&h, &mut runtime.holder.lock().unwrap());
@@ -119,6 +138,7 @@ impl MeasuringRuntime {
     }
     pub fn start(port: Arc<dyn TapePort>, handles: HandlesFn, clock: Arc<dyn Clock>) -> Arc<Self> {
         let runtime = Self::manual(port, handles, clock);
+        runtime.set_sleep_inhibitor(Arc::new(psm_infra::sleep::IokitSleepInhibitor::default()));
         let weak: Weak<Self> = Arc::downgrade(&runtime);
         std::thread::Builder::new()
             .name("psm-measuring".into())
@@ -148,6 +168,34 @@ impl MeasuringRuntime {
         runtime
     }
 
+    /// Test seam (as `CameraRuntime::set_sleep_inhibitor`): set before the first run opens.
+    pub fn set_sleep_inhibitor(&self, sleep: Arc<dyn SleepInhibitor>) {
+        *self.sleep.write().unwrap() = sleep;
+    }
+
+    /// AW (10I §Corrections 14–15): "a run is open" compared with what the port was last told;
+    /// on a change the port attends or stops, and the Mac is held awake or released. A rearm
+    /// (one run closes and the next opens in one action) changes nothing.
+    fn follow_runs(&self, holder: &mut Holder) {
+        let open = holder.run.run_id().is_some();
+        if open == holder.attending {
+            return;
+        }
+        holder.attending = open;
+        self.port.attend(open);
+        let sleep = self.sleep.read().unwrap().clone();
+        if open {
+            match sleep.hold(SLEEP_REASON) {
+                Ok(()) => tracing::info!("measuring.sleep hold"),
+                // L14: measuring goes on without the assertion.
+                Err(error) => tracing::warn!("measuring.sleep hold error={error}"),
+            }
+        } else {
+            sleep.release();
+            tracing::info!("measuring.sleep release");
+        }
+    }
+
     fn with_ctx<T>(
         &self,
         holder: &mut Holder,
@@ -174,7 +222,9 @@ impl MeasuringRuntime {
             needs_properties: &needs_properties,
         };
         let before = holder.run.snapshot().rev;
-        let answer = f(&mut holder.run, &ctx)?;
+        let answer = f(&mut holder.run, &ctx);
+        self.follow_runs(holder);
+        let answer = answer?;
         for snapshot in holder.run.take_intermediate() {
             h.events.emit(AppEvent::MeasuringChanged { snapshot });
         }
@@ -299,6 +349,7 @@ impl MeasuringRuntime {
         if holder.run.next_deadline().is_some_and(|until| until <= now) {
             self.with_ctx(&mut holder, |run, ctx| run.advance(ctx, now))?;
         }
+        self.follow_runs(&mut holder);
         let h = (self.handles)()?;
         self.health(&h, &mut holder);
         Ok(())
