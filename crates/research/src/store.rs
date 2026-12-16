@@ -1188,7 +1188,10 @@ pub fn swap_attempts(conn: &Connection, drawing_id: i64) -> Result<()> {
         .map_err(db)?;
     if swapped > 0 {
         conn.execute(
-            "UPDATE illustrations SET framing=NULL WHERE drawing_id=?1",
+            // Through the session's rows (the `(session_id, view_id)` key), not a scan.
+            "UPDATE illustrations SET framing=NULL \
+             WHERE session_id=(SELECT session_id FROM illustration_drawings WHERE id=?1) \
+             AND drawing_id=?1",
             [drawing_id],
         )
         .map_err(db)?;

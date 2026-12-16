@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCe — Framing a drawing (book `08D` §28.5, amends §20.2; changelog E40; correction UC11)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-16, claude-opus-5.5; U1 `3cdf6d60`, U2 `f8e2a6cb`, closing commit after them; all 25 rows have a boundary test; full gate green after two closing fixes (query-plan scan, id2 column list); two unrelated load flakes noted in the handoff)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/UCd_drawings_in_review.md`.)
@@ -237,3 +237,29 @@ commands), `04_change_impact.md` (append: every drawing load goes through `frame
 - **Merge done (2026-12-16, orchestrator).** `feature/uc-review` merged into this branch (L14); bindings regenerated
   (unchanged); L13 re-read on the merged tree: `measuring_drawings` (`crates/integrations/src/lib.rs` ~447) reads
   `points_get`, so C4(e) holds as written. Projection not repeated: r0 said no new projection is needed for the other rows.
+- **2026-12-16 implement r1 (Claude Opus, `pipeline-implementer`).** Built U1: `psm_illustrate::frame` (`DrawingFrame`,
+  `frame_drawing` with bilinear premultiplied resampling and transparent fill for straighten, `framed_size`,
+  `map_point`/`unmap_point` in normalised units with the 1e-9 tolerance); the `illustrations.framing` column (fresh and
+  older databases); `place::framed_drawing` → `FramedDrawing` (both layers, the frame, map/unmap of points, spots,
+  parts, human points and stored geometry); every session-drawing reader goes through it (redraw lines/values/shape,
+  not on piece, points get/set, keep as guide, render, the run's compose); `illustration_frame_get/_set/_clear`
+  (`IllustratorApi::frame_*`, Tauri commands, bindings); framing cleared by `put_illustration` on a new `drawing_id` and
+  by `swap_attempts` (Use other); `illustrator.framed illustration=<id> calls=0`. U2: `illustrationFrameGet` (READ,
+  `qk.drawingFrame`), `illustrationFrameSet`/`Clear` (ACTION); `useComposeGesture` takes `ComposeSubject {id,
+  composition}`; `CompositionSection` `photo` optional (+ `resetLabel`); `DrawingFrameEditor` (the photo tool on the
+  unframed layer; Done/Cancel/Reset framing per L9); **Frame** in `DimensionStage` (strip and AI review). Guides 01, 02,
+  04, 05. **Assumptions:** Frame offered (UI) and accepted (engine) for `to_check`/`needs_check`/`needs_points` with a
+  WebP only (a subset of "not drawing/queued/removed": out of date and failed drawings are not framed); `frame_set`
+  places from the latest answers (spots, example, model parts) so a model end cropped away comes back after a clear,
+  while `settled_framed` (value changes, render) maps the stored geometry; a parts line whose any part end leaves the
+  crop drops its model parts (human parts then rule); human points outside the crop are dropped for that composition;
+  an unmappable stored line is unplaced (`no_outline` / `parts_not_found`); no revision for framing; Return in the tool
+  = Done, Esc = Cancel; the tool's single-key shortcuts are not bound (the large view holds the workspace keys back);
+  Loupe, Snapping, Copy/Paste framing work as in the photo tool (a pasted Split comes as Normal). **Deviations:** C1(b)'s
+  fixture is impossible as written (rect (0.25, 0, 0.5, 1) keeps columns 100–299, so (300, 50) cannot land at
+  (200, 50)); the test uses pixel (299, 50) → (199, 50). `CompositionSection` gains an optional `resetLabel` (the
+  "Reset framing" words; photos unchanged) and `ComposeStage` exports `drawnBox` (reused, not copied); one CSS block in
+  `workspace.css`. Declared re-derivations: `p01_storage_identity` and `id2_guide::id2_c1a` list `framing`;
+  `id3_strip::id3_c20c` lists Frame among the large view's actions (08D §29). Closing fix: Use other's framing clear
+  goes through the session key (the query-plan check flagged a scan). Tracker actor is the model that ran (the prompt
+  said `codex`).
