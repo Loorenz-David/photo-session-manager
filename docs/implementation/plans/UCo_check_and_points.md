@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCo — Check and points (book `08D` §31, amending §28.4, §25, §29, DI3.7; changelog E46; corrections UC27–UC28)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-17, opus: implement r1; U1 `7a4a1627`, U2 `3b2e3c29`, close commit after; 10 rows with boundary tests (19 Rust behaviour + 2 inline unit, 11 window); gate green after two load flakes re-run alone (`ucn_settings_log` ×3 spawn "Bad file descriptor", `p33_split_grid` C4(d)); re-derivations `ucc_c7b`, `ucc_c12a` only.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCm_use_another_shot.md`'s Tracker line reads APPROVED.)
@@ -221,3 +221,37 @@ As U1 and U2 **Files**.
 `05_working.md` (U1: the backstop log row's words).
 
 ## Review log
+
+### 2026-12-17 — implement r1 (Claude Opus 5.5)
+**Built.** U1 (`7a4a1627`): `Mask::filled` (unset regions touching no edge set; a queue from the edges, 4-connected) and
+`Mask::box_fill(aspect)` (CP.1, inline tests `uco_c3a`/`uco_c3b`); `placement_differs` fills both masks, keeps the position
+rule on the filled masks' offsets, and compares `box_fill` at the photo box's aspect with `FILL_RATIO_MAX = 1.5`
+(`FILL_MAX` removed; no other user); the check unit's IoU compares with `mask.filled()` (CP.3; order, outcomes, reasons and
+log values unchanged). Tests `uco_fill.rs` (C1, C2(c)), `uco_check.rs` (C4 the T7 table: `style:1`, `check:1`, Passed,
+IoU ≥ 0.5, one `backstop outcome=ok` line; C5 a solid-panel drawing stays flagged over three noted turns, Redraw and Send
+back re-evaluate it). Guide 02, 04 (appended), 05. U2 (`3b2e3c29`): `PublishDrawings::lines_missing` (required);
+`IllustratorPublishDrawings` holds the illustrator in a `OnceLock` set right after `build_research` and answers the card
+ids with a non-empty `unplaced`; `PublishPreviewItem.drawings_lines_missing` set at preview only, after
+`drawing_partition`, outside any transaction (`lines_missing_of`); DTO field (left out when 0), bindings regenerated;
+window `PLACE_WORDS.toPlace`, `wordsOf` / `actionsOf` / `primaryOf` for a `needs_check` card with `unplaced`;
+`drawingsLine` "· n approved with lines missing" and the Check button when n > 0. Tests `uco_check.rs` C6,
+`uco_publish.rs` C7, `uco_place_points.test.tsx` C8–C9, `uco_publish_line.test.tsx` C10. Guide 01, 02, 04 (appended).
+**Assumptions.** A1 the publish preview asks the illustrator only when it sends at least one drawing (the count is 0
+otherwise anyway). A2 D20 fallback: without the illustrator `lines_missing` answers an error; the preview turns any error
+into an empty set with one `tracing::warn` (target `psm::publish`) and answers (no row, as the plan says). A3 a needs-check
+card without a reason and with lines missing says the lines alone, in the reason style. A4 the strip's small card keeps no
+dark button (as for needs points today); the dark Place points shows where a dark button exists (the large view).
+A5 C6's check answer is an inline findings answer with one shape difference (the recorded `checks.json` has none with
+exactly one). A6 C7 empties Front's geometry entry with the lowest line-id key (a line with a value) and sets states by SQL
+as `cr42_publish_approves::state`. A7 C5(c) "both backstops ran" is asserted as the one `backstop outcome=ok` line (written
+only after both pass) plus the check call. A8 the X-table fixture is written twice (`uco_fill.rs` as a `Mask`,
+`uco_check.rs` as an RGB drawing and a mask): two crates' test programs.
+**Re-derivations (§8).** `ucc_centre.rs` `ucc_c7b`: old input (solid 300 × 400 vs solid 200 × 300) old `Some(Fill)` → the
+photo gets an opening x 400–599, y 400–699 open at its bottom edge → `Some(Fill)` (UCo·C2(b)); the old input is
+`uco_c2c` → `None`. `ucc_accuracy.rs` `ucc_c12a`: the answer is the style crop's content scaled to 70 % at (0.27·W,
+0.15·H) on a white canvas of the crop's size; assertions unchanged (stopped by `position`). No other test's outcome moved
+in the full suite. **Deviations.** None: every changed file is in the plan's perimeter; no Rust literal of
+`PublishPreviewItem` existed outside core.
+**Gate.** `npm run build` ok; `cargo test --workspace --no-fail-fast` 4931 passed, 3 failed — `ucn_settings_log` ×3 "start
+the isolated test process: Bad file descriptor" (spawn under the parallel suite, as in UCm's gate; stem alone 3/3 green);
+clippy, fmt, typecheck green; `npm test` 2449/2450 — `p33_split_grid` C4(d) under load (file alone 7/7 green).
