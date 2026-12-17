@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCk — The cut-out's second look on the framed area (book `08D` §30.1, §28.4; changelog E44; correction UC21)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-17, opus (runner fallback, Codex out of usage): U1 checkpoint `5862105a`; 14 new tests (6 engine, 2 unit, 6 app) for rows C1–C5, `ic4_c5c` re-derived; closing gate green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCn_settings_and_export.md`'s Tracker line reads APPROVED.)
@@ -117,3 +117,46 @@ As U1 **Files**.
 (`illustrator.second_look`, step words).
 
 ## Review log
+
+### 2026-12-17 — implement r1 (Claude Opus 5.5, runner fallback; Codex was out of usage)
+**Built (U1, checkpoint `5862105a`).** `cutout::NO_FOREGROUND` (also used by `vision.rs`); `FakeCutout::by_size` /
+`received` (every constructor records input sizes; type alias `SizedAnswers` for clippy's type-complexity lint);
+`framed.rs` (`Look`, `Looked`, `NotFound`, `framed_box`, `cut_with_second_look`, SL.1–SL.4); `Mask::placed`;
+`Runner::cutout` calls the second look with a scratch file from `ResearchFiles::temp_path`, removed after; outputs
+`look` / `framed_seen`; step words of §4.2; `illustrator.second_look` log line; `PIECE_RULE = 2`. Guide `02`, `04`
+(appended), `05`.
+**Found in the tree at start.** The first runner attempt (Codex Sol) stopped at capacity after about two minutes and
+left uncommitted partial edits in `cutout.rs`, `mask.rs`, `vision.rs`, `lib.rs`, `framed.rs` and `run.rs`. I read
+each, kept what matched §4.2 / SL, rewrote `framed.rs` and the `run.rs` block, and formatted all of it. Because that
+code was already present, no red baseline was captured before production edits.
+**Assumptions.**
+- A1 Scratch file: PNG (lossless), path `temp_path()` with the extension changed to `.png` (the `image` crate and
+  Vision pick the format from the extension; `temp_path` ends in `.jpg`); removed when the unit ends, found or not.
+- A2 The render size for `framed_box` is read from the render (`image::image_dimensions`, as today); the crop is cut
+  from the decoded render.
+- A3 Step words when the first look found no object at all (`cut-out: no foreground found`) and the second also found
+  nothing: the first error's text followed by ", nor on the framed area (m seen)" (the same suffix as §4.2's
+  NothingInFrame case; §4.2 names no words for this case).
+- A4 A tap inside the framing is mapped into the box in pixels ((x·w − x0) / box width), which equals the normalised
+  mapping on the plan's fixture.
+- A5 `framed_box` also clamps x0/y0 to the last pixel (a degenerate framing starting at the photo's edge would
+  otherwise give a zero-width box); this differs from `crop_of` only where `crop_of` would make an empty crop.
+- A6 Any error of the second look other than `NothingInFrame` (a Vision failure, an unreadable crop) counts as
+  `framed_seen: Some(0)`; an error before the second call (the render cannot be opened or the crop cannot be written)
+  gives `framed_seen: None` (no second look ran, no log line).
+- A7 (tests) The app rows save the framing (0.25, 0, 0.5, 1) with shape `free`: the fixture photo is square, so the
+  `original` shape the `ic4_piece.rs` helper uses refuses a half-width framing (`off_shape`). The styled drawing the
+  fake answers is drawn from the piece's own style crop, so the backstop passes and the run makes one style call and
+  one check call (the `sideboard_front` drawing's square canvas never matches a wide framed-area piece on position
+  and fill).
+**Deviations.** None from the plan's names or rows. `ic4_piece.rs` helpers made `pub(super)` (not `pub(crate)`):
+`fixture`, `logged`, the `S` fields `shots` / `front`, and `db`, `illustration`, `runs`, `cutout_of`, `mask_bytes`,
+`cutout_steps`.
+**Re-derivations (§8).** `ic4_c5c_framing_around_nothing_finds_no_piece`: output gains `"framed_seen": 0`, step gains
+", nor on the framed area (0 seen)". Tests comparing a whole successful cut-out output: none found (grep of
+`research_stage_outputs` / `"seen"` across the research engine, the app suite and the desktop tests).
+**Stamp.** Window build ok; `cargo test --workspace --no-fail-fast` 4878 passed, 3 failed (`ucn_settings_log::ucn_c4a/b/c`:
+"start the isolated test process: Bad file descriptor", the run had been moved to the background), re-run of that
+file 3/3 green; clippy `-D warnings` clean; `cargo fmt --check` clean; typecheck clean; `npm test` 345 files / 2428
+tests passed.
+
