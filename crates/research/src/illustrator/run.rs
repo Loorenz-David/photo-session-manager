@@ -26,6 +26,7 @@ use psm_illustrate::{
     clear::{SILHOUETTE_BORDER_SHARE, crop_to_silhouette},
     code_drawing::code_drawing,
     error::IllustrateError,
+    framed::{Look, Looked, cut_with_second_look},
     mask::{Mask, PxBox},
     ports::{
         CHECK_INSTRUCTION, CheckAnswer, SPOTS_INSTRUCTION, SpotAnswer, spots_input_text,
@@ -54,7 +55,7 @@ use crate::{
 };
 
 /// PC5: the version of the rule that chooses the piece; part of the cut-out unit's identity.
-pub const PIECE_RULE: u32 = 1;
+pub const PIECE_RULE: u32 = 2;
 
 /// The `result` unit's key (stage `spots`).
 pub const RESULT_UNIT: &str = "result";
@@ -68,15 +69,11 @@ pub(crate) fn views_of_photo(
     session_id: i64,
     photo_id: i64,
 ) -> Result<Vec<GuideView>> {
-    let sources = svc.container_sources(session_id)?;
+    let sources = svc.view_sources(session_id, guide)?;
     Ok(guide
         .views
         .iter()
-        .filter(|v| {
-            v.container_id
-                .and_then(|c| sources.get(&c).copied().flatten())
-                == Some(photo_id)
-        })
+        .filter(|v| sources.get(&v.id).copied().flatten() == Some(photo_id))
         .cloned()
         .collect())
 }
@@ -155,10 +152,10 @@ fn commit(output: Json, summary: &str, stage: Stage) -> Result<Work> {
     })
 }
 
-/// PC6: why the cut-out unit kept no object.
+/// PC6: why the cut-out unit kept no object; the second look's count when one ran (SL.4).
 enum NoCut {
-    NothingInFrame(u32),
-    Other(String),
+    NothingInFrame(u32, Option<u32>),
+    Other(String, Option<u32>),
 }
 
 /// One styled attempt's outputs.
@@ -226,10 +223,10 @@ impl Runner<'_> {
         let output = committed(self.ctx.unit(Stage::Style, "cutout", identity, |_| {
             let copy = svc.images.render_whole(photo_id, self.run_id(), 2048);
             let cut = copy
-                .map_err(|e| NoCut::Other(e.to_string()))
+                .map_err(|e| NoCut::Other(e.to_string(), None))
                 .and_then(|copy| {
                     let (w, h) = image::image_dimensions(copy.path())
-                        .map_err(|e| NoCut::Other(e.to_string()))?;
+                        .map_err(|e| NoCut::Other(e.to_string(), None))?;
                     let frame = composition.values().map(|values| {
                         let b = source_box(
                             &values,
@@ -249,37 +246,69 @@ impl Runner<'_> {
                         frame,
                         tap: tap.map(|t| (t.x, t.y)),
                     };
-                    svc.cutout
-                        .cut(copy.path(), &hint)
-                        .map_err(|error| match error {
-                            IllustrateError::NothingInFrame { seen } => NoCut::NothingInFrame(seen),
-                            other => NoCut::Other(other.to_string()),
-                        })
+                    // SL.5: the framed area's scratch copy (PNG, lossless), removed when the
+                    // unit ends, found or not.
+                    let scratch = svc
+                        .files
+                        .temp_path()
+                        .map_err(|e| NoCut::Other(e.to_string(), None))?
+                        .with_extension("png");
+                    let cut =
+                        cut_with_second_look(svc.cutout.as_ref(), copy.path(), &hint, &scratch);
+                    let _ = std::fs::remove_file(&scratch);
+                    let second = match &cut {
+                        Ok(looked) if looked.look == Look::Framed => {
+                            Some(("found", looked.cut.seen))
+                        }
+                        Err(missing) => missing.framed_seen.map(|seen| ("nothing", seen)),
+                        Ok(_) => None,
+                    };
+                    if let Some((outcome, seen)) = second {
+                        tracing::info!(target: LOG, "illustrator.second_look run={} photo={photo_id} outcome={outcome} seen={seen}", self.run_id());
+                    }
+                    cut.map_err(|missing| match missing.error {
+                        IllustrateError::NothingInFrame { seen } => {
+                            NoCut::NothingInFrame(seen, missing.framed_seen)
+                        }
+                        other => NoCut::Other(other.to_string(), missing.framed_seen),
+                    })
                 });
+            // SL.5: the step says which look found the piece, or that neither did.
+            let nor = |framed_seen: Option<u32>| {
+                framed_seen
+                    .map(|m| format!(", nor on the framed area ({m} seen)"))
+                    .unwrap_or_default()
+            };
             let (output, summary) = match cut {
-                Ok(cut) => {
+                Ok(Looked { cut, look }) => {
                     let by = store::name_of(&cut.by);
                     let kept = match cut.by {
                         ChosenBy::Framing => "kept the object inside the framing",
                         ChosenBy::Photo => "kept the object nearest the photo's centre",
                         ChosenBy::Tap => "kept the object you tapped",
                     };
+                    let (look, found) = match look {
+                        Look::Whole => ("whole", ""),
+                        Look::Framed => ("framed", ", found on the framed area"),
+                    };
                     (
                         json!({"mask": svc.files.put(&mask_png(&cut.mask)?)?, "by": by,
-                               "seen": cut.seen}),
-                        format!("Cut out the piece: {kept} ({} seen)", cut.seen),
+                               "seen": cut.seen, "look": look}),
+                        format!("Cut out the piece: {kept}{found} ({} seen)", cut.seen),
                     )
                 }
-                Err(NoCut::NothingInFrame(seen)) => {
+                Err(NoCut::NothingInFrame(seen, framed_seen)) => {
                     let text = IllustrateError::NothingInFrame { seen }.to_string();
                     (
-                        json!({"mask": null, "by": null, "seen": seen, "error": text}),
-                        format!("Cut out the piece: {text}"),
+                        json!({"mask": null, "by": null, "seen": seen,
+                               "framed_seen": framed_seen, "error": text}),
+                        format!("Cut out the piece: {text}{}", nor(framed_seen)),
                     )
                 }
-                Err(NoCut::Other(error)) => (
-                    json!({"mask": null, "by": null, "seen": 0, "error": error}),
-                    format!("Cut out the piece: {error}"),
+                Err(NoCut::Other(error, framed_seen)) => (
+                    json!({"mask": null, "by": null, "seen": 0,
+                           "framed_seen": framed_seen, "error": error}),
+                    format!("Cut out the piece: {error}{}", nor(framed_seen)),
                 ),
             };
             log_stage(
@@ -381,7 +410,7 @@ impl Runner<'_> {
                 log_stage(self.run_id(), "clear", "ok");
                 let mut iou = None;
                 if let Some(mask) = mask {
-                    // CS.2: position and fill against the photo crop the style call was sent.
+                    // CS.2 / CP.2: position and fill against the photo crop the style call was sent.
                     if let Some(diff) =
                         placement_differs(&cleared.silhouette, &mask.cropped(style_box(mask)))
                     {
@@ -397,7 +426,9 @@ impl Runner<'_> {
                             Stage::Check,
                         );
                     }
-                    let value = iou_by_box(&cleared.silhouette, mask);
+                    // CP.3: against the cut-out with its enclosed open spaces filled in, as
+                    // the drawing's silhouette has them (`clear_white`).
+                    let value = iou_by_box(&cleared.silhouette, &mask.filled());
                     iou = Some(value);
                     if value < IOU_MIN {
                         log_stage(self.run_id(), "backstop", "differs");

@@ -54,7 +54,7 @@ const ZERO = { answered: 0, dismissed: 0 };
 function writer(extra: Partial<WriterSettings> = {}): WriterSettings {
   return {
     auto: true, language: 'English', model: 'gpt-6.1-sol', effort: 'medium',
-    instructions: { English: { text: null, effective_instruction: 'Write.', is_default: true, versions: [] } },
+    instructions: { English: { text: null, effective_instruction: 'Write.', is_default: true, versions: [], newer_shipped: false } },
     examples: { English: [] }, banned_extra: [],
     lengths: { title_max: 70, description_min_words: 60, description_max_words: 120, condition_max_words: 45, seo_title_max: 60, seo_description_min: 120, seo_description_max: 155 },
     visible_keys: null,
@@ -176,7 +176,7 @@ it('ucj_c3c_a_failed_save_puts_the_switch_back_and_says_why', async () => {
   vi.mocked(saveResearchSettings).mockRejectedValue(new Error('The settings could not be saved.'));
   await openResearch();
   fireEvent.click(trustSwitch(RESEARCH_LIST, 'country'));
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The settings could not be saved.'));
+  await waitFor(() => expect(screen.getByRole('alert').closest('[data-trust-error]')).toHaveTextContent('The settings could not be saved.'));
   expect(trustSwitch(RESEARCH_LIST, 'country')).not.toBeChecked();
   expect(saveResearchSettings).toHaveBeenCalledTimes(1);
 });

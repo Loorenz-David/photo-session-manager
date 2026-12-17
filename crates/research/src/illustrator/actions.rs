@@ -43,6 +43,7 @@ use super::{
 };
 use crate::{
     domain::{RunState, Stage},
+    images::source,
     service::ResearchService,
     store::{self, DrawingChange, db},
 };
@@ -865,8 +866,9 @@ impl ResearchService {
         Ok(changed)
     }
 
-    /// DI5.6: views whose container's source photo is no longer the photo of their drawing →
-    /// `out_of_date`, approval and human points cleared. Returns whether any changed.
+    /// DI5.6: views whose source photo (`view_sources`: view → photo) is no longer the photo of
+    /// their drawing → `out_of_date`, approval and human points cleared. Returns whether any
+    /// changed.
     pub(crate) fn mark_out_of_date(
         &self,
         session_id: i64,
@@ -884,12 +886,10 @@ impl ResearchService {
                 ) {
                     continue;
                 }
-                let Some(view) = guide.views.iter().find(|v| v.id == row.view_id) else {
+                if !guide.views.iter().any(|v| v.id == row.view_id) {
                     continue;
-                };
-                let current = view
-                    .container_id
-                    .and_then(|c| sources.get(&c).copied().flatten());
+                }
+                let current = sources.get(&row.view_id).copied().flatten();
                 if current == row.source_photo_id {
                     continue;
                 }
@@ -973,6 +973,8 @@ impl ResearchService {
             return Ok(empty);
         }
         let template = session_view_at(self.store.as_ref(), self.clock.now_ms(), session_id)?;
+        let sources = self.view_sources(session_id, &guide)?;
+        let chosen = self.chosen_shots(session_id)?;
         let line = self.illustrate_line()?;
         let files = self.illustration_files();
         // LC7 (e): the values of now of every line's field, and each field's label.
@@ -990,28 +992,41 @@ impl ResearchService {
             let container = view
                 .container_id
                 .and_then(|c| template.containers.iter().find(|x| x.id == c));
-            let current = container.and_then(|c| {
-                template
-                    .photos
-                    .iter()
-                    .find(|p| p.slot == Some(c.final_no))
-                    .map(|p| p.photo_id)
-            });
+            let current = sources.get(&view.id).copied().flatten();
             let row = rows.iter().find(|r| r.view_id == view.id);
             let photo = row.and_then(|r| r.source_photo_id).or(current);
             let drawing = row
                 .and_then(|r| r.drawing_id)
                 .and_then(|id| drawings.get(&id));
-            // QS.2: the open run of the card's source photo, and its place in the line.
+            let chosen_photo = chosen.get(&view.id).copied();
+            // QS.2: the open run of the card's source photo, and its place in the line (UCm: or
+            // of the chosen shot, while its drawing is on its way).
             let run_place = open
                 .iter()
-                .find(|r| photo.is_some_and(|p| job_of(r).is_some_and(|j| j.photo_id == p)))
+                .find(|r| {
+                    job_of(r).is_some_and(|j| {
+                        photo == Some(j.photo_id) || chosen_photo == Some(j.photo_id)
+                    })
+                })
                 .and_then(|r| line.get(&r.id))
                 .filter(|_| row.is_none_or(|r| r.state != IllustrationState::Removed));
-            let state = match run_place {
-                Some(place) if place.running => "drawing".to_owned(),
-                Some(_) => "queued".to_owned(),
-                None => row.map_or_else(|| "waiting".to_owned(), |r| state_name(r.state)),
+            let state = match (run_place, row, current) {
+                (Some(place), _, _) if place.running => "drawing".to_owned(),
+                (Some(_), _, _) => "queued".to_owned(),
+                (None, Some(r), _) => state_name(r.state),
+                // VW.1, VW.4: no row; the container is empty, or its photo's preview is not ready
+                // yet, or the photo is in place (drawn by the scan, or by Draw).
+                (None, None, None) => "waiting".to_owned(),
+                (None, None, Some(p)) => {
+                    if self
+                        .store
+                        .research_transaction(|tx| Ok(source(tx, p)?.is_some()))?
+                    {
+                        "ready".to_owned()
+                    } else {
+                        "preparing".to_owned()
+                    }
+                }
             };
             let lines = place::view_lines(&guide, view.id);
             let marks = self.store.research_transaction(|tx| {
@@ -1078,6 +1093,7 @@ impl ResearchService {
                     .and_then(|d| d.reason.clone()),
                 piece_tap: photo.and_then(|p| taps.get(&p).copied()),
                 captions: captions(&guide, &lines, &values, &labels),
+                chosen_photo_id: chosen_photo,
             });
         }
         Ok(IllustrationsView {
@@ -1175,10 +1191,9 @@ impl ResearchService {
             .iter()
             .find(|v| v.id == view_id)
             .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
-        let container = view.container_id.ok_or_else(refused)?;
         let photo = self
-            .container_sources(session_id)?
-            .get(&container)
+            .view_sources(session_id, &guide)?
+            .get(&view.id)
             .copied()
             .flatten()
             .ok_or_else(refused)?;
@@ -1201,19 +1216,135 @@ impl ResearchService {
         )?)
     }
 
+    /// UCm SC.1: the owner's shot for one view. Refused for a view not in the session's guide,
+    /// or a photo not in the session or `deleted`. The choice is stored (replacing any) in the
+    /// transaction that queues Draw's rule for the photo (`place` when it has an AI drawing in
+    /// the session, else `draw`), whatever `auto` and publishing say; busy → the choice stays
+    /// and the action answers `illustration_busy`.
+    pub fn illustration_shot_choose(
+        &self,
+        session_id: i64,
+        view_id: i64,
+        photo_id: i64,
+    ) -> Result<()> {
+        let item_id = self.session_item(session_id)?.ok_or_else(refused)?;
+        let guide = self.guide_of_session(session_id)?;
+        if !guide.views.iter().any(|v| v.id == view_id) {
+            return Err(refused());
+        }
+        let (eligible, drawn) = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            Ok((
+                super::trigger::choice_out(conn, session_id, photo_id)?.is_none(),
+                store::latest_styled_drawing(conn, session_id, photo_id)?.is_some(),
+            ))
+        })?;
+        if !eligible {
+            return Err(refused());
+        }
+        let kind = if drawn { RunKind::Place } else { RunKind::Draw };
+        let now = self.clock.now_ms();
+        let queued = self.queue_illustrate_with(
+            session_id,
+            item_id,
+            IllustratorJob {
+                photo_id,
+                kind,
+                note: None,
+            },
+            |conn| store::shot_choice_set(conn, session_id, view_id, photo_id, now),
+        )?;
+        tracing::info!(
+            target: LOG,
+            "illustrator.shot_chosen session={session_id} view={view_id} photo={photo_id}"
+        );
+        // The next turn scans the session (DI5.6 marks the view's older drawing; a busy choice
+        // is placed after the open run, VW.1).
+        self.illustrator_noted(session_id);
+        if matches!(queued, Queued::Busy { .. }) {
+            self.illustrations_changed(session_id);
+        }
+        accepted(queued)
+    }
+
+    /// UCm SC.3: drops the view's choice (refused without one); when the view's container holds
+    /// a photo it is queued by Draw's rule (busy → `illustration_busy`, the choice still
+    /// dropped); an empty container queues nothing.
+    pub fn illustration_shot_follow(&self, session_id: i64, view_id: i64) -> Result<()> {
+        let chosen = self.store.research_transaction(|tx| {
+            Ok(store::shot_choices(tx.conn(), session_id)?.contains_key(&view_id))
+        })?;
+        if !chosen {
+            return Err(refused());
+        }
+        let guide = self.guide_of_session(session_id)?;
+        let container = guide
+            .views
+            .iter()
+            .find(|v| v.id == view_id)
+            .and_then(|v| v.container_id);
+        let photo = match container {
+            Some(c) => self
+                .container_sources(session_id)?
+                .get(&c)
+                .copied()
+                .flatten(),
+            None => None,
+        };
+        let item = self.session_item(session_id)?;
+        let queued = match (photo, item) {
+            (Some(photo), Some(item_id)) => {
+                let drawn = self.store.research_transaction(|tx| {
+                    store::latest_styled_drawing(tx.conn(), session_id, photo)
+                })?;
+                let kind = if drawn.is_some() {
+                    RunKind::Place
+                } else {
+                    RunKind::Draw
+                };
+                Some(self.queue_illustrate_with(
+                    session_id,
+                    item_id,
+                    IllustratorJob {
+                        photo_id: photo,
+                        kind,
+                        note: None,
+                    },
+                    |conn| store::shot_choice_drop(conn, session_id, view_id).map(|_| ()),
+                )?)
+            }
+            _ => {
+                self.store.research_transaction(|tx| {
+                    store::shot_choice_drop(tx.conn(), session_id, view_id).map(|_| ())
+                })?;
+                None
+            }
+        };
+        tracing::info!(
+            target: LOG,
+            "illustrator.shot_followed session={session_id} view={view_id}"
+        );
+        self.illustrator_noted(session_id);
+        match queued {
+            Some(Queued::Queued(_)) => Ok(()),
+            Some(busy) => {
+                self.illustrations_changed(session_id);
+                accepted(busy)
+            }
+            None => {
+                self.illustrations_changed(session_id);
+                Ok(())
+            }
+        }
+    }
+
     /// IS4 Redraw: the whole pass for the illustration's source photo.
     pub fn illustration_redraw(&self, id: i64) -> Result<()> {
         let row = self.illustration_row(id)?;
         let guide = self.guide_of_session(row.session_id)?;
-        let container = guide
-            .views
-            .iter()
-            .find(|v| v.id == row.view_id)
-            .and_then(|v| v.container_id)
-            .ok_or_else(refused)?;
         let photo = self
-            .container_sources(row.session_id)?
-            .get(&container)
+            .view_sources(row.session_id, &guide)?
+            .get(&row.view_id)
             .copied()
             .flatten()
             .ok_or_else(refused)?;

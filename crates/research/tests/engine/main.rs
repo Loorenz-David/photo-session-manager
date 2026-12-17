@@ -37,6 +37,7 @@ mod resume;
 mod same_kind;
 mod settings_r11;
 mod stages;
+mod ucn_export;
 mod w1_note;
 mod w2_safeguard;
 mod w2_writer_run;
@@ -63,5 +64,7 @@ mod uca_status;
 mod ucc_accuracy;
 mod uch_writer;
 mod uci_trust;
+mod uco_check;
+mod ucp_writer_voice;
 
 mod uce_framing;

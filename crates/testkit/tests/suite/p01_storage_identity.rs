@@ -399,6 +399,11 @@ fn c1a_open_creates_all_domain_columns() {
             "illustration_taps",
             &["photo_id", "x", "y", "composition_rev", "tapped_at"],
         ),
+        // UCm (`ensure_illustrator_tables`, §4.4): the owner's chosen shot per (session, view).
+        (
+            "illustration_shot_choices",
+            &["session_id", "view_id", "photo_id", "chosen_at"],
+        ),
         (
             "publish_runs",
             &[

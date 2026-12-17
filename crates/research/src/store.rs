@@ -882,10 +882,11 @@ pub fn photo_deleted(conn: &Connection, photo_id: i64) -> Result<bool> {
 }
 
 /// The item's folder key (`items.folder_key`).
-pub fn folder_key(conn: &Connection, item_id: i64) -> Result<String> {
+pub fn folder_key(conn: &Connection, item_id: i64) -> Result<Option<String>> {
     conn.query_row("SELECT folder_key FROM items WHERE id=?1", [item_id], |r| {
         r.get(0)
     })
+    .optional()
     .map_err(db)
 }
 
@@ -1331,4 +1332,63 @@ pub fn session_piece_taps(
         .query_map([session_id], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))
         .map_err(db)?;
     rows.collect::<rusqlite::Result<_>>().map_err(db)
+}
+
+// ---- UCm (§4.4): the owner's shot choice per (session, view) ---------------------------------
+
+/// SC.1: stores the view's chosen photo, replacing any earlier choice.
+pub fn shot_choice_set(
+    conn: &Connection,
+    session_id: i64,
+    view_id: i64,
+    photo_id: i64,
+    at: i64,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO illustration_shot_choices(session_id,view_id,photo_id,chosen_at) \
+         VALUES(?1,?2,?3,?4) ON CONFLICT(session_id,view_id) \
+         DO UPDATE SET photo_id=excluded.photo_id, chosen_at=excluded.chosen_at",
+        params![session_id, view_id, photo_id, at],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// SC.3, SC.4: drops the view's choice; whether there was one.
+pub fn shot_choice_drop(conn: &Connection, session_id: i64, view_id: i64) -> Result<bool> {
+    let n = conn
+        .execute(
+            "DELETE FROM illustration_shot_choices WHERE session_id=?1 AND view_id=?2",
+            params![session_id, view_id],
+        )
+        .map_err(db)?;
+    Ok(n > 0)
+}
+
+/// The session's stored choices, view → photo (whether in force or not, SC.2).
+pub fn shot_choices(
+    conn: &Connection,
+    session_id: i64,
+) -> Result<std::collections::HashMap<i64, i64>> {
+    let mut stmt = conn
+        .prepare("SELECT view_id,photo_id FROM illustration_shot_choices WHERE session_id=?1")
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([session_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(db)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(db)
+}
+
+/// SC.2: a photo's session and class (`None` for an unknown photo).
+pub(crate) fn photo_session_class(
+    conn: &Connection,
+    photo_id: i64,
+) -> Result<Option<(i64, String)>> {
+    conn.query_row(
+        "SELECT session_id,classification FROM photos WHERE id=?1",
+        [photo_id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .optional()
+    .map_err(db)
 }

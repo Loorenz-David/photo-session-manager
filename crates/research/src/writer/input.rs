@@ -126,14 +126,15 @@ pub fn visible_of(form: &FormSnapshot, settings: &WriterSettings) -> Vec<String>
     visible_keys(&layout_of(form), settings.visible_keys.as_deref(), &own)
 }
 
-/// `fact` of a decision (WC2): a value the writer may state.
-pub fn is_fact(decision: Decision) -> bool {
-    !matches!(
-        decision,
-        Decision::Empty
-            | Decision::Dismissed
-            | Decision::Unchecked(Some(psm_core::domain::attribute::AiConfidence::Low))
-    )
+/// `fact` of a decision (WC2, UCp WV.1): a value the writer may state. An unchecked low
+/// suggestion is a fact only when its field is trusted (`trusted`: the key is in the research
+/// trust in force, `trust::trusted_keys(..).research`); empty and dismissed never are.
+pub fn is_fact(decision: Decision, trusted: bool) -> bool {
+    match decision {
+        Decision::Empty | Decision::Dismissed => false,
+        Decision::Unchecked(Some(psm_core::domain::attribute::AiConfidence::Low)) => trusted,
+        _ => true,
+    }
 }
 
 /// The `answered` writer findings of an item, oldest first (by when they were answered).
@@ -238,6 +239,9 @@ impl ResearchService {
             item_id,
         )?;
         let note = self.assemble(session_id)?;
+        // UCp WV.1: the research trust in force, from the live research slot (as the review
+        // predicate reads it); the writer's own settings are the run's.
+        let trusted = crate::trust::trusted_keys(&self.settings(), settings);
         let visible = visible_of(&form, settings);
         let texts = requestable_texts(&form, settings);
         let label = |key: &str| -> String {
@@ -277,7 +281,7 @@ impl ResearchService {
                         "label": label(key),
                         "value": value,
                         "decision": decided.code(),
-                        "fact": is_fact(decided),
+                        "fact": is_fact(decided, trusted.research.contains(key)),
                     }));
                 }
                 let mut rejected: Vec<Json> = Vec::new();
@@ -457,6 +461,30 @@ mod tests {
             visible_keys(&layout(), None, &own()),
             ["custom.designer", "custom.condition_scratch"]
         );
+    }
+
+    #[test]
+    fn ucp_c1f_is_fact_for_every_decision_with_and_without_trust() {
+        use psm_core::domain::attribute::AiConfidence::{High, Low, Medium};
+        // (decision, fact when untrusted, fact when trusted)
+        let table = [
+            (Decision::Accepted, true, true),
+            (Decision::Corrected, true, true),
+            (Decision::KeptPrevious, true, true),
+            (Decision::Dismissed, false, false),
+            (Decision::Typed, true, true),
+            (Decision::Unchecked(None), true, true),
+            (Decision::Unchecked(Some(Low)), false, true),
+            (Decision::Unchecked(Some(Medium)), true, true),
+            (Decision::Unchecked(Some(High)), true, true),
+            (Decision::ShopDefault, true, true),
+            (Decision::Imported, true, true),
+            (Decision::Empty, false, false),
+        ];
+        for (decided, untrusted, trusted) in table {
+            assert_eq!(is_fact(decided, false), untrusted, "{decided:?} untrusted");
+            assert_eq!(is_fact(decided, true), trusted, "{decided:?} trusted");
+        }
     }
 
     #[test]

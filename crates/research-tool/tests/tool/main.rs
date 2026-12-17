@@ -6,6 +6,7 @@ mod u2_stage_models;
 mod u3_report_and_replay;
 mod u4_accept;
 mod ucc_advice;
+mod ucn_setup_export;
 
 use psm_research_tool::http::{HttpSeam, Wire, WireError, WireReply};
 use std::{cell::RefCell, collections::VecDeque, path::Path};

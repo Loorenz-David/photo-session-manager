@@ -86,6 +86,73 @@ mod p50_tests {
             InvokeResponseBody::Raw(_) => panic!("raw"),
         })
     }
+    /// UCm·C6 (SC.1, SC.3): the two shot commands reach the wired app; their bindings exist.
+    #[test]
+    fn ucm_c6_shot_commands_reach_the_app() {
+        let a = psm_testkit::TestApp::with_research().unwrap();
+        let s = a
+            .items()
+            .create_local("UCM-C6", "Chair", "Chairs", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        let view = psm_core::services::dimension_guide::DimensionGuideService::new(a.store())
+            .view_add("Chairs", "Side", None, None)
+            .unwrap()
+            .views[0]
+            .id;
+        let photo = a.add_photo(s, "ucm-c6.ARW").unwrap();
+        a.review()
+            .classify(photo.id, psm_core::domain::photo::Classification::Main)
+            .unwrap();
+        let store = a.app.store.clone();
+        let psm_testkit::TestApp { dir: _dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::illustrations::illustration_shot_choose,
+                commands::illustrations::illustration_shot_follow,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let choices = || {
+            store
+                .research_transaction(|tx| psm_research::store::shot_choices(tx.conn(), s))
+                .unwrap()
+        };
+        let chosen = call(
+            &w,
+            "illustration_shot_choose",
+            json!({"sessionId": s, "viewId": view, "photoId": photo.id}),
+        )
+        .unwrap();
+        assert_eq!(chosen, Value::Null);
+        assert_eq!(
+            choices(),
+            std::collections::HashMap::from([(view, photo.id)])
+        );
+        let followed = call(
+            &w,
+            "illustration_shot_follow",
+            json!({"sessionId": s, "viewId": view}),
+        )
+        .unwrap();
+        assert_eq!(followed, Value::Null);
+        assert!(choices().is_empty(), "the choice is gone");
+        let bindings = include_str!("../../src/services/bindings.ts");
+        for name in [
+            "illustrationShotChoose: (sessionId: CommandId, viewId: CommandId, photoId: CommandId)",
+            "illustrationShotFollow: (sessionId: CommandId, viewId: CommandId)",
+            "chosen_photo_id?: number | null",
+        ] {
+            assert!(bindings.contains(name), "binding missing {name}");
+        }
+    }
+
     #[test]
     fn a25_c23a_new_commands_reach_wired_app_and_bindings() {
         let a = psm_testkit::TestApp::with_research().unwrap();
@@ -152,6 +219,61 @@ mod p50_tests {
         assert!(!bindings.contains("quiet_seconds"));
         assert!(!bindings.contains("auto?:"));
         assert!(!bindings.contains("excluded_keys"));
+    }
+
+    #[test]
+    fn ucn_c7_research_export_command_writes_setup_zip() {
+        use psm_core::ports::clock::Clock;
+        use psm_research::{
+            domain::{RunState, RunTrigger},
+            store::{self, NewRun},
+        };
+        let a = psm_testkit::TestApp::with_research().unwrap();
+        let dest = a.dir.path().join("export-destination");
+        std::fs::create_dir_all(&dest).unwrap();
+        let now = a.clock.now_ms();
+        a.app
+            .store
+            .research_transaction(|tx| {
+                store::insert_run(
+                    tx.conn(),
+                    &NewRun {
+                        item_id: 0,
+                        session_id: 0,
+                        trigger: RunTrigger::Setup,
+                        state: RunState::Finished,
+                        queued_at: now,
+                        started_at: Some(now),
+                        settings_snapshot: None,
+                        form_snapshot: None,
+                        input_snapshot: None,
+                    },
+                )
+            })
+            .unwrap();
+        let psm_testkit::TestApp { dir: _dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::research::research_export
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let path = call(
+            &w,
+            "research_export",
+            json!({
+                "selection": {"kind": "range", "from": 19700101, "to": 19700101},
+                "dest": dest.to_string_lossy()
+            }),
+        )
+        .unwrap();
+        let path = path.as_str().unwrap();
+        assert!(path.ends_with(".zip"));
+        assert!(std::path::Path::new(path).is_file());
     }
 
     #[test]
@@ -3472,6 +3594,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::writer::writer_settings_export,
         commands::writer::writer_settings_import,
         commands::writer::writer_instruction_reset,
+        commands::writer::writer_instruction_keep,
         commands::writer::writer_preview,
         commands::dimension_guide::dimension_guide_get,
         commands::dimension_guide::dimension_guide_fields,
@@ -3527,6 +3650,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_unapprove,
         commands::illustrations::illustration_remove,
         commands::illustrations::illustration_draw,
+        commands::illustrations::illustration_shot_choose,
+        commands::illustrations::illustration_shot_follow,
         commands::illustrations::illustration_redraw,
         commands::illustrations::illustration_cancel,
         commands::illustrations::illustration_use_other,
@@ -4531,6 +4656,7 @@ mod w4_tests {
                 commands::writer::writer_settings_export,
                 commands::writer::writer_settings_import,
                 commands::writer::writer_instruction_reset,
+                commands::writer::writer_instruction_keep,
                 commands::writer::writer_preview,
                 commands::writer::writer_request,
             ])
@@ -4834,6 +4960,36 @@ mod w4_tests {
             app.slot().unwrap()["instructions"]["English"]["text"],
             Value::Null
         );
+    }
+
+    /// UCp·C8(c) (WV.6; D25): an edited instruction stored before the new shipped one is offered
+    /// it; **Keep mine** keeps the text and ends the offer; another language is refused.
+    #[test]
+    fn ucp_c8c_keep_mine_hides_the_offer() {
+        let (app, _) = wired(|_, _, _| {});
+        app.tauri
+            .state::<AppState>()
+            .settings_set(&json!({"writer": {
+                "defaults_version": 2,
+                "instructions": {"English": {"text": "Mine", "versions": []}},
+            }}))
+            .unwrap();
+        assert_eq!(
+            app.get()["instructions"]["English"]["newer_shipped"],
+            json!(true)
+        );
+        let kept = app
+            .call("writer_instruction_keep", json!({"language": "English"}))
+            .unwrap();
+        for answer in [kept, app.get()] {
+            let english = &answer["instructions"]["English"];
+            assert_eq!(english["newer_shipped"], json!(false));
+            assert_eq!(english["text"], json!("Mine"));
+        }
+        let before = app.slot();
+        let refused = app.call("writer_instruction_keep", json!({"language": "German"}));
+        assert!(refused.is_err(), "{refused:?}");
+        assert_eq!(app.slot(), before);
     }
 
     #[test]
@@ -5916,6 +6072,8 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_unapprove,
                 commands::illustrations::illustration_remove,
                 commands::illustrations::illustration_draw,
+                commands::illustrations::illustration_shot_choose,
+                commands::illustrations::illustration_shot_follow,
                 commands::illustrations::illustration_redraw,
                 commands::illustrations::illustration_cancel,
                 commands::illustrations::illustration_use_other,
@@ -6089,6 +6247,14 @@ mod w1_writer_command_tests {
             ("illustration_unapprove", json!({"id": 1})),
             ("illustration_remove", json!({"id": 1})),
             ("illustration_draw", json!({"sessionId": s, "viewId": 1})),
+            (
+                "illustration_shot_choose",
+                json!({"sessionId": s, "viewId": 1, "photoId": 1}),
+            ),
+            (
+                "illustration_shot_follow",
+                json!({"sessionId": s, "viewId": 1}),
+            ),
             ("illustration_redraw", json!({"id": 1})),
             ("illustration_cancel", json!({"id": 1})),
             ("illustration_use_other", json!({"id": 1})),
@@ -7027,6 +7193,12 @@ mod va3a_command_tests {
         fn redraw(&self, _: i64) -> psm_core::Result<()> {
             unimplemented!()
         }
+        fn shot_choose(&self, _: i64, _: i64, _: i64) -> psm_core::Result<()> {
+            unimplemented!()
+        }
+        fn shot_follow(&self, _: i64, _: i64) -> psm_core::Result<()> {
+            unimplemented!()
+        }
         fn cancel(&self, _: i64) -> psm_core::Result<()> {
             unimplemented!()
         }
@@ -7559,6 +7731,37 @@ mod va3a_command_tests {
                 commands::dimension_guide::dimension_guide_set_line_set,
                 commands::view_setup::view_draft_confirm,
                 commands::view_setup::view_line_move,
+                // UCl·C6: the template writes (each notes its item type, VW.5).
+                commands::templates::template_get,
+                commands::templates::template_create,
+                commands::templates::template_delete,
+                commands::templates::template_container_add,
+                commands::templates::template_container_remove,
+                commands::templates::template_container_example_set,
+                commands::templates::template_containers_reorder,
+                commands::templates::template_shooting_order_set,
+                commands::templates::template_container_label_set,
+                commands::templates::template_container_presets_set,
+                commands::templates::template_rules_list,
+                commands::templates::template_rule_add,
+                commands::templates::template_rule_delete,
+                commands::templates::template_rules_reorder,
+                commands::templates::template_rule_name_set,
+                commands::templates::template_rule_conditions_set,
+                commands::templates::template_rule_condition_unit_set,
+                commands::templates::template_rule_shot_set,
+                commands::templates::template_rule_shot_add,
+                commands::templates::template_rule_shot_remove,
+                commands::templates::template_rule_shot_example_set,
+                commands::templates::template_rule_type_example_set,
+                commands::templates::template_rule_type_example_reset,
+                commands::templates::template_rule_type_label_set,
+                commands::templates::template_rule_shot_presets_set,
+                commands::templates::template_rule_shot_label_set,
+                commands::templates::template_rule_shots_order_set,
+                commands::templates::template_rule_order_reset,
+                commands::templates::template_comparison_set,
+                commands::templates::template_comparison_remove,
             ])
             .build(mock_context(noop_assets()))
             .unwrap();
@@ -7581,6 +7784,180 @@ mod va3a_command_tests {
             "{cmd}"
         );
         answer
+    }
+    /// UCl·C6 (VW.5, D10): every template write notes the sessions of its item type through
+    /// `guide_saved`, exactly once; a refused write notes nothing.
+    #[test]
+    fn ucl_c6_template_writes_note_the_item_type() {
+        guide_world(|w, fake, i| {
+            let get = |cmd, args| saved_call(w, fake, cmd, args);
+            let photo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../crates/illustrate/fixtures/photos/sideboard_front.jpg")
+                .to_string_lossy()
+                .into_owned();
+            let template = call(w, "template_get", json!({"itemType":"Sideboards"})).unwrap();
+            let t = template["id"].as_i64().unwrap();
+            let c1 = template["containers"][0]["id"].as_i64().unwrap();
+            let c2 = template["containers"][1]["id"].as_i64().unwrap();
+            // Another type's card for the comparison (its own notes are not counted here).
+            let chairs = call(w, "template_create", json!({"itemType":"Chairs"})).unwrap()["id"]
+                .as_i64()
+                .unwrap();
+            let other = call(
+                w,
+                "template_container_add",
+                json!({"templateId":chairs,"source":null}),
+            )
+            .unwrap()["containers"][0]["id"]
+                .as_i64()
+                .unwrap();
+            let presets =
+                json!({"split":false,"shape":null,"zoom":0,"frame_position":{"x":50,"y":50}});
+            let before = fake.saved.lock().unwrap().len();
+            let refused = call(
+                w,
+                "template_container_remove",
+                json!({"containerId":999_999}),
+            );
+            assert!(refused.is_err(), "{refused:?}");
+            assert_eq!(
+                fake.saved.lock().unwrap().len(),
+                before,
+                "a refused call adds nothing"
+            );
+            let c3 = get(
+                "template_container_add",
+                json!({"templateId":t,"source":null}),
+            )["containers"][2]["id"]
+                .as_i64()
+                .unwrap();
+            get("template_container_remove", json!({"containerId":c3}));
+            get(
+                "template_container_example_set",
+                json!({"containerId":c1,"source":photo}),
+            );
+            get(
+                "template_container_label_set",
+                json!({"containerId":c1,"name":"Front","description":"","requestId":null}),
+            );
+            get(
+                "template_containers_reorder",
+                json!({"templateId":t,"containerIds":[c2,c1],"requestId":null}),
+            );
+            get(
+                "template_shooting_order_set",
+                json!({"templateId":t,"containerIds":[c2,c1],"requestId":null}),
+            );
+            get(
+                "template_container_presets_set",
+                json!({"containerId":c1,"presets":presets,"requestId":null}),
+            );
+            let added = get("template_rule_add", json!({"templateId":t}))
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r["id"].as_i64().unwrap())
+                .find(|id| *id != i.set)
+                .unwrap();
+            get("template_rule_delete", json!({"ruleId":added}));
+            get(
+                "template_rules_reorder",
+                json!({"templateId":t,"ids":[i.set]}),
+            );
+            get(
+                "template_rule_name_set",
+                json!({"ruleId":i.set,"name":"Wide ones"}),
+            );
+            // A property of every type (the mock app has no shop): "Restoration done".
+            let condition =
+                json!({"key":"local.restoration","test":"any_of","values":["Oiled"],"unit":null});
+            get(
+                "template_rule_conditions_set",
+                json!({"ruleId":i.set,"conditions":[condition]}),
+            );
+            get(
+                "template_rule_condition_unit_set",
+                json!({"ruleId":i.set,"index":0,"condition":condition,"fromUnit":""}),
+            );
+            let mut change = presets.clone();
+            change["left_out"] = json!(false);
+            get(
+                "template_rule_shot_set",
+                json!({"ruleId":i.set,"containerId":c1,"change":change,"requestId":null}),
+            );
+            let rules = get(
+                "template_rule_shot_add",
+                json!({"ruleId":i.set,"source":null}),
+            );
+            let shots = rules
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["id"] == i.set)
+                .unwrap()["shots"]
+                .as_array()
+                .unwrap()
+                .clone();
+            let shot = shots.iter().find(|s| s["mark"] == "added").unwrap()["container"]["id"]
+                .as_i64()
+                .unwrap();
+            get(
+                "template_rule_shot_presets_set",
+                json!({"shotId":shot,"presets":presets,"requestId":null}),
+            );
+            get(
+                "template_rule_shot_example_set",
+                json!({"shotId":shot,"source":photo}),
+            );
+            get(
+                "template_rule_shot_label_set",
+                json!({"shotId":shot,"name":"Seat","description":"","requestId":null}),
+            );
+            get(
+                "template_rule_type_example_set",
+                json!({"ruleId":i.set,"containerId":c1,"path":photo}),
+            );
+            get(
+                "template_rule_type_example_reset",
+                json!({"ruleId":i.set,"containerId":c1,"requestId":null}),
+            );
+            get(
+                "template_rule_type_label_set",
+                json!({"ruleId":i.set,"containerId":c1,"name":"Front","description":"","requestId":null}),
+            );
+            let mut order: Vec<i64> = shots
+                .iter()
+                .filter(|s| s["mark"] != "left_out")
+                .map(|s| s["container"]["id"].as_i64().unwrap())
+                .collect();
+            order.reverse();
+            get(
+                "template_rule_shots_order_set",
+                json!({"ruleId":i.set,"shooting":true,"ids":order,"requestId":null}),
+            );
+            get(
+                "template_rule_order_reset",
+                json!({"ruleId":i.set,"shooting":true,"requestId":null}),
+            );
+            get("template_rule_shot_remove", json!({"shotId":shot}));
+            get(
+                "template_comparison_set",
+                json!({"templateId":t,"ruleId":null,"containerId":c1,
+                       "otherTemplateId":chairs,"otherRuleId":null,"otherContainerId":other}),
+            );
+            get(
+                "template_comparison_remove",
+                json!({"templateId":t,"ruleId":null,"containerId":c1}),
+            );
+            // P5: the delete, then the create, last.
+            get("template_delete", json!({"templateId":t}));
+            get("template_create", json!({"itemType":"Sideboards"}));
+            assert_eq!(
+                fake.saved.lock().unwrap()[before..].len(),
+                28,
+                "one note per write"
+            );
+        });
     }
     #[test]
     fn cr41_c2a_each_original_save_notifies() {

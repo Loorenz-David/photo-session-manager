@@ -509,3 +509,46 @@ also `features/workspace/DrawingFrameEditor.tsx` (the window's opening values). 
 (`features/compose/`: machine, `useComposeGesture`, `CompositionSection`, `ComposeFrame`, `Handles`, `EditorToolbar`,
 `ComposeStage`'s `drawnBox`): a change to those props or to `ComposeSubject` (`{ id, composition }`) → check
 `DrawingFrameEditor.tsx` and `features/workspace/__tests__/uce_frame.test.tsx` too.
+
+**Research export folders (UCn, 2026-12-17).** Change a run's folder in `crates/research/src/export.rs` → check `crates/research-tool/src/export_reader.rs` and its `item_dir` value. The setup assistant's runs have item id 0 and live under `setup/`.
+
+**Research settings saves (UCn, 2026-12-17).** A Settings › Research save must update the window's kept `qk.settings()` answer through `researchSaved` in `lib/query/reads.ts`; the shared `SettingsSetContext::prepare` logs one `settings.saved` outcome for saves from both the app and Tauri state.
+
+**The cut-out ↔ the framing box (UCk, 2026-12-17).** A changed framing changes the second look: `psm_illustrate::framed::framed_box` uses the research crop's pixel rule (`ResearchImage::crop_of`), so a change to that rule or to `source_box` changes which area the cut-out looks at again. A change to `choose` changes both looks. Tests fake the cut-out with `FakeCutout::by_size`, keyed by the whole render's and the framed box's sizes.
+
+**Template writes ↔ illustrator noting (UCl, 2026-12-17).** Every successful template, container, set (rule), rule-shot and
+comparison write in `apps/desktop/src-tauri/src/commands/templates.rs` goes through `announce`, which tells the kept views
+and calls `IllustratorApi::guide_saved(<item type>)`. A new template command must go through `write`, `editor_run`,
+`rules_write`, `rules_editor_run` or `comparisons_write` (and name what it changes, `TemplateRef`), or the sessions of
+that type are not looked at until the next start. The desktop test `ucl_c6_template_writes_note_the_item_type` calls each.
+
+**A view's photo readiness ↔ the card state (UCl, 2026-12-17).** A card without a drawing reads `preparing` / `ready`
+from `images::source` (an adjusted preview of the current generation) of the photo `view_sources` gives; a change to what
+counts as a ready preview, or to how a view finds its photo, changes those cards, the scan's place/failed/draw decision and
+VW.6's event (`trigger.rs` `shot_event`). Words live in `features/workspace/drawingWords.ts` `SHOT_WORDS`; `actionsOf`
+gives `ready` Draw before its no-row return.
+
+**Deleting or moving a photo ↔ a view's chosen shot (UCm, 2026-12-17).** A view's stored choice
+(`illustration_shot_choices`) is in force only while its photo is in the session and not `deleted` (`trigger::choice_out`);
+`view_sources` ignores it otherwise and the next scan of the session deletes it (`illustrator.shot_dropped`). A change to
+photo classes, to how a photo moves between sessions, or to which events note a session for the illustrator changes when a
+chosen shot drops; a change to `view_sources` changes every per-view reader (list, scan, delivery, Draw, Redraw). The
+card's words and buttons (`SHOT_WORDS.useAnother`, `backTo`, `chosen`; `actionsOf` appends Use another shot in every state
+but `drawing`) are shared by the strip, the large view and the AI review's Drawings section.
+
+**UCo (check and points, 08D §31).** `Mask::filled` / `box_fill` / `FILL_RATIO_MAX` ↔ the size and shape checks: a change
+moves which drawings need a check (`placement_differs` fills both masks and compares box fills at the photo box's shape;
+the run's IoU compares with `mask.filled()`); tests `uco_fill.rs`, `uco_check.rs`.
+The card's `unplaced` ↔ the publish window's count of drawings sent with lines missing
+(`PublishDrawings::lines_missing` → `PublishPreviewItem.drawings_lines_missing` → `drawingsLine` "· n approved with lines
+missing" and its Check button); and ↔ a `needs_check` card's words, Place points and dark button (`wordsOf`, `actionsOf`,
+`primaryOf`, `PLACE_WORDS`), shared by the strip, the large view and the AI review. Tests `uco_check.rs` (C6),
+`uco_publish.rs`, `uco_place_points.test.tsx`, `uco_publish_line.test.tsx`.
+
+**UCp (the writer's facts, 08C §7B.1).** Research trust (`research.trusted_keys`) ↔ the writer's facts
+(`input::is_fact`) and the writer hint (`new_facts`): a change to the trust predicate or to WC2's fact rule changes what
+the writer may state (its request and its post-check) and when "New facts since the texts were written" shows.
+
+**UCp (the shipped writer instruction, 08C §7B.3).** The shipped writer instruction ↔ its frozen `_V<n>` text and
+`WRITER_DEFAULTS_VERSION`: a new shipped instruction freezes the old one, bumps the version and adds it to `from_slot`'s
+follow list (and an edited stored text is offered the new one through `Instruction.newer_shipped`).

@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { SendBackPopover } from './SendBackPopover';
-import { DRAWING_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
-import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationNotOnPiece, illustrationRedraw, illustrationShowAgain, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
+import { DRAWING_WORDS, PLACE_WORDS, SHOT_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
+import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationNotOnPiece, illustrationRedraw, illustrationShotFollow, illustrationShowAgain, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
 
 /** What the strip gives a card and the large view to act with. */
 export type DimensionHandlers = {
@@ -22,14 +22,26 @@ export type DimensionHandlers = {
   onPlace: (card: IllustrationCard) => void;
   /** IC4 (TP4): Send back's "Tap the piece on the photo": the large view on Photo in tap mode, with the typed note. */
   onTapPiece?: (card: IllustrationCard, note: string | null) => void;
+  /** UCm (SC.6): "Use another shot" opens the picker of the session's photos for the card's view. */
+  onUseAnotherShot?: (card: IllustrationCard) => void;
 };
 
-export type DimensionAction = 'approve' | 'unapprove' | 'use_other' | 'place' | 'not_on_piece' | 'send_back' | 'redraw' | 'remove' | 'cancel' | 'draw';
-const LABEL: Record<DimensionAction, string> = {
+export type DimensionAction = 'approve' | 'unapprove' | 'use_other' | 'place' | 'not_on_piece' | 'send_back' | 'redraw' | 'remove' | 'cancel' | 'draw'
+  | 'use_another_shot' | 'back_to_shot';
+const LABEL: Record<Exclude<DimensionAction, 'back_to_shot'>, string> = {
   approve: 'Approve', unapprove: 'Unapprove', use_other: 'Use other attempt', place: 'Place points', send_back: 'Send back', redraw: 'Redraw',
   remove: 'Remove', cancel: 'Cancel', draw: 'Draw',
   not_on_piece: 'Not on this piece',
+  use_another_shot: SHOT_WORDS.useAnother,
 };
+
+/** An action's button words; Back to shot N names the card's shot (UCm, §4.4). */
+export function labelOf(action: DimensionAction, card: IllustrationCard): string {
+  return action === 'back_to_shot' ? SHOT_WORDS.backTo(card.shot) : LABEL[action];
+}
+
+/** UCm (SC.2, SC.5): whether the owner's chosen shot is in force for the card's view. */
+export const shotChosen = (card: IllustrationCard) => card.chosen_photo_id !== null && card.chosen_photo_id !== undefined;
 
 /** The state's pill (08D §7.1); none while waiting, drawing or removed. `IllustrationState` is the engine's list. */
 export function pillOf(card: IllustrationCard): { text: string; tone: 'review' | 'ok' | 'idle' | 'bad' } | null {
@@ -47,32 +59,53 @@ export function pillOf(card: IllustrationCard): { text: string; tone: 'review' |
 /** The line a card says under its drawing: where it waits, what is missing, or why it needs a look. */
 export function wordsOf(card: IllustrationCard): string | null {
   switch (card.state) {
-    case 'waiting': return card.shot === null ? 'waiting for its shot' : `waiting for shot ${card.shot}`;
+    // UCl (08D §30.3): a view without a drawing says what its shot is doing.
+    case 'waiting': return SHOT_WORDS.waiting(card.shot);
+    case 'preparing': return SHOT_WORDS.preparing(card.shot);
+    case 'ready': return SHOT_WORDS.ready(card.shot);
     // UCb (QS.2): a queued run says its place in line; "Drawing…" only while it runs.
     case 'queued': return queuedWords(card.queue_before);
     case 'drawing': return DRAWING_WORDS.drawing;
     // The engine's reason names the spot to find ("Show where "<spot>" is"); `unplaced` holds the lines' names, not spots.
     case 'needs_points': return card.reason ?? 'Show where the line goes';
-    case 'needs_check':
+    // UCo (CP.5): a flagged drawing with lines missing says both: "<reason> · <names> to place".
+    case 'needs_check': return linesToPlace(card) ? [card.reason, PLACE_WORDS.toPlace(card.unplaced)].filter(Boolean).join(PLACE_WORDS.join) : card.reason;
     case 'failed': return card.reason;
     default: return null;
   }
 }
 
-/** The actions of a state, in the order of 08D §7.1's table. */
+/** UCo (08D §31.1, CP.5): a drawing with at least one line without a place. */
+const linesToPlace = (card: IllustrationCard) => (card.unplaced ?? []).length > 0;
+
+/**
+ * The actions of a state, in the order of 08D §7.1's table; UCm (SC.5): then Use another shot in every state but
+ * drawing, and Back to shot N while a chosen shot is in force.
+ */
 export function actionsOf(card: IllustrationCard, needsApproval: boolean): DimensionAction[] {
+  const actions = stateActionsOf(card, needsApproval);
+  if (card.state === 'drawing') return actions;
+  return [...actions, 'use_another_shot', ...(shotChosen(card) ? ['back_to_shot' as const] : [])];
+}
+
+function stateActionsOf(card: IllustrationCard, needsApproval: boolean): DimensionAction[] {
   const id = card.illustration_id;
   switch (card.state) {
     case 'queued':
     case 'drawing': return id !== null || card.source_photo_id !== null ? ['cancel'] : [];
     case 'removed': return ['draw'];
-    case 'waiting': return [];
+    case 'waiting':
+    case 'preparing': return [];
+    // UCl (D7): the shot is in place but will not be drawn by itself: Draw (before the no-row return below).
+    case 'ready': return ['draw'];
   }
   if (id === null) return [];
   switch (card.state) {
     case 'needs_points': return card.offer_not_on_piece ? ['place', 'not_on_piece', 'remove'] : ['place', 'remove'];
     // Both hand and publishing approvals can be undone here.
-    case 'needs_check': return [card.approved ? 'unapprove' : 'approve', ...(card.other_attempt ? ['use_other' as const] : []), 'send_back', 'redraw', 'remove'];
+    // UCo (CP.5): Place points too while a line has no place.
+    case 'needs_check': return [card.approved ? 'unapprove' : 'approve', ...(card.other_attempt ? ['use_other' as const] : []),
+      ...(linesToPlace(card) ? ['place' as const] : []), 'send_back', 'redraw', 'remove'];
     case 'to_check': return [...(card.approved ? ['unapprove' as const] : needsApproval ? ['approve' as const] : []), 'place', 'send_back', 'redraw', 'remove'];
     case 'out_of_date':
     case 'failed': return ['redraw', 'remove'];
@@ -80,9 +113,10 @@ export function actionsOf(card: IllustrationCard, needsApproval: boolean): Dimen
   }
 }
 
-/** The one dark button of a state: Approve, or Place points while points are missing. */
+/** The one dark button of a state: Approve, or Place points while points are missing (UCo D18: also on a needs-check card). */
 export function primaryOf(card: IllustrationCard): DimensionAction | null {
-  return card.state === 'needs_points' ? 'place' : card.state === 'to_check' || card.state === 'needs_check' ? 'approve' : null;
+  if (card.state === 'needs_points' || (card.state === 'needs_check' && linesToPlace(card))) return 'place';
+  return card.state === 'to_check' || card.state === 'needs_check' ? 'approve' : null;
 }
 
 /**
@@ -119,6 +153,8 @@ export function DimensionActions({ card, handlers, primary = false, className }:
       case 'place': return handlers.onPlace(card);
       case 'not_on_piece': return handlers.run(() => illustrationNotOnPiece(id!, card.offer_not_on_piece!.line_id));
       case 'send_back': return undefined;
+      case 'use_another_shot': return handlers.onUseAnotherShot?.(card);
+      case 'back_to_shot': return queueAction(handlers, card, () => illustrationShotFollow(handlers.sessionId, card.view_id));
     }
   };
   const actions = actionsOf(card, handlers.needsApproval);
@@ -128,7 +164,7 @@ export function DimensionActions({ card, handlers, primary = false, className }:
     {actions.map(action => action === 'send_back'
       ? <SendBackPopover key={action} card={card} disabled={handlers.busy} onSent={handlers.reload} queue={handlers.queue}
           onTapPiece={handlers.onTapPiece ? note => handlers.onTapPiece!(card, note) : undefined} />
-      : <button key={action} type="button" disabled={handlers.busy} data-primary={action === dark || undefined} onClick={() => press(action)}>{LABEL[action]}</button>)}
+      : <button key={action} type="button" disabled={handlers.busy} data-primary={action === dark || undefined} onClick={() => press(action)}>{labelOf(action, card)}</button>)}
   </div>;
 }
 
@@ -137,6 +173,12 @@ export function LeftOutLines({ card, handlers }: { card: IllustrationCard; handl
   return <>{(card.left_out ?? []).map((line, at) =>
     <p key={`${line.line_id}:${at}`} className="dimension-left-out">{line.name} is left out · <button type="button" disabled={handlers.busy} onClick={() => handlers.run(() => illustrationShowAgain(card.illustration_id!, line.line_id))}>Show it again</button></p>
   )}</>;
+}
+
+/** UCm (SC.5): "Shot chosen by you" under the state words while the owner's shot is in force. */
+export function ShotChosenLine({ card }: { card: IllustrationCard }) {
+  if (!shotChosen(card)) return null;
+  return <p className="dimension-card-state" data-shot-chosen>{SHOT_WORDS.chosen}</p>;
 }
 
 export function DimensionPill({ card }: { card: IllustrationCard }) {
@@ -173,6 +215,7 @@ export function DimensionCard({ card, handlers, onOpen }: { card: IllustrationCa
         <DimensionPill card={card} />
       </header>
       {words.text && <p className={words.reason ? 'dimension-card-reason' : 'dimension-card-state'}>{words.text}{words.dots && <ProgressDots />}</p>}
+      <ShotChosenLine card={card} />
       <LeftOutLines card={card} handlers={handlers} />
       <DimensionActions card={card} handlers={handlers} className="dimension-card-actions" />
     </article>

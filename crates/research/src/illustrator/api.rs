@@ -26,8 +26,10 @@ pub struct IllustrationCard {
     /// The container's shooting number (`None`: the view has no container).
     pub shot: Option<i64>,
     pub detail_of: Option<i64>,
-    /// The stored state (snake_case), `waiting` when there is no row; `queued` while a run for
-    /// its source photo waits in the line, `drawing` while it runs (QS.2).
+    /// The stored state (snake_case); `queued` while a run for its source photo waits in the
+    /// line, `drawing` while it runs (QS.2). With no row (UCl VW.1, VW.4): `waiting` when the
+    /// view's container is empty, `preparing` while its photo's preview is not ready, `ready`
+    /// when the photo is in place (the scan places or draws it, or Draw does).
     pub state: String,
     /// QS.2: with `queued`, how many runs start before it (the running run counts as one);
     /// `None` otherwise.
@@ -56,6 +58,9 @@ pub struct IllustrationCard {
     /// LC7 (e): one text per repeated-parts line of the view whose list has entries,
     /// `<dimension name>: 50 cm, 50 cm` (entries in order); none otherwise.
     pub captions: Vec<String>,
+    /// UCm SC.5: the photo the owner chose for this view while the choice is in force (SC.2),
+    /// else `None`.
+    pub chosen_photo_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -216,6 +221,10 @@ pub trait IllustratorApi: Send + Sync {
     fn remove(&self, id: i64) -> Result<()>;
     fn draw(&self, session_id: i64, view_id: i64) -> Result<()>;
     fn redraw(&self, id: i64) -> Result<()>;
+    /// UCm SC.1: the owner's shot for one view, drawn at once by Draw's rule.
+    fn shot_choose(&self, session_id: i64, view_id: i64, photo_id: i64) -> Result<()>;
+    /// UCm SC.3: drops the view's chosen shot; the view follows its container again.
+    fn shot_follow(&self, session_id: i64, view_id: i64) -> Result<()>;
     fn cancel(&self, id: i64) -> Result<()>;
     /// ID3: cancel the run of a source photo whose view has no illustration yet.
     fn cancel_source(&self, session_id: i64, photo_id: i64) -> Result<()>;

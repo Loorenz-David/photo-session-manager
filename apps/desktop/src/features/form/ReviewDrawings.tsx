@@ -3,6 +3,7 @@ import { previewUrl } from '@/services/sessions';
 import { DimensionCard } from '@/features/workspace/DimensionCard';
 import { DimensionStage } from '@/features/workspace/DimensionStage';
 import { RemoveDrawingDialog } from '@/features/workspace/DimensionsStrip';
+import { ShotPicker } from '@/features/workspace/ShotPicker';
 import { useDimensionStage } from '@/features/workspace/useDimensionStage';
 import { useIllustrations } from '@/features/workspace/useIllustrations';
 import { useFormPhotos } from './FormPhotos';
@@ -63,6 +64,7 @@ export function ReviewDrawings({ sessionId, container }: { sessionId: number | u
           handlers={handlers} placing={stage.placing} onPlacing={stage.setPlacing} tapRequest={stage.tapRequest} onClose={stage.close} container={container} />
       )}
       <RemoveDrawingDialog stage={stage} />
+      <ShotPicker stage={stage} />
     </section>
   );
 }

@@ -9,6 +9,7 @@ pub mod cutout;
 pub mod encode;
 pub mod error;
 pub mod frame;
+pub mod framed;
 pub mod label;
 pub mod layer;
 pub mod lines;

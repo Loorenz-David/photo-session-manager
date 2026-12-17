@@ -6,6 +6,7 @@ import { previewUrl } from '@/services/sessions';
 import { TapeButton } from '@/features/measuring/TapeButton';
 import { DimensionCard } from './DimensionCard';
 import { DimensionStage } from './DimensionStage';
+import { ShotPicker } from './ShotPicker';
 import { useDimensionStage, type DimensionStageState } from './useDimensionStage';
 
 /**
@@ -46,6 +47,7 @@ export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { s
           handlers={handlers} placing={stage.placing} onPlacing={stage.setPlacing} tapRequest={stage.tapRequest} onClose={close} />
       )}
       <RemoveDrawingDialog stage={stage} />
+      <ShotPicker stage={stage} />
     </section>
   );
 }

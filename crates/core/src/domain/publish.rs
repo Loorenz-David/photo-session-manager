@@ -192,6 +192,9 @@ pub struct PublishPreviewItem {
     pub drawings_approved_now: usize,
     pub drawings_flagged_now: usize,
     pub drawings_not_ready: usize,
+    /// UCo CP.6: drawings this publish sends whose card lists a line without a place (preview
+    /// only; 0 elsewhere).
+    pub drawings_lines_missing: usize,
 }
 
 /// One dimension drawing frozen at confirmation (ID4, PB.3): the illustration and the WebP

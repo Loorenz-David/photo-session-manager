@@ -1,0 +1,33 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ResearchSettings } from '@/services/settings';
+vi.mock('@/services/research', () => ({ researchSecretsState: vi.fn(), exportResearch: vi.fn(), trustRecords: vi.fn() }));
+vi.mock('@/services/attributes', () => ({ listDefinitions: vi.fn() }));
+vi.mock('@/services/settings', () => ({ pickFolder: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+import { ResearchSection } from '../ResearchSection';
+import { listDefinitions } from '@/services/attributes';
+import { researchSecretsState, exportResearch } from '@/services/research';
+import { pickFolder } from '@/services/settings';
+const research = { source_link_key: '', source_wait_seconds: 120, attribution_keys: [], fill_keys: [], extra_shop_hosts: [], detailed_condition: { key: '', levels: [] }, trusted_sites: [], web_search: false, max_pages: 10, stages: {}, max_cost_per_run: '0.50', max_cost_per_day: '15', prices: [], language: 'English', record_days: 30, call_timeout_seconds: { model: 180, other: 60 }, providers: { model: '', visual_search: '', page_reader: '' }, trusted_keys: [] } as ResearchSettings;
+beforeEach(() => { vi.mocked(researchSecretsState).mockResolvedValue({ model: false, search: false, reader: false }); vi.mocked(listDefinitions).mockResolvedValue([]); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+it('ucn_c8a_picker_failure_shows_text_and_keeps_button_enabled', async () => {
+  vi.mocked(pickFolder).mockRejectedValueOnce(new Error('The folder picker could not open'));
+  render(<ResearchSection research={research} shopDomain={null} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Export research' }));
+  await waitFor(() => expect(document.querySelector('[data-export-error]')).toHaveTextContent('The folder picker could not open'));
+  expect(exportResearch).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Export research' })).toBeEnabled();
+});
+it('ucn_c8b_success_clears_picker_failure', async () => {
+  vi.mocked(pickFolder).mockRejectedValueOnce(new Error('The folder picker could not open')).mockResolvedValueOnce('/Users/me/Desktop');
+  vi.mocked(exportResearch).mockResolvedValue('/Users/me/Desktop/research-export.zip');
+  render(<ResearchSection research={research} shopDomain={null} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Export research' }));
+  await screen.findByText('The folder picker could not open');
+  fireEvent.click(screen.getByRole('button', { name: 'Export research' }));
+  expect(await screen.findByText('Exported to /Users/me/Desktop/research-export.zip')).toBeInTheDocument();
+  expect(document.querySelector('[data-export-error]')).toBeNull();
+});

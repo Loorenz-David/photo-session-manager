@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { writerFindingAnswer, writerFindingDismiss, writerRequest, type WriterFinding, type WriterStatus } from '@/services/writer';
 import { MentionText, mentionPlainText } from '@/components/photo/PhotoMention';
 import { useFormPhotos } from './FormPhotos';
-import { NOTE_CHANGED, WRITE_TEXTS } from './writerWords';
+import { NEW_FACTS, NOTE_CHANGED, WRITE_TEXTS } from './writerWords';
 
 /**
  * W3: the session's writer status (`writer_status`), and on demand. Null while the writer is not available (no engine,
@@ -128,7 +128,8 @@ function Failed({ status, sessionId, onChanged }: { status: WriterStatus; sessio
  * kept for the item); each open note with Dismiss (a dismissed note never comes back). A24: a failed run says why with
  * Try again; a finished run lists the texts it did not offer and why. UCh (08C §7A.4): when "Notes for the publisher"
  * changed after the texts were written, "Notes changed since the texts were written · Write texts" (nothing rewrites by
- * itself). Nothing when there is none.
+ * itself). UCp (08C §7B.1, WV.3): when a value the texts left out became a fact, "New facts since the texts were written ·
+ * Write texts", after the notes line when both hold (D24). Nothing when there is none.
  */
 export function WriterBlock({ status, onChanged, sessionId }: { status: WriterStatus | null; onChanged: () => Promise<unknown>; sessionId?: number }) {
   if (!status) return null;
@@ -139,7 +140,8 @@ export function WriterBlock({ status, onChanged, sessionId }: { status: WriterSt
   const ended = !busy && (status.run?.state === 'finished' || status.run?.state === 'stopped_at_cap');
   const skipped = ended ? status.not_offered : [];
   const noteChanged = !busy && status.note_changed;
-  if (!busy && !failed && !noteChanged && skipped.length === 0 && asks.length === 0 && notes.length === 0) return null;
+  const newFacts = !busy && status.new_facts;
+  if (!busy && !failed && !noteChanged && !newFacts && skipped.length === 0 && asks.length === 0 && notes.length === 0) return null;
   return (
     <section aria-label="Writer" data-writer-block className="flex flex-col gap-2">
       {busy && (
@@ -151,6 +153,19 @@ export function WriterBlock({ status, onChanged, sessionId }: { status: WriterSt
       {noteChanged && (
         <p role="status" data-writer-note-changed className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <span>{NOTE_CHANGED}</span>
+          {sessionId !== undefined && (
+            <>
+              <span aria-hidden>·</span>
+              <ActionButton size="sm" variant="link" className="h-auto px-0" action={() => writeTexts(sessionId, onChanged)}>
+                {WRITE_TEXTS}
+              </ActionButton>
+            </>
+          )}
+        </p>
+      )}
+      {newFacts && (
+        <p role="status" data-writer-new-facts className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <span>{NEW_FACTS}</span>
           {sessionId !== undefined && (
             <>
               <span aria-hidden>·</span>

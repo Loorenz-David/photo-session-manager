@@ -5,7 +5,7 @@ import { isTyping } from '@/lib/keyboard';
 import { illustrationTapPiece, illustrationUrl, type IllustrationCard, type Point } from '@/services/illustrations';
 import { PlacePoints, toNormalised } from './PlacePoints';
 import { CORRECTION_LIMIT } from './SendBackPopover';
-import { cardWords, DimensionActions, DimensionPill, fadedOf, LeftOutLines, ProgressDots, type DimensionHandlers } from './DimensionCard';
+import { cardWords, DimensionActions, DimensionPill, fadedOf, LeftOutLines, ProgressDots, ShotChosenLine, type DimensionHandlers } from './DimensionCard';
 import { DrawingFrameEditor } from './DrawingFrameEditor';
 import { busyWords, FRAME_WORDS, useDrawingNote } from './drawingWords';
 
@@ -155,6 +155,7 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
       </div>
       <div className="dimension-stage-notes">
         {words && (drawn || photo) && <p className="dimension-stage-reason" data-state={card.state}>{words}{said.dots && <ProgressDots />}</p>}
+        <ShotChosenLine card={card} />
         <LeftOutLines card={card} handlers={handlers} />
         {card.style_note && <p className="dimension-stage-style">{card.style_note}</p>}
         {photo && tapping && <p className="dimension-stage-tap">{tapped ? 'Redraw from the piece you tapped.' : 'Tap the piece to draw on the photo.'}</p>}

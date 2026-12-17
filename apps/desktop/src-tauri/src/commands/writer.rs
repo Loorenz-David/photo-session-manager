@@ -255,6 +255,8 @@ pub struct WriterStatusDto {
     pub not_offered: Vec<WriterNotOfferedDto>,
     /// UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written.
     pub note_changed: bool,
+    /// UCp (WV.2, 08C §7B.1): a value the texts left out is now a fact (accepted or trusted).
+    pub new_facts: bool,
 }
 
 /// A24: a requested text the latest writer run did not put in the form (`outcome` in the
@@ -356,6 +358,7 @@ impl From<WriterStatus> for WriterStatusDto {
                 })
                 .collect(),
             note_changed: s.note_changed,
+            new_facts: s.new_facts,
         }
     }
 }
@@ -442,12 +445,16 @@ pub struct InstructionVersionDto {
 /// One language's instruction: the saved text (`null` = the shipped one), the text the writer
 /// sends, whether that is the shipped one, and the earlier texts (at most 20, newest first).
 /// On save only `text` is read: the earlier texts are the stored ones.
+/// UCp (WV.6): `newer_shipped`: a newer shipped instruction is offered for the owner's text (Use
+/// it / Keep mine); read from the stored instruction, ignored on save.
 #[derive(Serialize, Deserialize, Type, Clone)]
 pub struct WriterInstructionDto {
     pub text: Option<String>,
     pub effective_instruction: String,
     pub is_default: bool,
     pub versions: Vec<InstructionVersionDto>,
+    #[serde(default)]
+    pub newer_shipped: bool,
 }
 
 /// One style example (never copied by the writer).
@@ -571,6 +578,7 @@ fn settings_dto(
             let shipped = engine.instruction_default(language);
             let dto = WriterInstructionDto {
                 is_default: stored.text.is_none(),
+                newer_shipped: stored.newer_shipped,
                 effective_instruction: stored.text.clone().unwrap_or(shipped),
                 text: stored.text,
                 versions: stored
@@ -667,6 +675,8 @@ fn settings_of(dto: WriterSettingsDto) -> WriterSettings {
                     Instruction {
                         text: i.text,
                         versions: Vec::new(),
+                        // WV.6: the offer is the stored slot's (`saved_over`), never the caller's.
+                        newer_shipped: false,
                     },
                 )
             })
@@ -776,6 +786,23 @@ pub async fn writer_instruction_reset(
     }
     let mut next = stored(&state)?;
     next.reset_instruction(&language, now_ms(&state)?);
+    save_slot(&state, engine.as_ref(), &next)
+}
+
+/// UCp (WV.6) the offer's **Keep mine**: the language's own instruction stays and the offer of
+/// the new shipped one ends; nothing else changes.
+#[tauri::command]
+#[specta::specta]
+pub async fn writer_instruction_keep(
+    state: State<'_, AppState>,
+    language: String,
+) -> Result<WriterSettingsDto, CommandError> {
+    let engine = engine(&state)?;
+    if !LANGUAGES.contains(&language.as_str()) {
+        return Err(invalid("language must be English or Swedish"));
+    }
+    let mut next = stored(&state)?;
+    next.keep_instruction(&language);
     save_slot(&state, engine.as_ref(), &next)
 }
 

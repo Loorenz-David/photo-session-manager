@@ -81,12 +81,83 @@ impl Mask {
             ),
         })
     }
+    /// CP.1: a copy with every 4-connected region of unset pixels that touches no edge of the mask
+    /// set (the rule `clear_white` applies to a drawing's enclosed white): the open spaces enclosed
+    /// in the piece count as the piece. A mask with nothing enclosed is returned unchanged.
+    pub fn filled(&self) -> Self {
+        let (w, h) = (self.width, self.height);
+        let mut outside = vec![false; self.bits.len()];
+        let mut queue = std::collections::VecDeque::new();
+        let mut visit = |x: u32, y: u32, queue: &mut std::collections::VecDeque<(u32, u32)>| {
+            let idx = (y * w + x) as usize;
+            if !self.bits[idx] && !outside[idx] {
+                outside[idx] = true;
+                queue.push_back((x, y));
+            }
+        };
+        for x in 0..w {
+            visit(x, 0, &mut queue);
+            if h > 0 {
+                visit(x, h - 1, &mut queue);
+            }
+        }
+        for y in 0..h {
+            visit(0, y, &mut queue);
+            if w > 0 {
+                visit(w - 1, y, &mut queue);
+            }
+        }
+        while let Some((x, y)) = queue.pop_front() {
+            if x > 0 {
+                visit(x - 1, y, &mut queue);
+            }
+            if x + 1 < w {
+                visit(x + 1, y, &mut queue);
+            }
+            if y > 0 {
+                visit(x, y - 1, &mut queue);
+            }
+            if y + 1 < h {
+                visit(x, y + 1, &mut queue);
+            }
+        }
+        Self {
+            width: w,
+            height: h,
+            bits: outside.into_iter().map(|out| !out).collect(),
+        }
+    }
+    /// CP.1: the share of set pixels in the silhouette's box brought to `aspect` (width ÷ height):
+    /// with the bbox `w × h`, the box is `(h·aspect) × h` when `w / h < aspect`, else
+    /// `w × (w / aspect)`. `None` for an empty mask.
+    pub fn box_fill(&self, aspect: f64) -> Option<f64> {
+        let bbox = self.bbox()?;
+        let (w, h) = (f64::from(bbox.width()), f64::from(bbox.height()));
+        let n = self.bits.iter().filter(|bit| **bit).count() as f64;
+        let area = if w / h < aspect {
+            h * aspect * h
+        } else {
+            w * (w / aspect)
+        };
+        Some(n / area)
+    }
     /// The part of the mask inside `b` (inclusive), as a mask of `b`'s size.
     pub fn cropped(&self, b: PxBox) -> Self {
         let mut out = Self::new(b.width(), b.height());
         for y in 0..out.height {
             for x in 0..out.width {
                 out.set(x, y, self.get(b.x0 + x, b.y0 + y));
+            }
+        }
+        out
+    }
+    /// SL.4: a `width × height` mask, all off, with this mask copied at (`at.x0`, `at.y0`).
+    /// This mask must be `at`'s size and `at` must lie inside the new mask (the caller checks).
+    pub fn placed(&self, at: PxBox, width: u32, height: u32) -> Self {
+        let mut out = Self::new(width, height);
+        for y in 0..self.height {
+            for x in 0..self.width {
+                out.set(at.x0 + x, at.y0 + y, self.get(x, y));
             }
         }
         out
@@ -148,5 +219,81 @@ mod uca_tests {
         assert!((stats.fill - 200.0 / 5_000.0).abs() < 1e-12);
         assert!((stats.offset.0 - (20.0 - 50.0) / 100.0).abs() < 1e-12);
         assert!((stats.offset.1 - (10.0 - 25.0) / 50.0).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod uco_tests {
+    use super::*;
+
+    fn ring(open: Option<(u32, u32)>) -> Mask {
+        let mut mask = Mask::new(7, 7);
+        for i in 1..=5 {
+            for (x, y) in [(i, 1), (i, 5), (1, i), (5, i)] {
+                mask.set(x, y, true);
+            }
+        }
+        if let Some((x, y)) = open {
+            mask.set(x, y, false);
+        }
+        mask
+    }
+    fn count(mask: &Mask) -> usize {
+        mask.bits.iter().filter(|bit| **bit).count()
+    }
+
+    #[test]
+    fn uco_c3a_filled_sets_enclosed_spaces_only() {
+        let closed = ring(None);
+        assert_eq!(count(&closed), 16);
+        let filled = closed.filled();
+        assert_eq!(count(&filled), 25);
+        for y in 2..=4 {
+            for x in 2..=4 {
+                assert!(filled.get(x, y));
+            }
+        }
+        let open = ring(Some((3, 5)));
+        assert_eq!(open.filled(), open);
+        assert_eq!(count(&open.filled()), 15);
+        let empty = Mask::new(7, 7);
+        assert_eq!(empty.filled(), empty);
+    }
+
+    #[test]
+    fn uco_c3b_box_fill_at_an_aspect() {
+        let mut mask = Mask::new(10, 10);
+        for y in 3..5 {
+            for x in 2..6 {
+                mask.set(x, y, true);
+            }
+        }
+        assert_eq!(mask.box_fill(2.0), Some(1.0));
+        assert_eq!(mask.box_fill(1.0), Some(0.5));
+        assert_eq!(mask.box_fill(4.0), Some(0.5));
+        assert_eq!(Mask::new(10, 10).box_fill(1.0), None);
+    }
+}
+
+#[cfg(test)]
+mod uck_tests {
+    use super::*;
+    #[test]
+    fn uck_c2b_placed_copies_only_set_pixel() {
+        let mut mask = Mask::new(3, 2);
+        mask.set(2, 1, true);
+        let placed = mask.placed(
+            PxBox {
+                x0: 4,
+                y0: 5,
+                x1: 6,
+                y1: 6,
+            },
+            10,
+            10,
+        );
+        let mut expected = Mask::new(10, 10);
+        expected.set(6, 6, true);
+        assert_eq!(placed, expected);
     }
 }

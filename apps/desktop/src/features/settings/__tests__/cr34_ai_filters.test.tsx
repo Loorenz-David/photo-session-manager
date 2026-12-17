@@ -35,8 +35,8 @@ const ZERO = { answered: 0, dismissed: 0 };
 const writer = (): WriterSettings => ({
   auto: true, language: 'English', model: 'gpt-6.1-sol', effort: 'medium',
   instructions: {
-    English: { text: null, effective_instruction: 'Write.', is_default: true, versions: [] },
-    Swedish: { text: null, effective_instruction: 'Skriv.', is_default: true, versions: [] },
+    English: { text: null, effective_instruction: 'Write.', is_default: true, versions: [], newer_shipped: false },
+    Swedish: { text: null, effective_instruction: 'Skriv.', is_default: true, versions: [], newer_shipped: false },
   },
   examples: { English: [], Swedish: [] },
   banned_extra: [],

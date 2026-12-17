@@ -30,13 +30,13 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it('cr37_c10a_third_button_runs_not_on_piece', () => {
   showCard(card({ offer_not_on_piece: { line_id: 7, name: 'Leg gap' } }));
-  expect(actionLabels('.dimension-card-actions')).toEqual(['Place points', 'Not on this piece', 'Remove']);
+  expect(actionLabels('.dimension-card-actions')).toEqual(['Place points', 'Not on this piece', 'Remove', 'Use another shot']);
   fireEvent.click(screen.getByRole('button', { name: 'Not on this piece' }));
   expect(illustrationNotOnPiece).toHaveBeenCalledExactlyOnceWith(21, 7);
 });
 it('cr37_c10b_no_offer_has_only_two_buttons', () => {
   showCard(card());
-  expect(actionLabels('.dimension-card-actions')).toEqual(['Place points', 'Remove']);
+  expect(actionLabels('.dimension-card-actions')).toEqual(['Place points', 'Remove', 'Use another shot']); // UCm (08D §30.4): every card but drawing offers it
 });
 it('cr37_c10c_left_out_line_shows_show_again', () => {
   showCard(card({ state: 'to_check', unplaced: [], left_out: [{ line_id: 7, name: 'Shelf height' }] }));

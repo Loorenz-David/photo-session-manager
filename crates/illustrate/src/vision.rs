@@ -65,7 +65,7 @@ pub fn cutout(path: &str) -> Result<Vec<Instance>, String> {
             .map_err(|e| format!("perform: {}", e.localizedDescription()))?;
         let results = unsafe { request.results() }.ok_or("no results")?;
         if results.count() == 0 {
-            return Err("no foreground found".into());
+            return Err(crate::cutout::NO_FOREGROUND.into());
         }
         let obs = results.objectAtIndex(0);
         let all = unsafe { obs.allInstances() };
@@ -99,7 +99,7 @@ pub fn cutout(path: &str) -> Result<Vec<Instance>, String> {
             index = all.indexGreaterThanIndex(index);
         }
         if instances.is_empty() {
-            Err("no foreground found".into())
+            Err(crate::cutout::NO_FOREGROUND.into())
         } else {
             Ok(instances)
         }
@@ -131,7 +131,7 @@ impl crate::cutout::Cutout for VisionCutout {
         let mask = &masks[choice.index];
         let Some(b) = mask.bbox() else {
             return Err(crate::error::IllustrateError::Cutout(
-                "no foreground found".into(),
+                crate::cutout::NO_FOREGROUND.into(),
             ));
         };
         let refined = crate::refine::refine(&rgb, &chosen.mask, b.width().max(b.height()));

@@ -30,7 +30,9 @@ pub const VERSIONS_MAX: usize = 20;
 /// 1: `missing_in_text` is a note, and the instruction holds the company's rules (WR5).
 /// 2 (UCh, WU): the pre-A29 lengths follow today's defaults, and the instruction shipped until
 /// 2026-12-16 follows the plain-words one.
-pub const WRITER_DEFAULTS_VERSION: u32 = 2;
+/// 3 (UCp, WV.5): an instruction equal to any earlier shipped text (`_V0`, `_V1`, `_V2`) follows
+/// the publisher's-voice one; an edited one is kept and offered the new one (`newer_shipped`).
+pub const WRITER_DEFAULTS_VERSION: u32 = 3;
 
 /// An earlier saved instruction text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +48,10 @@ pub struct Instruction {
     pub text: Option<String>,
     /// Newest first, at most 20.
     pub versions: Vec<InstructionVersion>,
+    /// UCp (WV.6): the owner's edited text predates the shipped instruction now in force, so
+    /// Settings › Writer offers the new one (Use it / Keep mine). Stored only when true.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub newer_shipped: bool,
 }
 
 /// One style example shown to the model (never copied).
@@ -281,14 +287,18 @@ impl WriterSettings {
             let next = incoming.resolved_instruction(language);
             let shipped = defaults::instruction(language);
             let text = (next != shipped).then(|| next.clone());
-            let versions = self
-                .instructions
-                .get(language)
-                .map(|i| i.versions.clone())
-                .unwrap_or_default();
-            incoming
-                .instructions
-                .insert(language.clone(), Instruction { text, versions });
+            let stored = self.instructions.get(language);
+            let versions = stored.map(|i| i.versions.clone()).unwrap_or_default();
+            // WV.6: the offer is the stored slot's (never the caller's) and ends with the edit.
+            let newer_shipped = text.is_some() && stored.is_some_and(|i| i.newer_shipped);
+            incoming.instructions.insert(
+                language.clone(),
+                Instruction {
+                    text,
+                    versions,
+                    newer_shipped,
+                },
+            );
             incoming.push_version(language, &replaced, &next, now);
         }
         for (language, list) in incoming.examples.iter_mut() {
@@ -299,17 +309,25 @@ impl WriterSettings {
         incoming
     }
 
-    /// **Reset to default** (08C §8): the saved text of `language`, if any, is kept as the newest
-    /// earlier version and the instruction returns to the shipped one.
+    /// **Reset to default** (08C §8; UCp: also the offer's **Use it**): the saved text of
+    /// `language`, if any, is kept as the newest earlier version and the instruction returns to
+    /// the shipped one; the offer ends.
     pub fn reset_instruction(&mut self, language: &str, now: i64) {
         let saved = self.instructions.get(language).and_then(|i| i.text.clone());
         if let Some(saved) = saved {
             self.push_version(language, &saved, defaults::instruction(language), now);
         }
-        self.instructions
-            .entry(language.to_owned())
-            .or_default()
-            .text = None;
+        let instruction = self.instructions.entry(language.to_owned()).or_default();
+        instruction.text = None;
+        instruction.newer_shipped = false;
+    }
+
+    /// UCp (WV.6) the offer's **Keep mine**: the offer of the new shipped instruction for
+    /// `language` ends; the text and the earlier versions are unchanged.
+    pub fn keep_instruction(&mut self, language: &str) {
+        if let Some(instruction) = self.instructions.get_mut(language) {
+            instruction.newer_shipped = false;
+        }
     }
 
     /// Reads the slot tolerantly (as `ResearchSettings::from_slot`): a missing slot or field takes
@@ -320,7 +338,11 @@ impl WriterSettings {
     /// WU (UCh, book 08C §7A.1): a slot below 2 is upgraded once more: description 60–120 words
     /// becomes 40–100, a condition report of 45 words becomes 35 (each on its own), and an
     /// instruction equal to the one shipped until 2026-12-16 becomes the shipped default. Lengths
-    /// and instructions the owner changed are kept. A slot at 2 is read as stored.
+    /// and instructions the owner changed are kept.
+    /// WV.5 (UCp, book 08C §7B.3): a slot below 3 is upgraded once more: an instruction equal to
+    /// any earlier shipped text (`_V0`, `_V1`, `_V2`) becomes the shipped default, and each
+    /// language whose text is still the owner's is offered the new one (`newer_shipped`). A slot
+    /// at 3 is read as stored.
     pub fn from_slot(slot: Option<&Json>) -> Self {
         let mut settings = Self::read_slot(slot);
         if settings.defaults_version < WRITER_DEFAULTS_VERSION {
@@ -330,15 +352,25 @@ impl WriterSettings {
                 }
                 settings.follow_shipped(defaults::INSTRUCTION_EN_V0, defaults::INSTRUCTION_SV_V0);
             }
-            let lengths = &mut settings.lengths;
-            if lengths.description_min_words == 60 && lengths.description_max_words == 120 {
-                lengths.description_min_words = 40;
-                lengths.description_max_words = 100;
+            if settings.defaults_version < 2 {
+                let lengths = &mut settings.lengths;
+                if lengths.description_min_words == 60 && lengths.description_max_words == 120 {
+                    lengths.description_min_words = 40;
+                    lengths.description_max_words = 100;
+                }
+                if lengths.condition_max_words == 45 {
+                    lengths.condition_max_words = 35;
+                }
+                settings.follow_shipped(defaults::INSTRUCTION_EN_V1, defaults::INSTRUCTION_SV_V1);
             }
-            if lengths.condition_max_words == 45 {
-                lengths.condition_max_words = 35;
-            }
+            settings.follow_shipped(defaults::INSTRUCTION_EN_V0, defaults::INSTRUCTION_SV_V0);
             settings.follow_shipped(defaults::INSTRUCTION_EN_V1, defaults::INSTRUCTION_SV_V1);
+            settings.follow_shipped(defaults::INSTRUCTION_EN_V2, defaults::INSTRUCTION_SV_V2);
+            for instruction in settings.instructions.values_mut() {
+                if instruction.text.is_some() {
+                    instruction.newer_shipped = true;
+                }
+            }
             settings.defaults_version = WRITER_DEFAULTS_VERSION;
         }
         settings
@@ -511,6 +543,8 @@ impl WriterSettings {
         let mut slot = self.clone();
         for instruction in slot.instructions.values_mut() {
             instruction.versions.clear();
+            // WV.6: the offer stays on the Mac that was offered, as the versions do.
+            instruction.newer_shipped = false;
         }
         serde_json::json!({
             "kind": EXPORT_KIND,
@@ -535,6 +569,7 @@ impl WriterSettings {
             .map_err(|e| format!("the writer settings in the file cannot be read: {e}"))?;
         for instruction in settings.instructions.values_mut() {
             instruction.versions.clear();
+            instruction.newer_shipped = false;
         }
         Ok(settings)
     }
@@ -600,7 +635,7 @@ mod tests {
                 "stability_sentence": false,
                 "title_formula": false,
                 "dimensions_line": false,
-                "defaults_version": 2,
+                "defaults_version": 3,
                 "trusted_keys": [],
             })
         );
@@ -632,6 +667,7 @@ mod tests {
             "English".into(),
             Instruction {
                 text: Some("X".into()),
+                newer_shipped: false,
                 versions: Vec::new(),
             },
         );
@@ -666,6 +702,7 @@ mod tests {
             "English".into(),
             Instruction {
                 text: Some("Current".into()),
+                newer_shipped: false,
                 versions: stored.clone(),
             },
         );
@@ -732,6 +769,7 @@ mod tests {
             "English".into(),
             Instruction {
                 text: Some("Write plainly.".into()),
+                newer_shipped: false,
                 versions: vec![InstructionVersion {
                     saved_at: 1,
                     text: "Old".into(),
@@ -800,7 +838,7 @@ mod tests {
             WriterSettings::default().defaults_version,
             WRITER_DEFAULTS_VERSION
         );
-        assert_eq!(WRITER_DEFAULTS_VERSION, 2);
+        assert_eq!(WRITER_DEFAULTS_VERSION, 3);
     }
 
     #[test]
@@ -814,7 +852,7 @@ mod tests {
         let read = WriterSettings::from_slot(Some(&old));
         assert_eq!(read.safeguard.missing_in_text, "note");
         assert_eq!(read.instructions["English"].text, None);
-        assert_eq!(read.defaults_version, 2);
+        assert_eq!(read.defaults_version, 3);
         assert_eq!(
             read.resolved_instruction("English"),
             defaults::INSTRUCTION_EN
@@ -857,7 +895,7 @@ mod tests {
                 ..Lengths::default()
             }
         );
-        assert_eq!(read.defaults_version, 2);
+        assert_eq!(read.defaults_version, 3);
         assert_eq!(read.lengths.title_max, 70);
         assert_eq!(read.lengths.seo_title_max, 60);
         assert_eq!(
@@ -928,6 +966,142 @@ mod tests {
             ),
             (60, 120, 45)
         );
-        assert_eq!(read.defaults_version, 2);
+        assert_eq!(read.defaults_version, 3);
+    }
+
+    // UCp·C7 (WV.5): the one-time upgrade of a slot below 3.
+    fn at_version(version: u32, instructions: Json) -> Json {
+        let mut slot = serde_json::to_value(WriterSettings::default()).unwrap();
+        slot["defaults_version"] = json!(version);
+        slot["instructions"] = instructions;
+        slot
+    }
+
+    #[test]
+    fn ucp_c7a_an_earlier_shipped_english_text_follows_the_new_one() {
+        for old in [
+            defaults::INSTRUCTION_EN_V2,
+            defaults::INSTRUCTION_EN_V1,
+            defaults::INSTRUCTION_EN_V0,
+        ] {
+            let read = WriterSettings::from_slot(Some(&at_version(
+                2,
+                json!({"English": {"text": format!("{old}\n  "), "versions": []}}),
+            )));
+            assert_eq!(read.instructions["English"].text, None);
+            assert!(!read.instructions["English"].newer_shipped);
+            assert_eq!(read.defaults_version, 3);
+            assert_eq!(
+                read.resolved_instruction("English"),
+                defaults::INSTRUCTION_EN
+            );
+        }
+    }
+
+    #[test]
+    fn ucp_c7b_an_earlier_shipped_swedish_text_follows_the_new_one() {
+        let read = WriterSettings::from_slot(Some(&at_version(
+            2,
+            json!({"Swedish": {"text": defaults::INSTRUCTION_SV_V2, "versions": []}}),
+        )));
+        assert_eq!(read.instructions["Swedish"].text, None);
+        assert!(!read.instructions["Swedish"].newer_shipped);
+    }
+
+    #[test]
+    fn ucp_c7c_an_edited_text_is_kept_and_offered_the_new_one() {
+        let read = WriterSettings::from_slot(Some(&at_version(
+            2,
+            json!({"English": {"text": "My own words", "versions": []}}),
+        )));
+        assert_eq!(
+            read.instructions["English"].text.as_deref(),
+            Some("My own words")
+        );
+        assert!(read.instructions["English"].newer_shipped);
+        assert!(
+            !read
+                .instructions
+                .get("Swedish")
+                .is_some_and(|i| i.newer_shipped)
+        );
+    }
+
+    #[test]
+    fn ucp_c7d_a_slot_at_3_is_read_as_stored_and_lengths_are_left_alone_at_2() {
+        let read = WriterSettings::from_slot(Some(&at_version(
+            3,
+            json!({"English": {"text": "My own words", "versions": []}}),
+        )));
+        assert!(!read.instructions["English"].newer_shipped);
+        let read = WriterSettings::from_slot(Some(&slot(2, 60, 120, 45)));
+        assert_eq!(
+            (
+                read.lengths.description_min_words,
+                read.lengths.description_max_words,
+                read.lengths.condition_max_words
+            ),
+            (60, 120, 45)
+        );
+    }
+
+    // UCp·C8 (WV.6): the offer through a save, Use it (Reset to default) and Keep mine.
+    fn offered_mine() -> WriterSettings {
+        let mut stored = WriterSettings::default();
+        stored.instructions.insert(
+            "English".to_owned(),
+            Instruction {
+                text: Some("Mine".to_owned()),
+                versions: Vec::new(),
+                newer_shipped: true,
+            },
+        );
+        stored
+    }
+
+    #[test]
+    fn ucp_c8a_a_save_keeps_the_offer_use_it_and_keep_mine_end_it() {
+        let stored = offered_mine();
+        let mut incoming = WriterSettings::default();
+        incoming.instructions.insert(
+            "English".to_owned(),
+            Instruction {
+                text: Some("Mine, edited".to_owned()),
+                ..Instruction::default()
+            },
+        );
+        let saved = stored.saved_over(incoming, 5);
+        let english = &saved.instructions["English"];
+        assert_eq!(english.text.as_deref(), Some("Mine, edited"));
+        assert!(english.newer_shipped);
+        assert_eq!(english.versions[0].text, "Mine");
+
+        let mut used = offered_mine();
+        used.reset_instruction("English", 6);
+        let english = &used.instructions["English"];
+        assert_eq!(english.text, None);
+        assert!(!english.newer_shipped);
+        assert_eq!(english.versions[0].text, "Mine");
+
+        let mut kept = offered_mine();
+        kept.keep_instruction("English");
+        let english = &kept.instructions["English"];
+        assert_eq!(english.text.as_deref(), Some("Mine"));
+        assert!(!english.newer_shipped);
+        assert_eq!(english.versions, Vec::<InstructionVersion>::new());
+    }
+
+    #[test]
+    fn ucp_c8b_the_offer_never_travels_with_export_and_import() {
+        let file = offered_mine().export_value();
+        assert_ne!(
+            file["writer"]["instructions"]["English"]["newer_shipped"],
+            json!(true)
+        );
+        let imported = WriterSettings::import_value(&file).unwrap();
+        let mut stored = offered_mine();
+        stored.keep_instruction("English");
+        let saved = stored.saved_over(imported, 7);
+        assert!(!saved.instructions["English"].newer_shipped);
     }
 }

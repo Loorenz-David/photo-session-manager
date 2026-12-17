@@ -58,6 +58,10 @@ pub struct PreviewItemDto {
     #[serde(default, skip_serializing_if = "is_zero")]
     #[specta(type = specta_typescript::Number)]
     pub drawings_not_ready: usize,
+    /// UCo CP.6: drawings this publish sends with a line without a place. Left out when 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[specta(type = specta_typescript::Number)]
+    pub drawings_lines_missing: usize,
 }
 fn is_zero(n: &usize) -> bool {
     *n == 0
@@ -128,6 +132,7 @@ impl From<PublishPreview> for PreviewDto {
                     drawings_approved_now: p.drawings_approved_now,
                     drawings_flagged_now: p.drawings_flagged_now,
                     drawings_not_ready: p.drawings_not_ready,
+                    drawings_lines_missing: p.drawings_lines_missing,
                 })
                 .collect(),
             summary: preview.summary,

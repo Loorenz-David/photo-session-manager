@@ -90,7 +90,7 @@ export const CLASSES: ClassTable = {
     'dimensionGuideDimensionField', 'dimensionGuideSetDimensionField', 'dimensionGuideLineSumAdd', 'dimensionGuideSetLineSumAdd',
     'runExport', 'openExportFolder',
     'historyUndo', 'historyRedo', 'editMenuSet',
-    'illustrationApprove', 'illustrationUnapprove', 'illustrationRemove', 'illustrationDraw', 'illustrationRedraw', 'illustrationCancel',
+    'illustrationApprove', 'illustrationUnapprove', 'illustrationRemove', 'illustrationDraw', 'illustrationShotChoose', 'illustrationShotFollow', 'illustrationRedraw', 'illustrationCancel',
     'illustrationCancelSource', 'illustrationUseOther', 'illustrationPointsSet', 'illustrationPointsReset', 'illustrationNotOnPiece', 'illustrationShowAgain', 'illustrationSendBack',
     'illustrationTapPiece', 'illustrationKeepAsGuide', 'illustratorExampleAdd', 'pickStyleExample', 'illustratorSettingsSave',
     'illustrationFrameSet', 'illustrationFrameClear', // UCe: store or clear a drawing's framing
@@ -119,7 +119,7 @@ export const CLASSES: ClassTable = {
     'templateDrop', 'templateBack', 'templateShiftBack', 'createTemplate', 'deleteTemplate', 'addContainer', 'removeContainer', 'setExample',
     'reorderContainers', 'setShootingOrder', 'setPresets', 'pickExampleFiles', 'setLabel',
     'writerLookAgain', 'writerRequest', 'writerRequestMany', 'writerFindingAnswer', 'writerFindingDismiss', 'writerSettingsSave',
-    'writerSettingsExport', 'writerSettingsImport', 'writerInstructionReset',
+    'writerSettingsExport', 'writerSettingsImport', 'writerInstructionReset', 'writerInstructionKeep',
     'measuringOpen', 'measuringClose', 'measuringWindowLoaded', 'measuringContinue', 'measuringBack',
     'measuringChoose', 'measuringType', 'measuringCount', 'measuringDone', 'measuringFieldSet',
     'measuringItemTypeSet', 'tapeScan', 'tapeReconnect', 'tapeChoose', 'tapeForget', 'tapeDevPress',

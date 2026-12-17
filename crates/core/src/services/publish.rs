@@ -57,6 +57,9 @@ use std::{
 pub trait PublishDrawings: Send + Sync {
     /// The stored WebP of that SHA-256.
     fn webp_path(&self, webp_sha: &str) -> PathBuf;
+    /// UCo CP.6: the illustration ids of the session whose card lists at least one line without
+    /// a place. Read at preview only, outside any store transaction.
+    fn lines_missing(&self, session_id: i64) -> Result<HashSet<i64>>;
 }
 
 /// One output of a photo list (10D MC-29): its group, photo, slot and staged file name.
@@ -392,6 +395,22 @@ impl PublishService {
             }
         }
         Ok((sent, approved_now, flagged_now, not_ready_count))
+    }
+
+    /// UCo CP.6 (D20): how many of the drawings this publish sends have a line without a place;
+    /// no illustrator, or its list fails → 0 (one warning), the preview answers.
+    fn lines_missing_of(&self, session_id: i64, sent: &[FrozenIllustration]) -> usize {
+        let (Some(drawings), false) = (self.drawings.get(), sent.is_empty()) else {
+            return 0;
+        };
+        let missing = drawings.lines_missing(session_id).unwrap_or_else(|error| {
+            tracing::warn!(target: "psm::publish", %error, session = session_id,
+                "publish preview: drawings with lines missing not read");
+            HashSet::new()
+        });
+        sent.iter()
+            .filter(|d| missing.contains(&d.illustration_id))
+            .count()
     }
 
     /// ID4 (PB.4): the item's frozen drawings with their view's guide index; a drawing whose
@@ -913,6 +932,7 @@ impl PublishService {
                 .count();
             let (drawings, drawings_approved_now, drawings_flagged_now, drawings_not_ready) =
                 self.drawing_partition(session_id)?;
+            let drawings_lines_missing = self.lines_missing_of(session_id, &drawings);
             let item = self.store.item(item_id)?;
             items.push(PublishPreviewItem {
                 session_id,
@@ -938,6 +958,7 @@ impl PublishService {
                 drawings_approved_now,
                 drawings_flagged_now,
                 drawings_not_ready,
+                drawings_lines_missing,
             });
         }
         let mut preview = PublishPreview {

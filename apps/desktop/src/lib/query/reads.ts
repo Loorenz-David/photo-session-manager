@@ -21,7 +21,7 @@ import { activeSession, listSessions, sessionRow, sessionsPage, unwrap, type Ses
 import { conversationAttachable, conversationsCounts, conversationsList, conversationsSessionBadges, conversationsSettingsGet, conversationThread, type ConversationScope, type ConversationTab } from '@/services/conversations';
 import { labelsList, labelsSummary, type LabelFilter } from '@/services/labels';
 import { researchOverview, researchSecretsState, researchSpending, researchStatus, trustRecords } from '@/services/research';
-import { getSettings } from '@/services/settings';
+import { getSettings, type ResearchSettings, type Settings } from '@/services/settings';
 import { listStyles } from '@/services/styles';
 import { getStorage } from '@/services/storage';
 import { getRetentionDays } from '@/services/retention';
@@ -260,6 +260,13 @@ export function writeAnswer<T>(key: QueryKey, answer: T): T {
   return answer;
 }
 
+/** A research save answers one block of the window's kept settings. */
+export function researchSaved(saved: ResearchSettings): void {
+  const client = windowClient();
+  void client.cancelQueries({ queryKey: qk.settings(), exact: true });
+  client.setQueryData<Settings>(qk.settings(), settings => settings ? { ...settings, research: saved } : settings);
+}
+
 /** QC7: a write whose answer is not the key's shape: the keys it changed are read again where shown (`'active'`). */
 export function writeChanged(key: QueryKey): Promise<void> {
   return windowClient().invalidateQueries({ queryKey: key, refetchType: 'active' });
@@ -268,8 +275,8 @@ export function writeChanged(key: QueryKey): Promise<void> {
 /**
  * UCj (08A §7B "every count and list"; D-R15): a trust switch was saved. The forms, the research statuses and the
  * research overviews (the sessions' counts and "Next to review") are marked changed and read again where shown; the
- * others read again when next shown.
+ * others read again when next shown. UCp (WV.3): the writer statuses too ("New facts since the texts were written").
  */
 export function trustChanged(): Promise<void> {
-  return Promise.all([['form'], ['research', 'status'], ['research', 'overview']].map(writeChanged)).then(() => undefined);
+  return Promise.all([['form'], ['research', 'status'], ['research', 'overview'], ['writer', 'status']].map(writeChanged)).then(() => undefined);
 }

@@ -223,6 +223,11 @@ export const commands = {
 	 */
 	writerInstructionReset: (language: string) => typedError<WriterSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("writer_instruction_reset", { language })),
 	/**
+	 *  UCp (WV.6) the offer's **Keep mine**: the language's own instruction stays and the offer of
+	 *  the new shipped one ends; nothing else changes.
+	 */
+	writerInstructionKeep: (language: string) => typedError<WriterSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("writer_instruction_keep", { language })),
+	/**
 	 *  W4: **Preview what is sent**: the request a write would send now in `language`, for the
 	 *  built-in example item, under the saved settings. Nothing is sent and no run is made.
 	 */
@@ -301,6 +306,10 @@ export const commands = {
 	illustrationUnapprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_unapprove", { id })),
 	illustrationRemove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_remove", { id })),
 	illustrationDraw: (sessionId: CommandId, viewId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_draw", { sessionId, viewId })),
+	/**  UCm SC.1: the owner's shot for one view, drawn at once by Draw's rule. */
+	illustrationShotChoose: (sessionId: CommandId, viewId: CommandId, photoId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_shot_choose", { sessionId, viewId, photoId })),
+	/**  UCm SC.3: Back to shot N — drops the view's chosen shot; the view follows its container. */
+	illustrationShotFollow: (sessionId: CommandId, viewId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_shot_follow", { sessionId, viewId })),
 	illustrationRedraw: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_redraw", { id })),
 	illustrationCancel: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_cancel", { id })),
 	illustrationUseOther: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_use_other", { id })),
@@ -2226,6 +2235,11 @@ export type IllustrationCardDto_Deserialize = {
 	 *  absent when there is none.
 	 */
 	captions?: string[],
+	/**
+	 *  UCm SC.5: the photo the owner chose for this view while the choice is in force; absent
+	 *  when there is none.
+	 */
+	chosen_photo_id?: number | null,
 };
 
 /**  One card of the strip (IS1). */
@@ -2272,6 +2286,11 @@ export type IllustrationCardDto_Serialize = {
 	 *  absent when there is none.
 	 */
 	captions?: string[],
+	/**
+	 *  UCm SC.5: the photo the owner chose for this view while the choice is in force; absent
+	 *  when there is none.
+	 */
+	chosen_photo_id?: number,
 };
 
 /**  The strip of one session (IS1): no card, no strip. */
@@ -3669,6 +3688,8 @@ export type PreviewItemDto_Deserialize = {
 	drawings_approved_now?: number,
 	drawings_flagged_now?: number,
 	drawings_not_ready?: number,
+	/**  UCo CP.6: drawings this publish sends with a line without a place. Left out when 0. */
+	drawings_lines_missing?: number,
 };
 
 export type PreviewItemDto_Serialize = {
@@ -3702,6 +3723,8 @@ export type PreviewItemDto_Serialize = {
 	drawings_approved_now?: number,
 	drawings_flagged_now?: number,
 	drawings_not_ready?: number,
+	/**  UCo CP.6: drawings this publish sends with a line without a place. Left out when 0. */
+	drawings_lines_missing?: number,
 };
 
 /**  P64: what the publish progress popover shows (step in words, elapsed time, last error). */
@@ -5495,6 +5518,8 @@ export type WriterInputsDto = {
  *  One language's instruction: the saved text (`null` = the shipped one), the text the writer
  *  sends, whether that is the shipped one, and the earlier texts (at most 20, newest first).
  *  On save only `text` is read: the earlier texts are the stored ones.
+ *  UCp (WV.6): `newer_shipped`: a newer shipped instruction is offered for the owner's text (Use
+ *  it / Keep mine); read from the stored instruction, ignored on save.
  */
 export type WriterInstructionDto = WriterInstructionDto_Serialize | WriterInstructionDto_Deserialize;
 
@@ -5502,24 +5527,30 @@ export type WriterInstructionDto = WriterInstructionDto_Serialize | WriterInstru
  *  One language's instruction: the saved text (`null` = the shipped one), the text the writer
  *  sends, whether that is the shipped one, and the earlier texts (at most 20, newest first).
  *  On save only `text` is read: the earlier texts are the stored ones.
+ *  UCp (WV.6): `newer_shipped`: a newer shipped instruction is offered for the owner's text (Use
+ *  it / Keep mine); read from the stored instruction, ignored on save.
  */
 export type WriterInstructionDto_Deserialize = {
 	text?: string | null,
 	effective_instruction: string,
 	is_default: boolean,
 	versions: InstructionVersionDto[],
+	newer_shipped?: boolean,
 };
 
 /**
  *  One language's instruction: the saved text (`null` = the shipped one), the text the writer
  *  sends, whether that is the shipped one, and the earlier texts (at most 20, newest first).
  *  On save only `text` is read: the earlier texts are the stored ones.
+ *  UCp (WV.6): `newer_shipped`: a newer shipped instruction is offered for the owner's text (Use
+ *  it / Keep mine); read from the stored instruction, ignored on save.
  */
 export type WriterInstructionDto_Serialize = {
 	text: string | null,
 	effective_instruction: string,
 	is_default: boolean,
 	versions: InstructionVersionDto[],
+	newer_shipped: boolean,
 };
 
 export type WriterLengthsDto = {
@@ -5660,6 +5691,8 @@ export type WriterStatusDto_Deserialize = {
 	not_offered: WriterNotOfferedDto[],
 	/**  UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written. */
 	note_changed: boolean,
+	/**  UCp (WV.2, 08C §7B.1): a value the texts left out is now a fact (accepted or trusted). */
+	new_facts: boolean,
 };
 
 /**  W3 (08C §11): the writer's state for a session. */
@@ -5682,6 +5715,8 @@ export type WriterStatusDto_Serialize = {
 	not_offered: WriterNotOfferedDto[],
 	/**  UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written. */
 	note_changed: boolean,
+	/**  UCp (WV.2, 08C §7B.1): a value the texts left out is now a fact (accepted or trusted). */
+	new_facts: boolean,
 };
 
 /**  One text of the latest writer run: its reason, facts and what the check found. */
