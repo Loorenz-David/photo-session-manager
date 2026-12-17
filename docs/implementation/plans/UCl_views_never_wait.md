@@ -2,7 +2,7 @@
 phase: UCl_views_never_wait
 title: Usage corrections 2026-12-17, views never wait — a view whose shot is in place gets the photo's drawing (a placing run), its failure, or a queued drawing; template edits note the sessions; "Preparing shot N…" while the preview is on its way, "Waiting for shot N" only for an empty container
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-17; P1–P14 folded in Amendments v2)
 depends_on: UCk_cutout_second_look
 blocked_on: none
 ---
@@ -168,5 +168,47 @@ As U1 and U2 **Files**.
 ## Guide files
 `docs/guide/01_product.md` (card states), `02_architecture.md` (per-view scan, `view_sources`), `04_change_impact.md`
 (append, U2 task 4), `05_working.md` (two log lines).
+
+## Amendments v2 (projection r0, 2026-12-17; coordinator; these win over the text above where they differ)
+
+- **P1 (unit boundary).** U2 task 1 (VW.1/VW.4 list states `preparing`, `ready`, `source_photo_id` in
+  `illustrations_list_of`) moves into **U1 as task 2b**; `crates/research/src/illustrator/api.rs` (the state's doc) joins
+  U1's Files. U2 keeps VW.6, the window and the guide. C8 stays in U2 and runs on U1's code.
+- **P2.** C1(a) and C1(b) pin **`to_check`** for Side flat (no "or"). Side flat's lines are the width and height lines
+  `view_add` gives a new view (as `ill()`'s Front/Side); the placing run places them from the silhouette Side was placed
+  from.
+- **P3.** C9 runs with `auto` **off**; outcome: at least one `IllustrationsChanged {session}` after the turn, and Side
+  `ready`.
+- **P4 (holding a queued run).** C4(d) and C8(e): before the turn that queues the place run, leave another photo's run
+  `running` (SQL `UPDATE research_runs SET state='running'`, the `uca_commands.rs` `start_latest` precedent ~71), so
+  `tick` starts nothing; C8(e) pins `queue_before == Some(1)` (QS.2).
+- **P5.** C6's call order: every edit command first, then `template_delete` (the Sideboards template), then
+  `template_create("Sideboards")`; each asserts `guide_saved == ["Sideboards"]`.
+- **P6 (contract).** Master plan §4.3 gains **`TemplateRef::Shot(i64)`** (rule shot → its rule → template → item type,
+  through `TemplateRulesService::shot_of` / `template_rule_shot_owner`); `template_create` notes its own trimmed
+  `item_type` argument. "`templates.item_type`" in §4.3 means the table **`shooting_templates`** (`item_type`).
+- **P7.** C6 enumerates **all 28** callers of `announce` (the 18 listed plus `template_container_example_set`,
+  `template_container_label_set`, `template_rule_name_set`, `template_rule_shot_example_set`,
+  `template_rule_type_example_set`, `template_rule_type_example_reset`, `template_rule_type_label_set`,
+  `template_rule_shot_label_set`, `template_comparison_set`, `template_comparison_remove`); comparisons resolve through
+  `CardRef.template_id` → `TemplateRef::Template`. D10 stands as written (every template change notes).
+- **P8 (fixture).** P1 is shot only where a row names it (C3 and C8's Front). Each row's setup ends with "turns until
+  idle" before the measured step; "no style call" and log counts are taken from that point.
+- **P9.** C1(b): before P2 is shot, add a rule with no conditions (`TemplateRulesService::rule_add`, as `ic2_sets.rs`
+  `fx()` ~84) so the session takes it at its next read (`settle`); then `set_view_add(set, "Side flat", Some(S2), None)`
+  and the guide-saved note.
+- **P10 (delegated, decided).** The scan forms no candidate for a photo with an open run (that run's delivery writes V,
+  V being among `views_of_photo(P)`); `placed_views` is recorded only when a run is actually queued.
+- **P11 (delegated, decided).** A placing run re-places every view of its photo, as Draw does today (approval kept); a
+  `removed` sibling is rewritten as today. Write a backlog note in `backlog_uc_1217/UCl_views_never_wait.md`: "a
+  scan-queued placing run should leave `removed` rows alone (needs the job to carry its views)".
+- **P12 (assumption).** The place run reuses `store::latest_drawing` (any source); with local fallback off (E39 default)
+  that is the styled drawing. Record under Assumptions; no row.
+- **P13 (delegated, decided).** `item_type_of` returns `shooting_templates.item_type`; noting matches sessions as LN2
+  does today (exact `i.item_type`).
+- **P14.** Unchanged (already delegated).
+- **Window seam.** `ready` (and `preparing`) are handled in `actionsOf`'s **first** switch (before the
+  `illustration_id === null` early return), so a `ready` card gets `['draw']`.
+- Line drift noted by the projection (run.rs `go` ~712, `result` ~954; lib.rs `guide_world` ~7527) is cosmetic.
 
 ## Review log

@@ -120,7 +120,9 @@ change amends this file; never a plan patched into divergence.
   existing LN2 entry) when the write succeeded and the engine exists; the item type is resolved **before** the write
   from the id the command was given (template id, container id or rule id → `templates.item_type`) by a new
   `psm_core::services::templates::TemplatesService::item_type_of(&self, of: TemplateRef) -> Result<Option<String>>`
-  with `pub enum TemplateRef { Template(i64), Container(i64), Rule(i64) }` (new, `crates/core/src/services/templates.rs`).
+  with `pub enum TemplateRef { Template(i64), Container(i64), Rule(i64), Shot(i64) }` (new, `crates/core/src/services/templates.rs`;
+  v2, projection P6: `Shot` = a rule shot → its rule → template; `template_create` notes its own trimmed `item_type`; the
+  item type is `shooting_templates.item_type`).
 - Card words (`apps/desktop/src/features/workspace/drawingWords.ts`, new entries in a `SHOT_WORDS` object, exact):
   waiting → **"Waiting for shot N"** (no shot: **"Waiting for its shot"**); preparing → **"Preparing shot N…"** (no
   shot: **"Preparing its shot…"**); ready → **"Shot N is ready"** (no shot: **"Its shot is ready"**). `wordsOf`
@@ -387,3 +389,4 @@ The authoritative row is each plan file's Tracker line (sessions change only tha
 
 ## 13. Log
 - 2026-12-17 v1 (planner, Claude Opus 5.5): written from `prompts/reviewer/uc_1217_plan_r1.md`.
+- v2 (2026-12-17, coordinator): UCl projection r0 P1–P14 folded into `plans/UCl_views_never_wait.md` §Amendments v2; §4.3 `TemplateRef::Shot`.
