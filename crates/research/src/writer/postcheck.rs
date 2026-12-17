@@ -83,7 +83,8 @@ pub struct CheckContext {
 }
 
 /// UCh (08C §7A.2): the plain-words additions are appended at the end.
-const BANNED_WORDS: [&str; 44] = [
+/// UCp (08C §7B.2, WV.7, D28): the superlatives are appended after them.
+const BANNED_WORDS: [&str; 62] = [
     "timeless",
     "elevate",
     "elevates",
@@ -128,10 +129,30 @@ const BANNED_WORDS: [&str; 44] = [
     "fasteners",
     "stretcher",
     "stretchers",
+    "gorgeous",
+    "perfect",
+    "perfectly",
+    "amazing",
+    "breathtaking",
+    "spectacular",
+    "magnificent",
+    "superb",
+    "flawless",
+    "finest",
+    "masterpiece",
+    "underbar",
+    "underbart",
+    "magnifik",
+    "perfekt",
+    "perfekta",
+    "makalös",
+    "vackraste",
 ];
 /// A29 (owner 2026-11-20): the restoration overstatements are banned too.
 /// UCh (08C §7A.2): the plain-words phrases are appended at the end.
-const BANNED_PHRASES: [&str; 22] = [
+/// UCp (WV.7): "perfect for" and "perfekt för" left (the words "perfect" and "perfekt" cover
+/// them); "most beautiful" is appended.
+const BANNED_PHRASES: [&str; 21] = [
     "completely restored",
     "fully restored",
     "full restoration",
@@ -139,7 +160,6 @@ const BANNED_PHRASES: [&str; 22] = [
     "helt renoverad",
     "totalrenoverad",
     "statement piece",
-    "perfect for",
     "adds a touch of",
     "warmth and character",
     "piece of history",
@@ -147,13 +167,13 @@ const BANNED_PHRASES: [&str; 22] = [
     "look no further",
     "en riktig pärla",
     "ett måste",
-    "perfekt för",
     "lyfter rummet",
     "tillför värme",
     "consistent with",
     "traces of use",
     "following the work",
     "as part of the restoration",
+    "most beautiful",
 ];
 /// Banned unless a fact value contains the word.
 const EXEMPT_BY_FACT: [&str; 3] = ["iconic", "ikonisk", "unik"];
@@ -1530,9 +1550,61 @@ mod tests {
     }
 
     #[test]
-    fn uch_c5c_the_lists_hold_44_words_and_22_phrases() {
-        assert_eq!(BANNED_WORDS.len(), 44);
-        assert_eq!(BANNED_PHRASES.len(), 22);
+    fn uch_c5c_the_lists_hold_62_words_and_21_phrases() {
+        assert_eq!(BANNED_WORDS.len(), 62);
+        assert_eq!(BANNED_PHRASES.len(), 21);
+    }
+
+    // UCp·C9 (08C §7B.2; WV.7, D28): the superlatives.
+    #[test]
+    fn ucp_c9a_each_superlative_is_a_hit_naming_it() {
+        for word in [
+            "gorgeous",
+            "perfect",
+            "perfectly",
+            "amazing",
+            "breathtaking",
+            "spectacular",
+            "magnificent",
+            "superb",
+            "flawless",
+            "finest",
+            "masterpiece",
+            "underbar",
+            "underbart",
+            "magnifik",
+            "perfekt",
+            "perfekta",
+            "makalös",
+            "vackraste",
+            "most beautiful",
+        ] {
+            let hits = check(
+                &description_with(&format!("The frame is {word} here.")),
+                &ctx(),
+            );
+            assert_eq!(hits.len(), 1, "{word}: {hits:?}");
+            assert_eq!(hits[0].code, Banned, "{word}");
+            assert_eq!(hits[0].detail, format!("banned word \"{word}\""), "{word}");
+        }
+    }
+
+    #[test]
+    fn ucp_c9b_one_hit_for_the_old_perfect_phrases_and_in_any_case() {
+        for (sentence, word) in [
+            ("It is perfect for a hall.", "perfect"),
+            ("Den är perfekt för en hall.", "perfekt"),
+            ("A Gorgeous Teak Chair.", "gorgeous"),
+        ] {
+            let hits = check(&description_with(sentence), &ctx());
+            assert_eq!(hits.len(), 1, "{sentence}: {hits:?}");
+            assert_eq!(hits[0].code, Banned, "{sentence}");
+            assert_eq!(
+                hits[0].detail,
+                format!("banned word \"{word}\""),
+                "{sentence}"
+            );
+        }
     }
 
     #[test]

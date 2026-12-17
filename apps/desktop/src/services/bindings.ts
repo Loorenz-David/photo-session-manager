@@ -223,6 +223,11 @@ export const commands = {
 	 */
 	writerInstructionReset: (language: string) => typedError<WriterSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("writer_instruction_reset", { language })),
 	/**
+	 *  UCp (WV.6) the offer's **Keep mine**: the language's own instruction stays and the offer of
+	 *  the new shipped one ends; nothing else changes.
+	 */
+	writerInstructionKeep: (language: string) => typedError<WriterSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("writer_instruction_keep", { language })),
+	/**
 	 *  W4: **Preview what is sent**: the request a write would send now in `language`, for the
 	 *  built-in example item, under the saved settings. Nothing is sent and no run is made.
 	 */
@@ -5513,6 +5518,8 @@ export type WriterInputsDto = {
  *  One language's instruction: the saved text (`null` = the shipped one), the text the writer
  *  sends, whether that is the shipped one, and the earlier texts (at most 20, newest first).
  *  On save only `text` is read: the earlier texts are the stored ones.
+ *  UCp (WV.6): `newer_shipped`: a newer shipped instruction is offered for the owner's text (Use
+ *  it / Keep mine); read from the stored instruction, ignored on save.
  */
 export type WriterInstructionDto = WriterInstructionDto_Serialize | WriterInstructionDto_Deserialize;
 
@@ -5520,24 +5527,30 @@ export type WriterInstructionDto = WriterInstructionDto_Serialize | WriterInstru
  *  One language's instruction: the saved text (`null` = the shipped one), the text the writer
  *  sends, whether that is the shipped one, and the earlier texts (at most 20, newest first).
  *  On save only `text` is read: the earlier texts are the stored ones.
+ *  UCp (WV.6): `newer_shipped`: a newer shipped instruction is offered for the owner's text (Use
+ *  it / Keep mine); read from the stored instruction, ignored on save.
  */
 export type WriterInstructionDto_Deserialize = {
 	text?: string | null,
 	effective_instruction: string,
 	is_default: boolean,
 	versions: InstructionVersionDto[],
+	newer_shipped?: boolean,
 };
 
 /**
  *  One language's instruction: the saved text (`null` = the shipped one), the text the writer
  *  sends, whether that is the shipped one, and the earlier texts (at most 20, newest first).
  *  On save only `text` is read: the earlier texts are the stored ones.
+ *  UCp (WV.6): `newer_shipped`: a newer shipped instruction is offered for the owner's text (Use
+ *  it / Keep mine); read from the stored instruction, ignored on save.
  */
 export type WriterInstructionDto_Serialize = {
 	text: string | null,
 	effective_instruction: string,
 	is_default: boolean,
 	versions: InstructionVersionDto[],
+	newer_shipped: boolean,
 };
 
 export type WriterLengthsDto = {

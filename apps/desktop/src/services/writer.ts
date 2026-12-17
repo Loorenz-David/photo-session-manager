@@ -89,6 +89,10 @@ export async function writerSettingsImport(): Promise<WriterSettings | null> {
 export async function writerInstructionReset(language: string): Promise<WriterSettings> {
   return unwrap(await commands.writerInstructionReset(language));
 }
+/** UCp (WV.6): Keep mine — the language's own instruction stays and the offer of the new shipped one ends. */
+export async function writerInstructionKeep(language: string): Promise<WriterSettings> {
+  return unwrap(await commands.writerInstructionKeep(language));
+}
 /** W4: Preview what is sent — the request for the built-in example item under the saved settings. */
 export async function writerPreview(language: string): Promise<WriterPreview> {
   return unwrap(await commands.writerPreview(language));

@@ -3594,6 +3594,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::writer::writer_settings_export,
         commands::writer::writer_settings_import,
         commands::writer::writer_instruction_reset,
+        commands::writer::writer_instruction_keep,
         commands::writer::writer_preview,
         commands::dimension_guide::dimension_guide_get,
         commands::dimension_guide::dimension_guide_fields,
@@ -4655,6 +4656,7 @@ mod w4_tests {
                 commands::writer::writer_settings_export,
                 commands::writer::writer_settings_import,
                 commands::writer::writer_instruction_reset,
+                commands::writer::writer_instruction_keep,
                 commands::writer::writer_preview,
                 commands::writer::writer_request,
             ])
@@ -4958,6 +4960,36 @@ mod w4_tests {
             app.slot().unwrap()["instructions"]["English"]["text"],
             Value::Null
         );
+    }
+
+    /// UCp·C8(c) (WV.6; D25): an edited instruction stored before the new shipped one is offered
+    /// it; **Keep mine** keeps the text and ends the offer; another language is refused.
+    #[test]
+    fn ucp_c8c_keep_mine_hides_the_offer() {
+        let (app, _) = wired(|_, _, _| {});
+        app.tauri
+            .state::<AppState>()
+            .settings_set(&json!({"writer": {
+                "defaults_version": 2,
+                "instructions": {"English": {"text": "Mine", "versions": []}},
+            }}))
+            .unwrap();
+        assert_eq!(
+            app.get()["instructions"]["English"]["newer_shipped"],
+            json!(true)
+        );
+        let kept = app
+            .call("writer_instruction_keep", json!({"language": "English"}))
+            .unwrap();
+        for answer in [kept, app.get()] {
+            let english = &answer["instructions"]["English"];
+            assert_eq!(english["newer_shipped"], json!(false));
+            assert_eq!(english["text"], json!("Mine"));
+        }
+        let before = app.slot();
+        let refused = app.call("writer_instruction_keep", json!({"language": "German"}));
+        assert!(refused.is_err(), "{refused:?}");
+        assert_eq!(app.slot(), before);
     }
 
     #[test]

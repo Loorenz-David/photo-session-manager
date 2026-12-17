@@ -54,7 +54,7 @@ const ZERO = { answered: 0, dismissed: 0 };
 function writer(extra: Partial<WriterSettings> = {}): WriterSettings {
   return {
     auto: true, language: 'English', model: 'gpt-6.1-sol', effort: 'medium',
-    instructions: { English: { text: null, effective_instruction: 'Write.', is_default: true, versions: [] } },
+    instructions: { English: { text: null, effective_instruction: 'Write.', is_default: true, versions: [], newer_shipped: false } },
     examples: { English: [] }, banned_extra: [],
     lengths: { title_max: 70, description_min_words: 60, description_max_words: 120, condition_max_words: 45, seo_title_max: 60, seo_description_min: 120, seo_description_max: 155 },
     visible_keys: null,

@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { writerInstructionReset, writerPreview, type WriterInstruction as Instruction, type WriterPreview, type WriterSettings } from '@/services/writer';
+import { writerInstructionKeep, writerInstructionReset, writerPreview, type WriterInstruction as Instruction, type WriterPreview, type WriterSettings } from '@/services/writer';
+
+/** UCp (book 08C §7B.3, WV.6): the offer of the new shipped instruction for an edited one. */
+export const NEW_SHIPPED = 'A new shipped instruction is available';
+/** UCp: the offer's buttons: Use it is Reset to default (the owner's text kept among the earlier versions, D25). */
+export const USE_IT = 'Use it';
+export const KEEP_MINE = 'Keep mine';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -24,7 +30,8 @@ function words(text: string): number {
 /**
  * Settings → Writer → Instruction (08C §8): the instruction of one language in an editor, **Preview what is sent** (the
  * exact request for the built-in example item under the saved settings), the earlier versions with **Use this**, and
- * **Reset to default**. A version put back is saved only by Save.
+ * **Reset to default**. A version put back is saved only by Save. UCp (08C §7B.3, WV.6): while a newer shipped instruction
+ * is offered for the owner's text, "A new shipped instruction is available · Use it · Keep mine"; each saves at once.
  */
 export function WriterInstruction({ language, instruction, onChange, onReset }: {
   language: string;
@@ -50,10 +57,10 @@ export function WriterInstruction({ language, instruction, onChange, onReset }: 
       setBusy(false);
     }
   };
-  const reset = async () => {
+  const reset = async (answer: (language: string) => Promise<WriterSettings> = writerInstructionReset) => {
     setBusy(true);
     try {
-      onReset(await writerInstructionReset(language));
+      onReset(await answer(language));
       setError(null);
     } catch (failure) {
       setError(message(failure));
@@ -66,6 +73,15 @@ export function WriterInstruction({ language, instruction, onChange, onReset }: 
     <div role="group" aria-label="Instruction" className="flex flex-col gap-2">
       <h3>Instruction</h3>
       <label htmlFor="writer-instruction">Instruction ({language})</label>
+      {instruction.newer_shipped && (
+        <p role="status" data-instruction-offer className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <span>{NEW_SHIPPED}</span>
+          <span aria-hidden>·</span>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void reset(writerInstructionReset)}>{USE_IT}</Button>
+          <span aria-hidden>·</span>
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void reset(writerInstructionKeep)}>{KEEP_MINE}</Button>
+        </p>
+      )}
       <Textarea id="writer-instruction" rows={16} value={text} onChange={event => onChange(event.target.value)} />
       <p className="health-detail" data-instruction-state>
         {words(text)} words · {instruction.is_default && instruction.text === null ? 'the shipped instruction' : 'your instruction'}

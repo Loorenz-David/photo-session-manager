@@ -37,8 +37,8 @@ function defaults(extra: Partial<WriterSettings> = {}): WriterSettings {
   return {
     auto: true, language: 'English', model: 'gpt-6.1-sol', effort: 'medium',
     instructions: {
-      English: { text: null, effective_instruction: SHIPPED_EN, is_default: true, versions: [] },
-      Swedish: { text: null, effective_instruction: SHIPPED_SV, is_default: true, versions: [] },
+      English: { text: null, effective_instruction: SHIPPED_EN, is_default: true, versions: [], newer_shipped: false },
+      Swedish: { text: null, effective_instruction: SHIPPED_SV, is_default: true, versions: [], newer_shipped: false },
     },
     examples: { English: [], Swedish: [EXAMPLE_D] },
     banned_extra: [],
@@ -130,7 +130,7 @@ it('w4_c7b_preview_shows_the_instructions_input_and_schema', async () => {
 it('w4_c7c_use_this_puts_an_earlier_version_in_the_editor_without_saving', async () => {
   const base = defaults();
   await open(defaults({ instructions: { ...base.instructions,
-    English: { text: 'Guide 2', effective_instruction: 'Guide 2', is_default: false, versions: [{ saved_at: 1_763_570_000_000, text: 'Guide 1' }] } } }));
+    English: { text: 'Guide 2', effective_instruction: 'Guide 2', is_default: false, versions: [{ saved_at: 1_763_570_000_000, text: 'Guide 1' }], newer_shipped: false } } }));
   expect(editor()).toHaveValue('Guide 2');
   const versions = within(screen.getByRole('list', { name: 'Earlier versions' })).getAllByRole('listitem');
   expect(versions[0]).toHaveTextContent(new Date(1_763_570_000_000).toLocaleString());
@@ -142,9 +142,9 @@ it('w4_c7c_use_this_puts_an_earlier_version_in_the_editor_without_saving', async
 it('w4_c7d_reset_to_default_shows_the_returned_default_text', async () => {
   const base = defaults();
   await open(defaults({ instructions: { ...base.instructions,
-    English: { text: 'Guide 2', effective_instruction: 'Guide 2', is_default: false, versions: [] } } }));
+    English: { text: 'Guide 2', effective_instruction: 'Guide 2', is_default: false, versions: [], newer_shipped: false } } }));
   vi.mocked(writerInstructionReset).mockResolvedValue(defaults({ instructions: { ...base.instructions,
-    English: { text: null, effective_instruction: SHIPPED_EN, is_default: true, versions: [{ saved_at: 1, text: 'Guide 2' }] } } }));
+    English: { text: null, effective_instruction: SHIPPED_EN, is_default: true, versions: [{ saved_at: 1, text: 'Guide 2' }], newer_shipped: false } } }));
   fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
   await waitFor(() => expect(editor()).toHaveValue(SHIPPED_EN));
   expect(writerInstructionReset).toHaveBeenCalledTimes(1);

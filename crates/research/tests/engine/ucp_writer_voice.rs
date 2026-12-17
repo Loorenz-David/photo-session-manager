@@ -5,7 +5,13 @@
 //! replying for stage `write`.
 
 use psm_core::domain::attribute::{AiConfidence, AiStatus, Provenance};
-use psm_research::writer::api::WriterApi;
+use psm_research::writer::{
+    api::WriterApi,
+    config::Lengths,
+    defaults::{
+        GRADE_OFF, INSTRUCTION_EN, INSTRUCTION_EN_V2, INSTRUCTION_SV, lengths_text, switch_sentence,
+    },
+};
 use serde_json::{Value as Json, json};
 
 use crate::{
@@ -14,6 +20,7 @@ use crate::{
     w2_writer_run::{ERA, put, write_runs},
     w2_writer_writes::{
         CLEAN_PARAGRAPHS, CLEAN_REPORT, CLEAN_TITLE, answer, clean, run_with, texts_harness,
+        write_requests,
     },
 };
 
@@ -217,4 +224,53 @@ fn ucp_c3f_trust_removed_again_hides_new_facts() {
     assert!(new_facts(&h));
     trust(&h, false);
     assert!(!new_facts(&h));
+}
+
+// UCp·C6 (08C §7B.3; WV.4–WV.5): the instruction a writer run sends.
+
+/// The instructions of the first write call of one run under the stored `writer` slot `slot`.
+fn sent_under(slot: Option<Json>) -> String {
+    let h = texts_harness(true);
+    if let Some(slot) = slot {
+        h.set_writer_settings(slot);
+    }
+    run_with(&h, clean(), None);
+    write_requests(&h)[0].instructions.clone()
+}
+
+#[test]
+fn ucp_c6a_an_unedited_owner_gets_the_new_instruction() {
+    let sent = sent_under(None);
+    let expected = format!(
+        "{INSTRUCTION_EN}\n\n{}\n\n{}",
+        lengths_text(&Lengths::default(), "en"),
+        switch_sentence(GRADE_OFF, "English")
+    );
+    assert!(sent.starts_with(&expected), "{sent}");
+    assert!(!sent.contains("Never a sales line"), "{sent}");
+}
+
+#[test]
+fn ucp_c6b_a_stored_copy_of_the_old_shipped_text_follows_the_new_one() {
+    let sent = sent_under(Some(json!({
+        "defaults_version": 2,
+        "instructions": {"English": {"text": INSTRUCTION_EN_V2, "versions": []}},
+    })));
+    assert!(sent.starts_with(INSTRUCTION_EN), "{sent}");
+    assert!(!sent.starts_with(INSTRUCTION_EN_V2), "{sent}");
+}
+
+#[test]
+fn ucp_c6c_swedish_gets_the_new_swedish_instruction() {
+    let sent = sent_under(Some(json!({"language": "Swedish"})));
+    assert!(sent.starts_with(INSTRUCTION_SV), "{sent}");
+}
+
+#[test]
+fn ucp_c6d_an_edited_instruction_is_never_replaced() {
+    let sent = sent_under(Some(json!({
+        "defaults_version": 2,
+        "instructions": {"English": {"text": "Write short.", "versions": []}},
+    })));
+    assert!(sent.starts_with("Write short.\n\n"), "{sent}");
 }
