@@ -95,6 +95,11 @@ pub struct IllustrationCardDto {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[specta(optional)]
     pub captions: Vec<String>,
+    /// UCm SC.5: the photo the owner chose for this view while the choice is in force; absent
+    /// when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional, type = Option<specta_typescript::Number>)]
+    pub chosen_photo_id: Option<i64>,
 }
 
 #[derive(Serialize, Type)]
@@ -137,6 +142,7 @@ impl From<IllustrationCard> for IllustrationCardDto {
             style_note: c.style_note,
             piece_tap: c.piece_tap.map(|(x, y)| PointDto { x, y }),
             captions: c.captions,
+            chosen_photo_id: c.chosen_photo_id,
         }
     }
 }
@@ -337,6 +343,32 @@ pub async fn illustration_draw(
     view_id: CommandId,
 ) -> Result<(), CommandError> {
     blocking(&state, move |api| api.draw(session_id.0, view_id.0)).await
+}
+
+/// UCm SC.1: the owner's shot for one view, drawn at once by Draw's rule.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_shot_choose(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+    view_id: CommandId,
+    photo_id: CommandId,
+) -> Result<(), CommandError> {
+    blocking(&state, move |api| {
+        api.shot_choose(session_id.0, view_id.0, photo_id.0)
+    })
+    .await
+}
+
+/// UCm SC.3: Back to shot N — drops the view's chosen shot; the view follows its container.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_shot_follow(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+    view_id: CommandId,
+) -> Result<(), CommandError> {
+    blocking(&state, move |api| api.shot_follow(session_id.0, view_id.0)).await
 }
 
 #[tauri::command]
@@ -654,6 +686,7 @@ mod cr37_tests {
             style_note: None,
             piece_tap: None,
             captions: vec![],
+            chosen_photo_id: None,
         }
     }
 

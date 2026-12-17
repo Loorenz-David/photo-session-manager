@@ -506,6 +506,14 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
         self.illustration_redraw(id)
     }
 
+    fn shot_choose(&self, session_id: i64, view_id: i64, photo_id: i64) -> Result<()> {
+        self.illustration_shot_choose(session_id, view_id, photo_id)
+    }
+
+    fn shot_follow(&self, session_id: i64, view_id: i64) -> Result<()> {
+        self.illustration_shot_follow(session_id, view_id)
+    }
+
     fn cancel(&self, id: i64) -> Result<()> {
         self.illustration_cancel(id)
     }

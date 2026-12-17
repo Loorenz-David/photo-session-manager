@@ -58,6 +58,9 @@ pub struct IllustrationCard {
     /// LC7 (e): one text per repeated-parts line of the view whose list has entries,
     /// `<dimension name>: 50 cm, 50 cm` (entries in order); none otherwise.
     pub captions: Vec<String>,
+    /// UCm SC.5: the photo the owner chose for this view while the choice is in force (SC.2),
+    /// else `None`.
+    pub chosen_photo_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -218,6 +221,10 @@ pub trait IllustratorApi: Send + Sync {
     fn remove(&self, id: i64) -> Result<()>;
     fn draw(&self, session_id: i64, view_id: i64) -> Result<()>;
     fn redraw(&self, id: i64) -> Result<()>;
+    /// UCm SC.1: the owner's shot for one view, drawn at once by Draw's rule.
+    fn shot_choose(&self, session_id: i64, view_id: i64, photo_id: i64) -> Result<()>;
+    /// UCm SC.3: drops the view's chosen shot; the view follows its container again.
+    fn shot_follow(&self, session_id: i64, view_id: i64) -> Result<()>;
     fn cancel(&self, id: i64) -> Result<()>;
     /// ID3: cancel the run of a source photo whose view has no illustration yet.
     fn cancel_source(&self, session_id: i64, photo_id: i64) -> Result<()>;

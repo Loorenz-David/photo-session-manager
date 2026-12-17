@@ -34,6 +34,14 @@ export async function illustrationRemove(id: number): Promise<void> {
 export async function illustrationDraw(sessionId: number, viewId: number): Promise<void> {
   unwrap(await commands.illustrationDraw(sessionId, viewId));
 }
+/** UCm (08D §30.4, SC.1): the owner's shot for one view, drawn at once by Draw's rule; kept over the container. */
+export async function illustrationShotChoose(sessionId: number, viewId: number, photoId: number): Promise<void> {
+  unwrap(await commands.illustrationShotChoose(sessionId, viewId, photoId));
+}
+/** UCm (SC.3): Back to shot N — drops the view's chosen shot; the view follows its container again. */
+export async function illustrationShotFollow(sessionId: number, viewId: number): Promise<void> {
+  unwrap(await commands.illustrationShotFollow(sessionId, viewId));
+}
 export async function illustrationRedraw(id: number): Promise<void> {
   unwrap(await commands.illustrationRedraw(id));
 }

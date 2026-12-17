@@ -90,7 +90,7 @@ export const CLASSES: ClassTable = {
     'dimensionGuideDimensionField', 'dimensionGuideSetDimensionField', 'dimensionGuideLineSumAdd', 'dimensionGuideSetLineSumAdd',
     'runExport', 'openExportFolder',
     'historyUndo', 'historyRedo', 'editMenuSet',
-    'illustrationApprove', 'illustrationUnapprove', 'illustrationRemove', 'illustrationDraw', 'illustrationRedraw', 'illustrationCancel',
+    'illustrationApprove', 'illustrationUnapprove', 'illustrationRemove', 'illustrationDraw', 'illustrationShotChoose', 'illustrationShotFollow', 'illustrationRedraw', 'illustrationCancel',
     'illustrationCancelSource', 'illustrationUseOther', 'illustrationPointsSet', 'illustrationPointsReset', 'illustrationNotOnPiece', 'illustrationShowAgain', 'illustrationSendBack',
     'illustrationTapPiece', 'illustrationKeepAsGuide', 'illustratorExampleAdd', 'pickStyleExample', 'illustratorSettingsSave',
     'illustrationFrameSet', 'illustrationFrameClear', // UCe: store or clear a drawing's framing

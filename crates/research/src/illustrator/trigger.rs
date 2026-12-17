@@ -127,25 +127,64 @@ impl ResearchService {
             .collect())
     }
 
-    /// UCl (§4.3): each view of `guide` → the photo it is drawn from now: the photo in the view's
-    /// container, `None` without a container or a photo. Every per-view reader goes through it.
+    /// UCl (§4.3), UCm SC.2: each view of `guide` → the photo it is drawn from now: the owner's
+    /// chosen shot while in force, else the photo in the view's container, `None` without a
+    /// container or a photo. Every per-view reader goes through it.
     pub(crate) fn view_sources(
         &self,
         session_id: i64,
         guide: &DimensionGuide,
     ) -> Result<HashMap<i64, Option<i64>>> {
         let containers = self.container_sources(session_id)?;
+        let chosen = self.chosen_shots(session_id)?;
         Ok(guide
             .views
             .iter()
             .map(|v| {
-                (
-                    v.id,
-                    v.container_id
-                        .and_then(|c| containers.get(&c).copied().flatten()),
-                )
+                let container = v
+                    .container_id
+                    .and_then(|c| containers.get(&c).copied().flatten());
+                (v.id, chosen.get(&v.id).copied().or(container))
             })
             .collect())
+    }
+
+    /// SC.2: the session's stored choices in force (view → photo): the photo is still in the
+    /// session and not `deleted`.
+    pub(crate) fn chosen_shots(&self, session_id: i64) -> Result<HashMap<i64, i64>> {
+        self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut out = HashMap::new();
+            for (view, photo) in store::shot_choices(conn, session_id)? {
+                if choice_out(conn, session_id, photo)?.is_none() {
+                    out.insert(view, photo);
+                }
+            }
+            Ok(out)
+        })
+    }
+
+    /// SC.4: drops the session's choices no longer in force (logged `shot_dropped`); whether any
+    /// was dropped.
+    fn drop_stale_choices(&self, session_id: i64) -> Result<bool> {
+        let dropped = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut dropped = Vec::new();
+            for (view, photo) in store::shot_choices(conn, session_id)? {
+                if let Some(reason) = choice_out(conn, session_id, photo)? {
+                    store::shot_choice_drop(conn, session_id, view)?;
+                    dropped.push((view, photo, reason));
+                }
+            }
+            Ok(dropped)
+        })?;
+        for (view, photo, reason) in &dropped {
+            tracing::info!(
+                target: LOG,
+                "illustrator.shot_dropped session={session_id} view={view} photo={photo} reason={reason}"
+            );
+        }
+        Ok(!dropped.is_empty())
     }
 
     /// DI5.1: queues one `illustrate` run, unless one is already queued or running for (item,
@@ -405,6 +444,8 @@ impl ResearchService {
         // PD1 (a): read once per scan; only a person's action starts a run for it.
         let published = self.session_published(session_id)?;
         let settings = self.illustrator_settings();
+        // SC.4: a chosen shot deleted or moved out of the session is dropped first.
+        let dropped = self.drop_stale_choices(session_id)?;
         let sources = self.view_sources(session_id, &guide)?;
         // DI5.6, GS.7, DI5.7: the source change and the line and value redraws need no call.
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
@@ -423,7 +464,7 @@ impl ResearchService {
             false
         };
         let withheld = withheld || withheld_values;
-        if out_of_date || lines || redrawn || reshaped {
+        if dropped || out_of_date || lines || redrawn || reshaped {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
         }
@@ -659,6 +700,21 @@ impl ResearchService {
             .retain(|(s, p), _| *s != session_id || keep.contains(p));
         Ok(())
     }
+}
+
+/// SC.2, SC.4: why a chosen photo is no longer in force (`deleted`: classified out or gone;
+/// `moved`: in another session), `None` while it is.
+pub(crate) fn choice_out(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    photo_id: i64,
+) -> Result<Option<&'static str>> {
+    Ok(match store::photo_session_class(conn, photo_id)? {
+        None => Some("deleted"),
+        Some((session, _)) if session != session_id => Some("moved"),
+        Some((_, class)) if class == "deleted" => Some("deleted"),
+        Some(_) => None,
+    })
 }
 
 /// DI5.2's quiet rule: a candidate queues once `quiet_ms` have passed since its timer started.

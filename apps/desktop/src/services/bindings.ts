@@ -301,6 +301,10 @@ export const commands = {
 	illustrationUnapprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_unapprove", { id })),
 	illustrationRemove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_remove", { id })),
 	illustrationDraw: (sessionId: CommandId, viewId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_draw", { sessionId, viewId })),
+	/**  UCm SC.1: the owner's shot for one view, drawn at once by Draw's rule. */
+	illustrationShotChoose: (sessionId: CommandId, viewId: CommandId, photoId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_shot_choose", { sessionId, viewId, photoId })),
+	/**  UCm SC.3: Back to shot N — drops the view's chosen shot; the view follows its container. */
+	illustrationShotFollow: (sessionId: CommandId, viewId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_shot_follow", { sessionId, viewId })),
 	illustrationRedraw: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_redraw", { id })),
 	illustrationCancel: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_cancel", { id })),
 	illustrationUseOther: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_use_other", { id })),
@@ -2226,6 +2230,11 @@ export type IllustrationCardDto_Deserialize = {
 	 *  absent when there is none.
 	 */
 	captions?: string[],
+	/**
+	 *  UCm SC.5: the photo the owner chose for this view while the choice is in force; absent
+	 *  when there is none.
+	 */
+	chosen_photo_id?: number | null,
 };
 
 /**  One card of the strip (IS1). */
@@ -2272,6 +2281,11 @@ export type IllustrationCardDto_Serialize = {
 	 *  absent when there is none.
 	 */
 	captions?: string[],
+	/**
+	 *  UCm SC.5: the photo the owner chose for this view while the choice is in force; absent
+	 *  when there is none.
+	 */
+	chosen_photo_id?: number,
 };
 
 /**  The strip of one session (IS1): no card, no strip. */

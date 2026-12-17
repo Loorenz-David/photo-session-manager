@@ -86,6 +86,73 @@ mod p50_tests {
             InvokeResponseBody::Raw(_) => panic!("raw"),
         })
     }
+    /// UCm·C6 (SC.1, SC.3): the two shot commands reach the wired app; their bindings exist.
+    #[test]
+    fn ucm_c6_shot_commands_reach_the_app() {
+        let a = psm_testkit::TestApp::with_research().unwrap();
+        let s = a
+            .items()
+            .create_local("UCM-C6", "Chair", "Chairs", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        let view = psm_core::services::dimension_guide::DimensionGuideService::new(a.store())
+            .view_add("Chairs", "Side", None, None)
+            .unwrap()
+            .views[0]
+            .id;
+        let photo = a.add_photo(s, "ucm-c6.ARW").unwrap();
+        a.review()
+            .classify(photo.id, psm_core::domain::photo::Classification::Main)
+            .unwrap();
+        let store = a.app.store.clone();
+        let psm_testkit::TestApp { dir: _dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::illustrations::illustration_shot_choose,
+                commands::illustrations::illustration_shot_follow,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let choices = || {
+            store
+                .research_transaction(|tx| psm_research::store::shot_choices(tx.conn(), s))
+                .unwrap()
+        };
+        let chosen = call(
+            &w,
+            "illustration_shot_choose",
+            json!({"sessionId": s, "viewId": view, "photoId": photo.id}),
+        )
+        .unwrap();
+        assert_eq!(chosen, Value::Null);
+        assert_eq!(
+            choices(),
+            std::collections::HashMap::from([(view, photo.id)])
+        );
+        let followed = call(
+            &w,
+            "illustration_shot_follow",
+            json!({"sessionId": s, "viewId": view}),
+        )
+        .unwrap();
+        assert_eq!(followed, Value::Null);
+        assert!(choices().is_empty(), "the choice is gone");
+        let bindings = include_str!("../../src/services/bindings.ts");
+        for name in [
+            "illustrationShotChoose: (sessionId: CommandId, viewId: CommandId, photoId: CommandId)",
+            "illustrationShotFollow: (sessionId: CommandId, viewId: CommandId)",
+            "chosen_photo_id?: number | null",
+        ] {
+            assert!(bindings.contains(name), "binding missing {name}");
+        }
+    }
+
     #[test]
     fn a25_c23a_new_commands_reach_wired_app_and_bindings() {
         let a = psm_testkit::TestApp::with_research().unwrap();
@@ -3582,6 +3649,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_unapprove,
         commands::illustrations::illustration_remove,
         commands::illustrations::illustration_draw,
+        commands::illustrations::illustration_shot_choose,
+        commands::illustrations::illustration_shot_follow,
         commands::illustrations::illustration_redraw,
         commands::illustrations::illustration_cancel,
         commands::illustrations::illustration_use_other,
@@ -5971,6 +6040,8 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_unapprove,
                 commands::illustrations::illustration_remove,
                 commands::illustrations::illustration_draw,
+                commands::illustrations::illustration_shot_choose,
+                commands::illustrations::illustration_shot_follow,
                 commands::illustrations::illustration_redraw,
                 commands::illustrations::illustration_cancel,
                 commands::illustrations::illustration_use_other,
@@ -6144,6 +6215,14 @@ mod w1_writer_command_tests {
             ("illustration_unapprove", json!({"id": 1})),
             ("illustration_remove", json!({"id": 1})),
             ("illustration_draw", json!({"sessionId": s, "viewId": 1})),
+            (
+                "illustration_shot_choose",
+                json!({"sessionId": s, "viewId": 1, "photoId": 1}),
+            ),
+            (
+                "illustration_shot_follow",
+                json!({"sessionId": s, "viewId": 1}),
+            ),
             ("illustration_redraw", json!({"id": 1})),
             ("illustration_cancel", json!({"id": 1})),
             ("illustration_use_other", json!({"id": 1})),
@@ -7080,6 +7159,12 @@ mod va3a_command_tests {
             unimplemented!()
         }
         fn redraw(&self, _: i64) -> psm_core::Result<()> {
+            unimplemented!()
+        }
+        fn shot_choose(&self, _: i64, _: i64, _: i64) -> psm_core::Result<()> {
+            unimplemented!()
+        }
+        fn shot_follow(&self, _: i64, _: i64) -> psm_core::Result<()> {
             unimplemented!()
         }
         fn cancel(&self, _: i64) -> psm_core::Result<()> {
