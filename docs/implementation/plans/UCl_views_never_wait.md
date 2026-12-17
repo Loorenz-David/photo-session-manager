@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCl — Views never wait (book `08D` §30.2–§30.3; changelog E44; corrections UC22–UC23)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-17, opus: U1 `cf740cb6` + U2 `db459691`; 10 criteria → 19 new tests (ucl_views 10, ucl_cards 6, desktop ucl_c6 1, window ucl_card_words 2) + 3 re-derived (id3_c17a, id2 strip C32(a), id2_c30a); closing gate green (workspace tests 0 failed in 3 slices, clippy, fmt, typecheck, npm test 2430).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCk_cutout_second_look.md`'s Tracker line reads APPROVED, and this plan's projection (round 0) is routed.)
@@ -212,3 +212,43 @@ As U1 and U2 **Files**.
 - Line drift noted by the projection (run.rs `go` ~712, `result` ~954; lib.rs `guide_world` ~7527) is cosmetic.
 
 ## Review log
+
+### 2026-12-17 — implement r1 (Claude Opus 5.5)
+**Built.** U1 (`cf740cb6`): `ResearchService::view_sources` (view → the photo in its container), read by
+`views_of_photo`, `mark_out_of_date` (now takes the view map), the scan, `illustrations_list_of`, Draw and Redraw. The scan
+decides per photo of the guide's views (VW.1–VW.3): no candidate while the photo's preview is not ready or a run of it is
+open (P10); views **without a row** get a `place` candidate when the photo has a styled drawing in the session (filtered by
+`IllustratorLive.placed_views`, recorded only when a run is actually queued, `illustrator.view_placed` per view), a `failed`
+row when the photo's latest illustrate run (by `queued_at`, `id`) failed (`illustrator.view_failed`, `IllustrationsChanged`,
+written whatever `auto` / publishing), else today's DI5.2/FP.2 `draw` rule unchanged. Candidates go through the quiet timer,
+`auto` and PD1 as before. The list gives a no-row view `waiting` / `preparing` / `ready` (task 2b, P1) and the state's doc in
+`api.rs`. VW.5: `psm_core::services::templates::{TemplateRef, TemplatesService::item_type_of}`; `announce` in
+`commands/templates.rs` takes the app handles and the item type resolved before the write, and calls
+`IllustratorApi::guide_saved` after a successful write (all 28 callers: `write` / `rules_write` / `comparisons_write` take
+what the command names, `editor_run` / `rules_editor_run` map their `EditorTarget`). U2 (`db459691`): VW.6 (`scan_session`
+= `scan_views` + `shot_event`; one `IllustrationsChanged` when the session's set of `preparing`/`ready` views changed and is
+not empty, `IllustratorLive.shot_states`); window `SHOT_WORDS`, `wordsOf`, `actionsOf` (`ready` → Draw in the first switch);
+guide `01`, `02`, `04` (appended), `05`. No DTO or command changed (`bindings.ts` not regenerated).
+**Assumptions.** A1 latest run of P = max (`queued_at`, `id`) among the item's illustrate runs whose job is P. A2
+`placed_views` is never cleared in a service life; a new service starts empty. A3 `announce` receives the item type through
+a small `Noted` value (what the command names, or `template_create`'s trimmed argument), resolved inside the command's
+blocking task before its write; a name that resolves to nothing notes nothing. A4 VW.6's event is skipped when the session's
+set of (view, preparing|ready) equals the last scan's (delegated choice); the set lives in a new internal field
+`IllustratorLive.shot_states`. A5 (P12) the place run reuses `store::latest_drawing` unchanged. A6 (P13) `item_type_of` =
+`shooting_templates.item_type`; noting matches `items.item_type` exactly (LN2). A7 A no-row view whose photo's latest run
+failed reads `ready` in the list until the scan writes its `failed` row (the scan of the same turn that noticed it). A8 The
+VW.2 row is written with `DrawingChange::Redrawn` (no WebP, so no session change), `approved` false, empty geometry. A9
+Tests: "turns until idle" = 6 runner turns, each past the quiet time; P4's hold is an inserted `running` illustrate run of
+another (non-existent) photo of the session, as no other photo has a run in those fixtures (P8).
+**Deviations.** D1 (fixture, P9) A rule with **no** conditions never matches (`property_rules::matches` requires at least
+one), so C1(b) and C3 use a rule with one condition the item meets (`custom.width` at least 40 cm; the item's is 45): the
+rows' "a rule matching the item" holds; production untouched. D2 (C6 fixture) the mock app has no shop integration, so the
+rule condition in C6 uses the built-in "Restoration done" (`local.restoration` any of Oiled). D3 C6 registers the 28 template
+commands (and `template_get`, `template_rules_list`) in `guide_world`'s mock handler (one shared helper in `lib.rs`).
+**Declared re-derivations (§8 UCl).** `id3_strip.test.tsx` `id3_c17a`: "waiting for shot 1" → "Waiting for shot 1".
+Found: `id2_dimensions_strip.test.tsx` `ID2·C32(a)`: "waiting for shot 2" → "Waiting for shot 2". Found:
+`id2_commands.rs` `id2_c30a_one_event_after_the_run_commits`: events after the first turn (quiet time running) 0 → 1 (VW.6:
+Front is `ready` until queued), after the run 3 → 1 + 3. No Rust row expected `waiting` for a ready photo, and no row
+added a view after a drawing expecting no run (the illustrator suite, engine `id2_` / `uca_` and desktop `cr41_` stayed green).
+**Not done.** No red baseline was captured before the production edits (the tests were written after the code).
+
