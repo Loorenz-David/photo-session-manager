@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCk — The cut-out's second look on the framed area (book `08D` §30.1, §28.4; changelog E44; correction UC21)
 
-**Tracker:** IMPLEMENTED — 2026-12-17, opus (runner fallback, Codex out of usage): U1 checkpoint `5862105a`; 14 new tests (6 engine, 2 unit, 6 app) for rows C1–C5, `ic4_c5c` re-derived; closing gate green.
+**Tracker:** APPROVED — 2026-12-17, opus: review r1 APPROVED_WITH_NOTES: perimeter = the 14 declared paths (`5862105a`); unit test commands, clippy, fmt green (reviewer run, code tree `5862105a`); all 14 rows have a boundary test that fails on a wrong outcome; SL.1–SL.5 read against 08D §30.1; no assumption contradicts the book; H1–H8 hold; 5 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCn_settings_and_export.md`'s Tracker line reads APPROVED.)
@@ -160,3 +160,27 @@ code was already present, no red baseline was captured before production edits.
 file 3/3 green; clippy `-D warnings` clean; `cargo fmt --check` clean; typecheck clean; `npm test` 345 files / 2428
 tests passed.
 
+
+### 2026-12-17 — review r1 (Claude Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoint `5862105a` in `git log`; `git show --stat` = the 14 declared paths exactly.
+**Checks (reviewer run, code tree `5862105a`, clean).** `cargo test -p psm-illustrate --test engine -- uck_second_look::
+ic4_` 10/10; `--lib -- framed:: mask::` 3/3; `cargo test -p psm-testkit --test suite -- illustrator::uck_second_look::
+illustrator::ic4_piece::` 20/20; `cargo test -p psm-research --test engine -- id2_runs::` 27/27; clippy `-D warnings`
+(illustrate, research, testkit, all targets) clean; `cargo fmt --check` clean. Implementer's full-suite stamp stands
+(the 3 `ucn_settings_log` failures are the background-spawn artefact, re-run green; no UI file changed).
+**Verified correct.** `cut_with_second_look` = SL.1–SL.4: second look only on `NothingInFrame` / `Cutout(NO_FOREGROUND)`
+with a framing not the whole photo (1e-9); crop by `framed_box` written as PNG, hint (0,0)–(1,1) with the tap mapped
+when inside the framing (D6), wrong-size mask → `Some(0)`, placed with `Mask::placed`; first error kept. `framed_box`
+= `crop_of`'s rule plus the A5 start clamp. `FakeCutout` records every constructor's inputs; `by_size` answers
+`NO_FOREGROUND` for an unregistered size. `Runner::cutout`: scratch from `temp_path` (`.png`), removed found or not;
+output gains `look` on success, `framed_seen` on failure; step words exactly §4.2; one `illustrator.second_look` line
+per second look (`LOG` target); `PIECE_RULE = 2`; a first-look success is today's unit plus `look`. Every row C1(a)–C5
+asserts the row's exact outcome at its boundary and fails on a wrong one (read: dropping the second look fails
+C1(a)/C3(a–c)/C5; skipping the placement fails C1(a)/C3(b); a second call on a first-look success fails C1(c)/C3(d);
+a second look without a framing fails C1(d); wrong step words fail C3; a missing/extra log line fails C4).
+`ic4_c5c` re-derivation exactly §8. Guide 02/04/05 current. H3: the crop is of the research copy, as 08D §30.1 asks.
+**Assumptions.** A1–A7 within the book and Delegated choices (A5 differs from `crop_of` only where `crop_of` would make
+an empty crop; A6 noted as N2). None is B1.
+**Notes** (`backlog_uc_1217/UCk_cutout_second_look.md`): N1 C1(b)'s inside tap does not discriminate the tap mapping;
+N2 a second-look error logs as `nothing seen=0`; N3 A3's step reads "cut-out:" twice; N4 no red baseline (fallback
+after a partial Codex attempt); N5 (pre-existing) research temp files are never swept.
