@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCl — Views never wait (book `08D` §30.2–§30.3; changelog E44; corrections UC22–UC23)
 
-**Tracker:** IMPLEMENTED — 2026-12-17, opus: U1 `cf740cb6` + U2 `db459691`; 10 criteria → 19 new tests (ucl_views 10, ucl_cards 6, desktop ucl_c6 1, window ucl_card_words 2) + 3 re-derived (id3_c17a, id2 strip C32(a), id2_c30a); closing gate green (workspace tests 0 failed in 3 slices, clippy, fmt, typecheck, npm test 2430).
+**Tracker:** APPROVED — 2026-12-17, opus: review r1 APPROVED_WITH_NOTES; perimeter = the declared paths (`cf740cb6`, `db459691`); illustrator suite 174, desktop ucl_c6 + cr41_ 5, window 54, clippy, fmt, typecheck green (reviewer run, code tree `db459691`); all 10 rows have a boundary test that fails on a wrong outcome; production matches VW.1–VW.6; H1–H8 hold; 5 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCk_cutout_second_look.md`'s Tracker line reads APPROVED, and this plan's projection (round 0) is routed.)
@@ -252,3 +252,40 @@ Front is `ready` until queued), after the run 3 → 1 + 3. No Rust row expected 
 added a view after a drawing expecting no run (the illustrator suite, engine `id2_` / `uca_` and desktop `cr41_` stayed green).
 **Not done.** No red baseline was captured before the production edits (the tests were written after the code).
 
+
+### 2026-12-17 — review r1 (Claude Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `cf740cb6`, `db459691` in `git log`. Perimeter: `git diff --stat
+cf740cb6^ db459691` = the 21 declared paths exactly (U1 10, U2 13, overlap trigger.rs and mod.rs); nothing after
+`db459691` but documents.
+**Checks (reviewer run, code tree `db459691`).** `cargo test -p psm-testkit --test suite illustrator::` 174 passed;
+`cargo test -p psm-desktop -- ucl_c6 cr41_` 5 passed; vitest `ucl_card_words`, `id3_strip`, `id2_dimensions_strip`,
+`ucb_card_status`, `ucd_review_drawings` 54 passed; clippy `-D warnings`, fmt, typecheck green. The implementer's
+full-suite stamp (three complementary slices, 0 failed) stands.
+**Verified correct.**
+- `view_sources` = `container_sources` per view; every reader (views_of_photo, mark_out_of_date, scan, list, Draw,
+  Redraw) goes through it; the list's former `template.photos` slot lookup is the same mapping (`container_sources` is
+  built from the same `session_view_at`).
+- The scan follows VW.1's table row by row: not ready or open run → nothing (P10); drawn → `place` for row-less views
+  minus `placed_views`; not drawn and latest (`queued_at`, `id`) failed → VW.2 row (Failed, reason = run error, no
+  drawing, no WebP, `Redrawn`, written before the auto/published gates) + `view_failed` + one event; else today's
+  DI5.2/FP.2 draw rule unchanged (`follow`'s `!open` moved into the early `continue`, same outcome). `placed_views` is
+  recorded only on `Queued::Queued` and only for `Place`; quiet timer, `auto` and PD1 apply to place candidates as to
+  draw.
+- VW.5: all 28 `announce` callers resolve the item type before the write (`TemplateRef` incl. `Shot`; create = trimmed
+  argument; comparisons via `CardRef.template_id`) and note only on success; `write`/`rules_write`/
+  `comparisons_write` build the same services as `run`/`rules_run`/`comparisons_run`.
+- VW.6: one `IllustrationsChanged` when the session's (view, preparing|ready) set changes and is non-empty (delegated
+  skip, A4); C9 holds.
+- Window: `SHOT_WORDS` words exactly §4.3; `preparing`/`ready` handled in `actionsOf`'s first switch; `pillOf` and
+  `reviewDrawings` default the new states to none/not listed.
+- Tests: each of C1–C10 asserts the exact outcome at the row's boundary and fails on a wrong one (C4(d) would see a
+  second P2 run without `placed_views`; C7 a queued run if cancelled-only history drew; C1 the `approved` flag and
+  drawing id of Side). Deviations D1–D3 are fixture-only and keep the rows' wording. Re-derivations (id3_c17a,
+  id2 C32(a), id2_c30a) are the declared/consequent outcome changes.
+- Assumptions A1–A9: none contradicts 08D §30 or §18. H1–H8 hold (no external write, no pixels, scan idempotent via
+  stored rows, logic in research/core services, commands thin).
+**Findings.** None blocking.
+**Notes** (`backlog_uc_1217/UCl_views_never_wait.md` R1–R5): template edits now also wake the measuring tape
+(`GuideSaved`); write wrappers duplicate the service construction; "Its shot is ready" untested in the window; closing
+gate's single cargo command exceeds the 10-min foreground limit; C9's event baseline is taken before the preview
+arrives.
