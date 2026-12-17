@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCm — Use another shot (book `08D` §30.4, §30.3 last sentence, §29; changelog E44; correction UC24)
 
-**Tracker:** IMPLEMENTED — 2026-12-17, opus: implement r1; U1 `b9e89e35`, U2 `bbd15a10`, close commit after; 10 rows with boundary tests (14 Rust, 1 desktop, 9 window); gate green after two re-derivations (cr32 table list, cr37 button list) and one spawn flake re-run (ucn_settings_log).
+**Tracker:** APPROVED — 2026-12-17, opus: review r1 APPROVED_WITH_NOTES; perimeter = declared files + disclosed re-derivations (`b9e89e35^..16810a44`); stem 14, `illustrator::` 188, p01 20, cr32 22, `ucm_c6`, bindings (no diff), 7 window files 77, clippy/fmt/typecheck green (reviewer run); all 10 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 3 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCl_views_never_wait.md`'s Tracker line reads APPROVED.)
@@ -204,3 +204,27 @@ button list gains "Use another shot" (drawing cards unchanged); `id3_c17a` renam
 **Gate.** `npm run build` ok; `cargo test --workspace --no-fail-fast` 4909 passed, 4 failed → `cr32_c1c` fixed (stem green,
 22), `ucn_settings_log` ×3 "start the isolated test process: Bad file descriptor" (process spawn under the parallel suite;
 stem green alone, 3); clippy, fmt, typecheck green; `npm test` 2437/2439 → cr37 ×2 re-derived (file green, 6).
+
+### 2026-12-17 — review r1 (Claude Opus 5.5): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `git diff --stat b9e89e35^ 16810a44` = U1 + U2 files, the plan, the handoff, and the
+disclosed re-derivations (`cr32_query_plans.rs`; `id3_strip`, `ucl_card_words`, `ucb_card_status`, `cr37_not_on_this_piece`
+— each only gains "Use another shot" in an exact list; no assertion loosened). SC.1: `illustration_shot_choose` refuses
+an unguided view and a photo whose `choice_out` is `Some` (other session, `deleted`, unknown), stores the choice inside
+`queue_illustrate_with`'s transaction before the busy check (so busy keeps it, committed), picks `place`/`draw` by
+`latest_styled_drawing`, ignores `auto` and publishing. SC.2: `view_sources` = in-force choice, else container; every
+per-view reader (list, scan, delivery `views_of_photo`, Draw, Redraw) goes through it; the only direct
+`container_sources` reader is `shot_follow` (correct: it is dropping the choice); the card's `shot` stays the container's
+number. SC.3: refused without a stored choice; drop + Draw's rule for the container photo in one transaction; empty
+container drops only. SC.4: `drop_stale_choices` runs first in every scan, logs `shot_dropped … reason=`, emits
+`IllustrationsChanged`. SC.5–SC.6: `actionsOf` appends Use another shot except `drawing`, Back to shot N / its shot while
+`chosen_photo_id` set; `ShotPicker` reads the kept `reads.sessionView`, groups main → condition → unreviewed by
+`position`, drops deleted, marks `source_photo_id` "In use", picks through `queueAction`. Tests: all 24 tests read
+against their rows, each observes the row's outcome at its boundary with exact values (C8(a) input listed out of order,
+so the order is the picker's own). Checks (reviewer run): stem 14, `illustrator::` 188, `p01_storage_identity::` 20,
+`cr32_query_plans::` 22, `ucm_c6` 1, `export_bindings` 1 (bindings unchanged), clippy `-D warnings`, fmt, 7 window files
+77/77, typecheck — all green; the implementer's full-suite stamp stands (its 3 `ucn_settings_log` spawn failures are
+another phase's tests, green alone). Assumptions A1–A8: none contradicts 08D §30.4 or SC. H1–H8 hold (thin commands,
+no external write, research tables only, idempotent upsert). Guide 01/02/04/05 updated.
+**Notes** (`backlog_uc_1217/UCm_use_another_shot.md`): R1 after Back the card reads "Out of date" until the container's
+drawing lands (A2 covers only the chosen photo); R2 picker "Photo N" vs card "shot N" numbering; R3 C6's photo has no
+preview (no effect).
