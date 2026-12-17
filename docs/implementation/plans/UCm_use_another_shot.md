@@ -9,7 +9,7 @@ implementer: opus
 ---
 # UCm — Use another shot (book `08D` §30.4, §30.3 last sentence, §29; changelog E44; correction UC24)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-17, opus: implement r1; U1 `b9e89e35`, U2 `bbd15a10`, close commit after; 10 rows with boundary tests (14 Rust, 1 desktop, 9 window); gate green after two re-derivations (cr32 table list, cr37 button list) and one spawn flake re-run (ucn_settings_log).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCl_views_never_wait.md`'s Tracker line reads APPROVED.)
@@ -169,3 +169,38 @@ As U1 and U2 **Files**.
 `docs/guide/01_product.md`, `02_architecture.md`, `04_change_impact.md` (append, U2 task 4), `05_working.md`.
 
 ## Review log
+
+### 2026-12-17 — implement r1 (Claude Opus 5.5)
+**Built.** U1 (`b9e89e35`): table `illustration_shot_choices` (`ensure_illustrator_tables`), store `shot_choice_set` /
+`shot_choice_drop` / `shot_choices` (+ `photo_session_class`); `view_sources` gives a view its stored choice while the photo
+is in the session and not `deleted` (`chosen_shots`, `trigger::choice_out`), else its container's photo; each scan first
+drops choices no longer in force (`shot_dropped … reason=deleted|moved`, `IllustrationsChanged`). `illustration_shot_choose`
+(refused: view not in the guide, photo not in the session or deleted) stores the choice in the transaction that queues
+Draw's rule (`place` with a styled drawing in the session, else `draw`), regardless of `auto` and publishing; busy keeps
+the choice and answers `illustration_busy`. `illustration_shot_follow` (refused without a stored choice) drops it and
+queues Draw's rule for the container's photo, nothing for an empty container. Both note the session and log
+`shot_chosen` / `shot_followed`. Card `chosen_photo_id`; `IllustratorApi::{shot_choose, shot_follow}`; Tauri commands
+`illustration_shot_choose` / `illustration_shot_follow` (registered with `illustration_draw`, in the research-unavailable
+list); bindings regenerated; TS `illustrationShotChoose` / `illustrationShotFollow` filed ACTION. U2 (`bbd15a10`):
+`actionsOf` appends **Use another shot** in every state but `drawing` and **Back to shot N** / **Back to its shot** while a
+choice is in force (`labelOf`); `ShotChosenLine` ("Shot chosen by you", `data-shot-chosen`) on the card and the large
+view; `ShotPicker.tsx` (dialog "Use another shot for <view>", Main → condition → unreviewed by position, deleted never,
+"In use" on the card's `source_photo_id`), reading the kept `reads.sessionView`; its open state `picking` in
+`useDimensionStage`, mounted in the strip and the AI review's Drawings section; pick and Back go through the drawings lane
+(`queueAction`). Guide 01, 02, 04 (appended), 05.
+**Assumptions.** A1 the card DTO's `chosen_photo_id` is optional (absent when none, as `piece_tap`), so the 18 window
+fixtures that build a card stay unchanged; the window treats absent and null alike. A2 while a choice is in force the card
+also shows `queued`/`drawing` (and its place in line) for a run of the chosen photo, not only of the row's old source photo,
+so the card says "Waiting · …" while the chosen shot's drawing is on its way (QS.2 otherwise unchanged). A3 an unknown photo
+id counts as `deleted` (`choice_out`). A4 both actions note the session for the next scan (so C3(b)'s out-of-date mark and
+a busy choice's placing need no other event). A5 "Use another shot" is appended after a state's own actions; Back to shot
+N after it. A6 picker grid: 4 columns of square `Thumb` buttons in the existing dialog, Tailwind classes, no new colour
+(D14); the large view stays open on pick. A7 C5 is tested with Side having no row (P2 never drawn), the failed run and the
+choice inserted, then one turn: VW.2 writes rows only for views without a drawing (08D §30.2 "a view without a drawing").
+**Deviations.** Files outside the declared perimeter, each a re-derivation forced by the new table or button:
+`crates/testkit/tests/suite/cr32_query_plans.rs` (`illustration_shot_choices` classified GROWING, `cr32_c1c`);
+window tests `id3_strip`, `ucl_card_words`, `ucb_card_status` (U2 commands) and `cr37_not_on_this_piece` (gate): each exact
+button list gains "Use another shot" (drawing cards unchanged); `id3_c17a` renamed `…_offers_use_another_shot`.
+**Gate.** `npm run build` ok; `cargo test --workspace --no-fail-fast` 4909 passed, 4 failed → `cr32_c1c` fixed (stem green,
+22), `ucn_settings_log` ×3 "start the isolated test process: Bad file descriptor" (process spawn under the parallel suite;
+stem green alone, 3); clippy, fmt, typecheck green; `npm test` 2437/2439 → cr37 ×2 re-derived (file green, 6).

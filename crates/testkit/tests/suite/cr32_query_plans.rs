@@ -93,6 +93,11 @@ pub const GROWING: &[(&str, &str)] = &[
     ("illustrations", "a row per drawn view of every session"),
     ("illustration_links", "a row per drawing shown on a photo"),
     ("illustration_taps", "a row per photo tapped for a drawing"),
+    // UCm (§4.4): keyed by (session, view); read per session (`shot_choices`).
+    (
+        "illustration_shot_choices",
+        "a row per view whose shot the owner chose",
+    ),
     (
         "session_template_rules",
         "a row per session that uses a rule",
