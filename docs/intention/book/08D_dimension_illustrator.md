@@ -872,7 +872,23 @@ shot x but I already took it and placed it on the container."
    the choice and follows the container again (§27.7). A chosen photo that is deleted or classified out drops the choice
    by itself. Mac only; the phone shows the view's drawing as before.
 
+## 31. A missing line is always placeable; the size check ignores the canvas (owner 2026-12-17, changelog E46)
+
+Evidence `usage_2026-12-17.md` §5 (an X-legged table: every drawing right, every one flagged; floor clearance not placed
+and not placeable). Defects of §28.4 and DI3.7:
+
+1. **A drawing with an unplaced line always offers Place points** and says which lines are missing, whatever its check
+   says: a needs-check card with unplaced lines lists both ("…differs from the photo · Floor clearance to place") and its
+   actions include Place points. Approving it is still possible; the publish confirmation's count of drawings approved
+   with lines missing is shown (§25 wording).
+2. **The size check compares the piece, not the canvas.** Fill is measured inside each silhouette's own box after both
+   are brought to the same box shape (so the AI canvas's margins and shape do not count), and its tolerance allows thin
+   open pieces (legs drawn slightly thicker); position stays as §28.4. A drawing flagged only by this check before the fix
+   is not redrawn; its warning is re-evaluated on the next check of that drawing (Redraw, Send back).
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E46 (2026-12-17, owner: a right drawing flagged, a line not placeable).** §31: Place points offered whenever a
+  line is unplaced, even with a check warning; the fill comparison made independent of the AI canvas's shape and margins.
 - **E44 (2026-12-17, owner after the second work day).** §30: a second look on the framed area when the cut-out finds no
   object in the framing (a person at the side of the shot); a view with a photo in its container is never left waiting
   (per view: reuse the photo's drawing, show its failure, or queue); "Preparing shot N…" vs "Waiting for shot N"; template

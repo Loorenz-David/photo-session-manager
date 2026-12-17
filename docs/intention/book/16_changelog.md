@@ -1075,6 +1075,11 @@ settings … the fields still show as ask"; "I was not able to export the resear
 updating the window's kept settings, so the next change sent an old copy; the export stopped on the Views assistant's
 setup runs (no item). Corrections UC25–UC26.
 
+E46. **2026-12-17 — Owner: a right drawing that "differs from the photo", and a line I cannot place** (08D §31). An
+X-legged table: all six drawings flagged by the fill comparison (the AI canvas's shape and margins differ from the photo
+crop; thin legs); the floor clearance line was not found and the needs-check card offered no Place points. Place points
+whenever a line is unplaced; fill compared inside the aligned silhouette boxes. Corrections UC27–UC28.
+
 D41. **2026-12-12 — Any input the photographer makes is Manager activity, through one central signal** (09D MC-MG9
 §1 (d), §15 entry 12; 10I §Time in Manager). Owner, after the Manager track (PR #41) merged into the tape branch:
 "the whole form (property and measurement) counts as start recording time for the task in manager … any form of input
