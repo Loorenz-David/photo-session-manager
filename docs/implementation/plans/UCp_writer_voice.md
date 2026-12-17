@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCp — The publisher's voice (book `08C` §7B, building on §7A, §6, §8, WC2; `08A` §7B; changelog E47; corrections UC29–UC30)
 
-**Tracker:** IMPLEMENTED — 2026-12-17, opus: implement r1; U1 `f0202d29`, U2 `160827f9`, close commit after; 9 rows with boundary tests (17 engine + 1 desktop + 13 inline unit, 7 window); gate green after one spawn flake re-run alone (`ucn_settings_log` ×3 "Bad file descriptor"); re-derivations exactly §8 UCp.
+**Tracker:** APPROVED — 2026-12-17, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 31 declared files (`f0202d29^..160827f9`) + close commit (plan, handoff); `_V2` texts byte-identical to the base and the new texts verbatim to the plan (script); research lib `writer::` 135, engine `ucp_writer_voice`/`uch_writer`/`w2_writer_writes`/`w2_writer_run`/`uci_trust` 75, suite `uch_writer_note` 5, desktop `ucp_c8c`/`w4_` 12 + bindings clean, 76 window files 465, clippy/fmt/typecheck green (reviewer run); all 9 rows have a boundary test that fails on a wrong outcome; re-derivations exactly §8's; H1–H8 hold; 5 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCo_check_and_points.md`'s Tracker line reads APPROVED.)
@@ -374,3 +374,31 @@ unchanged); `postcheck.rs` `uch_c5c_the_lists_hold_44_words_and_22_phrases` → 
 `newer_shipped: false`; `new_facts: false` in the `WriterStatus` fixtures of `a24_writer_visibility`, `cr3_mentions_ui`,
 `uch_note_hint`, `w3_writer_panel`, `w3_writer_review`, `w5_carried`, `w3_writer_triggers`; `newer_shipped: false` in the
 instruction fixtures of `cr34_ai_filters`, `ucj_trust_switches`, `w4_writer_settings`. No other test changed outcome.
+
+### 2026-12-17 — review r1 (Claude Opus 5.5): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `git diff --stat f0202d29^ 160827f9` = the 31 files of U1 + U2 Files (and the
+compile-only fixtures §8 names), no extra, none missing; the close commit holds only the plan and the handoff. WV.1:
+`is_fact(d, trusted)` = false for `Empty`/`Dismissed`, `trusted` for `Unchecked(Some(Low))`, true otherwise; its only
+caller `writer_input` passes `trust::trusted_keys(&self.settings(), settings).research.contains(key)` (`trusted_keys ∩
+fill_keys`, live research slot); `decision` code unchanged; `check_context` unchanged. WV.2: `written_input` is NC's run
+selection moved verbatim; `since_written` reads note and facts in one transaction with the live trust, skips `fact != false`
+and `null` values (D23), and uses `note::decision` + `is_fact` on current rows/feedback; NC outcome unchanged
+(`uch_writer_note` 5/5). WV.3: the line renders only when not queued/running, after the notes line, its button is
+`writeTexts` (`writerRequest(id, 'write_texts')`); `trustChanged()` gains `['writer','status']`. WV.4: `INSTRUCTION_EN_V2` /
+`_SV_V2` source bodies byte-identical to `f0202d29^`'s `INSTRUCTION_EN` / `_SV`, and the new `INSTRUCTION_EN` / `_SV`
+equal the plan's code blocks joined by `"\n\n"` (reviewer script); title detail lines present. WV.5: `from_slot` keeps the
+`< 1` and `< 2` steps (lengths now guarded `< 2`), follows `_V0`/`_V1`/`_V2`, marks remaining `Some` texts, sets 3; a slot
+at 3 read as stored. WV.6: `saved_over` takes `newer_shipped` from the stored slot only and drops it when the text is
+`None`; `reset_instruction` clears it, keeps the old text as a version; `keep_instruction` clears only it; export/import
+clear it; `settings_of` ignores the DTO's flag; `writer_instruction_keep` = reset's language check + `stored` +
+`keep_instruction` + `save_slot` (thin, H8), registered in both handler lists, `bindings.ts` regenerated (clean tree after
+`export_bindings`). WV.7: 18 words appended, `perfect for`/`perfekt för` removed, `most beautiful` appended (62/21) exactly
+as §4.7. Every row's test observes its boundary and fails on a wrong outcome (C2(a)/(b) the same answer with and without
+trust; C3 each transition both ways; C6(b)/(d) the version-2 slots; C8(c) through the real command). Assumptions A1–A8 are
+within the delegated choices and the book. H1–H8 hold (no external write; logic in `psm-research`, commands thin; no
+platform concept in core). Checks (reviewer run, tree `32cdce7d`): research lib `writer::` 135, engine 75, suite
+`research::uch_writer_note::` 5, desktop 12, 76 window files / 465 tests, clippy, fmt, typecheck green; the implementer's
+full-suite stamp stands.
+**Notes** (`backlog_uc_1217/UCp_writer_voice.md`): R1 D22 holds by construction, no row; R2 C4(c) does not assert line
+order; R3 the version-3 step runs in memory until the next save (keep it for version 4); R4 the new voice invites the
+`, <-ing>` rewrite (UCh-1); R5 prompt template actor `codex`.
