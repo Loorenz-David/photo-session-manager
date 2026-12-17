@@ -882,10 +882,11 @@ pub fn photo_deleted(conn: &Connection, photo_id: i64) -> Result<bool> {
 }
 
 /// The item's folder key (`items.folder_key`).
-pub fn folder_key(conn: &Connection, item_id: i64) -> Result<String> {
+pub fn folder_key(conn: &Connection, item_id: i64) -> Result<Option<String>> {
     conn.query_row("SELECT folder_key FROM items WHERE id=?1", [item_id], |r| {
         r.get(0)
     })
+    .optional()
     .map_err(db)
 }
 

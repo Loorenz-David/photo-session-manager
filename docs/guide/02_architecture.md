@@ -2838,3 +2838,5 @@ actions one after the other (at once when nothing waits for an answer), so a typ
 it reach the Mac in that order; the "Not measured" mark shows only on rows already passed and, at Done, on every empty
 row (`passedRow`, `lib/measuring/words.ts`); a missing or damaged example file leaves only its own view without a drawing
 (`png_size`, unplaced lines) and a frame with no drawing at all says so.
+
+Research export (`crates/research/src/export.rs`) writes each item run under `<item id>-<folder key>/run-<id>/`, a setup run with no item under `setup/run-<id>/`, and a run whose item row is gone under `<item id>/run-<id>/`. The zip keeps these folders; `psm-research-tool` walks `run.json` files at either depth.

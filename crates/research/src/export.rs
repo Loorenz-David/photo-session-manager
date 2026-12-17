@@ -34,6 +34,8 @@ use crate::{
 pub const CALL_RECORD_EXPIRED: &str = "call record expired";
 /// What replaces the image reference of a photo deleted at export time.
 pub const PHOTO_DELETED: &str = "photo deleted";
+/// Runs made by a Settings assistant have no item.
+pub const SETUP_FOLDER: &str = "setup";
 
 fn local(ms: i64) -> Option<chrono::DateTime<chrono::Local>> {
     chrono::Local.timestamp_millis_opt(ms).single()
@@ -194,9 +196,14 @@ impl ResearchService {
                     deleted,
                 ))
             })?;
-        let dir = root
-            .join(format!("{}-{folder_key}", run.item_id))
-            .join(format!("run-{}", run.id));
+        let item_folder = if run.item_id == 0 {
+            SETUP_FOLDER.to_owned()
+        } else if let Some(key) = folder_key {
+            format!("{}-{key}", run.item_id)
+        } else {
+            run.item_id.to_string()
+        };
+        let dir = root.join(item_folder).join(format!("run-{}", run.id));
         fs::create_dir_all(&dir).map_err(io)?;
         let withheld: BTreeSet<String> = outbound
             .iter()

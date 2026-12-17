@@ -266,14 +266,19 @@ pub enum PreparedSettings {
 
 impl SettingsSetContext {
     pub fn prepare(self, patch: &serde_json::Value) -> Result<PreparedSettings> {
-        let blocks = patch.as_object().map(|object| {
-            let mut keys: Vec<_> = object.keys().map(String::as_str).collect();
-            keys.sort_unstable();
-            keys.join(",")
-        }).unwrap_or_default();
+        let blocks = patch
+            .as_object()
+            .map(|object| {
+                let mut keys: Vec<_> = object.keys().map(String::as_str).collect();
+                keys.sort_unstable();
+                keys.join(",")
+            })
+            .unwrap_or_default();
         let result = self.prepare_inner(patch);
         match &result {
-            Ok(_) => tracing::info!(target: "psm::settings", "settings.saved blocks={blocks} outcome=saved"),
+            Ok(_) => {
+                tracing::info!(target: "psm::settings", "settings.saved blocks={blocks} outcome=saved")
+            }
             Err(error) => {
                 let (code, _) = error.code_and_data();
                 tracing::info!(target: "psm::settings", "settings.saved blocks={blocks} outcome=refused code={code}");

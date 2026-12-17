@@ -155,6 +155,61 @@ mod p50_tests {
     }
 
     #[test]
+    fn ucn_c7_research_export_command_writes_setup_zip() {
+        use psm_core::ports::clock::Clock;
+        use psm_research::{
+            domain::{RunState, RunTrigger},
+            store::{self, NewRun},
+        };
+        let a = psm_testkit::TestApp::with_research().unwrap();
+        let dest = a.dir.path().join("export-destination");
+        std::fs::create_dir_all(&dest).unwrap();
+        let now = a.clock.now_ms();
+        a.app
+            .store
+            .research_transaction(|tx| {
+                store::insert_run(
+                    tx.conn(),
+                    &NewRun {
+                        item_id: 0,
+                        session_id: 0,
+                        trigger: RunTrigger::Setup,
+                        state: RunState::Finished,
+                        queued_at: now,
+                        started_at: Some(now),
+                        settings_snapshot: None,
+                        form_snapshot: None,
+                        input_snapshot: None,
+                    },
+                )
+            })
+            .unwrap();
+        let psm_testkit::TestApp { dir: _dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::research::research_export
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let path = call(
+            &w,
+            "research_export",
+            json!({
+                "selection": {"kind": "range", "from": 19700101, "to": 19700101},
+                "dest": dest.to_string_lossy()
+            }),
+        )
+        .unwrap();
+        let path = path.as_str().unwrap();
+        assert!(path.ends_with(".zip"));
+        assert!(std::path::Path::new(path).is_file());
+    }
+
+    #[test]
     fn a27_c7a_settings_commands_use_the_chosen_field_list() {
         let a = psm_testkit::TestApp::with_research().unwrap();
         let paths = a.app.paths.clone();

@@ -496,8 +496,13 @@ pub async fn research_export(
         ExportSelectionDto::Range { from, to } => ExportSelection::Range { from, to },
         ExportSelectionDto::Items { ids } => ExportSelection::Items(ids),
     };
-    engine(&state)?
-        .export(selection, &PathBuf::from(dest))
-        .map(|p| p.to_string_lossy().into_owned())
-        .map_err(Into::into)
+    let service = engine(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        service
+            .export(selection, &PathBuf::from(dest))
+            .map(|p| p.to_string_lossy().into_owned())
+            .map_err(CommandError::from)
+    })
+    .await
+    .map_err(|error| CommandError::from(psm_core::Error::InvalidData(error.to_string())))?
 }

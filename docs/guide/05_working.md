@@ -79,6 +79,7 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 | Line | Meaning |
 |---|---|
 | `work.call <route> kind=<user\|background> status=<code\|asleep\|net> ms=<n>` (`psm::work`, MG1) | one Manager API call ended; `route` is the path template (never ids, the query or a body). `status=asleep` = 502/503/504, a time-out or no connection; `401` = the key was refused |
+| `settings.saved blocks=<sorted keys> outcome=saved\|refused code=<code>` (`psm::settings`, UCn) | One settings save finished or was refused; the log names the changed top-level blocks and an error code, never a setting value. |
 | `work.settings saved enabled=<bool> photographers=<n>` · `work.key set` · `work.key cleared` (`psm::work`, MG1) | Settings → Manager was saved, or its key was stored / removed (the key itself never appears) |
 | `store.slow at=<file>:<line> scope=<label> thread=<name> wait_ms=<n> work_ms=<n>` (`psm::store`) | A store connection acquisition waited or held the one connection for at least 50 ms. `at` names its caller. With `scope=job_claim` (CR32 DB5): a job worker's claim of its next job **worked** 5 ms or more (`timing::scope_slow`; its wait keeps 50 ms) — the jobs table has grown or lost its index (`cr32_query_plans`). |
 | `db.size jobs=<n> photos=<n>` (`psm::store`, CR32 DB4) | The housekeeping pass's start (first after `kept.ready`, then daily): the rows of the jobs and photos tables before the clearing. |

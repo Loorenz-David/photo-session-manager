@@ -117,7 +117,7 @@ fn run_dirs(folder: &Path) -> BTreeSet<String> {
 }
 
 fn folder_key(h: &Harness, item: i64) -> String {
-    h.query(|c| rstore::folder_key(c, item).unwrap())
+    h.query(|c| rstore::folder_key(c, item).unwrap().unwrap())
 }
 
 /// A call row written straight through the store.

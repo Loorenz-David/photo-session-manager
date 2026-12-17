@@ -37,6 +37,7 @@ mod resume;
 mod same_kind;
 mod settings_r11;
 mod stages;
+mod ucn_export;
 mod w1_note;
 mod w2_safeguard;
 mod w2_writer_run;

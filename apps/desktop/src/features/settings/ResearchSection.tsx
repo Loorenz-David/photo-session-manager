@@ -79,10 +79,10 @@ function ExportResearch() {
   const ready = mode === 'range' ? from !== '' && to !== '' && from <= to : chosen.length > 0;
 
   const run = async () => {
-    const folder = await pickFolder('Export research to');
-    if (!folder) return;
     setBusy(true);
     try {
+      const folder = await pickFolder('Export research to');
+      if (!folder) return;
       const selection = mode === 'range' ? { kind: 'range' as const, from: dateNumber(from), to: dateNumber(to) } : { kind: 'items' as const, ids: chosen.map(item => item.id) };
       setPath(await exportResearch(selection, folder));
       setFailure(null);
@@ -164,20 +164,41 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const currentResearch = useRef(research);
+  const keptResearch = useRef(loaded);
+  const previousLoaded = useRef(loaded);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const showResearch = (next: ResearchSettings) => {
     currentResearch.current = next;
     setResearch(next);
   };
+  const keepSaved = (saved: ResearchSettings) => {
+    keptResearch.current = saved;
+    researchSaved(saved);
+  };
+  const mergeDraft = (saved: ResearchSettings, sent: ResearchSettings): ResearchSettings => {
+    const draft = currentResearch.current;
+    const next = { ...saved };
+    for (const key of Object.keys(draft) as (keyof ResearchSettings)[]) {
+      if (JSON.stringify(draft[key]) !== JSON.stringify(sent[key])) {
+        (next as unknown as Record<string, unknown>)[key] = draft[key];
+      }
+    }
+    return next;
+  };
   const queueSave = <T,>(task: () => Promise<T>): Promise<T> => {
     const next = saveQueue.current.then(task);
-    saveQueue.current = next.catch(() => undefined);
+    saveQueue.current = next.then(() => undefined, () => undefined);
     return next;
   };
 
   const loadedText = JSON.stringify(loaded);
-  useEffect(() => showResearch(JSON.parse(loadedText) as ResearchSettings), [loadedText]);
+  useEffect(() => {
+    const next = JSON.parse(loadedText) as ResearchSettings;
+    showResearch(mergeDraft(next, previousLoaded.current));
+    keptResearch.current = next;
+    previousLoaded.current = next;
+  }, [loadedText]);
   useEffect(() => {
     let alive = true;
     // CR30: which keys are saved, fresh at each open; the definitions are the window's kept answer (QC2).
@@ -202,9 +223,8 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
     return queueSave(async () => {
       try {
         const next = await change();
-        const saved = { ...currentResearch.current, trusted_sites: next };
-        showResearch(saved);
-        researchSaved(saved);
+        showResearch({ ...currentResearch.current, trusted_sites: next });
+        keepSaved({ ...keptResearch.current, trusted_sites: next });
         setSiteError(null);
         return true;
       } catch (failure) {
@@ -240,8 +260,9 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
     setBusy(true);
     await queueSave(async () => {
       try {
-        const saved = await saveResearchSettings(currentResearch.current);
-        if (saved) { showResearch(saved); researchSaved(saved); }
+        const sent = currentResearch.current;
+        const saved = await saveResearchSettings(sent);
+        if (saved) { showResearch(mergeDraft(saved, sent)); keepSaved(saved); }
         setSuggested([]);
         setError(null);
         toast.success('Research settings saved');
@@ -261,8 +282,9 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
     setTrustError(null);
     await queueSave(async () => {
       try {
-        const saved = await saveResearchSettings({ ...currentResearch.current, trusted_keys });
-        if (saved) { showResearch(saved); researchSaved(saved); }
+        const sent = { ...currentResearch.current, trusted_keys };
+        const saved = await saveResearchSettings(sent);
+        if (saved) { showResearch(mergeDraft(saved, sent)); keepSaved(saved); }
         setTrustError(null);
         void trustChanged();
       } catch (failure) {
@@ -302,7 +324,7 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
       try {
         const saved = JSON.parse(await resetResearchSettings()) as ResearchSettings;
         showResearch(saved);
-        researchSaved(saved);
+        keepSaved(saved);
         setSuggested([]);
         setError(null);
         setResetOpen(false);

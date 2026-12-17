@@ -509,3 +509,7 @@ also `features/workspace/DrawingFrameEditor.tsx` (the window's opening values). 
 (`features/compose/`: machine, `useComposeGesture`, `CompositionSection`, `ComposeFrame`, `Handles`, `EditorToolbar`,
 `ComposeStage`'s `drawnBox`): a change to those props or to `ComposeSubject` (`{ id, composition }`) → check
 `DrawingFrameEditor.tsx` and `features/workspace/__tests__/uce_frame.test.tsx` too.
+
+**Research export folders (UCn, 2026-12-17).** Change a run's folder in `crates/research/src/export.rs` → check `crates/research-tool/src/export_reader.rs` and its `item_dir` value. The setup assistant's runs have item id 0 and live under `setup/`.
+
+**Research settings saves (UCn, 2026-12-17).** A Settings › Research save must update the window's kept `qk.settings()` answer through `researchSaved` in `lib/query/reads.ts`; the shared `SettingsSetContext::prepare` logs one `settings.saved` outcome for saves from both the app and Tauri state.
