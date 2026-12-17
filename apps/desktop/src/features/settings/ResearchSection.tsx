@@ -209,7 +209,9 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
       if (shopDomain && loaded.attribution_keys.length === 0) {
         const keys = shopFieldsOf(fields).filter(d => ATTRIBUTION_LABELS.includes(d.label.trim().toLowerCase())).map(d => d.key);
         setSuggested(keys);
-        setResearch(current => current.attribution_keys.length === 0 ? { ...current, attribution_keys: keys } : current);
+        if (currentResearch.current.attribution_keys.length === 0) {
+          showResearch({ ...currentResearch.current, attribution_keys: keys });
+        }
       }
     }).catch(() => undefined);
     return () => { alive = false; };

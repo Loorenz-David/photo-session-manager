@@ -5,14 +5,28 @@ import type { ResearchSettings, Settings } from '@/services/settings';
 
 vi.mock('@/services/research', () => ({ researchSecretsState: vi.fn(), trustRecords: vi.fn(), addResearchSite: vi.fn(), removeResearchSite: vi.fn(), reorderResearchSites: vi.fn(), resetResearchSettings: vi.fn(), exportResearch: vi.fn() }));
 vi.mock('@/services/attributes', () => ({ listDefinitions: vi.fn() }));
-vi.mock('@/services/settings', () => ({ saveResearchSettings: vi.fn(), pickFolder: vi.fn() }));
+vi.mock('@/services/settings', () => ({ getSettings: vi.fn(), saveResearchSettings: vi.fn(), pickFolder: vi.fn() }));
+vi.mock('@/services/styles', () => ({ listStyles: vi.fn() }));
+vi.mock('../CameraSection', () => ({ CameraSection: () => null }));
+vi.mock('../StorageSection', () => ({ StorageSection: () => null }));
+vi.mock('../PhoneSection', () => ({ PhoneSection: () => null }));
+vi.mock('../StockSection', () => ({ StockSection: () => null }));
+vi.mock('../PricingSection', () => ({ PricingSection: () => null }));
+vi.mock('../TemplatesSection', () => ({ TemplatesSection: () => null }));
+vi.mock('../WriterSection', () => ({ WriterSection: () => null }));
+vi.mock('../SpendingSection', () => ({ SpendingSection: () => null }));
+vi.mock('../IllustratorSection', () => ({ IllustratorSection: () => null }));
+vi.mock('../TapePage', () => ({ TapePage: () => null }));
+vi.mock('../DrawingsFieldPill', () => ({ DrawingsFieldPill: () => null }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ResearchSection } from '../ResearchSection';
+import { LegacyPages } from '../LegacyPages';
 import { windowClient, qk } from '@/lib/query';
 import { listDefinitions } from '@/services/attributes';
 import { researchSecretsState, trustRecords, addResearchSite, resetResearchSettings } from '@/services/research';
-import { saveResearchSettings } from '@/services/settings';
+import { getSettings, saveResearchSettings } from '@/services/settings';
+import { listStyles } from '@/services/styles';
 
 const initial = (): ResearchSettings => ({
   source_link_key: '', source_wait_seconds: 120, attribution_keys: [], fill_keys: ['country', 'wood'], extra_shop_hosts: [], detailed_condition: { key: '', levels: [] }, trusted_sites: [], web_search: false, max_pages: 10,
@@ -31,15 +45,28 @@ beforeEach(() => {
   vi.mocked(trustRecords).mockResolvedValue([]);
   vi.mocked(listDefinitions).mockResolvedValue(defs as never);
   vi.mocked(saveResearchSettings).mockImplementation(async value => value);
+  vi.mocked(listStyles).mockResolvedValue({ user: [], built_in: [] });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); windowClient().clear(); });
 
 it('ucn_c1a_first_switch_stays_after_reopen', async () => {
-  let view = open(); await screen.findByRole('list', { name: 'Fields that need no approval' });
+  windowClient().clear();
+  vi.mocked(getSettings).mockResolvedValue({
+    research: initial(), integration: null, document_id: null, default_document_id: '/tmp/doc',
+    preview_recipe: 'PSM Preview', master_recipe: 'PSM Master', style_name: '', default_shape: '1:1',
+    output_format: { long_edge: 2048, quality: 90 }, export_folder: '/tmp/export', preview_delay_s: 15,
+    effective_preview_delay_s: 15, theme: 'light', sku_prefix: null,
+    camera: { receiver_port: 2121, passive_port_start: 50000, passive_port_end: 50009 },
+  } as Settings);
+  let view = render(<LegacyPages section="research" />);
+  await screen.findByRole('list', { name: 'Fields that need no approval' });
   fireEvent.click(sw('country'));
   await waitFor(() => expect(saved().trusted_keys).toEqual(['country']));
-  view = reopen(view);
+  view.unmount();
+  view = render(<LegacyPages section="research" />);
+  await screen.findByRole('list', { name: 'Fields that need no approval' });
   expect(sw('country')).toBeChecked(); expect(sw('wood')).not.toBeChecked(); view.unmount();
+  expect(getSettings).toHaveBeenCalledTimes(1);
 });
 it('ucn_c1b_second_switch_keeps_first', async () => {
   open(); fireEvent.click(sw('country')); await waitFor(() => expect(saved().trusted_keys).toEqual(['country']));

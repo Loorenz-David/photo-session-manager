@@ -47,6 +47,15 @@ fn names(zip: &Path) -> Vec<String> {
         .map(str::to_owned)
         .collect()
 }
+fn run_files(zip: &Path) -> Vec<String> {
+    let mut runs: Vec<_> = names(zip)
+        .into_iter()
+        .filter(|name| name.ends_with("/run.json"))
+        .map(|name| name.split_once('/').unwrap().1.to_owned())
+        .collect();
+    runs.sort();
+    runs
+}
 fn fixture() -> (Harness, i64, i64, String) {
     let h = Harness::chair();
     let time = at();
@@ -93,17 +102,12 @@ fn ucn_c5a_range_has_item_and_setup_folders() {
             &dest(&h, "range"),
         )
         .unwrap();
-    let entries = names(&zip);
-    assert!(
-        entries
-            .iter()
-            .any(|e| e.ends_with(&format!("{}-{key}/run-{r}/run.json", h.item_id)))
-    );
-    assert!(
-        entries
-            .iter()
-            .any(|e| e.ends_with(&format!("setup/run-{s}/run.json")))
-    );
+    let mut expected = vec![
+        format!("{}-{key}/run-{r}/run.json", h.item_id),
+        format!("setup/run-{s}/run.json"),
+    ];
+    expected.sort();
+    assert_eq!(run_files(&zip), expected);
 }
 #[test]
 fn ucn_c5b_setup_identity_and_item_bytes_stay() {
@@ -159,14 +163,12 @@ fn ucn_c5d_item_selection_excludes_setup() {
         .service
         .export(ExportSelection::Items(vec![h.item_id]), &dest(&h, "item"))
         .unwrap();
-    let entries = names(&zip);
-    assert!(
-        entries
-            .iter()
-            .any(|e| e.ends_with(&format!("{}-{key}/run-{r}/run.json", h.item_id)))
+    assert_eq!(
+        run_files(&zip),
+        vec![format!("{}-{key}/run-{r}/run.json", h.item_id)]
     );
     assert!(
-        !entries
+        !names(&zip)
             .iter()
             .any(|e| e.contains(&format!("setup/run-{s}")))
     );

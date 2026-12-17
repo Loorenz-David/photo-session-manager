@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCn — Trust switches stay, export with setup runs (book `08A` §7B.7, §10A; changelog E45; corrections UC25–UC26)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-17, codex: 18 criterion rows implemented; targeted tests pass, closing checks pass except the declared sandbox-only process/Vision tests.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 none — this is the lane's first milestone.)
@@ -165,3 +165,5 @@ As U1 and U2 **Files**.
 (`settings.saved`).
 
 ## Review log
+
+- 2026-12-17 implement r1 (codex): U1 keeps each research save in the window settings answer, serialises saves, restores a refused trust switch with its own adjacent error, and logs one value-free settings outcome in the shared save path. U2 exports setup runs under `setup/`, missing-item runs under the numeric id, runs the Tauri command off the async runtime, and shows picker failures. Checkpoints `dad98762`, `1dff5ec0`, plus the closing correction checkpoint in the handoff. Assumptions: a save is logged when `SettingsSetContext::prepare` has completed its file write and any rebuild; a missing-item test deletes an item on a separate SQLite connection with foreign keys disabled because the normal schema prevents this historical state. Deviations: U2 checkpoint also formats U1 Rust files; the tool reader test constructs a zip with the exported layout because the tool test crate has no engine harness. The closing UI gate found the old Designer/Manufacturer suggestion path bypassing the new draft ref; corrected and reran its file. Rust suite failures are the known sandbox-only `cr18_` process tests (`/bin/ps`) and `psm-illustrate` Vision ANE model loads. Clippy, fmt, frontend build/typecheck passed; UI gate has one corrected failure and its file now passes. No owner decision.
