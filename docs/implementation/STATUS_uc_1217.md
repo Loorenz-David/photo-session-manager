@@ -10,6 +10,11 @@ other tracks' files are not edited by this lane. Master plan: `docs/implementati
 ## Where things stand
 - **2026-12-17:** plan written (planner handoff `handoffs/reviewer/handoff_uc_1217_plan_r1.md`, 0 owner cards):
   4 milestones, 7 units, 33 criteria, 75 rows. Nothing built yet. UCl needs its projection (round 0) before its implementer.
+- **2026-12-17 (r2):** UC27–UC28 (08D §31, E46) planned as `UCo_check_and_points` after UCm (planner handoff
+  `handoffs/reviewer/handoff_uc_1217_plan_r2.md`, 0 owner cards): 2 units, 10 criteria, 34 rows; no projection.
+- **2026-12-17 (r3):** UC29–UC30 (08C §7B, E47) planned as `UCp_writer_voice` after UCo (planner handoff
+  `handoffs/reviewer/handoff_uc_1217_plan_r3.md`, 0 owner cards): 2 units, 9 criteria, 39 rows; no projection. The new
+  shipped writer instruction is written out in the plan.
 
 ## Milestones
 | Id | Tracker (copy of the plan file's line) | Narrative |
@@ -18,3 +23,5 @@ other tracks' files are not edited by this lane. Master plan: `docs/implementati
 | `UCk_cutout_second_look` | NOT_STARTED | draft |
 | `UCl_views_never_wait` | NOT_STARTED | draft |
 | `UCm_use_another_shot` | NOT_STARTED | draft |
+| `UCo_check_and_points` | NOT_STARTED | draft |
+| `UCp_writer_voice` | NOT_STARTED | draft |

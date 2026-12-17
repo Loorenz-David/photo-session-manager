@@ -278,6 +278,41 @@ questions", and he wants to tell the writer what he found researching by hand wi
    condition report, SEO title, SEO description), with the same record (08A §7B). A text still carrying a post-check
    "Check:" note is low and always listed.
 
+## 7B. A warmer voice, written again from the owner's own texts (owner 2026-12-17, changelog E47)
+
+Owner after the second work day: the titles and descriptions "are too overly simple, they lack country, years, it lacks
+color (this is a simple sell speech) … if it is more simple to redo the whole instruction then it is better so as to not
+patch on top of something that is already broken". Evidence `usage_2026-12-17.md` §6. Decided:
+
+1. **Trusted research values are facts.** A research suggestion whose field is trusted (08A §7B) is a fact the writer
+   may state at any confidence, as an accepted one is; an untrusted, unchecked low suggestion stays out (WC2 otherwise
+   unchanged). When a value the texts left out later becomes a fact (accepted or trusted), the writer block says
+   "New facts since the texts were written · Write texts" (as §7A.4's note hint); nothing rewrites by itself.
+2. **The shipped instruction is written again from scratch**, English and Swedish, around the owner's shop texts
+   (the style examples of §7A.2, kept) instead of patched. It keeps every safety rule of §7A.2–3 (facts only, never
+   guess, names as given, no hardware or hidden parts, nothing absent or internal, the remaining marks in the condition
+   report, the never-ask rules, extension words, quantity, set wording) and lifts the bans that made the texts bare:
+   - **A short selling paragraph, not a list:** the provenance sentence first whenever the country or the years are
+     facts ("Designed by … for … in … during …", "Made in … during …"); then what the piece is in its wood, with its
+     **colours** (the wood's tone, the upholstery's colour, a contrasting part) and the **shapes that give it
+     character** (slim tapered legs, a softly rounded edge, splayed legs); then the restoration in the owner's words
+     ("restored and refinished by our team"); then **one sentence of what it is good for** (where it fits, what it
+     holds, how many it seats, how leaves extend it) whenever the facts give one, for a single piece too.
+   - **Warm, never hype:** a few precise adjectives that a buyer can see in the photos (deep striped grain, warm teak,
+     olive-green wool); never superlatives or empty praise (stunning, gorgeous, iconic, timeless, must-have,
+     perfect); the banned words of §7A.2 stay.
+   - **Title:** the title formula as before (A29: singular; designer or manufacturer, wood, type, one detail; never a
+     country, decade, count or measurement), with the detail preferring a colour or a feature a buyer searches for
+     ("with Green Woven Seat", "with Pull-Out Leaves").
+   - Lengths, search title and search description as before (§7A.1); the search description names the country and
+     decade when they are facts.
+3. **Who gets it:** an owner who has not edited the instruction gets the new one (the stored text equal to any earlier
+   shipped version is replaced once, as WR3 and §7A did); an edited one is left alone, and Settings › Writer shows
+   "A new shipped instruction is available · Use it" (the old text kept among the earlier versions).
+4. **Checked against the owner's texts:** the request built from each of the four shop texts' facts (evidence
+   2026-12-15 §Writer) and from the 2026-12-17 items (evidence §6) is part of the try-out: a text with the country and
+   years as facts opens with the provenance sentence, names the wood and a colour, and has one use sentence.
+
 ## 8. Settings (Settings → Writer)
 
 - **Model and effort**, with the price table shared with research.

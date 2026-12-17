@@ -2,7 +2,11 @@
 # Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
 # Strictly in this order; each needs the one before it APPROVED (the Tracker line of its plan file); the first depends on none.
 # UCn, UCk, UCl: runner's default implementer (UCl difficulty high). UCm: `implementer: opus`. Only UCl has a projection (round 0).
+# r2 (2026-12-17): UCo_check_and_points (UC27–UC28; 08D §31, E46) after UCm; runner's default implementer, difficulty normal, no projection.
+# r3 (2026-12-17): UCp_writer_voice (UC29–UC30; 08C §7B, E47) after UCo; runner's default implementer, difficulty normal, no projection.
 UCn_settings_and_export
 UCk_cutout_second_look
 UCl_views_never_wait
 UCm_use_another_shot
+UCo_check_and_points
+UCp_writer_voice

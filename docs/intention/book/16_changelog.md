@@ -1080,6 +1080,14 @@ X-legged table: all six drawings flagged by the fill comparison (the AI canvas's
 crop; thin legs); the floor clearance line was not found and the needs-check card offered no Place points. Place points
 whenever a line is unplaced; fill compared inside the aligned silhouette boxes. Corrections UC27–UC28.
 
+E47. **2026-12-17 — Owner: the publisher's texts are too simple; write the instruction again** (08C §7B). Today's
+titles and descriptions had no country, years or wood (those research values were unchecked at low confidence, so not
+facts, because the trust switches did not stay: E45) and no colour or selling sentence (the instruction's "no praise",
+"do not describe shapes", "never a sales line" contradicted the owner's own example texts). Trusted research values are
+facts; a hint when new facts arrive; the shipped instruction rewritten from scratch around the owner's texts (provenance
+first, wood, colours and character, restoration by our team, one use sentence; warm, never hype), English and Swedish;
+unedited instructions upgraded, edited ones offered the new one. Corrections UC29–UC30.
+
 D41. **2026-12-12 — Any input the photographer makes is Manager activity, through one central signal** (09D MC-MG9
 §1 (d), §15 entry 12; 10I §Time in Manager). Owner, after the Manager track (PR #41) merged into the tape branch:
 "the whole form (property and measurement) counts as start recording time for the task in manager … any form of input
