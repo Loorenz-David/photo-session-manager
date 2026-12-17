@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCp — The publisher's voice (book `08C` §7B, building on §7A, §6, §8, WC2; `08A` §7B; changelog E47; corrections UC29–UC30)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-17, opus: implement r1; U1 `f0202d29`, U2 `160827f9`, close commit after; 9 rows with boundary tests (17 engine + 1 desktop + 13 inline unit, 7 window); gate green after one spawn flake re-run alone (`ucn_settings_log` ×3 "Bad file descriptor"); re-derivations exactly §8 UCp.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCo_check_and_points.md`'s Tracker line reads APPROVED.)
@@ -339,3 +339,38 @@ stay on since UCn).
 `docs/guide/01_product.md` (U1, U2), `02_architecture.md` (U1, U2), `04_change_impact.md` (append, U1 task 4, U2 task 6).
 
 ## Review log
+
+### 2026-12-17 — implement r1 (Claude Opus 5.5)
+**Built.** U1 (`f0202d29`): `input::is_fact(decision, trusted)` (WV.1; inline test `ucp_c1f`); `writer_input` reads
+`trust::trusted_keys(&self.settings(), settings)` once and passes `trusted.research.contains(key)`; `check_context`
+unchanged. `api.rs`: NC's run selection factored into the free helper `written_input(conn, runs)`; the new private
+`since_written(item_id, runs) -> (note_changed, new_facts)` reads both in one transaction (NC's outcomes unchanged,
+`uch_writer_note` 5/5); `WriterStatus.new_facts`, `WriterStatusDto.new_facts`, bindings regenerated. Window: `NEW_FACTS`,
+the `data-writer-new-facts` line after the notes line (hidden while queued/running), `trustChanged()` gains
+`['writer', 'status']`. Tests `ucp_writer_voice.rs` C1(a–e), C2(a–b), C3(a–f); `ucp_new_facts_hint.test.tsx` C4(a–d).
+Guide 01, 02, 04 (appended). U2 (`160827f9`): `INSTRUCTION_EN_V2` / `INSTRUCTION_SV_V2` source-identical to the base's
+`INSTRUCTION_EN` / `INSTRUCTION_SV` (checked by script, string values and source bodies); `INSTRUCTION_EN` / `_SV` = the
+plan's texts verbatim (checked by script against the plan's code blocks); title formula detail lines. `config.rs`:
+`WRITER_DEFAULTS_VERSION = 3`; `Instruction.newer_shipped` (`skip_serializing_if` false); `from_slot`'s length step now
+guarded by `< 2`, then `follow_shipped` over `_V0`, `_V1`, `_V2`, then `newer_shipped` on each remaining `Some` text;
+`saved_over` (from the stored slot, false when the text is `None`), `reset_instruction` (clears it),
+`keep_instruction` (new), `export_value` / `import_value` (clear it). `postcheck.rs`: 62 words / 21 phrases. Tauri:
+`WriterInstructionDto.newer_shipped` (`#[serde(default)]`, from the stored instruction; `settings_of` ignores it),
+command `writer_instruction_keep` (registered in `collect_commands!` and the writer test handler list); window
+`writerInstructionKeep` (ACTION in `readGuard.ts`), `WriterInstruction.tsx` offer line with `NEW_SHIPPED` / `USE_IT` /
+`KEEP_MINE`. Tests: inline `ucp_c5a/b/c/e`, `ucp_c7a–d`, `ucp_c8a–b`, `ucp_c9a–b`; C5(d) and C9(c) by the existing
+guards unchanged; engine `ucp_c6a–d`; desktop `ucp_c8c_keep_mine_hides_the_offer`; `ucp_instruction_offer.test.tsx`
+C8(d–e). Guide 01, 02, 04 (appended).
+**Assumptions.** A1 `since_written` returns both hints from one transaction (the delegated helper shape). A2
+`newer_shipped` is skipped from the stored slot when false. A3 the offer line sits below the "Instruction (<language>)"
+label; Use it is `outline`, Keep mine `ghost`, both `size="sm"`, disabled while another instruction action runs. A4
+`keep_instruction` on a language with no stored entry does nothing (creates none). A5 the version-3 step also sets
+`newer_shipped` for any language beyond English/Swedish whose text is still the owner's (WV.5 "each language"). A6 in
+C9(a) the phrase "most beautiful" is asserted beside the 18 words (one hit, same detail form).
+**Deviations.** None from the plan. Re-derivations, exactly master plan §8 UCp: `config.rs` `w2_c1a` (`defaults_version`
+2→3), `cr17_c14a` (`== 2` → `== 3`), `cr17_c14b`, `uch_c3a`, `uch_c3e` (`read.defaults_version` 2→3; other assertions
+unchanged); `postcheck.rs` `uch_c5c_the_lists_hold_44_words_and_22_phrases` → `uch_c5c_the_lists_hold_62_words_and_21_phrases`
+(44/22 → 62/21). Compile-only: three `Instruction { … }` literals in `config.rs` tests and `settings_of` gain
+`newer_shipped: false`; `new_facts: false` in the `WriterStatus` fixtures of `a24_writer_visibility`, `cr3_mentions_ui`,
+`uch_note_hint`, `w3_writer_panel`, `w3_writer_review`, `w5_carried`, `w3_writer_triggers`; `newer_shipped: false` in the
+instruction fixtures of `cr34_ai_filters`, `ucj_trust_switches`, `w4_writer_settings`. No other test changed outcome.
