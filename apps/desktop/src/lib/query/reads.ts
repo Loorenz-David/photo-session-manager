@@ -275,8 +275,8 @@ export function writeChanged(key: QueryKey): Promise<void> {
 /**
  * UCj (08A §7B "every count and list"; D-R15): a trust switch was saved. The forms, the research statuses and the
  * research overviews (the sessions' counts and "Next to review") are marked changed and read again where shown; the
- * others read again when next shown.
+ * others read again when next shown. UCp (WV.3): the writer statuses too ("New facts since the texts were written").
  */
 export function trustChanged(): Promise<void> {
-  return Promise.all([['form'], ['research', 'status'], ['research', 'overview']].map(writeChanged)).then(() => undefined);
+  return Promise.all([['form'], ['research', 'status'], ['research', 'overview'], ['writer', 'status']].map(writeChanged)).then(() => undefined);
 }

@@ -65,5 +65,6 @@ mod ucc_accuracy;
 mod uch_writer;
 mod uci_trust;
 mod uco_check;
+mod ucp_writer_voice;
 
 mod uce_framing;

@@ -217,6 +217,11 @@ What the person sees (W1–W4; the search texts come in W5).
   own research (maker, model, how to name the piece). Never published, never researched. The writer uses it for the
   title and description (its names pass the check); when it changes after the texts were written, the writer block in
   AI review says "Notes changed since the texts were written · Write texts" and nothing rewrites by itself.
+- **Trusted values are facts for the writer (UCp, 08C §7B.1; Mac only).** A research value whose field the owner
+  switched to "Doesn't need my approval" is a fact the writer may state (and the check accepts), at any confidence; an
+  untrusted, unchecked low value stays out. When a value the texts left out becomes a fact (accepted or trusted), the
+  writer block says "New facts since the texts were written · Write texts" (beside "Notes changed" when both hold) and
+  nothing rewrites by itself.
 
 ## Conversations with Pricing (book `09B`; `docs/implementation/master_plan_conversations.md`; C1–C4 built)
 Beyo Pricing is the owner's second app, where a **pricer** prices one product at a time from what Session Manager

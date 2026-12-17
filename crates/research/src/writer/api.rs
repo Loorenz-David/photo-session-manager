@@ -108,6 +108,8 @@ pub struct WriterStatus {
     pub not_offered: Vec<NotOfferedView>,
     /// UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written.
     pub note_changed: bool,
+    /// UCp (WV.2, 08C §7B.1): a value the texts left out is now a fact (accepted or trusted).
+    pub new_facts: bool,
 }
 
 /// A24: one requested text the latest writer run did not put in the form.
@@ -208,9 +210,9 @@ impl ResearchService {
                 self.writer_block(item_id, &self.settings(), &self.writer_settings())?
             }
         };
-        let note_changed = match item {
-            Some(item_id) => self.note_changed(item_id, &runs)?,
-            None => false,
+        let (note_changed, new_facts) = match item {
+            Some(item_id) => self.since_written(item_id, &runs)?,
+            None => (false, false),
         };
         let latest = runs.into_iter().rfind(|r| r.trigger == RunTrigger::Write);
         let (stale_main, stale_condition) = match item {
@@ -236,6 +238,7 @@ impl ResearchService {
             finished_at: None,
             not_offered: Vec::new(),
             note_changed,
+            new_facts,
         };
         if let Some(item_id) = item {
             status.findings = self.open_findings(item_id)?;
@@ -352,43 +355,47 @@ impl ResearchService {
         Ok(status)
     }
 
-    /// NC (UCh): true iff the latest `write` run of `runs` that ended with at least one text
-    /// written (or found unchanged) exists and the trimmed `owner_note` of its input (absent:
-    /// `""`) differs from the item's trimmed "Notes for the publisher" now (absent or not live:
-    /// `""`).
-    fn note_changed(&self, item_id: i64, runs: &[store::RunRow]) -> Result<bool> {
-        let (written_from, now) = self.store.research_transaction(|tx| {
-            let mut written_from: Option<String> = None;
-            for run in runs.iter().rev().filter(|r| r.trigger == RunTrigger::Write) {
-                let result: Json =
-                    store::output(tx.conn(), run.id, Stage::Write.as_str(), RESULT_UNIT)?
-                        .and_then(|row| serde_json::from_str(&row.output).ok())
-                        .unwrap_or(Json::Null);
-                let wrote = result["writes"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .any(|w| matches!(w["outcome"].as_str(), Some("written" | "unchanged")));
-                if wrote {
-                    let input: Json = run
-                        .input_snapshot
-                        .as_deref()
-                        .and_then(|t| serde_json::from_str(t).ok())
-                        .unwrap_or(Json::Null);
-                    written_from =
-                        Some(input["owner_note"].as_str().unwrap_or_default().to_owned());
-                    break;
-                }
-            }
-            let now = tx
-                .attribute_values(item_id)?
+    /// NC (UCh) and WV.2 (UCp), read in one transaction from the stored input of the written run
+    /// ([`written_input`]): `(note_changed, new_facts)`.
+    ///
+    /// NC: true iff that run exists and the trimmed `owner_note` of its input (absent: `""`)
+    /// differs from the item's trimmed "Notes for the publisher" now (absent or not live: `""`).
+    ///
+    /// WV.2: true iff that run exists and its input's `fields` hold an entry with `fact: false`
+    /// and a value whose key is now a fact (`is_fact` of the key's decision now, with the
+    /// research trust in force now). A value the texts never had (`null`) never counts (D23).
+    fn since_written(&self, item_id: i64, runs: &[store::RunRow]) -> Result<(bool, bool)> {
+        let trusted = self.trusted();
+        self.store.research_transaction(|tx| {
+            let Some(input) = written_input(tx.conn(), runs)? else {
+                return Ok((false, false));
+            };
+            let rows = tx.attribute_values(item_id)?;
+            let now = rows
                 .iter()
                 .find(|r| r.key == psm_core::services::attributes::LOCAL_WRITER_NOTE)
                 .and_then(crate::writer::input::note_text)
                 .unwrap_or_default();
-            Ok((written_from, now))
-        })?;
-        Ok(written_from.is_some_and(|from| from.trim() != now.trim()))
+            let note_changed =
+                input["owner_note"].as_str().unwrap_or_default().trim() != now.trim();
+            let mut new_facts = false;
+            for field in input["fields"].as_array().into_iter().flatten() {
+                if field["fact"].as_bool() != Some(false) || field["value"].is_null() {
+                    continue;
+                }
+                let Some(key) = field["key"].as_str() else {
+                    continue;
+                };
+                let row = rows.iter().find(|r| r.key == key);
+                let feedback = tx.feedback_by_key(item_id, key)?;
+                let decided = crate::writer::note::decision(row, &feedback);
+                if crate::writer::input::is_fact(decided, trusted.research.contains(key)) {
+                    new_facts = true;
+                    break;
+                }
+            }
+            Ok((note_changed, new_facts))
+        })
     }
 
     /// The item's `open` writer findings and questions, oldest first.
@@ -430,4 +437,28 @@ impl ResearchService {
             Ok(all.into_iter().map(|d| (d.key, d.label)).collect())
         })
     }
+}
+
+/// NC's run selection (UCh), shared by NC and WV.2: the stored input of the latest `write` run of
+/// `runs` that ended with at least one write `written` or `unchanged`; `None` when there is none.
+fn written_input(conn: &rusqlite::Connection, runs: &[store::RunRow]) -> Result<Option<Json>> {
+    for run in runs.iter().rev().filter(|r| r.trigger == RunTrigger::Write) {
+        let result: Json = store::output(conn, run.id, Stage::Write.as_str(), RESULT_UNIT)?
+            .and_then(|row| serde_json::from_str(&row.output).ok())
+            .unwrap_or(Json::Null);
+        let wrote = result["writes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|w| matches!(w["outcome"].as_str(), Some("written" | "unchanged")));
+        if wrote {
+            return Ok(Some(
+                run.input_snapshot
+                    .as_deref()
+                    .and_then(|t| serde_json::from_str(t).ok())
+                    .unwrap_or(Json::Null),
+            ));
+        }
+    }
+    Ok(None)
 }

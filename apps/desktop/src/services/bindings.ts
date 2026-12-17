@@ -5678,6 +5678,8 @@ export type WriterStatusDto_Deserialize = {
 	not_offered: WriterNotOfferedDto[],
 	/**  UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written. */
 	note_changed: boolean,
+	/**  UCp (WV.2, 08C §7B.1): a value the texts left out is now a fact (accepted or trusted). */
+	new_facts: boolean,
 };
 
 /**  W3 (08C §11): the writer's state for a session. */
@@ -5700,6 +5702,8 @@ export type WriterStatusDto_Serialize = {
 	not_offered: WriterNotOfferedDto[],
 	/**  UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written. */
 	note_changed: boolean,
+	/**  UCp (WV.2, 08C §7B.1): a value the texts left out is now a fact (accepted or trusted). */
+	new_facts: boolean,
 };
 
 /**  One text of the latest writer run: its reason, facts and what the check found. */

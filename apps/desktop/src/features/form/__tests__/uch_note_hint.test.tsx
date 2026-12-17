@@ -22,7 +22,7 @@ function status(noteChanged: boolean): WriterStatus {
     run: { id: 3, cost_micro_usd: 0, state: 'finished', trigger: 'write', stage_reached: 'write', error: null },
     texts: [], attempts: [], regenerated: [], findings: [], steps: [], cost_micro_usd: 0,
     inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true,
-    finished_at: 1_000, not_offered: [], note_changed: noteChanged,
+    finished_at: 1_000, not_offered: [], note_changed: noteChanged, new_facts: false,
   };
 }
 

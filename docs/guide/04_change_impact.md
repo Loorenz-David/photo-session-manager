@@ -544,3 +544,7 @@ The card's `unplaced` ↔ the publish window's count of drawings sent with lines
 missing" and its Check button); and ↔ a `needs_check` card's words, Place points and dark button (`wordsOf`, `actionsOf`,
 `primaryOf`, `PLACE_WORDS`), shared by the strip, the large view and the AI review. Tests `uco_check.rs` (C6),
 `uco_publish.rs`, `uco_place_points.test.tsx`, `uco_publish_line.test.tsx`.
+
+**UCp (the writer's facts, 08C §7B.1).** Research trust (`research.trusted_keys`) ↔ the writer's facts
+(`input::is_fact`) and the writer hint (`new_facts`): a change to the trust predicate or to WC2's fact rule changes what
+the writer may state (its request and its post-check) and when "New facts since the texts were written" shows.

@@ -255,6 +255,8 @@ pub struct WriterStatusDto {
     pub not_offered: Vec<WriterNotOfferedDto>,
     /// UCh (NC, 08C §7A.4): "Notes for the publisher" changed since the texts were written.
     pub note_changed: bool,
+    /// UCp (WV.2, 08C §7B.1): a value the texts left out is now a fact (accepted or trusted).
+    pub new_facts: bool,
 }
 
 /// A24: a requested text the latest writer run did not put in the form (`outcome` in the
@@ -356,6 +358,7 @@ impl From<WriterStatus> for WriterStatusDto {
                 })
                 .collect(),
             note_changed: s.note_changed,
+            new_facts: s.new_facts,
         }
     }
 }
