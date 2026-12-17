@@ -375,6 +375,13 @@ is ever committed or bundled.
    `Install Session Manager.command`. Last line: "Release ready: <zip> (build <id>, signed by <name>|ad hoc, <size>)".
    `--dry-run` prints the steps and checks only the SDK folder; `--package <app> --out <zip>` runs step 5 alone. Run
    `npm ci` in `apps/desktop` first on a fresh worktree.
+   *Two traps (2026-12-17 build):* "its own target dir" means the worktree's own `apps/desktop/src-tauri/target`; do
+   **not** set `CARGO_TARGET_DIR`, because steps 3–5 look for the app under `src-tauri/target` and stop with "No such file
+   or directory". And on a Mac without the Sony runtime installed next to the app, step 4 stops with `dyld: Library not
+   loaded: @rpath/libCr_Core.dylib` (the installed app's helper fails the same way there). The signed helper also refuses
+   the build folder's SDK copies (`different Team IDs`). Check it by hand instead: `dwarfdump --uuid` of the bundled
+   `Contents/MacOS/camera-sidecar` equals that of `target/camera-sidecar/sdk/camera-sidecar`, and the latter's `version`
+   prints `"build":"<git rev-parse --short=12 HEAD>"`. Then pack with `--package <app> --out <zip>`.
 3. **The work Mac.** Copy the zip, unpack it, open "Install Session Manager". A `.command` from a downloaded zip asks once
    (macOS 15 and later: System Settings → Privacy & Security → "Open Anyway"; earlier: right-click → Open); a zip copied
    by USB stick or a network folder carries no download mark. The installer copies the new app into Applications under a
