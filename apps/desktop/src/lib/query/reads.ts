@@ -21,7 +21,7 @@ import { activeSession, listSessions, sessionRow, sessionsPage, unwrap, type Ses
 import { conversationAttachable, conversationsCounts, conversationsList, conversationsSessionBadges, conversationsSettingsGet, conversationThread, type ConversationScope, type ConversationTab } from '@/services/conversations';
 import { labelsList, labelsSummary, type LabelFilter } from '@/services/labels';
 import { researchOverview, researchSecretsState, researchSpending, researchStatus, trustRecords } from '@/services/research';
-import { getSettings } from '@/services/settings';
+import { getSettings, type ResearchSettings, type Settings } from '@/services/settings';
 import { listStyles } from '@/services/styles';
 import { getStorage } from '@/services/storage';
 import { getRetentionDays } from '@/services/retention';
@@ -258,6 +258,13 @@ export function writeAnswer<T>(key: QueryKey, answer: T): T {
   void client.cancelQueries({ queryKey: key, exact: true });
   client.setQueryData(key, answer);
   return answer;
+}
+
+/** A research save answers one block of the window's kept settings. */
+export function researchSaved(saved: ResearchSettings): void {
+  const client = windowClient();
+  void client.cancelQueries({ queryKey: qk.settings(), exact: true });
+  client.setQueryData<Settings>(qk.settings(), settings => settings ? { ...settings, research: saved } : settings);
 }
 
 /** QC7: a write whose answer is not the key's shape: the keys it changed are read again where shown (`'active'`). */

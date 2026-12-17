@@ -176,7 +176,7 @@ it('ucj_c3c_a_failed_save_puts_the_switch_back_and_says_why', async () => {
   vi.mocked(saveResearchSettings).mockRejectedValue(new Error('The settings could not be saved.'));
   await openResearch();
   fireEvent.click(trustSwitch(RESEARCH_LIST, 'country'));
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The settings could not be saved.'));
+  await waitFor(() => expect(screen.getByRole('alert').closest('[data-trust-error]')).toHaveTextContent('The settings could not be saved.'));
   expect(trustSwitch(RESEARCH_LIST, 'country')).not.toBeChecked();
   expect(saveResearchSettings).toHaveBeenCalledTimes(1);
 });
