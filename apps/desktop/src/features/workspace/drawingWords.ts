@@ -24,6 +24,16 @@ export const SHOT_WORDS = {
   waiting: (shot: number | null) => (shot === null ? 'Waiting for its shot' : `Waiting for shot ${shot}`),
   preparing: (shot: number | null) => (shot === null ? 'Preparing its shot…' : `Preparing shot ${shot}…`),
   ready: (shot: number | null) => (shot === null ? 'Its shot is ready' : `Shot ${shot} is ready`),
+  // UCm (08D §30.4; master plan uc_1217 §4.4, SC.5–SC.6): the owner's own shot for a view.
+  useAnother: 'Use another shot',
+  backTo: (shot: number | null) => (shot === null ? 'Back to its shot' : `Back to shot ${shot}`),
+  chosen: 'Shot chosen by you',
+  pickerTitle: (view: string) => `Use another shot for ${view}`,
+  pickerNote: 'The photo you pick is drawn for this view at once and kept for it.',
+  inUse: 'In use',
+  photo: (n: number) => `Photo ${n}`,
+  noPhotos: 'This session has no photos yet.',
+  close: 'Cancel',
 } as const;
 
 /** UCe (08D §28.5, L9): the words of framing a drawing: the large view's button, the tool's Cancel and its Reset. */

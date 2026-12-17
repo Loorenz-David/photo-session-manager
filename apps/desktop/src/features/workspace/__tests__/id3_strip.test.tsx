@@ -71,11 +71,11 @@ const showCard = async (shown: IllustrationCard, needsApproval = true) => {
 };
 const large = (name: string) => screen.findByRole('dialog', { name: `${name} drawing` });
 
-it('id3_c17a_waiting_card_names_its_shot_and_has_no_action', async () => {
+it('id3_c17a_waiting_card_names_its_shot_and_offers_use_another_shot', async () => {
   const shown = await showCard(card({ state: 'waiting', shot: 1 }));
   expect(within(shown).getByText('Front')).toBeInTheDocument();
   expect(within(shown).getByText('Waiting for shot 1')).toBeInTheDocument();
-  expect(actions(shown)).toEqual([]);
+  expect(actions(shown)).toEqual(['Use another shot']);
 });
 
 it('id3_c17b_drawing_card_shows_progress_and_cancel_cancels', async () => {
@@ -103,20 +103,20 @@ it('id3_c17c_needs_points_card', async () => {
   expect(within(shown).getByText('Needs points')).toHaveClass('dimension-pill');
   expect(within(shown).getByTestId('unplaced-line')).toHaveClass('dimension-unplaced');
   expect(within(shown).getByText('Show where "Seat top" is')).toBeInTheDocument();
-  expect(actions(shown)).toEqual(['Place points', 'Remove']);
+  expect(actions(shown)).toEqual(['Place points', 'Remove', 'Use another shot']);
 });
 
 it('id3_c17d_needs_check_card', async () => {
   const shown = await showCard(front({ state: 'needs_check', reason: 'One leg may be missing', other_attempt: true }));
   expect(within(shown).getByText('Needs check')).toHaveClass('dimension-pill');
   expect(within(shown).getByText('One leg may be missing')).toBeInTheDocument();
-  expect(actions(shown)).toEqual(['Approve', 'Use other attempt', 'Send back', 'Redraw', 'Remove']);
+  expect(actions(shown)).toEqual(['Approve', 'Use other attempt', 'Send back', 'Redraw', 'Remove', 'Use another shot']);
 });
 
 it('id3_c18a_to_check_card', async () => {
   const shown = await showCard(front());
   expect(within(shown).getByText('To check')).toHaveClass('dimension-pill');
-  expect(actions(shown)).toEqual(['Approve', 'Place points', 'Send back', 'Redraw', 'Remove']);
+  expect(actions(shown)).toEqual(['Approve', 'Place points', 'Send back', 'Redraw', 'Remove', 'Use another shot']);
 });
 
 it('id3_c18b_approved_card', async () => {
@@ -125,28 +125,28 @@ it('id3_c18b_approved_card', async () => {
   expect(pill).toHaveClass('dimension-pill');
   expect(pill.querySelector('svg')).not.toBeNull();
   expect(within(shown).queryByText('To check')).toBeNull();
-  expect(actions(shown)).toEqual(['Unapprove', 'Place points', 'Send back', 'Redraw', 'Remove']);
+  expect(actions(shown)).toEqual(['Unapprove', 'Place points', 'Send back', 'Redraw', 'Remove', 'Use another shot']);
 });
 
 it('id3_c18c_out_of_date_card', async () => {
   const shown = await showCard(front({ state: 'out_of_date' }));
   expect(within(shown).getByText('Out of date')).toHaveClass('dimension-pill');
   expect(within(shown).getByRole('img', { name: 'Front drawing' })).toHaveAttribute('data-faded', 'true');
-  expect(actions(shown)).toEqual(['Redraw', 'Remove']);
+  expect(actions(shown)).toEqual(['Redraw', 'Remove', 'Use another shot']);
 });
 
 it('id3_c18d_failed_card', async () => {
   const shown = await showCard(front({ state: 'failed', webp_path: null, reason: 'The piece could not be cut out of the photo' }));
   expect(within(shown).getByText('Failed')).toHaveClass('dimension-pill');
   expect(within(shown).getByText('The piece could not be cut out of the photo')).toBeInTheDocument();
-  expect(actions(shown)).toEqual(['Redraw', 'Remove']);
+  expect(actions(shown)).toEqual(['Redraw', 'Remove', 'Use another shot']);
 });
 
 it('id3_c19a_removed_card_is_empty_with_draw', async () => {
   const shown = await showCard(front({ state: 'removed', webp_path: '/data/illustrations/ab/ab12.webp' }));
   expect(within(shown).queryByRole('img')).toBeNull();
   expect(shown.querySelector('.dimension-pill')).toBeNull();
-  expect(actions(shown)).toEqual(['Draw']);
+  expect(actions(shown)).toEqual(['Draw', 'Use another shot']);
   fireEvent.click(within(shown).getByRole('button', { name: 'Draw' }));
   await waitFor(() => expect(illustrationDraw).toHaveBeenCalledWith(7, 1));
 });
@@ -205,7 +205,7 @@ it('id3_c20c_large_view_buttons_and_the_one_primary', async () => {
   fireEvent.click(within(shown).getByRole('button', { name: 'Open Front' }));
   let view = await large('Front');
   // UCe (08D §28.5, §29): Frame is among the large view's actions.
-  expect([...actions(view)].sort()).toEqual(['Approve', 'Frame', 'Place points', 'Redraw', 'Remove', 'Send back']);
+  expect([...actions(view)].sort()).toEqual(['Approve', 'Frame', 'Place points', 'Redraw', 'Remove', 'Send back', 'Use another shot']);
   expect(Array.from(view.querySelectorAll('[data-primary]')).map(button => button.textContent)).toEqual(['Approve']);
   fireEvent.click(within(view).getByRole('button', { name: 'Approve' }));
   await waitFor(() => expect(illustrationApprove).toHaveBeenCalledWith(21));
@@ -311,7 +311,7 @@ it('id3_c22b_each_pill_carries_its_state_as_text', async () => {
 
 it('id3_c18a_approve_is_not_offered_when_approval_is_off', async () => {
   // Design page §1: Approve is hidden when approval is off in Settings; a drawing that needs a check still asks for it.
-  expect(actions(await showCard(front(), false))).toEqual(['Place points', 'Send back', 'Redraw', 'Remove']);
+  expect(actions(await showCard(front(), false))).toEqual(['Place points', 'Send back', 'Redraw', 'Remove', 'Use another shot']);
   cleanup();
-  expect(actions(await showCard(front({ state: 'needs_check', reason: 'x' }), false))).toEqual(['Approve', 'Send back', 'Redraw', 'Remove']);
+  expect(actions(await showCard(front({ state: 'needs_check', reason: 'x' }), false))).toEqual(['Approve', 'Send back', 'Redraw', 'Remove', 'Use another shot']);
 });

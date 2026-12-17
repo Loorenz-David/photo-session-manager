@@ -527,3 +527,11 @@ from `images::source` (an adjusted preview of the current generation) of the pho
 counts as a ready preview, or to how a view finds its photo, changes those cards, the scan's place/failed/draw decision and
 VW.6's event (`trigger.rs` `shot_event`). Words live in `features/workspace/drawingWords.ts` `SHOT_WORDS`; `actionsOf`
 gives `ready` Draw before its no-row return.
+
+**Deleting or moving a photo ↔ a view's chosen shot (UCm, 2026-12-17).** A view's stored choice
+(`illustration_shot_choices`) is in force only while its photo is in the session and not `deleted` (`trigger::choice_out`);
+`view_sources` ignores it otherwise and the next scan of the session deletes it (`illustrator.shot_dropped`). A change to
+photo classes, to how a photo moves between sessions, or to which events note a session for the illustrator changes when a
+chosen shot drops; a change to `view_sources` changes every per-view reader (list, scan, delivery, Draw, Redraw). The
+card's words and buttons (`SHOT_WORDS.useAnother`, `backTo`, `chosen`; `actionsOf` appends Use another shot in every state
+but `drawing`) are shared by the strip, the large view and the AI review's Drawings section.

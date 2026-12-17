@@ -1806,6 +1806,19 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
     `IllustrationsChanged` (VW.6, `IllustratorLive.shot_states`). Template writes (`commands/templates.rs` `announce`) call
     `IllustratorApi::guide_saved` with the item type resolved before the write (`TemplatesService::item_type_of`,
     `TemplateRef::{Template, Container, Rule, Shot}`).
+  - *The owner's shot per view (UCm, master plan uc_1217 §4.4, §6 SC):* table `illustration_shot_choices (session_id,
+    view_id, photo_id, chosen_at)`, PK (session, view), made by `ensure_illustrator_tables` (store: `shot_choice_set`,
+    `shot_choice_drop`, `shot_choices`). `view_sources` gives a view its stored choice while the photo is still in the
+    session and not `deleted` (`chosen_shots`, `trigger::choice_out`), else its container's photo, so every per-view
+    reader follows the choice. `illustration_shot_choose` (refused for a view not in the guide or a photo not in the
+    session / deleted) stores the choice in the transaction that queues Draw's rule for the photo (`place` with a styled
+    drawing in the session, else `draw`), regardless of `auto` and publishing; busy keeps the choice and answers
+    `illustration_busy`. `illustration_shot_follow` (refused without a choice) drops it and queues Draw's rule for the
+    container's photo, nothing for an empty container. Each scan first drops choices no longer in force (`shot_dropped`,
+    `IllustrationsChanged`). The card carries `chosen_photo_id` (the choice in force) and shows `queued`/`drawing` for a
+    run of the chosen photo too. Commands `illustration_shot_choose` / `illustration_shot_follow` (ACTION in
+    `readGuard.ts`); the window's picker is `features/workspace/ShotPicker.tsx` (reads the kept `reads.sessionView`), its
+    open state lives in `useDimensionStage` (`picking`), shared by the strip and the AI review's Drawings section.
   - *Follow-up placing run:* `result` compares the values its questions were asked with (`go`'s snapshot) with the
     values at the end; a line that gained a value and is still unplaced queues one `place` run (`auto` on, session not
     published), logged `illustrator.follow_up`.

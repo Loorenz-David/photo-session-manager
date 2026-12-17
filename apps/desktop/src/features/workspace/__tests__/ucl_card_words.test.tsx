@@ -76,7 +76,7 @@ it('ucl_c10a_cards_without_a_drawing_say_what_their_shot_is_doing', async () => 
   expect(shown.map(stateLine)).toEqual([
     'Waiting for shot 2', 'Waiting for its shot', 'Preparing shot 2…', 'Preparing its shot…', 'Shot 2 is ready',
   ]);
-  expect(shown.map(actions)).toEqual([[], [], [], [], ['Draw']]);
+  expect(shown.map(actions)).toEqual([['Use another shot'], ['Use another shot'], ['Use another shot'], ['Use another shot'], ['Draw', 'Use another shot']]);
 });
 
 it('ucl_c10b_draw_on_a_ready_card_draws_and_says_waiting', async () => {

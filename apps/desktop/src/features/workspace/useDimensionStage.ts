@@ -26,6 +26,9 @@ export type DimensionStageState = {
   setRemoving: (card: IllustrationCard | null) => void;
   /** Runs one command, then reads the list again (the strip's `run`). */
   run: (action: () => Promise<unknown>) => void;
+  /** UCm (SC.6): the card whose "Use another shot" picker is open (found in the kept list), and its setter (a view id). */
+  picking: IllustrationCard | null;
+  setPicking: (viewId: number | null) => void;
 };
 
 /**
@@ -41,6 +44,7 @@ export function useDimensionStage(sessionId: number | undefined): DimensionStage
   /** IC4 (TP4): Send back asked to tap the piece on the photo (a new object each time, so the large view re-enters tap mode). */
   const [tapRequest, setTapRequest] = useState<{ note: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pickingView, setPicking] = useState<number | null>(null);
   // UCb (RT.3–RT.4): Draw, Redraw, Use other, Send back and Tap the piece say "Waiting…" at once and answer a refusal.
   const { queue } = useDrawingNotes(sessionId ?? -1, reload);
 
@@ -60,12 +64,14 @@ export function useDimensionStage(sessionId: number | undefined): DimensionStage
         // Points are placed on the large drawing: the card's button opens it there.
         onPlace: card => { setOpenView(card.view_id); setPlacing(true); },
         onTapPiece: (card, note) => { setOpenView(card.view_id); setPlacing(false); setTapRequest({ note }); },
+        onUseAnotherShot: card => setPicking(card.view_id),
       }
     : null;
 
   const cards = view?.cards ?? [];
   const openIndex = cards.findIndex(card => card.view_id === openView);
   const opened = openIndex < 0 ? null : cards[openIndex];
+  const picking = cards.find(card => card.view_id === pickingView) ?? null;
 
-  return { view, reload, handlers, open, close, opened, index: openIndex + 1, total: cards.length, placing, setPlacing, tapRequest, removing, setRemoving, run };
+  return { view, reload, handlers, open, close, opened, index: openIndex + 1, total: cards.length, placing, setPlacing, tapRequest, removing, setRemoving, run, picking, setPicking };
 }

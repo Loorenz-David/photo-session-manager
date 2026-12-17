@@ -76,7 +76,7 @@ it('ucb_c2a_queued_card_says_its_place_in_line', async () => {
   expect(within(shown).getByText('Waiting · 2 before it')).toHaveClass('dimension-card-state');
   expect(within(shown).queryByTestId('progress-dots')).toBeNull();
   expect(within(shown).queryByText('Drawing…')).toBeNull();
-  expect(actions(shown)).toEqual(['Cancel']);
+  expect(actions(shown)).toEqual(['Cancel', 'Use another shot']);
 });
 
 it('ucb_c2b_next_in_line_then_drawing', async () => {
@@ -184,5 +184,5 @@ it('ucb_c4c_a_busy_refusal_replaces_waiting_and_the_stored_state_shows', async (
   expect(within(frontCard()).queryByText('Waiting…')).toBeNull();
   expect(within(frontCard()).getByText('Already drawing')).toBeInTheDocument();
   expect(within(frontCard()).getByText('To check')).toHaveClass('dimension-pill');
-  expect(actions(frontCard())).toEqual(['Approve', 'Place points', 'Send back', 'Redraw', 'Remove']);
+  expect(actions(frontCard())).toEqual(['Approve', 'Place points', 'Send back', 'Redraw', 'Remove', 'Use another shot']);
 });
