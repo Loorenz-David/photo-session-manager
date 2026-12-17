@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCo — Check and points (book `08D` §31, amending §28.4, §25, §29, DI3.7; changelog E46; corrections UC27–UC28)
 
-**Tracker:** IMPLEMENTED — 2026-12-17, opus: implement r1; U1 `7a4a1627`, U2 `3b2e3c29`, close commit after; 10 rows with boundary tests (19 Rust behaviour + 2 inline unit, 11 window); gate green after two load flakes re-run alone (`ucn_settings_log` ×3 spawn "Bad file descriptor", `p33_split_grid` C4(d)); re-derivations `ucc_c7b`, `ucc_c12a` only.
+**Tracker:** APPROVED — 2026-12-17, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 25 declared files (`7a4a1627^..3b2e3c29`) + close commit (plan, handoff); illustrate `mask::` 4 + engine 169, research `uco_check`/`ucc_accuracy`/`id2_runs`/`cr34_parts` 67, suite `uco_publish`/`id4_publish`/`cr42_publish_approves` 30, 7 window files 66, clippy/fmt/typecheck green (reviewer run); all 10 rows have a boundary test that fails on a wrong outcome; re-derivations exactly §8's; H1–H8 hold; 3 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 `plans/UCm_use_another_shot.md`'s Tracker line reads APPROVED.)
@@ -255,3 +255,25 @@ in the full suite. **Deviations.** None: every changed file is in the plan's per
 **Gate.** `npm run build` ok; `cargo test --workspace --no-fail-fast` 4931 passed, 3 failed — `ucn_settings_log` ×3 "start
 the isolated test process: Bad file descriptor" (spawn under the parallel suite, as in UCm's gate; stem alone 3/3 green);
 clippy, fmt, typecheck green; `npm test` 2449/2450 — `p33_split_grid` C4(d) under load (file alone 7/7 green).
+
+### 2026-12-17 — review r1 (Claude Opus 5.5): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `git diff --stat 7a4a1627^ 3b2e3c29` = the 25 files of U1 + U2 Files, no extra, none
+missing; the close commit holds only the plan and the handoff. CP.1: `Mask::filled` marks unset pixels reachable from the
+four edges (4-connected queue) and sets the rest (ring 16 → 25, opened ring unchanged, empty unchanged); `box_fill`
+implements §4.6's box formula exactly (`None` on empty). CP.2: `placement_differs` fills both sides itself, position on the
+filled masks' offsets (same bboxes as unfilled), aspect from `p`'s bbox, ratio `max(fd/fp, fp/fd) > 1.5`; `FILL_MAX` gone.
+CP.3: `run.rs` changes only the IoU input to `mask.filled()`; order, outcomes, reasons and log values unchanged. CP.4: no
+code re-checks stored drawings (C5(a) three noted turns, no run; C5(b)/(c) Redraw and Send back re-evaluate). CP.5:
+`wordsOf`/`stateActionsOf`/`primaryOf` change only the `needs_check` branch; UCl/UCm words and actions untouched; words exact
+("<reason> · <names> to place", lines alone without a reason). CP.6: `lines_missing_of` runs at preview only, after
+`drawing_partition`, outside any transaction, counts sent ∩ `lines_missing`; error/absent illustrator → 0 with one
+`psm::publish` warn; the confirmation never calls it; `IllustratorPublishDrawings` reads `IllustratorApi::list` (read-only:
+one research transaction + `illustrator.listed`) through a `OnceLock` set after `build_research`; DTO field skip-if-zero,
+bindings match. Tests: every row asserts its exact outcome at its boundary (C1 rows' old rule gave `Some(Fill)` for (a)–(c),
+so they discriminate; C7 runs through the real `App` wiring; C7(d) proves the intersection with sent drawings; C8(c) proves
+no Place points without unplaced). Re-derivations `ucc_c7b`, `ucc_c12a` exactly as master plan §8. Assumptions A1–A11
+consistent with 08D §31 and D15–D21. H1–H8: preview-only read, no shop write; mask ops are not pixel decoding (H3); the core
+port is generic (H7); no Tauri in core (H8). Guide 01/02/04/05 updated. Checks (reviewer run, this tree): see Tracker line.
+**Notes** (`backlog_uc_1217/UCo_check_and_points.md`): R1 `uco_c10d` has no row (traces to CP.6's Check button); R2 holes
+open at a crop/canvas edge are not filled; R3 one card list per item in each preview.
+
