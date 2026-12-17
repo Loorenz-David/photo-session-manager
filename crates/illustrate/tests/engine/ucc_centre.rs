@@ -92,11 +92,17 @@ fn ucc_c7a_a_shifted_drawing_differs_in_position() {
     );
 }
 
+/// UCo·C2(b) (re-derived, master_plan_uc_1217 §8): the photo is the drawing's block with an
+/// opening x 400–599, y 400–699 open at its bottom edge, so it fills its box half as much.
 #[test]
 fn ucc_c7b_a_larger_drawing_differs_in_fill() {
-    // Both centred at (500, 500): fill 0.12 against 0.06.
     let drawing = mask_block(350, 300, 300, 400);
-    let photo = mask_block(400, 350, 200, 300);
+    let mut photo = mask_block(350, 300, 300, 400);
+    for y in 400..700 {
+        for x in 400..600 {
+            photo.set(x, y, false);
+        }
+    }
     assert_eq!(
         placement_differs(&drawing, &photo),
         Some(PlacementDiff::Fill)

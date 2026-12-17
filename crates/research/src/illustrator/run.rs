@@ -410,7 +410,7 @@ impl Runner<'_> {
                 log_stage(self.run_id(), "clear", "ok");
                 let mut iou = None;
                 if let Some(mask) = mask {
-                    // CS.2: position and fill against the photo crop the style call was sent.
+                    // CS.2 / CP.2: position and fill against the photo crop the style call was sent.
                     if let Some(diff) =
                         placement_differs(&cleared.silhouette, &mask.cropped(style_box(mask)))
                     {
@@ -426,7 +426,9 @@ impl Runner<'_> {
                             Stage::Check,
                         );
                     }
-                    let value = iou_by_box(&cleared.silhouette, mask);
+                    // CP.3: against the cut-out with its enclosed open spaces filled in, as
+                    // the drawing's silhouette has them (`clear_white`).
+                    let value = iou_by_box(&cleared.silhouette, &mask.filled());
                     iou = Some(value);
                     if value < IOU_MIN {
                         log_stage(self.run_id(), "backstop", "differs");

@@ -535,3 +535,7 @@ photo classes, to how a photo moves between sessions, or to which events note a 
 chosen shot drops; a change to `view_sources` changes every per-view reader (list, scan, delivery, Draw, Redraw). The
 card's words and buttons (`SHOT_WORDS.useAnother`, `backTo`, `chosen`; `actionsOf` appends Use another shot in every state
 but `drawing`) are shared by the strip, the large view and the AI review's Drawings section.
+
+**UCo (check and points, 08D §31).** `Mask::filled` / `box_fill` / `FILL_RATIO_MAX` ↔ the size and shape checks: a change
+moves which drawings need a check (`placement_differs` fills both masks and compares box fills at the photo box's shape;
+the run's IoU compares with `mask.filled()`); tests `uco_fill.rs`, `uco_check.rs`.

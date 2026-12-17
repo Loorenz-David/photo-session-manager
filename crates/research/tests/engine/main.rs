@@ -64,5 +64,6 @@ mod uca_status;
 mod ucc_accuracy;
 mod uch_writer;
 mod uci_trust;
+mod uco_check;
 
 mod uce_framing;

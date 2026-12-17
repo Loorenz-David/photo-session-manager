@@ -482,12 +482,23 @@ fn ucc_c11_a_failed_cutout_stops_the_run_before_any_call() {
 
 // ---- C12: the position and fill backstop -----------------------------------------------------
 
-/// `rgb` moved right by `share` of its width (white where it leaves).
-fn shifted(rgb: &RgbImage, share: f64) -> RgbImage {
-    let dx = (share * f64::from(rgb.width())).round() as u32;
-    RgbImage::from_fn(rgb.width(), rgb.height(), |x, y| {
-        if x >= dx {
-            *rgb.get_pixel(x - dx, y)
+/// UCo re-derivation (master_plan_uc_1217 §8): `rgb`'s content scaled to 70 % on each axis on a
+/// white canvas of its size, its left top at (0.27·W, 0.15·H): 12 % of the canvas right of centre,
+/// unclipped (a clipped piece keeps its box fill under CP.2, so the old 15 % shift could pass).
+fn shifted(rgb: &RgbImage) -> RgbImage {
+    let (w, h) = rgb.dimensions();
+    let (sw, sh) = (
+        (0.7 * f64::from(w)).round() as u32,
+        (0.7 * f64::from(h)).round() as u32,
+    );
+    let small = image::imageops::resize(rgb, sw, sh, image::imageops::FilterType::Nearest);
+    let (dx, dy) = (
+        (0.27 * f64::from(w)).round() as u32,
+        (0.15 * f64::from(h)).round() as u32,
+    );
+    RgbImage::from_fn(w, h, |x, y| {
+        if x >= dx && y >= dy && x - dx < sw && y - dy < sh {
+            *small.get_pixel(x - dx, y - dy)
         } else {
             Rgb([255, 255, 255])
         }
@@ -497,15 +508,14 @@ fn shifted(rgb: &RgbImage, share: f64) -> RgbImage {
 #[test]
 fn ucc_c12a_a_shifted_drawing_is_stopped_by_the_backstop() {
     let s = ill();
-    // The recorded drawing shifted right by 15 % of its canvas, as the style call answers the
-    // crop it is sent (the style crop of the unshifted silhouette, as `fakes::drawing_of_crop`).
+    // The style crop of the recorded drawing (as `fakes::drawing_of_crop`), its content scaled
+    // and moved right of centre (UCo §8).
     let recorded = image::load_from_memory(&drawing("sideboard_front"))
         .unwrap()
         .to_rgb8();
     let b = style_box(&silhouette("sideboard_front"));
-    let answer =
-        image::imageops::crop_imm(&shifted(&recorded, 0.15), b.x0, b.y0, b.width(), b.height())
-            .to_image();
+    let crop = image::imageops::crop_imm(&recorded, b.x0, b.y0, b.width(), b.height()).to_image();
+    let answer = shifted(&crop);
     s.cut("sideboard_front");
     s.style_exact(png(&answer));
     s.check("check:1", "sideboard_front");
