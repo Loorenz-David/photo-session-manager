@@ -1,10 +1,12 @@
-# Usage corrections 2026-12-17 (lane `uc_1217`) — master plan (v2, 2026-12-17)
+# Usage corrections 2026-12-17 (lane `uc_1217`) — master plan (v3, 2026-12-17)
 
 Rows **UC21–UC26** of `docs/implementation/corrections_2026-12-17.md`, nothing else. Branch `feature/uc-2026-12-17`,
 worktree `~/Desktop/Developer/Photo-Session-Manager-uc2`, from `main` 638be4f4 plus `bcd88806` (book amendments, the
 corrections list, the evidence, the planner prompt).
 **r2 (2026-12-17):** plus rows **UC27–UC28** (book `08D` §31, changelog E46) as milestone `UCo_check_and_points`
 (§4.6, §5A, §6 CP, §7 D15–D21, §8 UCo, §9, §10, §12).
+**r3 (2026-12-17):** plus rows **UC29–UC30** (book `08C` §7B, `08A` §7B; changelog E47) as milestone `UCp_writer_voice`
+(§4.7, §5B, §6 WV, §7 D22–D29, §8 UCp, §9, §10, §12).
 
 ## 1. Goal
 After the owner's work day of 2026-12-17: Settings › Research trust switches that stay saved and an export that never
@@ -18,14 +20,14 @@ the test rules.
 ## 2. Sources of truth
 | Content | Where |
 |---|---|
-| What must happen | book `08D` §30 (and §18, §27, §28.4, §29); `08A` §7B.7, §10A; changelog `16_changelog.md` E44, E45; r2: `08D` §31 (amending §28.4, §25, §29, DI3.7), E46 |
+| What must happen | book `08D` §30 (and §18, §27, §28.4, §29); `08A` §7B.7, §10A; changelog `16_changelog.md` E44, E45; r2: `08D` §31 (amending §28.4, §25, §29, DI3.7), E46; r3: `08C` §7B (on §7A, §6, §8), `08A` §7B, E47 |
 | Numbers, causes, code lines | `docs/intention/evidence/usage_2026-12-17.md` (verified by this planner on `bcd88806`, §5 below) |
 | The rows of this lane | `docs/implementation/corrections_2026-12-17.md` |
-| Earlier names and contracts (reused, never renamed) | `master_plan_uc_illustrator.md` §4 (registry), §6 LF, CD, RT, QS, FP, CS, RV, FR; `master_plan_uc_review.md` §4.5, §6 D-R15 (UCj); `master_plan_illustrator.md` §5 DI5, IS, PC, TP |
+| Earlier names and contracts (reused, never renamed) | `master_plan_uc_illustrator.md` §4 (registry), §6 LF, CD, RT, QS, FP, CS, RV, FR; `master_plan_uc_review.md` §4.3–§4.5, §5 WL, WU, NC, WR, §6 D-R15 (UCh, UCi, UCj); `master_plan_writer.md` §5 WC2, WC5; `master_plan_illustrator.md` §5 DI5, IS, PC, TP |
 | Process | `docs/process/flow.md` §4, §4A, §5, §7A, §9, §10, log v1.9 |
 | Fast data, instant actions | `docs/guide/03_rules_and_principles.md` §Fast data, §Instant actions; `docs/guide/05_working.md` |
 | This lane's names, contracts, choices, order | this file |
-| One milestone's units, criteria, files, try-out | `plans/UCn_settings_and_export.md`, `plans/UCk_cutout_second_look.md`, `plans/UCl_views_never_wait.md`, `plans/UCm_use_another_shot.md`, `plans/UCo_check_and_points.md` (r2) |
+| One milestone's units, criteria, files, try-out | `plans/UCn_settings_and_export.md`, `plans/UCk_cutout_second_look.md`, `plans/UCl_views_never_wait.md`, `plans/UCm_use_another_shot.md`, `plans/UCo_check_and_points.md` (r2), `plans/UCp_writer_voice.md` (r3) |
 
 **Fold-back rule.** A semantic change amends the book (the orchestrator, from an owner answer); a name or contract
 change amends this file; never a plan patched into divergence.
@@ -36,12 +38,14 @@ change amends this file; never a plan patched into divergence.
   after each unit; one review, one fix budget, one narrative per milestone. Recorded reason for milestones above 8
   criteria (charter): the owner fixed four milestones for one unattended run; every unit stays ≤ 8.
 - **Strictly sequential** (`phases_uc_1217.txt`): `UCn_settings_and_export` → `UCk_cutout_second_look` →
-  `UCl_views_never_wait` → `UCm_use_another_shot` → `UCo_check_and_points` (r2). Each needs the previous plan's
-  Tracker line APPROVED.
+  `UCl_views_never_wait` → `UCm_use_another_shot` → `UCo_check_and_points` (r2) → `UCp_writer_voice` (r3). Each needs
+  the previous plan's Tracker line APPROVED.
 - **Implementers** (flow log v1.9): `UCm_use_another_shot` carries `implementer: opus`; the others carry none (runner
   default), as the planner prompt fixes them. Never `fable`. **Difficulty** `high`: UCl. **Projection** `yes`: UCl only.
   UCo (r2): no implementer line, `difficulty: normal`, `projection: no` (the r2 prompt fixes them); 10 criteria in two
   units of 5, above 8 for the same recorded reason (one milestone per owner correction set).
+  UCp (r3): no implementer line, `difficulty: normal`, `projection: no` (the r3 prompt fixes them); 9 criteria in two
+  units (4 + 5), above 8 for the same recorded reason.
 - **Row ids** `UC<x>·C<n>(<row>)` (e.g. `UCl·C3(b)`), numbered once per milestone across its units; tests named after
   their row (`ucl_c3b_<slug>`). Reviewer notes: `docs/implementation/backlog_uc_1217/<id>.md` (new folder, made by the
   first reviewer).
@@ -201,6 +205,38 @@ change amends this file; never a plan patched into divergence.
   |---|---|---|
   | UCo | `crates/illustrate/tests/engine/uco_fill.rs`; inline tests in `mask.rs`; `crates/research/tests/engine/uco_check.rs`; `crates/testkit/tests/suite/illustrator/uco_publish.rs` | `features/workspace/__tests__/uco_place_points.test.tsx`, `features/publish/__tests__/uco_publish_line.test.tsx` |
 
+### 4.7 UCp — the publisher's voice (r3; UC29–UC30)
+- `crates/research/src/writer/input.rs`: `is_fact(decision: Decision, trusted: bool) -> bool` (the signature gains
+  `trusted`; its only caller is `ResearchService::writer_input`, which passes `trusted.research.contains(key)` with
+  `trusted = crate::trust::trusted_keys(&self.settings(), settings)`).
+- `psm_research::writer::api::WriterStatus` field **`new_facts: bool`** (new; WV.2); the Tauri `WriterStatusDto` gains
+  `new_facts: boolean` (`apps/desktop/src-tauri/src/commands/writer.rs`); `bindings.ts` regenerated.
+- Window words (`apps/desktop/src/features/form/writerWords.ts`, appended): `NEW_FACTS = 'New facts since the texts were
+  written'` (the button reuses `WRITE_TEXTS`). `WriterBlock.tsx` line `data-writer-new-facts`.
+- `apps/desktop/src/lib/query/reads.ts` `trustChanged()`: its key list gains `['writer', 'status']`.
+- `crates/research/src/writer/defaults.rs`: **`INSTRUCTION_EN_V2`** / **`INSTRUCTION_SV_V2`** (new; today's
+  `INSTRUCTION_EN` / `INSTRUCTION_SV` frozen byte for byte); `INSTRUCTION_EN` / `INSTRUCTION_SV` = the texts written out in
+  `plans/UCp_writer_voice.md` §The new instruction; `TITLE_FORMULA_EN` / `TITLE_FORMULA_SV` gain their detail line (same
+  section). `EXAMPLES_EN` / `EXAMPLES_SV` unchanged.
+- `crates/research/src/writer/config.rs`: **`WRITER_DEFAULTS_VERSION = 3`**; `Instruction` field **`newer_shipped:
+  bool`** (new, `#[serde(default)]`); **`WriterSettings::keep_instruction(&mut self, language: &str)`** (new).
+- `crates/research/src/writer/postcheck.rs`: `BANNED_WORDS` gains (appended, 18) `gorgeous`, `perfect`, `perfectly`,
+  `amazing`, `breathtaking`, `spectacular`, `magnificent`, `superb`, `flawless`, `finest`, `masterpiece`, `underbar`,
+  `underbart`, `magnifik`, `perfekt`, `perfekta`, `makalös`, `vackraste` (44 → 62 entries); `BANNED_PHRASES` loses
+  `perfect for` and `perfekt för` (the words now cover them) and gains (appended) `most beautiful` (22 → 21 entries).
+- Tauri: `WriterInstructionDto` field **`newer_shipped: bool`** (`#[serde(default)]`; read from the stored
+  `Instruction`, ignored by `settings_of`); command **`writer_instruction_keep(language: String) -> WriterSettingsDto`**
+  (new, `commands/writer.rs`, registered in `collect_commands!` and the desktop test handler list of
+  `apps/desktop/src-tauri/src/lib.rs`).
+- Window: `apps/desktop/src/services/writer.ts` **`writerInstructionKeep(language: string): Promise<WriterSettings>`**
+  (filed ACTION in `lib/query/readGuard.ts` beside `writerInstructionReset`); `features/settings/WriterInstruction.tsx`
+  exported words `NEW_SHIPPED = 'A new shipped instruction is available'`, `USE_IT = 'Use it'`, `KEEP_MINE = 'Keep
+  mine'`; the line `data-instruction-offer`.
+- Test homes:
+  | Milestone | Rust | Window |
+  |---|---|---|
+  | UCp | inline tests in `writer/input.rs`, `writer/defaults.rs`, `writer/config.rs`, `writer/postcheck.rs` (`ucp_c*`); `crates/research/tests/engine/ucp_writer_voice.rs` (new, registered in `tests/engine/main.rs`); desktop test `ucp_c8c_keep_mine_hides_the_offer` in `apps/desktop/src-tauri/src/lib.rs` | `features/form/__tests__/ucp_new_facts_hint.test.tsx`, `features/settings/__tests__/ucp_instruction_offer.test.tsx` |
+
 ## 5. What planning found (verified on `bcd88806`, 2026-12-17)
 - **UC25:** confirmed. `ResearchSection.save` (~222) and `saveTrust` (~242) call `saveResearchSettings`
   (`services/settings.ts` ~32) and never write `qk.settings()`; `LegacyPages` (~281) passes `saved.research` (the kept
@@ -269,6 +305,42 @@ change amends this file; never a plan patched into divergence.
 - The publish window's drawings line is computed in core (`drawing_partition` ~362, PA2) from the illustration rows,
   which hold no placement; the card's `unplaced` (research) is the one place lines are counted, so the count reaches core
   through the existing `PublishDrawings` port (CP.6). The port has one implementation (`integrations/src/lib.rs` ~2137).
+
+## 5B. What planning found for UC29–UC30 (r3, verified on `b635e726`, 2026-12-17)
+- **UC29 confirmed.** `writer/input.rs` `is_fact` (~129) withholds every `Unchecked(Some(Low))` and knows nothing of
+  trust; `writer_input` (~227) sets each field's `fact` from it, and `run.rs` `check_context` (~623) builds the
+  post-check's facts from those flags only, so one change in `writer_input` reaches the request **and** the post-check
+  (names, years, models). The trust in force is `trust::trusted_keys` (`research.trusted_keys ∩ fill_keys`); the review
+  predicate (`review::is_trusted`) is not reused for facts because its writer half concerns the writer's own texts, which
+  are never writer input. The owner's 12-17 database (`~/Downloads/session_manager-20261217-140931.db`, read only): T1
+  (item 330) and Sd2 (321) hold `custom.country` "Denmark", `custom.years` "1960-1970s" and `custom.wood_type` ["Teak"] as
+  `ai`/`low`/`suggested`; Chd1 (322) has no country, years low and wood medium (already a fact). With the switches kept
+  (UCn) and WV.1, T1's and Sd2's three values become facts.
+- **The hint.** NC (`api.rs` `note_changed` ~359) already selects "the latest write run that wrote a text" and reads its
+  stored input; WV.2 reuses that selection and compares each stored `fact: false` field with a value against the key's
+  decision now. A trust switch emits no session event, so the writer status is re-read through UCj's `trustChanged()`
+  (`reads.ts`), which marks the forms and research statuses changed today and gains the writer status (WV.3).
+- **UC30 confirmed.** The owner's stored instruction is the shipped default (`text: None`; evidence §6: snapshot
+  `writer.instruction` = `INSTRUCTION_EN`, not edited), so replacing the constants reaches him with no upgrade step; the
+  version-3 step serves a stored copy equal to an earlier shipped text (any of `_V0`, `_V1`, `_V2`) and makes the offer
+  for an edited one. `saved_over` already stores a text equal to the shipped one as `None` and keeps the stored versions;
+  **Reset to default** (`writer_instruction_reset`, `reset_instruction`) already keeps the replaced text among the
+  earlier versions, so "Use it" is that command (D25).
+- **The examples are three, not four.** UCh shipped the owner's stool, bookshelf and Santos rosewood texts verbatim; the
+  fourth (Børge Mogensen 6431) is shortened with "…" in the evidence and was never an example (UCh plan, D-R9). §7B.2
+  keeps "the style examples of §7A.2"; UCp leaves them as they are (D29) and uses all four texts' facts in the try-out.
+- **Existing guards that bind the new texts** (stay green unchanged, UCp·C5(d)): `defaults.rs`
+  `cr17_c15a_the_shipped_instruction_holds_the_company_rules` (the company rules of changelog D28, sentence by sentence),
+  `uch_c1d_the_shipped_instructions_hold_no_length_number`, `uch_c6d_…`, `uch_c6e_…` (plain words, never-ask, extension
+  words, the quantity question; no English rule in the Swedish text). The plan's texts were checked against all four
+  (planner script over the plan and `defaults.rs`, `/tmp/ucp_check/check.py`).
+- **"Perfect" was already half-banned** (`perfect for`, `perfekt för` phrases): adding the words beside the phrases would
+  give `w2_c6b_banned_phrases_in_both_languages_and_word_forms` two hits for one sentence, so the words replace the two
+  phrases (WV.7).
+- **Open owner card UCh-1 (2026-12-16) touches this milestone and is not re-raised:** example C's ", adding 52 cm" and
+  ", bringing out the … grain" trip the post-check's `, <-ing>` pattern (WC5.5); the new voice invites such sentences,
+  which cost one rewrite each. UCp builds the same whichever way the owner answers (the examples and the pattern list are
+  unchanged here).
 
 ## 6. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -380,6 +452,39 @@ and its outcome (`backstop`, `PLACEMENT_REASON`, no check call, no retry) stand.
    `tracing::warn` (target `psm::publish`), the preview answers (D20). The confirmation never calls it. The window shows
    §4.6's segment and the Check button when the count is above 0.
 
+### WV — The publisher's voice (08C §7B; 08A §7B; UC29–UC30) — UCp (r3)
+1. **Facts.** `is_fact(d, trusted)` = false for `Empty` and `Dismissed`; `trusted` for `Unchecked(Some(Low))`; true for
+   every other decision (WC2 otherwise unchanged). `trusted` = the field key ∈ `trust::trusted_keys(research, writer)
+   .research` read from the live research slot when the input is built. The input's `decision` code is unchanged
+   (`unchecked`); the post-check's facts follow the `fact` flags (`check_context`, unchanged). A trusted conflict is a fact
+   too (D22).
+2. **New facts.** `WriterStatus.new_facts` is true iff the latest `write` run that ended with at least one write
+   `written` or `unchanged` (NC's run) exists and its stored input's `fields` hold an entry E with `E.fact == false` and
+   `E.value` not null whose key K is now a fact: `is_fact(decision(row_K, feedback_K), K ∈ trusted.research)` with the
+   current rows, feedback and trust. Otherwise false (never written; a run that wrote nothing; a value the texts never
+   had, D23). Nothing writes by itself.
+3. **The hint.** The writer block shows `NEW_FACTS · WRITE_TEXTS` (`data-writer-new-facts`) when `new_facts` and the
+   latest run is not queued or writing, beside (after) the "Notes changed" line when both hold (D24); the button is the
+   same request as Write texts (`writerRequest(sessionId, 'write_texts')`). `trustChanged()` marks `['writer', 'status']`
+   changed with its other keys.
+4. **The shipped texts.** `INSTRUCTION_EN` / `INSTRUCTION_SV` are the plan's texts, verbatim (`plans/UCp_writer_voice.md`
+   §The new instruction); `INSTRUCTION_EN_V2` / `INSTRUCTION_SV_V2` are the texts they replace, byte for byte. The title
+   formulas gain one detail line each (same section). The request is unchanged in shape: instruction, then
+   `lengths_text`, then the switch sentences (`instructions_text`).
+5. **The upgrade.** `WRITER_DEFAULTS_VERSION = 3`. `from_slot` with `defaults_version < 3`: (1) the version-1 and
+   version-2 steps (WR3, WU) when below them, unchanged; (2) each language's stored text equal (trailing whitespace
+   trimmed) to its `_V0`, `_V1` or `_V2` text → `None`; (3) each language whose stored text is still `Some` →
+   `newer_shipped = true`; (4) `defaults_version = 3`. A slot at 3 is read as stored. The step runs in memory on every
+   read until the next save stores it (as WR3, WU).
+6. **The offer.** `newer_shipped` is kept by `saved_over` from the stored slot (never from the caller) and becomes false
+   when the saved text of that language is `None`; `reset_instruction` (Reset to default, and the offer's **Use it**) sets
+   it false and keeps the replaced text among the earlier versions (unchanged); `keep_instruction` (**Keep mine**) sets it
+   false and changes nothing else; `export_value` and `import_value` clear it (as the versions). Settings › Writer shows
+   `NEW_SHIPPED · USE_IT · KEEP_MINE` (`data-instruction-offer`) for the shown language while its `newer_shipped` is true;
+   each button saves at once and the section shows the answer (`onReset`).
+7. **Banned words.** §4.7's lists; the rule (`banned`) is unchanged: one hit per banned word or phrase found, case-
+   insensitive, words on word boundaries.
+
 ## 7. Delegated choices decided once (each one sentence in a narrative's "Choices made for you")
 - D1 (UCn) A trust switch still saves the Research page as shown (UCj, D-R15), now one save after the other.
 - D2 (UCn) The refusal of a trust switch shows right under the switches; other refusals keep their places.
@@ -411,6 +516,22 @@ and its outcome (`backstop`, `PLACEMENT_REASON`, no check call, no retry) stand.
 - D20 (UCo) If the illustrator cannot say which drawings miss lines, the publish window shows no such count and the
   publish goes on.
 - D21 (UCo) "Not on this piece" stays on drawings that only need points.
+- D22 (UCp) A research value you trust is a fact for the writer even while it is listed for review as a conflict with a
+  shop value (the conflict still waits for you).
+- D23 (UCp) "New facts since the texts were written" appears for a value the texts left out while it was there; a value
+  typed later into an empty field does not show it (Write texts as usual).
+- D24 (UCp) When both your notes changed and new facts arrived, both lines show, each with Write texts.
+- D25 (UCp) The offer of the new shipped instruction has Keep mine beside Use it; Use it is Reset to default (your text
+  kept among the earlier versions), Keep mine hides the line until the shipped instruction changes again.
+- D26 (UCp) The writer may take the colours (such as the upholstery's) from the photo note, besides what the piece is and
+  its main features; construction detail stays out.
+- D27 (UCp) How much a table's leaves add may be said in the description; other measurements stay out unless they are
+  what makes the piece distinctive.
+- D28 (UCp) The superlatives the check bans: gorgeous, perfect, perfectly, amazing, breathtaking, spectacular,
+  magnificent, superb, flawless, finest, masterpiece, "most beautiful", and in Swedish underbar, underbart, magnifik,
+  perfekt, perfekta, makalös, vackraste (stunning, iconic, timeless, must-have and the rest were banned already).
+- D29 (UCp) The three style examples stay exactly as shipped (your stool, bookshelf and rosewood table); your fourth text
+  is shortened in the evidence, so it is used in the try-out only.
 
 ## 8. Declared re-derivations (old → new; each listed again in its plan's handoff)
 UCn:
@@ -456,6 +577,28 @@ UCo (r2):
 - Any other test whose answer the old fill rule flagged and CP passes (old `backstop` → new check call), or the reverse:
   the implementer lists each with old and new outcome.
 
+UCp (r3):
+- `crates/research/src/writer/config.rs` tests: `cr17_c14a_missing_in_text_is_a_note_by_default`
+  (`WRITER_DEFAULTS_VERSION == 2` → `== 3`); `cr17_c14b_an_unchanged_stored_copy_follows_the_new_defaults`,
+  `uch_c3a_the_pre_a29_lengths_are_upgraded_once` (`read.defaults_version == 2` → `== 3`; every other assertion
+  unchanged); `uch_c3e_a_slot_at_2_is_read_as_stored` (lengths 60/120/45 still kept; `defaults_version` 2 → 3: a slot at
+  2 now takes the version-3 step, which leaves lengths alone); `w2_c1a_the_defaults_are_the_master_plans_list`
+  (`"defaults_version": 2` → `3`).
+- `crates/research/src/writer/postcheck.rs` `uch_c5c_the_lists_hold_44_words_and_22_phrases`: 44 / 22 → 62 / 21 (rename
+  allowed: `…_62_words_and_21_phrases`). `w2_c6b_banned_phrases_in_both_languages_and_word_forms` stays green unchanged
+  (one `banned` hit per sentence; the detail now names "perfect" / "perfekt").
+- Compile-only (TypeScript): every window test fixture that builds a `WriterStatus` (`w5_carried.test.tsx`,
+  `cr3_mentions_ui.test.tsx`, `cr29_details_kept.test.tsx`, `a24_writer_visibility.test.tsx`, `w3_writer_panel.test.tsx`
+  and any other the typecheck names) gains `new_facts: false`; every `WriterInstruction` fixture gains `newer_shipped:
+  false` where the type requires it.
+- Must stay green unchanged: `defaults.rs` `cr17_c15a_…`, `uch_c1a_…`–`uch_c1d_…`, `uch_c6a_…`–`uch_c6e_…`;
+  `postcheck.rs` `uch_c6c_every_shipped_example_passes_its_own_post_check` (example C's one pattern hit);
+  `uch_writer.rs` `uch_c2a_…`–`uch_c2c_…` (`uch_c2b`/`c2c` store version 2: upgraded on read, same outcome);
+  `w2_writer_writes.rs` (the request starts with `INSTRUCTION_EN`); `uch_writer_note.rs` (NC unchanged by the shared
+  helper); `w4_writer_settings.test.tsx`; `w4_c3a_reset_returns_to_the_shipped_instruction_keeping_the_saved_text`.
+- Any other test whose writer input holds an unchecked low value of a key it also trusts, or that compares a whole
+  stored writer slot: the implementer lists each with old and new outcome.
+
 ## 9. Contract resolution (corrections row → milestone · unit · contract)
 | Row | Book | Milestone · unit | Contract |
 |---|---|---|---|
@@ -467,6 +610,8 @@ UCo (r2):
 | UC24 | 08D §30.4 (and §30.3 "a waiting card offers Use another shot") | UCm · U1 (backend), U2 (screens) | SC.1–SC.6 |
 | UC27 | 08D §31.1 (amends §25, §29, DI3.7) | UCo · U2 | CP.5–CP.6 |
 | UC28 | 08D §31.2 (amends §28.4) | UCo · U1 | CP.1–CP.4 |
+| UC29 | 08C §7B.1 (on WC2, §7A.4's hint); 08A §7B | UCp · U1 | WV.1–WV.3 |
+| UC30 | 08C §7B.2–4 (on §7A.2–3, §8, A29) | UCp · U2 (C5–C9); §7B.4's check of the owner's texts: the plan's Manual try-out (prose cannot be asserted) | WV.4–WV.7 |
 Every row of the corrections list is served; nothing outside it is planned.
 
 ## 10. Sequencing
@@ -477,6 +622,10 @@ regenerated by every milestone that changes a DTO or command (UCl: none new — 
 r2: `UCm_use_another_shot` → `UCo_check_and_points` (no projection). UCo changes the `needs_check` branch of the card
 functions UCl and UCm extend (`DimensionCard.tsx`, `drawingWords.ts`) and regenerates `bindings.ts` (a preview field);
 its U1 touches only the engine and research crates and could run beside UCm, but the lane stays strictly sequential.
+r3: `UCo_check_and_points` → `UCp_writer_voice` (no projection). UCp touches only the writer (research crate's `writer/`,
+the writer commands and screens) and `reads.ts` `trustChanged`; it needs UCn's kept trust switches (APPROVED on the lane
+branch) for its try-out, not for its tests. It regenerates `bindings.ts` (a status field, an instruction field, a
+command); it could run beside UCk–UCo, but the lane stays strictly sequential.
 
 ## 11. Environment (verified 2026-12-17 in this worktree)
 | What | Command (repo root unless stated) | State |
@@ -509,6 +658,7 @@ by_size` fakes exactly that (masks at the input's size). The window's `pickFolde
 | `UCl_views_never_wait` | NOT_STARTED | — | — | — |
 | `UCm_use_another_shot` | NOT_STARTED | — | — | — |
 | `UCo_check_and_points` | NOT_STARTED | — | — | r2 (UC27–UC28) |
+| `UCp_writer_voice` | NOT_STARTED | — | — | r3 (UC29–UC30) |
 The authoritative row is each plan file's Tracker line (sessions change only that line).
 
 ## 13. Log
@@ -516,3 +666,6 @@ The authoritative row is each plan file's Tracker line (sessions change only tha
 - 2026-12-17 r2 (planner, Claude Opus 5.5): UC27–UC28 (08D §31, E46) as `UCo_check_and_points`, from
   `prompts/reviewer/uc_1217_plan_r2.md`: §4.6, §5A, §6 CP, §7 D15–D21, §8 UCo, §9, §10, §12; header, §2, §3 lines.
   UCk–UCm plans unchanged.
+- 2026-12-17 r3 (planner, Claude Opus 5.5): UC29–UC30 (08C §7B, 08A §7B, E47) as `UCp_writer_voice`, from
+  `prompts/reviewer/uc_1217_plan_r3.md`: §4.7, §5B, §6 WV, §7 D22–D29, §8 UCp, §9, §10, §12; header, §2, §3 lines. The
+  new shipped instruction's text lives in `plans/UCp_writer_voice.md` §The new instruction. UCn–UCo plans unchanged.
