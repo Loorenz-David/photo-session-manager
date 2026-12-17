@@ -539,3 +539,8 @@ but `drawing`) are shared by the strip, the large view and the AI review's Drawi
 **UCo (check and points, 08D §31).** `Mask::filled` / `box_fill` / `FILL_RATIO_MAX` ↔ the size and shape checks: a change
 moves which drawings need a check (`placement_differs` fills both masks and compares box fills at the photo box's shape;
 the run's IoU compares with `mask.filled()`); tests `uco_fill.rs`, `uco_check.rs`.
+The card's `unplaced` ↔ the publish window's count of drawings sent with lines missing
+(`PublishDrawings::lines_missing` → `PublishPreviewItem.drawings_lines_missing` → `drawingsLine` "· n approved with lines
+missing" and its Check button); and ↔ a `needs_check` card's words, Place points and dark button (`wordsOf`, `actionsOf`,
+`primaryOf`, `PLACE_WORDS`), shared by the strip, the large view and the AI review. Tests `uco_check.rs` (C6),
+`uco_publish.rs`, `uco_place_points.test.tsx`, `uco_publish_line.test.tsx`.

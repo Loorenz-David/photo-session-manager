@@ -36,6 +36,16 @@ export const SHOT_WORDS = {
   close: 'Cancel',
 } as const;
 
+/**
+ * UCo (08D §31.1; master plan uc_1217 §4.6, CP.5): the lines of a drawing that still have no place, named on a card
+ * whatever its check says ("Floor clearance, Seat depth to place").
+ */
+export const PLACE_WORDS = {
+  toPlace: (names: string[]) => `${names.join(', ')} to place`,
+  /** Joins a check's reason and the lines to place. */
+  join: ' · ',
+} as const;
+
 /** UCe (08D §28.5, L9): the words of framing a drawing: the large view's button, the tool's Cancel and its Reset. */
 export const FRAME_WORDS = {
   frame: 'Frame',

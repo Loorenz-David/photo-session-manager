@@ -3683,6 +3683,8 @@ export type PreviewItemDto_Deserialize = {
 	drawings_approved_now?: number,
 	drawings_flagged_now?: number,
 	drawings_not_ready?: number,
+	/**  UCo CP.6: drawings this publish sends with a line without a place. Left out when 0. */
+	drawings_lines_missing?: number,
 };
 
 export type PreviewItemDto_Serialize = {
@@ -3716,6 +3718,8 @@ export type PreviewItemDto_Serialize = {
 	drawings_approved_now?: number,
 	drawings_flagged_now?: number,
 	drawings_not_ready?: number,
+	/**  UCo CP.6: drawings this publish sends with a line without a place. Left out when 0. */
+	drawings_lines_missing?: number,
 };
 
 /**  P64: what the publish progress popover shows (step in words, elapsed time, last error). */

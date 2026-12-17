@@ -3,14 +3,19 @@
 //! next check (C4–C5), and a flagged drawing with a missing line (C6).
 
 use image::{Rgb, RgbImage};
-use psm_core::domain::illustration::{CheckOutcome, IllustrationState};
-use psm_research::{
-    illustrate::{backstop::IOU_MIN, cutout::FakeCutout, mask::Mask},
-    illustrator::{RunKind, place, trigger::job_of},
+use psm_core::{
+    domain::illustration::{CheckOutcome, IllustrationState},
+    services::dimension_guide::DimensionGuideService,
 };
+use psm_research::{
+    domain::Stage,
+    illustrate::{backstop::IOU_MIN, cutout::FakeCutout, mask::Mask},
+    illustrator::{RunKind, api::IllustrationCard, place, trigger::job_of},
+};
+use serde_json::json;
 
 use crate::cr34_parts::logged;
-use crate::id2_runs::{Ill, answered, ill, png};
+use crate::id2_runs::{Ill, TYPE, answered, drawing, ill, png, run_photo, seat_answer, tweaked};
 
 /// The plan's X-table shape (`uco_fill.rs`'s fixture): inside the box (x0, y0, w, h) the top
 /// `top` rows and the two crossed legs `leg` wide; the triangle between the top and the crossing
@@ -208,8 +213,93 @@ fn uco_c5c_send_back_re_evaluates_the_warning() {
     assert_eq!(backstop_lines(&log, "ok"), 1, "{log}");
     assert_eq!(backstop_lines(&log, "fill"), 0, "{log}");
     assert_eq!(
-        s.drawing_of(crate::id2_runs::run_photo(&runs[1])).check,
+        s.drawing_of(run_photo(&runs[1])).check,
         CheckOutcome::Passed
     );
     left_needs_check(&s);
+}
+
+// ---- C6: a flagged drawing with a missing line -----------------------------------------------
+
+/// C6(a)'s state: the Side shot (`dchairA_side`, the seat line by `spots`) drawn twice with a
+/// shape difference found each time, and the seat spot not found.
+fn side_flagged_with_a_missing_line() -> (Ill, i64) {
+    let s = ill();
+    let finding = json!({"faithful": false, "missing_parts": [], "extra_parts": [],
+                         "shape_differences": ["The backrest is drawn taller than in the photo."]});
+    s.h.model.reply(Stage::Check, "check:1", finding.clone());
+    s.h.model.reply(Stage::Check, "check:2", finding);
+    s.h.model.reply(Stage::Spots, "spots", seat_answer(false));
+    s.cut("dchairA_side");
+    let first = drawing("dchairA_side");
+    s.style_for("style:1", first.clone());
+    s.style_for("style:2", tweaked(&first));
+    let photo = s.shoot(2, "dchairA_side");
+    s.draw();
+    (s, photo)
+}
+
+fn side_card(s: &Ill) -> IllustrationCard {
+    s.h.service
+        .illustrations_list(s.h.session_id)
+        .unwrap()
+        .cards
+        .into_iter()
+        .find(|c| c.view_id == s.side)
+        .expect("Side's card")
+}
+
+/// The name the card gives the seat line: its field's label (`id2_runs::definitions`).
+const SEAT_LINE: &str = "Seat height";
+
+#[test]
+fn uco_c6a_a_flagged_card_lists_its_missing_line() {
+    let (s, photo) = side_flagged_with_a_missing_line();
+    let d = s.drawing_of(photo);
+    assert_eq!(d.check, CheckOutcome::Findings);
+    let card = side_card(&s);
+    assert_eq!(card.state, "needs_check");
+    assert!(card.reason.is_some());
+    assert_eq!(card.reason, d.reason);
+    assert_eq!(card.unplaced, vec![SEAT_LINE.to_owned()]);
+}
+
+#[test]
+fn uco_c6b_approving_with_the_line_missing_is_possible() {
+    let (s, _) = side_flagged_with_a_missing_line();
+    let before = side_card(&s);
+    s.h.service
+        .illustration_approve(before.illustration_id.unwrap())
+        .unwrap();
+    let after = side_card(&s);
+    assert!(after.approved);
+    assert_eq!(after.unplaced, before.unplaced);
+}
+
+#[test]
+fn uco_c6c_placing_the_points_keeps_the_warning_and_empties_the_list() {
+    let (s, _) = side_flagged_with_a_missing_line();
+    let before = side_card(&s);
+    let guide = DimensionGuideService::new(s.h.app.store())
+        .get(TYPE)
+        .unwrap();
+    let id = before.illustration_id.unwrap();
+    // Side's one line is the seat line, the one listed.
+    assert_eq!(before.unplaced, vec![SEAT_LINE.to_owned()]);
+    let missing: Vec<i64> = guide
+        .lines
+        .iter()
+        .filter(|l| l.view_id == s.side)
+        .map(|l| l.id)
+        .collect();
+    assert_eq!(missing.len(), before.unplaced.len());
+    for line in missing {
+        s.h.service
+            .illustration_points_set(id, line, None, (0.8, 0.5), (0.8, 0.95))
+            .unwrap();
+    }
+    let after = side_card(&s);
+    assert_eq!(after.state, "needs_check");
+    assert_eq!(after.reason, before.reason);
+    assert_eq!(after.unplaced, Vec::<String>::new());
 }

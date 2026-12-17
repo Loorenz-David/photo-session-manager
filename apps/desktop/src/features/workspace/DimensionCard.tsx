@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { SendBackPopover } from './SendBackPopover';
-import { DRAWING_WORDS, SHOT_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
+import { DRAWING_WORDS, PLACE_WORDS, SHOT_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
 import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationNotOnPiece, illustrationRedraw, illustrationShotFollow, illustrationShowAgain, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
 
 /** What the strip gives a card and the large view to act with. */
@@ -68,11 +68,15 @@ export function wordsOf(card: IllustrationCard): string | null {
     case 'drawing': return DRAWING_WORDS.drawing;
     // The engine's reason names the spot to find ("Show where "<spot>" is"); `unplaced` holds the lines' names, not spots.
     case 'needs_points': return card.reason ?? 'Show where the line goes';
-    case 'needs_check':
+    // UCo (CP.5): a flagged drawing with lines missing says both: "<reason> · <names> to place".
+    case 'needs_check': return linesToPlace(card) ? [card.reason, PLACE_WORDS.toPlace(card.unplaced)].filter(Boolean).join(PLACE_WORDS.join) : card.reason;
     case 'failed': return card.reason;
     default: return null;
   }
 }
+
+/** UCo (08D §31.1, CP.5): a drawing with at least one line without a place. */
+const linesToPlace = (card: IllustrationCard) => (card.unplaced ?? []).length > 0;
 
 /**
  * The actions of a state, in the order of 08D §7.1's table; UCm (SC.5): then Use another shot in every state but
@@ -99,7 +103,9 @@ function stateActionsOf(card: IllustrationCard, needsApproval: boolean): Dimensi
   switch (card.state) {
     case 'needs_points': return card.offer_not_on_piece ? ['place', 'not_on_piece', 'remove'] : ['place', 'remove'];
     // Both hand and publishing approvals can be undone here.
-    case 'needs_check': return [card.approved ? 'unapprove' : 'approve', ...(card.other_attempt ? ['use_other' as const] : []), 'send_back', 'redraw', 'remove'];
+    // UCo (CP.5): Place points too while a line has no place.
+    case 'needs_check': return [card.approved ? 'unapprove' : 'approve', ...(card.other_attempt ? ['use_other' as const] : []),
+      ...(linesToPlace(card) ? ['place' as const] : []), 'send_back', 'redraw', 'remove'];
     case 'to_check': return [...(card.approved ? ['unapprove' as const] : needsApproval ? ['approve' as const] : []), 'place', 'send_back', 'redraw', 'remove'];
     case 'out_of_date':
     case 'failed': return ['redraw', 'remove'];
@@ -107,9 +113,10 @@ function stateActionsOf(card: IllustrationCard, needsApproval: boolean): Dimensi
   }
 }
 
-/** The one dark button of a state: Approve, or Place points while points are missing. */
+/** The one dark button of a state: Approve, or Place points while points are missing (UCo D18: also on a needs-check card). */
 export function primaryOf(card: IllustrationCard): DimensionAction | null {
-  return card.state === 'needs_points' ? 'place' : card.state === 'to_check' || card.state === 'needs_check' ? 'approve' : null;
+  if (card.state === 'needs_points' || (card.state === 'needs_check' && linesToPlace(card))) return 'place';
+  return card.state === 'to_check' || card.state === 'needs_check' ? 'approve' : null;
 }
 
 /**

@@ -783,7 +783,11 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    `dimension_drawings_field_missing` / `_not_file_list` otherwise, and Settings → Shopify shows the
    status pill (`dimension_drawings_field_status`). `preview` counts `drawings_sent` /
    `drawings_approved_now` / `drawings_flagged_now` / `drawings_not_ready`
-   (`mechanisms/illustrations.rs` `sendable` / `not_ready`, PA1). `confirm` approves each kept drawing
+   (`mechanisms/illustrations.rs` `sendable` / `not_ready`, PA1), and (UCo CP.6) `drawings_lines_missing`: the sent
+   drawings among `PublishDrawings::lines_missing(session)` (the illustrator's cards with a non-empty `unplaced`;
+   `IllustratorPublishDrawings` gets the illustrator in a `OnceLock` once `build_research` ran), read at preview only,
+   outside any store transaction (one `illustrator.listed` line per item with drawings); no illustrator or a failed list
+   → 0 and one `psm::publish` warning. The confirmation never reads it. `confirm` approves each kept drawing
    in its transaction (`StoreTx::illustrations_approve_for_publish`, `approved_by='publish'`) and freezes
    `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha}]`, guide view order). After commit it emits
    `IllustrationsChanged` and logs `publish.drawings_approved`. The

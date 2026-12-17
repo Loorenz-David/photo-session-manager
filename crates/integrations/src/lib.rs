@@ -991,6 +991,12 @@ impl App {
                 format: settings.output_format,
             },
         ));
+        // ID4 (PB.1, PB.4): the illustrator's WebP files; UCo CP.6: its cards, once research is
+        // built (below).
+        let publish_drawings = Arc::new(IllustratorPublishDrawings {
+            paths: paths.clone(),
+            illustrator: std::sync::OnceLock::new(),
+        });
         let publish = commerce.as_ref().map(|adapter| {
             let service = Arc::new(PublishService::new(
                 store.clone(),
@@ -1002,9 +1008,7 @@ impl App {
             // Changelog 45 (P65): `commerce.inventory_default` in settings.json.
             service.set_stock_defaults(Arc::new(SettingsStockDefaults::new(paths.clone())));
             // ID4 (PB.1, PB.4): the illustrator's approval setting and WebP files.
-            service.set_drawings(Arc::new(IllustratorPublishDrawings {
-                paths: paths.clone(),
-            }));
+            service.set_drawings(publish_drawings.clone());
             // UCi (PT): the owner's trusted fields and texts, read live at each publish.
             service.set_trust(Arc::new(trust::SettingsTrust {
                 paths: paths.clone(),
@@ -1169,6 +1173,11 @@ impl App {
                 None
             }
         };
+        if let Some(wiring) = &research_wiring {
+            let _ = publish_drawings
+                .illustrator
+                .set(wiring.service.clone() as Arc<dyn IllustratorApi>);
+        }
         let research_background = match (&research_wiring, run_startup) {
             (Some(wiring), true) => {
                 let worker_stop = stop.clone();
@@ -2152,14 +2161,30 @@ struct PublishJob {
 
 /// Changelog 45 (P65): the stock default for new items, `commerce.inventory_default` in
 /// settings.json (read from the file each time; written in place, other keys unchanged).
-/// The illustrator's WebP files under `<data>/illustrations/`.
+/// The illustrator's WebP files under `<data>/illustrations/`, and (UCo CP.6) its cards: the
+/// illustrator is set once research is built; without it `lines_missing` is an error the preview
+/// turns into no count (D20).
 struct IllustratorPublishDrawings {
     paths: AppPaths,
+    illustrator: std::sync::OnceLock<Arc<dyn IllustratorApi>>,
 }
 impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings {
     fn webp_path(&self, webp_sha: &str) -> std::path::PathBuf {
         psm_research::illustrator::files::IllustrationFiles::new(&self.paths.root)
             .webp_path(webp_sha)
+    }
+    fn lines_missing(&self, session_id: i64) -> Result<std::collections::HashSet<i64>> {
+        let illustrator = self
+            .illustrator
+            .get()
+            .ok_or_else(|| psm_core::Error::InvalidData("no illustrator".into()))?;
+        Ok(illustrator
+            .list(session_id)?
+            .cards
+            .into_iter()
+            .filter(|card| !card.unplaced.is_empty())
+            .filter_map(|card| card.illustration_id)
+            .collect())
     }
 }
 

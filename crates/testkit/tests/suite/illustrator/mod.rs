@@ -20,3 +20,4 @@ mod uck_second_look;
 mod ucl_cards;
 mod ucl_views;
 mod ucm_shot_choice;
+mod uco_publish;

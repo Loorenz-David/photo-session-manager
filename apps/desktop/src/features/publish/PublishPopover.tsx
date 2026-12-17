@@ -23,9 +23,15 @@ function drawingsLine(item: PreviewDto['items'][number]): string | null {
   const now = item.drawings_approved_now ?? 0;
   const flagged = item.drawings_flagged_now ?? 0;
   const notReady = item.drawings_not_ready ?? 0;
+  // UCo (CP.6, 08D §31.1): the drawings it sends with a line without a place.
+  const linesMissing = item.drawings_lines_missing ?? 0;
   if (sent === 0 && notReady === 0) return null;
-  return `Dimension drawings: ${sent} sent${now > 0 ? `, ${now} approved by this publish` : ''}${flagged > 0 ? ` (${flagged} flagged by the check)` : ''}${notReady > 0 ? ` · ${notReady} not ready, not sent` : ''}`;
+  return `Dimension drawings: ${sent} sent${now > 0 ? `, ${now} approved by this publish` : ''}${flagged > 0 ? ` (${flagged} flagged by the check)` : ''}${linesMissing > 0 ? ` · ${linesMissing} approved with lines missing` : ''}${notReady > 0 ? ` · ${notReady} not ready, not sent` : ''}`;
 }
+
+/** PA7, UCo (CP.6): the Check button when the publish approves drawings, leaves some out, or sends some with lines missing. */
+const offersCheck = (item: PreviewDto['items'][number]) =>
+  (item.drawings_approved_now ?? 0) > 0 || (item.drawings_not_ready ?? 0) > 0 || (item.drawings_lines_missing ?? 0) > 0;
 
 /** H4 (MC-H3.6, projection r0 L21): `Publish details` only when every item publishes its details only. */
 function detailsOnlyLabel(preview: PreviewDto | null | undefined): string | null {
@@ -79,7 +85,7 @@ export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false
         {item.create_item && <p>A new product will be created</p>}
         {item.researching && <p>Research is still running for this item. Its suggestions are not in this publish unless you wait.</p>}
         {item.n_withheld > 0 && <p data-withheld>{withheldLine(item.n_withheld)}</p>}
-        {drawingsLine(item) && <p data-drawings className="flex items-center gap-2"><span>{drawingsLine(item)}</span>{((item.drawings_approved_now ?? 0) > 0 || (item.drawings_not_ready ?? 0) > 0) && <Button variant="outline" size="sm" onClick={() => { window.location.hash = `#/session/${item.session_id}`; onClose(); }}>Check</Button>}</p>}
+        {drawingsLine(item) && <p data-drawings className="flex items-center gap-2"><span>{drawingsLine(item)}</span>{offersCheck(item) && <Button variant="outline" size="sm" onClick={() => { window.location.hash = `#/session/${item.session_id}`; onClose(); }}>Check</Button>}</p>}
         {item.conflicts.length > 0 && <ConflictList sessionId={item.session_id} conflicts={item.conflicts} onResolved={() => { setChanged(null); void reload(); }} />}
       </div>)}
       {changed && <p role="alert">{changed}</p>}
