@@ -16,6 +16,16 @@ export const DRAWING_WORDS = {
   busy: { drawing: 'Already drawing', waiting: 'Already waiting' },
 } as const;
 
+/**
+ * UCl (08D §30.3; master plan uc_1217 §4.3, D7): what a card without a drawing says about its shot — waiting for an empty
+ * container, preparing while the photo's preview is made, ready when the photo is in place but not drawn by itself.
+ */
+export const SHOT_WORDS = {
+  waiting: (shot: number | null) => (shot === null ? 'Waiting for its shot' : `Waiting for shot ${shot}`),
+  preparing: (shot: number | null) => (shot === null ? 'Preparing its shot…' : `Preparing shot ${shot}…`),
+  ready: (shot: number | null) => (shot === null ? 'Its shot is ready' : `Shot ${shot} is ready`),
+} as const;
+
 /** UCe (08D §28.5, L9): the words of framing a drawing: the large view's button, the tool's Cancel and its Reset. */
 export const FRAME_WORDS = {
   frame: 'Frame',

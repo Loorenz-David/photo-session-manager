@@ -515,3 +515,15 @@ also `features/workspace/DrawingFrameEditor.tsx` (the window's opening values). 
 **Research settings saves (UCn, 2026-12-17).** A Settings › Research save must update the window's kept `qk.settings()` answer through `researchSaved` in `lib/query/reads.ts`; the shared `SettingsSetContext::prepare` logs one `settings.saved` outcome for saves from both the app and Tauri state.
 
 **The cut-out ↔ the framing box (UCk, 2026-12-17).** A changed framing changes the second look: `psm_illustrate::framed::framed_box` uses the research crop's pixel rule (`ResearchImage::crop_of`), so a change to that rule or to `source_box` changes which area the cut-out looks at again. A change to `choose` changes both looks. Tests fake the cut-out with `FakeCutout::by_size`, keyed by the whole render's and the framed box's sizes.
+
+**Template writes ↔ illustrator noting (UCl, 2026-12-17).** Every successful template, container, set (rule), rule-shot and
+comparison write in `apps/desktop/src-tauri/src/commands/templates.rs` goes through `announce`, which tells the kept views
+and calls `IllustratorApi::guide_saved(<item type>)`. A new template command must go through `write`, `editor_run`,
+`rules_write`, `rules_editor_run` or `comparisons_write` (and name what it changes, `TemplateRef`), or the sessions of
+that type are not looked at until the next start. The desktop test `ucl_c6_template_writes_note_the_item_type` calls each.
+
+**A view's photo readiness ↔ the card state (UCl, 2026-12-17).** A card without a drawing reads `preparing` / `ready`
+from `images::source` (an adjusted preview of the current generation) of the photo `view_sources` gives; a change to what
+counts as a ready preview, or to how a view finds its photo, changes those cards, the scan's place/failed/draw decision and
+VW.6's event (`trigger.rs` `shot_event`). Words live in `features/workspace/drawingWords.ts` `SHOT_WORDS`; `actionsOf`
+gives `ready` Draw before its no-row return.

@@ -41,6 +41,9 @@ pub struct IllustratorLive {
     /// UCl VW.3: the (session, view, photo) whose placing run the scan queued in this service's
     /// life; each is queued at most once (a new service starts empty).
     pub placed_views: BTreeSet<(i64, i64, i64)>,
+    /// UCl VW.6: per session, the views the last scan found `preparing` (`false`) or `ready`
+    /// (`true`); the scan's event is sent when this changes.
+    pub shot_states: HashMap<i64, Vec<(i64, bool)>>,
 }
 
 /// One photo the scan would queue (VW.3): `place` with the views that asked for it, or `draw`.
@@ -330,9 +333,74 @@ impl ResearchService {
     }
 
     fn scan_session(&self, session_id: i64, noted_at: i64, now: i64) -> Result<()> {
+        let Some((guide, sources)) = self.scan_views(session_id, noted_at, now)? else {
+            return Ok(());
+        };
+        self.shot_event(session_id, &guide, &sources)
+    }
+
+    /// VW.6: the session's views without a row whose photo has no open run are `preparing` or
+    /// `ready` (VW.1); when that set changed since the last scan (and is not empty), one
+    /// `IllustrationsChanged`, so a card leaves `preparing` when the preview arrives.
+    fn shot_event(
+        &self,
+        session_id: i64,
+        guide: &DimensionGuide,
+        sources: &HashMap<i64, Option<i64>>,
+    ) -> Result<()> {
+        let states: Vec<(i64, bool)> = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let rows = store::illustrations(conn, session_id)?;
+            let open = open_runs(conn, Some(session_id))?;
+            let mut out = Vec::new();
+            for view in &guide.views {
+                let Some(photo) = sources.get(&view.id).copied().flatten() else {
+                    continue;
+                };
+                if rows.iter().any(|r| r.view_id == view.id)
+                    || open
+                        .iter()
+                        .any(|r| job_of(r).is_some_and(|j| j.photo_id == photo))
+                {
+                    continue;
+                }
+                out.push((view.id, source(tx, photo)?.is_some()));
+            }
+            Ok(out)
+        })?;
+        let changed = {
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let seen = &mut state.illustrator.shot_states;
+            let changed = seen.get(&session_id) != Some(&states);
+            if states.is_empty() {
+                seen.remove(&session_id);
+            } else {
+                seen.insert(session_id, states.clone());
+            }
+            changed
+        };
+        if changed && !states.is_empty() {
+            self.events
+                .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
+        }
+        Ok(())
+    }
+
+    /// One session's scan (DI5.2, VW.1–VW.3); its guide and view sources, `None` without a
+    /// guide view on a container.
+    #[allow(clippy::type_complexity)] // The guide and view map the scan read, handed to VW.6.
+    fn scan_views(
+        &self,
+        session_id: i64,
+        noted_at: i64,
+        now: i64,
+    ) -> Result<Option<(DimensionGuide, HashMap<i64, Option<i64>>)>> {
         let Some((item_id, guide)) = self.session_guide(session_id)? else {
             self.clear_timers(session_id, &[])?;
-            return Ok(());
+            return Ok(None);
         };
         // PD1 (a): read once per scan; only a person's action starts a run for it.
         let published = self.session_published(session_id)?;
@@ -499,7 +567,7 @@ impl ResearchService {
         let photos: Vec<i64> = candidates.iter().map(|c| c.photo).collect();
         if !settings.auto {
             self.clear_timers(session_id, &photos)?;
-            return Ok(());
+            return Ok(Some((guide, sources)));
         }
         if published {
             // PD1 (b): nothing queued and no timer kept; PD1 (f): logged once per service life.
@@ -519,7 +587,7 @@ impl ResearchService {
                     );
                 }
             }
-            return Ok(());
+            return Ok(Some((guide, sources)));
         }
         self.clear_timers(session_id, &photos)?;
         let quiet_ms = i64::from(settings.quiet_seconds).saturating_mul(1_000);
@@ -578,7 +646,7 @@ impl ResearchService {
                 }
             }
         }
-        Ok(())
+        Ok(Some((guide, sources)))
     }
 
     /// Drops the session's quiet timers whose photo is no longer a candidate.

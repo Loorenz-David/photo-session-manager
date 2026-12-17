@@ -290,10 +290,12 @@ fn id2_c30a_one_event_after_the_run_commits() {
     s.styled("sideboard_front");
     s.shoot(1, "sideboard_front");
     s.tick(100);
-    assert_eq!(s.changed_events(), 0, "nothing committed yet");
+    // UCl VW.6: the scan tells the window that Front is `ready` while its quiet time runs;
+    // nothing committed yet.
+    assert_eq!(s.changed_events(), 1, "nothing committed yet");
     s.tick(1_000);
     // UCa QS.3: one when the run is queued, one when it starts, one after its result commits.
-    assert_eq!(s.changed_events(), 3);
+    assert_eq!(s.changed_events(), 1 + 3);
     assert!(s.webp_sha(s.front).is_some());
 }
 

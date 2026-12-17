@@ -121,7 +121,7 @@ it('ID2·C32(a) the Dimensions section below Condition: Front with its drawing, 
   const frontCard = within(section).getByRole('article', { name: 'Front' });
   expect(within(frontCard).getByRole('img', { name: 'Front drawing' })).toHaveAttribute('src', 'asset:///data/illustrations/ab/ab12.webp');
   const sideCard = within(section).getByRole('article', { name: 'Side' });
-  expect(within(sideCard).getByText('waiting for shot 2')).toBeInTheDocument();
+  expect(within(sideCard).getByText('Waiting for shot 2')).toBeInTheDocument();
   expect(within(sideCard).queryByRole('img')).toBeNull();
   expect(list).toHaveBeenCalledWith(7);
 });

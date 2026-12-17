@@ -1790,9 +1790,22 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
     runs come from the line, the rows from one index-driven statement in `illustrator_overview`; a published session is listed only while it has an open drawing run; a session listed only for
     drawings has research state `none`). A queued run and a started run each emit `IllustrationsChanged` and
     `ResearchChanged`.
-  - *The view follows its photo:* Redraw draws the photo now in the view's container (`container_sources`); the scan
+  - *The view follows its photo:* Redraw draws the photo now in the view's container; the scan
     queues one `draw` for a new photo in an out-of-date view's container (FP.2) unless it has a styled drawing, an open
     run, a run queued since the mark, or its latest run failed.
+  - *View sources and the per-view scan (UCl, master plan uc_1217 §4.3, §6 VW):* every per-view reader asks
+    `ResearchService::view_sources(session, guide)` (view → photo; today the photo in the view's container, UCm adds the
+    stored choice): `views_of_photo`, `mark_out_of_date`, the scan, `illustrations_list_of`, Draw, Redraw. The scan decides
+    per view: a view **without a row** whose photo is ready and has no open run gets a `place` run when the photo has a
+    styled drawing in the session (once per (session, view, photo) per service life, `IllustratorLive.placed_views`,
+    logged `illustrator.view_placed`), a `failed` row (no drawing, no WebP, the run's `error` as reason; written whatever
+    `auto` or publishing, logged `illustrator.view_failed`) when the photo's latest illustrate run failed, a `draw` when the
+    photo never had a run (DI5.2); otherwise nothing (the card is `ready`, Draw draws). `place` and `draw` go through the
+    quiet timer, `auto` and PD1 as before. List states for such a view: `waiting` (empty container), `preparing` (photo
+    without a ready preview, `images::source`), `ready`. A scan whose set of `preparing`/`ready` views changed emits one
+    `IllustrationsChanged` (VW.6, `IllustratorLive.shot_states`). Template writes (`commands/templates.rs` `announce`) call
+    `IllustratorApi::guide_saved` with the item type resolved before the write (`TemplatesService::item_type_of`,
+    `TemplateRef::{Template, Container, Rule, Shot}`).
   - *Follow-up placing run:* `result` compares the values its questions were asked with (`go`'s snapshot) with the
     values at the end; a line that gained a value and is still unplaced queues one `place` run (`auto` on, session not
     published), logged `illustrator.follow_up`.

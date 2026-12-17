@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { SendBackPopover } from './SendBackPopover';
-import { DRAWING_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
+import { DRAWING_WORDS, SHOT_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
 import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationNotOnPiece, illustrationRedraw, illustrationShowAgain, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
 
 /** What the strip gives a card and the large view to act with. */
@@ -47,7 +47,10 @@ export function pillOf(card: IllustrationCard): { text: string; tone: 'review' |
 /** The line a card says under its drawing: where it waits, what is missing, or why it needs a look. */
 export function wordsOf(card: IllustrationCard): string | null {
   switch (card.state) {
-    case 'waiting': return card.shot === null ? 'waiting for its shot' : `waiting for shot ${card.shot}`;
+    // UCl (08D §30.3): a view without a drawing says what its shot is doing.
+    case 'waiting': return SHOT_WORDS.waiting(card.shot);
+    case 'preparing': return SHOT_WORDS.preparing(card.shot);
+    case 'ready': return SHOT_WORDS.ready(card.shot);
     // UCb (QS.2): a queued run says its place in line; "Drawing…" only while it runs.
     case 'queued': return queuedWords(card.queue_before);
     case 'drawing': return DRAWING_WORDS.drawing;
@@ -66,7 +69,10 @@ export function actionsOf(card: IllustrationCard, needsApproval: boolean): Dimen
     case 'queued':
     case 'drawing': return id !== null || card.source_photo_id !== null ? ['cancel'] : [];
     case 'removed': return ['draw'];
-    case 'waiting': return [];
+    case 'waiting':
+    case 'preparing': return [];
+    // UCl (D7): the shot is in place but will not be drawn by itself: Draw (before the no-row return below).
+    case 'ready': return ['draw'];
   }
   if (id === null) return [];
   switch (card.state) {

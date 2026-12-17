@@ -74,7 +74,7 @@ const large = (name: string) => screen.findByRole('dialog', { name: `${name} dra
 it('id3_c17a_waiting_card_names_its_shot_and_has_no_action', async () => {
   const shown = await showCard(card({ state: 'waiting', shot: 1 }));
   expect(within(shown).getByText('Front')).toBeInTheDocument();
-  expect(within(shown).getByText('waiting for shot 1')).toBeInTheDocument();
+  expect(within(shown).getByText('Waiting for shot 1')).toBeInTheDocument();
   expect(actions(shown)).toEqual([]);
 });
 
