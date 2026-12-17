@@ -20,7 +20,7 @@ use psm_core::{
     services::{
         template_comparisons::TemplateComparisonsService,
         template_rules::{ConditionInput, ShotChangeInput, TemplateRulesService},
-        templates::TemplatesService,
+        templates::{TemplateRef, TemplatesService},
     },
 };
 use psm_infra::imaging::ImageOpsImpl;
@@ -327,25 +327,79 @@ async fn run<T: Send + 'static>(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// UCl VW.5: the item type a template write changes, resolved before the write.
+enum Noted {
+    /// What the command names (template, container, rule or rule shot).
+    Ref(TemplateRef),
+    /// `template_create`: its own trimmed item type.
+    ItemType(String),
+}
+
+/// UCl VW.5: `of`'s item type (`shooting_templates.item_type`); `None` when it names nothing.
+fn noted_type(app: &psm_integrations::AppHandles, of: Noted) -> Option<String> {
+    match of {
+        Noted::ItemType(item_type) => Some(item_type.trim().to_owned()),
+        Noted::Ref(of) => TemplatesService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            &ImageOpsImpl,
+            app.paths.root.join("templates"),
+        )
+        .item_type_of(of)
+        .ok()
+        .flatten(),
+    }
+}
+
+/// UCl VW.5: what an editor command's target names.
+fn target_ref(target: psm_integrations::instant::EditorTarget) -> TemplateRef {
+    use psm_integrations::instant::EditorTarget;
+    match target {
+        EditorTarget::Template(id) => TemplateRef::Template(id),
+        EditorTarget::Container(id) => TemplateRef::Container(id),
+        EditorTarget::Rule(id) => TemplateRef::Rule(id),
+        EditorTarget::Shot(id) => TemplateRef::Shot(id),
+    }
+}
+
 /// KV5 (CR28): a template write is announced to the kept views once it succeeded (every
-/// `Template` and `Phone` part is rebuilt).
+/// `Template` and `Phone` part is rebuilt); UCl VW.5: and the illustrator notes the sessions of
+/// the item type it changed (`item_type`, resolved before the write), as a guide save does.
 fn announce<T>(
-    kept: &psm_integrations::kept::KeptViews,
+    app: &psm_integrations::AppHandles,
+    item_type: Option<String>,
     answer: std::result::Result<T, CommandError>,
 ) -> std::result::Result<T, CommandError> {
     if answer.is_ok() {
-        kept.templates_changed();
+        app.kept.templates_changed();
+        if let (Some(api), Some(item_type)) = (&app.illustrator, item_type) {
+            api.guide_saved(&item_type);
+        }
     }
     answer
 }
 
-/// [`run`] for a write (KV5).
+/// [`run`] for a write (KV5, VW.5).
 async fn write<T: Send + 'static>(
     state: State<'_, AppState>,
+    of: Noted,
     op: impl FnOnce(&TemplatesService<'_>) -> Result<T> + Send + 'static,
 ) -> std::result::Result<T, CommandError> {
-    let kept = state.handles().map_err(CommandError::from)?.kept;
-    announce(&kept, run(state, op).await)
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let item_type = noted_type(&app, of);
+        let imaging = ImageOpsImpl;
+        let service = TemplatesService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            &imaging,
+            app.paths.root.join("templates"),
+        );
+        let answer = op(&service).map_err(CommandError::from);
+        announce(&app, item_type, answer)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
 /// IA1, IA3, IA9 (CR22): a predicted command of the template editor on its template's lane
@@ -360,6 +414,7 @@ async fn editor_run(
 ) -> std::result::Result<TemplateDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let item_type = noted_type(&app, Noted::Ref(target_ref(target)));
         let imaging = ImageOpsImpl;
         let service = TemplatesService::new(
             app.store.as_ref(),
@@ -371,7 +426,7 @@ async fn editor_run(
             psm_integrations::instant::editor(&app, kind, target, request_id, || op(&service))
                 .map(|answered| answered.value.into())
                 .map_err(CommandError::from);
-        announce(&app.kept, answer)
+        announce(&app, item_type, answer)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -401,7 +456,8 @@ pub async fn template_create(
     state: State<'_, AppState>,
     item_type: String,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    write(state, move |s| s.create(&item_type).map(Into::into)).await
+    let noted = Noted::ItemType(item_type.clone());
+    write(state, noted, move |s| s.create(&item_type).map(Into::into)).await
 }
 #[tauri::command]
 #[specta::specta]
@@ -409,7 +465,12 @@ pub async fn template_delete(
     state: State<'_, AppState>,
     template_id: CommandId,
 ) -> std::result::Result<(), CommandError> {
-    write(state, move |s| s.delete(template_id.0)).await
+    write(
+        state,
+        Noted::Ref(TemplateRef::Template(template_id.0)),
+        move |s| s.delete(template_id.0),
+    )
+    .await
 }
 #[tauri::command]
 #[specta::specta]
@@ -418,10 +479,14 @@ pub async fn template_container_add(
     template_id: CommandId,
     source: Option<String>,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    write(state, move |s| {
-        s.container_add(template_id.0, source.as_deref().map(std::path::Path::new))
-            .map(Into::into)
-    })
+    write(
+        state,
+        Noted::Ref(TemplateRef::Template(template_id.0)),
+        move |s| {
+            s.container_add(template_id.0, source.as_deref().map(std::path::Path::new))
+                .map(Into::into)
+        },
+    )
     .await
 }
 #[tauri::command]
@@ -430,9 +495,11 @@ pub async fn template_container_remove(
     state: State<'_, AppState>,
     container_id: CommandId,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    write(state, move |s| {
-        s.container_remove(container_id.0).map(Into::into)
-    })
+    write(
+        state,
+        Noted::Ref(TemplateRef::Container(container_id.0)),
+        move |s| s.container_remove(container_id.0).map(Into::into),
+    )
     .await
 }
 #[tauri::command]
@@ -442,10 +509,14 @@ pub async fn template_container_example_set(
     container_id: CommandId,
     source: String,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    write(state, move |s| {
-        s.container_example_set(container_id.0, std::path::Path::new(&source))
-            .map(Into::into)
-    })
+    write(
+        state,
+        Noted::Ref(TemplateRef::Container(container_id.0)),
+        move |s| {
+            s.container_example_set(container_id.0, std::path::Path::new(&source))
+                .map(Into::into)
+        },
+    )
     .await
 }
 #[tauri::command]
@@ -752,13 +823,29 @@ async fn rules_run<T: Send + 'static>(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
-/// [`rules_run`] for a write (KV5).
+/// [`rules_run`] for a write (KV5, VW.5).
 async fn rules_write<T: Send + 'static>(
     state: State<'_, AppState>,
+    of: TemplateRef,
     op: impl FnOnce(&TemplateRulesService<'_>) -> Result<T> + Send + 'static,
 ) -> std::result::Result<T, CommandError> {
-    let kept = state.handles().map_err(CommandError::from)?.kept;
-    announce(&kept, rules_run(state, op).await)
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let item_type = noted_type(&app, Noted::Ref(of));
+        let imaging = ImageOpsImpl;
+        let integration = integration(&app);
+        let service = TemplateRulesService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            &imaging,
+            app.paths.root.join("templates"),
+            integration.as_deref(),
+        );
+        let answer = op(&service).map_err(CommandError::from);
+        announce(&app, item_type, answer)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
 /// IA1, IA3, IA9 (CR22): a predicted command of a set (rule) on its template's lane
@@ -772,6 +859,7 @@ async fn rules_editor_run(
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let item_type = noted_type(&app, Noted::Ref(target_ref(target)));
         let imaging = ImageOpsImpl;
         let integration = integration(&app);
         let service = TemplateRulesService::new(
@@ -785,7 +873,7 @@ async fn rules_editor_run(
             psm_integrations::instant::editor(&app, kind, target, request_id, || op(&service))
                 .map(|answered| rule_dtos(answered.value))
                 .map_err(CommandError::from);
-        announce(&app.kept, answer)
+        announce(&app, item_type, answer)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -809,7 +897,10 @@ pub async fn template_rule_add(
     state: State<'_, AppState>,
     template_id: CommandId,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| s.rule_add(template_id.0).map(rule_dtos)).await
+    rules_write(state, TemplateRef::Template(template_id.0), move |s| {
+        s.rule_add(template_id.0).map(rule_dtos)
+    })
+    .await
 }
 #[tauri::command]
 #[specta::specta]
@@ -817,7 +908,10 @@ pub async fn template_rule_delete(
     state: State<'_, AppState>,
     rule_id: CommandId,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| s.rule_delete(rule_id.0).map(rule_dtos)).await
+    rules_write(state, TemplateRef::Rule(rule_id.0), move |s| {
+        s.rule_delete(rule_id.0).map(rule_dtos)
+    })
+    .await
 }
 #[tauri::command]
 #[specta::specta]
@@ -826,7 +920,7 @@ pub async fn template_rules_reorder(
     template_id: CommandId,
     ids: Vec<CommandId>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| {
+    rules_write(state, TemplateRef::Template(template_id.0), move |s| {
         s.rules_reorder(template_id.0, &ids_of(&ids)).map(rule_dtos)
     })
     .await
@@ -838,7 +932,7 @@ pub async fn template_rule_name_set(
     rule_id: CommandId,
     name: String,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| {
+    rules_write(state, TemplateRef::Rule(rule_id.0), move |s| {
         s.rule_name_set(rule_id.0, &name).map(rule_dtos)
     })
     .await
@@ -850,7 +944,7 @@ pub async fn template_rule_conditions_set(
     rule_id: CommandId,
     conditions: Vec<ConditionInputDto>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| {
+    rules_write(state, TemplateRef::Rule(rule_id.0), move |s| {
         let inputs = conditions
             .into_iter()
             .map(|c| {
@@ -881,7 +975,7 @@ pub async fn template_rule_condition_unit_set(
     condition: ConditionInputDto,
     from_unit: String,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| {
+    rules_write(state, TemplateRef::Rule(rule_id.0), move |s| {
         let input = ConditionInput {
             key: condition.key,
             test: TestKind::parse(&condition.test).ok_or_else(|| {
@@ -935,7 +1029,7 @@ pub async fn template_rule_shot_add(
     rule_id: CommandId,
     source: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| {
+    rules_write(state, TemplateRef::Rule(rule_id.0), move |s| {
         s.rule_shot_add(rule_id.0, source.as_deref().map(std::path::Path::new))
             .map(rule_dtos)
     })
@@ -947,7 +1041,10 @@ pub async fn template_rule_shot_remove(
     state: State<'_, AppState>,
     shot_id: CommandId,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| s.rule_shot_remove(shot_id.0).map(rule_dtos)).await
+    rules_write(state, TemplateRef::Shot(shot_id.0), move |s| {
+        s.rule_shot_remove(shot_id.0).map(rule_dtos)
+    })
+    .await
 }
 #[tauri::command]
 #[specta::specta]
@@ -956,7 +1053,7 @@ pub async fn template_rule_shot_example_set(
     shot_id: CommandId,
     source: String,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| {
+    rules_write(state, TemplateRef::Shot(shot_id.0), move |s| {
         s.rule_shot_example_set(shot_id.0, std::path::Path::new(&source))
             .map(rule_dtos)
     })
@@ -971,7 +1068,7 @@ pub async fn template_rule_type_example_set(
     container_id: CommandId,
     path: String,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_write(state, move |s| {
+    rules_write(state, TemplateRef::Rule(rule_id.0), move |s| {
         s.rule_type_example_set(rule_id.0, container_id.0, std::path::Path::new(&path))
             .map(rule_dtos)
     })
@@ -1188,13 +1285,27 @@ async fn comparisons_run(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
-/// [`comparisons_run`] for a write (KV5).
+/// [`comparisons_run`] for a write (KV5, VW.5: the card's template's item type is noted).
 async fn comparisons_write(
     state: State<'_, AppState>,
+    template_id: i64,
     op: impl FnOnce(&TemplateComparisonsService<'_>) -> Result<Vec<ComparisonView>> + Send + 'static,
 ) -> std::result::Result<Vec<ComparisonDto>, CommandError> {
-    let kept = state.handles().map_err(CommandError::from)?.kept;
-    announce(&kept, comparisons_run(state, op).await)
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let item_type = noted_type(&app, Noted::Ref(TemplateRef::Template(template_id)));
+        let service = TemplateComparisonsService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            app.paths.root.join("templates"),
+        );
+        let answer = op(&service)
+            .map(|views| views.into_iter().map(Into::into).collect())
+            .map_err(CommandError::from);
+        announce(&app, item_type, answer)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
 #[tauri::command]
@@ -1227,7 +1338,10 @@ pub async fn template_comparison_set(
         rule_id: other_rule_id.map(|id| id.0),
         container_id: other_container_id.0,
     };
-    comparisons_write(state, move |s| s.comparison_set(card, other)).await
+    comparisons_write(state, card.template_id, move |s| {
+        s.comparison_set(card, other)
+    })
+    .await
 }
 #[tauri::command]
 #[specta::specta]
@@ -1242,5 +1356,5 @@ pub async fn template_comparison_remove(
         rule_id: rule_id.map(|id| id.0),
         container_id: container_id.0,
     };
-    comparisons_write(state, move |s| s.comparison_remove(card)).await
+    comparisons_write(state, card.template_id, move |s| s.comparison_remove(card)).await
 }

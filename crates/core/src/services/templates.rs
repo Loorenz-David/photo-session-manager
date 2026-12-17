@@ -12,6 +12,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// UCl VW.5: what a template write names, to resolve the item type it changes: a type
+/// template, one of its containers, a rule (set) of it, or a rule's added shot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TemplateRef {
+    Template(i64),
+    Container(i64),
+    Rule(i64),
+    Shot(i64),
+}
+
 pub struct TemplatesService<'a> {
     store: &'a dyn Store,
     clock: &'a dyn Clock,
@@ -141,6 +151,39 @@ impl<'a> TemplatesService<'a> {
             }
         }
         Err(Error::NotFound("container".into()))
+    }
+    /// UCl VW.5: the item type (`shooting_templates.item_type`) of the template `of` belongs
+    /// to; `None` when there is no such template, container, rule or shot.
+    pub fn item_type_of(&self, of: TemplateRef) -> Result<Option<String>> {
+        let owner = |op: &dyn Fn(&dyn crate::ports::store::StoreTx) -> Result<Option<i64>>| {
+            let mut out = None;
+            self.store.transaction(&mut |tx| {
+                out = op(tx)?;
+                Ok(())
+            })?;
+            Ok::<_, Error>(out)
+        };
+        let template_id = match of {
+            TemplateRef::Template(id) => Some(id),
+            TemplateRef::Container(id) => match self.locate(id) {
+                Ok((template_id, _)) => Some(template_id),
+                Err(Error::NotFound(_)) => None,
+                Err(error) => return Err(error),
+            },
+            TemplateRef::Rule(id) => owner(&|tx| tx.template_rule_owner(id))?,
+            TemplateRef::Shot(id) => owner(&|tx| match tx.template_rule_shot_owner(id)? {
+                Some(rule) => tx.template_rule_owner(rule),
+                None => Ok(None),
+            })?,
+        };
+        let Some(template_id) = template_id else {
+            return Ok(None);
+        };
+        match self.store.template_get_by_id(template_id) {
+            Ok(template) => Ok(Some(template.item_type)),
+            Err(Error::NotFound(_)) => Ok(None),
+            Err(error) => Err(error),
+        }
     }
     pub fn containers_reorder(&self, template_id: i64, ids: &[i64]) -> Result<Template> {
         self.store

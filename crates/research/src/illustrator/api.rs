@@ -26,8 +26,10 @@ pub struct IllustrationCard {
     /// The container's shooting number (`None`: the view has no container).
     pub shot: Option<i64>,
     pub detail_of: Option<i64>,
-    /// The stored state (snake_case), `waiting` when there is no row; `queued` while a run for
-    /// its source photo waits in the line, `drawing` while it runs (QS.2).
+    /// The stored state (snake_case); `queued` while a run for its source photo waits in the
+    /// line, `drawing` while it runs (QS.2). With no row (UCl VW.1, VW.4): `waiting` when the
+    /// view's container is empty, `preparing` while its photo's preview is not ready, `ready`
+    /// when the photo is in place (the scan places or draws it, or Draw does).
     pub state: String,
     /// QS.2: with `queued`, how many runs start before it (the running run counts as one);
     /// `None` otherwise.

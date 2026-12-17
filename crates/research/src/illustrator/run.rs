@@ -69,15 +69,11 @@ pub(crate) fn views_of_photo(
     session_id: i64,
     photo_id: i64,
 ) -> Result<Vec<GuideView>> {
-    let sources = svc.container_sources(session_id)?;
+    let sources = svc.view_sources(session_id, guide)?;
     Ok(guide
         .views
         .iter()
-        .filter(|v| {
-            v.container_id
-                .and_then(|c| sources.get(&c).copied().flatten())
-                == Some(photo_id)
-        })
+        .filter(|v| sources.get(&v.id).copied().flatten() == Some(photo_id))
         .cloned()
         .collect())
 }

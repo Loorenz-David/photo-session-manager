@@ -8,7 +8,11 @@ use std::collections::{BTreeSet, HashMap};
 
 use psm_core::{
     Error, Result,
-    domain::{dimension_guide::DimensionGuide, session::PublishStep},
+    domain::{
+        dimension_guide::{DimensionGuide, GuideView},
+        illustration::{Illustration, IllustrationState},
+        session::PublishStep,
+    },
     ports::store::StoreTx,
     services::{dimension_guide::DimensionGuideService, template_placement::session_view_at},
 };
@@ -34,6 +38,23 @@ pub struct IllustratorLive {
     pub shape_seen: Option<ExportShape>,
     /// PD1 (f): the published sessions whose skip was logged in this service's life.
     pub skipped_published: BTreeSet<i64>,
+    /// UCl VW.3: the (session, view, photo) whose placing run the scan queued in this service's
+    /// life; each is queued at most once (a new service starts empty).
+    pub placed_views: BTreeSet<(i64, i64, i64)>,
+}
+
+/// One photo the scan would queue (VW.3): `place` with the views that asked for it, or `draw`.
+struct Candidate {
+    photo: i64,
+    kind: RunKind,
+    views: Vec<i64>,
+}
+
+/// A view's row the scan writes because its photo's latest run failed (VW.2).
+struct FailedView {
+    view: i64,
+    photo: i64,
+    run: i64,
 }
 
 /// What `queue_illustrate` did (RT.1): the new run's id, or refused because a run for the same
@@ -99,6 +120,27 @@ impl ResearchService {
                     .find(|p| p.slot == Some(c.final_no))
                     .map(|p| p.photo_id);
                 (c.id, photo)
+            })
+            .collect())
+    }
+
+    /// UCl (§4.3): each view of `guide` → the photo it is drawn from now: the photo in the view's
+    /// container, `None` without a container or a photo. Every per-view reader goes through it.
+    pub(crate) fn view_sources(
+        &self,
+        session_id: i64,
+        guide: &DimensionGuide,
+    ) -> Result<HashMap<i64, Option<i64>>> {
+        let containers = self.container_sources(session_id)?;
+        Ok(guide
+            .views
+            .iter()
+            .map(|v| {
+                (
+                    v.id,
+                    v.container_id
+                        .and_then(|c| containers.get(&c).copied().flatten()),
+                )
             })
             .collect())
     }
@@ -295,7 +337,7 @@ impl ResearchService {
         // PD1 (a): read once per scan; only a person's action starts a run for it.
         let published = self.session_published(session_id)?;
         let settings = self.illustrator_settings();
-        let sources = self.container_sources(session_id)?;
+        let sources = self.view_sources(session_id, &guide)?;
         // DI5.6, GS.7, DI5.7: the source change and the line and value redraws need no call.
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
         let (lines, withheld) = self.redraw_lines(
@@ -317,34 +359,44 @@ impl ResearchService {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
         }
-        let candidates = self.store.research_transaction(|tx| {
+        // VW.3: the views of this session already given their placing run in this service life.
+        let placed: BTreeSet<(i64, i64)> = self
+            .state
+            .lock()
+            .map_err(|e| Error::InvalidData(e.to_string()))?
+            .illustrator
+            .placed_views
+            .iter()
+            .filter(|(s, _, _)| *s == session_id)
+            .map(|(_, view, photo)| (*view, *photo))
+            .collect();
+        let (candidates, failed) = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let rows = store::illustrations(conn, session_id)?;
             // Every `illustrate` run of the item, in any state (review r1 R1-1): a photo that
-            // already had one — open, finished, failed or cancelled — is never queued again by
-            // the trigger; only Draw, Redraw or Send back queue it (FP.2's follow aside).
+            // already had one — open, finished, failed or cancelled — is never drawn again by
+            // the trigger; only Draw, Redraw or Send back draw it (FP.2's follow aside).
             let item_runs: Vec<RunRow> = store::illustrate_runs_of_item(conn, item_id)?;
-            let mut out: Vec<i64> = Vec::new();
-            for view in &guide.views {
-                let Some(container) = view.container_id else {
-                    continue;
-                };
-                let Some(photo) = sources.get(&container).copied().flatten() else {
-                    continue;
-                };
-                if out.contains(&photo) {
-                    continue;
+            let source_of = |view: &GuideView| sources.get(&view.id).copied().flatten();
+            let mut photos: Vec<i64> = Vec::new();
+            for photo in guide.views.iter().filter_map(source_of) {
+                if !photos.contains(&photo) {
+                    photos.push(photo);
                 }
-                // At least one view of that container not removed (no row: not removed).
-                let any_open = guide
+            }
+            let mut out: Vec<Candidate> = Vec::new();
+            let mut failed: Vec<FailedView> = Vec::new();
+            for photo in photos {
+                let views: Vec<&GuideView> = guide
                     .views
                     .iter()
-                    .filter(|v| v.container_id == Some(container))
-                    .any(|v| {
-                        rows.iter().find(|r| r.view_id == v.id).is_none_or(|r| {
-                            r.state != psm_core::domain::illustration::IllustrationState::Removed
-                        })
-                    });
+                    .filter(|v| source_of(v) == Some(photo))
+                    .collect();
+                let row_of = |view: &GuideView| rows.iter().find(|r| r.view_id == view.id);
+                // At least one view of the photo not removed (no row: not removed).
+                let any_open = views
+                    .iter()
+                    .any(|v| row_of(v).is_none_or(|r| r.state != IllustrationState::Removed));
                 let ready = source(tx, photo)?.is_some();
                 let drawn = store::latest_styled_drawing(conn, session_id, photo)?.is_some();
                 let photo_runs: Vec<&RunRow> = item_runs
@@ -352,39 +404,101 @@ impl ResearchService {
                     .filter(|r| job_of(r).is_some_and(|j| j.photo_id == photo))
                     .collect();
                 let had_run = !photo_runs.is_empty();
-                // FP.2: the view follows the photo now in its container. Some view of that
-                // container is out of date and no run for the photo was queued since it was
-                // marked (the latest mark is the weakest condition); never while a run of the
-                // photo is open, and never after its latest run failed (LF.3).
                 let open = photo_runs
                     .iter()
                     .any(|r| matches!(r.state, RunState::Queued | RunState::Running));
-                let latest_failed = photo_runs
+                let latest = photo_runs.iter().max_by_key(|r| (r.queued_at, r.id));
+                let latest_failed = latest.is_some_and(|r| r.state == RunState::Failed);
+                // FP.2: the view follows the photo now in its container. Some view of the photo
+                // is out of date and no run for the photo was queued since it was marked (the
+                // latest mark is the weakest condition); never after its latest run failed (LF.3).
+                let follow_mark = views
                     .iter()
-                    .max_by_key(|r| (r.queued_at, r.id))
-                    .is_some_and(|r| r.state == RunState::Failed);
-                let follow_mark = guide
-                    .views
-                    .iter()
-                    .filter(|v| v.container_id == Some(container))
-                    .filter_map(|v| rows.iter().find(|r| r.view_id == v.id))
-                    .filter(|r| {
-                        r.state == psm_core::domain::illustration::IllustrationState::OutOfDate
-                    })
+                    .filter_map(|v| row_of(v))
+                    .filter(|r| r.state == IllustrationState::OutOfDate)
                     .map(|r| r.changed_at)
                     .max();
-                let follow = !open
-                    && !latest_failed
+                let follow = !latest_failed
                     && follow_mark
                         .is_some_and(|mark| !photo_runs.iter().any(|r| r.queued_at >= mark));
-                if any_open && ready && !drawn && (!had_run || follow) {
-                    out.push(photo);
+                // VW.1: nothing while the photo's preview is not ready (`preparing`) or a run of
+                // the photo is open (its delivery writes every view of the photo, P10).
+                if !ready || open {
+                    continue;
+                }
+                let bare: Vec<i64> = views
+                    .iter()
+                    .filter(|v| row_of(v).is_none())
+                    .map(|v| v.id)
+                    .collect();
+                if drawn {
+                    // VW.1, VW.3: a view without a row gets the photo's drawing re-placed.
+                    let place: Vec<i64> = bare
+                        .into_iter()
+                        .filter(|view| !placed.contains(&(*view, photo)))
+                        .collect();
+                    if !place.is_empty() {
+                        out.push(Candidate {
+                            photo,
+                            kind: RunKind::Place,
+                            views: place,
+                        });
+                    }
+                } else if latest_failed {
+                    // VW.2: the photo's latest run failed: the view shows that failure at once.
+                    if let Some(run) = latest {
+                        for view in bare {
+                            let row = Illustration {
+                                id: 0,
+                                session_id,
+                                item_id,
+                                view_id: view,
+                                drawing_id: None,
+                                source_photo_id: Some(photo),
+                                state: IllustrationState::Failed,
+                                approved: false,
+                                reason: run.error.clone(),
+                                geometry: "{}".into(),
+                                human_points: "{}".into(),
+                                values_snapshot: "{}".into(),
+                                webp_sha: None,
+                                changed_at: now,
+                            };
+                            store::put_illustration(conn, &row, store::DrawingChange::Redrawn)?;
+                            failed.push(FailedView {
+                                view,
+                                photo,
+                                run: run.id,
+                            });
+                        }
+                    }
+                } else if any_open && (!had_run || follow) {
+                    // DI5.2: a photo never drawn (or followed, FP.2) is drawn.
+                    out.push(Candidate {
+                        photo,
+                        kind: RunKind::Draw,
+                        views: Vec::new(),
+                    });
                 }
             }
-            Ok(out)
+            Ok((out, failed))
         })?;
+        for f in &failed {
+            tracing::info!(
+                target: LOG,
+                "illustrator.view_failed session={session_id} view={} photo={} run={}",
+                f.view,
+                f.photo,
+                f.run
+            );
+        }
+        if !failed.is_empty() {
+            self.events
+                .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
+        }
+        let photos: Vec<i64> = candidates.iter().map(|c| c.photo).collect();
         if !settings.auto {
-            self.clear_timers(session_id, &candidates)?;
+            self.clear_timers(session_id, &photos)?;
             return Ok(());
         }
         if published {
@@ -407,9 +521,10 @@ impl ResearchService {
             }
             return Ok(());
         }
-        self.clear_timers(session_id, &candidates)?;
+        self.clear_timers(session_id, &photos)?;
         let quiet_ms = i64::from(settings.quiet_seconds).saturating_mul(1_000);
-        for photo in candidates {
+        for candidate in candidates {
+            let photo = candidate.photo;
             let since = {
                 let mut state = self
                     .state
@@ -421,22 +536,46 @@ impl ResearchService {
                     .entry((session_id, photo))
                     .or_insert(noted_at)
             };
-            if quiet_elapsed(since, now, quiet_ms) {
+            if !quiet_elapsed(since, now, quiet_ms) {
+                continue;
+            }
+            self.state
+                .lock()
+                .map_err(|e| Error::InvalidData(e.to_string()))?
+                .illustrator
+                .quiet
+                .remove(&(session_id, photo));
+            let queued = self.queue_illustrate(
+                session_id,
+                item_id,
+                IllustratorJob {
+                    photo_id: photo,
+                    kind: candidate.kind,
+                    note: None,
+                },
+            )?;
+            // VW.3: a placing run is queued at most once per (session, view, photo) per service
+            // life; recorded only when it was actually queued (P10).
+            if let Queued::Queued(run) = queued
+                && candidate.kind == RunKind::Place
+            {
                 self.state
                     .lock()
                     .map_err(|e| Error::InvalidData(e.to_string()))?
                     .illustrator
-                    .quiet
-                    .remove(&(session_id, photo));
-                self.queue_illustrate(
-                    session_id,
-                    item_id,
-                    IllustratorJob {
-                        photo_id: photo,
-                        kind: RunKind::Draw,
-                        note: None,
-                    },
-                )?;
+                    .placed_views
+                    .extend(
+                        candidate
+                            .views
+                            .iter()
+                            .map(|view| (session_id, *view, photo)),
+                    );
+                for view in &candidate.views {
+                    tracing::info!(
+                        target: LOG,
+                        "illustrator.view_placed session={session_id} view={view} photo={photo} run={run}"
+                    );
+                }
             }
         }
         Ok(())

@@ -43,6 +43,7 @@ use super::{
 };
 use crate::{
     domain::{RunState, Stage},
+    images::source,
     service::ResearchService,
     store::{self, DrawingChange, db},
 };
@@ -865,8 +866,9 @@ impl ResearchService {
         Ok(changed)
     }
 
-    /// DI5.6: views whose container's source photo is no longer the photo of their drawing →
-    /// `out_of_date`, approval and human points cleared. Returns whether any changed.
+    /// DI5.6: views whose source photo (`view_sources`: view → photo) is no longer the photo of
+    /// their drawing → `out_of_date`, approval and human points cleared. Returns whether any
+    /// changed.
     pub(crate) fn mark_out_of_date(
         &self,
         session_id: i64,
@@ -884,12 +886,10 @@ impl ResearchService {
                 ) {
                     continue;
                 }
-                let Some(view) = guide.views.iter().find(|v| v.id == row.view_id) else {
+                if !guide.views.iter().any(|v| v.id == row.view_id) {
                     continue;
-                };
-                let current = view
-                    .container_id
-                    .and_then(|c| sources.get(&c).copied().flatten());
+                }
+                let current = sources.get(&row.view_id).copied().flatten();
                 if current == row.source_photo_id {
                     continue;
                 }
@@ -973,6 +973,7 @@ impl ResearchService {
             return Ok(empty);
         }
         let template = session_view_at(self.store.as_ref(), self.clock.now_ms(), session_id)?;
+        let sources = self.view_sources(session_id, &guide)?;
         let line = self.illustrate_line()?;
         let files = self.illustration_files();
         // LC7 (e): the values of now of every line's field, and each field's label.
@@ -990,13 +991,7 @@ impl ResearchService {
             let container = view
                 .container_id
                 .and_then(|c| template.containers.iter().find(|x| x.id == c));
-            let current = container.and_then(|c| {
-                template
-                    .photos
-                    .iter()
-                    .find(|p| p.slot == Some(c.final_no))
-                    .map(|p| p.photo_id)
-            });
+            let current = sources.get(&view.id).copied().flatten();
             let row = rows.iter().find(|r| r.view_id == view.id);
             let photo = row.and_then(|r| r.source_photo_id).or(current);
             let drawing = row
@@ -1008,10 +1003,23 @@ impl ResearchService {
                 .find(|r| photo.is_some_and(|p| job_of(r).is_some_and(|j| j.photo_id == p)))
                 .and_then(|r| line.get(&r.id))
                 .filter(|_| row.is_none_or(|r| r.state != IllustrationState::Removed));
-            let state = match run_place {
-                Some(place) if place.running => "drawing".to_owned(),
-                Some(_) => "queued".to_owned(),
-                None => row.map_or_else(|| "waiting".to_owned(), |r| state_name(r.state)),
+            let state = match (run_place, row, current) {
+                (Some(place), _, _) if place.running => "drawing".to_owned(),
+                (Some(_), _, _) => "queued".to_owned(),
+                (None, Some(r), _) => state_name(r.state),
+                // VW.1, VW.4: no row; the container is empty, or its photo's preview is not ready
+                // yet, or the photo is in place (drawn by the scan, or by Draw).
+                (None, None, None) => "waiting".to_owned(),
+                (None, None, Some(p)) => {
+                    if self
+                        .store
+                        .research_transaction(|tx| Ok(source(tx, p)?.is_some()))?
+                    {
+                        "ready".to_owned()
+                    } else {
+                        "preparing".to_owned()
+                    }
+                }
             };
             let lines = place::view_lines(&guide, view.id);
             let marks = self.store.research_transaction(|tx| {
@@ -1175,10 +1183,9 @@ impl ResearchService {
             .iter()
             .find(|v| v.id == view_id)
             .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
-        let container = view.container_id.ok_or_else(refused)?;
         let photo = self
-            .container_sources(session_id)?
-            .get(&container)
+            .view_sources(session_id, &guide)?
+            .get(&view.id)
             .copied()
             .flatten()
             .ok_or_else(refused)?;
@@ -1205,15 +1212,9 @@ impl ResearchService {
     pub fn illustration_redraw(&self, id: i64) -> Result<()> {
         let row = self.illustration_row(id)?;
         let guide = self.guide_of_session(row.session_id)?;
-        let container = guide
-            .views
-            .iter()
-            .find(|v| v.id == row.view_id)
-            .and_then(|v| v.container_id)
-            .ok_or_else(refused)?;
         let photo = self
-            .container_sources(row.session_id)?
-            .get(&container)
+            .view_sources(row.session_id, &guide)?
+            .get(&row.view_id)
             .copied()
             .flatten()
             .ok_or_else(refused)?;
