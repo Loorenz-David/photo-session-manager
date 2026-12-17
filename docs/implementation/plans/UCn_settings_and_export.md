@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # UCn — Trust switches stay, export with setup runs (book `08A` §7B.7, §10A; changelog E45; corrections UC25–UC26)
 
-**Tracker:** IMPLEMENTED — 2026-12-17, codex: 18 criterion rows implemented; targeted tests pass, closing checks pass except the declared sandbox-only process/Vision tests.
+**Tracker:** APPROVED — 2026-12-17, opus: review r1 APPROVED_WITH_NOTES; perimeter = declared files across `dad98762`..`02d9855a`; all 18 rows have a boundary test that fails on a wrong outcome; checks green; 5 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on`:
 none — this is the lane's first milestone.)
@@ -167,3 +167,21 @@ As U1 and U2 **Files**.
 ## Review log
 
 - 2026-12-17 implement r1 (codex): U1 keeps each research save in the window settings answer, serialises saves, restores a refused trust switch with its own adjacent error, and logs one value-free settings outcome in the shared save path. U2 exports setup runs under `setup/`, missing-item runs under the numeric id, runs the Tauri command off the async runtime, and shows picker failures. Checkpoints `dad98762`, `1dff5ec0`, plus the closing correction checkpoint in the handoff. Assumptions: a save is logged when `SettingsSetContext::prepare` has completed its file write and any rebuild; a missing-item test deletes an item on a separate SQLite connection with foreign keys disabled because the normal schema prevents this historical state. Deviations: U2 checkpoint also formats U1 Rust files; the tool reader test constructs a zip with the exported layout because the tool test crate has no engine harness. The closing UI gate found the old Designer/Manufacturer suggestion path bypassing the new draft ref; corrected and reran its file. Rust suite failures are the known sandbox-only `cr18_` process tests (`/bin/ps`) and `psm-illustrate` Vision ANE model loads. Clippy, fmt, frontend build/typecheck passed; UI gate has one corrected failure and its file now passes. No owner decision.
+- 2026-12-17 review r1 (opus): **APPROVED_WITH_NOTES.** Perimeter: `git diff --stat dad98762^ 02d9855a` = the 22
+  declared paths (U1, U2, closing correction; plan + handoff). Checks (reviewer run, tree `02d9855a`): vitest
+  `src/features/settings` 69 files / 435 tests, typecheck, `ucn_settings_log::` 3/3, `psm-research --test engine`
+  778/778, `psm-research-tool --test tool` 37/37, `psm-desktop ucn_c7` 1/1, clippy `-D warnings`, fmt — all green;
+  implementer's full-suite stamp stands (sandbox-only `cr18_`/Vision failures, not touched here). Verified correct:
+  `researchSaved` writes only over an existing `qk.settings()` answer after `cancelQueries` (TS.1, C1(a) asserts one
+  `getSettings` across leave/return through `LegacyPages`); `save`, `saveTrust`, `changeSites`, `reset` all run in one
+  `saveQueue` chain and send `currentResearch` at send time (TS.2; C3(b) holds the first answer and sees no second call);
+  trust refusal restores and renders `data-trust-error` directly after `TrustList` (TS.3; ucj_c3c re-derivation as
+  declared in §8); the log line is in `SettingsSetContext::prepare`, which both `App::settings_set` and
+  `AppState::settings_set` call and every research command reaches via `save_research` (TS.4; sorted keys, code only,
+  C4(c) checks the secret never appears); `folder_key` → `Option`, `setup/` for `item_id == 0`, numeric folder for a
+  gone item (EX.2; C5(a)/(d) assert the exact run-folder set; C5(b) byte-equality); `selected_runs` unchanged (EX.1);
+  `research_export` in `spawn_blocking` (EX.3); `pickFolder` inside the `try` (C8). Assumptions: none contradicts 08A
+  §7B.7 / §10A. H1–H8 hold (export and log logic in crates, the command stays thin; no value in logs). Notes N1–N5 in
+  `docs/implementation/backlog_uc_1217/UCn_settings_and_export.md` (N1: two quick switches + refusal can show an
+  unsaved switch as on; N2: `ucn_c7` date is TZ-bound; N3: C6 on a hand-built zip; N4: `saved` logged before
+  `apply_settings`; N5: notes path).
