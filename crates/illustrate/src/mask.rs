@@ -91,6 +91,17 @@ impl Mask {
         }
         out
     }
+    /// SL.4: a `width × height` mask, all off, with this mask copied at (`at.x0`, `at.y0`).
+    /// This mask must be `at`'s size and `at` must lie inside the new mask (the caller checks).
+    pub fn placed(&self, at: PxBox, width: u32, height: u32) -> Self {
+        let mut out = Self::new(width, height);
+        for y in 0..self.height {
+            for x in 0..self.width {
+                out.set(at.x0 + x, at.y0 + y, self.get(x, y));
+            }
+        }
+        out
+    }
     pub fn resized(&self, width: u32, height: u32) -> Self {
         let mut out = Self::new(width, height);
         if self.width == 0 || self.height == 0 {
@@ -148,5 +159,28 @@ mod uca_tests {
         assert!((stats.fill - 200.0 / 5_000.0).abs() < 1e-12);
         assert!((stats.offset.0 - (20.0 - 50.0) / 100.0).abs() < 1e-12);
         assert!((stats.offset.1 - (10.0 - 25.0) / 50.0).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod uck_tests {
+    use super::*;
+    #[test]
+    fn uck_c2b_placed_copies_only_set_pixel() {
+        let mut mask = Mask::new(3, 2);
+        mask.set(2, 1, true);
+        let placed = mask.placed(
+            PxBox {
+                x0: 4,
+                y0: 5,
+                x1: 6,
+                y1: 6,
+            },
+            10,
+            10,
+        );
+        let mut expected = Mask::new(10, 10);
+        expected.set(6, 6, true);
+        assert_eq!(placed, expected);
     }
 }

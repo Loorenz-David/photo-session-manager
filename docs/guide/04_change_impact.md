@@ -513,3 +513,5 @@ also `features/workspace/DrawingFrameEditor.tsx` (the window's opening values). 
 **Research export folders (UCn, 2026-12-17).** Change a run's folder in `crates/research/src/export.rs` → check `crates/research-tool/src/export_reader.rs` and its `item_dir` value. The setup assistant's runs have item id 0 and live under `setup/`.
 
 **Research settings saves (UCn, 2026-12-17).** A Settings › Research save must update the window's kept `qk.settings()` answer through `researchSaved` in `lib/query/reads.ts`; the shared `SettingsSetContext::prepare` logs one `settings.saved` outcome for saves from both the app and Tauri state.
+
+**The cut-out ↔ the framing box (UCk, 2026-12-17).** A changed framing changes the second look: `psm_illustrate::framed::framed_box` uses the research crop's pixel rule (`ResearchImage::crop_of`), so a change to that rule or to `source_box` changes which area the cut-out looks at again. A change to `choose` changes both looks. Tests fake the cut-out with `FakeCutout::by_size`, keyed by the whole render's and the framed box's sizes.

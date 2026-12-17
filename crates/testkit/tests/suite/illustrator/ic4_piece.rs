@@ -42,7 +42,7 @@ const D: &str = "custom.depth_dimension";
 /// The fixture's framing of shot 1: on the table (Normal, shape `original`).
 const ON_TABLE: (f64, f64, f64, f64) = (0.30, 0.25, 0.40, 0.40);
 
-fn fixture(path: &str) -> Vec<u8> {
+pub(super) fn fixture(path: &str) -> Vec<u8> {
     std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../illustrate/fixtures")
@@ -99,8 +99,8 @@ pub(super) struct S {
     pub(super) a: TestApp,
     pub(super) session: i64,
     item: i64,
-    shots: [i64; 2],
-    front: i64,
+    pub(super) shots: [i64; 2],
+    pub(super) front: i64,
     side: i64,
 }
 
@@ -330,10 +330,10 @@ impl S {
         self.settle();
         photo
     }
-    fn db(&self) -> rusqlite::Connection {
+    pub(super) fn db(&self) -> rusqlite::Connection {
         rusqlite::Connection::open(self.a.app.paths.db()).unwrap()
     }
-    fn illustration(&self, view: i64) -> i64 {
+    pub(super) fn illustration(&self, view: i64) -> i64 {
         self.db()
             .query_row(
                 "SELECT id FROM illustrations WHERE session_id=?1 AND view_id=?2",
@@ -343,7 +343,7 @@ impl S {
             .unwrap()
     }
     /// The `illustrate` runs of `photo`, oldest first: (id, kind, note, state).
-    fn runs(&self, photo: i64) -> Vec<(i64, String, Option<String>, String)> {
+    pub(super) fn runs(&self, photo: i64) -> Vec<(i64, String, Option<String>, String)> {
         let conn = self.db();
         let mut stmt = conn
             .prepare(
@@ -374,7 +374,7 @@ impl S {
         .collect()
     }
     /// The `cutout` unit's output of run `run`, and whether it was copied from an earlier run.
-    fn cutout_of(&self, run: i64) -> (Json, bool) {
+    pub(super) fn cutout_of(&self, run: i64) -> (Json, bool) {
         self.db()
             .query_row(
                 "SELECT output, reused_from_run_id IS NOT NULL FROM research_stage_outputs \
@@ -390,14 +390,14 @@ impl S {
             .unwrap()
     }
     /// The stored cut-out mask's bytes of run `run`.
-    fn mask_bytes(&self, run: i64) -> Vec<u8> {
+    pub(super) fn mask_bytes(&self, run: i64) -> Vec<u8> {
         let (output, _) = self.cutout_of(run);
         let sha = output["mask"].as_str().expect("a mask");
         std::fs::read(psm_research::files::ResearchFiles::new(&self.a.app.paths.root).path(sha))
             .unwrap()
     }
     /// The step summaries of run `run` that start with "Cut out the piece".
-    fn cutout_steps(&self, run: i64) -> Vec<String> {
+    pub(super) fn cutout_steps(&self, run: i64) -> Vec<String> {
         let conn = self.db();
         let mut stmt = conn
             .prepare("SELECT summary FROM research_steps WHERE run_id=?1 ORDER BY seq")
@@ -491,6 +491,9 @@ fn ic4_c5b_no_framing_keeps_the_object_nearest_the_centre() {
 /// UCc re-derivation (CS.1): old = a framing around nothing sends the whole photo to the style
 /// call and the check runs without the backstop; new = no style call, the run `failed` with
 /// `NO_PIECE_REASON`, the view `failed` with it (CS.1 replaces IMG's whole-frame style input).
+/// UCk re-derivation (SL.4): the second look on the framed area also finds nothing (the fake's
+/// 100 × 100 masks are not the crop's size): the output gains `"framed_seen": 0` and the step
+/// says so.
 #[test]
 fn ic4_c5c_framing_around_nothing_finds_no_piece() {
     let s = sideboards(5);
@@ -500,12 +503,14 @@ fn ic4_c5c_framing_around_nothing_finds_no_piece() {
     let (output, _) = s.cutout_of(run);
     assert_eq!(
         output,
-        json!({"mask": null, "by": null, "seen": 2,
+        json!({"mask": null, "by": null, "seen": 2, "framed_seen": 0,
                "error": "no object inside the framing (2 seen)"})
     );
     assert_eq!(
         s.cutout_steps(run),
-        ["Cut out the piece: no object inside the framing (2 seen)"]
+        [
+            "Cut out the piece: no object inside the framing (2 seen), nor on the framed area (0 seen)"
+        ]
     );
     assert!(
         s.a.research_fakes().image.requests().is_empty(),
@@ -803,7 +808,7 @@ impl std::io::Write for LogBytes {
     }
 }
 /// Runs `f` with the log lines it writes on this thread collected.
-fn logged(f: impl FnOnce()) -> String {
+pub(super) fn logged(f: impl FnOnce()) -> String {
     let output = LogBytes::default();
     let buffer = output.0.clone();
     psm_testkit::logs::keep_log_sites_interested();
