@@ -272,6 +272,10 @@ search muted (E12) most values cannot leave low. Decided with the owner (2026-12
    it reaches the shop (as E25 did for drawings). H1 unchanged: the publish confirmation remains the recorded
    confirmation.
 6. Turning a field's trust off puts its unchecked suggestions back in the list.
+7. **A switch's change stays** (owner 2026-12-17, changelog E45; defect). It is saved at once; leaving Settings and
+   coming back shows it as saved, and no later change (another switch, Save) ever sends an older copy of the research
+   settings. A refused save says why beside the switches and the switch shows its old state. Each settings save is logged
+   (which block, saved or refused).
 
 One predicate decides "waits for review" (untrusted, or a conflict) and every count and list uses it: the backend's
 "n to review", the sessions list and header, the form's tab, badge and landing.
@@ -352,6 +356,9 @@ form snapshot the run started from; the values it wrote; and what the photograph
 each (accepted, cleared, edited to what: `research_feedback`), plus the settings snapshot. Plain
 JSON and JPEG, one sub-folder per item, readable without the app. **It never contains a secret, a
 RAW, or a photo that is `deleted` at export time.**
+Runs with no item (the Views assistant's setup runs) are exported in their own `setup/` sub-folder; a run whose
+item no longer exists keeps its item id as the folder name. An export never fails because of one such run (owner
+2026-12-17, changelog E45; defect).
 
 **On the dev Mac.** A command-line tool in the repo reads an export and prints, per stage and
 overall: suggestions accepted unchanged, edited, cleared, not determined; attribution right or

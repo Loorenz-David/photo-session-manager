@@ -837,7 +837,46 @@ Approve, Place points, Send back, Redraw, Frame). Place points and the large vie
 column), not behind it. These drawings count in the tab's badge and make the form open on the AI review tab like
 research suggestions do; they never hold back "All checked" or the writer. With nothing to show the section is absent.
 
+## 30. A person in the shot, shots already in place, and choosing the shot (owner 2026-12-17, changelog E44)
+
+Evidence `evidence/usage_2026-12-17.md` §1–2. The owner: many drawings "end up with drawings failed, I try tapping draw
+but still says drawing fails" ("could not find the piece in the photo", often on the second view); "there should be the
+possibility of telling the illustrator use this shot instead for rare cases where I want to manually override the
+automatic behaviour"; "I have just created the template and place the pictures I already took and it says waiting for
+shot x but I already took it and placed it on the container."
+
+1. **A second look on the framed area.** When the cut-out finds no object inside the photo's framing (the owner standing
+   at the side of the frame is taken as the only object; 8 of 8 failed photos), the cut-out looks again at the **framed
+   area alone** (the photo cropped to its framing box) and chooses there by the same rule (inside the framing, nearest its
+   centre; a valid tap wins); the mask is placed back on the whole photo. Only when the second look also finds nothing
+   does the run fail with "Could not find the piece in the photo" (§28.4, CS.1 unchanged otherwise). The run's step says
+   which look found the piece ("…found on the framed area"). No paid call is added.
+2. **Every view with a photo in its container gets a card that says so; none stays "waiting".** The decision is per view,
+   not per photo. A view without a drawing whose container (or chosen shot, 4.) holds a ready photo:
+   - the photo already has an AI drawing in this session (another view, an earlier guide or set) → the view gets that
+     drawing, its own lines placed (a placing run, no new style call);
+   - the photo's latest run failed → the view shows **Failed** with that reason (Redraw and Use another shot offered);
+   - otherwise the photo is queued as today (quiet time, auto setting, published sessions untouched, §18).
+   This holds after a guide or set save that adds or replaces a view, after a session takes a template (or another rule)
+   when photos are already there, and after photos are dropped into containers. A template edit (its shots, presets or
+   order) notes the sessions of that item type, as a guide save does (LN2). Views left waiting by the 12-17 set edit come
+   right on the first scan after the update, with no step by the owner.
+3. **Waiting says what it waits for.** "Preparing shot N…" while the container holds a photo whose preview is not ready
+   yet; "Waiting for shot N" only when the container is empty. A waiting card offers **Use another shot**.
+4. **Use another shot** (the owner's override, rare). On every drawing card (the strip, the large view, the AI review's
+   Drawings section, §29), in every state but drawing: **Use another shot** opens the session's photos (Main first, then
+   condition and unreviewed; deleted never) with the photo in use marked; the one picked becomes the view's photo and is
+   drawn at once (Draw's rule: an AI drawing of that photo in this session is re-placed for this view, else a new drawing).
+   The choice is kept per view (session, view) and wins over the container: re-ordering or retaking the container's shot
+   does not change it. While it is in force the card says "Shot chosen by you" and offers **Back to shot N**, which drops
+   the choice and follows the container again (§27.7). A chosen photo that is deleted or classified out drops the choice
+   by itself. Mac only; the phone shows the view's drawing as before.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E44 (2026-12-17, owner after the second work day).** §30: a second look on the framed area when the cut-out finds no
+  object in the framing (a person at the side of the shot); a view with a photo in its container is never left waiting
+  (per view: reuse the photo's drawing, show its failure, or queue); "Preparing shot N…" vs "Waiting for shot N"; template
+  edits note sessions; **Use another shot** per view with **Back to shot N**.
 - **E41 (2026-12-16, owner: one place to confirm all AI content).** §29: a Drawings section at the end of AI review
   (needs points, needs check, failed, and to check while approval is on), same card and actions, large view inside the
   form; counts in the badge, never holds back the writer.

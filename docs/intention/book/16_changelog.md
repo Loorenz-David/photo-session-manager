@@ -1059,6 +1059,22 @@ only when a set field is empty, the item's drawing per view with a live refresh,
 open, continuous scan, timeouts, system-held tape, power re-read), the Mac kept awake while measuring (owner accepts the
 battery cost). Corrections UC18–UC20.
 
+E44. **2026-12-17 — Owner after the second work day: a person in the shot, shots already in place, choosing the shot**
+(08D §30). "Many items … end up with drawings failed, I try tapping draw but still says drawing fails" ("could not find
+the piece in the photo", often the second view); "it says waiting for shot x but I already took it and placed it on the
+container"; "the possibility of telling the illustrator use this shot instead". The log and DB showed 26 of 62 cut-outs
+failing (0–1 a day before): the owner stands at the side of the frame and Vision takes him as the only object; on the
+framed area alone it finds the piece in 8 of 8 photos. Views added by a set edit or a template made after the shots stayed
+waiting because the trigger decides per photo. A second look on the framed area; per-view cards that never stay waiting;
+"Preparing shot N…"; template edits note sessions; Use another shot with Back to shot N. Corrections UC21–UC24
+(`docs/implementation/corrections_2026-12-17.md`).
+
+E45. **2026-12-17 — Defects: trust switches that do not stay, an export that fails** (08A §7B.7, §10A). "For the
+researcher I placed the fields … it shouldn't ask for approval but it doesn't seem to be saving … when I go back to
+settings … the fields still show as ask"; "I was not able to export the researcher". Settings › Research saved without
+updating the window's kept settings, so the next change sent an old copy; the export stopped on the Views assistant's
+setup runs (no item). Corrections UC25–UC26.
+
 D41. **2026-12-12 — Any input the photographer makes is Manager activity, through one central signal** (09D MC-MG9
 §1 (d), §15 entry 12; 10I §Time in Manager). Owner, after the Manager track (PR #41) merged into the tape branch:
 "the whole form (property and measurement) counts as start recording time for the task in manager … any form of input
