@@ -1,0 +1,389 @@
+# Usage corrections 2026-12-17 (lane `uc_1217`) — master plan (v1, 2026-12-17)
+
+Rows **UC21–UC26** of `docs/implementation/corrections_2026-12-17.md`, nothing else. Branch `feature/uc-2026-12-17`,
+worktree `~/Desktop/Developer/Photo-Session-Manager-uc2`, from `main` 638be4f4 plus `bcd88806` (book amendments, the
+corrections list, the evidence, the planner prompt).
+
+## 1. Goal
+After the owner's work day of 2026-12-17: Settings › Research trust switches that stay saved and an export that never
+fails on a setup run (UC25–UC26); a second look on the framed area when the cut-out finds nothing inside the framing
+(UC21); views that never stay "waiting" while their container holds a photo, and waiting words that say what they wait
+for (UC22–UC23); the owner's "Use another shot" per view with "Back to shot N" (UC24). Semantics live in book
+`08D_dimension_illustrator.md` §30 (E44; built on §27, §28.4, §29) and `08A_research_agent.md` §7B.7 and §10A (E45).
+This file never restates them; it fixes names, the contracts where the book leaves a mechanism open, sequencing and
+the test rules.
+
+## 2. Sources of truth
+| Content | Where |
+|---|---|
+| What must happen | book `08D` §30 (and §18, §27, §28.4, §29); `08A` §7B.7, §10A; changelog `16_changelog.md` E44, E45 |
+| Numbers, causes, code lines | `docs/intention/evidence/usage_2026-12-17.md` (verified by this planner on `bcd88806`, §5 below) |
+| The rows of this lane | `docs/implementation/corrections_2026-12-17.md` |
+| Earlier names and contracts (reused, never renamed) | `master_plan_uc_illustrator.md` §4 (registry), §6 LF, CD, RT, QS, FP, CS, RV, FR; `master_plan_uc_review.md` §4.5, §6 D-R15 (UCj); `master_plan_illustrator.md` §5 DI5, IS, PC, TP |
+| Process | `docs/process/flow.md` §4, §4A, §5, §7A, §9, §10, log v1.9 |
+| Fast data, instant actions | `docs/guide/03_rules_and_principles.md` §Fast data, §Instant actions; `docs/guide/05_working.md` |
+| This lane's names, contracts, choices, order | this file |
+| One milestone's units, criteria, files, try-out | `plans/UCn_settings_and_export.md`, `plans/UCk_cutout_second_look.md`, `plans/UCl_views_never_wait.md`, `plans/UCm_use_another_shot.md` |
+
+**Fold-back rule.** A semantic change amends the book (the orchestrator, from an owner answer); a name or contract
+change amends this file; never a plan patched into divergence.
+
+## 3. Process (flow §10 applies; these add to it)
+- **No mechanism-inventory session** (as for the two earlier usage-correction lanes): §6 stands in for it.
+- **Milestones of units.** One runner phase per milestone; units of ≤ 8 criteria; a `CHECKPOINT (not approved):` commit
+  after each unit; one review, one fix budget, one narrative per milestone. Recorded reason for milestones above 8
+  criteria (charter): the owner fixed four milestones for one unattended run; every unit stays ≤ 8.
+- **Strictly sequential** (`phases_uc_1217.txt`): `UCn_settings_and_export` → `UCk_cutout_second_look` →
+  `UCl_views_never_wait` → `UCm_use_another_shot`. Each needs the previous plan's Tracker line APPROVED.
+- **Implementers** (flow log v1.9): `UCm_use_another_shot` carries `implementer: opus`; the others carry none (runner
+  default), as the planner prompt fixes them. Never `fable`. **Difficulty** `high`: UCl. **Projection** `yes`: UCl only.
+- **Row ids** `UC<x>·C<n>(<row>)` (e.g. `UCl·C3(b)`), numbered once per milestone across its units; tests named after
+  their row (`ucl_c3b_<slug>`). Reviewer notes: `docs/implementation/backlog_uc_1217/<id>.md` (new folder, made by the
+  first reviewer).
+- **Tests** (flow §4): one behaviour test per row at the boundary the row names; unit tests only for a plan's **Core
+  mechanisms**. Never OpenAI, Shopify, Capture One, Bluetooth or **Apple Vision** in a new test: the cut-out is always a
+  `FakeCutout` (the second look with `FakeCutout::by_size`, §4.2); research engine rows use `psm_research::fakes`; app
+  rows `psm_testkit::TestApp`; window rows mocked services.
+- **Test runs** (flow §4A, §10): per unit its **Unit test commands**; the full gate (§11) **once** at the end of each
+  milestone (every milestone here changes app files).
+- **Schema:** additive only, by `CREATE TABLE IF NOT EXISTS` in `crates/infra/src/sqlite/ensure.rs`
+  (`ensure_illustrator_tables` ~126), never a numbered migration. The corrections list's "(migration)" for UC24 resolves
+  to that (§4.4).
+- **Guide** (flow §7A): each plan names its guide files; `docs/guide/04_change_impact.md` is append-only.
+- **Contract system:** the owner's `Application_contracts` are not applied in this repo (CLAUDE.md); the charter's
+  standing rules and `docs/guide/03_rules_and_principles.md` are the baseline. Implementers re-emit nothing.
+
+## 4. Names (registry; exact; new unless marked)
+
+### 4.1 UCn — trust switches stay, export with setup runs
+- Window (`apps/desktop/src/features/settings/ResearchSection.tsx`): every research-block save (the Save button `save`,
+  a trust switch `saveTrust`, a site command's answer `changeSites`, `reset`) ends by writing the kept settings answer
+  through one new helper `keepResearch(saved: ResearchSettings)` = `windowClient().setQueryData(qk.settings(), s => s ?
+  { ...s, research: saved } : s)` (after `cancelQueries` of that key, as `writeAnswer` does) — new export of
+  `apps/desktop/src/lib/query/reads.ts` named `researchSaved(saved)`.
+- Saves of the research block are **serialised**: one promise chain per section (`saveQueue`), each save built from the
+  section's state at send time, after the previous save answered.
+- The trust refusal line: a new `<p role="alert" data-trust-error>` rendered **directly after** the `TrustList` of
+  Settings › Research; the section's bottom error line no longer shows trust refusals.
+- Log line (target `psm::settings`, new): `settings.saved blocks=<k1,k2,…> outcome=saved` or `settings.saved
+  blocks=<…> outcome=refused code=<code>` — `blocks` = the patch's top-level keys, sorted, comma-joined; `code` = the
+  error's `code_and_data` code. Never a value. Emitted once per settings save from the shared save path both callers run
+  (`SettingsSetContext::prepare` / `App::apply_settings` in `crates/integrations/src/lib.rs`, used by
+  `App::settings_set` ~1723 and by `apps/desktop/src-tauri/src/state.rs` `AppState::settings_set` ~22), never from a
+  command.
+- Export (`crates/research/src/export.rs`): `pub const SETUP_FOLDER: &str = "setup"`; a run's folder is
+  `setup/run-<id>/` when `run.item_id == 0`, `<item id>-<folder key>/run-<id>/` when the item exists (today),
+  `<item id>/run-<id>/` when the item row is gone. `store::folder_key` (`crates/research/src/store.rs` ~885) becomes
+  `-> Result<Option<String>>` (`.optional()`); its one production caller is `export_run`.
+- `research_export` (`apps/desktop/src-tauri/src/commands/research.rs` ~490) runs the export inside
+  `tauri::async_runtime::spawn_blocking` (as `settings_get`).
+- `ExportResearch.run` (`ResearchSection.tsx` ~81): `pickFolder` inside the `try`; its failure text in the existing
+  `data-export-error` line.
+
+### 4.2 UCk — second look on the framed area (`crates/illustrate`, no `psm-*` dependency, HD7)
+- `crates/illustrate/src/cutout.rs`: `pub const NO_FOREGROUND: &str = "no foreground found"` (used by `FakeCutout` and
+  `vision.rs` in place of the literal); `FakeCutout::by_size(answers: Vec<((u32, u32), Vec<Mask>)>) -> FakeCutout` —
+  answers, for an input image of size (w, h) read with `image::image_dimensions`, the instances registered for that
+  size (an unregistered size or an unreadable file → `IllustrateError::Cutout(NO_FOREGROUND)`), then `choose` as today;
+  `FakeCutout::received(&self) -> Vec<(u32, u32)>` — the input sizes in call order (`(0, 0)` for an unreadable input).
+  The existing constructors `new`, `instances`, `failing` keep answering every input the same and record too.
+- New `crates/illustrate/src/framed.rs`: `pub enum Look { Whole, Framed }`; `pub struct Looked { pub cut: Cut, pub
+  look: Look }`; `pub struct NotFound { pub error: IllustrateError, pub framed_seen: Option<u32> }`;
+  `pub fn framed_box(frame: NormBox, width: u32, height: u32) -> PxBox` (the pixel rule of `ResearchImage::crop_of`,
+  `crates/research/src/images.rs` ~85: x0 = floor(x0·w), y0 = floor(y0·h), width = ceil((x1−x0)·w) clamped to ≥ 1 and
+  ≤ w − x0, same for height); `pub fn cut_with_second_look(cutout: &dyn Cutout, photo: &Path, hint: &CutHint, scratch:
+  &Path) -> Result<Looked, NotFound>`.
+- `crates/illustrate/src/mask.rs`: `Mask::placed(&self, at: PxBox, width: u32, height: u32) -> Mask` — a `width ×
+  height` mask, all off, with `self` copied at (`at.x0`, `at.y0`); `self` must be `at`'s size (else `None`-like
+  refusal is the caller's: `cut_with_second_look` checks first).
+- `crates/research/src/illustrator/run.rs`: `PIECE_RULE` 1 → **2** (the cut-out unit's identity; illustrate runs reuse
+  no unit today, `earlier_run: None` ~649, so this only keeps identities honest); the cut-out unit output gains
+  `"look": "whole" | "framed"` on success and `"framed_seen": <n> | null` on failure.
+- Step words (the run's trace, `Stage::Style`, exact): first look found → unchanged ("Cut out the piece: kept the object
+  inside the framing (n seen)" etc.); second look found → **"Cut out the piece: kept the object inside the framing, found
+  on the framed area (n seen)"** (`n` = the second look's `seen`; a tap: "kept the object you tapped, found on the framed
+  area (n seen)"); both looks nothing → **"Cut out the piece: no object inside the framing (n seen), nor on the framed
+  area (m seen)"**. The run's failure stays `place::NO_PIECE_REASON` (CS.1).
+
+### 4.3 UCl — views never wait; Preparing shot N
+- `ResearchService::view_sources(&self, session_id: i64, guide: &DimensionGuide) -> Result<HashMap<i64 /*view*/,
+  Option<i64> /*photo*/>>` (`crates/research/src/illustrator/trigger.rs`, `pub(crate)`) — in UCl: the photo in the
+  view's container (`container_sources`); every per-view reader uses it: `views_of_photo` (`run.rs` ~65),
+  `mark_out_of_date` (`actions.rs` ~870, now taking the view map), `scan_session` (`trigger.rs` ~290),
+  `illustrations_list_of` (`actions.rs` ~930), `illustration_draw` (~1170), `illustration_redraw` (~1205). UCm makes it
+  honour the stored choice (§4.4).
+- `IllustratorLive.placed_views: BTreeSet<(i64 /*session*/, i64 /*view*/, i64 /*photo*/)>` (`trigger.rs` ~29) — VW.3's
+  once-per-service-life guard.
+- `IllustrationCard.state` (`illustrator/api.rs` ~30) gains **`"preparing"`** and **`"ready"`** (VW.4). No new field.
+- Template writes note the item type (VW.5): `apps/desktop/src-tauri/src/commands/templates.rs` `announce` (~332) gains
+  the written template's item type and calls `IllustratorApi::guide_saved(item_type)` (`illustrator/api.rs` ~253, the
+  existing LN2 entry) when the write succeeded and the engine exists; the item type is resolved **before** the write
+  from the id the command was given (template id, container id or rule id → `templates.item_type`) by a new
+  `psm_core::services::templates::TemplatesService::item_type_of(&self, of: TemplateRef) -> Result<Option<String>>`
+  with `pub enum TemplateRef { Template(i64), Container(i64), Rule(i64) }` (new, `crates/core/src/services/templates.rs`).
+- Card words (`apps/desktop/src/features/workspace/drawingWords.ts`, new entries in a `SHOT_WORDS` object, exact):
+  waiting → **"Waiting for shot N"** (no shot: **"Waiting for its shot"**); preparing → **"Preparing shot N…"** (no
+  shot: **"Preparing its shot…"**); ready → **"Shot N is ready"** (no shot: **"Its shot is ready"**). `wordsOf`
+  (`DimensionCard.tsx` ~50) reads them; `actionsOf` (~66): `preparing` → `[]`, `ready` → `['draw']`.
+- Log lines (`psm::illustrator`): `illustrator.view_placed session=<id> view=<id> photo=<id> run=<id>` (VW.2 place run
+  queued for a view); `illustrator.view_failed session=<id> view=<id> photo=<id> run=<failed run id>` (VW.2 failed row
+  written).
+
+### 4.4 UCm — Use another shot
+- Table (new, in `ensure_illustrator_tables`): `illustration_shot_choices (session_id INTEGER NOT NULL, view_id INTEGER
+  NOT NULL, photo_id INTEGER NOT NULL, chosen_at INTEGER NOT NULL, PRIMARY KEY(session_id, view_id))`.
+- Store (`crates/research/src/store.rs`): `shot_choice_set(conn, session_id, view_id, photo_id, at)`,
+  `shot_choice_drop(conn, session_id, view_id) -> Result<bool>`, `shot_choices(conn, session_id) -> Result<HashMap<i64
+  /*view*/, i64 /*photo*/>>`.
+- Actions (`illustrator/actions.rs`): `pub fn illustration_shot_choose(&self, session_id: i64, view_id: i64, photo_id:
+  i64) -> Result<()>`; `pub fn illustration_shot_follow(&self, session_id: i64, view_id: i64) -> Result<()>`.
+  `IllustratorApi::{shot_choose, shot_follow}` (`illustrator/api.rs`, `api_impl.rs`).
+- Commands (`apps/desktop/src-tauri/src/commands/illustrations.rs`): `illustration_shot_choose(session_id, view_id,
+  photo_id) -> ()`, `illustration_shot_follow(session_id, view_id) -> ()`, each `research_unavailable` without the
+  engine; registered where `illustration_draw` is; refusals through `code_and_data` (`illustration_busy`, RT.1;
+  `illustration_action_refused`).
+- DTO: `IllustrationCard.chosen_photo_id: Option<i64>` — the stored choice in force (§6 SC.2), else `None`.
+- TS (`apps/desktop/src/services/illustrations.ts`): `illustrationShotChoose(sessionId, viewId, photoId)`,
+  `illustrationShotFollow(sessionId, viewId)`, filed as ACTION in `lib/query/readGuard.ts`.
+- UI: `DimensionAction` gains `'use_another_shot'` (label **"Use another shot"**) and `'back_to_shot'` (label
+  **"Back to shot N"**, no shot: **"Back to its shot"**); new `apps/desktop/src/features/workspace/ShotPicker.tsx`
+  (dialog titled **"Use another shot for <view name>"**, the in-use photo marked **"In use"**); card line **"Shot chosen
+  by you"** (`data-shot-chosen`). Words in `drawingWords.ts` `SHOT_WORDS`.
+- Log lines (`psm::illustrator`): `illustrator.shot_chosen session=<id> view=<id> photo=<id>`;
+  `illustrator.shot_followed session=<id> view=<id>`; `illustrator.shot_dropped session=<id> view=<id> photo=<id>
+  reason=deleted|moved`.
+
+### 4.5 Test homes (stems; new files registered in their `main.rs` / `mod.rs`)
+| Milestone | Rust | Window |
+|---|---|---|
+| UCn | `crates/research/tests/engine/ucn_export.rs`; `crates/research-tool/tests/tool/ucn_setup_export.rs`; `crates/testkit/tests/suite/ucn_settings_log.rs`; desktop test `ucn_c7_research_export_with_a_setup_run` in `apps/desktop/src-tauri/src/lib.rs` | `features/settings/__tests__/ucn_trust_saved.test.tsx`, `features/settings/__tests__/ucn_export_picker.test.tsx` |
+| UCk | `crates/illustrate/tests/engine/uck_second_look.rs`; inline unit tests in `framed.rs` and `mask.rs`; `crates/testkit/tests/suite/illustrator/uck_second_look.rs` | — |
+| UCl | `crates/testkit/tests/suite/illustrator/ucl_views.rs`, `ucl_cards.rs`; desktop test `ucl_c6_template_writes_note_the_item_type` in `apps/desktop/src-tauri/src/lib.rs` | `features/workspace/__tests__/ucl_card_words.test.tsx` |
+| UCm | `crates/testkit/tests/suite/illustrator/ucm_shot_choice.rs`; desktop test `ucm_c6_shot_commands_reach_the_app` in `apps/desktop/src-tauri/src/lib.rs` | `features/workspace/__tests__/ucm_use_another_shot.test.tsx` |
+
+## 5. What planning found (verified on `bcd88806`, 2026-12-17)
+- **UC25:** confirmed. `ResearchSection.save` (~222) and `saveTrust` (~242) call `saveResearchSettings`
+  (`services/settings.ts` ~32) and never write `qk.settings()`; `LegacyPages` (~281) passes `saved.research` (the kept
+  answer, `staleTime: Infinity`, `lib/query/client.ts`) and the section's `useEffect` (~167) only copies a changed prop.
+  **Also found:** the site commands (`research_site_add/remove/reorder`, `commands/research.rs` ~463–488, saved by
+  `save_research`) and `research_settings_reset` (~456) save the research block too and leave the kept answer stale the
+  same way, so a later Save would send the old sites; they are in scope (§7B.7 "no later change … ever sends an older
+  copy"). `PhoneSection` (~98) and `StorageSection` (~80) write the kept answer (the pattern). `WriterSection` only reads
+  `research` (providers, prices): not affected. Nothing logs a settings save (`settings_set` ~246).
+- **UC26:** confirmed. `setup_run` (`illustrator/setup.rs` ~1188) inserts `item_id 0, session_id 0`, trigger `Setup`;
+  `selected_runs` (`export.rs` ~144) keeps them by date; `export_run` (~161) calls `store::folder_key` (~885,
+  `query_row` without `.optional()`) → error → whole export dropped (`export` ~331 deletes the partial folder).
+  `feedback_since(conn, 0, …)` returns nothing (harmless). The R9 tool's reader (`crates/research-tool/src/
+  export_reader.rs` ~101) walks every `run-*` folder at any depth, so `setup/run-<id>/` reads with `item_dir` "setup".
+- **UC21:** confirmed. `Runner::cutout` (`run.rs` ~211) renders the whole photo (`render_whole`, 2048), maps the
+  composition to `NormBox` (`source_box`), calls `svc.cutout.cut`; `NothingInFrame` → no mask → CS.1 failure.
+  `VisionCutout` (`vision.rs` ~110) returns masks at the input image's size (`generateScaledMaskForImage…`,
+  `refine` on the same `rgb`); "no foreground found" is a `Cutout(String)` text. `ResearchImage::crop_of` (~85) already
+  crops a research copy by a normalised box. **Illustrate runs reuse no unit** (`run.rs` ~649 `earlier_run: None`;
+  `stages.rs` ~537 reuse needs an earlier run): the evidence's "no reused unit" holds; the corrections list's "unit
+  identity: add the rule version" is already the case (`PIECE_RULE` in the identity) — bumped to 2 anyway (§4.2).
+  `FakeCutout` (`cutout.rs`) ignores its input today; 22 call sites use `new`/`instances`/`failing` (kept as they are).
+- **UC22:** confirmed. `scan_session` (`trigger.rs` ~290) decides per photo (`any_open && ready && !drawn && (!had_run
+  || follow)`); rows are written only at delivery for `views_of_photo` at the run's `go` (`run.rs` ~709).
+  `illustrations_list_of` (~930) gives `waiting` to a view with no row and no open run, whatever its container holds.
+  Guide and set saves already note the item type's sessions (`commands/dimension_guide.rs` `guide_save` ~290 →
+  `guide_saved`, LN2); template writes (`commands/templates.rs` `write` ~343, `editor_run` ~354, `rules_write` ~756,
+  `rules_editor_run` ~766, all through `announce` ~332) only tell the kept views. A place run keeps the approval of a
+  view whose drawing it re-places (`run.rs` `result`, `approved: kind == Place && previous.approved`). A failed row has
+  no WebP, so `put_illustration` records no "changed after publishing" for it (`store.rs` ~989).
+  `template_rules::settle` (~1041) changes a session's rule during a read with no event; a rule change follows a value
+  change, which already notes the session (`HistoryChanged`/`SessionChanged`, `integrations/src/lib.rs` ~2330), and a
+  new template for the item type is a template write (VW.5), so `settle` is left unchanged.
+- **UC23:** confirmed. Readiness = `images::source` (an adjusted preview of the current generation, `images.rs` ~174),
+  the trigger's `ready`. `DimensionCard.wordsOf` (~50) says "waiting for shot N" for every `waiting` card; `actionsOf`
+  (~66) gives a waiting card no action.
+- **UC24:** no stored per-view source exists; `illustrations` has `UNIQUE(session_id, view_id)` and its rows are
+  deleted by set edits (`crates/infra/src/sqlite/guide.rs` `set_replace` ~797), and a view without a drawing has no row,
+  so the choice gets its own table (§4.4). Photo classes are `unreviewed`, `main`, `condition`, `deleted`
+  (`crates/core/src/domain/photo.rs` ~43); "classified out" = `deleted` (or moved to another session).
+
+## 6. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
+
+### TS — Trust switches stay (08A §7B.7; UC25) — UCn
+1. Every save of the research block from Settings › Research — Save, a trust switch, add/remove/reorder a site, Reset —
+   writes its answer into the kept `qk.settings()` answer (`researchSaved`). Leaving Settings and opening it again
+   shows the saved block with **no** settings read (the kept answer is current).
+2. A trust switch keeps UCj's behaviour (D-R15: it saves the section as shown, at once). Saves are serialised: a save
+   starts after the previous one answered and is built from the section's state then, so no save sends a block older
+   than the last answer.
+3. A refused save: the switch shows its previous state, the refusal's text shows in `data-trust-error` beside the trust
+   list, the kept answer is unchanged. Other refusals (Save button, sites) keep their lines.
+4. One `settings.saved` line per settings save (§4.1), for every block (research, phone, storage, export, the form's
+   Save), saved or refused.
+
+### EX — Export with setup runs (08A §10A; UC26) — UCn
+1. Selection unchanged (a date range includes setup runs started in it; an item selection never does: their item id 0
+   is never chosen).
+2. Folder per run: §4.1. `run.json` etc. unchanged in content. One such run never fails the export.
+3. `research_export` off the async runtime; the window shows a folder-picker failure's text and stays usable.
+
+### SL — Second look (08D §30.1; UC21) — UCk
+1. `cut_with_second_look`: first look = `cutout.cut(photo, hint)`. On `Ok` → `Looked { look: Whole }`.
+2. A second look runs only when the first look's error is `NothingInFrame { .. }` or `Cutout(NO_FOREGROUND)` **and**
+   `hint.frame` is `Some(b)` with `b` not the whole photo (any edge farther than 1e-9 from 0 or 1). Any other error, or
+   no framing → `NotFound { error, framed_seen: None }` with the first error (no second call).
+3. The second look: `framed_box(b, w, h)` on the photo's size; the photo cropped to that box written to `scratch` (PNG,
+   no resize); `cutout.cut(scratch, CutHint { frame: Some(NormBox { 0, 0, 1, 1 }), tap })` where `tap` = the first
+   hint's tap mapped into the box when it lies inside `b`, else `None`. The same `choose` rule decides (inside the
+   framing, nearest its centre; a valid tap wins).
+4. Found and the mask is the crop's size → `Looked { cut: Cut { mask: mask.placed(box, w, h), by, seen }, look: Framed
+   }`. Found with a mask of another size, or nothing → `NotFound { error: <first error>, framed_seen: Some(m) }` (`m` =
+   the second look's `seen`, 0 for a wrong-size mask or `NO_FOREGROUND`).
+5. The run (`Runner::cutout`) calls it with a scratch path from `svc.files.temp_path()` (removed after); outputs and step
+   words per §4.2; `illustrator.second_look run=<id> photo=<id> outcome=found|nothing seen=<n>` once per second look
+   (`psm::illustrator`). No paid call is added; a first-look success is byte-for-byte today's unit (plus `look`).
+
+### VW — Views never wait (08D §30.2; UC22) — UCl
+1. Per view V of the session's effective guide, with P = `view_sources[V]` (UCm: the chosen shot first):
+   | V | P | Card (no open run of P) | Scan does |
+   |---|---|---|---|
+   | has a row | any | the row's state (unchanged; FP, DI5.6) | unchanged |
+   | no row | none | `waiting` | nothing |
+   | no row | not ready (`images::source` none) | `preparing` | nothing |
+   | no row | ready, a styled drawing of P in the session (`latest_styled_drawing`) | `ready` until queued | candidate `place` (VW.3) |
+   | no row | ready, no styled drawing, P's latest illustrate run for the item (by `queued_at`, `id`) `failed` | `failed` once written | writes V's row (VW.2) |
+   | no row | ready, P never had an illustrate run for the item | `ready` until queued | candidate `draw` (today's DI5.2) |
+   | no row | ready, any other history (only cancelled or finished runs, a code drawing) | `ready` | nothing (Draw draws) |
+   With an open run of P: `queued` / `drawing` (QS.2, unchanged). A `removed` row stays removed.
+2. The failed row: `illustrations` row for (session, V) with `item_id`, `source_photo_id = P`, `drawing_id` none, state
+   `failed`, `reason` = that run's `error`, `changed_at` now, no WebP; written on any scan (auto on or off, published or
+   not: it is no drawing); `illustrator.view_failed` logged; `IllustrationsChanged` emitted. Nothing retries it (LF.3);
+   Redraw and Draw work on it as on any failed view.
+3. Candidates queue through the quiet timer per (session, P) exactly as today (auto on, session not published — else
+   PD1's `illustrator.skipped`); one run per photo: `place` when any view of P is a `place` candidate, else `draw`. A
+   `place` candidate (session, V, P) is queued at most once per service life (`placed_views`), logged
+   `illustrator.view_placed`. The place run's delivery writes V's row (V is among `views_of_photo(P)`), with the
+   photo's drawing and V's own lines; no style call.
+4. Card states (`illustrations_list_of`): VW.1's column; `ready` and `preparing` carry `source_photo_id = P`.
+5. Noting: guide and set saves (LN2, unchanged); every successful template write (`announce`) notes its item type's
+   sessions through `guide_saved`; photo drops already note the session (`PhotoChanged`); the first scan after start
+   scans every session (unchanged), which recovers the views left waiting on 12-17.
+6. A scan of a session with at least one view in VW.1's `preparing` or `ready` rows emits one `IllustrationsChanged
+   {session}` (after any queue), so a card leaves `preparing` when the preview arrives.
+
+### SC — Use another shot (08D §30.4; UC24) — UCm
+1. `shot_choose(session, view, photo)`: refused (`IllustrationActionRefused`) when the view is not in the session's
+   guide, or the photo is not in the session or is `deleted`. Otherwise in one transaction the choice is stored
+   (replacing any), then Draw's rule queues for P: `place` when `latest_styled_drawing(session, P)`, else `draw` —
+   regardless of `auto` and of publishing (a person's action). Busy (a run for (item, P) open) → the choice stays stored
+   and the action answers `illustration_busy` (RT.1); the scan places V after that run (VW.1). Logged `shot_chosen`;
+   `IllustrationsChanged` emitted.
+2. `view_sources[V]` = the stored choice when its photo is still in the session and not `deleted`, else the container's
+   photo. The choice wins over the container (re-order, retake, set photo do not change it); other views of the same
+   container follow the container.
+3. `shot_follow(session, view)`: drops the choice; when the container holds a photo, queues by Draw's rule for it
+   (busy → `illustration_busy`, the choice still dropped); no photo → nothing queued, the card `waiting`. Logged
+   `shot_followed`. Refused when the view has no choice.
+4. A choice whose photo is `deleted` or no longer in the session is deleted by the next scan of the session (logged
+   `shot_dropped … reason=deleted|moved`, `IllustrationsChanged`), and is ignored by `view_sources` meanwhile. The view
+   then follows its container (its row goes `out_of_date` by DI5.6; FP.2 as today).
+5. Card: `chosen_photo_id` = the choice in force. Words and actions: every state but `drawing` offers **Use another
+   shot**; with a choice in force the card shows "Shot chosen by you" and offers **Back to shot N** (in every state but
+   `drawing`). Mac only (the phone reads the view's drawing as before; nothing changes there).
+6. The picker lists the session's photos `main` (session order), then `condition` (session order), then `unreviewed`
+   (session order); never `deleted`; the card's `source_photo_id` marked "In use". Picking calls `shot_choose` through
+   the drawings lane (RT.4 "Waiting…", RT.3 refusals), then closes.
+
+## 7. Delegated choices decided once (each one sentence in a narrative's "Choices made for you")
+- D1 (UCn) A trust switch still saves the Research page as shown (UCj, D-R15), now one save after the other.
+- D2 (UCn) The refusal of a trust switch shows right under the switches; other refusals keep their places.
+- D3 (UCn) The settings log line names only which parts were saved, never a value.
+- D4 (UCn) A run whose item was deleted is exported under its item number alone.
+- D5 (UCk) The second look also runs when the first look found no object at all, and never when the photo has no
+  framing (the framed area would be the whole photo again).
+- D6 (UCk) A tap outside the framing is not used in the second look (the framed area does not contain it).
+- D7 (UCl) A view whose shot is in place but that will not be drawn by itself (automatic drawing off, a published
+  session, or a photo already tried) says "Shot N is ready" and offers Draw.
+- D8 (UCl) A view added to a photo whose drawing failed gets that failure at once, and is not retried by itself.
+- D9 (UCl) The automatic placing run for a new view is tried once per app run.
+- D10 (UCl) Every template change (not only shots, presets and order) makes the illustrator look at that item type's
+  sessions; looking is free.
+- D11 (UCm) Use another shot draws at once even when automatic drawing is off or the session is published (the owner
+  asked for it).
+- D12 (UCm) In the picker, photos keep the session's order inside each group (Main, condition, unreviewed).
+- D13 (UCm) Back to shot N draws the container's photo at once by Draw's rule.
+- D14 Exact sizes, spacing and the picker's grid follow the existing dialog and thumbnail styles (no new colour).
+
+## 8. Declared re-derivations (old → new; each listed again in its plan's handoff)
+UCn:
+- `apps/desktop/src/features/settings/__tests__/ucj_trust_switches.test.tsx` `ucj_c3c_a_failed_save_puts_the_switch_back_
+  and_says_why`: the refusal text old = the section's bottom alert; new = the `data-trust-error` alert beside the list
+  (same text). Any `ucj_*` row that renders `ResearchSection` without a query client answer for `qk.settings()` keeps
+  passing (the helper writes only over an existing answer).
+UCk:
+- `crates/testkit/tests/suite/illustrator/ic4_piece.rs` `ic4_c5c_framing_around_nothing_finds_no_piece`: old output
+  `{"mask":null,"by":null,"seen":2,"error":"no object inside the framing (2 seen)"}` and step "Cut out the piece: no
+  object inside the framing (2 seen)"; new output adds `"framed_seen":0` (its `FakeCutout::instances` masks are
+  100 × 100, not the crop's size) and the step "Cut out the piece: no object inside the framing (2 seen), nor on the
+  framed area (0 seen)"; still no style call, run `failed`, `NO_PIECE_REASON`.
+- Any test comparing a whole successful cut-out unit output: gains `"look":"whole"` (the implementer lists each).
+UCl:
+- `apps/desktop/src/features/workspace/__tests__/id3_strip.test.tsx` `id3_c17a_waiting_card_names_its_shot_and_has_no_
+  action`: old "waiting for shot 1" → new "Waiting for shot 1" (no action, unchanged).
+- Rust rows where a view with no row has a **ready** photo in its container and the test expects `"waiting"`: new
+  `"ready"` (or `"preparing"` when the photo has no adjusted preview) — e.g. none in `id2_commands.rs`
+  `id2_c29a_two_cards_in_guide_order` (its Side container is empty: stays `waiting`). The implementer lists each found.
+- Rust rows that add or replace a view after a photo was drawn and expect no new run: new = one `place` run (VW.3).
+  The implementer lists each found.
+UCm:
+- `crates/testkit/tests/suite/p01_storage_identity.rs` `c1a_open_creates_all_domain_columns` (~963 compares the table
+  set): old = no `illustration_shot_choices`; new = the table with `["session_id","view_id","photo_id","chosen_at"]`.
+- Compile-only: every `impl IllustratorApi` in tests (`apps/desktop/src-tauri/src/lib.rs` `BlockingFinish` ~6830 and
+  the others) gains `shot_choose`/`shot_follow` (`unimplemented!()`).
+
+## 9. Contract resolution (corrections row → milestone · unit · contract)
+| Row | Book | Milestone · unit | Contract |
+|---|---|---|---|
+| UC25 | 08A §7B.7 | UCn · U1 | TS.1–TS.4 |
+| UC26 | 08A §10A | UCn · U2 | EX.1–EX.3 |
+| UC21 | 08D §30.1 | UCk · U1 | SL.1–SL.5 |
+| UC22 | 08D §30.2 | UCl · U1 (scan, noting), U2 (card states, event) | VW.1–VW.6 |
+| UC23 | 08D §30.3 | UCl · U2 | VW.1 (`preparing`, `waiting`), VW.4, VW.6, §4.3 words |
+| UC24 | 08D §30.4 (and §30.3 "a waiting card offers Use another shot") | UCm · U1 (backend), U2 (screens) | SC.1–SC.6 |
+Every row of the corrections list is served; nothing outside it is planned.
+
+## 10. Sequencing
+`UCn_settings_and_export` (depends on none) → `UCk_cutout_second_look` → `UCl_views_never_wait` (projection round 0
+before its implementer) → `UCm_use_another_shot`. UCm depends on UCl's `view_sources` seam and card states; UCl's
+`failed`/`place` decisions run on UCk's second look (a 12-17 failure retried by Redraw now succeeds). `bindings.ts` is
+regenerated by every milestone that changes a DTO or command (UCl: none new — state strings only; UCm: yes).
+
+## 11. Environment (verified 2026-12-17 in this worktree)
+| What | Command (repo root unless stated) | State |
+|---|---|---|
+| Build dir | `.cargo/config.toml` `target-dir = "apps/desktop/src-tauri/target"` | **absent**: the first cargo command builds cold (tens of minutes; budget it once in UCn) |
+| Frontend deps | `apps/desktop/node_modules` | present (341 entries) |
+| Research engine one stem | `cargo test -p psm-research --test engine <stem>::` | — |
+| Engine crate | `cargo test -p psm-illustrate --test engine <stem>::` · `cargo test -p psm-illustrate --lib <module>::` | — |
+| App suite one stem | `cargo test -p psm-testkit --test suite <stem>::` (illustrator: `illustrator::<stem>::`) | — |
+| Research tool | `cargo test -p psm-research-tool --test tool <stem>::` | — |
+| Desktop tests | `cargo test -p psm-desktop <name>` | — |
+| Bindings | `cd apps/desktop && npm run build && cd ../.. && cargo test -p psm-desktop export_bindings` | regenerates `apps/desktop/src/services/bindings.ts` |
+| Window tests | `cd apps/desktop && npx vitest run <paths>` | — |
+| Dev app | `cd apps/desktop && PSM_DATA_DIR=$HOME/psm-tape-dev npm run tauri -- dev` | `~/psm-tape-dev` exists (illustrated sessions) |
+**Closing gate** (once per milestone, one command after the other): `cd apps/desktop && npm run build` · `cargo test
+--workspace --no-fail-fast` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo fmt --all -- --check` ·
+`cd apps/desktop && npm run typecheck` · `npm test`. One cargo command at a time, never in the background, never piped
+into `head` (flow §4A). If reality disagrees, the session updates this table.
+**External shapes (charter rule 17):** UCk's only dependency-owned shape is Apple Vision's mask size; it is grounded in
+the installed code (`crates/illustrate/src/vision.rs` ~70–100: `generateScaledMaskForImageForInstances…` returns a
+buffer of the input image's size, read into a `GrayImage` of that size; `refine` keeps `rgb`'s size), and `FakeCutout::
+by_size` fakes exactly that (masks at the input's size). The window's `pickFolder` failure is a rejected promise from
+`@tauri-apps/plugin-dialog` `open` (`services/settings.ts` ~37), faked as a rejection.
+
+## 12. Tracker
+| Milestone | State | Date | Actor | Note |
+|---|---|---|---|---|
+| `UCn_settings_and_export` | NOT_STARTED | — | — | — |
+| `UCk_cutout_second_look` | NOT_STARTED | — | — | — |
+| `UCl_views_never_wait` | NOT_STARTED | — | — | — |
+| `UCm_use_another_shot` | NOT_STARTED | — | — | — |
+The authoritative row is each plan file's Tracker line (sessions change only that line).
+
+## 13. Log
+- 2026-12-17 v1 (planner, Claude Opus 5.5): written from `prompts/reviewer/uc_1217_plan_r1.md`.

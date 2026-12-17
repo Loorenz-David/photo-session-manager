@@ -1,0 +1,8 @@
+# Usage corrections 2026-12-17, lane uc_1217 (UC21–UC26; book 08D §30, 08A §7B.7, §10A, E44–E45, RATIFIED; docs/implementation/corrections_2026-12-17.md; branch feature/uc-2026-12-17, worktree ../Photo-Session-Manager-uc2). One runner phase per milestone, units inside (flow.md §10; master_plan_uc_1217.md §3).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Strictly in this order; each needs the one before it APPROVED (the Tracker line of its plan file); the first depends on none.
+# UCn, UCk, UCl: runner's default implementer (UCl difficulty high). UCm: `implementer: opus`. Only UCl has a projection (round 0).
+UCn_settings_and_export
+UCk_cutout_second_look
+UCl_views_never_wait
+UCm_use_another_shot
