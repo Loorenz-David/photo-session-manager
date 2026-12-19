@@ -1,0 +1,91 @@
+---
+phase: NE5_source_tag
+title: The source tag on the Original / Adjusted pill — Native or Capture One, and a click that switches which rendering is shown
+difficulty: normal
+projection: no
+implementer: fable
+depends_on: [NE4_shadow_previews]
+---
+# NE5 — The source tag (book `10K` §What the photographer gets 7, §Design 3; `10M` MC-ND10 §4)
+
+**Tracker:** NOT_STARTED
+
+(This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
+`plans/NE4_shadow_previews.md` reads APPROVED.)
+
+## Goal
+The comparison view of migration step 1: the Original / Adjusted pill carries a source tag; when a photo has both a
+Capture One preview and a native preview, clicking the tag switches which Adjusted picture the workspace stage and the
+editor show. Nothing else changes: the grid's thumbnails, export, publish and the phone keep the photo's own source.
+**Not here:** the Look section and any control (NE9); switching a session's or photo's development source (NE12,
+NE15: the tag only chooses what is *shown*); the phone.
+
+## Read first
+`docs/process/flow.md` §4, §6 · `master_plan_native.md` §3 (read guard, registries, layout rows), §4.8, §5 PC-2 · book
+`10K` §Design 3 · `docs/intention/evidence/design/10K_editor.dc.html` (the toolbar: pill "Original | Adjusted", tag
+"Native") · book `11` E14 rule 7 · `apps/desktop/src/features/workspace/TogglePill.tsx`, `Stage.tsx`, `StageImage.tsx`,
+`apps/desktop/src/features/compose/EditorToolbar.tsx`, `editorPicture.ts`, `apps/desktop/src/lib/query/{keys.ts,
+reads.ts, bridge.ts, readGuard.ts}`, `apps/desktop/src-tauri/src/commands/photos.rs` (a thin command).
+
+## Files expected to change
+`crates/core/src/domain/develop.rs` (`DevelopView`: `source`, `native_preview`, `capture_one_preview`, `render12`,
+`stale`), `crates/core/src/services/develop.rs` (`view`), `apps/desktop/src-tauri/src/commands/develop.rs` (new:
+`develop_get`), `apps/desktop/src-tauri/src/commands/mod.rs`, `apps/desktop/src-tauri/src/lib.rs`
+(`collect_commands!`, appended), `apps/desktop/src-tauri/src/ne_tests.rs`, `apps/desktop/src/services/bindings.ts`
+(generated), `apps/desktop/src/services/develop.ts` (new), `apps/desktop/src/lib/query/{keys.ts, reads.ts, bridge.ts,
+readGuard.ts}`, `apps/desktop/src/features/workspace/{TogglePill.tsx, Stage.tsx, useWorkspaceState.ts}`,
+`apps/desktop/src/features/compose/{EditorToolbar.tsx, editorPicture.ts}`, tests
+`apps/desktop/src/features/workspace/__tests__/ne5_source_tag.test.tsx`,
+`apps/desktop/src/features/compose/__tests__/ne5_editor_tag.test.tsx`,
+`apps/desktop/src/lib/query/__tests__/ne5_bridge.test.ts` (new), `docs/guide/02_architecture.md`.
+
+## Core mechanisms (the only functions that may have unit tests)
+None.
+
+## Tasks (in order)
+1. `develop_get(photo_id)`: the photo's source and the asset paths of both Adjusted previews when they exist (the native
+   one only when `rendered_gen = adjusted_gen` and its file is recorded). Master plan §4.8 names: `developGet` · READ ·
+   `qk.develop(photoId)`; `develop_changed` invalidates that key (bridge).
+2. The shown source is window state (`useWorkspaceState.ts`): one value for the window, `'own'` (each photo's own
+   source) until the person clicks a tag, then `'native'` or `'capture_one'`; kept while the window lives, not stored.
+3. `TogglePill`: a tag after "Adjusted" reading "Native" or "Capture One" = the rendering currently shown. With both
+   renderings available it is a button (`aria-label` "Show the Capture One rendering" / "Show the native rendering");
+   with one it is plain text.
+4. Stage and editor picture: Adjusted shows the chosen rendering when the photo has it, else the photo's own.
+5. Guide: the comparison view.
+
+## Criteria
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| NE5·C1(a) | Tauri command `develop_get` (`ne_tests.rs`) | a Capture One photo with a finished shadow native preview | `source = "capture_one"`, both preview paths present, `render12` = the native file's key | MC-ND10 §4, 10K §Design 3 |
+| NE5·C1(b) | same | the same photo while `adjusted_gen > rendered_gen` | `native_preview` is absent and `stale = true` (an old native image is never offered as current) | MC-ND10 §2, MC-ND9 §4 |
+| NE5·C2(a) | `TogglePill` (DOM) | a photo with both renderings; nothing clicked | the tag reads "Capture One" and is a button | 10K §Design 3 |
+| NE5·C2(b) | same | a photo with only the Capture One rendering | the tag reads "Capture One" and is not a button | 10K §Design 3 |
+| NE5·C2(c) | same | Original selected | the tag is still shown, dimmed (`aria-disabled`), and a click does nothing | 10K §Design 3 |
+| NE5·C3(a) | workspace `Stage` (DOM) | both renderings; click the tag | the stage image's `src` is the native preview's asset URL; the tag reads "Native"; a second click returns to the Capture One URL | 10K §What the photographer gets 7 |
+| NE5·C3(b) | same | after choosing Native, the selection moves to a photo that has no native preview | the stage shows that photo's Capture One preview and its tag reads "Capture One" (not a button); moving back shows Native again | MC-ND10 §4 |
+| NE5·C4(a) | `ComposeMode` (DOM) | the editor opened on a photo with both; click the tag in the toolbar | the editor's picture is the native preview; the framing handles and values are unchanged | 10K §Design 3, MC-ND13 §1 |
+| NE5·C5(a) | bridge (`ne5_bridge.test.ts`) | a `develop_changed` event for photo 7 | exactly `qk.develop(7)` is invalidated; no other key | E14 rule 7 |
+| NE5·C5(b) | `cr30_read_guard.test.ts` (unchanged) | the new `services/develop.ts` | passes: `developGet` is READ | E14 rule 7 |
+| NE5·C6(a) | the services mock's call log | any click on the tag | no service call other than reads (`developGet`); in particular no settings, composition or photo action | PC-2, 10K ND12 |
+
+## Delegated choices (decide the smallest option; record under Assumptions)
+- The tag's styling (a small label inside the pill, tokens only).
+- Whether the workspace grid tile shows any hint that a native rendering exists (default: none).
+
+## Manual try-out (owner; about 3 minutes)
+1. Start the app and open a session shot after NE4 was installed (or import two RAWs and wait a few seconds).
+2. Select a photo. The pill above the stage reads "Original | Adjusted · Capture One".
+3. Click "Capture One": the picture changes to the app's own rendering and the tag reads "Native" (neutral colour for
+   now: looks arrive in the next phases). Click again to go back.
+4. Press C to open the editor: the same tag is in its toolbar and switches the editor's picture.
+5. Export the session: the files are the same as before (still Capture One's).
+
+## Guide files
+`docs/guide/02_architecture.md` (§Native development: the comparison view; "shown source is window state").
+
+## Notes
+- The shown source is never stored and never sent to the backend: no command exists for it.
+- The phone keeps showing each photo's own source; no phone file changes.
+
+## Review log

@@ -1,0 +1,100 @@
+---
+phase: SC11_beyond_the_edge
+title: Framing beyond the edge, the core — the allowance per side, validation with it, the outside filled from the wide plate or by continuation, and needs-review when the allowance is lost
+difficulty: high
+projection: no
+implementer: default
+depends_on: [SC6_cleaning_rules_and_check]
+---
+# SC11 — Beyond the edge (book `10M` MC-SR13; R-N10, R-N11; `10L` MC-SR6b; M-SR14)
+
+**Tracker:** NOT_STARTED
+
+(This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
+`plans/SC6_cleaning_rules_and_check.md` reads APPROVED.)
+
+## Goal
+Where a shot allows it, a framing may reach past the photo's edge: `validate` takes an allowance per side, the renderer
+cuts from the source frame extended by it, the outside is filled inside the zone, and a framing that loses its
+allowance needs review instead of being clamped.
+**Not here:** drawing the outside region in the editors (SC12); the margins' fields in the template editor (SC8 built
+them).
+
+## Read first
+`docs/process/flow.md` §4, §4A, §6 · `master_plan_native.md` §3, §4.3, §5 PC-3, PC-5 · book `10M` **MC-SR13**, MC-SR10
+§2–§3, MC-SR11 §1, MC-ND13 §4 · book `10L` MC-SR6b · book `10D` MC-27 (validation, the pixel rule, `needs_review`),
+MC-28, MC-29 · `crates/core/src/mechanisms/composition.rs` (`validate`, `pixel_rect`, `inside_after_straighten`,
+`refit_rect`, `review_reason`) and `composition_cases.json`, `apps/desktop/src/features/compose/geometry.ts` + its
+test (they read the same file), `crates/core/src/services/{composition.rs, export.rs, publish.rs (`needs_review`)}`,
+`crates/infra/src/imaging/{render.rs (`render_frame`), studio/pixels.rs}`.
+
+## Files expected to change
+`crates/core/src/mechanisms/composition.rs` (`validate(values, frame, allowance)`, `pixel_rect`), 
+`crates/core/src/mechanisms/composition_cases.json` (extended rows), `crates/core/src/mechanisms/studio_cleanup.rs`
+(`allowance`), `crates/core/src/domain/composition.rs` (`Allowance`; the composition view carries it),
+`crates/core/src/services/{composition.rs, studio.rs, review.rs, template_placement.rs}`,
+`crates/infra/src/imaging/{render.rs, studio/pixels.rs (`fill_outside`)}`, `crates/integrations/src/develop/render.rs`,
+`apps/desktop/src/features/compose/geometry.ts` (reads the new rows with a zero-allowance default so its existing test
+stays green), `apps/desktop/src/services/bindings.ts`, `crates/integrations/src/phone/wire.rs` (the composition DTO's
+`allowance`), `crates/testkit/tests/suite/native/{mod.rs, sc11_beyond_edge.rs}`, `docs/guide/02_architecture.md`,
+`docs/guide/04_change_impact.md`.
+
+## Core mechanisms (the only functions that may have unit tests)
+`mechanisms::studio_cleanup::allowance(applies, margins, has_perspective, coverage) -> Allowance` (MC-SR13 §1);
+`mechanisms::composition::validate` with an allowance (§2); `pixel_rect` with negative origin (§3); in infra
+`imaging::studio::pixels::fill_outside`.
+
+## Tasks (in order)
+1. `allowance` (§1): 0 per side unless clean-up applies to the photo, the shot's margins name the side, and the photo
+   has no perspective; then `min(margin, max(coverage, 0.15))`, with `coverage` = how far the registered wide plate
+   reaches past the frame on that side (0 when not registered).
+2. `validate(values, frame, allowance)` (§2): each edge may lie up to its side's allowance outside 0…1 (sides in the
+   turned frame); the straighten check uses the extended rectangle; with zero allowance exactly today's rule. Every
+   existing caller passes the photo's allowance (zero wherever clean-up does not apply). `composition_cases.json` keeps
+   its rows and gains rows with an `allowance` member.
+3. Pixels (§3): `pixel_rect` may return a negative `left` or `top`; `render_frame` cuts from the source frame extended
+   by the allowance (mapped back through turns, flip and straighten); the studio stage enlarges the linear frame by the
+   allowance and `fill_outside` fills it — from the registered wide plate where it covers, else by the set's
+   continuation (SC5's `extend_set` arithmetic) — as the last step of MC-SR10 §2; the outside of the frame is part of
+   the zone; the original frame's pixels are unchanged.
+4. Losing the allowance (§4): whenever a saved rect needs more than the current allowance (reclassified to Condition,
+   clean-up switched off, margins reduced, the wide plate no longer registered, a perspective added) the composition
+   becomes `needs_review` (reason `frame`); export and publish refuse it as they refuse any `needs_review`; it is never
+   clamped silently. The check runs in the transaction of the change that reduces the allowance.
+5. The composition view (Mac and phone DTO) carries the photo's current `allowance` for the editors.
+6. Guide; change-impact row "anything that changes whether clean-up applies can invalidate a framing".
+
+## Criteria
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| SC11·C1 | `allowance` (unit), one test per row | applies, margin left 0.3, coverage 0.4; coverage 0.05; coverage 0 (not registered); margin 0.1, coverage 0.4; clean-up does not apply; a perspective set; no margin on that side | 0.3; 0.15; 0.15; 0.1; 0; 0; 0 | MC-SR13 §1, M-SR14 |
+| SC11·C2(a) | `validate` (unit, `composition_cases.json`) | every existing row with zero allowance | the same answers as before this phase (the rows are unchanged) | MC-SR13 §2, 10D MC-27 |
+| SC11·C2(b) | same, the new rows | left allowance 0.2: rect left edge at −0.2; at −0.21; right edge at 1.05 with right allowance 0; a rect turned 90° whose turned-frame left side has the allowance; a straightened rect whose corner needs the extended rectangle | accepted; refused; refused; accepted on the turned side only; accepted inside the extended rectangle and refused 0.5 % beyond it | MC-SR13 §2, M-SR14 |
+| SC11·C3(a) | `TestApp` output render | a scene with a registered wide plate reaching 30 % past the left edge; the shot's left margin 0.3; a rect starting at −0.2 | output size = the format's; the part inside the original frame equals the same crop of the in-frame render bit for bit (before resize: compared on the 16-bit frame); the outside part shows the wide plate's floor (mean within 3 %) | MC-SR13 §3, M-SR14, 10L MC-SR6b |
+| SC11·C3(b) | same | no wide plate; margin 0.3; a rect at −0.15 | accepted and filled by continuation; a rect at −0.16 is refused | MC-SR13 §1, 10L MC-SR6b "at most 15 %" |
+| SC11·C3(c) | the audit on C3(a)'s output | — | passes: every pixel inside the original frame and outside the zone equals the clean-up-off render | MC-SR10 §6, M-SR3 |
+| SC11·C4 | the service that makes each change, one test per row | a photo framed at −0.2, then: reclassified to Condition; `cleanup_set_enabled(false)`; the shot's left margin reduced to 0.1; the wide plate superseded by one that does not register (coverage 0 → allowance 0.15); a perspective set | each: the composition is `needs_review` (`frame`) with its rect untouched | MC-SR13 §4, M-SR14 |
+| SC11·C4(f) | same | the margin reduced to 0.25 (the rect needs 0.2) | the composition stays `ok` | MC-SR13 §4 |
+| SC11·C5(a) | `ExportService`, `PublishService::confirm` | a session holding C4's Condition photo | both refuse with the existing needs-review error naming the photo; after re-framing inside the photo both succeed and the Condition output contains no pixel from outside the original frame (its size and content equal the in-frame render) | MC-SR13 §4, M-SR14, 10L SR7 |
+| SC11·C6(a) | the composition view (Tauri command and phone DTO) | a photo with allowance left 0.3 | both carry `allowance: {left: 0.3, right: 0, top: 0, bottom: 0}` | MC-SR13 §1 |
+| SC11·C7(a) | `geometry.ts`'s existing case-file test (unchanged test file) | the extended case file | passes (rows with an allowance are read with it; rows without default to zero) | MC-SR13 §2 |
+
+## Delegated choices (decide the smallest option; record under Assumptions)
+- The member name and form of the allowance in `composition_cases.json`.
+- How the extended frame is represented between the studio stage and `finish` (an enlarged frame with an origin
+  offset), and the mask's values outside the frame (0: background).
+- Where coverage is measured (on the analysis renditions, through the wide plate's registration).
+
+## Manual try-out (owner; about 2 minutes; the editors come with SC12)
+1. `cargo test -p psm-core composition` and `cargo test -p psm-testkit --test suite -- native::sc11_beyond_edge::` — every line `ok`.
+
+## Guide files
+`docs/guide/02_architecture.md` (§Studio clean-up: the allowance, the extended frame),
+`docs/guide/04_change_impact.md` (row: what can make a framing need review).
+
+## Notes
+- `composition_cases.json` is shared with both editors; SC12 implements the allowance in `geometry.ts` and the phone's
+  `geometry.ts` against the same rows.
+- C4 enumerates MC-SR13 §4's five causes; no sampling.
+
+## Review log

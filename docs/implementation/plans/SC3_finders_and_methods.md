@@ -1,0 +1,110 @@
+---
+phase: SC3_finders_and_methods
+title: Finders and methods — roller kinds with a role, the colour and shape finders, merging, the location gate and the threshold, Mark roller, the plate and surrounding-floor methods in the set's order, and the clean-up preset of a template shot
+difficulty: high
+projection: no
+implementer: default
+depends_on: [SC2_registration]
+---
+# SC3 — Finders and methods (book `10M` MC-SR9; `10L` SR8, SR11, SRS8, MC-SR3; M-SR10)
+
+**Tracker:** NOT_STARTED
+
+(This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
+`plans/SC2_registration.md` reads APPROVED.)
+
+## Goal
+Finding what to remove and choosing how: the `StudioFinder` and `StudioMethod` ports, the first build's two finders
+and two methods as neutral Rust, the acceptance rules as pure functions, the person's Mark roller, and the per-shot
+`CleanupPreset`.
+**Not here:** putting any of it into a photo's rendering (SC4: this phase's pixel rows call the methods directly on a
+frame); the shift and contact shadow (SC4); calibrating a kind from a shot (SC7: kinds are created with given values);
+AI finders and inpainting, and set marks (not built: `role` exists with one value).
+
+## Read first
+`docs/process/flow.md` §4, §4A, §6 · `master_plan_native.md` §3 (two words), §4.2–§4.8, **§5 PC-5** · book `10M`
+**MC-SR9**, MC-SR8 §3, MC-SR10 §2 · book `10L` SR8, SR11, SR16, SRS1, SRS8, §Domain model (`roller_kinds`,
+`CleanupPreset`, `photo_cleanup`), MC-SR3 · book `10G` §7, §11 (presets, rules) · `crates/core/src/ports/studio.rs`,
+`crates/core/src/domain/template.rs` (`Presets`, `ShotChange`, `AddedShot`), `crates/infra/src/imaging/studio/` (SC2),
+`crates/infra/src/sqlite/ensure.rs` (`ensure_template_columns`).
+
+## Files expected to change
+`crates/core/src/ports/studio.rs` (`StudioFinder`, `StudioMethod`), `crates/core/src/domain/studio.rs` (`RollerKind`,
+`RemovableRole`, `StudioCandidate`, `Region`, `CleanupPreset`, `Margins`), `crates/core/src/domain/template.rs`
+(`Presets.cleanup`, `ShotChange.cleanup`, `AddedShot.cleanup`), `crates/core/src/mechanisms/studio_cleanup.rs`
+(`merge_candidates`, `location_gate`, `accepted`, `choose_method`), `crates/core/src/services/{studio.rs, templates.rs}`,
+`crates/infra/src/imaging/studio/{finders.rs, methods.rs}` (new), `crates/infra/src/sqlite/{ensure.rs, studio.rs,
+store.rs}` (`roller_kinds`, `photo_cleanup` with `photo_id`, `set_id`, `enabled`, `marks`, `rev`; the `cleanup`
+columns), `crates/infra/src/settings_file.rs` (`studio.surround.max_texture`), `crates/integrations/src/studio/mod.rs`,
+`apps/desktop/src-tauri/src/commands/{studio.rs, templates.rs}`, `apps/desktop/src-tauri/src/lib.rs`,
+`apps/desktop/src/services/{bindings.ts, studio.ts, templates.ts}`, `apps/desktop/src/lib/query/readGuard.ts`,
+`crates/testkit/tests/suite/native/{mod.rs, sc3_finders.rs}`, `docs/guide/02_architecture.md`,
+`docs/guide/04_change_impact.md`.
+
+## Core mechanisms (the only functions that may have unit tests)
+`mechanisms::studio_cleanup::{merge_candidates, location_gate, accepted, choose_method}`; in infra
+`imaging::studio::finders::{ColourFinder, ShapeFinder}::find`, `methods::{PlateMethod, SurroundMethod}::{available,
+rebuild}` and `methods::floor_texture`.
+
+## Tasks (in order)
+1. `roller_kinds` (ensure) with `role` (default and only value `roller`), `height_mm`, `finders` (ordered ids:
+   `colour`, `shape`, `location`), `params` (hue band and minimum saturation; outline; `location.radius_px`),
+   `threshold` (default 0.8), `rev` (+ 1 on every save). Commands `roller_kind_create`, `roller_kind_save`,
+   `roller_kind_remove`.
+2. Finders (§1): each returns candidates `{region (mask at analysis size), foot_point, confidence 0…1, finder}`.
+   `ColourFinder`: connected regions inside the kind's hue band and saturation, inside the Subject mask's lower part;
+   confidence from how much of the region lies in the band. `ShapeFinder`: the kind's outline matched in the strip
+   under each bottom segment of the Subject mask; confidence = the match score. `location` is never a finder.
+3. `merge_candidates` (§2), `location_gate` (§3), `accepted` (§4).
+4. Mark roller (§5): `cleanup_mark_roller(photo_id, kind_id, box)` stores the box in `photo_cleanup.marks`
+   (creating the row); `cleanup_unmark(photo_id, index)`; a mark is an accepted candidate of that kind, confidence 1,
+   finder `mark`, gate not applied, used only on that photo.
+5. Methods (§6): `PlateMethod` — available when the plate is `registered` and its registered image covers the whole
+   region; rebuilds the region from the plate's pixels through `H`. `SurroundMethod` — available when `floor_texture`
+   (the high-pass luminance standard deviation in a ring 3 % of the long edge wide around the region, outside the
+   Subject mask) ≤ `studio.surround.max_texture`; rebuilds from the ring by a smooth fill with matched noise seeded by
+   the caller. `choose_method`: the first available in the set's order (`studio_sets.methods`, default `["plate",
+   "surround"]`, changed by the command `studio_set_methods(order)`, which refuses an unknown or repeated name), recorded `name@version`; none → the region stays and the reason is `no_method`.
+6. §7: the shift and the contact shadow are requested only for `role == roller` (the branch exists; SC4 uses it).
+7. `CleanupPreset { rollers: bool, set_extension: bool, margins: Option<Margins> }` on `Presets`, `ShotChange`
+   (`Option<Option<…>>`) and `AddedShot`; stored as JSON columns; carried by the template commands; absent = all on,
+   no margins.
+8. Guide; change-impact row "a finder or method change bumps its version and `DEVELOP_ENGINE_VERSION`" (PC-5).
+
+## Criteria
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| SC3·C1(a) | Tauri commands `roller_kind_create` / `roller_kind_save` + `studio_get` | a kind "Violet roller", 60 mm, finders `[colour, location]`; then its hue band saved | `role = roller`, `threshold = 0.8`, `rev` 1 then 2; `studio_changed` each time | 10L §Domain model, MC-SR9 §7 |
+| SC3·C2 | `merge_candidates` (unit), one test per row | two candidates of one kind with IoU 0.30; with IoU 0.29; two of different kinds with IoU 0.9; three results with foot points (5,9), (2,9), (2,3) | merged into one (union region, the higher confidence, both finders listed); two; two; ordered (2,3), (2,9), (5,9) | MC-SR9 §2, M-SR10 |
+| SC3·C3 | `location_gate` + `accepted` (unit), one test per row | kind with `location` radius 30: foot point 29 px from a contact point; 31 px; kind without `location`: foot point 500 px away; confidence 0.80; 0.79; a mark far from any contact point | passes; fails; passes; accepted; not accepted; accepted (confidence 1, gate not applied) | MC-SR9 §3–§5, M-SR10 |
+| SC3·C4(a) | `ColourFinder::find` on a `SyntheticScene` | a piece on two violet rollers (hue 280°) under its feet; the kind's band 270°…290° | two candidates whose regions cover the rollers (IoU ≥ 0.8 with the drawn rollers), confidence ≥ 0.8, foot points at their bases | MC-SR9 §1, 10L SR8 |
+| SC3·C4(b) | same | the same piece without rollers; a piece with a violet cushion on top and no rollers | no candidate in the first; in the second any candidate fails the location gate (kind lists `location`) so nothing is accepted | MC-SR9 §3–§4, M-SR2 |
+| SC3·C4(c) | `ShapeFinder::find` | grey rollers of the kind's outline under the feet; none | two candidates ≥ 0.8; none | MC-SR9 §1 |
+| SC3·C5 | `choose_method` (unit), one test per row | order [plate, surround]: plate registered and covering, floor plain; plate `stale`, floor plain; plate `unregistrable`, floor plain; plate registered but not covering the region, floor textured; order [surround, plate] with both available | `plate@1`; `surround@1`; `surround@1`; none (`no_method`); `surround@1` | MC-SR9 §6, M-SR10 |
+| SC3·C6(a) | `PlateMethod::rebuild` on a linear frame | the roller scene, its plate registered with a known shift | inside the region every pixel equals the plate's pixel through `H` (≤ 1 of 65535); every pixel outside the region is bit-equal to the input | MC-SR9 §6, MC-SR10 §2 |
+| SC3·C6(b) | `SurroundMethod` | a plain floor (texture 0.005); a wood-grain floor (texture 0.05) | available and the rebuilt region's mean is within 1 % of the ring's mean, pixels outside the region bit-equal; unavailable | MC-SR9 §6, 10L SR11 |
+| SC3·C6(c) | `SurroundMethod::rebuild` twice | the same seed; another seed | bit-equal results; different noise | MC-ND11 §3 |
+| SC3·C7(a) | `cleanup_mark_roller`, `cleanup_unmark` | a box on photo 1 | photo 1's `photo_cleanup.marks` holds it; photo 2 (same shot) has none; unmark removes it | MC-SR9 §5, 10L §What the photographer gets 4 |
+| SC3·C8(a) | template command + store | a shot's preset `{rollers: false, set_extension: true, margins: {left: 0.2}}`; a rule's change with clean-up "unchanged"; a shot never edited | stored and read back equal; the rule leaves the shot's preset; the unedited shot reads all on, no margins | 10L §Domain model, SR12 |
+| SC3·C8(b) | same | margins 0.6 | refused (`invalid_data`): margins are at most 0.5 | MC-SR13 §1 |
+
+## Delegated choices (decide the smallest option; record under Assumptions)
+- The colour finder's connected-region and confidence arithmetic; the shape finder's matching score.
+- The surround fill's interpolation (for example a low-order surface through the ring) and noise model.
+- `Region`'s stored form (a run-length mask or a polygon at analysis size).
+
+## Manual try-out (owner; about 2 minutes; nothing on screen yet)
+1. `cargo test -p psm-testkit --test suite -- native::sc3_finders::` and `cargo test -p psm-infra studio` — every line `ok`.
+
+## Guide files
+`docs/guide/02_architecture.md` (§Studio clean-up: kinds, finders, acceptance, methods),
+`docs/guide/04_change_impact.md` (row: versions of finders and methods).
+
+## Notes
+- M-SR1 and M-SR2 (real rollers, real pieces) are measured on the studio's first day; C4 guards the two families on
+  synthetic scenes.
+- `studio.surround.max_texture` 0.015 is a first value (master plan §4.7); no row asserts that literal.
+- Structurally held: `role = set_mark` (never shifts, no contact shadow, accepted only outside the Subject mask) —
+  trigger: the build that adds set marks.
+
+## Review log

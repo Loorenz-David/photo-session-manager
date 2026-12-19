@@ -1,0 +1,116 @@
+---
+phase: SC6_cleaning_rules_and_check
+title: Which photos are cleaned — the applies rule, jobs at arrival and on change, the set stamped on a photo, pinning with the recipe, the person's clean-up actions as retouch, the Check clean-up status and the publish warning
+difficulty: high
+projection: yes
+implementer: default
+depends_on: [SC5_evening_and_set_extension]
+---
+# SC6 — Cleaning rules and Check clean-up (book `10M` MC-SR11, MC-SR12, MC-SR7 §6; R-N7; `10L` SR7, SR10, SR12, SRS7; M-SR5, M-SR7, M-SR12, M-SR13)
+
+**Tracker:** NOT_STARTED
+
+(This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
+`plans/SC5_evening_and_set_extension.md` reads APPROVED.)
+
+## Goal
+Clean-up becomes part of the product's flow: it runs by itself on every native arrival that is not a Condition photo,
+follows reclassification, stops at published photos, treats the person's own clean-up actions as retouch, marks unsure
+results with a reason, and tells the publish confirmation about them without blocking it.
+**Not here:** the screens (SC8–SC10); calibration (SC7); the allowance beyond the edge (SC11).
+
+## Read first
+`docs/process/flow.md` §4, §4A, §6 · `master_plan_native.md` §3, §4.3–§4.8, §5 PC-3, PC-4, PC-9 · book `10M`
+**MC-SR11**, **MC-SR12**, MC-SR7 §6, MC-ND9 §2, §4, MC-ND10 §1 · book `10L` SR7, SR10, SR12, SR14, SRS7, §What the
+photographer gets 3, 6 · book `07A` MC-10 (the frozen confirmation text) · book `07B` · changelog 44 (unreviewed photos
+publish as main) · `crates/core/src/services/{studio.rs, develop.rs, review.rs, publish.rs (`confirm`, `preview`),
+arrival.rs, storage.rs}`, `crates/core/src/mechanisms/publish.rs` (`publish_summary`),
+`crates/integrations/src/develop/jobs.rs`.
+
+## Files expected to change
+`crates/core/src/mechanisms/studio_cleanup.rs` (`applies_to`, `status_of`, `similar_colour`),
+`crates/core/src/mechanisms/publish.rs` (the Check clean-up line of the summary), `crates/core/src/domain/studio.rs`,
+`crates/core/src/services/{studio.rs, develop.rs, arrival.rs, review.rs, publish.rs, storage.rs, readiness.rs}`,
+`crates/core/src/services/history.rs` (`StepKind::Cleanup`, appended), `crates/infra/src/sqlite/{ensure.rs, studio.rs}`
+(`photo_cleanup.pinned`, `pinned_evening`), `crates/integrations/src/develop/jobs.rs`,
+`apps/desktop/src-tauri/src/commands/studio.rs` (`cleanup_set_enabled`), `apps/desktop/src-tauri/src/lib.rs`,
+`apps/desktop/src/services/{bindings.ts, studio.ts}`, `apps/desktop/src/lib/query/{bridge.ts, readGuard.ts}`,
+`crates/testkit/tests/suite/native/{mod.rs, sc6_rules.rs}`, `docs/guide/02_architecture.md`,
+`docs/guide/04_change_impact.md`.
+
+## Core mechanisms (the only functions that may have unit tests)
+`mechanisms::studio_cleanup::applies_to(source, classification, enabled, preset) -> Parts` (MC-SR11 §1),
+`status_of(results) -> (CleanupStatus, reasons)` (MC-SR12 §1), `similar_colour(region, piece_parts)` (§2).
+
+## Tasks (in order)
+1. `applies_to` (§1): native ∧ classification `main` or `unreviewed` ∧ `enabled` ∧ the preset's part. Otherwise the
+   render key's `cleanup` is `"off"`. Condition and Deleted photos never get clean-up, in previews or outputs.
+2. The set is stamped on `photo_cleanup.set_id` at arrival (the active set) and never changes by itself (§4); the row
+   is created in the arrival's transaction for a native photo.
+3. Jobs (§3): a `studio_cleanup` job at arrival for every native photo not placed as Condition; on reclassification
+   into `main` or `unreviewed` with no decisions for the current key (§2); when a following photo's decision key
+   changes (a new plate, calibration, roller kind, set revision, the evening switch). Reclassification changes the
+   effective value and so the render key.
+4. Evening for a pinned photo (§5): the value pinned at confirmation. Turning the set's switch changes the decision key
+   of every following photo without an override, and only theirs.
+5. Pinning (§6): at confirmation (NE6's transaction) the photo's decision key, decision file, plate ids and effective
+   evening are pinned with its recipe (`photo_cleanup.pinned = 1`); nothing automatic reaches a pinned photo.
+6. The person's clean-up actions on one photo — `cleanup_set_enabled`, `cleanup_mark_roller`, `cleanup_unmark`,
+   `cleanup_set_evening` — are MC-ND9 §2's "person writes the photo layer" (retouch, dirty, replacement by MC-ND9 §4),
+   each one undo step (`StepKind::Cleanup`). Automatic clean-up is never a retouch.
+7. Status and reasons (MC-SR12 §1–§2): `status_of`; the closed list `camera_moved` (the plate was needed — it is first
+   in the order and a roller was accepted — and registration was `stale`), `similar_colour`, `outside_zone`,
+   `no_method`, `set_region_unknown`. Photos clean-up does not apply to carry no status.
+8. Publishing (§3): never blocked; `preview` and the confirmation list the photos marked Check clean-up by name with
+   their reasons ("Check clean-up: <file> (camera moved; roller near a part of similar colour)"); the line is part of
+   the frozen confirmation text.
+9. Storage (MC-SR7 §6): a plate file is never removed while a `photo_cleanup` row references it; a superseded plate no
+   row references may be cleared by the budget (10F kind `plates`).
+10. Timing: each `studio_cleanup` job records a `studio_cleanup` measure (ms); `Readiness` gains `cleanup_p95_ms`
+    (reported, not part of `ready`). Guide.
+
+## Criteria
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| SC6·C1 | `applies_to` (unit), one test per row | source {native, capture_one} × classification {unreviewed, main, condition, deleted} × enabled {true, false} × preset rollers {on, off} (32 rows) | rollers apply exactly for native ∧ (unreviewed ∨ main) ∧ enabled ∧ on (2 of the 32); set extension likewise by its own preset part | MC-SR11 §1, M-SR12 |
+| SC6·C2(a) | `TestApp`: a roller scene arrives in a native session, `tick` | placed as a main shot; placed as Condition by 10G §4 rule 4 | the first has a `studio_cleanup` job, a decision file and a cleaned preview; the second has no job, no decision file and its preview is byte-identical to the 10K rendering | MC-SR11 §1, §3, 10L SR7, SR12 |
+| SC6·C2(b) | `ReviewService::classify` | a cleaned Main photo → Condition → Main | as Condition: render key `cleanup = "off"`, preview and output byte-identical to the 10K rendering; back as Main: cleaned again from the cached decisions (no new finder run) | MC-SR11 §2, M-SR5, M-SR12 |
+| SC6·C2(c) | same | a photo that arrived as Condition, reclassified to Main | a `studio_cleanup` job is queued; after `tick` it is cleaned | MC-SR11 §2 |
+| SC6·C2(d) | `cleanup_set_enabled(photo, false)` | a cleaned photo | preview and output byte-identical to the 10K rendering | 10L §What the photographer gets 4, M-SR5 |
+| SC6·C2(e) | publish (`with_fake_shop`) | an unreviewed cleaned photo in the frozen main list | the uploaded image is the cleaned one | MC-SR11 §1, M-SR12 |
+| SC6·C3(a) | arrival, then the active set changes | a photo stamped with set 1; set 2 made active; a new plate taken in set 2 | the photo's `set_id` stays 1 and its decision key is unchanged | MC-SR11 §4 |
+| SC6·C3(b) | a new plate for the shot (same set) | photos `following` ×2 and one whose session was published | the two following photos get new decisions; the published one's decision key, file and output are unchanged | MC-SR11 §3, §6, M-SR12, 10L SRS7 |
+| SC6·C4(a) | `studio_set_even_background(true)` | following photos: one without override, one with override `false`; one pinned at confirmation while the switch was off | only the first one's decision key changes and it is re-cleaned; the pinned photo stays un-evened | MC-SR11 §5–§6, 10L SR14 |
+| SC6·C5(a) | `PublishService::confirm`, then studio changes | after confirmation: a roller kind saved, the outline edited, a new calibration revision | each pinned photo's `decision_key`, decision file, plate ids, effective evening and output file (name and bytes) are unchanged | MC-SR11 §6, M-SR12 |
+| SC6·C5(b) | `cleanup_mark_roller` on a published photo | — | its `retouch_gen` + 1, its session dirty, the next publish replaces exactly that photo; one undo restores marks and counters' effect | MC-SR11 §6, MC-ND9 §4 |
+| SC6·C5(c) | an automatic re-clean of a following photo in a session with a ready link for another photo | a new plate | no `retouch_gen` or `change_seq` moves | MC-SR11 §6 |
+| SC6·C6 | `status_of` (unit), one test per row | nothing found, nothing evened; a region rebuilt; evened only; a region rebuilt + reason `similar_colour`; reason `no_method` only; reasons `camera_moved` + `set_region_unknown` | `none_found`; `applied`; `applied`; `check` [similar_colour]; `check` [no_method]; `check` [camera_moved, set_region_unknown] | MC-SR12 §1, M-SR13 |
+| SC6·C6(g) | `similar_colour` (unit) + the job | a violet roller (hue 280°, saturation 0.6) touching a piece part of hue 290°, saturation 0.5; hue 300°; hue 290° with saturation 0.1; hue 290° but 2 % of the long edge away | reason; none; none; none | MC-SR12 §2 |
+| SC6·C6(h) | the job | plate first in the order, a roller accepted, registration `stale`; the same with no roller accepted; the same with registration `unregistrable` | `camera_moved`; no reason; no reason | MC-SR12 §2, MC-SR8 §3 |
+| SC6·C7(a) | `PublishService::preview` and `confirm` (`with_fake_shop`) | a session with one `check` photo (reasons `camera_moved`, `similar_colour`) and two clean ones | the preview names it with both reasons; `confirm` succeeds; the photo is uploaded as shown; the run's frozen confirmation text contains the line | MC-SR12 §3, M-SR13, 10L SR10 |
+| SC6·C8(a) | `StorageService::tick` under a low budget | a superseded plate still referenced by a pinned photo's `photo_cleanup`; a superseded plate nothing references | the first stays; the second is cleared | MC-SR7 §6 |
+| SC6·C8(b) | `ReadinessService::get` | three clean-up jobs of 800, 900 and 2 500 ms | `cleanup_p95_ms` = 2500 | M-SR7, PC-9 |
+
+## Delegated choices (decide the smallest option; record under Assumptions)
+- The wording of each reason in the confirmation line (camera moved; roller near a part of similar colour; change
+  outside the zone; no method available; set outline unknown).
+- Whether decision-key changes are detected when the studio change is saved or lazily by a sweep job (C3(b) and C4(a)
+  must hold after `tick`).
+
+## Manual try-out (owner; about 5 minutes; controls arrive with SC8–SC9)
+1. `cargo test -p psm-testkit --test suite -- native::sc6_rules::` — every line ends `ok`.
+2. In a native session, photos of pieces on coloured rollers can already arrive cleaned if a roller kind exists; without
+   one (the normal state until SC8) nothing is found and nothing changes.
+
+## Guide files
+`docs/guide/02_architecture.md` (§Studio clean-up: which photos, jobs, pinning, Check clean-up),
+`docs/guide/04_change_impact.md` (rows: "a studio change must change the decision key", "a person's clean-up action is a retouch").
+
+## Notes
+- C1 is 32 tests, enumerated from the four factors; no sampling.
+- 10L's constraint text says "outputs with clean-up only for Main"; 10M MC-SR11 §1 (which wins on mechanisms) includes
+  `unreviewed`, as changelog 44 publishes them as main photos. C2(e) follows 10M.
+- Projection: every reason of MC-SR12 §2 has a producing row (C6(g), C6(h), SC4·C5, SC3·C5, SC5·C6); MC-SR11 §3's three
+  triggers against C2, C3, C4.
+
+## Review log

@@ -1,0 +1,107 @@
+---
+phase: NE17_perspective_compose
+title: Perspective in Compose — the "4 points" row and key K, four handles on the stage, Aspect, Clear and Apply, and every picture of a photo with a perspective drawn warped on the Mac and the phone
+difficulty: high
+projection: no
+implementer: fable
+depends_on: [NE15_source_screens, NE16_perspective_core]
+---
+# NE17 — Perspective in Compose (book `10K` §What the photographer gets 3, §Design 1, ND10; `10M` MC-ND13 §1, §4–§5)
+
+**Tracker:** NOT_STARTED
+
+(This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
+`plans/NE15_source_screens.md` and `plans/NE16_perspective_core.md` read APPROVED.)
+
+## Goal
+The owner squares up a top-down surface in the editor: Composition's Perspective row, four handles, an Aspect
+fine-tune, Clear / Apply; afterwards straighten, crop and Split work on the rectified picture, and every place that
+draws the photo (editor, grid, stage, phone) draws it warped.
+**Not here:** the chart dialog (NE19 re-uses the four-point handles built here); beyond-the-edge framing (SC12).
+
+## Read first
+`docs/process/flow.md` §4, §6 · `master_plan_native.md` §3, §4.8 · book `10K` §Design 1, §What the photographer gets 3 ·
+book `10M` **MC-ND13 §1–§6, §8** · `docs/intention/evidence/design/10K_editor.dc.html` (Composition: "Perspective … 4
+points K", Aspect, Clear / Apply) · book `10D` §What the photographer sees (handles, keys) ·
+`crates/core/src/mechanisms/perspective_cases.json` (NE16) ·
+`apps/desktop/src/features/compose/{CompositionSection.tsx, ComposeStage.tsx, Handles.tsx, machine.ts, geometry.ts,
+composed.ts, ComposedPicture.tsx, useComposeKeys.ts, useComposeGesture.ts, Loupe.tsx, compose.css}`,
+`apps/desktop/src/phone/{geometry.ts, reframe.ts, components/ReframeEditor.tsx, components/PhotoImage.tsx}`.
+
+## Files expected to change
+`apps/desktop/src/features/compose/{perspective.ts, FourPointHandles.tsx, PerspectiveRow.tsx}` (new),
+`apps/desktop/src/features/compose/{CompositionSection.tsx, ComposeStage.tsx, ComposeMode.tsx, machine.ts, geometry.ts,
+composed.ts, ComposedPicture.tsx, useComposeKeys.ts, useCompositionSaves.ts, compose.css}`,
+`apps/desktop/src/phone/{geometry.ts, reframe.ts, components/ReframeEditor.tsx, components/PhotoImage.tsx}`, tests
+`apps/desktop/src/features/compose/__tests__/{ne17_perspective_math.test.ts, ne17_perspective_row.test.tsx,
+ne17_handles.test.tsx, ne17_composed.test.tsx}`, `apps/desktop/src/phone/__tests__/ne17_phone_perspective.test.tsx`
+(new), `docs/guide/02_architecture.md`.
+
+## Core mechanisms (the only functions that may have unit tests)
+`perspective.ts`: `validatePoints`, `surfaceAspect`, `homography`, `perspectiveFrame`, `validRegion`,
+`rectInValidRegion`, `matrix3d(H, from, to)` (the CSS transform that draws a source-frame picture in the perspective
+frame) — the TS twins of NE16's mechanisms, proven on the same `perspective_cases.json`.
+
+## Tasks (in order)
+1. `perspective.ts` and its case-file test (every row of `perspective_cases.json`).
+2. `PerspectiveRow` in `CompositionSection` (after the existing rows; nothing else moves): the label "Perspective" and
+   the button "4 points" with the key hint K; for a Capture One photo the button is disabled with the title "Develop
+   this photo natively to use the perspective".
+3. Placing mode (`machine.ts`): entering it shows the un-warped source picture with four handles (the existing ones
+   when the photo has a perspective; else a default inset quadrilateral at 20 % from each edge), lines between them, an
+   **Aspect** slider (0.5…2.0, default 1), **Clear** and **Apply**. Handles drag with the pointer and move with the
+   arrow keys (the focused handle, 1 px; Shift 10 px), each with a loupe as the framing handles have. A point set that
+   `validatePoints` refuses shows the lines in the warning colour and disables Apply.
+4. Apply → `perspectiveSet(photoId, points, aspect, revision)`; Clear → `perspectiveClear`; Escape leaves the mode
+   without saving; K toggles the mode. After a save the editor shows the rectified picture (the preview drawn through
+   `matrix3d`, clipped to the perspective frame) and the framing handles work in that frame; a `needs_review` result
+   shows the proposal as 10D does today.
+5. `composed.ts` / `ComposedPicture.tsx`: a photo with a perspective is drawn through the same `matrix3d` before turns,
+   flip, straighten and rect (MC-ND13 §5), so grid tiles, the stage, Split previews and the output preview show it.
+6. Phone: `PhotoImage` and `ReframeEditor` draw the photo the same way and keep the rect inside the valid region; the
+   phone offers no way to place points.
+7. Guide.
+
+## Criteria
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| NE17·C1(a) | `perspective.ts` (unit, `perspective_cases.json`) | every row of the file | the same accept / refuse, aspect (≤ 1e-9 relative), frame size and containment answers as the file states | MC-ND13 §2–§4, §6, M-ND13 |
+| NE17·C1(b) | `matrix3d` | `H` of a known quadrilateral; its four corners transformed by the matrix | they land on the perspective frame's rectangle corners (≤ 0.01 px at 2560 px) | MC-ND13 §4–§5 |
+| NE17·C2(a) | `CompositionSection` (DOM) | a native photo | the existing rows unchanged and in their order, then a row "Perspective" with the button "4 points" and the hint "K" | 10K §Design 1 |
+| NE17·C2(b) | same | a Capture One photo | the button is disabled with its title | MC-ND13 §7, NE16·C5(d) |
+| NE17·C3(a) | `ComposeMode` (DOM) | K pressed on a photo without a perspective | four handles at the 20 % inset, the Aspect slider at 1, Clear disabled, Apply enabled; the framing handles are hidden | 10K §Design 1 |
+| NE17·C3(b) | same | a handle dragged so the set becomes concave | Apply is disabled and the outline has the warning class; dragging back enables it | MC-ND13 §2 |
+| NE17·C3(c) | same | Apply | one `perspectiveSet(id, points, aspect, revision)` with the points as fractions of the source frame in the order top-left, top-right, bottom-right, bottom-left **as seen** (the test places them in another order) | MC-ND13 §2 |
+| NE17·C3(d) | same | Escape; K again while placing | the mode closes with no service call, in both cases | 10K §Design 1 |
+| NE17·C3(e) | same | Clear on a photo with a perspective | one `perspectiveClear(id, revision)` | MC-ND13 §7 |
+| NE17·C4(a) | same | the focused handle moved with ArrowRight, then Shift+ArrowRight | it moves 1 px, then 10 px of the picture; the framing does not move | 10D §What the photographer sees (the editor's keys) |
+| NE17·C5(a) | `ComposedPicture` (DOM) | a photo with a perspective and a rect | the image element carries the `matrix3d` of C1(b) inside the composed transform; a photo without one carries none (its markup is byte-equal to today's) | MC-ND13 §5 |
+| NE17·C5(b) | `ComposeMode` after a save | a framing drag that would leave the valid region | the rect is held at the region's edge (the save the service would refuse is never sent) | MC-ND13 §4 |
+| NE17·C6(a) | phone `ReframeEditor` and `PhotoImage` (DOM) | a photo with a perspective | drawn with the same `matrix3d`; a pan that would leave the valid region is held; no control for points exists | MC-ND13 §5, 10K ND10 |
+| NE17·C7(a) | `ComposeMode` | a save answered `needs_review` (`geometry`) | the proposal is shown with the existing review affordance; accepting it saves the proposed rect | MC-ND13 §7, 10D MC-27 |
+
+## Delegated choices (decide the smallest option; record under Assumptions)
+- The default inset, handle size and line style (tokens; the existing handle classes).
+- Whether the picture behind the handles dims outside the quadrilateral.
+- How the phone holds the rect at the region's edge (clamp on pan end is enough).
+
+## Manual try-out (owner; about 6 minutes)
+1. Shoot or pick a native top-down photo of a table top (a native session, NE15).
+2. Press C, then **K** (or click **4 points** in Composition). Four handles appear.
+3. Drag them onto the four corners of the table top. Use the loupe for precision.
+4. **Apply**: the top becomes a true rectangle. If it looks too wide or too tall, press K again and move **Aspect**.
+5. Straighten, crop and Split as usual: they work on the squared picture.
+6. Close the editor: the grid tile shows the squared, framed photo. Export it and open the file.
+7. Open the same photo on the phone: it shows squared; re-framing works.
+8. Cmd+Z undoes the perspective as one step.
+
+## Guide files
+`docs/guide/02_architecture.md` (§Native development: the editors draw the perspective themselves from the shared
+case-file arithmetic).
+
+## Notes
+- `FourPointHandles` is a reusable component (points in, points out, optional validity): NE19's chart dialog and SC8's
+  outline editor use it.
+- The preview stays in the source frame (MC-ND13 §1): no new preview file exists for a perspective.
+
+## Review log

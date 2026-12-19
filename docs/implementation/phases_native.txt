@@ -1,0 +1,45 @@
+# Native development and studio clean-up (books 10K, 10L, 10M; RATIFIED 2026-12-19, N10, N13; branch feature/native-development). One runner phase per line (flow.md §5, §9; master_plan_native.md §3, §8, §9).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Each needs every phase of its plan's `depends_on` approved (the Tracker line of that plan file); NE1 needs only the ratified books. No inventory session (done, N11, N13).
+# Screen phases carry `implementer: fable` (NE5, NE9, NE11, NE15, NE17, NE19, SC8, SC9, SC10, SC12); change the line to `implementer: opus` if the owner's Fable allowance is short (flow log v1.9). The others use the runner's default.
+# `projection: yes` on NE2, NE3, NE4, NE6, NE7, NE12, NE13, NE18, NE20, SC1, SC4, SC5, SC6: anything but PROJECTED_CLEAN stops the runner for the orchestrator.
+# NE3 and NE7 have tests that need Apple's frameworks (`PSM_APPLE_TESTS=1`) and, for a few rows, a real RAW (`PSM_TEST_RAW=<file outside the repo>`): master_plan_native.md §7.4. If the implementer's sandbox refuses them, the orchestrator runs the command outside it before review.
+# NE18 must not be dispatched before the ColorChecker reference table and the ΔE2000 check pairs are in docs/intention/evidence/native_develop_r0_r1.md (master_plan_native.md §7.6).
+# Step 1 of the migration (the owner's workflow unchanged; Native shown beside Capture One):
+NE1_recipes
+NE2_engine_ports_and_lane
+NE3_apple_engine
+NE4_shadow_previews
+NE5_source_tag
+# Step 2 (adjustments, looks, templates, Match to reference):
+NE6_following_and_pinning
+NE7_adjustment_stack
+NE8_adjust_actions
+NE9_look_section
+NE10_looks_and_match
+NE11_looks_settings
+# Step 3 (native as a source; still off until the owner switches a session or the setting):
+NE12_native_source
+NE13_native_outputs
+NE14_readiness_and_redevelop
+NE15_source_screens
+# Step 4 (four-point perspective), then Calibrate from chart (it re-uses the four-point handles):
+NE16_perspective_core
+NE17_perspective_compose
+NE18_chart_calibration
+NE19_chart_card
+# 10L Studio clean-up (after the native source and outputs; SC1–SC7 may run beside NE14–NE19 in a second worktree, master_plan_native.md §9):
+SC1_sets_and_plates
+SC2_registration
+SC3_finders_and_methods
+SC4_decisions_and_audit
+SC5_evening_and_set_extension
+SC6_cleaning_rules_and_check
+SC7_studio_calibration
+SC8_studio_set_page
+SC9_cleanup_in_editor_and_shooting
+SC10_plates_on_phone
+SC11_beyond_the_edge
+SC12_beyond_the_edge_editors
+# Step 5, last, and only after the owner has made native their default (the gate line of its plan):
+NE20_retirement

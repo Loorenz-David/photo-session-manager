@@ -1,0 +1,121 @@
+---
+phase: NE3_apple_engine
+title: The Apple adapter crate — RAW stage on Apple's RAW engine with the decoder pinned, the camera baseline, one render geometry per purpose, the analysis rendition and the Subject mask, bound in the app
+difficulty: high
+projection: yes
+implementer: default
+depends_on: [NE2_engine_ports_and_lane]
+---
+# NE3 — The Apple engine (book `10M` MC-ND11, MC-ND12 §1, §3, MC-ND13 §1; `10K` NS1, MC-ND2 step 1, MC-ND6)
+
+**Tracker:** NOT_STARTED
+
+(This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
+`plans/NE2_engine_ports_and_lane.md` reads APPROVED.)
+
+## Goal
+`crates/apple-engine`: `AppleEngine` (`DevelopEngine`) and `AppleAnalysis` (`Analysis`) on Core Image's RAW filter and
+Vision, with everything MC-ND11 §3 needs for repeatable bytes, bound to the process's `DevelopRuntime` when the app
+starts on macOS.
+**Not here:** the adjustment stack beyond what the RAW stage itself takes (exposure, white balance, noise reduction,
+sharpening, lens correction, the baseline matrix); curves, colour balance, the colour editor, masks used in a render
+and the matched transform (NE7); the perspective warp (NE16); any file written into the data directory (PC-6: the
+adapter returns pixels; NE4 writes files).
+
+## Read first
+`docs/process/flow.md` §4, §4A, §6, §6A · `master_plan_native.md` §3 (H7, public repository), §4.1, §4.2, §5 PC-6, PC-7,
+**§7.4, §7.5** · book `10M` **MC-ND11, MC-ND12, MC-ND13 §1**, MC-ND8 §7–§8 · book `10K` §The adjustment set, MC-ND2 ·
+evidence `native_develop_r0_r1.md` (§R0, §Work Mac timing, **§Inventory probes IP1–IP11**) ·
+`tools/spikes/native_develop/inventory/` (`det.js`, `info.js`, `mask.js`, `hook.js`: the calls that were measured) ·
+`crates/illustrate/src/vision.rs` (Vision through `objc2-vision`, the pattern to follow) ·
+`~/.cargo/registry/src/*/objc2-core-image-0.3.2/src/generated/{CIRAWFilter.rs, CIContext.rs, CIImage.rs}`.
+
+## Files expected to change
+`Cargo.toml` (workspace member `crates/apple-engine`, appended), `Cargo.lock`, `crates/apple-engine/Cargo.toml` (new),
+`crates/apple-engine/src/{lib.rs, raw.rs, context.rs, params.rs, info.rs, vision.rs}` (new),
+`crates/apple-engine/tests/engine/{main.rs, pure.rs, frameworks.rs, real_raw.rs}` (new),
+`crates/apple-engine/examples/develop_check.rs` (new), `apps/desktop/src-tauri/Cargo.toml` (depends on
+`psm-apple-engine`), `apps/desktop/src-tauri/src/lib.rs` (`run()`: `set_engine` then `start_lane`),
+`docs/guide/README.md` (line 3 of "six lines"; the repo map), `docs/guide/02_architecture.md`,
+`docs/guide/03_rules_and_principles.md`, `docs/guide/05_working.md`.
+
+## Core mechanisms (the only functions that may have unit tests)
+`psm_apple_engine::params` (pure, no framework call): `raw_stage(recipe, info, geometry) -> RawStageParams` (recipe
+units → the RAW filter's values), `scale_for(geometry, native_size)`, `preview_size(native_size)`.
+
+## Tasks (in order)
+1. The crate (master plan §4.1), macOS dependencies under `cfg(target_os = "macos")`; on another target `AppleEngine::new`
+   returns `Error::EngineUnavailable` (compiles, never called here).
+2. `context.rs`: one `CIContext` created with the working colour space (extended linear sRGB) and working format
+   (`RGBAh`) set explicitly (MC-ND11 §3).
+3. `info.rs`: `raw_info` — the oriented `nativeSize`, orientation, EXIF Make, Model and `FocalLengthIn35mmFormat`, as-shot
+   temperature and tint.
+4. `params.rs` + `raw.rs`: `develop` builds the RAW filter from the request: decoder version set explicitly to the
+   identity's (`"8"`), lens correction on, draft mode off, exposure, temperature and tint (absent = as shot), noise
+   reduction, detail, moiré, sharpening; the camera baseline's matrix applied in linear light through the RAW filter's
+   linear-space hook (IP9: it runs in the lens-corrected frame); `baseline: null` applies nothing. Geometry: preview =
+   the whole image at `scaleFactor = 2560 / long edge`; output = the whole image at full size, never in bands.
+   `finish` in this phase converts the linear frame to the requested 8-bit or 16-bit pixels (its stack arrives in NE7).
+5. `vision.rs`: `rendition` (MC-ND12 §1: pinned decoder, lens correction on, as-shot white balance, exposure 0, the
+   adapter's fixed neutral settings, no baseline, 2560 on the long edge) and `subject_mask` (all foreground instances,
+   request revision set explicitly to 1, 8-bit, the rendition's size; no instance → an all-zero mask, not an error).
+6. `identity()`: `{adapter: DEVELOP_ENGINE_VERSION, raw_decoder: "8", vision: "VNGenerateForegroundInstanceMaskRequest@1",
+   os_build: <the macOS build string>}`; `warm_up` opens the frameworks once (the ~5 s of the evidence).
+7. `examples/develop_check.rs`: `develop_check <RAW> <out dir> [--full]` prints the identity, the RAW's info and the
+   milliseconds of each step, and writes `preview.jpg`, `mask.png` (and `full.jpg` with `--full`) into the out dir.
+8. Bind in `run()`. Guide: README line 3, the crate, the gated test classes, the H7 grep.
+
+## Criteria
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| NE3·C1(a) | `params::raw_stage` (class A) | a recipe with exposure 31, temperature 4500, tint −20, no baseline; the identity's decoder | `exposure_ev = 0.31`, `temperature = 4500`, `tint = −2.0`, `decoder = "8"`, `lens_correction = true`, `draft = false` | MC-ND8 §2, MC-ND11 §1 |
+| NE3·C1(b) | same | temperature and tint absent | the params carry "as shot" for both (no neutral value is set) | MC-ND8 §2 |
+| NE3·C1(c) | `params::scale_for`, `preview_size` | native 9504 × 6336, purpose preview; purpose output | preview: scale `2560 / 9504`, size 2560 × 1707; output: scale 1, size 9504 × 6336 | MC-ND11 §3, IP5 |
+| NE3·C1(d) | same | native 6336 × 9504 (a portrait frame) | preview size 1707 × 2560 | MC-ND13 §1 |
+| NE3·C2(a) | `AppleEngine::identity` (class A) | — | `adapter` = `DEVELOP_ENGINE_VERSION`, `raw_decoder = "8"`, `vision = "VNGenerateForegroundInstanceMaskRequest@1"`, `os_build` a non-empty string equal to `sw_vers -buildVersion` | MC-ND11 §1 |
+| NE3·C3(a) | `develop` on the linear-space chain (class B: the chain applied to an image the test draws) | a baseline whose matrix is the identity | output pixels equal the input's | MC-ND16 §A.4, 10K NS3 |
+| NE3·C3(b) | same | a baseline matrix that swaps red and blue | each output pixel is the input with red and blue swapped (≤ 1 of 65535 per channel) | MC-ND16 §A.4 |
+| NE3·C3(c) | same | `baseline: null` | the chain is empty: output equals input exactly | MC-ND8 §8, M-ND16 |
+| NE3·C4(a) | `AppleAnalysis::subject_mask` (class B) | a rendition the test draws: plain white | a mask of the rendition's size, 8-bit, every value 0; no error | MC-ND12 §3 |
+| NE3·C5(a) | `raw_info` (class C, `PSM_TEST_RAW`) | the RAW | width × height equal the oriented native size the RAW filter reports; `camera_key(make, model)` is not `UNKNOWN` | MC-ND13 §1, MC-ND8 §7 |
+| NE3·C5(b) | `develop` + `finish`, purpose preview (class C) | default recipe | long edge 2560; short edge = round(2560 × short / long) | MC-ND11 §3, IP5 |
+| NE3·C5(c) | `develop`, purpose output (class C) | default recipe | the frame's size equals `raw_info`'s native size | MC-ND13 §1 |
+| NE3·C6(a) | `develop` + `finish` twice in one process (class C) | one recipe (exposure 31, temperature 4500), purpose preview; then purpose output | each pair differs by at most 1 per 8-bit channel at every pixel | MC-ND11 invariant, M-ND11, M-ND5 |
+| NE3·C6(b) | same (class C) | exposure 31 against exposure 32 | the two previews differ (so C6(a) cannot pass on a constant image) | M-ND11 |
+| NE3·C7(a) | `rendition` + `subject_mask` twice (class C) | the RAW | the two masks are byte-equal; size = the rendition's (long edge 2560) | MC-ND12 §3, M-ND12, IP7 |
+| NE3·C8(a) | the desktop app's start on a Mac (`ne_tests.rs`, the mock Tauri app) | `run()`'s engine binding with `AppleEngine` | `DevelopRuntime`'s identity is the adapter's (`raw_decoder = "8"`); Health has no `engine` entry | 10K MC-ND5, MC-ND15 §5 |
+
+## Delegated choices (decide the smallest option; record under Assumptions)
+- The adapter's fixed neutral settings for the analysis rendition (they are part of `DEVELOP_ENGINE_VERSION`); record
+  the values in the crate's `lib.rs` doc comment.
+- How recipe units map to Apple's 0…1 or 0…N amounts for sharpening, noise reduction, detail and moiré (monotonic;
+  0 = off); record the table in `params.rs`.
+- Pixel format of `LinearFrame` (16-bit float or 16-bit integer), as long as the repeat rows hold.
+- How `os_build` is read (`sysctl kern.osversion` or Foundation).
+
+## Manual try-out (owner or orchestrator; this Mac or the work Mac; about 5 minutes)
+1. Pick one RAW from a real session (it is only read): `cargo run -p psm-apple-engine --example develop_check -- <path to a .ARW> ~/Desktop/develop-check --full`
+2. Open `~/Desktop/develop-check/preview.jpg`: the photo, lens-corrected, in neutral colour (no look yet).
+3. Open `mask.png`: white where the piece is.
+4. The printed lines show the decoder (`8`), the size (9504 × 6336) and the times; on the work Mac a preview should take
+   well under 2 s after the first one.
+5. If you have a photo taken with the camera turned on its side, run step 1 on it too and tell the orchestrator whether
+   the preview is upright (the evidence has not checked such a file yet).
+6. Start the app: Health no longer shows "Photo engine".
+
+## Guide files
+`docs/guide/README.md` (six lines, line 3: the app develops RAWs itself through `crates/apple-engine`; Capture One is the
+other source until retired; repo map row), `docs/guide/02_architecture.md` (the crate, PC-6), `docs/guide/03_rules_and_principles.md`
+(H3 as rewritten; H7 grep), `docs/guide/05_working.md` (the test classes and `develop_check`).
+
+## Notes
+- **Test classes** (master plan §7.4): rows marked class B need `PSM_APPLE_TESTS=1`; class C also `PSM_TEST_RAW`. The
+  implementer runs `PSM_APPLE_TESTS=1 cargo test -p psm-apple-engine`; if its sandbox refuses the frameworks it quotes
+  the refusal in the handoff and the orchestrator runs it outside. Class C is run by the orchestrator on the dev Mac
+  before review; the command and its result go into this Review log.
+- Projection: every row's shape against master plan §7.5; whether a row asserts Apple's behaviour instead of our seam
+  (C4(a) asserts our "no instance → zeros" rule, not what Vision finds).
+- Rule 13: no row pins the owner's camera model, a file name or a pixel value of a real photo.
+- IP6: orientation 6/8 is unprobed; C1(d) fixes our arithmetic only. Try-out step 5 collects the fact.
+
+## Review log
