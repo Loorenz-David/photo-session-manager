@@ -1,5 +1,7 @@
 # 07B — Retouch after publishing (owner decision I1)
 
+> **Amended 2026-12-19 by 10K (changelog N10).** "Retouch" means a person's own change to one photo, made in Capture One or in Session Manager's adjustments; a look, baseline or engine change never counts and never alters a published photo without the person's action (10K MC-ND1, M-ND5). 10L's automatic clean-up is not a retouch.
+
 Owner decision 2026-10-25 (chapter 15 R30, chapter 16 entry 15): **a Capture One retouch of a
 published photo makes the session need publishing again, and the next publish replaces that
 photo on Shopify in the same gallery place.** What the live preview shows is what goes out.

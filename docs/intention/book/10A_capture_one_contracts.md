@@ -1,5 +1,7 @@
 # 10A — Mechanism contracts: Capture One adapter (hooks, renders, live preview, folders, tags)
 
+> **Amended 2026-12-19 by 10K (changelog N10).** These contracts hold only for photos whose development source is Capture One, and they leave the default path at 10K §Migration step 5 (retirement).
+
 Written by the mechanism inventory (2026-10-25, round 1) from runtime probes against Capture One
 Pro 16.8.6.25 on the dev Mac. Results and measurements are in
 `../evidence/capture_one_16.8.6.md` under each VERIFY item. Conventions as in

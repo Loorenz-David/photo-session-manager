@@ -1,5 +1,7 @@
 # 10G — Shooting templates (mechanical photo arrangement)
 
+> **Amended 2026-12-19 by 10K and 10L (changelog N10).** A template shot's presets gain a look (`Presets.look`, 10K §Domain model) and clean-up switches (10L `CleanupPreset`).
+
 **Status: RATIFIED** (owner David Loorenz, 2026-11-16 00:20, in chat; owner answers to four questions recorded in
 §9). Written by the orchestrator from the owner's own description; this chapter is the authority for the feature.
 Branch `feature/agentic` (synced with `main` at `23cd3c6`). Deadline: usable on the work Mac on the morning of

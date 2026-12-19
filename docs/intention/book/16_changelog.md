@@ -1215,3 +1215,7 @@ N9. **2026-12-19 — Design accepted as a start; 10K and 10L READY_FOR_RATIFICAT
 as I use it I will probably change it." The ratification surface (outcome, ledgers M-ND1…7 and M-SR1…7, scope,
 non-goals, readings SR10–SR13) was presented to the owner.
 
+N10. **2026-12-19 — Owner: 10K and 10L RATIFIED.** The owner answered the ratification surface (outcome, ledgers M-ND1…7 and M-SR1…7 verbatim, scope, non-goals, the four readings SR10–SR13, no decision open) with "approved".
+- 01 H3 rewritten (R49); pointer notes in 07B, 10, 10A, 10C, 10D, 10F and 10G; 13 gains "Added after the MVP".
+- Ledgers M-ND1…7 and M-SR1…7 entered chapter 14; R49 and R50 entered chapter 15.
+- Next: the mechanism inventory of 10K and 10L, then the planner.

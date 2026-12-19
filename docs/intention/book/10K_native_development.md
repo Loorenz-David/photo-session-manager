@@ -1,8 +1,9 @@
 # 10K — Native development (Session Manager develops the photos; Capture One leaves the standard workflow)
 
-**Status: READY_FOR_RATIFICATION (shaper, 2026-12-19; changelog N9). The owner accepted the design as a start ("a good start; as I use it I will probably change it"); later changes come as corrections after use. Awaiting the owner's ratification.** Earlier: COLLABORATING (shaper, 2026-12-19; changelog N1–N2). Cards K1–K7 answered by the owner (N2). Not ratified. Still owed before ratification:**
-- the owner's design of how the adjustment controls are laid out in the existing editor (§Owed before ratification);
-- ~~one timing run on the work Mac~~: done 2026-12-19 (N7). Preview 0.6 s, slider 12 ms, full 0.9 s, peak 1.4 GB; all inside M-ND4.
+**Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory next.** Shaped 2026-12-19
+(changelog N1–N9): cards K1–K7 answered (N2), the work Mac timing met M-ND4 (N7), the shaper's design accepted
+as a start (N9; later changes come as corrections after use). The amendments listed below were applied to their
+chapters on ratification (N10).
 
 **Sources:**
 - the owner's brief "Native Image Processing and Intelligent Retouching" (2026-12-19);
@@ -15,7 +16,7 @@
 evening and set extension. It is shaped and built before the white studio opens; the studio's first day tunes and measures it (owner, N3). This chapter
 builds the engine 10L will use.
 
-**Amends on ratification:**
+**Amends (applied on ratification, N10):**
 - 01 H3, rewritten (§Constraints);
 - 10, 10A and 10C: retired in steps (§Migration);
 - 10D: the source frame redefined, and a perspective tool added (MC-ND3);
@@ -65,7 +66,7 @@ The owner wants a specialised, local, fast development step inside Session Manag
 | ND14 | **K6 Yes:** sensor dust spots (per camera) are removed on every photo, condition photos included | 10L condition rule (dust excepted) |
 | ND15 | **K7 Per shot:** looks are chosen per template shot, with Settings' default for shots without one; property rules may switch them | 10G |
 
-## Shaper's resolutions (proposals; the owner may overrule any)
+## Shaper's resolutions (ratified with the chapter, N10)
 
 | # | Resolution | Why |
 |---|---|---|
@@ -107,7 +108,7 @@ The owner wants a specialised, local, fast development step inside Session Manag
 7. **During the transition:** a third view, Original · Capture One · Native, on every photo, and a setting that
    chooses the development source (MC-ND4). Capture One keeps working until it is retired.
 
-## Constraints (proposed amendments, applied on ratification)
+## Constraints (applied to chapter 01 on ratification, N10)
 
 - **H3, rewritten:** *"Pixel processing is Session Manager's own, through the native image engine of 10K (and
   10L's studio clean-up), behind ports: RAW decoding, development, masks, perspective, composition and a single
@@ -132,7 +133,7 @@ Mapped from the real `BEYO 2026` Style; a native build for each is in the assess
 | Only if cheap | Vibrance; hand-drawn mask (brush) on a layer | `CIVibrance`; mask raster |
 | Deferred | Clarity, dehaze, film grain, black and white, skin/portrait tools, AI denoise, healing/object removal (10L), HDR/brackets, Pixel Shift | — |
 
-## Domain model (proposed)
+## Domain model
 
 Ownership: **U** = the person, **S** = the system, **C** = calibration (a person's action that the system
 computes).
@@ -152,7 +153,7 @@ Facts versus derived:
 - Resolved recipes, masks, previews and outputs are derived. They are rebuilt from facts and never edited by
   hand.
 
-## Mechanism contracts (proposed; the mechanism inventory deepens them)
+## Mechanism contracts (ratified; the mechanism inventory deepens them)
 
 ### MC-ND1 — Resolved recipe and generations
 
@@ -231,7 +232,7 @@ perspective change only re-warps the masks.
   the approved rendering. It is stored as numbers in the look and applied deterministically. There is no model
   at runtime.
 
-## Measurement ledger entries (proposed; they enter chapter 14 on ratification)
+## Measurement ledger entries (in chapter 14 since ratification, N10)
 
 | ID | Observable outcome | Defect family it guards |
 |---|---|---|
@@ -289,7 +290,7 @@ Split. Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF (private to the
    - Change reference photo, **Match to an approved photo**, Duplicate;
    - the **Camera baseline** card (per camera, Calibrate from chart; never inside a look).
 
-## Owed before ratification
+## Owed before ratification (all met by N9)
 
 1. **The owner's design** (owner, N3). It covers how the adjustment controls are shown, used, separated and reached
    inside the **existing editor**. It is not new screens:
@@ -331,9 +332,7 @@ build.
 **None open.** Cards K1–K7 were answered on 2026-12-19: "Yes about your planned approach" = every recommendation
 (ND9–ND15). The cards' full text is kept in changelog N1's draft in git history.
 
-What remains before ratification is not a decision but owed work:
-- the owner's UI design for the four screens;
-- the timing run on the work Mac.
+Nothing was owed at ratification: the timing was met (N7) and the design accepted as a start (N9).
 
 ## Shaping changelog
 
@@ -372,3 +371,7 @@ What remains before ratification is not a decision but owed work:
 - **N9 (2026-12-19, owner).** "That is a good start; as I use it I will probably change it." The design is accepted as
   the starting point. Changes after use come as corrections, as on earlier chapters. Status
   READY_FOR_RATIFICATION; the ratification surface has been presented.
+- **N10 (2026-12-19, owner).** RATIFIED. The owner answered the ratification surface (outcome, ledgers
+  M-ND1…7 and M-SR1…7 verbatim, scope, non-goals, the readings SR10–SR13, no decision open) with "approved".
+  Amendments applied: 01 H3; 07B, 10, 10A, 10C, 10D, 10F, 10G and 13 (pointer notes); ledgers into 14; R49 and R50
+  into 15. Next: the mechanism inventory.

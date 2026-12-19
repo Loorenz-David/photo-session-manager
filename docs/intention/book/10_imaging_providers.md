@@ -1,5 +1,7 @@
 # 10 — Camera and editing providers
 
+> **Amended 2026-12-19 by 10K (changelog N10).** Native development is not a second editing provider: it is Session Manager's own engine behind its ports (10K MC-ND4). This chapter's editing provider is retired in the steps of 10K §Migration; until then a photo's `development.source` says which one developed it.
+
 Two of the three integration families (commerce is chapter 09). Same rule for each:
 `core → service → provider interface → adapter`; adapters declare capabilities; core never names
 a manufacturer or an application (H7). One adapter per family in the MVP; no plugin loader.

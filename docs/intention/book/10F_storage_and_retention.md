@@ -1,5 +1,7 @@
 # 10F — Storage and retention
 
+> **Amended 2026-12-19 by 10K and 10L (changelog N10).** A stored kind is added: derived engine files (masks, analysis renditions; content-addressed, rebuilt from facts; 10K §Domain model). Masters are retired for natively developed photos (10K NS5). Clean plates are a kept kind (10L MC-SR1).
+
 **Status: RATIFIED, not planned (owner decisions 2026-11-09; Q1–Q5 answered "the suggestions you make are correct").** The owner: "we can leave the
 intention ready but we will not implement it; after the current implementation we move to the installation on the work PC." Plan it when the owner asks.
 Changelog entry 40. Evidence: P52 runs 1–2 (`evidence/sony_camera_lab.md`) and the orchestrator's measurements of 2026-11-09 (below).

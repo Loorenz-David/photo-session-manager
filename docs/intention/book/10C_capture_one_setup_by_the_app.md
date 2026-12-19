@@ -1,5 +1,7 @@
 # 10C — Capture One set up by the app (owner decision 2026-11-03)
 
+> **Amended 2026-12-19 by 10K (changelog N10).** Capture One's setup by the app is retired with the adapter at 10K §Migration step 5; the next-capture style is replaced by looks per template shot (10K ND15).
+
 Owner decision 2026-11-03 (chapter 15 R36, chapter 16 entry 24), when preparing the move to the work
 Mac: **Session Manager sets up and keeps up everything it needs inside Capture One — its own
 Capture One session document, the two process recipes, the next-capture style — so the photographer

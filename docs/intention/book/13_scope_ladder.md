@@ -10,6 +10,9 @@ copy, import; attribute schema, presets, form with provenance UI; local export; 
 with the capability set in chapter 09; publish runs with resume and retry; notifications; health;
 settings screen; packaged app (ad-hoc signed).
 
+## Added after the MVP (owner 2026-12-19, changelog N10)
+Native development (10K) and studio clean-up (10L): Session Manager develops the RAWs itself and cleans the studio out of main photos; Capture One leaves the default workflow in 10K's migration steps. "Second editing provider" below does not cover them: the engine is the app's own, not a provider. Their own non-goals are in their chapters.
+
 ## Only if cheap
 Color-tag read-back from Capture One (D2: owner expects to sort only in the app). Capture trigger
 from the UI (`camera.capture`). Rating display (read-only). Keychain for tokens. Phone remote:

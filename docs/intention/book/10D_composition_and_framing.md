@@ -1,5 +1,7 @@
 # 10D — Composition and framing in Session Manager (owner decision 2026-11-04)
 
+> **Amended 2026-12-19 by 10K and 10L (changelog N10).** For natively developed photos the source frame is the lens-corrected development, not Capture One's master, and Compose gains the four-point perspective (10K MC-ND3); outputs are rendered from the RAW, so masters are retired for them (10K NS5). The composition rect may go beyond the frame where 10L's set extension fills it (10L MC-SR6b).
+
 Owner decision 2026-11-04 (chapter 15 R37, chapter 16 entry 27), from the brief "Native image composition &
 framing" and the reviewed proposal (Claude Doc "Session Manager — Composition & Framing proposal"):
 **Capture One develops; Session Manager frames and makes the final files.** Capture One's job ends at a

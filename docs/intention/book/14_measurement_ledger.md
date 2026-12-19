@@ -143,3 +143,27 @@ The rows are chapter 09D §12, verbatim; contracts MC-MG1…MC-MG7 are in 09D §
 | **M-MG10** | MC-MG11 (09D) | Requests leave one at a time in sequence order; quick changes end in one `set` naming the latest state; a `takeOver` `set` unanswered after 60 s is replaced by one with `takeOver: false`; under a latch no `set` or heartbeat leaves except on Continue, Track here, open, leave or a photographer change; quit sends at most one `set` and exits within 2 s. | a forgotten Mac pulling time back; undoing a manager's pause; quit hanging |
 | **M-MG11** | MC-MG12, MC-MG13 (09D) | A failure injected after the row's insert leaves neither the row nor `published_at`; held rows do not block; an asleep answer at night waits until 07:00 / 10:00 Stockholm (DST days included) or the next Manager answer; accepted task work is recorded only from a 200 owned by this instance whose `current` is task work for that session. | lost completions; night knocking; wrong accurate-time marks |
 | **M-MG12** | MC-MG14, MC-MG16 (09D) | Item references omit empty and over-128 values; a fold happens exactly under its rule (enumerated SKU / barcode / contradiction / two-hit rows); each call carries the table's header and wakes only where the table says; the key never reaches the wake address, a redirect, a log, an event or the window; a preview's bytes never reach the disk. | duplicate or wrong items; a leaked key; a cached preview |
+
+## Native development (chapter 10K, ratified 2026-12-19, changelog N10)
+
+| ID | Observable outcome, measured true ⇒ shipped | Defect family it guards |
+|---|---|---|
+| **M-ND1** | 100 % of production RAWs over two weeks (≥ 500 files) develop natively; 0 failures | Photos the app cannot show or publish |
+| **M-ND2** | After calibration, ColorChecker mean ΔE2000 ≤ 2.0 and max ≤ 4.0 against the chart's reference values under the studio light | Wrong product colours (the ZV-E10 kind of error) |
+| **M-ND3** | In a blind A/B on 30 white-studio items, native with the owner's look against Capture One with the re-tuned A7R V Style: native rated equal or better in ≥ 90 %, never "unacceptable" for wood, fabric or white lacquer | A look that is technically accurate but worse to sell with |
+| **M-ND4** | On the work Mac (M1 Pro): native preview ≤ 2 s after arrival (p95); interactive update ≤ 150 ms (p95, 2560 px); full output ≤ 3 s; a 9-item publish no slower than today | A slower app than with Capture One |
+| **M-ND5** | The same resolved recipe and engine render within 1 LSB; a look or engine change never alters a published photo without the person's action and 07B's dirty | Silent changes to live listings |
+| **M-ND6** | During a capture burst with development running: no UI stall > 100 ms; engine peak memory ≤ 4 GB | A frozen app while shooting |
+| **M-ND7** | Arrival, previews, export and publish work with Capture One not installed (behaviour test with no editing provider), and two production weeks pass without Capture One opened for a routine item | Hidden remaining dependency |
+
+## Studio clean-up (chapter 10L, ratified 2026-12-19, changelog N10)
+
+| ID | Observable outcome, measured true ⇒ shipped | Defect family it guards |
+|---|---|---|
+| **M-SR1** | White-studio acceptance set (≥ 40 items on rollers across legs, sofas, plinths, recessed feet, thin metal legs, white pieces): ≥ 95 % of rollers found, and ≥ 90 % of cleaned photos accepted without a touch | Clean-up that costs more work than it saves |
+| **M-SR2** | ≥ 40 photos of pieces **not** on rollers: 0 rollers falsely found, 0 furniture pixels changed | Damage to pieces that had no rollers |
+| **M-SR3** | 0 pixels changed outside the zone on every cleaned photo (the audit), and 0 invented or removed parts in the owner's review, whatever the method | Hidden damage or invented parts |
+| **M-SR4** | 0 floating pieces in the owner's judgement; gap left after the shift ≤ 2 px against roller-free shots of the same pieces | Floating furniture |
+| **M-SR5** | Condition photos and photos with clean-up off render byte-identical to the 10K rendering, also after reclassification (behaviour test) | Clean-up leaking onto condition or unchosen photos |
+| **M-SR6** | On big-piece shots: after set extension, no light, stand or other wall remains visible in the background, as judged by the owner on ≥ 15 shots; the piece is pixel-identical | Studio leftovers in listings |
+| **M-SR7** | Clean-up adds ≤ 3 s per photo on the work Mac (M1 Pro), off the interactive path; no UI stall > 100 ms in a capture burst | A slower shoot |

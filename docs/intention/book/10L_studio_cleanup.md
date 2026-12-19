@@ -1,11 +1,9 @@
 # 10L — Studio clean-up (rollers, clean plates, natural shadows, background, set extension)
 
-**Status: READY_FOR_RATIFICATION (shaper, 2026-12-19; changelog N9). The owner accepted the design as a start ("a good start; as I use it I will probably change it"); later changes come as corrections after use. Awaiting the owner's ratification.** Earlier: COLLABORATING (shaper, 2026-12-19; changelog N1, N3–N6). Not ratified. No decision open.** The readings of
-answers 2, 3, 4 and 6 (SR10–SR13) were presented and not corrected (N6); they are confirmed again on the
-ratification surface.
-
-Owed before ratification: the owner's design of the few places this chapter shows up (§Owed before
-ratification).
+**Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory next.** Shaped 2026-12-19
+(changelog N1, N3–N9): cards L1–L7 answered (N5, N6), the shaper's design accepted as a start (N9). The readings
+of answers 2, 3, 4 and 6 (SR10–SR13) were on the ratification surface and approved with it. The amendments listed
+below were applied to their chapters on ratification (N10).
 
 **Not owed:** the white studio. Its first day tunes and measures what is built (owner, N3).
 
@@ -26,7 +24,7 @@ ratification).
 - masks (MC-ND6);
 - the development source (MC-ND4): **clean-up exists only for natively developed photos.**
 
-**Amends on ratification:**
+**Amends (applied on ratification, N10):**
 - 10G: shot presets gain clean-up switches;
 - 10D: the composition rect may go beyond the frame (MC-SR6b);
 - 10F: plates are a stored kind;
@@ -61,7 +59,7 @@ photos also catch the lights, stands and the room's other walls. Those should be
 | SR15 | **L7: set extension is automatic** (owner, N6): whenever a photo shows something outside the set's outline, it is replaced. The piece is never touched, and the audit applies. | 
 | SR13 | **L6: set extension** (owner, N5): for big pieces, what the photo catches outside the white set (lights, stands, other walls) is replaced by a continuation of the white set. Extending the frame beyond the photo's edge stays as a second, optional use. *(Reading to be confirmed.)* |
 
-## Shaper's resolutions (proposals)
+## Shaper's resolutions (ratified with the chapter, N10)
 
 | # | Resolution | Why |
 |---|---|---|
@@ -118,7 +116,7 @@ Finders and methods are interchangeable, but some rollers make every finder more
 - **Outputs with clean-up only for `Classification::Main`** (`crates/core/src/domain/photo.rs`). Unreviewed photos
   may show a cleaned preview.
 
-## Domain model (proposed)
+## Domain model
 
 Ownership: **U** = the person, **S** = the system, **C** = calibration.
 
@@ -132,7 +130,7 @@ Ownership: **U** = the person, **S** = the system, **C** = calibration.
 | `photo_cleanup(photo_id, rev, enabled, plate_id?, calibration_rev, found, methods, status, reasons, marks, result_hash, engine_version)` | `found` = the rollers and off-set regions found (finder and confidence each). `methods` = the method used per region. `marks` = the person's Mark roller boxes. `even_override: Option<bool>` = the photo's own evening choice. `status` = `none_found` \| `applied` \| `check`. | U (enabled, marks); S (rest) | a plate, calibration, finder or method change on a **published** photo |
 | Derived `derived/<pk2>/<pk>/cleanup-<hash12>.*` | Masks, shadow ratio, zone, shift field, the cleaned linear image | S | — |
 
-## Mechanism contracts (proposed)
+## Mechanism contracts (ratified; the mechanism inventory deepens them)
 
 ### MC-SR1 — Plates
 
@@ -211,7 +209,7 @@ change never re-runs clean-up.
   - The original frame's pixels are unchanged.
   - Both editors draw the outside region; `composition_cases.json` gains the cases.
 
-## Measurement ledger entries (proposed)
+## Measurement ledger entries (in chapter 14 since ratification, N10)
 
 | ID | Observable outcome | Defect family it guards |
 |---|---|---|
@@ -241,7 +239,7 @@ Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
     exposure ("Next shot is the plate…");
   - hand-held shots read "No plate needed: surrounding floor".
 
-## Owed before ratification
+## Owed before ratification (all met by N9)
 
 1. ~~Cards~~: answered (N5, N6).
 2. **The owner's design** (existing screens only):
@@ -300,3 +298,7 @@ Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
 - **N9 (2026-12-19, owner).** "That is a good start; as I use it I will probably change it." The design is accepted as
   the starting point. Changes after use come as corrections, as on earlier chapters. Status
   READY_FOR_RATIFICATION; the ratification surface has been presented.
+- **N10 (2026-12-19, owner).** RATIFIED. The owner answered the ratification surface (outcome, ledgers
+  M-ND1…7 and M-SR1…7 verbatim, scope, non-goals, the readings SR10–SR13, no decision open) with "approved".
+  Amendments applied: 01 H3; 07B, 10, 10A, 10C, 10D, 10F, 10G and 13 (pointer notes); ledgers into 14; R49 and R50
+  into 15. Next: the mechanism inventory.
