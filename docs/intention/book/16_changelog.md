@@ -1134,3 +1134,71 @@ answer on leaving the step), the phone's typed values were never sent (no Return
 waited for the Mac, and a quick first press after connecting hit the 2 s window. Owner on the drawing: use the view's
 drawing made on Settings › Views, "the simple fact of making one on the view already makes it the preview one"; Keep as
 guide is no longer needed. Owner on zoom: automatic, as designed ("yes we can try that"). Built as MTC1–MTC3. Added the same day: **Start over** on the Dimensions page (10I §Corrections 8; owner: start fresh after a mess), in MTC2 (backend + Mac) and MTC3 (phone). 2026-12-13: the run's drawings follow the template rule the properties select (`rule_id` in the snapshot; 10I §Corrections 9) and the development "Press tape" button is removed (§Corrections 10), both owner.
+
+N1. **2026-12-19 — Native development and studio retouch, first draft (shaper).** Source:
+- the owner's brief "Native Image Processing and Intelligent Retouching";
+- the assessment `improved-session-manager/native_image_engine_assessment.md`, with four rounds of owner answers;
+- the evidence `evidence/native_develop_r0_r1.md`.
+
+New chapters:
+- **10K Native development**: DRAFT. Decisions ND1–ND8, shaper resolutions NS1–NS8, contracts MC-ND1…ND7,
+  ledger M-ND1…ND7, cards K1–K7.
+- **10L Studio retouch**: a stub until the white studio's first day.
+
+Owner decisions recorded:
+- independence from Capture One for development;
+- the A7R V's own colour baseline (the ZV-E10 profile carried by the `BEYO 2026` Style is not reproduced);
+- professional controls with a furniture focus;
+- ISO 100 main shots;
+- a four-point perspective tool;
+- the white studio;
+- clean plates accepted.
+
+Nothing ratified; 13, 14 and 15 untouched until ratification.
+
+N2. **2026-12-19 — Owner answers 10K's cards.** "Yes about your planned approach": all seven recommendations
+accepted.
+- K1: native development; the H3 rewrite applies on ratification.
+- K2: perspective in Compose.
+- K3: switching affects new sessions only.
+- K4: the owner flips the switch.
+- K5: the hand wins.
+- K6: dust spots are removed on every photo.
+- K7: looks per template shot.
+
+Recorded in 10K as ND9–ND15; status COLLABORATING. Still owed: the owner's UI design and the work Mac timing.
+
+N3. **2026-12-19 — Design scope and 10L timing (owner).**
+- The framing editor was designed for adjustments. 10K's design work is how the adjustment inputs are displayed,
+  used, separated and reached in the editor's existing Tools panel, stage and toolbar, not four new screens.
+- The work Mac speed test is ready: `tools/spikes/native_develop/time_work_mac.sh`.
+- 10L's tools are built without waiting for the white studio. Its first day tunes and measures them.
+
+N4. **2026-12-19 — 10L Studio retouch shaped (shaper).** DRAFT, from the assessment §11–§13, §15 and §17 and the
+owner's answers.
+- Plate-based and deterministic: no generative model; the gap is closed by moving the piece, never by stretching
+  it; a zone audit; background flat-field; scene extension from a wide plate.
+- Decisions SR1–SR7, resolutions SRS1–SRS8, contracts MC-SR1…SR6, ledger M-SR1…SR7, cards L1–L6 open.
+- 10K's pipeline order is adjusted: masks are computed in the source frame before the perspective.
+
+N5. **2026-12-19 — Owner answers on 10L.**
+- Rollers are found by interchangeable finders (colour of any choice, shape, location, AI later); not all furniture
+  is on rollers.
+- L1 yes. L2 publishable. L3: several removal methods (plate, surrounding floor, AI later). L4: every arriving
+  photo. L6: set extension replaces the lights and walls outside the white set.
+- The chapter's word "retouch" became "clean-up" (the owner read it as light and colour); the file was renamed
+  `10L_studio_cleanup.md`.
+- L5 re-asked with "evening" explained; new card L7 (set extension automatic). Status COLLABORATING.
+
+N6. **2026-12-19 — 10L's last cards.**
+- L5: evening the background is a remembered switch of the studio set, off until turned on, with a per-photo
+  override; the owner wants to experiment.
+- L7: set extension is automatic.
+- 10L has no decision open. Both 10K and 10L now wait only for the owner's design; 10K also waits for the work Mac
+  timing.
+
+N7. **2026-12-19 — Work Mac timing (M1 Pro).**
+- Preview 0.6 s, one slider change 12 ms, full-size output 0.9 s, peak memory 1.4 GB; engine start-up ~5 s once.
+- All inside 10K's targets; the engine warms at launch.
+- Recorded in `evidence/native_develop_r0_r1.md`. 10K and 10L now wait only for the owner's design.
+
