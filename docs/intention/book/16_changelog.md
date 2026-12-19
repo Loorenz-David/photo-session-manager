@@ -1211,3 +1211,7 @@ work.
 - Settings gains a Looks page and a Studio set page; the shooting view gains plate states.
 - Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF. It awaits the owner's review.
 
+N9. **2026-12-19 — Design accepted as a start; 10K and 10L READY_FOR_RATIFICATION.** Owner: "that is a good start;
+as I use it I will probably change it." The ratification surface (outcome, ledgers M-ND1…7 and M-SR1…7, scope,
+non-goals, readings SR10–SR13) was presented to the owner.
+

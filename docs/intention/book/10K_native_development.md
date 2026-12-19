@@ -1,6 +1,6 @@
 # 10K — Native development (Session Manager develops the photos; Capture One leaves the standard workflow)
 
-**Status: COLLABORATING (shaper, 2026-12-19; changelog N1–N2). Cards K1–K7 answered by the owner (N2). Not ratified. Still owed before ratification:**
+**Status: READY_FOR_RATIFICATION (shaper, 2026-12-19; changelog N9). The owner accepted the design as a start ("a good start; as I use it I will probably change it"); later changes come as corrections after use. Awaiting the owner's ratification.** Earlier: COLLABORATING (shaper, 2026-12-19; changelog N1–N2). Cards K1–K7 answered by the owner (N2). Not ratified. Still owed before ratification:**
 - the owner's design of how the adjustment controls are laid out in the existing editor (§Owed before ratification);
 - ~~one timing run on the work Mac~~: done 2026-12-19 (N7). Preview 0.6 s, slider 12 ms, full 0.9 s, peak 1.4 GB; all inside M-ND4.
 
@@ -262,7 +262,7 @@ perspective change only re-warps the masks.
 **Exit:** M-ND1…M-ND7. Steps 1–4 can ship before the white studio's chart day. Turning native on by default waits
 for M-ND2 and M-ND3.
 
-## Design (shaper's MVP, 2026-12-19, N8; awaiting the owner's review)
+## Design (shaper's MVP, 2026-12-19, N8; accepted by the owner as a start, N9)
 
 The owner asked the shaper to design it under one brief: well organised, intuitive, simple and minimal. An
 adjustment, once made, almost never changes per photo. What happens on every photo is rotation, re-framing and
@@ -369,3 +369,6 @@ What remains before ratification is not a decision but owed work:
   - Looks are edited in Settings.
 
   It awaits the owner's review: approve, or comment on the canvas.
+- **N9 (2026-12-19, owner).** "That is a good start; as I use it I will probably change it." The design is accepted as
+  the starting point. Changes after use come as corrections, as on earlier chapters. Status
+  READY_FOR_RATIFICATION; the ratification surface has been presented.

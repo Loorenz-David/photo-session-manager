@@ -1,6 +1,6 @@
 # 10L — Studio clean-up (rollers, clean plates, natural shadows, background, set extension)
 
-**Status: COLLABORATING (shaper, 2026-12-19; changelog N1, N3–N6). Not ratified. No decision open.** The readings of
+**Status: READY_FOR_RATIFICATION (shaper, 2026-12-19; changelog N9). The owner accepted the design as a start ("a good start; as I use it I will probably change it"); later changes come as corrections after use. Awaiting the owner's ratification.** Earlier: COLLABORATING (shaper, 2026-12-19; changelog N1, N3–N6). Not ratified. No decision open.** The readings of
 answers 2, 3, 4 and 6 (SR10–SR13) were presented and not corrected (N6); they are confirmed again on the
 ratification surface.
 
@@ -223,7 +223,7 @@ change never re-runs clean-up.
 | M-SR6 | On big-piece shots: after set extension, no light, stand or other wall remains visible in the background, as judged by the owner on ≥ 15 shots; the piece is pixel-identical | Studio leftovers in listings |
 | M-SR7 | Clean-up adds ≤ 3 s per photo on the work Mac (M1 Pro), off the interactive path; no UI stall > 100 ms in a capture burst | A slower shoot |
 
-## Design (shaper's MVP, 2026-12-19, N8; awaiting the owner's review)
+## Design (shaper's MVP, 2026-12-19, N8; accepted by the owner as a start, N9)
 
 Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
 - **Editor (inside 10K's Look section):**
@@ -297,3 +297,6 @@ Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
   - The readings in SR10–SR13 were not corrected; they are confirmed again at ratification.
   - No decision open.
 - **N8 (2026-12-19).** Shaper's MVP design (§Design), canvas https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF. It awaits the owner's review.
+- **N9 (2026-12-19, owner).** "That is a good start; as I use it I will probably change it." The design is accepted as
+  the starting point. Changes after use come as corrections, as on earlier chapters. Status
+  READY_FOR_RATIFICATION; the ratification surface has been presented.
