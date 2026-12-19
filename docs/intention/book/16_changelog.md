@@ -1219,3 +1219,23 @@ N10. **2026-12-19 — Owner: 10K and 10L RATIFIED.** The owner answered the rati
 - 01 H3 rewritten (R49); pointer notes in 07B, 10, 10A, 10C, 10D, 10F and 10G; 13 gains "Added after the MVP".
 - Ledgers M-ND1…7 and M-SR1…7 entered chapter 14; R49 and R50 entered chapter 15.
 - Next: the mechanism inventory of 10K and 10L, then the planner.
+
+N11. **2026-12-19 — Mechanism inventory of 10K and 10L (inventory, Claude Opus 5.5).** Gate: 10K, 10L and the map read
+RATIFIED (N10).
+- New chapter `10M_native_contracts.md`: MC-ND8…MC-ND17 and MC-SR7…MC-SR13, deepening MC-ND1…ND7 and MC-SR1…SR6;
+  where they differ on a mechanism, 10M wins. Ledger rows M-ND8…M-ND17 and M-SR8…M-SR14 in chapter 14. 05A MC-2 gains
+  a pointer: a plate RAW creates no `photos` row.
+- Probes on real A7R V files (evidence §Inventory probes, IP1…IP11): the same recipe renders byte-identically twice and
+  in two processes; decoder 7 vs 8 differ by up to 155 levels (the decoder is pinned explicitly); lens correction keeps
+  9504 × 6336; the Vision mask is repeatable but size-dependent (one 2560 px analysis rendition); a banded render
+  differs from a whole one by up to 2 levels (one render geometry per purpose); the linear-light hook runs after lens
+  correction; lens correction moves edge content by ~60–80 px, differing by ~10–20 px between 26 and 70 mm.
+- Resolutions for the owner's ratification, R-N1…R-N15 (10M §0). The ones with product effect: hand-adjusted photos
+  stop following their look (R-N1); a photo is pinned at publish confirmation, not by export (R-N2); generations and
+  retouch per photo row, so a copy in another session is never dirtied (R-N3); every person's action on a published
+  photo, Re-develop included, is a retouch (R-N4); after a macOS update nothing re-renders by itself and Health says so
+  (R-N5); clean-up pixels re-made at each render from cached decisions (R-N6); unreviewed photos are cleaned in outputs
+  because they are published as main photos (R-N7); a plate is never a photo or a shot (R-N8).
+- Owner card **D1** open: dust spots marked once, or per zoom setting (only MC-ND16 §B waits).
+- No material semantic change: 10K and 10L stay RATIFIED. Next: the owner's answer to D1 and ratification of R-N1…R-N15,
+  then the planner.

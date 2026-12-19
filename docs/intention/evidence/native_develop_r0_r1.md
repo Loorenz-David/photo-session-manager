@@ -182,3 +182,32 @@ arrival.
   re-tuned for it.
 - The fit above is for the old set. Shoot a ColorChecker on day 1 in the new studio and set the target look
   there, as an owner-approved reference rather than "whatever Capture One does".
+
+## Inventory probes (mechanism inventory, 2026-12-19, changelog N11)
+
+**Machine:** dev Mac (M4 Pro, 24 GB, macOS 26.5.2, build 25F84). **Files:** A7R V RAWs from the work-Mac reference
+packages (outside the repo; the session capture root is not present on the dev Mac), mainly item T2-151226 file
+DSC09640 (9504 × 6336, 31 mm). Opened read-only through `CIRAWFilter`; outputs written to a scratch folder and deleted.
+Scripts and exact commands: `tools/spikes/native_develop/inventory/README.md`. Contracts that rely on these rows are
+in `book/10M_native_contracts.md`.
+
+| ID | Question | Result |
+|---|---|---|
+| IP1 | Same recipe twice in one process: identical bytes? (decoder 8, exposure +0.31, 4500 K / −2, sharpening 0.6, NR 0.3 / 0.5) | **Yes.** Full-resolution RGBA16 TIFF (481 794 444 B), 2560 px PNG and 2560 px JPEG: SHA-256 equal on both renders. |
+| IP2 | Same recipe in two separate processes | **Yes**, all three files SHA-256 equal to IP1's. |
+| IP3 | Software renderer (`kCIContextUseSoftwareRenderer`) vs default (GPU), with a Core Image chain after the RAW stage (colour controls + unsharp mask) | **Identical bytes** (2560 px PNG). Recorded as observed; the option may not move the RAW decode itself off the GPU. |
+| IP4 | `decoderVersion` 7 vs 8 (both supported; 8 is the default) | **Different:** max difference 155 / 255 per channel, 58 % of pixels differ by more than 1. The decoder version must be set explicitly and recorded; a macOS default change would otherwise re-render every photo differently. |
+| IP5 | Lens-corrected frame size vs the RAW's | Lens correction on and off both give **9504 × 6336 = `nativeSize`** (correction rescales inside the frame). Preview at `scaleFactor = 2560/9504`: **2560 × 1707** (1706.67 rounded). The preview is the full frame scaled: best alignment with a downscaled full render at shift (0, 0), mean difference 1.15 levels. |
+| IP6 | Orientation | 60 of 60 sampled RAWs carry orientation 1 (tripod, landscape). **Portrait (orientation 6/8) UNPROBED**: `osascript -l JavaScript info.js <portrait.ARW>`. |
+| IP7 | Vision foreground mask (`VNGenerateForegroundInstanceMaskRequest`, revision 1) | **Repeatable:** 4 runs in 2 processes, PNG bytes equal; 46 ms warm at 2560 px, 401 ms warm at full size (1.4 s first). **Size-dependent:** masks computed from 9504 or 4752 px inputs, resized to 2560, differ from the 2560 mask on 0.21 % of pixels by more than 8 levels (max 128, at edges). One analysis size must be fixed. |
+| IP8 | A 1024-row band rendered alone vs the same rows of a whole full-resolution render (with sharpening, NR, unsharp mask) | **Not identical:** max 2 levels, on 1 × 10⁻⁷ of pixels. One render geometry per purpose is needed for byte-identical repeats. |
+| IP9 | Does `linearSpaceFilter` run before lens correction (sensor coordinates)? | **No.** An 80 × 80 marker drawn by the hook lands at the same position with lens correction on and off: the hook works in the corrected frame. |
+| IP10 | How far lens correction moves edge content, by focal length (26 mm and 70 mm files) | Textured mid-edge patches move **≈ 60–80 px** (full resolution) between correction off and on; the move differs by **≈ 10–20 px** between 26 and 70 mm at the same position. Rough: low-texture patches gave unreliable matches (search bound hit), so only the order of size is settled. A sensor dust spot therefore lands up to ~20 px apart in the corrected frame at different zoom settings (owner card D1). |
+| IP11 | Peak memory while writing two full-resolution RGBA16 TIFFs and two previews in one process | Peak footprint **3.95 GB** (1.93 GB resident): full-resolution 16-bit encode copies come close to M-ND6's 4 GB on their own (MC-ND15). |
+
+**UNPROBED (commands for the work Mac):**
+- Byte equality between the M1 Pro and the M4 Pro for the same recipe: on each Mac,
+  `osascript -l JavaScript det.js <out> <same.ARW> A gpu && shasum -a 256 <out>/A-prev0.png`, then compare. Not needed
+  by any contract (determinism is required per machine and engine identity), recorded for information.
+- Whether a macOS update changes decoder 8's output: re-run IP1 after the next update and compare with the stored hash.
+- Registration on the white set (10L MC-SR2): needs plates from the new studio (day 1).

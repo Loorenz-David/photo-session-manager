@@ -1,6 +1,8 @@
 # 10K — Native development (Session Manager develops the photos; Capture One leaves the standard workflow)
 
-**Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory next.** Shaped 2026-12-19
+**Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory done 2026-12-19 (N11):** the
+contracts MC-ND8…MC-ND17 are in `10M_native_contracts.md`, which wins over this chapter on any mechanism (resolutions
+R-N1…R-N15 listed there for ratification); owner card D1 (dust spots and the zoom) is open. Shaped 2026-12-19
 (changelog N1–N9): cards K1–K7 answered (N2), the work Mac timing met M-ND4 (N7), the shaper's design accepted
 as a start (N9; later changes come as corrections after use). The amendments listed below were applied to their
 chapters on ratification (N10).
@@ -375,3 +377,8 @@ Nothing was owed at ratification: the timing was met (N7) and the design accepte
   M-ND1…7 and M-SR1…7 verbatim, scope, non-goals, the readings SR10–SR13, no decision open) with "approved".
   Amendments applied: 01 H3; 07B, 10, 10A, 10C, 10D, 10F, 10G and 13 (pointer notes); ledgers into 14; R49 and R50
   into 15. Next: the mechanism inventory.
+- **N11 (2026-12-19, mechanism inventory).** Contracts MC-ND8…MC-ND17 written into `10M_native_contracts.md` (recipe
+  canonical form and hash; following and pinning per photo; per-photo generations and retouch; render keys; engine
+  identity; analysis rendition; frames and perspective; source; lane; chart and dust; Match to reference), ledger
+  M-ND8…M-ND17 in 14, probes IP1…IP11 in the evidence. Resolutions R-N1…R-N15 await ratification; card D1 open. No
+  material semantic change: status stays RATIFIED.

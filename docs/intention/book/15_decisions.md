@@ -56,6 +56,8 @@
 
 ## Open owner cards
 
+**D1 (open 2026-12-19, changelog N11):** sensor dust marked once for every zoom setting, or once per zoom setting used (10M MC-ND16 §B; card text in the inventory handoff `docs/implementation/handoffs/reviewer/handoff_native_inventory_r1.md`). Only the dust stage waits on it.
+
 No card open. CI1 (Capture One's browser on arrival) answered "always jump" on 2026-11-06: R46.
 
 I1 (retouch after publishing) answered Yes on 2026-10-25: R30.

@@ -106,6 +106,9 @@ created by arrival is exactly one, in the session given by the attribution rule,
 hook, the watcher, the startup scan, or any combination delivered it, in any order; files the
 filter rejects create none.
 
+> **Amended 2026-12-19 by 10M MC-SR7 (changelog N11, R-N8).** A RAW recorded as a studio plate source (`plate_sources`)
+> is accepted and creates **no** `photos` row, at arrival or at any later scan or event; its exposure is not a shot.
+
 ---
 
 ## MC-3 — RAW hash

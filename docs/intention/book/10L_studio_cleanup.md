@@ -1,6 +1,8 @@
 # 10L — Studio clean-up (rollers, clean plates, natural shadows, background, set extension)
 
-**Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory next.** Shaped 2026-12-19
+**Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory done 2026-12-19 (N11):** the
+contracts MC-SR7…MC-SR13 are in `10M_native_contracts.md`, which wins over this chapter on any mechanism (resolutions
+R-N1…R-N15 listed there for ratification). Shaped 2026-12-19
 (changelog N1, N3–N9): cards L1–L7 answered (N5, N6), the shaper's design accepted as a start (N9). The readings
 of answers 2, 3, 4 and 6 (SR10–SR13) were on the ratification surface and approved with it. The amendments listed
 below were applied to their chapters on ratification (N10).
@@ -302,3 +304,9 @@ Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
   M-ND1…7 and M-SR1…7 verbatim, scope, non-goals, the readings SR10–SR13, no decision open) with "approved".
   Amendments applied: 01 H3; 07B, 10, 10A, 10C, 10D, 10F, 10G and 13 (pointer notes); ledgers into 14; R49 and R50
   into 15. Next: the mechanism inventory.
+- **N11 (2026-12-19, mechanism inventory).** Contracts MC-SR7…MC-SR13 written into `10M_native_contracts.md` (plates
+  and their arrival, registration, finders and methods, decisions vs pixels with the zone and audit, which photos are
+  cleaned and pinning, Check clean-up, framing beyond the edge), ledger M-SR8…M-SR14 in 14. Notable resolutions:
+  unreviewed photos are cleaned in outputs too (R-N7), a plate is never a photo row (R-N8), clean-up pixels are made
+  at every render from cached decisions (R-N6), "unregistrable" for a featureless set (R-N14). No material semantic
+  change: status stays RATIFIED.
