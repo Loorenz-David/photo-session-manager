@@ -91,6 +91,7 @@ tools/sidecar/                    build.sh (--stub | --sdk <root> [--test]), man
 tools/pipeline/                   run_phase.sh (the runner), templates/, wrappers/, timeline.sh
 docs/intention/                   intention.md (map) + book/ (chapters) + evidence/ (source facts)
 docs/implementation/              master_plan.md, plans/, narratives/, backlog.md, STATUS.md, handoffs/, prompts/, state/, phases.txt
+                                  (handoffs/ and prompts/ hold only phases after 2026-12-19; earlier ones are in docs/archive/)
                                   research track: master_plan_research.md, phases_research.txt (R1–R13), plans/R*.md, narratives/R*.md,
                                   backlog_research/, STATUS_research.md, research_row_mapping.md (where each criterion row went)
                                   other tracks, same shape: writer (W*), conversations (C*), templates (T*), archive (H*), labels (L*):
@@ -99,6 +100,7 @@ docs/test-items/                  research test pieces + answer key, accept_sett
 docs/process/                     flow.md (process authority), orchestrator.md, prompts/
 docs/reference/                   capture_one_16.8.6.sdef
 docs/guide/                       this guide
+docs/archive/                     compacted finished material (zip + README saying what is in it and how to read a file)
 claude_design/                    design handoff (read-only reference)
 ```
 Runtime data never lives in the repo: `~/Library/Application Support/com.loorenz.sessionmanager/`
