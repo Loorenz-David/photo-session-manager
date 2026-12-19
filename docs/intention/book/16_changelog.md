@@ -1239,3 +1239,11 @@ RATIFIED (N10).
 - Owner card **D1** open: dust spots marked once, or per zoom setting (only MC-ND16 §B waits).
 - No material semantic change: 10K and 10L stay RATIFIED. Next: the owner's answer to D1 and ratification of R-N1…R-N15,
   then the planner.
+
+N12. **2026-12-19 — Owner: no dust removal; set marks anticipated.**
+- "I won't use the dust removal; it is my responsibility to keep it clean." 10K ND14 (K6) withdrawn, card D1 closed
+  (R51), 10M MC-ND16 §B withdrawn, dust removed from the baseline, the adjustment sections and the design.
+- On the white set having nothing to align on: the owner may put guide lines at the sides, or lines in a colour, for
+  aligning and straightening; they are removed with the same capability as rollers. Later, but anticipated now:
+  10L SR16; 10M MC-SR8 §6 (an extra feature source for registration) and MC-SR9 §7 (a removable kind's `role`).
+- R-N1…R-N15 still await the owner's approval.

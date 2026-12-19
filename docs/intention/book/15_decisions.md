@@ -53,10 +53,9 @@
 | R48 | **Manager accurate-time mark (owner 2026-12-11, 09D card I1 = b; inventory resolutions R-MG1…R-MG8 ratified).** A publish marks Manager's Photography time inaccurate only on a step it closes that was never worked on (status `open`, `stepState` `pending`) for an item this Mac never tracked; recorded minutes are never marked by a publish. Carried out by reading the item status before the completion and putting the mark on the completion (R-MG9, MC-MG13 §3). | 2026-12-11 |
 | R49 | **Native development (owner 2026-12-19, 10K RATIFIED, changelog N10).** Session Manager develops the RAWs itself; H3 rewritten; the A7R V camera baseline from a chart, never inside a look; looks per template shot; perspective in Compose; outputs from the RAW; Capture One side by side, then retired when the owner flips the switch, for new sessions only. Decisions ND1–ND15 and resolutions NS1–NS8 in 10K. | 2026-12-19 |
 | R50 | **Studio clean-up (owner 2026-12-19, 10L RATIFIED, changelog N10).** Rollers found by interchangeable finders and removed by interchangeable methods (plate, surrounding floor, AI later), only on floor and background; the gap closed by moving the piece down; never on condition photos; "Check clean-up" publishable with a warning; even background a remembered switch, off by default; automatic set extension over off-set areas. Decisions SR1–SR15 (readings SR10–SR13 approved) and resolutions SRS1–SRS8 in 10L. | 2026-12-19 |
+| R51 | **No dust removal (owner 2026-12-19, changelog N12; closes card D1).** The photographer keeps the sensor clean; 10K ND14 withdrawn. Set marks for aligning and straightening are anticipated for a later build (10L SR16). | 2026-12-19 |
 
 ## Open owner cards
-
-**D1 (open 2026-12-19, changelog N11):** sensor dust marked once for every zoom setting, or once per zoom setting used (10M MC-ND16 §B; card text in the inventory handoff `docs/implementation/handoffs/reviewer/handoff_native_inventory_r1.md`). Only the dust stage waits on it.
 
 No card open. CI1 (Capture One's browser on arrival) answered "always jump" on 2026-11-06: R46.
 

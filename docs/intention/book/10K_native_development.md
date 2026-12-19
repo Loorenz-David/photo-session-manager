@@ -2,7 +2,7 @@
 
 **Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory done 2026-12-19 (N11):** the
 contracts MC-ND8…MC-ND17 are in `10M_native_contracts.md`, which wins over this chapter on any mechanism (resolutions
-R-N1…R-N15 listed there for ratification); owner card D1 (dust spots and the zoom) is open. Shaped 2026-12-19
+R-N1…R-N15 listed there for ratification); card D1 closed by the owner (N12: no dust removal). Shaped 2026-12-19
 (changelog N1–N9): cards K1–K7 answered (N2), the work Mac timing met M-ND4 (N7), the shaper's design accepted
 as a start (N9; later changes come as corrections after use). The amendments listed below were applied to their
 chapters on ratification (N10).
@@ -65,7 +65,7 @@ The owner wants a specialised, local, fast development step inside Session Manag
 | ND11 | **K3 New sessions only:** switching the development source affects new sessions; open sessions keep their source until switched one by one; published photos never change without the person's action | — |
 | ND12 | **K4 The owner's flip:** native becomes the default only when the owner switches it; the app reports when M-ND1…M-ND4 pass | — |
 | ND13 | **K5 The hand wins:** a look change reaches untouched unpublished photos; photos adjusted by hand keep their values ("Back to look" offered); published photos never follow | — |
-| ND14 | **K6 Yes:** sensor dust spots (per camera) are removed on every photo, condition photos included | 10L condition rule (dust excepted) |
+| ND14 | ~~**K6 Yes:** sensor dust spots (per camera) are removed on every photo, condition photos included~~ **Withdrawn by the owner (N12):** no dust removal; keeping the sensor clean is the photographer's job. | 10L condition rule (dust excepted) |
 | ND15 | **K7 Per shot:** looks are chosen per template shot, with Settings' default for shots without one; property rules may switch them | 10G |
 
 ## Shaper's resolutions (ratified with the chapter, N10)
@@ -103,8 +103,7 @@ The owner wants a specialised, local, fast development step inside Session Manag
    - referenced by template shots (a main shot's look, a detail look, a condition look);
    - a property rule can switch a shot's look, exactly as rules switch framing today.
    - **Match to reference** makes a look from a photo the owner approves (the method R1 measured).
-5. **Camera baseline:** set once per camera model from a ColorChecker shot (**Calibrate from chart**), with sensor
-   dust spots kept per camera.
+5. **Camera baseline:** set once per camera model from a ColorChecker shot (**Calibrate from chart**). No dust removal (N12).
 6. **Publish and export** render each output once from the RAW (develop → look → perspective → framing → encode
    once). Nothing waits on another application.
 7. **During the transition:** a third view, Original · Capture One · Native, on every photo, and a setting that
@@ -129,7 +128,7 @@ Mapped from the real `BEYO 2026` Style; a native build for each is in the assess
 
 | Rank | Controls | Native basis |
 |---|---|---|
-| **Must ship** | Exposure; white balance (Kelvin, tint); contrast, brightness; highlight and shadow recovery; black and white levels; curves (RGB, R, G, B, luma; up to 5 points); three-way colour balance; colour editor (hue ranges: hue / saturation / lightness); saturation; sharpening (amount, radius, threshold); noise reduction (luma, colour, detail) and moiré; lens corrections (always on); camera baseline (matrix + calibration + tone curve); sensor dust spots per camera; Subject / Background masks with their own stack of the controls above | `CIRAWFilter` parameters and its linear-light hook; Core Image filters; three small Metal kernels (colour balance, hue-range editor, curve LUT); Apple Vision subject mask |
+| **Must ship** | Exposure; white balance (Kelvin, tint); contrast, brightness; highlight and shadow recovery; black and white levels; curves (RGB, R, G, B, luma; up to 5 points); three-way colour balance; colour editor (hue ranges: hue / saturation / lightness); saturation; sharpening (amount, radius, threshold); noise reduction (luma, colour, detail) and moiré; lens corrections (always on); camera baseline (matrix + calibration + tone curve); Subject / Background masks with their own stack of the controls above | `CIRAWFilter` parameters and its linear-light hook; Core Image filters; three small Metal kernels (colour balance, hue-range editor, curve LUT); Apple Vision subject mask |
 | **Must ship** | Match to reference (a look fitted from an approved photo) | Fitted colour transform (R1 method) |
 | **Must ship** | Four-point perspective (Compose) | Homography with focal length from EXIF |
 | Only if cheap | Vibrance; hand-drawn mask (brush) on a layer | `CIVibrance`; mask raster |
@@ -142,7 +141,7 @@ computes).
 
 | Entity / field | Meaning | Written by | Never overwritten by |
 |---|---|---|---|
-| `camera_baselines(camera_key, rev, calibration, tone_curve, dust_spots)` | One per camera model (`camera_key` = EXIF make + model, normalised). `calibration` = a 3×3 matrix and an optional 3D LUT, from a chart shot. `dust_spots` = list of (x, y, radius) in sensor fractions. | C (Calibrate from chart); U (dust spots) | a look, a session or a photo layer |
+| `camera_baselines(camera_key, rev, calibration, tone_curve)` | One per camera model (`camera_key` = EXIF make + model, normalised). `calibration` = a 3×3 matrix and an optional 3D LUT, from a chart shot. | C (Calibrate from chart) | a look, a session or a photo layer |
 | `looks(id, name, rev, global, subject, background, matched)` | Look adjustments only. `matched` = an optional fitted transform. **No camera data** (NS3). | U | the system (no auto-tuning) |
 | Template shot `Presets.look: Option<LookId>`; `ShotChange.look`, `AddedShot.look` | `None` = follow the type's shot (10G pattern); the free / condition shot uses Settings' condition look | U | arrival |
 | `session_develop(session_id, rev, overrides)` | Session-wide trims (for example the day's light) | U | — |
@@ -288,7 +287,7 @@ Split. Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF (private to the
 4. **Settings › Looks**, where looks are really edited:
    - the looks list, each with where it is used;
    - a reference photo with Before / After;
-   - the same controls as the editor, plus colour ranges, curves, and lens and dust spots;
+   - the same controls as the editor, plus colour ranges, curves and lens;
    - Change reference photo, **Match to an approved photo**, Duplicate;
    - the **Camera baseline** card (per camera, Calibrate from chart; never inside a look).
 
@@ -297,7 +296,7 @@ Split. Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF (private to the
 1. **The owner's design** (owner, N3). It covers how the adjustment controls are shown, used, separated and reached
    inside the **existing editor**. It is not new screens:
    - **(main) The Tools panel's adjustment sections:**
-     - which sections there are and in what order (light, colour, detail, lens and dust);
+     - which sections there are and in what order (light, colour, detail, lens);
      - how Global / Subject / Background is chosen;
      - which controls show at once and which fold away.
    - **The editor's stage and toolbar:**
@@ -319,6 +318,7 @@ build.
 
 ## Non-goals (this chapter)
 
+- Sensor dust removal (owner N12: the photographer keeps the sensor clean).
 - A general photo editor.
 - Healing, object removal, rollers, plates, shadows, background replacement, scene extension (all 10L).
 - AI denoise.
@@ -382,3 +382,7 @@ Nothing was owed at ratification: the timing was met (N7) and the design accepte
   identity; analysis rendition; frames and perspective; source; lane; chart and dust; Match to reference), ledger
   M-ND8…M-ND17 in 14, probes IP1…IP11 in the evidence. Resolutions R-N1…R-N15 await ratification; card D1 open. No
   material semantic change: status stays RATIFIED.
+- **N12 (2026-12-19, owner).** No dust removal: the photographer keeps the sensor clean (ND14 withdrawn; card D1
+  closed). Set marks anticipated: guide lines or coloured lines for aligning and straightening, later used by
+  registration and removed like rollers (10L SR16; 10M MC-SR8 §6, MC-SR9 §7). Resolutions R-N1…R-N15 still await
+  the owner's approval.

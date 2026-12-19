@@ -2,7 +2,7 @@
 
 **Status: written by the mechanism inventory 2026-12-19 (changelog N11)** against `feature/native-development` at
 `b0ef5ad7`. It deepens 10K MC-ND1…MC-ND7 and 10L MC-SR1…MC-SR6 into MC-ND8…MC-ND17 and MC-SR7…MC-SR13. Owner card
-**D1** (dust spots and the zoom) is open; only MC-ND16 §B waits on it.
+**D1** (dust spots and the zoom) closed by the owner (N12): no dust removal; MC-ND16 §B withdrawn.
 
 **Authority.** 10K and 10L stay the authority for what the photographer gets; this chapter is the authority for how the
 mechanisms work. Where a sentence here and one in 10K or 10L differ about a mechanism, **this chapter wins**; every such
@@ -59,7 +59,7 @@ photos keep 10A, 10D MC-27/28 and 07B exactly as they are.
    +0.31). A curve, the colour-balance wheel and the colour-editor range list are each one value (a layer that sets the
    R curve replaces the whole R curve). Held nowhere → the default. The baseline is not merged; it is its own section.
 4. **The resolved recipe** is one JSON object with every control present (fully expanded): `schema`, `camera_key`,
-   `baseline` (its matrix, optional LUT digest, tone curve and dust spots, or `null`), `develop`, `subject`,
+   `baseline` (its matrix, optional LUT digest and tone curve, or `null`), `develop`, `subject`,
    `background`, `matched` (coefficients or `null`), `lens_correction: true`, `engine` (MC-ND11 identity),
    `analysis_key` (MC-ND12, which includes the RAW's hash). Look names, look ids and revisions are **not** in it (they
    are the photo's pins), so renaming a look changes no hash and two layerings with equal effective values give the
@@ -192,7 +192,7 @@ engine identity change alone leaves every counter, session and file unchanged.
 
 1. **Analysis rendition.** One per RAW: `CIRAWFilter` with the pinned decoder, lens correction on, as-shot white
    balance, exposure 0 and the adapter's fixed neutral settings (part of `DEVELOP_ENGINE_VERSION`); **no** camera
-   calibration, dust removal, look or clean-up; `scaleFactor = 2560 / long edge` (9504 × 6336 → 2560 × 1707, IP5). It
+   calibration, look or clean-up; `scaleFactor = 2560 / long edge` (9504 × 6336 → 2560 × 1707, IP5). It
    is in the source frame (MC-ND13 §1).
 2. **Key.** `analysis_key` = SHA-256 of canonical `{raw_hash, DEVELOP_ENGINE_VERSION, raw_decoder, lens_correction:
    true, size: [w, h], vision}`. Tonal values, the perspective and the baseline are not in it.
@@ -306,7 +306,7 @@ never dropped.
 
 ---
 
-## MC-ND16 — Camera baseline from a chart; dust spots (deepens 10K §Domain model, M-ND2)
+## MC-ND16 — Camera baseline from a chart (deepens 10K §Domain model, M-ND2)
 
 **A. Calibrate from chart.**
 1. The chart is a ColorChecker Classic (24 patches). The person places its four outer corners (the four-point control),
@@ -324,12 +324,8 @@ never dropped.
 5. Evaluation (M-ND2): ΔE2000 per patch after calibration, sampled the same way; the card shows mean and maximum and
    the result is saved as a new baseline revision only when the person confirms.
 
-**B. Dust spots** (K6: every photo, condition included). Spots are `(x, y, radius)` in fractions of the corrected
-source frame before the RAW's orientation (they belong to the sensor) and are applied in the develop stage (the
-analysis rendition has none). Because the linear-light hook works in the
-corrected frame (IP9) and lens correction moves edge content by up to ~20 px between 26 and 70 mm (IP10), each spot also
-stores the focal length it was marked at. **How spots are chosen for a photo at another focal length waits on owner
-card D1.**
+**B. Dust spots: withdrawn (owner N12).** No dust removal: the photographer keeps the sensor clean. Card D1 is
+closed; the engine has no dust stage.
 
 **Invariant (M-ND16).** A synthetic chart rendered from the reference values through a known 3 × 3 colour distortion is
 recovered with mean ΔE2000 ≤ 0.5; the corner order of §A.1 is honoured for the chart in any rotation the person places
@@ -401,6 +397,11 @@ turns no later exposure into a plate.
    not `registered`, set extension does not run for the photo; if the shot has set extension on and the set has a wide
    plate, the photo is marked `check` (`set_region_unknown`).
 
+6. **Set marks (anticipated, owner N12, 10L SR16; not in the first build).** A later build may add a set's marks (guide
+   lines, coloured lines) as an extra feature source for registration, preferred over loose features. The first
+   build keeps registration's feature sources a list (today: one, the loose features of §1), so that source is added
+   without changing §2–§5; marks then make `unregistrable` rarer, they never weaken §2's thresholds.
+
 **Invariant (M-SR9).** A plate that is the photo warped by a known homography (up to 3 % shift and 2° rotation)
 registers with RMS ≤ 0.5 px; a different scene is `stale`; a featureless white field is `unregistrable`, and the plate
 state never reads "camera moved" for it.
@@ -425,6 +426,13 @@ state never reads "camera moved" for it.
    long edge wide around the region (outside the Subject mask) has a high-pass luminance standard deviation at most
    `studio.surround.max_texture`; later methods by their own rule. The first available wins and is recorded as
    `name@version`. None → the roller stays and the photo is `check` (`no_method`).
+
+7. **Kinds of thing to remove (anticipated, owner N12, 10L SR16; not in the first build).** Finders, acceptance and
+   methods work on a removable *kind* with a `role`. The first build has one role, `roller`. A later `set_mark` role
+   uses the same finders (colour, shape, location, AI) and the same methods and audit, with three differences fixed now
+   so the first build does not close them off: a mark has no gap, so it never causes the shift or a contact shadow; it
+   is accepted only outside the Subject mask; and its region joins the zone like a roller's. Code in the first build
+   carries `role` on the kind and branches the shift and shadow on `role == roller`.
 
 **Invariant (M-SR10).** Every row of the enumerated merge, gate and threshold table gives its single accepted set; with
 nothing accepted and evening and set extension off, the render is byte-identical to clean-up off; the method chosen
@@ -535,3 +543,7 @@ photos include a `check` one confirms, uploads it as shown and its frozen confir
 **Invariant (M-SR14).** Every enumerated validation row is accepted or refused as §1–§2 say; a reclassification to
 Condition of a photo framed beyond the edge makes it `needs_review`, and no Condition output ever contains extended
 pixels.
+- **N12 (2026-12-19, owner).** No dust removal: the photographer keeps the sensor clean (ND14 withdrawn; card D1
+  closed). Set marks anticipated: guide lines or coloured lines for aligning and straightening, later used by
+  registration and removed like rollers (10L SR16; 10M MC-SR8 §6, MC-SR9 §7). Resolutions R-N1…R-N15 still await
+  the owner's approval.

@@ -51,13 +51,14 @@ photos also catch the lights, stands and the room's other walls. Those should be
 | SR4 | **White studio (floor and wall) from about 2026-12-26.** Main shots on a tripod at ISO 100. The floor material is to be checked. |
 | SR5 | **The white studio does not gate this chapter** (N3). |
 | SR6 | **Natural shadows are kept**; only the contact shadow at each foot is rebuilt. |
-| SR7 | **Condition photos never get clean-up.** Sensor dust spots (10K K6) are not clean-up. |
+| SR7 | **Condition photos never get clean-up.** Sensor dust removal is not clean-up, and was dropped altogether (owner N12). |
 | SR8 | **Rollers are found by interchangeable finders** (owner, N5): a colour key (any colour the studio chooses; violet ≈ 280° is one option), shape, location under the feet, an AI detector. More can be added; several can work together. **Not all furniture is on rollers:** no roller found means nothing is changed and nothing is marked. |
 | SR9 | **L1: one clean plate per template shot per set-up.** The app asks for a new one when it detects the camera moved, or when the person marks the set changed. |
 | SR10 | **L2: a photo marked "Check clean-up" can be published.** As read by the shaper (N5): it publishes as shown, and Publish lists the warning. *(To be confirmed.)* |
 | SR11 | **L3: rollers are removed by interchangeable methods** (owner, N5). In order: (1) the clean plate; (2) rebuilding from the surrounding floor, for plain floors such as the white studio's (no plate needed, hand-held too); (3) an AI inpainting method, added later. Each result records the method that made it. Every method is bound by the same zone and audit (MC-SR4), so none can touch the piece. *(Reading to be confirmed.)* |
 | SR12 | **L4: clean-up runs on every photo that arrives, condition photos excepted** (owner, N5). It acts only where it finds something: rollers, an uneven background, or what lies outside the set. Looks (10K) also apply to every arrival. *(Reading to be confirmed.)* |
 | SR14 | **L5: evening the background is a remembered switch** (owner, N6: "an option I can toggle on and be remembered", to experiment with an uneven background). It is a setting of the active studio set and is **off until the person turns it on**. Its state is kept across sessions and launches. A photo may override it in the editor. Turning it on or off re-cleans the unpublished photos that have no override. Published photos keep theirs (SRS7). | 
+| SR16 | **Set marks (owner N12; built later, anticipated now).** The studio may carry marks for aligning and straightening the shots: guide lines at the sides, or lines in a chosen colour. They (1) give the plate's alignment (registration) something to hold on to on a plain white set, and (2) are themselves removed from the photos by the same finders and methods as rollers. Not in the first build, but the first build must not prevent it (10M MC-SR9 §7, MC-SR8 §6). |
 | SR15 | **L7: set extension is automatic** (owner, N6): whenever a photo shows something outside the set's outline, it is replaced. The piece is never touched, and the audit applies. | 
 | SR13 | **L6: set extension** (owner, N5): for big pieces, what the photo catches outside the white set (lights, stands, other walls) is replaced by a continuation of the white set. Extending the frame beyond the photo's edge stays as a second, optional use. *(Reading to be confirmed.)* |
 
@@ -126,7 +127,7 @@ Ownership: **U** = the person, **S** = the system, **C** = calibration.
 |---|---|---|---|
 | `studio_sets(id, name, active, set_region?, reference_white, even_background, created_at)` | A physical set-up. `set_region` = the white set's outline on the wide plate (MC-SR6a). `even_background` = the remembered switch (SR14), default off. | U, C | a photo |
 | `plates(id, set_id, container_id?, kind, file, camera_key, focal_mm, captured_at, superseded_by?)` | `kind` = `shot` \| `wide`; an app-owned RAW copy (10F kind `plates`) | S on a marked arrival; U | a photo's clean-up |
-| `roller_kinds(id, set_id, name, height_mm, finders, params, rev)` | Each kind the studio uses. `finders` = ordered list of finder ids (`colour`, `shape`, `location`, later `ai:<model>`); `params` = per finder (hue band, template outline, placement). | C (Calibrate roller), U | a photo |
+| `roller_kinds(id, set_id, name, role, height_mm, finders, params, rev)` | Each kind the studio uses. `role` = `roller` (the first build's only value) \| later `set_mark` (SR16). `finders` = ordered list of finder ids (`colour`, `shape`, `location`, later `ai:<model>`); `params` = per finder (hue band, template outline, placement). | C (Calibrate roller), U | a photo |
 | `studio_calibration(set_id, rev, contact_shadow)` | (radius, density) fitted from roller-free reference shots | C | a photo |
 | Template shot `Presets.cleanup: Option<CleanupPreset>`; same on `ShotChange` and `AddedShot` | `CleanupPreset { rollers, set_extension: bool, margins: Option<Margins> }`. Default all on (SR12). Evening is not per shot (SR14). `None` = follow (10G pattern). | U | arrival |
 | `photo_cleanup(photo_id, rev, enabled, plate_id?, calibration_rev, found, methods, status, reasons, marks, result_hash, engine_version)` | `found` = the rollers and off-set regions found (finder and confidence each). `methods` = the method used per region. `marks` = the person's Mark roller boxes. `even_override: Option<bool>` = the photo's own evening choice. `status` = `none_found` \| `applied` \| `check`. | U (enabled, marks); S (rest) | a plate, calibration, finder or method change on a **published** photo |
@@ -310,3 +311,7 @@ Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
   unreviewed photos are cleaned in outputs too (R-N7), a plate is never a photo row (R-N8), clean-up pixels are made
   at every render from cached decisions (R-N6), "unregistrable" for a featureless set (R-N14). No material semantic
   change: status stays RATIFIED.
+- **N12 (2026-12-19, owner).** No dust removal: the photographer keeps the sensor clean (ND14 withdrawn; card D1
+  closed). Set marks anticipated: guide lines or coloured lines for aligning and straightening, later used by
+  registration and removed like rollers (10L SR16; 10M MC-SR8 §6, MC-SR9 §7). Resolutions R-N1…R-N15 still await
+  the owner's approval.
