@@ -223,6 +223,24 @@ change never re-runs clean-up.
 | M-SR6 | On big-piece shots: after set extension, no light, stand or other wall remains visible in the background, as judged by the owner on ≥ 15 shots; the piece is pixel-identical | Studio leftovers in listings |
 | M-SR7 | Clean-up adds ≤ 3 s per photo on the work Mac (M1 Pro), off the interactive path; no UI stall > 100 ms in a capture burst | A slower shoot |
 
+## Design (shaper's MVP, 2026-12-19, N8; awaiting the owner's review)
+
+Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
+- **Editor (inside 10K's Look section):**
+  - the clean-up summary ("2 rollers removed (clean plate) · 1 thing outside the set replaced"), its switch, Show
+    changes and Mark roller;
+  - the toolbar's **Show clean-up** (H) outlines each changed region with the method that made it.
+- **Settings › Studio set:**
+  - the plates per template shot (state: plate and time / camera moved / none yet);
+  - the wide plate and **Edit outline…**;
+  - roller kinds (height, "Found by" chips, calibration), **Add roller kind (shoot it alone)**;
+  - the removal methods in order (Clean plate, Surrounding floor, AI fill later), Calibrate contact shadow;
+  - the **Even background** switch with the reference white.
+- **Shooting view (Mac and phone):**
+  - each shot row shows its plate state, with **Take clean plate** or **Retake plate**, which arms the next
+    exposure ("Next shot is the plate…");
+  - hand-held shots read "No plate needed: surrounding floor".
+
 ## Owed before ratification
 
 1. ~~Cards~~: answered (N5, N6).
@@ -278,3 +296,4 @@ change never re-runs clean-up.
   - L7: set extension is automatic (SR15).
   - The readings in SR10–SR13 were not corrected; they are confirmed again at ratification.
   - No decision open.
+- **N8 (2026-12-19).** Shaper's MVP design (§Design), canvas https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF. It awaits the owner's review.

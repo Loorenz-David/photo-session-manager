@@ -262,6 +262,33 @@ perspective change only re-warps the masks.
 **Exit:** M-ND1…M-ND7. Steps 1–4 can ship before the white studio's chart day. Turning native on by default waits
 for M-ND2 and M-ND3.
 
+## Design (shaper's MVP, 2026-12-19, N8; awaiting the owner's review)
+
+The owner asked the shaper to design it under one brief: well organised, intuitive, simple and minimal. An
+adjustment, once made, almost never changes per photo. What happens on every photo is rotation, re-framing and
+Split. Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF (private to the owner; four boards).
+
+1. **Composition stays first, open and unchanged.** Its only addition is a **Perspective** row: a "4 points"
+   button (key K). While placing, four handles show on the stage, with an Aspect slider and Clear / Apply. Nothing
+   else moves.
+2. **A Look section, folded by default**, below Composition. Folded, its header shows only the photo's look
+   ("Main shot"), plus a dot when this photo has its own changes. Open, it shows:
+   - the look picker, with where the look came from ("From the template's Front shot");
+   - the clean-up summary with its switch, Show changes and Mark roller, and the Even background switch (a studio
+     setting, overridable here);
+   - **Adjust this photo…**, a disclosure. Behind it: Global | Subject | Background, then Light (Exposure,
+     Contrast, Highlights, Shadows), Colour (Temperature, Tint, Saturation), a link to colour ranges, curves and
+     detail, and Back to look · Copy to selected · Save as look.
+3. **The toolbar** keeps its buttons and gains **Show clean-up** (key H). The Original / Adjusted pill gains a
+   **source tag** (Native, or Capture One during the transition). When a photo has both sources, clicking the tag
+   switches which one is shown. This replaces a separate three-way switch.
+4. **Settings › Looks**, where looks are really edited:
+   - the looks list, each with where it is used;
+   - a reference photo with Before / After;
+   - the same controls as the editor, plus colour ranges, curves, and lens and dust spots;
+   - Change reference photo, **Match to an approved photo**, Duplicate;
+   - the **Camera baseline** card (per camera, Calibrate from chart; never inside a look).
+
 ## Owed before ratification
 
 1. **The owner's design** (owner, N3). It covers how the adjustment controls are shown, used, separated and reached
@@ -334,3 +361,11 @@ What remains before ratification is not a decision but owed work:
   - engine start-up ~5 s, so the engine lane warms at launch (MC-ND5).
 
   10K now waits only for the owner's design.
+- **N8 (2026-12-19, shaper's design at the owner's request).** MVP design canvas https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF (§Design).
+  - Composition first and unchanged.
+  - The Look section folded, with "Adjust this photo" behind a disclosure.
+  - Perspective as a row in Composition.
+  - A source tag instead of a three-way switch.
+  - Looks are edited in Settings.
+
+  It awaits the owner's review: approve, or comment on the canvas.

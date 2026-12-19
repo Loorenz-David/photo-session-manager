@@ -1202,3 +1202,12 @@ N7. **2026-12-19 — Work Mac timing (M1 Pro).**
 - All inside 10K's targets; the engine warms at launch.
 - Recorded in `evidence/native_develop_r0_r1.md`. 10K and 10L now wait only for the owner's design.
 
+N8. **2026-12-19 — Shaper's MVP design for 10K and 10L (owner's request).** The owner's brief: organised, intuitive,
+simple, minimal. Adjustments are set once and rarely changed per photo; rotation, re-framing and Split are the daily
+work.
+- Composition is first and unchanged (plus a Perspective row).
+- A Look section is folded by default, with Adjust this photo behind a disclosure.
+- Show clean-up in the toolbar; a source tag on Original / Adjusted.
+- Settings gains a Looks page and a Studio set page; the shooting view gains plate states.
+- Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF. It awaits the owner's review.
+
