@@ -1247,3 +1247,6 @@ N12. **2026-12-19 — Owner: no dust removal; set marks anticipated.**
   aligning and straightening; they are removed with the same capability as rollers. Later, but anticipated now:
   10L SR16; 10M MC-SR8 §6 (an extra feature source for registration) and MC-SR9 §7 (a removable kind's `role`).
 - R-N1…R-N15 still await the owner's approval.
+
+N13. **2026-12-19 — Owner ratifies the native contracts.** Presented in plain language (the 15 resolutions R-N1…R-N15 of
+10M §0), the owner: "yes i approve them". 10M RATIFIED (R52). No card open. Next: the planner.

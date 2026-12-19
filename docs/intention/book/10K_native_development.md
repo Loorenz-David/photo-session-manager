@@ -2,7 +2,7 @@
 
 **Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory done 2026-12-19 (N11):** the
 contracts MC-ND8…MC-ND17 are in `10M_native_contracts.md`, which wins over this chapter on any mechanism (resolutions
-R-N1…R-N15 listed there for ratification); card D1 closed by the owner (N12: no dust removal). Shaped 2026-12-19
+R-N1…R-N15 ratified by the owner, N13); planning next; card D1 closed by the owner (N12: no dust removal). Shaped 2026-12-19
 (changelog N1–N9): cards K1–K7 answered (N2), the work Mac timing met M-ND4 (N7), the shaper's design accepted
 as a start (N9; later changes come as corrections after use). The amendments listed below were applied to their
 chapters on ratification (N10).
@@ -386,3 +386,4 @@ Nothing was owed at ratification: the timing was met (N7) and the design accepte
   closed). Set marks anticipated: guide lines or coloured lines for aligning and straightening, later used by
   registration and removed like rollers (10L SR16; 10M MC-SR8 §6, MC-SR9 §7). Resolutions R-N1…R-N15 still await
   the owner's approval.
+- **N13 (2026-12-19, owner).** "Yes, I approve them": resolutions R-N1…R-N15 ratified (R52). Planning next.

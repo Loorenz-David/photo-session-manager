@@ -1,12 +1,12 @@
 # 10M — Mechanism contracts: native development and studio clean-up
 
-**Status: written by the mechanism inventory 2026-12-19 (changelog N11)** against `feature/native-development` at
+**Status: RATIFIED 2026-12-19 (owner approved resolutions R-N1…R-N15, changelog N13; R52); planning next. Written by the mechanism inventory 2026-12-19 (changelog N11)** against `feature/native-development` at
 `b0ef5ad7`. It deepens 10K MC-ND1…MC-ND7 and 10L MC-SR1…MC-SR6 into MC-ND8…MC-ND17 and MC-SR7…MC-SR13. Owner card
 **D1** (dust spots and the zoom) closed by the owner (N12): no dust removal; MC-ND16 §B withdrawn.
 
 **Authority.** 10K and 10L stay the authority for what the photographer gets; this chapter is the authority for how the
 mechanisms work. Where a sentence here and one in 10K or 10L differ about a mechanism, **this chapter wins**; every such
-difference is listed in §0 as a resolution (R-N1…R-N15) for the owner's ratification. Conventions as in 05A: "canonical"
+difference is listed in §0 as a resolution (R-N1…R-N15), ratified by the owner (N13). Conventions as in 05A: "canonical"
 means the one form stored and compared, byte for byte. Runtime facts come from `evidence/native_develop_r0_r1.md`
 §Inventory probes (IP1…IP11). Invariants are registered in chapter 14 as M-ND8…M-ND17 and M-SR8…M-SR14.
 
@@ -547,3 +547,4 @@ pixels.
   closed). Set marks anticipated: guide lines or coloured lines for aligning and straightening, later used by
   registration and removed like rollers (10L SR16; 10M MC-SR8 §6, MC-SR9 §7). Resolutions R-N1…R-N15 still await
   the owner's approval.
+- **N13 (2026-12-19, owner).** "Yes, I approve them": resolutions R-N1…R-N15 ratified (R52). Planning next.

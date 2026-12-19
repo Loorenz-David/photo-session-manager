@@ -2,7 +2,7 @@
 
 **Status: RATIFIED 2026-12-19 (owner, "approved"; changelog N10); mechanism inventory done 2026-12-19 (N11):** the
 contracts MC-SR7…MC-SR13 are in `10M_native_contracts.md`, which wins over this chapter on any mechanism (resolutions
-R-N1…R-N15 listed there for ratification). Shaped 2026-12-19
+R-N1…R-N15 ratified by the owner, N13); planning next. Shaped 2026-12-19
 (changelog N1, N3–N9): cards L1–L7 answered (N5, N6), the shaper's design accepted as a start (N9). The readings
 of answers 2, 3, 4 and 6 (SR10–SR13) were on the ratification surface and approved with it. The amendments listed
 below were applied to their chapters on ratification (N10).
@@ -315,3 +315,4 @@ Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
   closed). Set marks anticipated: guide lines or coloured lines for aligning and straightening, later used by
   registration and removed like rollers (10L SR16; 10M MC-SR8 §6, MC-SR9 §7). Resolutions R-N1…R-N15 still await
   the owner's approval.
+- **N13 (2026-12-19, owner).** "Yes, I approve them": resolutions R-N1…R-N15 ratified (R52). Planning next.
