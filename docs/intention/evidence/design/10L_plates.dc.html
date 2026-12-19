@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shooting view, clean plates</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+.tb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid rgba(32,30,29,.22);border-radius:8px;background:#f3f2f2;color:#201e1d;font-size:12px;font-weight:600;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1000px;height:460px;box-sizing:border-box;padding:24px;display:flex;gap:24px;font-family:Archivo,system-ui,sans-serif;color:#201e1d;background:#f3f2f2">
+<div style="flex:1;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(32,30,29,.66)">Shooting order</span><span style="font-size:12px;color:rgba(32,30,29,.7)">Sideboard · Mac</span></div>
+<sc-for list="{{ shots }}" as="s" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid {{ s.border }};background:{{ s.bg }}">
+<span style="width:56px;height:38px;border-radius:5px;background:#e4e2e0;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(32,30,29,.6)">{{ s.n }}</span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;font-weight:700">{{ s.name }}</span><span style="font-size:12px;font-weight:700;color:{{ s.color }}">{{ s.plate }}</span></span>
+<sc-if value="{{ s.canTake }}" hint-placeholder-val="{{ true }}"><button type="button" class="tb" onClick="{{ s.take }}" aria-pressed="{{ s.armed }}">{{ s.button }}</button></sc-if>
+</div>
+</sc-for>
+<span style="font-size:12px;color:rgba(32,30,29,.7)">Take clean plate arms the next exposure: move the piece out, shoot once. That plate serves every item until the camera moves.</span>
+</div>
+<div style="flex:0 0 220px;display:flex;flex-direction:column;gap:8px;align-items:center">
+<span style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(32,30,29,.66)">Phone</span>
+<div style="width:200px;height:370px;box-sizing:border-box;border-radius:28px;border:6px solid #201e1d;background:#151413;color:#ebe8e5;padding:14px 12px;display:flex;flex-direction:column;gap:10px">
+<span style="font-size:12px;font-weight:700">Shot 3 · Side</span>
+<div style="flex:1;border-radius:10px;background:#2a2826;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(235,232,229,.7)">live view</div>
+<span style="font-size:12px;font-weight:700;color:#e5b45a">Camera moved since the plate</span>
+<button type="button" style="height:44px;border-radius:999px;border:1px solid rgba(235,232,229,.3);background:transparent;color:#ebe8e5;font-size:13px;font-weight:700">Take clean plate</button>
+<button type="button" style="height:44px;border-radius:999px;border:0;background:#ececec;color:#151413;font-size:13px;font-weight:800">Capture</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":460}}'>
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={armed:null};}
+  renderVals(){
+    const s=this.state;
+    const rows=[
+      {n:'1',name:'Front',plate:'Plate · today 09:12',color:'#1d7a3e',canTake:true,label:'Retake plate'},
+      {n:'2',name:'Angle',plate:'Plate · today 09:14',color:'#1d7a3e',canTake:true,label:'Retake plate'},
+      {n:'3',name:'Side',plate:'Camera moved: take a new plate',color:'#8a5a00',canTake:true,label:'Take clean plate'},
+      {n:'4',name:'Detail (hand-held)',plate:'No plate needed: surrounding floor',color:'rgba(32,30,29,.7)',canTake:false,label:''}
+    ];
+    return {shots:rows.map(r=>{const armed=s.armed===r.n;return {...r,armed,button:armed?'Next shot is the plate…':r.label,take:()=>this.setState({armed:armed?null:r.n}),bg:r.n==='3'?'#eae9e9':'#f3f2f2',border:r.n==='3'?'rgba(32,30,29,.22)':'rgba(32,30,29,.14)'};})};
+  }
+}
+</script>
+</body>
+</html>

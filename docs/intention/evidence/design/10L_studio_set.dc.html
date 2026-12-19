@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings, Studio set</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f2f2}
+a{color:#201e1d}a:hover{color:#484848}
+button{font-family:inherit}
+.tb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid rgba(32,30,29,.22);border-radius:8px;background:#f3f2f2;color:#201e1d;font-size:12px;font-weight:600;cursor:pointer}
+.cap{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(32,30,29,.66)}
+.card{border:1px solid rgba(32,30,29,.14);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+</style>
+</helmet>
+<div style="min-height:1000px;display:flex;flex-wrap:wrap;font-family:Archivo,system-ui,sans-serif;color:#201e1d;background:#f3f2f2">
+<nav aria-label="Settings" style="flex:0 0 220px;padding:20px 12px;border-right:1px solid rgba(32,30,29,.14);display:flex;flex-direction:column;gap:2px">
+<span class="cap" style="padding:0 10px 10px">Settings</span>
+<a href="#" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Templates</a>
+<a href="#" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Dimensions</a>
+<a href="Looks.dc.html" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Looks</a>
+<a href="#" aria-current="page" style="padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;background:#eae9e9">Studio set</a>
+<a href="#" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Shop</a>
+<a href="#" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Camera</a>
+</nav>
+
+<div style="flex:999 1 640px;min-width:0;padding:24px 28px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
+<div style="flex:1;min-width:260px"><h1 style="margin:0;font-size:17px;font-weight:800">Studio set</h1><p style="margin:4px 0 0;font-size:13px;color:rgba(32,30,29,.7)">What clean-up needs to know about the room. Set up once; it runs on every photo that arrives.</p></div>
+<span style="height:28px;display:flex;align-items:center;padding:0 10px;border:1px solid rgba(32,30,29,.22);border-radius:8px;font-size:12px;font-weight:700">White studio (active) ▾</span>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<section class="card" style="grid-column:span 2">
+<div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;font-size:15px;font-weight:800;flex:1">Clean plates</h2><span style="font-size:12px;color:rgba(32,30,29,.7)">One per template shot. Taken from the shooting view.</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<sc-for list="{{ plates }}" as="p" hint-placeholder-count="4">
+<div style="display:flex;flex-direction:column;gap:6px"><div style="aspect-ratio:3 / 2;border-radius:8px;background:{{ p.tint }};display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(32,30,29,.6)">{{ p.thumb }}</div><span style="font-size:13px;font-weight:700">{{ p.shot }}</span><span style="font-size:12px;font-weight:700;color:{{ p.color }}">{{ p.state }}</span></div>
+</sc-for>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid rgba(32,30,29,.14);padding-top:12px"><span style="font-size:13px;font-weight:700">Wide plate and the set's outline</span><span style="font-size:12px;color:rgba(32,30,29,.7);flex:1">Anything a photo shows outside the outline (lights, stands, other walls) is replaced by the white set.</span><button type="button" class="tb">Edit outline…</button></div>
+</section>
+
+<section class="card">
+<h2 style="margin:0;font-size:15px;font-weight:800">Rollers</h2>
+<sc-for list="{{ rollers }}" as="r" hint-placeholder-count="2">
+<div style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:8px;background:#eae9e9">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;border-radius:3px;background:{{ r.swatch }}"></span><span style="font-size:13px;font-weight:700;flex:1">{{ r.name }}</span><span style="font-size:12px">{{ r.height }}</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:4px"><span style="font-size:11px;color:rgba(32,30,29,.7)">Found by</span><sc-for list="{{ r.finders }}" as="f" hint-placeholder-count="3"><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#f3f2f2;border:1px solid rgba(32,30,29,.14)">{{ f }}</span></sc-for></div>
+<span style="font-size:11px;color:rgba(32,30,29,.7)">{{ r.cal }}</span>
+</div>
+</sc-for>
+<button type="button" class="tb" style="align-self:flex-start">Add roller kind (shoot it alone)…</button>
+<span style="font-size:12px;color:rgba(32,30,29,.7)">Not every piece is on rollers. None found: the photo is left as it is.</span>
+</section>
+
+<section class="card">
+<h2 style="margin:0;font-size:15px;font-weight:800">Removing them</h2>
+<span style="font-size:12px;color:rgba(32,30,29,.7)">Tried in this order; the first that can do it is used and shown on the photo.</span>
+<sc-for list="{{ methods }}" as="m" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid rgba(32,30,29,.14)"><span style="font-size:12px;font-weight:800;width:16px">{{ m.n }}</span><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:700">{{ m.name }}</span><span style="font-size:12px;color:rgba(32,30,29,.7)">{{ m.what }}</span></span><span style="font-size:11px;font-weight:700;color:{{ m.color }}">{{ m.state }}</span></div>
+</sc-for>
+<div style="display:flex;align-items:center;gap:8px;border-top:1px solid rgba(32,30,29,.14);padding-top:10px"><span style="font-size:13px;font-weight:700;flex:1">Contact shadow under each foot</span><button type="button" class="tb">Calibrate (3 shots)…</button></div>
+</section>
+
+<section class="card" style="grid-column:span 2">
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+<div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:800">Even background</h2><span style="font-size:12px;color:rgba(32,30,29,.7)">Makes floor and wall the same white in every photo, without the brighter spots near the lights, grey corners or scuffs. The piece's own shadows stay as photographed. Remembered until you change it; a photo can override it in the editor.</span></div>
+<button type="button" role="switch" aria-checked="{{ even }}" aria-label="Even background" onClick="{{ toggleEven }}" style="width:40px;height:24px;border-radius:999px;border:0;background:{{ track }};position:relative;cursor:pointer"><span style="position:absolute;top:3px;left:{{ knob }};width:18px;height:18px;border-radius:50%;background:#fff"></span></button>
+</div>
+<div style="display:flex;align-items:center;gap:10px"><span style="font-size:12px;font-weight:700;width:110px">Reference white</span><span style="width:28px;height:20px;border-radius:5px;background:#f6f5f2;border:1px solid rgba(32,30,29,.22)"></span><span style="font-size:12px;color:rgba(32,30,29,.7)">Measured from the plate · L* 96</span><button type="button" class="tb">Set…</button></div>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={even:false};}
+  renderVals(){
+    const s=this.state;
+    return {
+      plates:[
+        {shot:'Front',state:'Plate · today 09:12',color:'#1d7a3e',tint:'#ecebe7',thumb:'empty set'},
+        {shot:'Angle',state:'Plate · today 09:14',color:'#1d7a3e',tint:'#ecebe7',thumb:'empty set'},
+        {shot:'Side',state:'Camera moved: take again',color:'#8a5a00',tint:'#eae9e9',thumb:'old plate'},
+        {shot:'Back',state:'No plate yet',color:'rgba(32,30,29,.7)',tint:'#e4e2e0',thumb:'—'}
+      ],
+      rollers:[
+        {name:'Felt sliders',height:'5 mm',swatch:'#7a3fd1',finders:['Colour (violet)','Shape','Under the feet'],cal:'Calibrated from 1 photo · 26 Dec'},
+        {name:'Swivel pads',height:'24 mm',swatch:'#7a3fd1',finders:['Colour (violet)','Shape','Under the feet'],cal:'Not calibrated yet'}
+      ],
+      methods:[
+        {n:'1',name:'Clean plate',what:'Real floor from the empty-set photo',state:'On',color:'#1d7a3e'},
+        {n:'2',name:'Surrounding floor',what:'Plain floors only; works without a plate',state:'On',color:'#1d7a3e'},
+        {n:'3',name:'AI fill',what:'For anything else; marked on the photo',state:'Later',color:'rgba(32,30,29,.7)'}
+      ],
+      even:s.even, toggleEven:()=>this.setState({even:!s.even}), track:s.even?'#303030':'rgba(32,30,29,.28)', knob:s.even?'19px':'3px'
+    };
+  }
+}
+</script>
+</body>
+</html>

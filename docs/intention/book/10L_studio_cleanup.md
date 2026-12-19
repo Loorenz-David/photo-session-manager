@@ -226,7 +226,9 @@ change never re-runs clean-up.
 
 ## Design (shaper's MVP, 2026-12-19, N8; accepted by the owner as a start, N9)
 
-Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF.
+Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF. Text copies for builders (read as text; photos not
+included): `evidence/design/10L_studio_set.dc.html`, `evidence/design/10L_plates.dc.html`; the editor's clean-up
+controls are in `evidence/design/10K_editor.dc.html`.
 - **Editor (inside 10K's Look section):**
   - the clean-up summary ("2 rollers removed (clean plate) · 1 thing outside the set replaced"), its switch, Show
     changes and Mark roller;

@@ -268,7 +268,8 @@ for M-ND2 and M-ND3.
 
 The owner asked the shaper to design it under one brief: well organised, intuitive, simple and minimal. An
 adjustment, once made, almost never changes per photo. What happens on every photo is rotation, re-framing and
-Split. Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF (private to the owner; four boards).
+Split. Canvas: https://claude.ai/artifact/6ypUXJR68a5g9ws882NRoF (private to the owner; four boards). Text copies for builders
+(read as text; photos not included): `evidence/design/10K_editor.dc.html`, `evidence/design/10K_looks.dc.html`.
 
 1. **Composition stays first, open and unchanged.** Its only addition is a **Perspective** row: a "4 points"
    button (key K). While placing, four handles show on the stage, with an Aspect slider and Clear / Apply. Nothing

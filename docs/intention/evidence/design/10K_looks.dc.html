@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings, Looks</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f2f2}
+a{color:#201e1d}a:hover{color:#484848}
+button{font-family:inherit}
+input[type=range]{accent-color:#303030;width:100%;margin:0}
+.tb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid rgba(32,30,29,.22);border-radius:8px;background:#f3f2f2;color:#201e1d;font-size:12px;font-weight:600;cursor:pointer}
+.tb[aria-pressed=true]{background:#303030;color:#fff;border-color:#303030}
+.cap{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(32,30,29,.66)}
+</style>
+</helmet>
+<div style="min-height:900px;display:flex;flex-wrap:wrap;font-family:Archivo,system-ui,sans-serif;color:#201e1d;background:#f3f2f2">
+<nav aria-label="Settings" style="flex:0 0 220px;padding:20px 12px;border-right:1px solid rgba(32,30,29,.14);display:flex;flex-direction:column;gap:2px">
+<span class="cap" style="padding:0 10px 10px">Settings</span>
+<a href="#" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Templates</a>
+<a href="#" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Dimensions</a>
+<a href="#" aria-current="page" style="padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;background:#eae9e9">Looks</a>
+<a href="Studio.dc.html" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Studio set</a>
+<a href="#" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Shop</a>
+<a href="#" style="padding:8px 10px;border-radius:8px;font-size:13px;text-decoration:none">Camera</a>
+</nav>
+
+<div style="flex:999 1 640px;min-width:0;padding:24px 28px;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
+<div style="flex:1;min-width:260px"><h1 style="margin:0;font-size:17px;font-weight:800">Looks</h1><p style="margin:4px 0 0;font-size:13px;color:rgba(32,30,29,.7)">Light and colour, set once. Template shots pick a look; every photo that arrives gets it.</p></div>
+<button type="button" class="tb">New look</button>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<div role="list" style="flex:0 0 240px;display:flex;flex-direction:column;gap:6px">
+<sc-for list="{{ looks }}" as="l" hint-placeholder-count="4">
+<button type="button" role="listitem" onClick="{{ l.pick }}" style="text-align:left;padding:10px 12px;border-radius:12px;border:1px solid {{ l.border }};background:{{ l.bg }};cursor:pointer;display:flex;flex-direction:column;gap:3px;color:#201e1d"><span style="font-size:13px;font-weight:700">{{ l.name }}</span><span style="font-size:12px;color:rgba(32,30,29,.7)">{{ l.used }}</span></button>
+</sc-for>
+<div style="margin-top:10px;padding:12px;border-radius:12px;background:#eae9e9;display:flex;flex-direction:column;gap:6px">
+<span class="cap">Camera baseline</span>
+<span style="font-size:13px;font-weight:700">Sony A7R V</span>
+<span style="font-size:12px;color:rgba(32,30,29,.7)">Not calibrated yet. Shoot the colour chart on day 1 in the white studio.</span>
+<button type="button" class="tb" style="align-self:flex-start">Calibrate from chart…</button>
+<span style="font-size:11px;color:rgba(32,30,29,.66)">Per camera, never inside a look.</span>
+</div>
+</div>
+
+<div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:15px;font-weight:800">{{ current }}</span><span style="font-size:12px;color:rgba(32,30,29,.7)">· reference photo</span><div style="flex:1"></div><div style="display:flex;gap:4px;padding:2px;border-radius:999px;background:#eae9e9"><button type="button" class="tb" style="border:0;border-radius:999px;height:24px" aria-pressed="{{ beforeOn }}" onClick="{{ setBefore }}">Before</button><button type="button" class="tb" style="border:0;border-radius:999px;height:24px" aria-pressed="{{ afterOn }}" onClick="{{ setAfter }}">After</button></div></div>
+<div style="position:relative;width:100%;aspect-ratio:3 / 2;border-radius:8px;overflow:hidden;background:#e4e2e0"><img src="/_blob/5924ccf204e08098be0b297999daa742" alt="Reference photo: two teak armchairs" style="width:100%;height:100%;object-fit:cover;filter:{{ filter }};transition:filter .2s"></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="tb">Change reference photo</button><button type="button" class="tb">Match to an approved photo…</button><button type="button" class="tb">Duplicate</button></div>
+<p style="margin:0;font-size:12px;color:rgba(32,30,29,.7)">Changing a look updates unpublished photos that use it. Photos you adjusted by hand keep their values; published photos never change.</p>
+</div>
+
+<div style="flex:0 0 280px;display:flex;flex-direction:column;gap:10px">
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:2px;border-radius:8px;background:#eae9e9" role="group" aria-label="Apply to">
+<sc-for list="{{ masks }}" as="m" hint-placeholder-count="3"><button type="button" class="tb" style="border:0;height:26px;justify-content:center;padding:0 4px" aria-pressed="{{ m.on }}" onClick="{{ m.pick }}">{{ m.label }}</button></sc-for>
+</div>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid rgba(32,30,29,.14)">
+<span class="cap">{{ g.name }}</span>
+<sc-for list="{{ g.sliders }}" as="s" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:8px"><label style="width:84px;font-size:12px;font-weight:700;color:rgba(32,30,29,.7)" for="{{ s.id }}">{{ s.label }}</label><input id="{{ s.id }}" type="range" min="-100" max="100" value="{{ s.value }}" onChange="{{ s.set }}"><span style="width:30px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums">{{ s.value }}</span></div>
+</sc-for>
+</div>
+</sc-for>
+<button type="button" class="tb" style="justify-content:space-between">Colour ranges (8 hues) <span aria-hidden="true">›</span></button>
+<button type="button" class="tb" style="justify-content:space-between">Curves <span aria-hidden="true">›</span></button>
+<button type="button" class="tb" style="justify-content:space-between">Lens and dust spots <span aria-hidden="true">›</span></button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={look:'Main shot',mask:'Global',before:false,vals:{}};}
+  renderVals(){
+    const s=this.state;
+    const data=[['Main shot','6 template shots · default'],['Detail','4 shots · more sharpening'],['Condition','free and condition shots · neutral'],['Teak warm','2 rules: Material = Teak']];
+    const key=(m,k)=>s.look+'|'+m+'|'+k;
+    const mk=(names,p)=>names.map(n=>({id:p+n,label:n,value:s.vals[key(s.mask,n)]||0,set:e=>this.setState({vals:{...s.vals,[key(s.mask,n)]:Number(e.target.value)}})}));
+    const g=n=>s.vals[key('Global',n)]||0;
+    const filter=s.before?'none':`brightness(${1+g('Exposure')/200}) contrast(${1+g('Contrast')/250}) saturate(${1+g('Saturation')/150}) sepia(${Math.max(0,g('Temperature'))/400})`;
+    return {
+      looks:data.map(([name,used])=>({name,used,pick:()=>this.setState({look:name}),bg:s.look===name?'#eae9e9':'transparent',border:s.look===name?'rgba(32,30,29,.22)':'rgba(32,30,29,.14)'})),
+      current:s.look,
+      masks:['Global','Subject','Background'].map(m=>({label:m,on:s.mask===m,pick:()=>this.setState({mask:m})})),
+      groups:[{name:'Light',sliders:mk(['Exposure','Contrast','Highlights','Shadows'],'l')},{name:'Colour',sliders:mk(['Temperature','Tint','Saturation'],'c')},{name:'Detail',sliders:mk(['Sharpening','Noise'],'d')}],
+      filter, beforeOn:s.before, afterOn:!s.before, setBefore:()=>this.setState({before:true}), setAfter:()=>this.setState({before:false})
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editor with Composition and Look</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f2f2}
+a{color:#201e1d}a:hover{color:#484848}
+button{font-family:inherit}
+input[type=range]{accent-color:#303030;width:100%;margin:0}
+.tb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid rgba(32,30,29,.22);border-radius:8px;background:#f3f2f2;color:#201e1d;font-size:12px;font-weight:600;cursor:pointer}
+.tb:hover{background:#eae9e9}
+.tb[aria-pressed=true]{background:#303030;color:#fff;border-color:#303030}
+.lab{font-size:12px;font-weight:700;color:rgba(32,30,29,.66)}
+</style>
+</helmet>
+<div style="min-height:900px;display:flex;flex-direction:column;font-family:Archivo,system-ui,sans-serif;color:#201e1d;background:#f3f2f2">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid rgba(32,30,29,.14)">
+<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="color:rgba(32,30,29,.66)">Sessions ›</span><strong>Teak bookcase</strong><span style="font-size:12px;color:rgba(32,30,29,.66)">Sd5-191226 · Main 01</span></div>
+<div style="flex:1"></div>
+<div style="display:flex;align-items:center;gap:4px;padding:2px;border-radius:999px;background:#eae9e9" role="group" aria-label="Original or Adjusted">
+<button type="button" class="tb" style="border:0;border-radius:999px;height:26px" aria-pressed="{{ beforeOn }}" onClick="{{ setBefore }}">Original</button>
+<button type="button" class="tb" style="border:0;border-radius:999px;height:26px" aria-pressed="{{ afterOn }}" onClick="{{ setAfter }}">Adjusted</button>
+<span style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(32,30,29,.66);padding:0 8px 0 4px">Native</span>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px" role="toolbar" aria-label="Editor">
+<button type="button" class="tb" title="Revert (Esc)">Revert</button>
+<button type="button" class="tb" title="Loupe (Z)">Loupe</button>
+<button type="button" class="tb" title="Copy framing (⌥⌘C)">Copy framing</button>
+<button type="button" class="tb" title="Paste framing (⌥⌘V)">Paste framing</button>
+<button type="button" class="tb" aria-pressed="{{ changesOn }}" onClick="{{ toggleChanges }}" title="Show what clean-up changed (H)">Show clean-up</button>
+</div>
+</header>
+
+<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+<aside aria-label="Tools" style="flex:0 0 288px;max-width:100%;border-right:1px solid rgba(32,30,29,.14);background:#f3f2f2;overflow:auto">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px"><span style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase">Tools</span><span style="font-size:11px;color:rgba(32,30,29,.66)">⌘T hides</span></div>
+
+<section style="border-top:1px solid rgba(32,30,29,.14)">
+<button type="button" onClick="{{ toggleComp }}" aria-expanded="{{ compOpen }}" style="display:flex;align-items:center;justify-content:space-between;width:100%;height:40px;padding:0 14px;border:0;background:transparent;font-size:13px;font-weight:700;color:#201e1d;cursor:pointer"><span>Composition</span><span aria-hidden="true">{{ compChevron }}</span></button>
+<sc-if value="{{ compOpen }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;gap:12px;padding:4px 14px 16px">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:2px;border-radius:8px;background:#eae9e9" role="group" aria-label="Kind">
+<button type="button" class="tb" style="border:0;height:26px;justify-content:center" aria-pressed="{{ normalOn }}" onClick="{{ setNormal }}">Normal</button>
+<button type="button" class="tb" style="border:0;height:26px;justify-content:center" aria-pressed="{{ split }}" onClick="{{ setSplit }}">Split</button>
+</div>
+<div style="display:flex;align-items:center;gap:8px"><span class="lab" style="width:64px">Shape</span><span style="flex:1;height:28px;display:flex;align-items:center;padding:0 8px;border:1px solid rgba(32,30,29,.22);border-radius:8px;font-size:12px">{{ shapeLabel }} ▾</span><button type="button" class="tb" aria-label="Turn frame">⤾</button></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="lab" style="width:64px">Overlay</span><span style="flex:1;height:28px;display:flex;align-items:center;padding:0 8px;border:1px solid rgba(32,30,29,.22);border-radius:8px;font-size:12px">Thirds ▾</span></div>
+<div style="display:flex;align-items:center;gap:8px"><label class="lab" style="width:64px" for="straighten">Straighten</label><input id="straighten" type="range" min="-10" max="10" step="0.1" value="{{ straighten }}" onChange="{{ onStraighten }}"><span style="width:38px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums">{{ straightenLabel }}</span></div>
+<div style="display:flex;gap:6px"><button type="button" class="tb">↺ 90°</button><button type="button" class="tb">↻ 90°</button><button type="button" class="tb">Flip</button><button type="button" class="tb">Nudge</button></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="lab" style="width:64px">Perspective</span><button type="button" class="tb" aria-pressed="{{ perspOn }}" onClick="{{ togglePersp }}">{{ perspLabel }}</button><span style="font-size:11px;color:rgba(32,30,29,.66)">K</span></div>
+<sc-if value="{{ perspOn }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:8px;background:#eae9e9">
+<span style="font-size:12px">Drag the four points onto the surface's corners. It becomes a true rectangle.</span>
+<div style="display:flex;align-items:center;gap:8px"><label class="lab" style="width:56px" for="aspect">Aspect</label><input id="aspect" type="range" min="-10" max="10" value="0"><span style="font-size:12px;width:28px;text-align:right">0</span></div>
+<div style="display:flex;gap:6px"><button type="button" class="tb">Clear</button><button type="button" class="tb" onClick="{{ togglePersp }}">Apply</button></div>
+</div>
+</sc-if>
+<div style="display:flex;gap:6px;justify-content:space-between;align-items:center"><div style="display:flex;gap:6px"><button type="button" class="tb">Centre</button><button type="button" class="tb">Reset</button></div><button type="button" style="height:28px;padding:0 14px;border:0;border-radius:999px;background:#303030;color:#fff;font-size:12px;font-weight:700;cursor:pointer">Done</button></div>
+</div>
+</sc-if>
+</section>
+
+<section style="border-top:1px solid rgba(32,30,29,.14);border-bottom:1px solid rgba(32,30,29,.14)">
+<button type="button" onClick="{{ toggleLook }}" aria-expanded="{{ lookOpen }}" style="display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 14px;border:0;background:transparent;font-size:13px;font-weight:700;color:#201e1d;cursor:pointer"><span>Look</span><span style="flex:1"></span><span style="font-size:12px;font-weight:500;color:rgba(32,30,29,.66)">{{ lookName }}</span><sc-if value="{{ modified }}" hint-placeholder-val="{{ false }}"><span title="This photo has its own changes" style="width:7px;height:7px;border-radius:50%;background:#b07a12"></span></sc-if><span aria-hidden="true">{{ lookChevron }}</span></button>
+<sc-if value="{{ lookOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:12px;padding:4px 14px 16px">
+<div style="display:flex;align-items:center;gap:8px"><span class="lab" style="width:64px">Look</span><span style="flex:1;height:28px;display:flex;align-items:center;padding:0 8px;border:1px solid rgba(32,30,29,.22);border-radius:8px;font-size:12px">Main shot ▾</span></div>
+<span style="font-size:11px;color:rgba(32,30,29,.66);margin-top:-6px;padding-left:72px">From the template's Front shot</span>
+<div style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:8px;background:#eae9e9">
+<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;font-weight:700;flex:1">Clean-up</span><button type="button" role="switch" aria-checked="{{ cleanOn }}" aria-label="Clean-up" onClick="{{ toggleClean }}" style="width:34px;height:20px;border-radius:999px;border:0;background:{{ cleanTrack }};position:relative;cursor:pointer"><span style="position:absolute;top:2px;left:{{ cleanKnob }};width:16px;height:16px;border-radius:50%;background:#fff"></span></button></div>
+<span style="font-size:12px;color:rgba(32,30,29,.75)">{{ cleanSummary }}</span>
+<div style="display:flex;gap:6px"><button type="button" class="tb" onClick="{{ toggleChanges }}">Show changes</button><button type="button" class="tb">Mark roller</button></div>
+<div style="display:flex;align-items:center;gap:8px;border-top:1px solid rgba(32,30,29,.14);padding-top:8px"><span style="font-size:12px;flex:1">Even background <span style="color:rgba(32,30,29,.66)">· studio setting</span></span><button type="button" role="switch" aria-checked="{{ evenOn }}" aria-label="Even background" onClick="{{ toggleEven }}" style="width:34px;height:20px;border-radius:999px;border:0;background:{{ evenTrack }};position:relative;cursor:pointer"><span style="position:absolute;top:2px;left:{{ evenKnob }};width:16px;height:16px;border-radius:50%;background:#fff"></span></button></div>
+</div>
+<sc-if value="{{ adjustClosed }}" hint-placeholder-val="{{ true }}">
+<button type="button" class="tb" style="justify-content:center" onClick="{{ toggleAdjust }}">Adjust this photo…</button>
+</sc-if>
+<sc-if value="{{ adjustOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:2px;border-radius:8px;background:#eae9e9" role="group" aria-label="Apply to">
+<sc-for list="{{ masks }}" as="m" hint-placeholder-count="3"><button type="button" class="tb" style="border:0;height:26px;justify-content:center;padding:0 4px" aria-pressed="{{ m.on }}" onClick="{{ m.pick }}">{{ m.label }}</button></sc-for>
+</div>
+<span style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(32,30,29,.66)">Light</span>
+<sc-for list="{{ light }}" as="s" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:8px"><label class="lab" style="width:74px" for="{{ s.id }}">{{ s.label }}</label><input id="{{ s.id }}" type="range" min="-100" max="100" value="{{ s.value }}" onChange="{{ s.set }}"><span style="width:30px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums">{{ s.value }}</span></div>
+</sc-for>
+<span style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(32,30,29,.66)">Colour</span>
+<sc-for list="{{ colour }}" as="s" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:8px"><label class="lab" style="width:74px" for="{{ s.id }}">{{ s.label }}</label><input id="{{ s.id }}" type="range" min="-100" max="100" value="{{ s.value }}" onChange="{{ s.set }}"><span style="width:30px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums">{{ s.value }}</span></div>
+</sc-for>
+<button type="button" class="tb" style="justify-content:space-between">Colour ranges, curves, detail <span aria-hidden="true">›</span></button>
+<div style="display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid rgba(32,30,29,.14);padding-top:10px"><button type="button" class="tb" onClick="{{ backToLook }}">Back to look</button><button type="button" class="tb">Copy to selected</button><button type="button" class="tb">Save as look…</button></div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</section>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;display:flex;align-items:center;justify-content:center;padding:28px;background:#e4e2e0;position:relative">
+<div style="position:relative;width:100%;max-width:980px;aspect-ratio:3 / 2;overflow:hidden;border-radius:2px">
+<img src="/_blob/dbead97dc8e49f86bb8f4a6166e76007" alt="Teak bookcase on the studio floor" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:{{ imgTransform }};filter:{{ imgFilter }};transition:filter .2s">
+<sc-if value="{{ changesOn }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:36%;top:73%;width:5.5%;height:10%;border:2px dashed #7a3fd1;border-radius:4px"></div>
+<div style="position:absolute;left:57.4%;top:73%;width:5.5%;height:10%;border:2px dashed #7a3fd1;border-radius:4px"></div>
+<span style="position:absolute;left:36%;top:84%;font-size:11px;font-weight:700;color:#fff;background:#5b2aa6;padding:2px 6px;border-radius:999px">2 rollers · clean plate</span>
+<div style="position:absolute;left:84%;top:80%;width:16%;height:20%;border:2px dashed #0b6e99;border-radius:4px"></div>
+<span style="position:absolute;right:1%;top:74%;font-size:11px;font-weight:700;color:#fff;background:#0b5a7d;padding:2px 6px;border-radius:999px">Outside the set · replaced</span>
+</sc-if>
+<div style="position:absolute;left:{{ fx }};top:{{ fy }};width:{{ fw }};height:{{ fh }};outline:1.5px solid #201e1d;box-shadow:0 0 0 9999px rgba(243,242,242,.62)">
+<sc-if value="{{ split }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:50%;top:0;bottom:0;border-left:1.5px dashed #201e1d"></div><span style="position:absolute;left:6px;top:6px;font-size:11px;font-weight:700">Left</span><span style="position:absolute;right:6px;top:6px;font-size:11px;font-weight:700">Right</span></sc-if>
+</div>
+<sc-if value="{{ perspOn }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ points }}" as="p" hint-placeholder-count="4"><span style="position:absolute;left:{{ p.x }};top:{{ p.y }};width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#f3f2f2;border:2px solid #201e1d"></span></sc-for>
+</sc-if>
+</div>
+<span style="position:absolute;right:0;top:50%;width:6px;height:80px;margin-top:-40px;border-radius:3px 0 0 3px;background:rgba(32,30,29,.22)" title="Photo browser: reveals at the window edge"></span>
+<span style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:11px;color:rgba(32,30,29,.75);background:rgba(243,242,242,.85);padding:3px 10px;border-radius:999px">Photo from the current studio · native development</span>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={compOpen:true,lookOpen:false,adjustOpen:false,split:false,straighten:1.2,persp:false,before:false,changes:false,clean:true,even:false,mask:'Global',vals:{Global:{},Subject:{},Background:{}}};}
+  renderVals(){
+    const s=this.state, v=s.vals.Global, g=k=>v[k]||0;
+    const anyMod=['Global','Subject','Background'].some(m=>Object.values(s.vals[m]).some(x=>x));
+    const mk=(list,prefix)=>list.map(label=>{const key=label;const cur=s.vals[s.mask][key]||0;return {id:prefix+key,label,value:cur,set:e=>{const n=Number(e.target.value);this.setState({vals:{...s.vals,[s.mask]:{...s.vals[s.mask],[key]:n}}});}};});
+    const exp=g('Exposure'),con=g('Contrast'),sat=g('Saturation'),tmp=g('Temperature'),hi=g('Highlights'),sh=g('Shadows');
+    const filter=s.before?'none':`brightness(${1+exp/200+sh/600-hi/800}) contrast(${1+con/250}) saturate(${1+sat/150}) sepia(${Math.max(0,tmp)/400}) hue-rotate(${Math.min(0,tmp)/6}deg)`;
+    const deg=s.before?0:s.straighten, sc=1+Math.abs(deg)*0.03;
+    const frame=s.split?{fx:'4%',fy:'15.5%',fw:'92%',fh:'69%'}:{fx:'27.6%',fy:'8%',fw:'44.8%',fh:'84%'};
+    const sw=on=>({track:on?'#303030':'rgba(32,30,29,.28)',knob:on?'16px':'2px'});
+    const c=sw(s.clean), e=sw(s.even);
+    return {
+      ...frame, compOpen:s.compOpen, lookOpen:s.lookOpen, adjustOpen:s.adjustOpen, adjustClosed:!s.adjustOpen,
+      compChevron:s.compOpen?'▾':'▸', lookChevron:s.lookOpen?'▾':'▸',
+      toggleComp:()=>this.setState({compOpen:!s.compOpen}), toggleLook:()=>this.setState({lookOpen:!s.lookOpen}), toggleAdjust:()=>this.setState({adjustOpen:true}),
+      split:s.split, normalOn:!s.split, setNormal:()=>this.setState({split:false}), setSplit:()=>this.setState({split:true}),
+      shapeLabel:s.split?'2:1 (two squares)':'4:5',
+      straighten:s.straighten, straightenLabel:s.straighten.toFixed(1)+'°', onStraighten:ev=>this.setState({straighten:Number(ev.target.value)}),
+      perspOn:s.persp, perspLabel:s.persp?'Placing 4 points…':'4 points', togglePersp:()=>this.setState({persp:!s.persp}),
+      points:[{x:'37%',y:'40%'},{x:'62.8%',y:'40%'},{x:'62.4%',y:'71%'},{x:'37%',y:'71%'}],
+      beforeOn:s.before, afterOn:!s.before, setBefore:()=>this.setState({before:true}), setAfter:()=>this.setState({before:false}),
+      changesOn:s.changes&&s.clean, toggleChanges:()=>this.setState({changes:!s.changes}),
+      cleanOn:s.clean, cleanTrack:c.track, cleanKnob:c.knob, toggleClean:()=>this.setState({clean:!s.clean}),
+      cleanSummary:s.clean?'2 rollers removed (clean plate) · 1 thing outside the set replaced':'Off for this photo: you see it as photographed.',
+      evenOn:s.even, evenTrack:e.track, evenKnob:e.knob, toggleEven:()=>this.setState({even:!s.even}),
+      lookName:anyMod?'Main shot, changed':'Main shot', modified:anyMod,
+      masks:['Global','Subject','Background'].map(m=>({label:m,on:s.mask===m,pick:()=>this.setState({mask:m})})),
+      light:mk(['Exposure','Contrast','Highlights','Shadows'],'l'), colour:mk(['Temperature','Tint','Saturation'],'c'),
+      backToLook:()=>this.setState({vals:{Global:{},Subject:{},Background:{}}}),
+      imgFilter:filter, imgTransform:`rotate(${deg}deg) scale(${sc})`
+    };
+  }
+}
+</script>
+</body>
+</html>
