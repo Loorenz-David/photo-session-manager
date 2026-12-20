@@ -711,6 +711,28 @@ export const commands = {
 	researchTrustRecords: (keys: string[]) => typedError<TrustRecordDto[], CommandError>(__TAURI_INVOKE("research_trust_records", { keys })),
 	/**  `develop_get(photo_id)` (READ, `qk.develop(photoId)`; `develop_changed` invalidates it). */
 	developGet: (photoId: CommandId) => typedError<DevelopViewDto_Serialize, CommandError>(__TAURI_INVOKE("develop_get", { photoId })),
+	/**  `develop_controls()` (READ, `qk.developControls()`): the registry, in its order. */
+	developControls: () => __TAURI_INVOKE<ControlDto[]>("develop_controls"),
+	/**
+	 *  `develop_adjust(photo_id, layer, changes, gesture_id)` (ACTION): a person's write of the photo
+	 *  layer; writes with one `gesture_id` are one undo step.
+	 */
+	developAdjust: (photoId: CommandId, layer: DevelopLayerDto, changes: DevelopChangesDto, gestureId: string | null) => typedError<DevelopViewDto_Serialize, CommandError>(__TAURI_INVOKE("develop_adjust", { photoId, layer, changes, gestureId })),
+	/**  `develop_back_to_look(photo_ids)` (ACTION): one undo step. */
+	developBackToLook: (photoIds: CommandId[]) => typedError<DevelopViewDto_Serialize[], CommandError>(__TAURI_INVOKE("develop_back_to_look", { photoIds })),
+	/**  `develop_set_look(photo_ids, look_id)` (ACTION): the look picker; `null` = no look. */
+	developSetLook: (photoIds: CommandId[], lookId: CommandId | null) => typedError<DevelopViewDto_Serialize[], CommandError>(__TAURI_INVOKE("develop_set_look", { photoIds, lookId })),
+	/**  `develop_copy_to(photo_id, photo_ids)` (ACTION): Copy to selected; answers the targets. */
+	developCopyTo: (photoId: CommandId, photoIds: CommandId[]) => typedError<DevelopViewDto_Serialize[], CommandError>(__TAURI_INVOKE("develop_copy_to", { photoId, photoIds })),
+	/**  `develop_save_as_look(photo_id, name)` (ACTION). */
+	developSaveAsLook: (photoId: CommandId, name: string) => typedError<DevelopViewDto_Serialize, CommandError>(__TAURI_INVOKE("develop_save_as_look", { photoId, name })),
+	/**  `develop_session_layer_set(session_id, changes)` (ACTION): answers the session's photos. */
+	developSessionLayerSet: (sessionId: CommandId, changes: SessionChangesDto_Deserialize) => typedError<DevelopViewDto_Serialize[], CommandError>(__TAURI_INVOKE("develop_session_layer_set", { sessionId, changes })),
+	/**
+	 *  `develop_interactive(photo_id, layer, changes)` (ACTION): an unsaved change rendered on the
+	 *  lane for the calling window; answers its address at once (`develop_rendered` follows).
+	 */
+	developInteractive: (photoId: CommandId, layer: DevelopLayerDto, changes: DevelopChangesDto) => typedError<InteractiveAddressDto, CommandError>(__TAURI_INVOKE("develop_interactive", { photoId, layer, changes })),
 	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
@@ -1306,6 +1328,22 @@ export type ContainerDto_Serialize = {
 	description: string | null,
 };
 
+/**  One registered control (MC-ND8 §2): its unit, range and default, so no screen hard-codes one. */
+export type ControlDto = {
+	id: string,
+	unit: string,
+	min: number,
+	max: number,
+	/**  The default in the control's own JSON (an integer, `null` = as shot, `[]`, or the wheel). */
+	default: any,
+};
+
+/**  One control's resolved value (its unit's JSON) and whether the photo layer holds it. */
+export type ControlValueDto = {
+	value: any,
+	held_by_photo: boolean,
+};
+
 /**  The header count: conversations with news here and in other sessions. */
 export type ConversationCountsDto = {
 	here: number,
@@ -1631,18 +1669,52 @@ export type DetailedConditionDto_Serialize = {
 	levels: ConditionLevelDto_Serialize[],
 };
 
+/**  A change set: control id → its new value in the control's unit, or `null` for "not held". */
+export type DevelopChangesDto = { [key in string]: any };
+
+/**  Per layer, control id → its value (empty before the photo's first resolve). */
+export type DevelopControlsDto = {
+	global: { [key in string]: ControlValueDto },
+	subject: { [key in string]: ControlValueDto },
+	background: { [key in string]: ControlValueDto },
+};
+
+/**  The adjustment layer a change is written to. */
+export type DevelopLayerDto = "global" | "subject" | "background";
+
+/**  NE8: the photo's look (the picker's value) and where it came from. */
+export type DevelopLookDto = DevelopLookDto_Serialize | DevelopLookDto_Deserialize;
+
+/**  NE8: the photo's look (the picker's value) and where it came from. */
+export type DevelopLookDto_Deserialize = {
+	id: number,
+	name: string,
+	origin: LookOriginDto,
+	/**  With `template_shot`: the shot's name (`null` when the shot has none). */
+	shot_name?: string | null,
+};
+
+/**  NE8: the photo's look (the picker's value) and where it came from. */
+export type DevelopLookDto_Serialize = {
+	id: number,
+	name: string,
+	origin: LookOriginDto,
+	/**  With `template_shot`: the shot's name (`null` when the shot has none). */
+	shot_name: string | null,
+};
+
 /**  Where a photo's pixels come from (MC-ND14): `capture_one` or `native`. */
 export type DevelopSourceDto = "capture_one" | "native";
 
 /**
  *  The photo's own source and the asset paths of its two Adjusted renderings (the native one
- *  only while current).
+ *  only while current); NE8: its look, `by_hand`, pin state and controls.
  */
 export type DevelopViewDto = DevelopViewDto_Serialize | DevelopViewDto_Deserialize;
 
 /**
  *  The photo's own source and the asset paths of its two Adjusted renderings (the native one
- *  only while current).
+ *  only while current); NE8: its look, `by_hand`, pin state and controls.
  */
 export type DevelopViewDto_Deserialize = {
 	photo_id: number,
@@ -1651,11 +1723,15 @@ export type DevelopViewDto_Deserialize = {
 	capture_one_preview?: string | null,
 	render12?: string | null,
 	stale: boolean,
+	look?: DevelopLookDto_Deserialize | null,
+	by_hand: boolean,
+	pin_state: PinStateDto,
+	controls: DevelopControlsDto,
 };
 
 /**
  *  The photo's own source and the asset paths of its two Adjusted renderings (the native one
- *  only while current).
+ *  only while current); NE8: its look, `by_hand`, pin state and controls.
  */
 export type DevelopViewDto_Serialize = {
 	photo_id: number,
@@ -1664,6 +1740,10 @@ export type DevelopViewDto_Serialize = {
 	capture_one_preview: string | null,
 	render12: string | null,
 	stale: boolean,
+	look: DevelopLookDto_Serialize | null,
+	by_hand: boolean,
+	pin_state: PinStateDto,
+	controls: DevelopControlsDto,
 };
 
 export type DimensionFieldDto = {
@@ -2445,6 +2525,12 @@ export type IntegrationSettingsDto_Serialize = {
 	dimension_illustrations_key: string,
 };
 
+/**  What `develop_interactive` answers at once: the address the image will be served at. */
+export type InteractiveAddressDto = {
+	url: string,
+	render12: string,
+};
+
 export type ItemDto = ItemDto_Serialize | ItemDto_Deserialize;
 
 export type ItemDto_Deserialize = {
@@ -2865,6 +2951,9 @@ export type LineDraftDto_Serialize = {
 	history: string,
 	created_at: number,
 };
+
+/**  NE8: where the photo's look came from. */
+export type LookOriginDto = "template_shot" | "settings_main" | "settings_condition" | "picked";
 
 export type MeasuringCloseReasonDto = "done" | "views_left" | "session_switched" | "rearmed" | "item_changed";
 
@@ -3497,6 +3586,9 @@ export type PhotographerDto = {
 	worker_id: string,
 	username: string,
 };
+
+/**  MC-ND9 §2's pin state of the photo. */
+export type PinStateDto = "following" | "look_pinned" | "pinned";
 
 /**  ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced. */
 export type PlaceLineDto = PlaceLineDto_Serialize | PlaceLineDto_Deserialize;
@@ -4385,6 +4477,32 @@ export type SessionBadgeDto = {
 	session_id: number,
 	open: number,
 	waiting: boolean,
+};
+
+/**
+ *  The session layer's changes per layer (each as [`DevelopChangesDto`]; a missing layer is no
+ *  change).
+ */
+export type SessionChangesDto = SessionChangesDto_Serialize | SessionChangesDto_Deserialize;
+
+/**
+ *  The session layer's changes per layer (each as [`DevelopChangesDto`]; a missing layer is no
+ *  change).
+ */
+export type SessionChangesDto_Deserialize = {
+	global?: DevelopChangesDto,
+	subject?: DevelopChangesDto,
+	background?: DevelopChangesDto,
+};
+
+/**
+ *  The session layer's changes per layer (each as [`DevelopChangesDto`]; a missing layer is no
+ *  change).
+ */
+export type SessionChangesDto_Serialize = {
+	global: DevelopChangesDto,
+	subject: DevelopChangesDto,
+	background: DevelopChangesDto,
 };
 
 /**  A17: what the "Delete session" confirm dialog shows. */

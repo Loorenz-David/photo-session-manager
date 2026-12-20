@@ -22,7 +22,11 @@ desktop app names only `psm_apple_engine`'s types and constants). **No Tauri
 command awaits a render** (MC-ND15 §6): results arrive as events and `psm-img://` addresses; `render_now` is for
 durable job work only and is never called from the lane thread. Native renders run on the one process lane
 (`DevelopRuntime` in `Lanes`); `develop_native`, `analyse_native` and `studio_cleanup` rows are claimed by that
-lane only, never by the general job runner (`excluding_kinds`).
+lane only, never by the general job runner (`excluding_kinds`). **Pixels never cross the bridge** (10K NS7, NE8):
+previews and thumbnails are files on the asset protocol; an interactive image is served from memory at
+`psm-img://photo/<photo_id>/<render12>` and announced by `develop_rendered`, never returned by a command. **An image
+address contains its render key** (MC-ND10 §2): the same recipe gives the same address and a different recipe a
+different one, so an old image is never shown under an unchanged URL (and the scheme may answer `immutable`).
 
 **Manager (book `09D` MC-MG16, H7; MG1):** Manager's key is sent only as `X-API-KEY`, only to the configured server address (never to the wake address, never with a redirect: the transport uses `Policy::none()`), and never appears in `settings.json`, a log, an event, an error text or the window. Contract words (`itemId`, `articleNumber`, `photography_task`, the refusal codes, `X-Beyo-Activity`) live only in `crates/integrations/src/work/manager/` (`wire.rs`; headers in `mod.rs`); core holds none (`mg1_c4c`). Tests run on `FakeManager` and never call production Manager or its wake service; live checks go to the local Manager (`tools/manager_local/`). **The item supplier (MG6, MC-MG14 §4, MC-MG6):** a hit carries a preview only, no swatch or upholstery; its preview never reaches the disk or the webview as a URL (the backend fetches the bytes and hands out a `data:` URL from memory; no DTO field holds a supplier address), and only the item reference (`itemId` as the `manager` link, `articleNumber` as the barcode, `sku`) crosses from the supplier into the tracker: no other hit field is stored on a session or an item.
 

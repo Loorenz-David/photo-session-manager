@@ -9,21 +9,28 @@
 //! baseline or session revision re-resolves the photos it reaches (§3), one photo per
 //! transaction, never failing the save (projection L1, L2); a publish confirmation pins the
 //! photos of its frozen lists inside its own transaction without an engine call.
+//!
+//! NE8 (book `10K` §What the photographer gets 2, NS7; `10M` MC-ND9 §2, MC-ND10 §2, MC-ND15 §6):
+//! what the Look section calls. The editor's view (look and where it came from, the controls per
+//! layer), adjust with one undo step per gesture, the actions on several photos as one step,
+//! Save as look, the session layer's changes, and the recipe of an unsaved interactive change.
+//! Nothing here waits for a render.
 use crate::{
     Error, Result,
     domain::{
         develop::{
-            CameraBaseline, DevelopSource, DevelopState, DevelopView, Finished, LanePurpose, Layer,
-            LayerName, LookId, LookRevision, PhotoDevelop, PinState, Pins, RawInfo, RecipeLayers,
+            CameraBaseline, DevelopControlValue, DevelopControlsView, DevelopLookView,
+            DevelopSource, DevelopState, DevelopView, Finished, LanePurpose, Layer, LayerName,
+            LookId, LookOrigin, LookRevision, PhotoDevelop, PinState, Pins, RawInfo, RecipeLayers,
             RenderPurpose, RenderSpec, ResolvedRecipe, SessionDevelop,
         },
-        photo::Photo,
+        photo::{Classification, Photo},
     },
     events::AppEvent,
     mechanisms::develop::{
-        LayerChange, Origin, OverridesChange, PinChange, PinEvent, analysis_key, camera_key,
-        canonical_bytes, counters_for, hash12, next_pin_state, reaches, render_key, resolve,
-        resolved_hash, validate_layer,
+        CONTROLS, LayerChange, Origin, OverridesChange, PinChange, PinEvent, analysis_key,
+        camera_key, canonical_bytes, counters_for, hash12, next_pin_state, reaches, render_key,
+        resolve, resolved_hash, spec_render_key, validate_layer,
     },
     ports::{
         clock::Clock,
@@ -33,7 +40,7 @@ use crate::{
         store::{Store, StoreTx},
     },
     services::{
-        history::{DevelopHook, History, Step, StepKind},
+        history::{DevelopChange, DevelopHook, History, Step, StepKind},
         looks::LooksService,
     },
 };
@@ -187,8 +194,14 @@ impl DevelopService {
                 capture_one_preview: photo.adjusted_preview_path,
                 render12: None,
                 stale: false,
+                look: None,
+                by_hand: false,
+                pin_state: PinState::Following,
+                controls: DevelopControlsView::default(),
             });
         };
+        let look = self.look_view(&photo, row.look_id)?;
+        let controls = controls_view(&row)?;
         let stale = row.adjusted_gen > row.rendered_gen;
         let current = if stale { None } else { row.preview_path };
         let render12 = match (&current, row.render_key.as_deref()) {
@@ -202,7 +215,56 @@ impl DevelopService {
             capture_one_preview: photo.adjusted_preview_path,
             render12,
             stale,
+            look,
+            by_hand: row.by_hand,
+            pin_state: row.pin_state,
+            controls,
         })
+    }
+
+    /// NE8 Task 1 (MC-ND9 §1): the photo's look and where it came from, derived when read: the
+    /// look of the template shot the photo sits in (the effective template, a rule's change
+    /// included) → `template_shot`; Settings' condition look on a Condition photo →
+    /// `settings_condition`; Settings' main look → `settings_main`; anything else was picked.
+    /// A look that no longer exists reads as none (NE6 projection L23).
+    fn look_view(&self, photo: &Photo, look_id: Option<LookId>) -> Result<Option<DevelopLookView>> {
+        let Some(id) = look_id else {
+            return Ok(None);
+        };
+        let Some(look) = self.develop.look(id, None)? else {
+            return Ok(None);
+        };
+        let slot = self
+            .store
+            .photo_place_row(photo.id)?
+            .filter(|row| !row.released)
+            .and_then(|row| row.slot);
+        let shot = match slot {
+            Some(slot) => crate::services::template_placement::session_view_at(
+                self.store.as_ref(),
+                self.clock.now_ms(),
+                photo.session_id,
+            )?
+            .containers
+            .into_iter()
+            .find(|c| c.final_no == slot && c.presets.look == Some(id)),
+            None => None,
+        };
+        let (main, condition) = self.looks();
+        let (origin, shot_name) = match shot {
+            Some(container) => (LookOrigin::TemplateShot, container.name),
+            None if photo.classification == Classification::Condition && condition == Some(id) => {
+                (LookOrigin::SettingsCondition, None)
+            }
+            None if main == Some(id) => (LookOrigin::SettingsMain, None),
+            None => (LookOrigin::Picked, None),
+        };
+        Ok(Some(DevelopLookView {
+            id,
+            name: look.name,
+            origin,
+            shot_name,
+        }))
     }
 
     /// MC-ND9 §4, PC-2 (NE4 projection L3, L4, L11; NE6 §3, §6): resolves the photo on what its
@@ -270,22 +332,28 @@ impl DevelopService {
         layer: LayerName,
         changes: &Layer,
     ) -> Result<PhotoDevelop> {
-        validate_layer(changes, layer != LayerName::Global)?;
+        self.adjust(photo_id, layer, changes, None)
+    }
+
+    /// NE8 `develop_adjust` (MC-ND9 §2, 10K §What the photographer gets 2): `changes` maps a
+    /// control id to its new value, or to `null` to stop the photo layer holding it. Writes
+    /// carrying the same `gesture_id` for the same photo and layer join one undo step "Adjust"
+    /// (a slider drag is one step, 05A MC-30); a different or absent id starts a new step.
+    pub fn adjust(
+        &self,
+        photo_id: i64,
+        layer: LayerName,
+        changes: &Layer,
+        gesture_id: Option<String>,
+    ) -> Result<PhotoDevelop> {
+        validate_changes(changes, layer)?;
         self.person_action(
             photo_id,
             "Adjust",
             PinEvent::PersonWrites,
             None,
-            &|layers| {
-                let target = match layer {
-                    LayerName::Global => &mut layers.global,
-                    LayerName::Subject => &mut layers.subject,
-                    LayerName::Background => &mut layers.background,
-                };
-                for (id, value) in changes {
-                    target.insert(id.clone(), value.clone());
-                }
-            },
+            gesture_id.map(|id| (id, layer)),
+            &|layers| apply_changes(layer_mut(layers, layer), changes),
         )
     }
 
@@ -296,8 +364,23 @@ impl DevelopService {
             "Back to look",
             PinEvent::BackToLook,
             None,
+            None,
             &|_| {},
         )
+    }
+
+    /// NE8 `develop_back_to_look(photo_ids)`: Back to look on each photo, one undo step for the
+    /// whole action. Answers each photo's view.
+    pub fn back_to_look_many(&self, photo_ids: &[i64]) -> Result<Vec<DevelopView>> {
+        self.person_actions(
+            photo_ids,
+            None,
+            "Back to look",
+            PinEvent::BackToLook,
+            None,
+            &|_| {},
+        )?;
+        self.views(photo_ids)
     }
 
     /// MC-ND9 §1–§2 (projection L11): the look picker, a person's write of the photo layer:
@@ -309,43 +392,205 @@ impl DevelopService {
             "Change look",
             PinEvent::PersonWrites,
             Some(look_id),
+            None,
             &|_| {},
         )
+    }
+
+    /// NE8 `develop_set_look(photo_ids, look_id)`: the look picker on each photo, one undo step.
+    pub fn set_look_many(
+        &self,
+        photo_ids: &[i64],
+        look_id: Option<LookId>,
+    ) -> Result<Vec<DevelopView>> {
+        self.person_actions(
+            photo_ids,
+            None,
+            "Change look",
+            PinEvent::PersonWrites,
+            Some(look_id),
+            &|_| {},
+        )?;
+        self.views(photo_ids)
     }
 
     /// MC-ND9 §2 "Re-develop" for one photo (the batch and its command are NE14's). One undo
     /// step "Re-develop".
     pub fn redevelop_one(&self, photo_id: i64) -> Result<PhotoDevelop> {
-        self.person_action(photo_id, "Re-develop", PinEvent::Redevelop, None, &|_| {})
+        self.person_action(
+            photo_id,
+            "Re-develop",
+            PinEvent::Redevelop,
+            None,
+            None,
+            &|_| {},
+        )
     }
 
-    /// MC-ND9 §2 "Copy to selected onto it": the photo layer of `from` becomes each target's,
-    /// a person's write on each (one undo step per target).
-    pub fn copy_develop(&self, from: i64, to: &[i64]) -> Result<Vec<PhotoDevelop>> {
-        let source = self.get(from)?.overrides;
-        to.iter()
-            .map(|id| {
-                self.person_action(
-                    *id,
-                    "Copy adjustments",
-                    PinEvent::PersonWrites,
-                    None,
-                    &|layers| *layers = source.clone(),
-                )
-            })
-            .collect()
+    /// NE8 Task 6, MC-ND9 §2 "Copy to selected onto it": the source photo's layer and `look_id`
+    /// become each target's, a person's write on each target, one undo step "Copy adjustments"
+    /// for the whole action (recorded in the source photo's session). The source is never
+    /// changed (it is skipped when selected); clean-up marks are not copied (10L: "used only on
+    /// that photo"). Answers each target's view.
+    pub fn copy_develop(&self, from: i64, to: &[i64]) -> Result<Vec<DevelopView>> {
+        let source = self.get(from)?;
+        let session_id = self.store.photo(from)?.session_id;
+        let mut targets: Vec<i64> = Vec::new();
+        for id in to {
+            if *id != from && !targets.contains(id) {
+                targets.push(*id);
+            }
+        }
+        if targets.is_empty() {
+            return Ok(Vec::new());
+        }
+        let overrides = source.overrides.clone();
+        self.person_actions(
+            &targets,
+            Some(session_id),
+            "Copy adjustments",
+            PinEvent::PersonWrites,
+            Some(source.look_id),
+            &|layers| *layers = overrides.clone(),
+        )?;
+        self.views(&targets)
+    }
+
+    /// NE8 Task 6 (10K §Design 2, MC-ND8 §4): a new look `name` whose layers hold the photo's
+    /// look values (the revision it uses) with its own layer on top (the session layer and the
+    /// baseline excluded; the look's matched transform kept), then the photo is set to it with
+    /// an empty layer: one undo step "Save as look" (the new look stays). The recipe, and so
+    /// `resolved_hash`, is unchanged unless the session layer also holds a control the photo
+    /// held (the session layer sits between a look and the photo).
+    pub fn save_as_look(&self, photo_id: i64, name: &str) -> Result<DevelopView> {
+        let row = self.get(photo_id)?;
+        let look = match row.look_id {
+            Some(id) => self.develop.look(id, row.look_rev)?,
+            None => None,
+        };
+        let mut layers = look
+            .as_ref()
+            .map(|l| l.revision.layers.clone())
+            .unwrap_or_default();
+        for (target, own) in [
+            (&mut layers.global, &row.overrides.global),
+            (&mut layers.subject, &row.overrides.subject),
+            (&mut layers.background, &row.overrides.background),
+        ] {
+            target.extend(own.iter().map(|(id, value)| (id.clone(), value.clone())));
+        }
+        let matched = look.as_ref().and_then(|l| l.revision.matched.clone());
+        let created = LooksService::new(self.develop.as_ref()).create(
+            name,
+            &layers,
+            matched.as_deref(),
+            self.clock.now_ms(),
+        )?;
+        self.events.emit(AppEvent::LooksChanged);
+        self.person_action(
+            photo_id,
+            "Save as look",
+            PinEvent::PersonWrites,
+            Some(Some(created.id)),
+            None,
+            &|layers| *layers = RecipeLayers::default(),
+        )?;
+        self.view(photo_id)
+    }
+
+    /// NE8 `develop_session_layer_set(session_id, changes)` (MC-ND9 §3): `changes` per layer
+    /// (control id → value, `null` = not held) on top of the session's newest layer, saved as a
+    /// new revision; the photos it reaches re-resolve (no session becomes dirty). Answers the
+    /// views of the session's photos.
+    pub fn set_session_layer_changes(
+        &self,
+        session_id: i64,
+        changes: &RecipeLayers,
+    ) -> Result<Vec<DevelopView>> {
+        validate_changes(&changes.global, LayerName::Global)?;
+        validate_changes(&changes.subject, LayerName::Subject)?;
+        validate_changes(&changes.background, LayerName::Background)?;
+        let mut layers = LooksService::new(self.develop.as_ref())
+            .session_layer(session_id, None)?
+            .map(|s| s.overrides)
+            .unwrap_or_default();
+        apply_changes(&mut layers.global, &changes.global);
+        apply_changes(&mut layers.subject, &changes.subject);
+        apply_changes(&mut layers.background, &changes.background);
+        self.set_session_layer(session_id, &layers)?;
+        let ids: Vec<i64> = self
+            .store
+            .photos_in_session(session_id)?
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
+        self.views(&ids)
+    }
+
+    /// NE8 `develop_interactive` (MC-ND15 §6, MC-ND10 §2, 10K NS7): the recipe `develop_adjust`
+    /// would store for these unsaved `changes` (MC-ND9 §2's cell for a person's write, on the
+    /// pins it uses), as the lane's render spec at purpose preview, and its `render12`. Nothing
+    /// is stored.
+    pub fn interactive_spec(
+        &self,
+        photo_id: i64,
+        layer: LayerName,
+        changes: &Layer,
+    ) -> Result<(RenderSpec, String)> {
+        validate_changes(changes, layer)?;
+        let row = self.get(photo_id)?;
+        self.cache_raw_info(&row)?;
+        let mut planned = None;
+        // Reads only: the row's RAW facts are cached above, so the transaction writes nothing.
+        self.store.transaction(&mut |tx| {
+            let photo = tx.photo(photo_id)?;
+            let before = tx
+                .photo_develop(photo_id)?
+                .ok_or_else(|| Error::NotFound(format!("develop row of photo {photo_id}")))?;
+            let after = person_state_in(
+                tx,
+                self.engine.as_ref(),
+                &photo,
+                &before,
+                PinEvent::PersonWrites,
+                None,
+                &|layers| apply_changes(layer_mut(layers, layer), changes),
+            )?;
+            planned = Some((photo.raw_path, after));
+            Ok(())
+        })?;
+        let (raw, after) = planned.ok_or_else(|| Error::InvalidData("no recipe".into()))?;
+        let json = after
+            .resolved_json
+            .ok_or_else(|| Error::InvalidData("photo is not resolved".into()))?;
+        let recipe: ResolvedRecipe =
+            serde_json::from_str(&json).map_err(|e| Error::InvalidData(e.to_string()))?;
+        let spec = RenderSpec {
+            raw: PathBuf::from(raw),
+            recipe,
+            studio_cleanup: CLEANUP_OFF.into(),
+            purpose: RenderPurpose::Preview,
+        };
+        let render12 = hash12(&spec_render_key(&spec)?).to_owned();
+        Ok((spec, render12))
+    }
+
+    fn views(&self, photo_ids: &[i64]) -> Result<Vec<DevelopView>> {
+        photo_ids.iter().map(|id| self.view(*id)).collect()
     }
 
     /// One person's action on one photo (MC-ND9 §2's `event`, with the look picker's look when
     /// `picked`), applied, resolved and counted in one transaction; one undo step when anything
-    /// changed. Fails, storing nothing, when the photo cannot be resolved now (no engine, the
-    /// RAW's hash not yet computed).
+    /// changed. `gesture`: the step joins the session's last step when that one carries the same
+    /// gesture id for this photo and layer (NE8 Task 5). Fails, storing nothing, when the photo
+    /// cannot be resolved now (no engine, the RAW's hash not yet computed).
     fn person_action(
         &self,
         photo_id: i64,
         label: &str,
         event: PinEvent,
         picked: Option<Option<LookId>>,
+        gesture: Option<(String, LayerName)>,
         write: &dyn Fn(&mut RecipeLayers),
     ) -> Result<PhotoDevelop> {
         crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), photo_id)?;
@@ -384,6 +629,7 @@ impl DevelopService {
         })?;
         match done {
             Some(done) => {
+                let merge = gesture.is_some();
                 self.history.record_held(
                     op,
                     done.session_id,
@@ -393,9 +639,10 @@ impl DevelopService {
                             photo_id,
                             before: Box::new(done.before),
                             after: Box::new(done.after),
+                            gesture,
                         },
                     },
-                    false,
+                    merge,
                     true,
                 );
                 self.events.emit(AppEvent::DevelopChanged { photo_id });
@@ -407,6 +654,104 @@ impl DevelopService {
             None => drop(op),
         }
         self.get(photo_id)
+    }
+
+    /// NE8: one person's action on several photos, all in one transaction and one undo step
+    /// (`StepKind::DevelopBatch`, recorded in `session_id` or the first photo's session). One
+    /// photo is [`Self::person_action`]'s step, as NE6 records it.
+    fn person_actions(
+        &self,
+        photo_ids: &[i64],
+        session_id: Option<i64>,
+        label: &str,
+        event: PinEvent,
+        picked: Option<Option<LookId>>,
+        write: &dyn Fn(&mut RecipeLayers),
+    ) -> Result<()> {
+        let mut ids: Vec<i64> = Vec::new();
+        for id in photo_ids {
+            if !ids.contains(id) {
+                ids.push(*id);
+            }
+        }
+        match ids.as_slice() {
+            [] => return Ok(()),
+            [one] if session_id.is_none() => {
+                return self
+                    .person_action(*one, label, event, picked, None, write)
+                    .map(|_| ());
+            }
+            _ => {}
+        }
+        for id in &ids {
+            crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), *id)?;
+            let row = self.get(*id)?;
+            self.cache_raw_info(&row)?;
+        }
+        let step_session = match session_id {
+            Some(id) => id,
+            None => self.store.photo(ids[0])?.session_id,
+        };
+        let queue = self.shadow_previews();
+        let at = self.clock.now_ms();
+        let op = self.history.lock();
+        let mut changes: Vec<DevelopChange> = Vec::new();
+        let mut touched: Vec<(i64, i64)> = Vec::new();
+        self.store.transaction(&mut |tx| {
+            changes.clear();
+            touched.clear();
+            for id in &ids {
+                let photo = tx.photo(*id)?;
+                let before = tx
+                    .photo_develop(*id)?
+                    .ok_or_else(|| Error::NotFound(format!("develop row of photo {id}")))?;
+                let after = person_state_in(
+                    tx,
+                    self.engine.as_ref(),
+                    &photo,
+                    &before,
+                    event,
+                    picked,
+                    write,
+                )?;
+                if after == before.state() {
+                    continue;
+                }
+                let changed = commit_in(tx, &photo, &before, &after, Origin::Person, queue, at)?;
+                if changed && before.source == DevelopSource::Native {
+                    touched.push((*id, photo.session_id));
+                }
+                changes.push(DevelopChange {
+                    photo_id: *id,
+                    before: before.state(),
+                    after,
+                });
+            }
+            Ok(())
+        })?;
+        if changes.is_empty() {
+            drop(op);
+            return Ok(());
+        }
+        let changed: Vec<i64> = changes.iter().map(|c| c.photo_id).collect();
+        self.history.record_held(
+            op,
+            step_session,
+            Step {
+                label: label.into(),
+                kind: StepKind::DevelopBatch { changes },
+            },
+            false,
+            true,
+        );
+        for photo_id in changed {
+            self.events.emit(AppEvent::DevelopChanged { photo_id });
+        }
+        if !touched.is_empty() {
+            let sessions: Vec<i64> = touched.iter().map(|(_, s)| *s).collect();
+            self.history.announce(&touched, &sessions);
+        }
+        Ok(())
     }
 
     // --- NE6: propagation (MC-ND9 §3; projection L1, L2) ---
@@ -704,6 +1049,81 @@ impl DevelopService {
         }
         Ok(queued)
     }
+}
+
+// --- NE8: the wire's changes and the view's controls ---
+
+/// The layer of `layers` a change is written to.
+fn layer_mut(layers: &mut RecipeLayers, layer: LayerName) -> &mut Layer {
+    match layer {
+        LayerName::Global => &mut layers.global,
+        LayerName::Subject => &mut layers.subject,
+        LayerName::Background => &mut layers.background,
+    }
+}
+
+/// MC-ND8 §2 on a change set: each value in its control's range (Subject and Background take
+/// only their controls), refused and never clamped; `null` (not held) only for a registered
+/// control of the layer.
+fn validate_changes(changes: &Layer, layer: LayerName) -> Result<()> {
+    let tonal_only = layer != LayerName::Global;
+    let held: Layer = changes
+        .iter()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(id, value)| (id.clone(), value.clone()))
+        .collect();
+    validate_layer(&held, tonal_only)?;
+    for (id, _) in changes.iter().filter(|(_, value)| value.is_null()) {
+        if !CONTROLS
+            .iter()
+            .any(|spec| spec.id == id && (!tonal_only || spec.tonal))
+        {
+            return Err(Error::ControlOutOfRange(id.clone()));
+        }
+    }
+    Ok(())
+}
+
+/// A value is written (the layer holds it); `null` removes the control (not held).
+fn apply_changes(target: &mut Layer, changes: &Layer) {
+    for (id, value) in changes {
+        if value.is_null() {
+            target.remove(id);
+        } else {
+            target.insert(id.clone(), value.clone());
+        }
+    }
+}
+
+/// NE8 Task 1: per layer, every control of the stored recipe with whether the photo layer holds
+/// it. Empty before the photo's first resolve.
+fn controls_view(row: &PhotoDevelop) -> Result<DevelopControlsView> {
+    let Some(json) = row.resolved_json.as_deref() else {
+        return Ok(DevelopControlsView::default());
+    };
+    let recipe: ResolvedRecipe =
+        serde_json::from_str(json).map_err(|e| Error::InvalidData(e.to_string()))?;
+    let values = |resolved: &Layer, held: &Layer| {
+        CONTROLS
+            .iter()
+            .filter_map(|spec| {
+                resolved.get(spec.id).map(|value| {
+                    (
+                        spec.id.to_owned(),
+                        DevelopControlValue {
+                            value: value.clone(),
+                            held_by_photo: held.contains_key(spec.id),
+                        },
+                    )
+                })
+            })
+            .collect()
+    };
+    Ok(DevelopControlsView {
+        global: values(&recipe.develop, &row.overrides.global),
+        subject: values(&recipe.subject, &row.overrides.subject),
+        background: values(&recipe.background, &row.overrides.background),
+    })
 }
 
 // --- NE6: resolving and committing inside a transaction (MC-ND9 §2–§4, §6) ---

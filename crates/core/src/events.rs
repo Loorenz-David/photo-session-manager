@@ -116,6 +116,16 @@ pub enum AppEvent {
     DevelopChanged {
         photo_id: i64,
     },
+    /// NE8 (book `10K` NS7, `10M` MC-ND10 §2): an interactive image of `photo_id` is ready at
+    /// `url` (`psm-img://photo/<photo_id>/<render12>`); written to the editor's picture, never a
+    /// query.
+    DevelopRendered {
+        photo_id: i64,
+        render12: String,
+        url: String,
+    },
+    /// NE8: a look was created or changed (Save as look; NE10's looks reads take it).
+    LooksChanged,
 }
 
 /// `export_progress.state` (master plan §6.7).

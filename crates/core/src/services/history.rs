@@ -1,7 +1,7 @@
 use crate::domain::{
     attribute::Value as AttributeValue,
     composition::{Composition, CompositionState, CompositionValues, Origin},
-    develop::{DevelopState, LookId},
+    develop::{DevelopState, LayerName, LookId},
     photo::Classification,
     research::{Feedback, FeedbackAction},
     session::SessionDto,
@@ -142,7 +142,21 @@ pub enum StepKind {
         photo_id: i64,
         before: Box<DevelopState>,
         after: Box<DevelopState>,
+        /// NE8 Task 5: the frontend's gesture id and the layer it wrote; a later write with the
+        /// same pair on the same photo joins this step (its `before` stays the first write's).
+        gesture: Option<(String, LayerName)>,
     },
+    /// NE8 (10K §What the photographer gets 2): one person's action on several photos (Copy to
+    /// selected, Back to look or the look picker on a selection), undone and redone as a whole.
+    DevelopBatch { changes: Vec<DevelopChange> },
+}
+
+/// One photo's develop state before and after a [`StepKind::DevelopBatch`].
+#[derive(Debug, Clone)]
+pub struct DevelopChange {
+    pub photo_id: i64,
+    pub before: DevelopState,
+    pub after: DevelopState,
 }
 
 impl Step {
@@ -157,6 +171,7 @@ impl Step {
             StepKind::Template { photos, .. } => photos.iter().map(|p| p.photo_id).collect(),
             StepKind::Attribute { .. } => Vec::new(),
             StepKind::Develop { photo_id, .. } => vec![*photo_id],
+            StepKind::DevelopBatch { changes } => changes.iter().map(|c| c.photo_id).collect(),
         }
     }
     /// Whether undoing or redoing this step would change the photo `photo_id`.
@@ -175,6 +190,7 @@ impl Step {
             StepKind::Template { photos, .. } => photos.iter().any(|p| p.photo_id == photo_id),
             StepKind::Attribute { .. } => false,
             StepKind::Develop { photo_id: id, .. } => *id == photo_id,
+            StepKind::DevelopBatch { changes } => changes.iter().any(|c| c.photo_id == photo_id),
         }
     }
     /// Whether this step reads or writes the session `session_id` (A17).
@@ -190,7 +206,7 @@ impl Step {
                 *source == session_id || *target == session_id
             }
             // Recorded in its photo's own session's list only.
-            StepKind::Develop { .. } => false,
+            StepKind::Develop { .. } | StepKind::DevelopBatch { .. } => false,
         }
     }
 }
@@ -373,10 +389,9 @@ impl History {
             let list = all.entry(session_id).or_default();
             let merged = merge
                 && list.redo.is_empty()
-                && list
-                    .undo
-                    .back_mut()
-                    .is_some_and(|last| coalesce_attribute(last, &step));
+                && list.undo.back_mut().is_some_and(|last| {
+                    coalesce_attribute(last, &step) || coalesce_develop(last, &step)
+                });
             if !merged {
                 list.undo.push_back(step);
             }
@@ -524,6 +539,34 @@ fn coalesce_attribute(last: &mut Step, next: &Step) -> bool {
         return false;
     };
     target.after = new[0].after.clone();
+    true
+}
+
+/// NE8 Task 5 (05A MC-30, 10K "a slider drag is one step"): a develop write joins the last step
+/// when both carry the same gesture id and layer on the same photo; the step keeps its `before`
+/// and takes the new `after`.
+fn coalesce_develop(last: &mut Step, next: &Step) -> bool {
+    let (
+        StepKind::Develop {
+            photo_id: old_id,
+            after: old_after,
+            gesture: Some(old_gesture),
+            ..
+        },
+        StepKind::Develop {
+            photo_id: new_id,
+            after: new_after,
+            gesture: Some(new_gesture),
+            ..
+        },
+    ) = (&mut last.kind, &next.kind)
+    else {
+        return false;
+    };
+    if old_id != new_id || old_gesture != new_gesture {
+        return false;
+    }
+    *old_after = new_after.clone();
     true
 }
 
@@ -1038,6 +1081,7 @@ fn apply(
             photo_id,
             before,
             after,
+            ..
         } => {
             let photo = tx.photo(photo_id).map_err(|e| {
                 if matches!(e, Error::NotFound(_)) {
@@ -1056,6 +1100,29 @@ fn apply(
             }
             touched.push(photo.session_id);
             *active = Some(photo_id);
+        }
+        StepKind::DevelopBatch { changes } => {
+            // NE8: all photos or none (a failure rolls the store transaction back).
+            let undo = direction == Direction::Undone;
+            for change in &changes {
+                let photo = tx.photo(change.photo_id).map_err(|e| {
+                    if matches!(e, Error::NotFound(_)) {
+                        cannot(step, direction, "that photo is gone")
+                    } else {
+                        e
+                    }
+                })?;
+                let (expected, target) = if undo {
+                    (&change.after, &change.before)
+                } else {
+                    (&change.before, &change.after)
+                };
+                if !restore_develop(tx, develop, change.photo_id, expected, target, at)? {
+                    return Err(cannot(step, direction, "that photo already changed"));
+                }
+                touched.push(photo.session_id);
+                changed_photos.push(change.photo_id);
+            }
         }
         StepKind::Template { session_id, photos } => {
             apply_template(

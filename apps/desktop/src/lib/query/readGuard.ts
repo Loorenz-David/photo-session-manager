@@ -48,6 +48,7 @@ export const CLASSES: ClassTable = {
     'trustRecords', // UCi: each trusted field's record (Settings › Research and Writer, UCj)
     'illustrationFrameGet', // UCe: a drawing's framing and unframed layer (key `['illustration',id,'frame']`)
     'developGet', // NE5: a photo's source and its two Adjusted renderings (key `['develop',photoId]`)
+    'developControls', // NE8: the control registry for the sliders (key `['develop','controls']`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -126,6 +127,9 @@ export const CLASSES: ClassTable = {
     'measuringItemTypeSet', 'tapeScan', 'tapeReconnect', 'tapeChoose', 'tapeForget', 'tapeDevPress',
     'dimensionGuideCountFieldSet', 'dimensionGuideSetCountFieldSet',
     'measuringStartOver', // MTC2: Start over
+    // NE8: the Look section's actions (master plan §4.8)
+    'developAdjust', 'developBackToLook', 'developSetLook', 'developCopyTo', 'developSaveAsLook',
+    'developSessionLayerSet', 'developInteractive',
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',
@@ -139,6 +143,7 @@ export const CLASSES: ClassTable = {
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',
     'onMeasuringChanged', 'onTapeChanged', 'onTapeCandidatesChanged',
     'onDevelopChanged', // NE5: `develop_changed` (`qk.develop(id)`)
+    'onDevelopRendered', 'onLooksChanged', // NE8: `develop_rendered` (an interactive image), `looks_changed`
   ],
 };
 

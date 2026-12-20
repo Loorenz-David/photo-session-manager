@@ -38,7 +38,7 @@ import { itemStockGet, stockDefaultGet, stockLocations } from '@/services/stock'
 import { getAppPaths, getHealth } from '@/services/health';
 import { lensResults, researchMatches, savedPages, sourceField } from '@/services/search';
 import { workItem, workSettingsGet, workState } from '@/services/work';
-import { developGet } from '@/services/develop';
+import { developControls, developGet } from '@/services/develop';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -226,6 +226,8 @@ export const reads = {
   trustRecords: (keys: readonly string[]) => queryOptions({ queryKey: qk.trustRecords(keys), queryFn: () => trustRecords([...keys]) }),
   /** NE5: a photo's source and its two Adjusted renderings (the source tag; `develop_changed` invalidates it). */
   develop: (photoId: number) => queryOptions({ queryKey: qk.develop(photoId), queryFn: () => developGet(photoId) }),
+  /** NE8: the control registry for the sliders (unit, range, default; MC-ND8 §2). */
+  developControls: () => queryOptions({ queryKey: qk.developControls(), queryFn: developControls }),
 };
 
 /**

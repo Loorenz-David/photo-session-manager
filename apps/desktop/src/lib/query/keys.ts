@@ -168,4 +168,6 @@ export const qk = {
   trustRecords: (keys: readonly string[]) => ['research', 'trust-records', keys.join(',')] as const,
   /** NE5 (master plan §4.8): a photo's source and its two Adjusted renderings (`develop_changed` invalidates it). */
   develop: (photoId: number) => ['develop', photoId] as const,
+  /** NE8: the control registry (`develop_controls`; fixed for the app's run). */
+  developControls: () => ['develop', 'controls'] as const,
 };

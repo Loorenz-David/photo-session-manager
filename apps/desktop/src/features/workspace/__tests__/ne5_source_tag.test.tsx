@@ -64,6 +64,9 @@ function developView(id: number, native: boolean): DevelopView {
     capture_one_preview: CAPTURE_ONE(id),
     render12: native ? 'abcdef012345' : null,
     stale: false,
+    by_hand: false,
+    pin_state: 'following',
+    controls: { global: {}, subject: {}, background: {} },
   };
 }
 

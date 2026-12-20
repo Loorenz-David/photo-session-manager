@@ -2,6 +2,7 @@
 //! contract"). `DevelopRuntime` is created once per process in `open_with_adapter_bind` and
 //! carried in `Lanes`, so a settings rebuild never loses the bound (and warm) engine; each build
 //! hands it its store and Health through `bind`.
+pub mod interactive;
 pub mod jobs;
 
 use jobs::{DevelopJobHooks, Payload};
@@ -92,6 +93,8 @@ pub struct DevelopRuntime {
     started: AtomicBool,
     lane_thread: Mutex<Option<ThreadId>>,
     stop: AtomicBool,
+    /// NE8: the in-memory interactive images behind `psm-img://` (one per process, as the lane).
+    image_cache: Arc<interactive::ImageCache>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -147,7 +150,13 @@ impl DevelopRuntime {
             started: AtomicBool::new(false),
             lane_thread: Mutex::new(None),
             stop: AtomicBool::new(false),
+            image_cache: Arc::new(interactive::ImageCache::default()),
         })
+    }
+
+    /// NE8: the interactive images the `psm-img` scheme answers from.
+    pub fn image_cache(&self) -> Arc<interactive::ImageCache> {
+        self.image_cache.clone()
     }
 
     /// Each App build's store, Health and clock (the `camera_runtime.bind` precedent); the

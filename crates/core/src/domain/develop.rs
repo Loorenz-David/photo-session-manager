@@ -423,6 +423,59 @@ pub struct DevelopView {
     pub render12: Option<String>,
     /// `adjusted_gen > rendered_gen`: a newer native rendering is on its way.
     pub stale: bool,
+    /// NE8 (book `10K` §Design 2): the photo's look and where it came from; `None` without a look
+    /// (or without a develop row).
+    pub look: Option<DevelopLookView>,
+    /// MC-ND9: the person changed this photo (the Look header's dot).
+    pub by_hand: bool,
+    pub pin_state: PinState,
+    /// Per layer, each registered control's resolved value and whether the photo layer holds it.
+    /// Empty while the photo has no resolved recipe.
+    pub controls: DevelopControlsView,
+}
+
+/// NE8 Task 1: where the photo's look came from (MC-ND9 §1). Derived when read: the look its
+/// template shot names, Settings' main or condition look, else the person's pick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LookOrigin {
+    TemplateShot,
+    SettingsMain,
+    SettingsCondition,
+    Picked,
+}
+
+impl LookOrigin {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::TemplateShot => "template_shot",
+            Self::SettingsMain => "settings_main",
+            Self::SettingsCondition => "settings_condition",
+            Self::Picked => "picked",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DevelopLookView {
+    pub id: LookId,
+    pub name: String,
+    pub origin: LookOrigin,
+    /// With `TemplateShot`: the shot's name (`None` when the shot has no name).
+    pub shot_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DevelopControlsView {
+    pub global: BTreeMap<ControlId, DevelopControlValue>,
+    pub subject: BTreeMap<ControlId, DevelopControlValue>,
+    pub background: BTreeMap<ControlId, DevelopControlValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DevelopControlValue {
+    pub value: Value,
+    pub held_by_photo: bool,
 }
 
 /// `settings.json` `development` (master plan §4.7). `source` is stored and read by nothing

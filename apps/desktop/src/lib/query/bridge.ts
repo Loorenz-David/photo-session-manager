@@ -28,6 +28,8 @@
  * | (MT1) `session_changed {s}` | `measuringProperties(s)` when kept | read now while shown, else marked stale |
  * | (MG2) `work_changed` | every kept key under `['work']` (`workSettings()`, MG3 `workState()`) | marked changed; read again now where shown, else when shown |
  * | (NE5) `develop_changed {photo_id}` | `develop(photo_id)` | marked changed; read again now where shown, else when shown |
+ * | (NE8) `develop_rendered {photo_id, render12, url}` | none | an interactive image: the editor's picture listens itself and shows `url` (`psm-img://`), never a query (pixels never cross the bridge) |
+ * | (NE8) `looks_changed` | none yet | a look was created (Save as look); NE10's looks reads take it |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
  */

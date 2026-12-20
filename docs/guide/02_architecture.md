@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE7)
+## Native development (NE1–NE8)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -136,6 +136,33 @@ a failure is logged and never fails the save. A pinned photo renders from its st
 on its pins. A copy keeps the original's look, overrides and mark (`look_pinned` with the original's look
 revision when by hand, else `following`; never pinned) and queues a native preview while shadow previews are on.
 `develop_get` (`view`) no longer creates a row.
+
+**The Look section's actions and interactive renders (NE8; book `10K` §What the photographer gets 2, NS7,
+§Design 2; `10M` MC-ND9 §2, MC-ND10 §2, MC-ND15 §2, §6; 05A MC-30).** `commands/develop.rs` adds thin commands, each
+one call into `DevelopService` inside `spawn_blocking`: `develop_controls` (the `CONTROLS` registry: id, unit,
+range, default; READ `qk.developControls()`), `develop_adjust(photo_id, layer, changes, gesture_id)`,
+`develop_back_to_look(photo_ids)`, `develop_set_look(photo_ids, look_id)`, `develop_copy_to(photo_id, photo_ids)`,
+`develop_save_as_look(photo_id, name)`, `develop_session_layer_set(session_id, changes)` (ACTION; each answers the
+new `DevelopView`s). **`changes`** maps a control id to its value in the control's unit, or `null` = the layer no
+longer holds it; out of range → `control_out_of_range`, nothing stored. `DevelopView` now also carries the look
+(`id`, `name`, `origin` = `template_shot` (with the shot's name) / `settings_main` / `settings_condition` /
+`picked`, derived when read from the photo's template slot and Settings' looks), `by_hand`, `pin_state` and, per
+layer, each control's resolved value and `held_by_photo`. **Undo:** writes with the same `gesture_id` on the same
+photo and layer join one `StepKind::Develop` (`history.rs::coalesce_develop`, its `before` the first write's); an
+action on several photos (Copy to selected, Back to look or the picker on a selection) is one
+`StepKind::DevelopBatch`, all or none. Copy to selected copies the layer and `look_id` (never clean-up marks);
+Save as look creates a look holding the photo's look revision plus its own layer (session layer and baseline
+excluded), then sets the photo to it with an empty layer. **Interactive renders never cross the bridge as bytes:**
+`develop_interactive(photo_id, layer, changes)` (generic over the runtime; it takes the calling `Webview`'s label)
+calls `integrations/develop/interactive.rs::request`: `DevelopService::interactive_spec` computes, without storing,
+the recipe `develop_adjust` would store, the lane gets it at purpose `interactive` and the command answers at once
+with `{url, render12}`. When the render finishes and is still the photo's newest interactive request (the lane's
+latest-wins and `is_current`), its JPEG (quality 85) goes into **`ImageCache`** (in memory, the newest 8 per window)
+and **`DevelopRendered { photo_id, render12, url }`** is emitted (Tauri `develop_rendered`, EVENT; written to the
+editor's picture, never a query). The **`psm-img`** scheme (`lib.rs::psm_img_response`, registered in `run()`)
+answers `psm-img://photo/<photo_id>/<render12>` from the requesting window's cache (`image/jpeg`,
+`Cache-Control: immutable`), 404 otherwise. `LooksChanged` (`looks_changed`) follows Save as look. The app has no
+content security policy (`tauri.conf.json` `csp: null`), so the scheme needs no entry there.
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

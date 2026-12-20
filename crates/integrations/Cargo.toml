@@ -35,6 +35,7 @@ qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 libc = "0.2"
 btleplug = "=0.13.5"
 async-trait = "0.1"
+image = "0.25"
 
 [features]
 # MT5: the REEKON byte fixtures (`measuring::reekon::fixtures`) for testkit's adapter rows.

@@ -3458,6 +3458,21 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     .app
                     .emit("develop_changed", serde_json::json!({"photo_id": photo_id}));
             }
+            // NE8: an interactive result, written to the editor's picture (never a query).
+            AppEvent::DevelopRendered {
+                photo_id,
+                render12,
+                url,
+            } => {
+                let _ = self.app.emit(
+                    "develop_rendered",
+                    serde_json::json!({"photo_id": photo_id, "render12": render12, "url": url}),
+                );
+            }
+            // NE8: a look was created (Save as look); NE10's looks reads listen.
+            AppEvent::LooksChanged => {
+                let _ = self.app.emit("looks_changed", serde_json::json!({}));
+            }
         }
     }
     /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.
@@ -3845,6 +3860,14 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::measuring::measuring_start_over,
         commands::research::research_trust_records,
         commands::develop::develop_get,
+        commands::develop::develop_controls,
+        commands::develop::develop_adjust,
+        commands::develop::develop_back_to_look,
+        commands::develop::develop_set_look,
+        commands::develop::develop_copy_to,
+        commands::develop::develop_save_as_look,
+        commands::develop::develop_session_layer_set,
+        commands::develop::develop_interactive::<tauri::Wry>,
     ]))
 }
 
@@ -3884,13 +3907,45 @@ pub(crate) fn bind_platform_engine(develop: &psm_integrations::develop::DevelopR
     }
 }
 
+/// NE8 (book `10K` NS7, `10M` MC-ND10 §2): the `psm-img` scheme's answer for the requesting
+/// webview: `psm-img://photo/<photo_id>/<render12>` → that window's cached JPEG (`image/jpeg`,
+/// `Cache-Control: immutable`: the address contains its render key), anything else 404.
+pub(crate) fn psm_img_response(
+    cache: &psm_integrations::develop::interactive::ImageCache,
+    window: &str,
+    uri: &tauri::http::Uri,
+) -> tauri::http::Response<Vec<u8>> {
+    let response = tauri::http::Response::builder();
+    match cache.answer(window, &uri.to_string()) {
+        Some(jpeg) => response
+            .status(200)
+            .header("Content-Type", "image/jpeg")
+            .header("Cache-Control", "immutable")
+            .body(jpeg.as_ref().clone()),
+        None => response.status(404).body(Vec::new()),
+    }
+    .unwrap_or_default()
+}
+
 pub fn run() {
     let paths = AppPaths::from_env_or_default();
     let (_logging, app) =
         open_logged(paths, psm_integrations::App::open).expect("open Session Manager data");
     bind_platform_engine(&app.develop);
+    let image_cache = app.develop.image_cache();
     let builder = specta_builder();
     tauri::Builder::default()
+        // NE8: interactive images, served from memory (master plan §4.8).
+        .register_asynchronous_uri_scheme_protocol(
+            psm_integrations::develop::interactive::SCHEME,
+            move |context, request, responder| {
+                responder.respond(psm_img_response(
+                    &image_cache,
+                    context.webview_label(),
+                    request.uri(),
+                ));
+            },
+        )
         .plugin(tauri_plugin_dialog::init())
         // C2: the Mac banners for conversations (used from Rust only).
         .plugin(tauri_plugin_notification::init())

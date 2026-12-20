@@ -8,7 +8,7 @@ depends_on: [NE6_following_and_pinning, NE7_adjustment_stack]
 ---
 # NE8 — Adjust actions (book `10K` §What the photographer gets 2, NS7; `10M` MC-ND9 §2, MC-ND10 §2, MC-ND15 §2, §6)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus (the runner fell back from Codex, out of usage, and Opus finished the session); 16 rows: 8 IPC tests in `ne_tests.rs` + 8 in `native::ne8_actions`, 3 `ImageCache` unit tests; gate green after re-running 8 load/clock-sensitive tests)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE6_following_and_pinning.md` and `plans/NE7_adjustment_stack.md` read APPROVED.)
@@ -107,3 +107,39 @@ No vibrance slider (the control stays registered, mapped to neutral). The colour
 and the colour editor.
 
 ## Review log
+
+### 2026-12-21 · implement r1 (opus; Codex began the session and ran out of usage, its partial tree was reviewed and reworked)
+**Built.** `DevelopView` gains the look (`id`, `name`, `origin` = `template_shot` + shot name / `settings_main` /
+`settings_condition` / `picked`), `by_hand`, `pin_state` and per layer each control's value and `held_by_photo`.
+Commands `develop_controls`, `develop_adjust`, `develop_back_to_look`, `develop_set_look`, `develop_copy_to`,
+`develop_save_as_look`, `develop_session_layer_set`, `develop_interactive` (each one call into `DevelopService`, or into
+`integrations/develop/interactive.rs::request` for the interactive render; `spawn_blocking`; none awaits a render).
+`ImageCache` (newest 8 per window, JPEG 85) behind the `psm-img` scheme (`lib.rs::psm_img_response`). Undo: one
+`gesture_id` on one photo and layer coalesces into one `StepKind::Develop`; multi-photo actions are one
+`StepKind::DevelopBatch`. Events `DevelopRendered`, `LooksChanged`. TS: wrappers, read guard, key, read, bridge table.
+Guide 02 and 03 updated.
+**Assumptions.** (1) `changes` = control id → value, `null` = not held (so temperature/tint cannot be set to an
+explicit "as shot" over a look's value; Back to look does that). (2) The look's origin is derived when read (no stored
+column; the plan's Files list no storage): the shot whose slot the photo sits in names this look → `template_shot`;
+a Condition photo with Settings' condition look → `settings_condition`; Settings' main look → `settings_main`; else
+`picked`. A template shot's later look change makes an earlier photo read `picked`. (3) Copy to selected and the
+picker on a selection are one undo step (`DevelopBatch`, recorded in the source's / first photo's session); Copy
+gives targets the source's look at its current revision and never copies clean-up marks. (4) Save as look: the new
+look holds the photo's look revision's held values with the photo layer on top (not every control expanded), keeps the
+look's `matched`, and the photo becomes `look_pinned`/by hand on it (the picker's cell); the look stays after an undo.
+(5) `develop_session_layer_set`'s `changes` are per layer (`{global, subject, background}`, each as above) applied on
+the newest session revision; it answers the session's photos. (6) `develop_set_look` accepts `null` (no look), as NE6's
+`set_look` does. (7) `develop_interactive` computes the recipe `develop_adjust` would store (MC-ND9 §2's person-write
+cell, so a pinned photo's pins are used) in a read-only transaction; its key equals the saved one's. (8) The cache is
+keyed by the calling webview's label (`develop_interactive` is generic over the runtime and takes `tauri::Webview<R>`;
+JS passes no window). (9) JPEG quality 85.
+**Deviations.** `tauri.conf.json` unchanged: the app has no CSP (`csp: null`), so `psm-img:` is already allowed; adding
+a policy only to list it would restrict every other image, socket and style (Codex had added one; reverted).
+`image = "0.25"` added to `psm-integrations` (JPEG encode) and as a dev-dependency of `psm-desktop` (C5(c) decodes);
+`Cargo.lock` gains the two edges. `keys.ts`, `reads.ts` (master plan §4.8 names them for the read) and the NE5 fixture
+`features/workspace/__tests__/ne5_source_tag.test.tsx` (three new required view fields) changed.
+**Observations for review.** The gate's suite run had 7 failures, all outside develop: `ucn_settings_log` ×3 ("Bad
+file descriptor", master plan §7.7) and `p60_take_back_and_self_healing` ×2, `p63_final_check_fixes` ×2 (20 s settle
+waits under full parallel load); all pass re-run alone. `npm test` had one failure, `p66_approve_on_arrival_ui` C3(a),
+whose fixture puts a session "today" 3 minutes ago: it fails between 00:00 and 00:03 (the gate ran at 00:02) and passes
+after.
