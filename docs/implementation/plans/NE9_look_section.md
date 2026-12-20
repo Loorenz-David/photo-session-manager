@@ -8,7 +8,7 @@ depends_on: [NE5_source_tag, NE8_adjust_actions]
 ---
 # NE9 — The Look section (book `10K` §What the photographer gets 2, §Design 1–2)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus; the Look section, Adjust panel, sliders and live picture; 16 rows, one behaviour test each, + 3 core-mechanism unit tests; build, typecheck, `npm test` 357 files / 2484 tests green; the picker's look list waits for NE10, see Review log)
+**Tracker:** APPROVED (2026-12-21, opus; review r1 APPROVED_WITH_NOTES: 16 rows each proven at their boundary, perimeter exact, compose + query tests 259 green and typecheck clean on 868fc5ba; five notes to backlog, the picker's look list carried to NE10/NE11)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE5_source_tag.md` and `plans/NE8_adjust_actions.md` read APPROVED.)
@@ -136,3 +136,37 @@ the `LookSection` boundary with a two-look list. Wiring `looksList` into Compose
 **Not done (no data for it).** NE8 note 7 (Subject/Background not applied on an untrusted mask, R55): `DevelopView`
 carries no mask-trust field, so the section cannot say so yet.
 
+
+### 2026-12-21 · review r1 (opus) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoint `868fc5ba` in `git log`. `git show --stat 868fc5ba` = the handoff's Files
+changed exactly (12 app files, the guide, this plan); no Rust, no `services/*.ts` export (read guard untouched).
+**Checks (Review mode: screen phase, implementer stamp `npm run build` · `typecheck` · `npm test` 357/2484 stands, tree
+unchanged since the checkpoint):** `npx vitest run src/features/compose src/lib/query` 38 files / 259 tests green;
+`npm run typecheck` exit 0.
+**Verified correct.** C1(a)/(b): `useToolsPanelState` `FOLDED_BY_DEFAULT {look}` keeps an explicit `tools.sections`
+value winning; header summary = look name + dot with the design's label "This photo has its own changes"; test checks
+order, fold states, Composition body present, exact header text. C2(a): `lookOrigin` strings match the design; three
+origins asserted exactly. C2(b): picker `onChange` calls only `developSetLook([id], lookId)`, skips the current look; test
+asserts one call and no other action. C3(a): tab and group order from `ADJUST_LAYERS`/`ADJUST_GROUPS`, registry controls
+absent from the design (`brightness` in the fixture) are not shown; labels match `10K_editor.dc.html`. C3(b): Enter →
+`commitTyped` → one `developAdjust(1,'subject',{contrast:15},id)`; the following blur is skipped (`skipBlur`), so the
+test's "exactly one" bites on a double save. C4(a)/(b): `throttleLatest` one in flight, newest waiting value replaces
+older; window `pointerup` ends the gesture, one save with the drag's id; the test measures in-flight count with a 40 ms
+fake answer and fails on two in flight, a lost last value or two saves; two drags → two ids. C4(c): `notHeld` sends
+`{control: null}` on the slider's layer. C5(a)/(b): `pictureRendered` keeps an event only for `editorPhoto`;
+`setEditorPhoto` drops a live picture of another photo; test drives the real bridge subscription, both "other photo" and
+"late after moving on" cases. C6(a)–(c): disabled states and the three calls as the rows say (Copy targets =
+`tiles.selection` minus the open photo, driven through real tile selection). C7(a): `workable = nativeShown ||
+source === 'native'`; Capture One note + Show Native via the tag's `onSwitch`; test switches the real tag and sees 7
+sliders. C8(a): slider field stops key propagation and `useComposeKeys`' `isTyping` guard; framing transform and editor
+asserted unchanged, Escape blurs the field first. Core-mechanism unit tests only for `gestureId`/`throttleLatest` (plan
+list). Assumptions 1–10 checked against 10K §Design 1–3 and MC-ND9/ND15: none contradicts the book. H1–H8: frontend-only
+diff, no RAW write, no UI automation, no engine name outside `apple-engine`, commands untouched; no secret or personal
+path in fixtures. Guide §Native development updated for the section and the live-picture path.
+**Notes (backlog, non-blocking).** (1) Picker lists only the photo's own look (`ComposeMode` passes `looks={[]}`):
+wire `reads.looks()` in NE10/NE11. (2) The live picture is dropped only when a current preview has the same `render12`;
+`interactive_spec` hashes with clean-up OFF, so once an SC phase renders saved previews with clean-up on, the live image
+would stay up until the editor changes photo. (3) A failed `developAdjust` after a drag resets the slider but leaves the
+live picture showing the unsaved value. (4) Tint is shown in its stored 1/10 unit as an integer ("50" for 5.0): owner
+try-out to judge. (5) Untrusted-mask state (NE8 note 7, R55) still has no field to show.
+**Probes.** None; no file touched outside the review's own outputs.
