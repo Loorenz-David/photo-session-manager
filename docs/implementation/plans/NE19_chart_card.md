@@ -3,7 +3,7 @@ phase: NE19_chart_card
 title: The Camera baseline card — Calibrate from chart with the four corners placed on the chart shot, the ΔE result, and Save as this camera's baseline
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [NE17_perspective_compose, NE18_chart_calibration]
 ---
 # NE19 — The chart card (book `10K` §What the photographer gets 5, §Design 4; `10M` MC-ND16 §A.1, §A.5)

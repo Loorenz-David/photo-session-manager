@@ -3,7 +3,7 @@ phase: SC12_beyond_the_edge_editors
 title: Framing beyond the edge in both editors — the outside region drawn, handles and pans that stop at the allowance, and the needs-review state when the allowance is lost
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [SC10_plates_on_phone, SC11_beyond_the_edge]
 ---
 # SC12 — Beyond the edge in the editors (book `10L` §What the photographer gets 5, MC-SR6b, §Owed 2; `10M` MC-SR13 §2, §4)

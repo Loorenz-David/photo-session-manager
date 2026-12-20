@@ -3,7 +3,7 @@ phase: NE17_perspective_compose
 title: Perspective in Compose — the "4 points" row and key K, four handles on the stage, Aspect, Clear and Apply, and every picture of a photo with a perspective drawn warped on the Mac and the phone
 difficulty: high
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [NE15_source_screens, NE16_perspective_core]
 ---
 # NE17 — Perspective in Compose (book `10K` §What the photographer gets 3, §Design 1, ND10; `10M` MC-ND13 §1, §4–§5)

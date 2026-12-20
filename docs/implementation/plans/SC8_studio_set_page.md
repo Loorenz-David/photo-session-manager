@@ -3,7 +3,7 @@ phase: SC8_studio_set_page
 title: Settings › Studio set — the wide plate with Retake wide plate and its outline, roller kinds and their calibration, the removal methods, the contact shadow, Even background and the reference white, and the clean-up options of a template shot (amended N14)
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [NE19_chart_card, SC7_studio_calibration]
 ---
 # SC8 — The Studio set page (book `10L` §Design "Settings › Studio set", §Owed 2, SR17; `08E` kit rules; amended N14)

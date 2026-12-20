@@ -3,7 +3,7 @@ phase: SC10_plates_on_phone
 title: The wide plate on the phone — the set's wide plate in the session's menu (the item drawer), Take wide plate and Retake wide plate, "Next shot is the wide plate…" and Cancel (amended N14; was per-shot plates)
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [SC9_cleanup_in_editor_and_shooting]
 ---
 # SC10 — Plates on the phone (book `10L` §What the photographer gets 1, §Design "Shooting view (Mac and phone)", SR17; `10M` MC-SR7 §1, §5, MC-SR8 §4; amended N14)

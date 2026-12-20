@@ -82,7 +82,7 @@ amends this file; a phase plan is never patched into divergence.
 - **Screens** use the app's tokens (`apps/desktop/src/styles/tokens.css`), the editor's existing classes
   (`features/compose/compose.css`) and, in Settings, only the Settings kit's parts (KT.1). Built faithfully to the design
   boards, without pixel polish (N9).
-- **Implementers** (flow §2): `implementer: fable` on the screen phases (frontend logic and interactions); the runner's
+- **Implementers** (flow §2): `implementer: opus` on the screen phases (owner 2026-12-12: no Fable for UI, flow log v1.9); the runner's
   default elsewhere. If the owner's Fable allowance is short, the orchestrator may change a screen phase to
   `implementer: opus` (flow log v1.9) without a plan change.
 - **Projection** on the phases marked `projection: yes` (§8): the contracts the inventory flagged as silent-failure

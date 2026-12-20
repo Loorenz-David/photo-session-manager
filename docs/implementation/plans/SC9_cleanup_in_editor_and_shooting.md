@@ -3,7 +3,7 @@ phase: SC9_cleanup_in_editor_and_shooting
 title: Clean-up on the Mac — the summary, switch, Show clean-up and Mark roller in the editor, the Even background override, the Check clean-up mark, and Take / Retake wide plate in the session's three-dot menu (amended N14)
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [SC8_studio_set_page]
 ---
 # SC9 — Clean-up in the editor and the shooting view (book `10L` §What the photographer gets 1, 3, 4, §Design, SR17; `10K` §Design 2–3; amended N14)

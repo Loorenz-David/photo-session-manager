@@ -3,7 +3,7 @@ phase: NE15_source_screens
 title: The screens of the development source — the switch and readiness card in Settings, the per-session switch, Develop natively, Re-develop, and the Capture One needed message
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [NE11_looks_settings, NE14_readiness_and_redevelop]
 ---
 # NE15 — Source screens (book `10K` ND11, ND12, §What the photographer gets 7; `10M` MC-ND14 §2, §4)

@@ -3,7 +3,7 @@ phase: NE5_source_tag
 title: The source tag on the Original / Adjusted pill — Native or Capture One, and a click that switches which rendering is shown
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [NE4_shadow_previews]
 ---
 # NE5 — The source tag (book `10K` §What the photographer gets 7, §Design 3; `10M` MC-ND10 §4)

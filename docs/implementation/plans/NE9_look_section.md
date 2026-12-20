@@ -3,7 +3,7 @@ phase: NE9_look_section
 title: The Look section in the editor's Tools panel — folded header, look picker, Adjust this photo with Global, Subject and Background, live picture, Back to look, Copy to selected, Save as look
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [NE5_source_tag, NE8_adjust_actions]
 ---
 # NE9 — The Look section (book `10K` §What the photographer gets 2, §Design 1–2)

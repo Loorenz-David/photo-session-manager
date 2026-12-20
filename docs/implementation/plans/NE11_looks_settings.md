@@ -3,7 +3,7 @@ phase: NE11_looks_settings
 title: Settings › Looks — the looks list with where each is used, the look editor with Before / After and every control, Match to an approved photo, the default looks, and the look field of a template shot
 difficulty: normal
 projection: no
-implementer: fable
+implementer: opus
 depends_on: [NE9_look_section, NE10_looks_and_match]
 ---
 # NE11 — Settings › Looks (book `10K` §What the photographer gets 4, §Design 4; `08E` kit rules)

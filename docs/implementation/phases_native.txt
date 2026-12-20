@@ -1,7 +1,7 @@
 # Native development and studio clean-up (books 10K, 10L, 10M; RATIFIED 2026-12-19, N10, N13; branch feature/native-development). One runner phase per line (flow.md §5, §9; master_plan_native.md §3, §8, §9).
 # Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
 # Each needs every phase of its plan's `depends_on` approved (the Tracker line of that plan file); NE1 needs only the ratified books. No inventory session (done, N11, N13).
-# Screen phases carry `implementer: fable` (NE5, NE9, NE11, NE15, NE17, NE19, SC8, SC9, SC10, SC12); change the line to `implementer: opus` if the owner's Fable allowance is short (flow log v1.9). The others use the runner's default.
+# Screen phases carry `implementer: opus` (NE5, NE9, NE11, NE15, NE17, NE19, SC8, SC9, SC10, SC12): owner 2026-12-12, no Fable for UI (flow log v1.9). The others use the runner's default.
 # `projection: yes` on NE2, NE3, NE4, NE6, NE7, NE12, NE13, NE18, NE20, SC1, SC4, SC5, SC6: anything but PROJECTED_CLEAN stops the runner for the orchestrator.
 # NE3 and NE7 have tests that need Apple's frameworks (`PSM_APPLE_TESTS=1`) and, for a few rows, a real RAW (`PSM_TEST_RAW=<file outside the repo>`): master_plan_native.md §7.4. If the implementer's sandbox refuses them, the orchestrator runs the command outside it before review.
 # NE18 must not be dispatched before the ColorChecker reference table and the ΔE2000 check pairs are in docs/intention/evidence/native_develop_r0_r1.md (master_plan_native.md §7.6).
