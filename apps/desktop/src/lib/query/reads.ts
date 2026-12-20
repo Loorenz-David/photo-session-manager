@@ -38,6 +38,7 @@ import { itemStockGet, stockDefaultGet, stockLocations } from '@/services/stock'
 import { getAppPaths, getHealth } from '@/services/health';
 import { lensResults, researchMatches, savedPages, sourceField } from '@/services/search';
 import { workItem, workSettingsGet, workState } from '@/services/work';
+import { developGet } from '@/services/develop';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -223,6 +224,8 @@ export const reads = {
   measuringDrawings: (runId: number, ruleId: number | null, drawingsRev: number) => queryOptions({ queryKey: qk.measuringDrawings(runId, ruleId, drawingsRev), queryFn: () => measuringDrawingsGet(runId), placeholderData: keepPreviousData }),
   /** UCj (08A §7B.2): the records of the fields a trust list shows, one read for the list (kept per list of keys). */
   trustRecords: (keys: readonly string[]) => queryOptions({ queryKey: qk.trustRecords(keys), queryFn: () => trustRecords([...keys]) }),
+  /** NE5: a photo's source and its two Adjusted renderings (the source tag; `develop_changed` invalidates it). */
+  develop: (photoId: number) => queryOptions({ queryKey: qk.develop(photoId), queryFn: () => developGet(photoId) }),
 };
 
 /**

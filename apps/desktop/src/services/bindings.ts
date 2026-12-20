@@ -709,6 +709,8 @@ export const commands = {
 	measuringStartOver: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_start_over", { runId })),
 	/**  UCi: the records of `keys`, in the order given (no checks → 0 of 0). */
 	researchTrustRecords: (keys: string[]) => typedError<TrustRecordDto[], CommandError>(__TAURI_INVOKE("research_trust_records", { keys })),
+	/**  `develop_get(photo_id)` (READ, `qk.develop(photoId)`; `develop_changed` invalidates it). */
+	developGet: (photoId: CommandId) => typedError<DevelopViewDto_Serialize, CommandError>(__TAURI_INVOKE("develop_get", { photoId })),
 	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
@@ -1627,6 +1629,41 @@ export type DetailedConditionDto_Deserialize = {
 export type DetailedConditionDto_Serialize = {
 	key: string,
 	levels: ConditionLevelDto_Serialize[],
+};
+
+/**  Where a photo's pixels come from (MC-ND14): `capture_one` or `native`. */
+export type DevelopSourceDto = "capture_one" | "native";
+
+/**
+ *  The photo's own source and the asset paths of its two Adjusted renderings (the native one
+ *  only while current).
+ */
+export type DevelopViewDto = DevelopViewDto_Serialize | DevelopViewDto_Deserialize;
+
+/**
+ *  The photo's own source and the asset paths of its two Adjusted renderings (the native one
+ *  only while current).
+ */
+export type DevelopViewDto_Deserialize = {
+	photo_id: number,
+	source: DevelopSourceDto,
+	native_preview?: string | null,
+	capture_one_preview?: string | null,
+	render12?: string | null,
+	stale: boolean,
+};
+
+/**
+ *  The photo's own source and the asset paths of its two Adjusted renderings (the native one
+ *  only while current).
+ */
+export type DevelopViewDto_Serialize = {
+	photo_id: number,
+	source: DevelopSourceDto,
+	native_preview: string | null,
+	capture_one_preview: string | null,
+	render12: string | null,
+	stale: boolean,
 };
 
 export type DimensionFieldDto = {

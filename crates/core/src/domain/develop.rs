@@ -396,6 +396,24 @@ pub struct DevelopResolve {
     pub render_key: String,
 }
 
+/// What the window shows of a photo's development (master plan §4.3, §4.8 `develop_get`; NE5:
+/// book `10K` §Design 3, MC-ND10 §4): its own source and the asset paths of both Adjusted
+/// renderings when they exist. The native preview is offered only while it is current
+/// (`rendered_gen = adjusted_gen`, MC-ND10 §2, MC-ND9 §4): a stale one is never shown as current.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DevelopView {
+    pub photo_id: i64,
+    pub source: DevelopSource,
+    /// The native preview file, present only when current and recorded.
+    pub native_preview: Option<String>,
+    /// Capture One's Adjusted preview of the photo, when it has one.
+    pub capture_one_preview: Option<String>,
+    /// The first 12 characters of the native file's render key (its name carries them).
+    pub render12: Option<String>,
+    /// `adjusted_gen > rendered_gen`: a newer native rendering is on its way.
+    pub stale: bool,
+}
+
 /// `settings.json` `development` (master plan §4.7). `source` is stored and read by nothing
 /// before NE12; `shadow_previews` turns the background native previews of 10K step 1 on or off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

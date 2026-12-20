@@ -27,6 +27,7 @@
  * | (MT1) `tape_changed` / `tape_candidates_changed` | `tape()` / `tapeCandidates()` | written (the whole state / the whole list) |
  * | (MT1) `session_changed {s}` | `measuringProperties(s)` when kept | read now while shown, else marked stale |
  * | (MG2) `work_changed` | every kept key under `['work']` (`workSettings()`, MG3 `workState()`) | marked changed; read again now where shown, else when shown |
+ * | (NE5) `develop_changed {photo_id}` | `develop(photo_id)` | marked changed; read again now where shown, else when shown |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
  */
@@ -34,6 +35,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, onWorkChanged, type LabelsChanged, type PictureReady } from '@/services/events';
 import { onWorkspaceEvents } from '@/services/events';
+import { onDevelopChanged } from '@/services/develop';
 import { onMeasuringChanged, onTapeChanged, onTapeCandidatesChanged, type MeasuringSnapshot, type TapeCandidate, type TapeState } from '@/services/measuring';
 import type { CameraStatus } from '@/services/camera';
 import { onHistoryChanged } from '@/services/history';
@@ -362,6 +364,8 @@ export function ensureWindowBridge(): void {
       void windowClient().invalidateQueries({ queryKey: qk.measuringProperties(event.session_id), exact: true, refetchType: 'active' });
     }
   }));
+  // NE5 (E14 rule 7): a photo's native rendering changed: its develop view, and nothing else.
+  subscribe(() => onDevelopChanged(photoId => { void windowClient().invalidateQueries({ queryKey: qk.develop(photoId), exact: true }); }));
 }
 
 /** Tests only (through `forgetViews()`): ends the subscriptions, so the next test's first hook starts them again. */

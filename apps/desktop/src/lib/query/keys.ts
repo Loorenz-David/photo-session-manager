@@ -166,4 +166,6 @@ export const qk = {
   measuringDrawings: (runId: number, ruleId: number | null, drawingsRev: number) => ['measuring', 'drawings', runId, ruleId, drawingsRev] as const,
   /** UCj (08A §7B.2): the records ("a of n approved unchanged") of the listed fields, one read per list of keys. */
   trustRecords: (keys: readonly string[]) => ['research', 'trust-records', keys.join(',')] as const,
+  /** NE5 (master plan §4.8): a photo's source and its two Adjusted renderings (`develop_changed` invalidates it). */
+  develop: (photoId: number) => ['develop', photoId] as const,
 };

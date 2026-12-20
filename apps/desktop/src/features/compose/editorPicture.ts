@@ -16,7 +16,8 @@ export type EditorPicture = {
 /**
  * The picture the editor draws under the frame (P58, book changelog 39): Capture One's adjusted preview, else (CR16 QF8)
  * the quick picture as the sensor gave it, else the camera's own full-size preview turned by its stored orientation
- * (display only, H3) when its frame matched.
+ * (display only, H3) when its frame matched. NE5: the editor passes the photo as the window shows it
+ * (`useShownRendering`), so the adjusted path here is the rendering the source tag chose when the photo has it.
  */
 export function editorPicture(photo: Photo, values: Pick<CompositionValues, 'quarter_turns' | 'flip'>): EditorPicture | null {
   const preview = composePreview(photo);

@@ -3844,6 +3844,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_set_count_field_set,
         commands::measuring::measuring_start_over,
         commands::research::research_trust_records,
+        commands::develop::develop_get,
     ]))
 }
 

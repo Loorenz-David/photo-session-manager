@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { onWorkspaceEvents } from '@/services/events';
 import { historyRedo, historyUndo as historyUndoCommand } from '@/services/history';
 import { announce, historyRefusalText, registerActivePhoto, registerUndo, undo as historyUndo } from '@/features/history/useHistory';
 import { onSessionRevision, revisionOf } from '@/lib/instant/changes';
-import { windowClient } from '@/lib/query/client';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
 import { qk } from '@/lib/query/keys';
 import { keepNewer } from '@/lib/query/revisions';
 import { publishShown } from '@/lib/query/shown';
 import { reads } from '@/lib/query/reads';
+import type { DevelopSource } from '@/services/develop';
 import { Lane, registerLane } from '@/lib/instant/lane';
 import { dropWithDependants, fold, type Pending } from '@/lib/instant/pending';
 import { RevisionedRead } from '@/lib/instant/revisioned';
@@ -763,4 +764,63 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     templateShiftBack,
     step,
   };
+}
+
+/**
+ * NE5 (book `10K` §Design 3, §What the photographer gets 7): which Adjusted rendering the window shows. One value for the
+ * window: `'own'` (each photo's own source) until the person clicks a source tag, then the rendering clicked to. Kept
+ * while the window lives; never stored and never sent to the Mac (only what is shown changes).
+ */
+export type ShownSource = 'own' | DevelopSource;
+
+let shownSource: ShownSource = 'own';
+const shownListeners = new Set<() => void>();
+
+function setShownSource(next: ShownSource): void {
+  if (next === shownSource) return;
+  shownSource = next;
+  shownListeners.forEach(listener => listener());
+}
+
+/** Tests only (a reload forgets): the window back to each photo's own source. */
+export function forgetShownSource(): void {
+  setShownSource('own');
+}
+
+function subscribeShown(listener: () => void): () => void {
+  shownListeners.add(listener);
+  return () => { shownListeners.delete(listener); };
+}
+
+/** The source tag of the Original / Adjusted pill: the rendering shown, and a switch when the photo has both. */
+export type SourceTag = { label: 'Native' | 'Capture One'; onSwitch: (() => void) | null };
+
+const LABEL: Record<DevelopSource, SourceTag['label']> = { native: 'Native', capture_one: 'Capture One' };
+
+/**
+ * NE5: the photo as the Adjusted view shows it (its `adjusted_preview_path` is the rendering the window chose when the
+ * photo has it, else its own source's) and the tag for its pill (`null` until the photo's develop view is read, and for
+ * a shot still on its way). Reads only `develop_get` (through the window's client).
+ */
+export function useShownRendering<P extends Photo | null>(photo: P): { photo: P; tag: SourceTag | null } {
+  const chosen = useSyncExternalStore(subscribeShown, () => shownSource);
+  const photoId = photo?.id ?? 0;
+  const { data: view } = useWindowQuery({ ...reads.develop(photoId), enabled: photoId > 0 });
+  return useMemo(() => {
+    if (!photo || !view || view.photo_id !== photo.id) return { photo, tag: null };
+    const paths: Record<DevelopSource, string | null> = {
+      capture_one: photo.adjusted_preview_path,
+      native: view.native_preview ?? null,
+    };
+    const own = view.source;
+    const wanted = chosen === 'own' ? own : chosen;
+    const source = paths[wanted] !== null ? wanted : own;
+    const both = paths.capture_one !== null && paths.native !== null;
+    const other: DevelopSource = source === 'native' ? 'capture_one' : 'native';
+    const path = paths[source] ?? photo.adjusted_preview_path;
+    return {
+      photo: path === photo.adjusted_preview_path ? photo : { ...photo, adjusted_preview_path: path },
+      tag: { label: LABEL[source], onSwitch: both ? () => setShownSource(other) : null },
+    };
+  }, [photo, view, chosen]);
 }

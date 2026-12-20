@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE4)
+## Native development (NE1–NE5)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -87,6 +87,21 @@ RAW present, session not cleared, no row waiting) is queued again. A simple sett
 (`SettingsSetContext::prepare` never rebuilds for it) sets the switch on the service. Shadow previews never feed
 an output, export, research copy or the phone; nothing shows them before NE5. `TestApp` keeps the real hooks;
 NE2's lane rows opt in to a stand-in (`TestDevelop::use_stand_in`).
+
+**The comparison view (NE5; book `10K` §Design 3, §What the photographer gets 7; `10M` MC-ND10 §2, §4).** The
+read **`develop_get(photo_id)`** (`commands/develop.rs`, thin over `DevelopService::view`) answers the photo's own
+`source`, Capture One's Adjusted preview path, and the native preview path with its `render12` **only while
+current** (`rendered_gen = adjusted_gen` and the file recorded; otherwise `stale = true` and no native path, so an
+old native image is never offered). Window side: `services/develop.ts` (`developGet` READ, `onDevelopChanged`
+EVENT), key **`qk.develop(photoId)`**, `reads.develop`; the bridge invalidates exactly that key on
+`develop_changed`. **The shown source is window state** (`useWorkspaceState.ts`: one module value, `'own'` until a
+tag is clicked, then `'native'` / `'capture_one'`; kept while the window lives, never stored, never sent to the
+Mac: no command exists for it). `useShownRendering(photo)` gives the photo as Adjusted shows it (its
+`adjusted_preview_path` replaced by the chosen rendering when the photo has it, else its own) and the tag;
+`Stage` (stage image and `TogglePill`) and `ComposeMode` (editor picture, loupe, `EditorToolbar`) use it. The tag
+(`SourceTagView`, `.source-tag`) reads the rendering shown; it is a button ("Show the native rendering" / "Show
+the Capture One rendering") only when both renderings exist, plain text otherwise, dimmed while Original is shown.
+The grid's thumbnails, export, publish and the phone keep each photo's own source.
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

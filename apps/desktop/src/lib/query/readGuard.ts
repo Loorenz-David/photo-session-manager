@@ -47,6 +47,7 @@ export const CLASSES: ClassTable = {
     'measuringDrawingsGet', // MTC2: the run's drawings, read once per run
     'trustRecords', // UCi: each trusted field's record (Settings › Research and Writer, UCj)
     'illustrationFrameGet', // UCe: a drawing's framing and unframed layer (key `['illustration',id,'frame']`)
+    'developGet', // NE5: a photo's source and its two Adjusted renderings (key `['develop',photoId]`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -137,6 +138,7 @@ export const CLASSES: ClassTable = {
     'onWorkspaceEvents', 'onPhotoAdded', 'onFileDrop', 'onConversationsChanged', 'onLabelsChanged', 'onPictureReady', 'onBringBack',
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',
     'onMeasuringChanged', 'onTapeChanged', 'onTapeCandidatesChanged',
+    'onDevelopChanged', // NE5: `develop_changed` (`qk.develop(id)`)
   ],
 };
 

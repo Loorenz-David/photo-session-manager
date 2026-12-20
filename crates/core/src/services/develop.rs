@@ -5,8 +5,8 @@
 use crate::{
     Error, Result,
     domain::develop::{
-        DevelopResolve, DevelopSource, Finished, LanePurpose, PhotoDevelop, PinState, RecipeLayers,
-        RenderPurpose, RenderSpec, ResolvedRecipe,
+        DevelopResolve, DevelopSource, DevelopView, Finished, LanePurpose, PhotoDevelop, PinState,
+        RecipeLayers, RenderPurpose, RenderSpec, ResolvedRecipe,
     },
     events::AppEvent,
     mechanisms::develop::{
@@ -101,6 +101,28 @@ impl DevelopService {
     pub fn get(&self, photo_id: i64) -> Result<PhotoDevelop> {
         self.develop
             .photo_develop_or_create(photo_id, self.clock.now_ms())
+    }
+
+    /// NE5 (`develop_get`; 10K §Design 3, MC-ND10 §2, §4): the photo's source and both Adjusted
+    /// previews. The native one only when `rendered_gen = adjusted_gen` and its file is recorded,
+    /// so an old native image is never offered as current.
+    pub fn view(&self, photo_id: i64) -> Result<DevelopView> {
+        let photo = self.store.photo(photo_id)?;
+        let row = self.get(photo_id)?;
+        let stale = row.adjusted_gen > row.rendered_gen;
+        let current = if stale { None } else { row.preview_path };
+        let render12 = match (&current, row.render_key.as_deref()) {
+            (Some(_), Some(key)) => Some(hash12(key).to_string()),
+            _ => None,
+        };
+        Ok(DevelopView {
+            photo_id,
+            source: row.source,
+            native_preview: current,
+            capture_one_preview: photo.adjusted_preview_path,
+            render12,
+            stale,
+        })
     }
 
     /// MC-ND9 §4, PC-2 (projection L3, L4, L11): resolves the photo with its camera's newest

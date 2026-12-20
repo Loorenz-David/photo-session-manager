@@ -8,7 +8,7 @@ depends_on: [NE4_shadow_previews]
 ---
 # NE5 — The source tag (book `10K` §What the photographer gets 7, §Design 3; `10M` MC-ND10 §4)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-20, opus; `develop_get` + the source tag on the pill and in the editor's toolbar; 11 rows each with a boundary test; Rust suite 5 040 passed (the 3 known `ucn_settings_log` fd failures pass in the foreground), clippy, fmt, typecheck green; `npm test` 2 464/2 465 with the known `p33_split_grid` C4(d) flake, green alone)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE4_shadow_previews.md` reads APPROVED.)
@@ -94,3 +94,22 @@ native preview looks flat and low in contrast next to Capture One's. The try-out
 itself starts after NE7.
 
 ## Review log
+
+### 2026-12-20 — implement r1 (opus)
+**Built.** `develop_get(photo_id)` (`commands/develop.rs`, thin over the new `DevelopService::view`): the photo's own
+`source`, Capture One's Adjusted preview, and the native preview with its `render12` only while `rendered_gen =
+adjusted_gen` and the file is recorded (else `stale = true`, no native path). Window: `services/develop.ts`
+(`developGet` READ, `onDevelopChanged` EVENT), `qk.develop(photoId)`, `reads.develop`, the bridge invalidates exactly
+that key on `develop_changed`. The shown source is one module value in `useWorkspaceState.ts` (`'own'` until a tag is
+clicked); `useShownRendering(photo)` gives the photo as Adjusted shows it plus the tag. `TogglePill` gains the tag
+(`SourceTagView`: a button only with both renderings, dimmed while Original); `Stage` shows the chosen rendering;
+`ComposeMode` passes the same to the editor's picture and loupe and the tag to `EditorToolbar`.
+**Assumptions.** Tag styling: a small uppercase muted label inside the pill's rounded group (tokens only; the pill's
+absolute placement moved to a wrapping `.toggle-pill-group`). No grid-tile hint for a native rendering. The tag is not
+shown until the photo's develop view is read (no guessed label), nor for a shot still on its way. The Capture One path
+used on screen is the photo's own `adjusted_preview_path` (kept current by the workspace's events); `capture_one_preview`
+in the view is the same value from the Mac. `render12` is absent whenever `native_preview` is.
+**Deviations.** Outside the Files list: `ComposeMode.tsx` (the editor must hand the shown photo to `ComposeStage` and the
+loupe and the tag to `EditorToolbar`; neither can reach it otherwise), `workspace.css` (the tag's style). `editorPicture.ts`
+gets only a doc line: the substitution happens before it, so its logic is unchanged.
+

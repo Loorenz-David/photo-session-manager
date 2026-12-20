@@ -2,6 +2,7 @@ pub mod attributes;
 pub mod camera;
 pub mod compositions;
 pub mod conversations;
+pub mod develop;
 pub mod dimension_guide;
 pub mod export;
 pub mod health;

@@ -7,7 +7,7 @@ import { Stage } from '@/features/workspace/Stage';
 import { FoldedStrip } from '@/features/workspace/FoldedStrip';
 import { PhotoPanel } from '@/features/workspace/PhotoPanel';
 import { pickAndImport } from '@/features/workspace/ImportDropZone';
-import type { FramingEnds, ViewMode } from '@/features/workspace/useWorkspaceState';
+import { useShownRendering, type FramingEnds, type ViewMode } from '@/features/workspace/useWorkspaceState';
 import { canCompose, resetExposureComposition, setExposureComposition, type Composition, type CompositionValues } from '@/services/compositions';
 import { keptOrRead, reads } from '@/lib/query';
 import { getTemplateView } from '@/services/templates';
@@ -171,7 +171,9 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
   const controller = useComposeGesture({ stageRef, imageRef, photo: active, stageBox, onSave: save, onExit, onSwitch, snapEnabled: prefs.snap });
   dispatchRef.current = controller.dispatch;
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
-  const loupePicture = state ? editorPicture(active, state.values) : null;
+  // NE5 (10K §Design 3): the editor's picture is the rendering the window chose when the photo has it.
+  const { photo: shown, tag: sourceTag } = useShownRendering(active);
+  const loupePicture = state ? editorPicture(shown, state.values) : null;
   const pending = usePendingCompositions();
   // The stored composition's revision and (CR25 FM6) frame last seen per photo: a change of either reaches the machine.
   const seenRevision = useRef(new Map<number, string>([[active.id, seenOf(active.composition)]]));
@@ -309,9 +311,9 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
           onItemCard={onItemCard}
           compose={{
             onDone: done,
-            toolbar: <EditorToolbar onRevert={() => controller.dispatch({ type: 'KeyEsc' })} loupe={loupePinned} onLoupe={() => setLoupePinned(value => !value)} snap={prefs.snap} onSnap={() => prefs.setSnap(!prefs.snap)} onCopy={copy} onPaste={paste} canPaste={clipboard !== null} />,
+            toolbar: <EditorToolbar onRevert={() => controller.dispatch({ type: 'KeyEsc' })} loupe={loupePinned} onLoupe={() => setLoupePinned(value => !value)} snap={prefs.snap} onSnap={() => prefs.setSnap(!prefs.snap)} onCopy={copy} onPaste={paste} canPaste={clipboard !== null} sourceTag={sourceTag} />,
             children: <>
-              <ComposeStage photo={active} stageBox={stageBox} state={state} stageRef={stageRef} imageRef={imageRef} hint={hint} onPointer={setPointer} overlay={prefs.overlay} straightenGrid={prefs.straightenGrid && straightening} />
+              <ComposeStage photo={shown} stageBox={stageBox} state={state} stageRef={stageRef} imageRef={imageRef} hint={hint} onPointer={setPointer} overlay={prefs.overlay} straightenGrid={prefs.straightenGrid && straightening} />
               {(loupeHeld || loupePinned) && state && loupePicture && <Loupe picture={loupePicture} pointer={pointer} state={state} />}
               {meter && <FrameMeter controller={controller} />}
             </>,

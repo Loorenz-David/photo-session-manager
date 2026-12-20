@@ -12,7 +12,7 @@ import { StageImage } from './StageImage';
 import { usePendingCompositions } from '@/features/compose/useCompositionSaves';
 import { SwipeLayer, type SwipeAction } from './SwipeLayer';
 import { TogglePill } from './TogglePill';
-import type { ViewMode } from './useWorkspaceState';
+import { useShownRendering, type ViewMode } from './useWorkspaceState';
 
 type StageProps = {
   photos: readonly Photo[];
@@ -41,8 +41,10 @@ function placement(photos: readonly Photo[], photo: Photo): { label: string; ran
 }
 
 /** The photo stage (COMPONENTS.md §Workspace): stacked images, prev/next, the pill and the round review buttons. */
-export function Stage({ photos, active, mode, onToggleMode, onStep, onAction, onMenu, onItemCard, onCompose, compose }: StageProps) {
+export function Stage({ photos, active: stagePhoto, mode, onToggleMode, onStep, onAction, onMenu, onItemCard, onCompose, compose }: StageProps) {
   const pending = usePendingCompositions();
+  // NE5: Adjusted shows the rendering the window chose when the photo has it (the editor passes its own already).
+  const { photo: active, tag } = useShownRendering(stagePhoto);
   const toReview = displayOrder(photos).unreviewed.length;
 
   if (!active) {
@@ -102,7 +104,7 @@ export function Stage({ photos, active, mode, onToggleMode, onStep, onAction, on
       </div>
       {!compose && (
         <div className="stage-foot">
-          <TogglePill mode={mode} processing={active.adjusted_preview_path === null} onToggle={onToggleMode} />
+          <TogglePill mode={mode} processing={active.adjusted_preview_path === null} onToggle={onToggleMode} tag={tag} />
           <ReviewButtons
             photo={active}
             onDelete={() => onAction('delete')}
