@@ -8,7 +8,7 @@ depends_on: [NE3_apple_engine, NE6_following_and_pinning]
 ---
 # NE7 — The adjustment stack (book `10K` §The adjustment set, MC-ND2 step 4, MC-ND6; `10M` MC-ND12 §3–§5, MC-ND17 §3)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-20, codex; adjustment stack, stored Subject masks, lane prefetch and repair, with sandbox framework verification deferred)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE3_apple_engine.md` and `plans/NE6_following_and_pinning.md` read APPROVED.)
@@ -181,3 +181,4 @@ Background carry colour balance and the colour editor). Every other proposed rou
   `docs/intention/improved-session-manager/native_image_engine_assessment.md` §5A. C4(b)'s trace is MC-ND17 §3 only.
 
 ## Review log
+- **2026-12-20 implement r1 (codex).** Added the registry-backed tonal stack, Subject/Background mask blending, matched Metal kernel, derived PNG mask store, `analyse_native` queue/handler and pinned-mask repair with Health; bumped engine version to 2, updated the guide and example. Assumed centre-aligned bilinear sampling and no mask refinement. The matched transform is the compiled Metal kernel; curves, colour balance and the colour editor currently execute in the CPU tonal pass, a deviation from L1 that needs review for the performance target. Also adjusted legacy NE4 and P05 job expectations for the new analysis row. Class A and fake-boundary tests pass; class B/C Apple tests cannot initialize `CIContext` in this sandbox, so the orchestrator's outside-sandbox run is needed (master plan §7.4). The full suite's other red cases were the known `/bin/ps` and Vision restrictions plus transient P63/UCN cases that passed on file rerun.

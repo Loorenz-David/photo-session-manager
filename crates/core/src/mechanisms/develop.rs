@@ -149,7 +149,7 @@ pub const CONTROLS: &[ControlSpec] = &[
         100,
         0,
         ControlKind::Wheel,
-        false,
+        true,
     ),
     c(
         "colour_editor",
@@ -158,7 +158,7 @@ pub const CONTROLS: &[ControlSpec] = &[
         359,
         0,
         ControlKind::EditorRanges,
-        false,
+        true,
     ),
     c(
         "sharpening_amount",
@@ -269,8 +269,9 @@ fn valid(spec: &ControlSpec, value: &Value) -> bool {
                 let Some(obj) = range.as_object() else {
                     return false;
                 };
-                obj.len() == 3
+                obj.len() == 4
                     && obj.get("hue").is_some_and(|v| int_in(v, 0, 359))
+                    && obj.get("shift").is_some_and(|v| int_in(v, -180, 180))
                     && obj.get("saturation").is_some_and(|v| int_in(v, -100, 100))
                     && obj.get("lightness").is_some_and(|v| int_in(v, -100, 100))
             })
@@ -478,8 +479,22 @@ pub fn engine_requests(spec: &RenderSpec) -> (DevelopRequest, FinishRequest) {
             recipe: spec.recipe.clone(),
             studio_cleanup: spec.studio_cleanup.clone(),
             purpose: spec.purpose,
+            mask: None,
         },
     )
+}
+
+/// A non-default Subject or Background value needs the one stored analysis mask.
+pub fn needs_mask(recipe: &ResolvedRecipe) -> bool {
+    [&recipe.subject, &recipe.background]
+        .into_iter()
+        .any(|layer| {
+            CONTROLS.iter().any(|spec| {
+                layer
+                    .get(spec.id)
+                    .is_some_and(|value| *value != default(spec))
+            })
+        })
 }
 
 // --- NE6: following and pinning (book 10M MC-ND9 §2–§4) ---

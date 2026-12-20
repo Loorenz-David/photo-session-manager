@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE6)
+## Native development (NE1–NE7)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -36,7 +36,9 @@ queue. **Durable work is job rows** of kinds `develop_native`, `analyse_native`,
 `studio_cleanup` (payload `{photo_id, lane_purpose, gen}`): only the runtime claims them (the
 App's general runner excludes all three); each due `develop_native` row becomes a durable lane
 request whose spec is read when it starts, and the row is `done`/`retry` from its result. The
-other two kinds wait for their phases' handlers. At `set_engine` and each `bind` the runtime
+`analyse_native` prefetches the one Subject mask on the lane before the render. A render needing
+Subject or Background reads that stored mask and makes it on the lane if absent. `studio_cleanup`
+waits for its phase's handler. At `set_engine` and each `bind` the runtime
 compares the engine's `os_build` with `settings`' `engine.os_build` (Health `macos_update`
 when it changed) and sets Health `engine` while no engine is bound. In tests `TestApp` binds
 `FakeDevelopEngine`/`FakeAnalysis` (`testkit/src/fake_develop.rs`, scenes from
@@ -49,8 +51,13 @@ both ports on Apple's frameworks: `raw.rs` builds one `CIRAWFilter` per develop 
 boost, local tone map, contrast, EDR all 0), exposure, white balance (absent = as shot) and the detail amounts
 from the recipe (`params.rs`, pure), the camera baseline's matrix on the filter's linear-space hook
 (`apply_linear_chain` is the same chain on a frame); one geometry per purpose (preview 2560 on the long edge,
-output full size, never in bands). The linear frame is half-float extended linear sRGB; `finish` encodes sRGB
-8-bit (preview) or 16-bit (output); the tonal stack joins in NE7. `context.rs` holds the one `CIContext`
+output full size, never in bands). The linear frame is half-float extended linear sRGB. NE7's
+`tonal.rs` applies the baseline tone curve and the fixed global → Subject / Background → matched
+stack; local layers blend through a bilinearly sampled Subject mask, Background its complement.
+`kernels.rs` holds the runtime-compiled Metal matched transform. `DerivedFiles` stores one 8-bit
+PNG under `derived/<pk2>/<pk>/mask-subject-<key12>.png`; absent pinned files are rebuilt at
+launch and reported as Health `derived`. `finish` encodes sRGB 8-bit (preview) or 16-bit (output).
+`context.rs` holds the one `CIContext`
 (working space extended linear sRGB, format `RGBAh`), made lazily. `vision.rs`: the analysis rendition and the
 Subject mask (`VNGenerateForegroundInstanceMaskRequest` revision 1, soft 8-bit, nothing found → zeros). The
 identity is `{adapter: DEVELOP_ENGINE_VERSION, raw_decoder, vision, os_build}`; `lib.rs`'s doc comment lists

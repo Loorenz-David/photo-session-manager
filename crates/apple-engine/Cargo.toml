@@ -10,6 +10,7 @@ name = "psm_apple_engine"
 
 [dependencies]
 psm-core = { path = "../core" }
+serde_json.workspace = true
 
 # Every Core Image, Vision and Metal call lives here (H7, master plan native §4.1).
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -26,7 +27,6 @@ libc = "0.2"
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-serde_json.workspace = true
 
 [[test]]
 name = "engine"

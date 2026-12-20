@@ -9,15 +9,15 @@ use psm_core::{
     Error, Result,
     domain::develop::{
         DevelopCompletion, DevelopRequest, EngineIdentity, FinishRequest, Finished, LanePurpose,
-        LaneRequest, LinearFrame, RawInfo, RenderPurpose, RenderSpec,
+        LaneRequest, LinearFrame, MaskInput, RawInfo, RenderPurpose, RenderSpec, ResolvedRecipe,
     },
     mechanisms::{
-        develop::{engine_requests, spec_render_key},
+        develop::{engine_requests, hash12, needs_mask, spec_render_key},
         engine_lane::{LaneQueue, admits, estimate_peak_bytes},
     },
     ports::{
         clock::Clock,
-        develop::{Analysis, DevelopEngine, DevelopLane, DevelopStore, NoEngine},
+        develop::{Analysis, DerivedStore, DevelopEngine, DevelopLane, DevelopStore, NoEngine},
         store::Store,
     },
     services::{develop::ShadowStart, health::HealthService},
@@ -85,6 +85,8 @@ pub struct DevelopRuntime {
     engine_generation: AtomicU64,
     binding: Mutex<Option<Binding>>,
     hooks: Mutex<Option<DevelopJobHooks>>,
+    derived: Mutex<Option<Arc<dyn DerivedStore>>>,
+    mask_repair_done: AtomicBool,
     /// The open `develop_native` step, read by that row's completion.
     job_step: Arc<Mutex<Option<JobStep>>>,
     started: AtomicBool,
@@ -108,7 +110,11 @@ fn render_size(info: &RawInfo, purpose: RenderPurpose) -> (u32, u32) {
 
 /// One render through the engine's two calls (PC-5), admitted by its estimated peak. The lane is
 /// serial, so nothing else is in flight while it runs (MC-ND15 §4).
-fn render(engine: &dyn DevelopEngine, spec: &RenderSpec) -> Result<Finished> {
+fn render(
+    engine: &dyn DevelopEngine,
+    spec: &RenderSpec,
+    mask: Option<MaskInput>,
+) -> Result<Finished> {
     let info = engine.raw_info(&spec.raw)?;
     let (width, height) = render_size(&info, spec.purpose);
     if !admits(0, estimate_peak_bytes(width, height)) {
@@ -116,7 +122,8 @@ fn render(engine: &dyn DevelopEngine, spec: &RenderSpec) -> Result<Finished> {
             "a {width} × {height} render exceeds the engine's memory budget"
         )));
     }
-    let (develop, finish) = engine_requests(spec);
+    let (develop, mut finish) = engine_requests(spec);
+    finish.mask = mask;
     let frame = engine.develop(&develop)?;
     engine.finish(frame, &finish)
 }
@@ -134,6 +141,8 @@ impl DevelopRuntime {
             engine_generation: AtomicU64::new(0),
             binding: Mutex::new(None),
             hooks: Mutex::new(None),
+            derived: Mutex::new(None),
+            mask_repair_done: AtomicBool::new(false),
             job_step: Arc::new(Mutex::new(None)),
             started: AtomicBool::new(false),
             lane_thread: Mutex::new(None),
@@ -189,6 +198,37 @@ impl DevelopRuntime {
         lock(&self.engines).analysis.clone()
     }
 
+    pub fn set_derived_store(&self, store: Arc<dyn DerivedStore>) {
+        *lock(&self.derived) = Some(store);
+        self.check_files();
+    }
+
+    /// Reads the stored pixels or computes them before the render, without changing its key.
+    fn ensure_mask(&self, spec: &RenderSpec) -> Result<MaskInput> {
+        let derived = lock(&self.derived)
+            .clone()
+            .ok_or(Error::EngineUnavailable)?;
+        let raw = spec.raw.to_string_lossy();
+        let key = &spec.recipe.analysis_key;
+        if key.len() < 12 {
+            return Err(Error::InvalidData("analysis key is missing".into()));
+        }
+        let mask = match derived.mask(&raw, hash12(key))? {
+            Some(mask) => mask,
+            None => {
+                let analysis = self.analysis();
+                let rendition = analysis.rendition(&spec.raw)?;
+                let mask = analysis.subject_mask(&rendition)?;
+                derived.write_mask(&raw, hash12(key), &mask)?;
+                mask
+            }
+        };
+        Ok(MaskInput {
+            analysis_key: key.clone(),
+            mask,
+        })
+    }
+
     /// The `develop_native` handler's ends: where a row's current spec comes from when it
     /// starts, where its pixels go, and the missing-file check (each App build installs its
     /// own, NE4 projection L8). The check runs now when an engine is bound.
@@ -208,6 +248,43 @@ impl DevelopRuntime {
         }
         if let Err(error) = (hooks.check)() {
             tracing::warn!(%error, "native preview check failed");
+        }
+        if lock(&self.derived).is_some() && !self.mask_repair_done.swap(true, Ordering::SeqCst) {
+            let Some(binding) = lock(&self.binding).clone() else {
+                return;
+            };
+            let Some(derived) = lock(&self.derived).clone() else {
+                return;
+            };
+            let rebuilt = (|| -> Result<usize> {
+                let mut count = 0;
+                for (_, raw, key, json) in binding.store.pinned_mask_rows()? {
+                    let recipe: ResolvedRecipe = serde_json::from_str(&json)
+                        .map_err(|error| Error::InvalidData(error.to_string()))?;
+                    if !needs_mask(&recipe)
+                        || key.len() < 12
+                        || derived.mask(&raw, hash12(&key))?.is_some()
+                    {
+                        continue;
+                    }
+                    self.ensure_mask(&RenderSpec {
+                        raw: raw.into(),
+                        recipe,
+                        studio_cleanup: "off".into(),
+                        purpose: RenderPurpose::Preview,
+                    })?;
+                    count += 1;
+                }
+                Ok(count)
+            })();
+            match rebuilt {
+                Ok(count) if count > 0 => binding.health.set_ok(
+                    "derived",
+                    format!("{count} file{} rebuilt", if count == 1 { "" } else { "s" }),
+                ),
+                Ok(_) => {}
+                Err(error) => tracing::warn!(%error, "derived mask repair failed"),
+            }
         }
     }
 
@@ -253,6 +330,35 @@ impl DevelopRuntime {
         let Some(binding) = lock(&self.binding).clone() else {
             return Ok(());
         };
+        // Analysis rows are durable prefetches on this same lane. They finish before the
+        // render requests are pushed, and an existing file makes each retry a no-op.
+        loop {
+            let now = binding.clock.now_ms();
+            let Some(job) = binding
+                .store
+                .job_due(now, Some(jobs::ANALYSE_NATIVE), &[])?
+            else {
+                break;
+            };
+            let result = (|| -> Result<()> {
+                let payload: Payload = serde_json::from_str(&job.payload)
+                    .map_err(|error| Error::InvalidData(error.to_string()))?;
+                match (hooks.source)(payload.photo_id)? {
+                    ShadowStart::Render { spec, .. } => self.ensure_mask(&spec).map(|_| ()),
+                    ShadowStart::Nothing => Ok(()),
+                    ShadowStart::Wait(code) => Err(Error::InvalidData(code.into())),
+                }
+            })();
+            match result {
+                Ok(()) => binding.store.job_done(job.id, now)?,
+                Err(error) => {
+                    let wait = backoff(job.attempts + 1).as_millis() as i64;
+                    binding
+                        .store
+                        .job_retry(job.id, error.code(), now + wait, now)?;
+                }
+            }
+        }
         loop {
             let now = binding.clock.now_ms();
             let Some(job) = binding
@@ -381,7 +487,14 @@ impl DevelopRuntime {
             }
         };
         let engine = lock(&self.engines).develop.clone();
-        let result = render(engine.as_ref(), &spec);
+        let result = (|| -> Result<Finished> {
+            let mask = if needs_mask(&spec.recipe) {
+                Some(self.ensure_mask(&spec)?)
+            } else {
+                None
+            };
+            render(engine.as_ref(), &spec, mask)
+        })();
         let deliver = request.durable
             || lock(&self.queue).is_current(request.photo_id, request.purpose, &request.render_key);
         if deliver {

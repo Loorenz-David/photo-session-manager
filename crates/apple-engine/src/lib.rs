@@ -3,7 +3,7 @@
 //! of the app lives in this crate (H7); the adapter returns pixels and never writes a product
 //! file (PC-6).
 //!
-//! # What `DEVELOP_ENGINE_VERSION` 1 fixes (book `10M` MC-ND11 §1)
+//! # What `DEVELOP_ENGINE_VERSION` 2 fixes (book `10M` MC-ND11 §1)
 //!
 //! **Every RAW filter** (develop and analysis rendition) is set explicitly to:
 //! - decoder `RAW_DECODER` = `"8"`; lens correction on; draft mode off; gamut mapping on and
@@ -14,8 +14,9 @@
 //! - `scaleFactor` = the purpose's one geometry: preview, interactive and analysis renditions
 //!   are the whole image at `2560 / long edge`; outputs the whole image at 1, never in bands;
 //! - the detail amounts (`luminanceNoiseReductionAmount`, `colorNoiseReductionAmount`,
-//!   `detailAmount`, `moireReductionAmount`, `sharpnessAmount`) from the recipe, by the table in
-//!   [`params`]; `exposure` from the recipe; `neutralTemperature` / `neutralTint` only when the
+//!   `detailAmount`, `moireReductionAmount`) from the recipe, by the table in [`params`];
+//!   RAW sharpness is fixed at 0 because the luminance unsharp pass lives in `finish`;
+//!   `exposure` from the recipe; `neutralTemperature` / `neutralTint` only when the
 //!   recipe holds them (absent = as shot).
 //!
 //! `baselineExposure` and `shadowBias` are the decoder's per-camera calibration values and are
@@ -24,12 +25,17 @@
 //!
 //! **The camera baseline's matrix** runs in linear light on the RAW filter's linear-space hook
 //! (IP9: in the lens-corrected frame) as `CIColorMatrix` with `out_i = Σ_j m[i][j] · in_j`, alpha
-//! kept, no bias; `baseline: null` hangs nothing on the hook. The baseline's tone curve and LUT
-//! are not applied here (NE7, L14).
+//! kept, no bias; `baseline: null` hangs nothing on the hook. The baseline's tone curve is
+//! first in `finish`; an optional baseline LUT remains unimplemented in this build.
 //!
 //! **The linear frame** is half-float RGBA in extended linear sRGB, the one `CIContext`'s
-//! working colour space (working format `RGBAh`). `finish` encodes it as sRGB: 8-bit for a
-//! preview, 16-bit for an output.
+//! working colour space (working format `RGBAh`). `finish` applies contrast, brightness,
+//! highlights, shadows, levels, curves, three-way colour balance, colour editor and saturation
+//! in that order on sRGB values. Global comes first; Subject and Background follow through the
+//! bilinearly sampled stored mask and its complement. A runtime-compiled Metal colour kernel
+//! applies the ten-term matched transform last. Failed Metal compilation is
+//! `EngineUnavailable`, without a fallback. The output is sRGB: 8-bit for a preview, 16-bit for
+//! an output.
 //!
 //! **The analysis rendition's fixed neutral settings** (MC-ND12 §1): the RAW filter settings
 //! above with exposure 0, as-shot white balance, every detail amount 0, no camera baseline, at
@@ -39,7 +45,11 @@
 //! all instances, scaled to the rendition's size; float → 8-bit by `round(clamp(v, 0, 1) · 255)`
 //! (soft, NE3 projection L8); nothing found → every value 0.
 
+#[cfg(target_os = "macos")]
+pub mod kernels;
 pub mod params;
+#[cfg(target_os = "macos")]
+pub mod tonal;
 
 #[cfg(target_os = "macos")]
 mod context;
@@ -64,7 +74,7 @@ use std::path::Path;
 
 /// Bumped by any change to a kernel, filter chain, stage order, interpolation, the neutral
 /// settings or a clean-up method (MC-ND11 §1).
-pub const DEVELOP_ENGINE_VERSION: u32 = 1;
+pub const DEVELOP_ENGINE_VERSION: u32 = 2;
 /// The Vision request and its revision, set explicitly (MC-ND11 §1).
 pub const VISION_REQUEST: &str = "VNGenerateForegroundInstanceMaskRequest@1";
 

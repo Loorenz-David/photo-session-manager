@@ -1,4 +1,4 @@
-//! `develop_check <RAW> <out dir> [--full]`: the owner's and the orchestrator's check of the Apple
+//! `develop_check <RAW> <out dir> [--full] [--look <json>]`: the owner's check of the Apple
 //! engine on a real RAW (master plan native §7.4). Prints the engine identity, the RAW's facts and
 //! the milliseconds of each step; writes `preview.jpg`, `mask.png` and, with `--full`, `full.jpg`
 //! into the out dir. The RAW is only read.
@@ -21,18 +21,35 @@ fn main() {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     use psm_apple_engine::{AppleAnalysis, AppleEngine};
     use psm_core::domain::develop::{
-        DevelopRequest, FinishRequest, Finished, FinishedPixels, RecipeLayers, RenderPurpose,
+        DevelopRequest, FinishRequest, Finished, FinishedPixels, MaskInput, RecipeLayers,
+        RenderPurpose,
     };
-    use psm_core::mechanisms::develop::{camera_key, resolve};
+    use psm_core::mechanisms::develop::{
+        analysis_key, camera_key, needs_mask, resolve, validate_layers,
+    };
+    use psm_core::mechanisms::hash::sha256_file;
     use psm_core::ports::develop::{Analysis, DevelopEngine};
     use std::path::PathBuf;
     use std::time::Instant;
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let full = args.iter().any(|arg| arg == "--full");
-    let paths: Vec<&String> = args.iter().filter(|arg| *arg != "--full").collect();
+    let mut look_path = None;
+    let mut paths = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--full" => {}
+            "--look" => {
+                i += 1;
+                look_path = Some(args.get(i).ok_or("--look needs a JSON file")?.clone());
+            }
+            value => paths.push(value.to_owned()),
+        }
+        i += 1;
+    }
     let [raw, out] = paths.as_slice() else {
-        return Err("usage: develop_check <RAW> <out dir> [--full]".into());
+        return Err("usage: develop_check <RAW> <out dir> [--full] [--look <json>]".into());
     };
     let (raw, out) = (PathBuf::from(raw), PathBuf::from(out));
     std::fs::create_dir_all(&out)?;
@@ -68,14 +85,35 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let none = RecipeLayers::default();
+    let look: RecipeLayers = match look_path {
+        Some(path) => serde_json::from_slice(&std::fs::read(path)?)?,
+        None => RecipeLayers::default(),
+    };
+    validate_layers(&look)?;
+    let analysis_key = analysis_key(
+        &sha256_file(&raw)?,
+        &identity,
+        [info.preview_size().0, info.preview_size().1],
+    );
     let recipe = resolve(
         &camera_key(info.make.as_deref(), info.model.as_deref()),
         None,
-        [&none, &none, &none],
+        [&look, &none, &none],
         None,
         identity.clone(),
-        String::new(),
+        analysis_key.clone(),
     );
+    let started = Instant::now();
+    let rendition = analysis.rendition(&raw)?;
+    step("analysis rendition", started);
+    let started = Instant::now();
+    let mask = analysis.subject_mask(&rendition)?;
+    step("subject mask", started);
+    image::GrayImage::from_raw(mask.width, mask.height, mask.pixels.clone())
+        .ok_or("mask pixel count")?
+        .save(out.join("mask.png"))?;
+    println!("wrote mask.png ({} × {})", mask.width, mask.height);
+    let mask_input = needs_mask(&recipe).then_some(MaskInput { analysis_key, mask });
     let render = |purpose: RenderPurpose, label: &str| -> Result<Finished, psm_core::Error> {
         let started = Instant::now();
         let frame = engine.develop(&DevelopRequest {
@@ -91,6 +129,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 recipe: recipe.clone(),
                 studio_cleanup: "off".into(),
                 purpose,
+                mask: mask_input.clone(),
             },
         )?;
         step(&format!("{label} finish"), started);
@@ -119,23 +158,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!(
         "preview repeats byte-equal: {}",
         again.pixels == preview.pixels
-    );
-
-    let started = Instant::now();
-    let rendition = analysis.rendition(&raw)?;
-    step("analysis rendition", started);
-    let started = Instant::now();
-    let mask = analysis.subject_mask(&rendition)?;
-    step("subject mask", started);
-    image::GrayImage::from_raw(mask.width, mask.height, mask.pixels.clone())
-        .ok_or("mask pixel count")?
-        .save(out.join("mask.png"))?;
-    println!(
-        "wrote mask.png ({} × {}, {} of {} pixels set)",
-        mask.width,
-        mask.height,
-        mask.pixels.iter().filter(|value| **value != 0).count(),
-        mask.pixels.len()
     );
 
     if full {

@@ -32,6 +32,7 @@ const names: Record<string, string> = {
   // NE2 (MC-ND11 §2, 10K NS1): the native develop engine's entries.
   engine: 'Photo engine',
   macos_update: 'macOS update',
+  derived: 'Rebuilt files',
 };
 
 export function HealthPage() {

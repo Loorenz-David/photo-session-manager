@@ -1,9 +1,14 @@
 //! Class B: Core Image and Vision on images the tests draw (`PSM_APPLE_TESTS=1`).
 
-use crate::apple;
+use crate::{apple, recipe};
+use psm_apple_engine::AppleEngine;
 use psm_apple_engine::{AppleAnalysis, raw::apply_linear_chain};
-use psm_core::domain::develop::{AnalysisRendition, LinearFrame, LinearPixels, ResolvedBaseline};
-use psm_core::ports::develop::Analysis;
+use psm_core::domain::develop::{
+    AnalysisRendition, FinishRequest, FinishedPixels, LinearFrame, LinearPixels, Mask, MaskInput,
+    RenderPurpose, ResolvedBaseline, ResolvedRecipe,
+};
+use psm_core::ports::develop::{Analysis, DevelopEngine};
+use serde_json::{Value, json};
 
 /// The half-float bits of a value that half represents exactly (normal values and 0).
 fn half(value: f32) -> u16 {
@@ -37,6 +42,7 @@ fn drawn_frame() -> LinearFrame {
         width,
         height,
         pixels: LinearPixels::Rgba16Float(pixels),
+        white_balance: (5500, 0),
     }
 }
 
@@ -111,4 +117,312 @@ fn ne3_c4a_plain_white_rendition_gives_an_all_zero_mask() {
     assert_eq!((mask.width, mask.height), (640, 427));
     assert_eq!(mask.pixels.len(), 640 * 427);
     assert!(mask.pixels.iter().all(|value| *value == 0));
+}
+
+fn colour_frame() -> LinearFrame {
+    let patches = [
+        [0.0, 0.0, 0.0],
+        [0.125, 0.125, 0.125],
+        [0.25, 0.25, 0.25],
+        [0.5, 0.5, 0.5],
+        [0.75, 0.75, 0.75],
+        [1.0, 1.0, 1.0],
+        [0.75, 0.125, 0.125],
+        [0.75, 0.75, 0.125],
+        [0.125, 0.75, 0.125],
+        [0.125, 0.75, 0.75],
+        [0.125, 0.125, 0.75],
+        [0.75, 0.125, 0.75],
+    ];
+    let pixels = patches
+        .iter()
+        .flat_map(|p| [half(p[0]), half(p[1]), half(p[2]), half(1.0)])
+        .collect();
+    LinearFrame {
+        width: 12,
+        height: 1,
+        pixels: LinearPixels::Rgba16Float(pixels),
+        white_balance: (5500, 0),
+    }
+}
+fn finished(frame: LinearFrame, recipe: ResolvedRecipe, mask: Option<Mask>) -> Vec<u8> {
+    let request = FinishRequest {
+        mask: mask.map(|mask| MaskInput {
+            analysis_key: "test-key".into(),
+            mask,
+        }),
+        recipe,
+        studio_cleanup: "off".into(),
+        purpose: RenderPurpose::Preview,
+    };
+    let result = AppleEngine::new().unwrap().finish(frame, &request).unwrap();
+    let FinishedPixels::Rgba8(bytes) = result.pixels else {
+        panic!("expected rgba8")
+    };
+    bytes
+}
+fn masked_recipe(layer: &str, id: &str, value: Value) -> ResolvedRecipe {
+    let mut recipe = recipe(&[]);
+    let target = if layer == "subject" {
+        &mut recipe.subject
+    } else {
+        &mut recipe.background
+    };
+    target.insert(id.into(), value);
+    recipe
+}
+fn pixel(bytes: &[u8], x: usize) -> [u8; 3] {
+    [bytes[4 * x], bytes[4 * x + 1], bytes[4 * x + 2]]
+}
+fn grey(p: [u8; 3]) -> bool {
+    p[0].abs_diff(p[1]) <= 1 && p[1].abs_diff(p[2]) <= 1
+}
+
+#[test]
+fn ne7_c2a_defaults_equal_plain_srgb() {
+    if !apple() {
+        return;
+    }
+    let bytes = finished(colour_frame(), recipe(&[]), None);
+    for (x, linear) in [0.125f32, 0.25, 0.5, 0.75].iter().enumerate() {
+        let expected = (255.0 * (1.055 * linear.powf(1.0 / 2.4) - 0.055)).round() as u8;
+        assert!(
+            pixel(&bytes, x + 1)
+                .iter()
+                .all(|v| v.abs_diff(expected) <= 1)
+        );
+    }
+}
+
+#[test]
+fn ne7_c2b_each_finish_control_moves_a_pixel() {
+    if !apple() {
+        return;
+    }
+    let base = finished(colour_frame(), recipe(&[]), None);
+    let curve = json!([{"x":0,"y":0},{"x":250,"y":150},{"x":750,"y":850},{"x":1000,"y":1000}]);
+    let cases: Vec<(&str, Value)> = vec![
+        ("contrast", json!(50)),
+        ("brightness", json!(50)),
+        ("highlights", json!(50)),
+        ("shadows", json!(50)),
+        ("black", json!(50)),
+        ("white", json!(-50)),
+        ("saturation", json!(-50)),
+        ("saturation", json!(50)),
+        ("curve_rgb", curve.clone()),
+        ("curve_r", curve.clone()),
+        ("curve_g", curve.clone()),
+        ("curve_b", curve.clone()),
+        ("curve_luma", curve),
+        (
+            "colour_balance",
+            json!({"shadows":[0,0,0],"midtones":[50,0,0],"highlights":[0,0,0]}),
+        ),
+        (
+            "colour_editor",
+            json!([{"hue":0,"shift":30,"saturation":0,"lightness":0}]),
+        ),
+        (
+            "colour_editor",
+            json!([{"hue":0,"shift":0,"saturation":-100,"lightness":0}]),
+        ),
+        ("sharpening_amount", json!(500)),
+    ];
+    let mut outcomes = Vec::new();
+    for (id, value) in cases {
+        let got = finished(colour_frame(), recipe(&[(id, value)]), None);
+        assert_ne!(got, base, "{id}");
+        assert!(
+            outcomes.iter().all(|previous| previous != &got),
+            "{id} duplicated another control"
+        );
+        outcomes.push(got);
+    }
+    let hue_shift = &outcomes[14];
+    let red = pixel(hue_shift, 6);
+    let hue = 60.0 * (red[1] as f32 - red[2] as f32) / (red[0] as f32 - red[2] as f32);
+    assert!((hue - 30.0).abs() <= 3.0);
+    for x in 7..12 {
+        assert!(
+            pixel(hue_shift, x)
+                .iter()
+                .zip(pixel(&base, x))
+                .all(|(a, b)| a.abs_diff(b) <= 1)
+        );
+    }
+}
+
+#[test]
+fn ne7_c2c_known_tonal_answers() {
+    if !apple() {
+        return;
+    }
+    let greyed = finished(colour_frame(), recipe(&[("saturation", json!(-100))]), None);
+    assert!((6..12).all(|x| grey(pixel(&greyed, x))));
+    let red_zero = finished(
+        colour_frame(),
+        recipe(&[("curve_r", json!([{"x":0,"y":0},{"x":1000,"y":0}]))]),
+        None,
+    );
+    assert!((0..12).all(|x| pixel(&red_zero, x)[0] == 0));
+    let black = finished(colour_frame(), recipe(&[("black", json!(100))]), None);
+    assert_eq!(pixel(&black, 1), [0, 0, 0]);
+    let white = finished(colour_frame(), recipe(&[("white", json!(-100))]), None);
+    assert_eq!(pixel(&white, 4), [255, 255, 255]);
+    let mut with_baseline = recipe(&[]);
+    with_baseline.baseline = Some(ResolvedBaseline {
+        matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        lut_digest: None,
+        tone_curve: vec![
+            psm_core::domain::develop::CurvePoint { x: 0, y: 0 },
+            psm_core::domain::develop::CurvePoint { x: 1000, y: 0 },
+        ],
+    });
+    let zero = finished(colour_frame(), with_baseline, None);
+    assert!((0..12).all(|x| pixel(&zero, x) == [0, 0, 0]));
+}
+
+fn masked_colour_frame() -> LinearFrame {
+    LinearFrame {
+        width: 8,
+        height: 1,
+        pixels: LinearPixels::Rgba16Float(
+            [half(0.75), half(0.125), half(0.125), half(1.0)].repeat(8),
+        ),
+        white_balance: (5500, 0),
+    }
+}
+fn halves() -> Mask {
+    Mask {
+        width: 8,
+        height: 1,
+        pixels: vec![255, 255, 255, 255, 0, 0, 0, 0],
+    }
+}
+
+#[test]
+fn ne7_c3a_subject_only_changes_the_left_half() {
+    if !apple() {
+        return;
+    }
+    let base = finished(masked_colour_frame(), recipe(&[]), None);
+    let sub = finished(
+        masked_colour_frame(),
+        masked_recipe("subject", "saturation", json!(-100)),
+        Some(halves()),
+    );
+    assert!(grey(pixel(&sub, 0)));
+    assert_eq!(pixel(&sub, 7), pixel(&base, 7));
+}
+
+#[test]
+fn ne7_c3b_background_is_the_subject_complement() {
+    if !apple() {
+        return;
+    }
+    let base = finished(masked_colour_frame(), recipe(&[]), None);
+    let back = finished(
+        masked_colour_frame(),
+        masked_recipe("background", "saturation", json!(-100)),
+        Some(halves()),
+    );
+    assert!(grey(pixel(&back, 7)));
+    assert_eq!(pixel(&back, 0), pixel(&base, 0));
+}
+
+#[test]
+fn ne7_c3c_mask_scales_to_the_render_centre() {
+    if !apple() {
+        return;
+    }
+    let frame = LinearFrame {
+        width: 5120,
+        height: 1,
+        pixels: LinearPixels::Rgba16Float(
+            [half(0.75), half(0.125), half(0.125), half(1.0)].repeat(5120),
+        ),
+        white_balance: (5500, 0),
+    };
+    let mut pixels = vec![0; 2560];
+    pixels[..1280].fill(255);
+    let out = finished(
+        frame,
+        masked_recipe("subject", "saturation", json!(-100)),
+        Some(Mask {
+            width: 2560,
+            height: 1,
+            pixels,
+        }),
+    );
+    assert!(grey(pixel(&out, 2557)));
+    assert!(!grey(pixel(&out, 2563)));
+}
+
+#[test]
+fn ne7_c3d_subject_colour_balance_respects_the_mask() {
+    if !apple() {
+        return;
+    }
+    let frame = LinearFrame {
+        width: 8,
+        height: 1,
+        pixels: LinearPixels::Rgba16Float([half(0.5), half(0.25), half(0.25), half(1.0)].repeat(8)),
+        white_balance: (5500, 0),
+    };
+    let base = finished(frame.clone(), recipe(&[]), None);
+    let out = finished(
+        frame,
+        masked_recipe(
+            "subject",
+            "colour_balance",
+            json!({"shadows":[0,0,0],"midtones":[50,0,0],"highlights":[0,0,0]}),
+        ),
+        Some(Mask {
+            width: 8,
+            height: 1,
+            pixels: vec![255, 255, 255, 255, 0, 0, 0, 0],
+        }),
+    );
+    assert!(pixel(&out, 0)[0] > pixel(&base, 0)[0]);
+    assert_eq!(pixel(&out, 7), pixel(&base, 7));
+}
+
+#[test]
+fn ne7_c4a_identity_match() {
+    if !apple() {
+        return;
+    }
+    let base = finished(colour_frame(), recipe(&[]), None);
+    let mut identity = vec![0.0; 30];
+    identity[1] = 1.0;
+    identity[12] = 1.0;
+    identity[23] = 1.0;
+    let mut same = recipe(&[]);
+    same.matched = Some(identity);
+    let out = finished(colour_frame(), same, None);
+    assert!(out.iter().zip(&base).all(|(a, b)| a.abs_diff(*b) <= 1));
+}
+
+#[test]
+fn ne7_c4b_swap_and_clamp() {
+    if !apple() {
+        return;
+    }
+    let base = finished(colour_frame(), recipe(&[]), None);
+    let mut swap = vec![0.0; 30];
+    swap[3] = 1.0;
+    swap[12] = 1.0;
+    swap[21] = 1.0;
+    let mut changed = recipe(&[]);
+    changed.matched = Some(swap);
+    let out = finished(colour_frame(), changed, None);
+    assert!(pixel(&out, 6)[0].abs_diff(pixel(&base, 6)[2]) <= 1);
+    assert!(pixel(&out, 6)[2].abs_diff(pixel(&base, 6)[0]) <= 1);
+    let mut over = recipe(&[]);
+    let mut coeff = vec![0.0; 30];
+    coeff[0] = 2.0;
+    over.matched = Some(coeff);
+    let out = finished(colour_frame(), over, None);
+    assert_eq!(pixel(&out, 6)[0], 255);
 }

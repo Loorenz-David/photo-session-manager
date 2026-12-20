@@ -362,6 +362,8 @@ fn c5c_three_followup_jobs() {
     assert_eq!(
         jobs,
         vec![
+            // NE7: mask prefetch is queued with the first native develop.
+            ("analyse_native".into(), "1".into(), "queued".into()),
             // NE4 (PC-2): the shadow-preview job, targeted at the new photo row (switch on).
             ("develop_native".into(), "1".into(), "queued".into()),
             ("hash".into(), raw.clone(), "queued".into()),

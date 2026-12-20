@@ -40,6 +40,7 @@ impl AppPaths {
             "camera/fingerprints",
             "camera/staging",
             "quick",
+            "derived",
         ] {
             fs::create_dir_all(self.root.join(name))?;
         }

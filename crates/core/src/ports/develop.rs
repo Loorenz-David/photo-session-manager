@@ -163,6 +163,8 @@ pub trait DevelopStore: Send + Sync {
         scope: DevelopScope,
         states: &[crate::domain::develop::PinState],
     ) -> Result<Vec<(i64, Option<RawInfo>)>>;
+    /// Pinned recipes with a stored analysis key, for the launch repair of missing masks.
+    fn pinned_mask_rows(&self) -> Result<Vec<(i64, String, String, String)>>;
 }
 
 /// Which develop rows a new revision can reach (MC-ND9 §3).
@@ -190,4 +192,11 @@ pub trait NativePreviewStore: Send + Sync {
     ) -> Result<(PathBuf, PathBuf)>;
     /// Removes one file (a missing file is not an error).
     fn remove(&self, path: &Path) -> Result<()>;
+}
+
+/// Content-addressed analysis files. A write is atomic; a read returns the stored pixels.
+pub trait DerivedStore: Send + Sync {
+    fn mask(&self, raw: &str, key12: &str) -> Result<Option<Mask>>;
+    fn write_mask(&self, raw: &str, key12: &str, mask: &Mask) -> Result<PathBuf>;
+    fn mask_path(&self, raw: &str, key12: &str) -> PathBuf;
 }

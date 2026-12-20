@@ -348,6 +348,10 @@ impl DevelopEngine for FakeDevelopEngine {
             width: image.width(),
             height: image.height(),
             pixels: LinearPixels::Rgba16Unorm(pixels),
+            white_balance: (
+                number(layer, "temperature").unwrap_or(5500.0) as i64,
+                number(layer, "tint").unwrap_or(0.0) as i64,
+            ),
         })
     }
 
@@ -371,14 +375,43 @@ impl DevelopEngine for FakeDevelopEngine {
             .sum();
         let mut out8 = Vec::new();
         let mut out16 = Vec::new();
-        for pixel in linear.as_chunks::<4>().0 {
+        for (index, pixel) in linear.as_chunks::<4>().0.iter().enumerate() {
             let rgb: Vec<f64> = pixel[..3]
                 .iter()
                 .map(|v| f64::from(*v) / 65535.0 * brightness)
                 .collect();
             let mean = rgb.iter().sum::<f64>() / 3.0;
+            let weight = request.mask.as_ref().map_or(0.0, |input| {
+                let mask = &input.mask;
+                let x = index as u32 % frame.width;
+                let y = index as u32 / frame.width;
+                let mx = (x as u64 * mask.width as u64 / frame.width as u64) as u32;
+                let my = (y as u64 * mask.height as u64 / frame.height as u64) as u32;
+                f64::from(mask.pixels[(my * mask.width + mx) as usize]) / 255.0
+            });
+            let local = |layer: &psm_core::domain::develop::Layer, value: f64, mean: f64| {
+                let gain = 2f64.powf(number(layer, "exposure").unwrap_or(0.0) / 100.0);
+                let bright = 1.0 + number(layer, "brightness").unwrap_or(0.0) / 100.0;
+                let sat = 1.0 + number(layer, "saturation").unwrap_or(0.0) / 100.0;
+                let balance = layer
+                    .get("colour_balance")
+                    .and_then(|v| v.get("midtones"))
+                    .and_then(Value::as_array)
+                    .and_then(|v| v.first())
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0)
+                    / 400.0;
+                mean + (value * gain * bright - mean) * sat + balance
+            };
             for value in rgb {
-                let encoded = to_srgb(mean + (value - mean) * saturation + offset);
+                let global = mean + (value - mean) * saturation + offset;
+                let sub = local(&request.recipe.subject, global, mean);
+                let back = local(&request.recipe.background, global, mean);
+                let encoded = to_srgb(if request.mask.is_some() {
+                    sub * weight + back * (1.0 - weight)
+                } else {
+                    global
+                });
                 match request.purpose {
                     RenderPurpose::Preview => out8.push((encoded * 255.0).round() as u8),
                     RenderPurpose::Output => out16.push((encoded * 65535.0).round() as u16),
@@ -409,6 +442,17 @@ impl DevelopEngine for FakeDevelopEngine {
 #[derive(Default)]
 pub struct FakeAnalysis {
     background: Mutex<Option<[u8; 3]>>,
+    calls: Mutex<usize>,
+    failing: Mutex<bool>,
+}
+
+impl FakeAnalysis {
+    pub fn calls(&self) -> usize {
+        *lock(&self.calls)
+    }
+    pub fn fail_all(&self) {
+        *lock(&self.failing) = true;
+    }
 }
 
 impl Analysis for FakeAnalysis {
@@ -436,6 +480,10 @@ impl Analysis for FakeAnalysis {
     }
 
     fn subject_mask(&self, rendition: &AnalysisRendition) -> Result<Mask> {
+        *lock(&self.calls) += 1;
+        if *lock(&self.failing) {
+            return Err(invalid("analysis failed"));
+        }
         let background = lock(&self.background).ok_or_else(|| invalid("no rendition yet"))?;
         Ok(Mask {
             width: rendition.width,

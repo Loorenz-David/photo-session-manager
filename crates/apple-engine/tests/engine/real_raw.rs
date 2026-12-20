@@ -4,7 +4,7 @@
 use crate::{recipe, test_raw};
 use psm_apple_engine::{AppleAnalysis, AppleEngine};
 use psm_core::domain::develop::{
-    DevelopRequest, FinishRequest, Finished, FinishedPixels, LinearFrame, RenderPurpose,
+    DevelopRequest, FinishRequest, Finished, FinishedPixels, LinearFrame, MaskInput, RenderPurpose,
     ResolvedBaseline, ResolvedRecipe,
 };
 use psm_core::mechanisms::develop::camera_key;
@@ -33,6 +33,7 @@ fn render(raw: &Path, recipe: &ResolvedRecipe, purpose: RenderPurpose) -> Finish
                 recipe: recipe.clone(),
                 studio_cleanup: "off".into(),
                 purpose,
+                mask: None,
             },
         )
         .unwrap()
@@ -158,4 +159,49 @@ fn ne3_c7a_the_subject_mask_repeats() {
     );
     assert_eq!(first.width.max(first.height), 2560);
     assert!(first_mask.pixels.iter().any(|value| *value != 0));
+}
+
+#[test]
+fn ne7_c8a_adjusted_raw_repeats_within_one_eight_bit_level() {
+    let Some(raw) = test_raw() else { return };
+    let mut recipe = recipe(&[
+        (
+            "curve_rgb",
+            json!([{"x":0,"y":0},{"x":500,"y":650},{"x":1000,"y":1000}]),
+        ),
+        (
+            "colour_balance",
+            json!({"shadows":[0,0,0],"midtones":[20,0,-10],"highlights":[0,0,0]}),
+        ),
+        (
+            "colour_editor",
+            json!([{"hue":30,"shift":10,"saturation":20,"lightness":0}]),
+        ),
+    ]);
+    recipe.subject.insert("contrast".into(), json!(25));
+    let mut matched = vec![0.0; 30];
+    matched[1] = 1.0;
+    matched[12] = 1.0;
+    matched[23] = 1.0;
+    recipe.matched = Some(matched);
+    let analysis = AppleAnalysis::new().unwrap();
+    let rendition = analysis.rendition(&raw).unwrap();
+    let mask = analysis.subject_mask(&rendition).unwrap();
+    let request = FinishRequest {
+        recipe: recipe.clone(),
+        studio_cleanup: "off".into(),
+        purpose: RenderPurpose::Preview,
+        mask: Some(MaskInput {
+            analysis_key: "real-raw-test".into(),
+            mask,
+        }),
+    };
+    let engine = AppleEngine::new().unwrap();
+    let first = engine
+        .finish(develop(&raw, &recipe, RenderPurpose::Preview), &request)
+        .unwrap();
+    let second = engine
+        .finish(develop(&raw, &recipe, RenderPurpose::Preview), &request)
+        .unwrap();
+    assert!(max_difference(&first, &second) <= 1);
 }

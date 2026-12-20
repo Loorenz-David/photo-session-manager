@@ -9,12 +9,12 @@ use psm_core::{
     Error, Result,
     domain::{
         composition::OutputSlot,
-        develop::{Finished, FinishedPixels},
+        develop::{Finished, FinishedPixels, Mask},
         output::slot_name,
     },
     mechanisms::arrival::path_key,
     ports::{
-        develop::NativePreviewStore,
+        develop::{DerivedStore, NativePreviewStore},
         images::{MasterStore, OutputStore},
     },
 };
@@ -132,6 +132,44 @@ pub const NATIVE_PREVIEW_QUALITY: u8 = 90;
 /// MC-ND10 §2: a native preview and its thumbnail per photo row and render key (PC-6: written
 /// here from the engine's pixels, temp + rename).
 pub struct NativePreviewFiles(pub AppPaths);
+
+/// One 8-bit Subject mask per RAW and analysis key (MC-ND12 §3).
+pub struct DerivedFiles(pub AppPaths);
+
+impl DerivedStore for DerivedFiles {
+    fn mask_path(&self, raw: &str, key12: &str) -> PathBuf {
+        folder(&self.0, "derived", raw).join(format!("mask-subject-{key12}.png"))
+    }
+
+    fn mask(&self, raw: &str, key12: &str) -> Result<Option<Mask>> {
+        let path = self.mask_path(raw, key12);
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let image = image::open(&path)
+            .map_err(|error| Error::InvalidData(format!("{}: {error}", path.display())))?
+            .into_luma8();
+        Ok(Some(Mask {
+            width: image.width(),
+            height: image.height(),
+            pixels: image.into_raw(),
+        }))
+    }
+
+    fn write_mask(&self, raw: &str, key12: &str, mask: &Mask) -> Result<PathBuf> {
+        let path = self.mask_path(raw, key12);
+        let image = image::GrayImage::from_raw(mask.width, mask.height, mask.pixels.clone())
+            .ok_or_else(|| Error::InvalidData("mask pixels do not match their size".into()))?;
+        let dir = path.parent().expect("mask path has a folder");
+        fs::create_dir_all(dir)?;
+        let temp = dir.join(format!(".mask-subject-{key12}-{}.png", std::process::id()));
+        image
+            .save_with_format(&temp, image::ImageFormat::Png)
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        fs::rename(&temp, &path)?;
+        Ok(path)
+    }
+}
 
 impl NativePreviewFiles {
     pub fn preview_path(&self, raw: &str, uid12: &str, render12: &str) -> PathBuf {

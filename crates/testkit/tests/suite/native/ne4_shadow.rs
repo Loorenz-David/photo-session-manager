@@ -307,7 +307,7 @@ fn capture_one_trace(a: &TestApp, photo: &Photo) -> CaptureOneTrace {
         )
         .unwrap();
     let jobs = conn
-        .prepare("SELECT kind,status,attempts,payload,target FROM jobs WHERE kind<>'develop_native' ORDER BY id")
+        .prepare("SELECT kind,status,attempts,payload,target FROM jobs WHERE kind NOT IN ('develop_native','analyse_native') ORDER BY id")
         .unwrap()
         .query_map([], |r| {
             Ok((

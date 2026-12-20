@@ -11,12 +11,189 @@
 //! | `noise_colour` | 0…100 | `colorNoiseReductionAmount` | control / 100 (0…1) |
 //! | `noise_detail` | 0…100 | `detailAmount` | control / 100 (0…1) |
 //! | `moire` | 0…100 | `moireReductionAmount` | control / 100 (0…1) |
-//! | `sharpening_amount` | 0…1000 | `sharpnessAmount` | control / 1000 (0…1) |
+//! | `sharpening_amount` | 0…1000 | `sharpnessAmount` | 0 in RAW; `finish` uses amount / 1000 |
 //!
-//! `sharpening_radius` and `sharpening_threshold` belong to the adjustment stack (NE7) and are
-//! ignored here. Exposure is 1/100 EV, temperature K and tint 1/10 (MC-ND8 §2).
+//! `sharpening_radius` and `sharpening_threshold` belong to the adjustment stack. Exposure is
+//! 1/100 EV, temperature K and tint 1/10 (MC-ND8 §2).
 
+use psm_core::domain::develop::{CurvePoint, Layer};
 use psm_core::domain::develop::{PREVIEW_LONG_EDGE, RawInfo, RenderPurpose, ResolvedRecipe};
+use psm_core::mechanisms::develop::CONTROLS;
+use psm_core::{Error, Result};
+use serde_json::Value;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditorRange {
+    pub hue: f32,
+    pub shift: f32,
+    pub saturation: f32,
+    pub lightness: f32,
+}
+
+/// Recipe units translated once for a tonal pass. Curves, levels, colour balance and the
+/// editor operate in clamped sRGB; exposure and white balance on a local layer operate in
+/// linear light. The global RAW stage owns its exposure and white balance.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TonalParams {
+    pub exposure_ev: f32,
+    pub temperature: Option<f32>,
+    pub tint: Option<f32>,
+    pub contrast: f32,
+    pub brightness: f32,
+    pub highlights: f32,
+    pub shadows: f32,
+    pub black: f32,
+    pub white: f32,
+    pub saturation: f32,
+    pub curves: [Vec<CurvePoint>; 5],
+    pub balance: [[f32; 3]; 3],
+    pub editor: Vec<EditorRange>,
+    pub sharpening: (f32, f32, f32),
+    pub noise: (f32, f32, f32, f32),
+}
+
+fn integer(layer: &Layer, key: &str, default: i64) -> f32 {
+    layer.get(key).and_then(Value::as_i64).unwrap_or(default) as f32
+}
+
+fn points(layer: &Layer, key: &str) -> Vec<CurvePoint> {
+    layer
+        .get(key)
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default()
+}
+
+pub fn tonal(layer: &Layer) -> Result<TonalParams> {
+    for key in layer.keys() {
+        if !CONTROLS.iter().any(|spec| spec.id == key) {
+            return Err(Error::ControlOutOfRange(key.clone()));
+        }
+    }
+    // This match is deliberately over registry ids: a new control must be assigned here.
+    for spec in CONTROLS {
+        match spec.id {
+            "exposure"
+            | "temperature"
+            | "tint"
+            | "contrast"
+            | "brightness"
+            | "highlights"
+            | "shadows"
+            | "black"
+            | "white"
+            | "saturation"
+            | "vibrance"
+            | "curve_rgb"
+            | "curve_r"
+            | "curve_g"
+            | "curve_b"
+            | "curve_luma"
+            | "colour_balance"
+            | "colour_editor"
+            | "sharpening_amount"
+            | "sharpening_radius"
+            | "sharpening_threshold"
+            | "noise_luma"
+            | "noise_colour"
+            | "noise_detail"
+            | "moire" => {}
+            _ => return Err(Error::ControlOutOfRange(spec.id.into())),
+        }
+    }
+    let mut balance = [[0.0; 3]; 3];
+    if let Some(wheel) = layer.get("colour_balance") {
+        for (i, zone) in ["shadows", "midtones", "highlights"].iter().enumerate() {
+            if let Some(values) = wheel.get(zone).and_then(Value::as_array) {
+                for (j, value) in values.iter().take(3).enumerate() {
+                    balance[i][j] = value.as_f64().unwrap_or(0.0) as f32 / 100.0;
+                }
+            }
+        }
+    }
+    let editor = layer
+        .get("colour_editor")
+        .and_then(Value::as_array)
+        .map(|ranges| {
+            ranges
+                .iter()
+                .map(|range| EditorRange {
+                    hue: range["hue"].as_f64().unwrap_or(0.0) as f32,
+                    shift: range["shift"].as_f64().unwrap_or(0.0) as f32,
+                    saturation: range["saturation"].as_f64().unwrap_or(0.0) as f32 / 100.0,
+                    lightness: range["lightness"].as_f64().unwrap_or(0.0) as f32 / 100.0,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(TonalParams {
+        exposure_ev: integer(layer, "exposure", 0) / 100.0,
+        temperature: layer
+            .get("temperature")
+            .and_then(Value::as_i64)
+            .map(|v| v as f32),
+        tint: layer
+            .get("tint")
+            .and_then(Value::as_i64)
+            .map(|v| v as f32 / 10.0),
+        contrast: integer(layer, "contrast", 0) / 100.0,
+        brightness: integer(layer, "brightness", 0) / 100.0,
+        highlights: integer(layer, "highlights", 0) / 100.0,
+        shadows: integer(layer, "shadows", 0) / 100.0,
+        black: integer(layer, "black", 0) / 100.0,
+        white: integer(layer, "white", 0) / 100.0,
+        saturation: integer(layer, "saturation", 0) / 100.0,
+        curves: [
+            points(layer, "curve_rgb"),
+            points(layer, "curve_r"),
+            points(layer, "curve_g"),
+            points(layer, "curve_b"),
+            points(layer, "curve_luma"),
+        ],
+        balance,
+        editor,
+        sharpening: (
+            integer(layer, "sharpening_amount", 0) / 1000.0,
+            integer(layer, "sharpening_radius", 100) / 100.0,
+            integer(layer, "sharpening_threshold", 0) / 10.0,
+        ),
+        noise: (
+            integer(layer, "noise_luma", 0) / 100.0,
+            integer(layer, "noise_colour", 0) / 100.0,
+            integer(layer, "noise_detail", 0) / 100.0,
+            integer(layer, "moire", 0) / 100.0,
+        ),
+    })
+}
+
+/// Monotone smoothstep interpolation through ordered points, with the exact control points.
+pub fn curve_at(points: &[CurvePoint], x: f32) -> f32 {
+    if points.is_empty() {
+        return x;
+    }
+    let x = x.clamp(0.0, 1.0);
+    if x <= points[0].x as f32 / 1000.0 {
+        return points[0].y as f32 / 1000.0;
+    }
+    for pair in points.windows(2) {
+        let a = pair[0].x as f32 / 1000.0;
+        let b = pair[1].x as f32 / 1000.0;
+        if x <= b {
+            let t = (x - a) / (b - a);
+            return (pair[0].y as f32 * (1.0 - t) + pair[1].y as f32 * t) / 1000.0;
+        }
+    }
+    points.last().unwrap().y as f32 / 1000.0
+}
+
+pub fn curve_table(points: &[CurvePoint]) -> [f32; 256] {
+    std::array::from_fn(|i| curve_at(points, i as f32 / 255.0))
+}
+
+/// Triangular 60° span with a 30° shoulder around the selected hue.
+pub fn hue_range_weight(hue: f32, range: &EditorRange) -> f32 {
+    let d = ((hue - range.hue + 540.0).rem_euclid(360.0) - 180.0).abs();
+    (1.0 - d / 60.0).clamp(0.0, 1.0)
+}
 
 /// The RAW decoder set on every filter (MC-ND11 §1; IP4: 7 and 8 differ). The identity reports
 /// this same constant; `recipe.engine` only feeds the recipe's hash (NE3 projection L12).
@@ -115,7 +292,7 @@ pub fn raw_stage(
         colour_noise_reduction: amount(recipe, "noise_colour", 100.0),
         detail: amount(recipe, "noise_detail", 100.0),
         moire_reduction: amount(recipe, "moire", 100.0),
-        sharpness: amount(recipe, "sharpening_amount", 1000.0),
+        sharpness: 0.0,
         ..neutral(native, geometry)
     }
 }

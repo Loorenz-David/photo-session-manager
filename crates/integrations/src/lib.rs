@@ -1091,6 +1091,11 @@ impl App {
             settings.development,
             history.clone(),
         ));
+        lanes
+            .develop
+            .set_derived_store(Arc::new(psm_infra::media_store::DerivedFiles(
+                paths.clone(),
+            )));
         // NE6 (projection L4): undo / redo of develop steps and Back to template's re-stamp.
         let develop_hook: std::sync::Weak<dyn psm_core::services::history::DevelopHook> =
             Arc::downgrade(&develop_service) as _;

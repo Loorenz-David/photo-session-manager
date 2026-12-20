@@ -175,6 +175,14 @@ pub struct FinishRequest {
     pub recipe: ResolvedRecipe,
     pub studio_cleanup: String,
     pub purpose: RenderPurpose,
+    /// The one stored Subject mask for this analysis key, when a layer needs it.
+    pub mask: Option<MaskInput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MaskInput {
+    pub analysis_key: String,
+    pub mask: Mask,
 }
 
 /// What the engine reports about a RAW without developing it (MC-ND13 §1, MC-ND8 §7). NE4
@@ -220,6 +228,9 @@ pub struct LinearFrame {
     pub width: u32,
     pub height: u32,
     pub pixels: LinearPixels,
+    /// Effective global white balance in Kelvin and tenths of tint; used as the neutral for
+    /// masked white-balance shifts. A missing RAW value uses the adapter's 5500 K / zero.
+    pub white_balance: (i64, i64),
 }
 
 /// sRGB-encoded RGBA, row-major: 8-bit for a preview, 16-bit for an output.

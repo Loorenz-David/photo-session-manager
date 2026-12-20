@@ -7,10 +7,10 @@ use objc2::runtime::AnyObject;
 use objc2_core_foundation::{CFRetained, CFString, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceExtendedLinearSRGB, kCGColorSpaceSRGB};
 use objc2_core_image::{
-    CIContext, CIContextOption, CIFormat, CIImage, kCIContextWorkingColorSpace,
-    kCIContextWorkingFormat, kCIFormatRGBAh,
+    CIColorKernel, CIContext, CIContextOption, CIFormat, CIImage, CIKernel,
+    kCIContextWorkingColorSpace, kCIContextWorkingFormat, kCIFormatRGBAh,
 };
-use objc2_foundation::{NSData, NSDictionary, NSNumber};
+use objc2_foundation::{NSData, NSDictionary, NSNumber, NSString};
 use psm_core::{Error, Result};
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -21,6 +21,7 @@ pub(crate) struct Shared {
     pub context: Retained<CIContext>,
     pub linear: CFRetained<CGColorSpace>,
     pub srgb: CFRetained<CGColorSpace>,
+    pub matched: Retained<CIColorKernel>,
 }
 
 // SAFETY: a `CIContext` is immutable and thread-safe once created (Apple, "Core Image
@@ -56,10 +57,19 @@ fn create() -> std::result::Result<Shared, String> {
     // SAFETY: the options dictionary holds a colour space and a number, the types Core Image
     // documents for these two keys.
     let context = unsafe { CIContext::contextWithOptions(Some(&options)) };
+    let compiled = unsafe {
+        CIKernel::kernelsWithMetalString_error(&NSString::from_str(crate::kernels::source()))
+    }
+    .map_err(|error| format!("Metal adjustment kernel: {}", error.localizedDescription()))?;
+    let matched = compiled
+        .objectAtIndex(0)
+        .downcast::<CIColorKernel>()
+        .map_err(|_| "the matched Metal function is not a colour kernel".to_owned())?;
     Ok(Shared {
         context,
         linear,
         srgb,
+        matched,
     })
 }
 
@@ -68,7 +78,7 @@ pub(crate) fn shared() -> Result<&'static Shared> {
     SHARED
         .get_or_init(create)
         .as_ref()
-        .map_err(|error| Error::InvalidData(format!("Core Image context: {error}")))
+        .map_err(|_| Error::EngineUnavailable)
 }
 
 pub(crate) fn rect(x: f64, y: f64, width: u32, height: u32) -> CGRect {

@@ -1,7 +1,7 @@
 //! The RAW stage (book `10K` MC-ND2 step 1, `10M` MC-ND11 §3): decode with the pinned decoder,
 //! lens correction, exposure and white balance, the detail amounts, the camera baseline's matrix
 //! in linear light, at the purpose's one geometry; and `finish`, which turns the linear frame
-//! into the purpose's pixels (its adjustment stack arrives in NE7).
+//! into the purpose's pixels through the NE7 adjustment stack.
 
 use crate::context::{self, image_from_pixels, rect, render};
 use crate::info;
@@ -10,8 +10,7 @@ use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::AnyObject;
 use objc2_core_foundation::CGRect;
 use objc2_core_image::{
-    CIFilter, CIImage, CIRAWFilter, CIVector, kCIFormatRGBA8, kCIFormatRGBA16, kCIFormatRGBAh,
-    kCIInputImageKey,
+    CIFilter, CIImage, CIRAWFilter, CIVector, kCIFormatRGBA16, kCIFormatRGBAh, kCIInputImageKey,
 };
 use objc2_foundation::{NSObjectNSKeyValueCoding, NSString};
 use psm_core::{
@@ -100,6 +99,7 @@ fn linear_frame(image: &CIImage, size: (u32, u32)) -> Result<LinearFrame> {
         width: size.0,
         height: size.1,
         pixels: LinearPixels::Rgba16Float(pixels),
+        white_balance: (5500, 0),
     })
 }
 
@@ -121,7 +121,9 @@ pub fn apply_linear_chain(
             filter.outputImage()
         }
         .ok_or_else(|| Error::InvalidData("the linear chain gave no image".into()))?;
-        linear_frame(&output, (frame.width, frame.height))
+        let mut result = linear_frame(&output, (frame.width, frame.height))?;
+        result.white_balance = frame.white_balance;
+        Ok(result)
     })
 }
 
@@ -197,32 +199,126 @@ pub fn develop(request: &DevelopRequest) -> Result<LinearFrame> {
         let info = stage_info(&filter)?;
         let params = raw_stage(&request.recipe, &info, request.purpose);
         let image = stage_image(&filter, &params, request.recipe.baseline.as_ref())?;
-        linear_frame(&image, params.size)
+        let mut frame = linear_frame(&image, params.size)?;
+        // The global effective neutral is the RAW filter's own as-shot value when the recipe
+        // leaves it null (L4); the local layers shift from this, never from a fixed camera.
+        frame.white_balance = unsafe {
+            (
+                (params
+                    .temperature
+                    .unwrap_or_else(|| filter.neutralTemperature())
+                    .round() as i64),
+                (params.tint.unwrap_or_else(|| filter.neutralTint()) * 10.0).round() as i64,
+            )
+        };
+        Ok(frame)
     })
 }
 
-/// `DevelopEngine::finish` in this phase: the linear frame encoded as sRGB, 8-bit for a preview,
-/// 16-bit for an output (`RenderPurpose`). The adjustment stack joins in NE7.
+/// `DevelopEngine::finish`: the linear frame adjusted and encoded as sRGB, 8-bit for a preview,
+/// 16-bit for an output (`RenderPurpose`).
 pub fn finish(frame: LinearFrame, request: &FinishRequest) -> Result<Finished> {
     autoreleasepool(|_| {
         let shared = context::shared()?;
         let image = frame_image(&frame)?;
         let bounds = rect(0.0, 0.0, frame.width, frame.height);
-        let pixels = match request.purpose {
-            RenderPurpose::Preview => FinishedPixels::Rgba8(render::<u8>(
-                &image,
-                bounds,
-                4,
-                unsafe { kCIFormatRGBA8 },
-                Some(&shared.srgb),
-            )?),
-            RenderPurpose::Output => FinishedPixels::Rgba16(render::<u16>(
-                &image,
+        let encoded = render::<u16>(
+            &image,
+            bounds,
+            4,
+            unsafe { kCIFormatRGBA16 },
+            Some(&shared.srgb),
+        )?;
+        let mut rgb: Vec<[f32; 3]> = encoded
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| {
+                [
+                    p[0] as f32 / 65535.0,
+                    p[1] as f32 / 65535.0,
+                    p[2] as f32 / 65535.0,
+                ]
+            })
+            .collect();
+        if psm_core::mechanisms::develop::needs_mask(&request.recipe) && request.mask.is_none() {
+            return Err(Error::InvalidData(
+                "a local adjustment needs its stored Subject mask".into(),
+            ));
+        }
+        crate::tonal::apply(
+            &mut rgb,
+            frame.width,
+            frame.height,
+            &request.recipe,
+            request.mask.as_ref(),
+            frame.white_balance,
+        )?;
+        if let Some(coeff) = request.recipe.matched.as_deref() {
+            let intermediate: Vec<u16> = rgb
+                .iter()
+                .flat_map(|p| {
+                    [
+                        (p[0] * 65535.0).round() as u16,
+                        (p[1] * 65535.0).round() as u16,
+                        (p[2] * 65535.0).round() as u16,
+                        65535,
+                    ]
+                })
+                .collect();
+            let input = image_from_pixels(
+                &intermediate,
+                frame.width,
+                frame.height,
+                unsafe { kCIFormatRGBA16 },
+                &shared.srgb,
+            )?;
+            let output = crate::kernels::apply_matched(&input, &shared.matched, coeff)?;
+            let values = render::<u16>(
+                &output,
                 bounds,
                 4,
                 unsafe { kCIFormatRGBA16 },
                 Some(&shared.srgb),
-            )?),
+            )?;
+            rgb = values
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|p| {
+                    [
+                        p[0] as f32 / 65535.0,
+                        p[1] as f32 / 65535.0,
+                        p[2] as f32 / 65535.0,
+                    ]
+                })
+                .collect();
+        }
+        let pixels = match request.purpose {
+            RenderPurpose::Preview => FinishedPixels::Rgba8(
+                rgb.iter()
+                    .flat_map(|p| {
+                        [
+                            (p[0] * 255.0).round() as u8,
+                            (p[1] * 255.0).round() as u8,
+                            (p[2] * 255.0).round() as u8,
+                            255,
+                        ]
+                    })
+                    .collect(),
+            ),
+            RenderPurpose::Output => FinishedPixels::Rgba16(
+                rgb.iter()
+                    .flat_map(|p| {
+                        [
+                            (p[0] * 65535.0).round() as u16,
+                            (p[1] * 65535.0).round() as u16,
+                            (p[2] * 65535.0).round() as u16,
+                            65535,
+                        ]
+                    })
+                    .collect(),
+            ),
         };
         Ok(Finished {
             width: frame.width,

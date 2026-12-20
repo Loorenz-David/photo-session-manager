@@ -227,6 +227,16 @@ impl DevelopStore for SqliteStore {
             )
             .map_err(db)?;
             if queue {
+                if row.analysis_key.is_none() {
+                    insert_develop_job(
+                        conn,
+                        "analyse_native",
+                        photo_id,
+                        LanePurpose::Background,
+                        row.adjusted_gen + 1,
+                        at,
+                    )?;
+                }
                 insert_develop_job(
                     conn,
                     "develop_native",
@@ -343,6 +353,18 @@ impl DevelopStore for SqliteStore {
                 .map_err(db)
         })
     }
+
+    fn pinned_mask_rows(&self) -> Result<Vec<(i64, String, String, String)>> {
+        self.research_transaction(|tx| {
+            let mut stmt = tx.conn().prepare(
+                "SELECT d.photo_id,p.raw_path,d.analysis_key,d.resolved_json FROM photo_develop d JOIN photos p ON p.id=d.photo_id WHERE d.pin_state='pinned' AND d.analysis_key IS NOT NULL AND d.resolved_json IS NOT NULL AND p.integrity<>'raw_missing' ORDER BY d.photo_id"
+            ).map_err(db)?;
+            stmt.query_map([], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))
+                .map_err(db)?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(db)
+        })
+    }
 }
 
 /// A durable native job row (`develop_native`, `analyse_native`, `studio_cleanup`): payload
@@ -355,6 +377,19 @@ pub(super) fn insert_develop_job(
     generation: i64,
     at: i64,
 ) -> Result<i64> {
+    if kind == "analyse_native" {
+        let existing: Option<i64> = conn
+            .query_row(
+                "SELECT id FROM jobs WHERE kind='analyse_native' AND target=?1 AND status IN ('queued','running') ORDER BY id LIMIT 1",
+                [photo_id.to_string()],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?;
+        if let Some(id) = existing {
+            return Ok(id);
+        }
+    }
     let payload = encode(&serde_json::json!({
         "photo_id": photo_id,
         "lane_purpose": purpose,

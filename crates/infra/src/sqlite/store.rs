@@ -4215,6 +4215,14 @@ impl Store for SqliteStore {
         if shadow_job {
             super::develop::insert_develop_job(
                 &tx,
+                "analyse_native",
+                id,
+                psm_core::domain::develop::LanePurpose::Background,
+                0,
+                new.created_at,
+            )?;
+            super::develop::insert_develop_job(
+                &tx,
                 "develop_native",
                 id,
                 psm_core::domain::develop::LanePurpose::Background,

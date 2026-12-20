@@ -1,9 +1,10 @@
 //! Class A: the recipe → RAW filter mapping and the engine identity, no framework call.
 
 use crate::recipe;
-use psm_apple_engine::params::{preview_size, raw_stage, scale_for};
+use psm_apple_engine::params::{curve_at, curve_table, preview_size, raw_stage, scale_for, tonal};
 use psm_apple_engine::{AppleEngine, DEVELOP_ENGINE_VERSION};
-use psm_core::domain::develop::{RawInfo, RenderPurpose};
+use psm_core::domain::develop::{ControlDefault, ControlKind, CurvePoint, RawInfo, RenderPurpose};
+use psm_core::mechanisms::develop::{CONTROLS, validate_layers};
 use psm_core::ports::develop::DevelopEngine;
 use serde_json::json;
 
@@ -92,4 +93,109 @@ fn ne3_c2a_identity_is_the_adapters() {
             "os_build": os_build.trim(),
         })
     );
+}
+
+#[test]
+fn ne7_c1a_defaults_translate_to_neutral() {
+    let layer = recipe(&[]).develop;
+    let p = tonal(&layer).unwrap();
+    assert_eq!(p.exposure_ev, 0.0);
+    assert_eq!(
+        (
+            p.contrast,
+            p.brightness,
+            p.highlights,
+            p.shadows,
+            p.black,
+            p.white,
+            p.saturation
+        ),
+        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    );
+    assert_eq!(p.curves, std::array::from_fn::<_, 5, _>(|_| Vec::new()));
+    assert_eq!(p.balance, [[0.0; 3]; 3]);
+    assert!(p.editor.is_empty());
+    assert_eq!(p.sharpening, (0.0, 1.0, 0.0));
+}
+
+#[test]
+fn ne7_c1b_every_registered_extreme_has_a_mapping() {
+    let neutral = tonal(&recipe(&[]).develop).unwrap();
+    for spec in CONTROLS {
+        if spec.id == "vibrance" {
+            continue;
+        }
+        for extreme in [false, true] {
+            let value = match spec.kind {
+                ControlKind::Integer | ControlKind::OptionalInteger => {
+                    json!(if extreme { spec.max } else { spec.min })
+                }
+                ControlKind::Curve => {
+                    json!([{"x":0,"y":if extreme {1000}else{0}},{"x":250,"y":if extreme {1000}else{0}},{"x":500,"y":if extreme {0}else{1000}},{"x":750,"y":if extreme {1000}else{0}},{"x":1000,"y":if extreme {0}else{1000}}])
+                }
+                ControlKind::Wheel => {
+                    json!({"shadows":[if extreme {100}else{-100},0,0],"midtones":[0,0,0],"highlights":[0,0,0]})
+                }
+                ControlKind::EditorRanges => {
+                    json!([{"hue":if extreme {359}else{0},"shift":if extreme {180}else{-180},"saturation":if extreme {100}else{-100},"lightness":if extreme {100}else{-100}}])
+                }
+            };
+            let p = tonal(&recipe(&[(spec.id, value)]).develop).unwrap();
+            let neutral_extreme = matches!(spec.default, ControlDefault::Integer(default) if default == if extreme {spec.max}else{spec.min});
+            if !neutral_extreme {
+                assert_ne!(
+                    p,
+                    neutral,
+                    "{} at {}",
+                    spec.id,
+                    if extreme { "max" } else { "min" }
+                );
+            }
+            assert!(
+                p.exposure_ev.is_finite()
+                    && p.contrast.is_finite()
+                    && p.editor.iter().all(|e| e.shift.is_finite())
+            );
+        }
+        assert!(matches!(
+            spec.default,
+            ControlDefault::Null
+                | ControlDefault::EmptyList
+                | ControlDefault::ZeroWheel
+                | ControlDefault::Integer(_)
+        ));
+    }
+    let mut local = psm_core::domain::develop::RecipeLayers::default();
+    local.subject.insert(
+        "colour_balance".into(),
+        json!({"shadows":[0,0,0],"midtones":[50,0,0],"highlights":[0,0,0]}),
+    );
+    local.background.insert(
+        "colour_editor".into(),
+        json!([{"hue":30,"shift":180,"saturation":0,"lightness":0}]),
+    );
+    validate_layers(&local).unwrap();
+    let mut unknown = psm_core::domain::develop::Layer::new();
+    unknown.insert("not_a_control".into(), json!(1));
+    assert!(
+        matches!(tonal(&unknown),Err(psm_core::Error::ControlOutOfRange(id)) if id=="not_a_control")
+    );
+}
+
+#[test]
+fn ne7_c1c_curve_table_is_monotone_and_hits_the_midpoint() {
+    let identity = [CurvePoint { x: 0, y: 0 }, CurvePoint { x: 1000, y: 1000 }];
+    let table = curve_table(&identity);
+    for (i, v) in table.iter().enumerate() {
+        assert!((v - i as f32 / 255.0).abs() <= 1e-6);
+    }
+    let raised = [
+        CurvePoint { x: 0, y: 0 },
+        CurvePoint { x: 500, y: 700 },
+        CurvePoint { x: 1000, y: 1000 },
+    ];
+    let table = curve_table(&raised);
+    assert!((curve_at(&raised, 0.5) - 0.7).abs() <= 1e-3);
+    assert!(table.windows(2).all(|p| p[0] <= p[1]));
+    assert!(table.iter().all(|v| (0.0..=1.0).contains(v)));
 }
