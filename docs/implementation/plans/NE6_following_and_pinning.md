@@ -2,7 +2,7 @@
 phase: NE6_following_and_pinning
 title: Following and pinning — the look stamped at placement, the pin-state table, what a new revision reaches, per-photo generations and the undo step
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-20 AMENDMENTS_REQUIRED; L1–L24 folded in Amendments v2 by the orchestrator; no new round)
 implementer: default
 depends_on: [NE4_shadow_previews]
 ---
@@ -110,5 +110,69 @@ edits), `crates/core/src/services/publish.rs` (pin at confirmation), `crates/cor
 - Projection: every cell of the table against this plan (a cell with no row is a finding); PC-2's claim that a shadow
   recipe never dirties, against 07B.
 - Until NE12 no photo is native-sourced in production; rows that need one set the row's `source` in the test.
+
+## Amendments v2 (projection r0, 2026-12-20; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE6_following_and_pinning_projection_r0.md` (L1–L24). Every proposed routing
+there is accepted as written; where it offers options, the choice below binds.
+
+- **L1.** Propagation entry points are `DevelopService::{save_look, put_baseline, set_session_layer}`: each calls
+  `LooksService` and then propagates. NE1's bare-store `LooksService` callers keep working with no propagation. C3(a),
+  C3(b), C4(c) use the `DevelopService` entries. Wiring in `crates/integrations/src/lib.rs` (joins Files).
+- **L2.** Propagation runs after the save, synchronously, one photo per transaction; a `pinned` row is never read.
+  Propagation never fails the save: a row it cannot resolve now (no engine, hash pending) is left for its next
+  resolve. `pin_for_confirmation` never calls the engine and never fails the confirmation: it pins the revisions the
+  row's stored resolve recorded; a row with no stored resolve gets the current revisions and resolves on those pins
+  when first needed. (Replaces the "saving transaction or durable job" delegation.)
+- **L3.** `crates/core/src/ports/store.rs` joins Files. `StoreTx` gains (appended) `photo_develop(id)`,
+  `set_photo_look(id, look_id)`, `pin_photo_develop(id, pins)`, `restore_photo_develop(id, &DevelopState)`,
+  implemented in `sqlite/store.rs`; Tasks 2, 6, 7 write inside the transactions they already run in.
+- **L4.** `DevelopService` gets `Arc<History>`; `History` gets a develop-step hook that `HistoryService::reverse`
+  calls for `StepKind::Develop`, set in `integrations/src/lib.rs`. The step stores `engine`, `resolved_json` and
+  `resolved_hash` before and after, so undo/redo restore them exactly with **no engine call**.
+- **L5.** `DevelopSettings` gains `main_look`, `condition_look: Option<LookId>` (`#[serde(default)]`); `DevelopService`
+  holds them, set at build and on each settings save (the `set_shadow_previews` precedent, `lib.rs`); `ArrivalService`
+  passes them to placement. Files add `services/arrival.rs`, `integrations/src/lib.rs`.
+- **L6.** Every arrival not placed by a template (untemplated session, Unassigned) gets `development.main_look` in its
+  arrival transaction. New row **C1(g)**: an arrival in an untemplated session gives `look_id = B`. `bring_back` and
+  `photo_insert_or_get` stamp the main look; copies follow C7.
+- **L7.** Existing preset edits never change a look (the service keeps the stored look; the rule diff ignores it).
+  Methods that set one: `TemplateService::container_look_set(container_id, Option<LookId>)` and the rule equivalent;
+  C1(c), C1(e) and NE11 call them. Files add `mechanisms/template.rs`, `services/template_rules.rs`,
+  `apps/desktop/src-tauri/src/commands/templates.rs` (compile edit).
+- **L8.** `AddedShot`'s look goes through `presets.look`.
+- **L9.** `place_arrival` stamps only the arrived photo; re-placements keep their `look_id`.
+- **L10.** Back to template re-stamps only the photos it re-applies; a `look_id` change is the table's "person writes
+  the photo layer (look picker)" event. `PhotoState` carries `look_id`. C1(f): the photo is placed by hand away from its
+  container; outcome "… sets C; one undo of that step restores `look_id` A together with the place".
+- **L11.** The look picker (and L10's re-stamp) sets `look_id` and `look_rev` to the new look's current revision in
+  every state; baseline and session pins unchanged; state follows the table.
+- **L12.** (pinned × person writes): `by_hand = true`.
+- **L13 + L14.** C2 becomes an enumerated 12-cell table: per cell the new state, `by_hand`, `overrides`, and for each of
+  `baseline_rev`, `look_rev`, `session_rev`, `engine` one of current / unchanged / cleared, plus `adjusted_gen`,
+  `retouch_gen` and the session's `change_seq` on a native-sourced photo (confirmation moves none). Fixture: before the
+  event the fake engine's `os_build` has changed and every layer a state does not follow has a newer revision than the
+  row's pins. Every resolve records the revisions it used in all three fields. C6(a) adds the counters after undo and
+  after redo.
+- **L15.** C4(a): the `pinned` photo of a published, clean session (`with_fake_shop`, publish done, link ready), then
+  `source = native`; outcome `adjusted_gen` and `retouch_gen` + 1, `change_seq` + 1, clean before, dirty after. C4(c)'s
+  "not dirty" clause is dropped (`change_seq` unchanged carries it).
+- **L16.** C5(a): the third photo is Deleted; the look has a newer revision than the `look_pinned` photo's `look_rev`.
+- **L17.** C5(c): baseline, look and session each have a newer revision than the pins; expected `resolved_json` =
+  `mechanisms::develop::resolve` over the pinned revisions + the new layer + the current engine.
+- **L18.** C7(a) adds a fourth source (pinned, `by_hand = false`) → `following`; for every copy, `baseline_rev` and
+  `session_rev` are not the original's pinned values.
+- **L19.** C3(b): the new baseline and session revisions change an effective value; outcome hash changes and revs = the
+  new ones for `following`/`look_pinned`; the `pinned` row is byte-identical.
+- **L20.** C3(c): the lane is drained and every preview file present before `set_os_build` and `restart_with_startup`.
+- **L21 (carry-forwards).** Task added: a placement or first resolve of a `following` photo that has no native preview
+  queues one (closes backlog NE4 note 1 and NE5 note 3 for new arrivals and copies; photos from before NE4 stay for
+  NE12's Develop natively). NE5 note 2: `develop_get` no longer creates a row on read under a write lock; a missing row
+  is created by the paths that create photos, and reading returns `None`/defaults otherwise.
+- **L22.** Files as above; `Presets {` / `ShotChange {` literal-site edits are compile-required Deviations (a
+  `..Default::default()` convention is allowed).
+- **L23 (delegated; record).** `write_photo_layer(photo, layer, changes)` takes absolute values in control units; out of
+  range → `ControlOutOfRange`, nothing stored. A Settings look id that no longer exists: implementer's choice (stamp it
+  and resolve with no look layer, or stamp NULL), recorded.
+- **L24.** No plan change (07B header wording noted for a later book touch-up).
 
 ## Review log
