@@ -100,8 +100,8 @@ amends this file; a phase plan is never patched into divergence.
   production weeks of M-ND7, M-SR1, M-SR2, M-SR4 (owner's judgement), M-SR6, M-SR7 and registration on the white set.
 - **Closing gate.** A phase that changes Rust: §7.3 once, at the end. A screen phase that changes no Rust file:
   `cd apps/desktop && npm run build` · `npm run typecheck` · `npm test`.
-- **Reviewer notes:** `docs/implementation/backlog_native/<phase id>.md` (new folder, created by the first reviewer that
-  writes one).
+- **Reviewer notes:** appended to `docs/implementation/backlog.md` under the phase's heading (the review prompt's rule and
+  NE1's practice; orchestrator 2026-12-20). A plan that adds tables names `p01_storage_identity` in its Files and test run.
 
 ## 4. Names (registry; exact)
 

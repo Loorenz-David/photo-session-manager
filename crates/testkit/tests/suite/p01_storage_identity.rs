@@ -959,6 +959,46 @@ fn c1a_open_creates_all_domain_columns() {
                 "updated_at",
             ],
         ),
+        // NE1 (`ensure_develop_tables`): camera baselines, looks and their revisions, the session layer.
+        (
+            "camera_baselines",
+            &[
+                "camera_key",
+                "rev",
+                "calibration",
+                "tone_curve",
+                "chart_edition",
+                "delta_e_mean",
+                "delta_e_max",
+                "created_at",
+            ],
+        ),
+        (
+            "looks",
+            &[
+                "id",
+                "name",
+                "reference_photo_id",
+                "removed_at",
+                "created_at",
+            ],
+        ),
+        (
+            "look_revisions",
+            &[
+                "look_id",
+                "rev",
+                "global",
+                "subject",
+                "background",
+                "matched",
+                "created_at",
+            ],
+        ),
+        (
+            "session_develop",
+            &["session_id", "rev", "overrides", "created_at"],
+        ),
     ];
     let actual_tables: BTreeSet<String> = conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__rusqlite_%'").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
     let expected_tables: BTreeSet<String> = expected
