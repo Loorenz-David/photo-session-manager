@@ -101,4 +101,9 @@ new scheme must be allowed by).
 - The session layer has no control in the first design boards; its command exists for Settings › Looks' "today's
   light" trim if the owner asks (NE11 does not surface it): it is exercised by C7(a) only.
 
+## Orchestrator note (2026-12-20, NE7 projection L3; owner N15)
+No vibrance slider (the control stays registered, mapped to neutral). The colour-editor range has four values: hue
+(which colour), shift (turn it, −180…180°), saturation, lightness. Subject and Background also offer colour balance
+and the colour editor.
+
 ## Review log

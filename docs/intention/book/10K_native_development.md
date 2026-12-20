@@ -128,7 +128,7 @@ Mapped from the real `BEYO 2026` Style; a native build for each is in the assess
 
 | Rank | Controls | Native basis |
 |---|---|---|
-| **Must ship** | Exposure; white balance (Kelvin, tint); contrast, brightness; highlight and shadow recovery; black and white levels; curves (RGB, R, G, B, luma; up to 5 points); three-way colour balance; colour editor (hue ranges: hue / saturation / lightness); saturation; sharpening (amount, radius, threshold); noise reduction (luma, colour, detail) and moiré; lens corrections (always on); camera baseline (matrix + calibration + tone curve); Subject / Background masks with their own stack of the controls above | `CIRAWFilter` parameters and its linear-light hook; Core Image filters; three small Metal kernels (colour balance, hue-range editor, curve LUT); Apple Vision subject mask |
+| **Must ship** | Exposure; white balance (Kelvin, tint); contrast, brightness; highlight and shadow recovery; black and white levels; curves (RGB, R, G, B, luma; up to 5 points); three-way colour balance; colour editor (hue ranges: hue / hue shift / saturation / lightness; owner N15); saturation; sharpening (amount, radius, threshold); noise reduction (luma, colour, detail) and moiré; lens corrections (always on); camera baseline (matrix + calibration + tone curve); Subject / Background masks with their own stack of the controls above | `CIRAWFilter` parameters and its linear-light hook; Core Image filters; three small Metal kernels (colour balance, hue-range editor, curve LUT); Apple Vision subject mask |
 | **Must ship** | Match to reference (a look fitted from an approved photo) | Fitted colour transform (R1 method) |
 | **Must ship** | Four-point perspective (Compose) | Homography with focal length from EXIF |
 | Only if cheap | Vibrance; hand-drawn mask (brush) on a layer | `CIVibrance`; mask raster |
@@ -388,3 +388,5 @@ Nothing was owed at ratification: the timing was met (N7) and the design accepte
   registration and removed like rollers (10L SR16; 10M MC-SR8 §6, MC-SR9 §7). Resolutions R-N1…R-N15 still await
   the owner's approval.
 - **N13 (2026-12-19, owner).** "Yes, I approve them": resolutions R-N1…R-N15 ratified (R52). Planning next.
+- **N15 (2026-12-20, owner).** The colour editor can turn a colour's hue, as Capture One's does; Subject and
+  Background get colour balance and the colour editor too (10M MC-ND8 §2; R54).

@@ -103,4 +103,9 @@ ne9_live_picture.test.tsx}` (new), `docs/guide/02_architecture.md`.
   try-out (master plan §3 "Layout is not a criterion").
 - Until NE12 every photo is Capture One-sourced, so the owner sees the section through the Native tag (C7(a)).
 
+## Orchestrator note (2026-12-20, NE7 projection L3; owner N15)
+No vibrance slider (the control stays registered, mapped to neutral). The colour-editor range has four values: hue
+(which colour), shift (turn it, −180…180°), saturation, lightness. Subject and Background also offer colour balance
+and the colour editor.
+
 ## Review log

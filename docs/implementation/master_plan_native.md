@@ -137,6 +137,11 @@ amends this file; a phase plan is never patched into divergence.
   its handoff; later phases extend a trait only with methods their plan names.
 
 ### 4.3 Core domain, mechanisms and services (`crates/core/src/`)
+- **Registry meanings fixed 2026-12-20 (NE7 projection L17, L18; owner N15).** `matched` = 30 numbers, channel-major
+  `[R: 1,r,g,b,r²,g²,b²,rg,rb,gb][G: …][B: …]` (MC-ND17 §2's term order); any other length is `InvalidData`.
+  `colour_balance` = per zone (shadows, midtones, highlights) an `[r, g, b]` shift −100…100. `colour_editor` range =
+  `{hue 0…359, shift −180…180, saturation −100…100, lightness −100…100}` (N15). Subject and Background hold the tonal
+  controls plus `colour_balance` and `colour_editor` (N15).
 | Module (new unless said) | Holds | Phase |
 |---|---|---|
 | `domain/develop.rs` | `ControlId`, `ControlSpec { unit, min, max, default }`, `Layer` (held controls), `LookId`, `Look`, `CameraBaseline`, `ResolvedRecipe`, `EngineIdentity`, `PinState { Following, LookPinned, Pinned }`, `Pins`, `DevelopSource { CaptureOne, Native }` (serde and stored `capture_one` / `native`, the book's literals, MC-ND14), `PhotoDevelop`, `RenderPurpose { Preview, Output }`, `LanePurpose { Interactive, VisiblePreview, ArrivalDevelop, StudioCleanup, Output, Background }`, `LaneRequest`, `RawInfo`, `LinearFrame`, `Finished`, `AnalysisRendition`, `Mask`, `DevelopView` (the Look section's DTO), `DevelopSettings`; consts `RECIPE_SCHEMA: u32 = 1`, `PREVIEW_LONG_EDGE: u32 = 2560` | NE1, NE2, NE6, NE8 |
@@ -405,8 +410,9 @@ class B or C says so in its Boundary cell, and its phase's Review log records th
   keeps 9504 × 6336 and a preview at `2560 / long edge` is 2560 × 1707 (IP5); equal recipes give equal bytes in one and
   in two processes (IP1, IP2); `linearSpaceFilter` runs after lens correction (IP9); the Vision mask is repeatable and
   size-dependent (IP7); a band differs from a whole render (IP8); two full-size 16-bit copies reach 3.95 GB (IP11).
-  **UNPROBED:** orientation 6/8 (IP6); a kernel compiled from a Metal string at run time (a JXA probe on 2026-12-19
-  ended in a crash of `osascript`, inconclusive: NE7's projection settles it, PC-7).
+  **UNPROBED:** orientation 6/8 (IP6); a kernel compiled from a Metal string at run time is **probed 2026-12-20** (NE7 projection: compiles and renders with
+  Command Line Tools only; the function must be `[[stitchable]]` inside `extern "C" { namespace coreimage { … } }`; the
+  colour-cube fallback is dropped, PC-7).
 - **Vision from Rust** is already in the repository: `crates/illustrate/src/vision.rs`
   (`VNGenerateForegroundInstanceMaskRequest` through `objc2-vision`), the shape `AppleAnalysis` follows.
 - **The existing renderer** the native output re-uses: `crates/infra/src/imaging/render.rs` `render_output` (decode,

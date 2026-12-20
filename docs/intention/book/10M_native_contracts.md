@@ -57,7 +57,11 @@ photos keep 10A, 10D MC-27/28 and 07B exactly as they are.
    Units: exposure 1/100 EV; temperature K and tint 1/10 (absent = as shot); slider controls (contrast, brightness,
    highlights, shadows, black, white, saturation, vibrance) whole steps −100…100; curve points `(x, y)` in 0…1000,
    at most 5 per curve, strictly increasing `x`; hue in whole degrees 0…359; sharpening amount 0…1000, radius 1/100 px,
-   threshold 1/10; noise reduction, detail and moiré 0…100. Subject and Background carry the same tonal controls.
+   threshold 1/10; noise reduction, detail and moiré 0…100. Subject and Background carry the same tonal controls,
+   **and also colour balance and the colour editor** (owner N15). **Colour editor range** (owner N15): `{hue, shift,
+   saturation, lightness}`: `hue` 0…359 whole degrees picks the colour the range acts on; `shift` −180…180 whole
+   degrees turns that colour's hue (Capture One's editor does this); `saturation`, `lightness` −100…100.
+   **Colour balance**: per zone (shadows, midtones, highlights) an `[r, g, b]` shift −100…100.
 3. **Merge.** Per control: the value from the latest layer that **holds** it, in the order look < session < photo; a
    layer that holds a control at its default value still sets it (a photo's explicit exposure 0 overrides the look's
    +0.31). A curve, the colour-balance wheel and the colour-editor range list are each one value (a layer that sets the
@@ -579,3 +583,6 @@ pixels.
   (MC-SR9 §6), the plate branch of the shadow ratio (MC-SR10 §7), the `camera_moved` reason (MC-SR12 §2). Kept: the
   wide plate, its registration for the set's outline and past the edge (MC-SR8 §5, MC-SR13), the method port with its
   optional plate, `plates.kind` with `shot` reserved. Ledger wording of M-SR9 adjusted in 14; R53. Card OD-1 closed.
+- **N15 (2026-12-20, owner).** Colour-editor ranges can turn a colour's hue (`shift` −180…180, beside `hue`,
+  `saturation`, `lightness`); Subject and Background also carry colour balance and the colour editor (MC-ND8 §2;
+  answers NE7 projection cards 1 and 2; R54).

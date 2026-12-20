@@ -2,7 +2,7 @@
 phase: NE7_adjustment_stack
 title: The adjustment stack in the Apple adapter — every control of the registry, Subject and Background through the stored mask, the matched transform, and masks stored once per analysis key
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-20 AMENDMENTS_REQUIRED; owner cards answered N15; L1–L24 folded in Amendments v2 by the orchestrator; no new round)
 implementer: default
 depends_on: [NE3_apple_engine, NE6_following_and_pinning]
 ---
@@ -108,5 +108,76 @@ table builders (pure).
   formula's numbers beyond the known-answer cases (rule 13).
 - The class B rows are run with `PSM_APPLE_TESTS=1`; C8(a) by the orchestrator with `PSM_TEST_RAW` (master plan §7.4).
 - M-ND4's 150 ms is measured, not asserted (NE14 records it; the work Mac decides).
+
+## Amendments v2 (projection r0, 2026-12-20; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE7_adjustment_stack_projection_r0.md` (L1–L24, owner cards 1 and 2). Owner answers
+(changelog N15, R54): **card 1 → A** (a colour-editor range can turn its colour's hue); **card 2 → Yes** (Subject and
+Background carry colour balance and the colour editor). Every other proposed routing is accepted; the binding wording:
+
+- **L1 (PC-7 settled).** Kernels are Metal source strings compiled once at `warm_up` / first use (`context.rs`), each
+  function `[[stitchable]]` inside `extern "C" { namespace coreimage { … } }` with `#include <CoreImage/CoreImage.h>`.
+  A compile failure is `Error::EngineUnavailable`; no colour-cube fallback. "Kernel route / cube size" leaves the
+  Delegated choices.
+- **L2.** The mapping matches on `spec.id` literals; an unknown id is `Error::ControlOutOfRange`; completeness is proven
+  by C1(b) iterating `CONTROLS`.
+- **L3.** Sharpening moves to `finish` as one luminance unsharp mask (amount, radius, threshold; threshold by a small
+  kernel); the RAW stage's `sharpnessAmount` is fixed at 0 (NE3 mapping change, covered by the version bump).
+  `vibrance` is the one registered control mapped to neutral on purpose; C1(b) names it. NE8/NE9 show no vibrance
+  slider (note added to those plans).
+- **L4.** Global exposure and white balance stay in the RAW stage and are never re-applied in `finish`. A Subject or
+  Background `exposure` is a linear gain 2^EV in `finish`; its `temperature`/`tint`, when held, is a white-balance
+  shift from the global effective neutral to the layer's value (null = no shift). The global effective neutral reaches
+  `finish` as a field on `LinearFrame` (domain file joins Files).
+- **L5.** A non-empty `baseline.tone_curve` runs through `curve_table` as the first curve, before the look's curves;
+  empty = identity. C2(c) adds: baseline tone curve (0,0),(1000,0) gives every channel 0.
+- **L6.** C2(b)'s frame: a 0…1 grey ramp plus six saturated hue patches. Its `finish`-stage controls, one value each:
+  contrast, brightness, highlights, shadows, black, white, saturation at +50 and −50; each curve (RGB, R, G, B, luma)
+  the S-curve (0,0),(250,150),(750,850),(1000,1000); colour balance midtones `[50,0,0]`; one colour-editor range on a
+  hue present in the frame with `shift +30` (outcome: that patch's hue moves by +30° ± 3°, other patches unchanged
+  ± 1) and one with `saturation −100`; sharpening amount 500. Outcome per control: the frame differs from neutral where
+  the control acts. C1(b) uses, for composite kinds, a 5-point curve at the corners, every wheel zone at ±100, and an
+  editor range at its extremes.
+- **L7.** C1(c) asserts `curve_at(points, 0.5) = 0.7 ± 1e-3` (`curve_at` joins Core mechanisms); the 256-entry table is
+  asserted only for monotonicity and range.
+- **L8.** Levels map (stated, not delegated): black `b` sets the input black point to `0.25·max(b,0)/100` (negative
+  `b` lifts the output floor to `0.25·|b|/100`); white `w` sets the input white point to `1 − 0.25·max(−w,0)/100`
+  (positive `w` lowers the output ceiling by `0.25·w/100`); linear between. C2(c)'s swapped-ends case is replaced by:
+  black +100 → a patch at input ≤ 0.25 gives 0; white −100 → a patch at input ≥ 0.75 gives 255.
+- **L9.** The mask is the frame's size; compare columns ≥ 2 px from the boundary, tolerance 1 per channel. C3(c) uses
+  Subject saturation −100. New **C3(d)** (owner card 2): Subject colour balance midtones `[50,0,0]` changes only the
+  masked half (other half equal to the unmasked render ± 1).
+- **L10.** `FinishRequest.mask: Option<MaskInput { analysis_key: String, mask: Mask }>` in
+  `crates/core/src/domain/develop.rs`. C5(c): both recorded requests carry `Some` with the row's `analysis_key` and
+  pixels equal to the stored PNG's; exactly one mask file exists.
+- **L11.** "Needs a mask" = any value in the resolved `subject` or `background` that differs from its registry
+  default; one named Core mechanism `needs_mask(&ResolvedRecipe) -> bool`.
+- **L12.** A render that needs a mask and finds no file for its `analysis_key` makes it on the lane first (rendition →
+  `subject_mask` → derived file, temp + rename), then renders. The `analyse_native` row is the durable prefetch,
+  claimed by the runtime and done at once when the file exists.
+- **L13.** `analyse_native` is queued in the same transaction as the photo's first `develop_native` row (shadow or
+  native), at that row's purpose. C5(a)'s input: an arrival with shadow previews on.
+- **L14.** The startup missing-mask check scans only `pinned` rows whose recipe `needs_mask`; Health text
+  `"<n> file rebuilt"` / `"<n> files rebuilt"`, per launch, level info. `HealthPage.tsx` (append the `derived` entry,
+  "Rebuilt files") joins Files.
+- **L15.** C5(c)'s output render: `DevelopLane::render_now(photo_id, LanePurpose::Output, …)` with
+  `RenderPurpose::Output` through `TestApp`'s develop handle.
+- **L16.** `FakeAnalysis::calls() -> usize` and `fail_all()`. C6(b): analysis fails every call, the render completes,
+  its request has `mask: None`.
+- **L17, L18.** Registry meanings as fixed in master plan §4.3 (channel-major `matched`, colour balance `[r,g,b]` per
+  zone).
+- **L19, L20 (owner N15).** `CONTROLS` changes in `crates/core/src/mechanisms/develop.rs` (joins Files): the
+  colour-editor range gains `shift` −180…180 (whole degrees), validated by `valid`; `colour_balance` and
+  `colour_editor` are held by Subject and Background layers. `hue_range_weight` picks by `hue`; `shift` rotates the
+  weighted pixels' hue. Edits to NE1's tests (`native/ne1_recipes.rs`) that follow from the new shape are declared
+  Deviations.
+- **L21 (delegated, recommended).** Curves, levels, colour balance and the colour editor act on sRGB-encoded values
+  clamped to 0…1 (as `matched`, MC-ND17 §3); recorded in `tonal.rs`.
+- **L22 (delegated).** Mask sampling: per-axis scale = frame size / mask size, centre-aligned, bilinear.
+- **L23.** Port `DerivedStore { mask(raw, key12) -> Option<Mask>, write_mask(…) }` in `ports/develop.rs`, implemented by
+  infra `DerivedFiles` (the `NativePreviewStore` precedent).
+- **L24.** The job reads the row's `analysis_key` and never writes it.
+- **Files** also gain `crates/apple-engine/src/raw.rs`, `context.rs`, `crates/integrations/src/lib.rs`,
+  `crates/infra/src/sqlite/develop.rs`. Read-first pointer for the control→filter mapping:
+  `docs/intention/improved-session-manager/native_image_engine_assessment.md` §5A. C4(b)'s trace is MC-ND17 §3 only.
 
 ## Review log

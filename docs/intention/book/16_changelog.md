@@ -1266,3 +1266,8 @@ the clean plate per template shot, the owner answered "yes".
 - 10L: SR3 and SR9 withdrawn, SR11 and SRS8 amended, SR17 added (R53). 10M: MC-SR7…MC-SR12 per-shot clauses struck
   through and marked anticipated. 14: M-SR9 wording. Plans SC1–SC11, the master plan and the status file re-scoped;
   SC10 keeps its id and becomes the wide plate on the phone. Status stays RATIFIED.
+
+N15. **2026-12-20 — Owner: the colour editor turns hues; Subject and Background get the colour tools.** Asked by NE7's
+projection (two cards), the owner chose: (1) each colour-editor range can turn its colour's hue, as Capture One's
+editor does (`{hue, shift −180…180, saturation, lightness}`); (2) Subject and Background layers also hold colour
+balance and the colour editor. 10M MC-ND8 §2 and 10K §The adjustment set amended; R54. Status stays RATIFIED.
