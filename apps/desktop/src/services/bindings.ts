@@ -733,6 +733,48 @@ export const commands = {
 	 *  lane for the calling window; answers its address at once (`develop_rendered` follows).
 	 */
 	developInteractive: (photoId: CommandId, layer: DevelopLayerDto, changes: DevelopChangesDto) => typedError<InteractiveAddressDto, CommandError>(__TAURI_INVOKE("develop_interactive", { photoId, layer, changes })),
+	/**  `looks_list()` (READ, `qk.looks()`; `looks_changed` invalidates it). */
+	looksList: () => typedError<LookViewDto_Serialize[], CommandError>(__TAURI_INVOKE("looks_list")),
+	/**
+	 *  `look_get(id)` (READ, `qk.look(id)`): the look, and with a reference photo its Original and
+	 *  the addresses of its Before (the camera baseline only) and After (the look's newest revision);
+	 *  both are asked of the lane now and announced by `develop_rendered`.
+	 */
+	lookGet: (id: CommandId) => typedError<LookDetailDto_Serialize, CommandError>(__TAURI_INVOKE("look_get", { id })),
+	/**  `baselines_list()` (READ, `qk.baselines()`): each camera's newest baseline. */
+	baselinesList: () => typedError<BaselineDto_Serialize[], CommandError>(__TAURI_INVOKE("baselines_list")),
+	/**  `look_create(name, from)` (ACTION): a new look, empty or holding look `from`'s layers. */
+	lookCreate: (name: string, from: CommandId | null) => typedError<LookViewDto_Serialize, CommandError>(__TAURI_INVOKE("look_create", { name, from })),
+	/**  `look_rename(id, name)` (ACTION): no new revision. */
+	lookRename: (id: CommandId, name: string) => typedError<LookViewDto_Serialize, CommandError>(__TAURI_INVOKE("look_rename", { id, name })),
+	/**  `look_save(id, layer, changes)` (ACTION): a new revision; the photos following it re-resolve. */
+	lookSave: (id: CommandId, layer: DevelopLayerDto, changes: DevelopChangesDto) => typedError<LookViewDto_Serialize, CommandError>(__TAURI_INVOKE("look_save", { id, layer, changes })),
+	/**  `look_duplicate(id)` (ACTION): "<name> copy" at revision 1. */
+	lookDuplicate: (id: CommandId) => typedError<LookViewDto_Serialize, CommandError>(__TAURI_INVOKE("look_duplicate", { id })),
+	/**  `look_remove(id)` (ACTION): `look_in_use` while anything names it. */
+	lookRemove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("look_remove", { id })),
+	/**  `look_set_reference(id, photo_id)` (ACTION): `null` clears it. */
+	lookSetReference: (id: CommandId, photoId: CommandId | null) => typedError<LookViewDto_Serialize, CommandError>(__TAURI_INVOKE("look_set_reference", { id, photoId })),
+	/**
+	 *  `look_match(id, approved_path)` (ACTION, MC-ND17): fits the look's `matched` from the chosen
+	 *  approved picture of its reference photo; `not_same_photo` when the frames differ by more
+	 *  than 1 %.
+	 */
+	lookMatch: (id: CommandId, approvedPath: string) => typedError<LookViewDto_Serialize, CommandError>(__TAURI_INVOKE("look_match", { id, approvedPath })),
+	/**  `look_clear_match(id)` (ACTION): a new revision without `matched`. */
+	lookClearMatch: (id: CommandId) => typedError<LookViewDto_Serialize, CommandError>(__TAURI_INVOKE("look_clear_match", { id })),
+	/**
+	 *  NE10 Task 5 (MC-ND9 §1, 10G §7): the look a type shot names (`null` = Settings' main look);
+	 *  later arrivals only. Its other presets stay.
+	 */
+	templateContainerLookSet: (containerId: CommandId, lookId: CommandId | null, requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_look_set", { containerId, lookId, requestId })),
+	/**
+	 *  NE10 Task 5 (MC-ND9 §1): a set's look of a type shot. `inherit` = the type shot's look
+	 *  (`look_id` ignored); else `look_id` (`null` = no look).
+	 */
+	templateRuleShotLookSet: (ruleId: CommandId, containerId: CommandId, inherit: boolean, lookId: CommandId | null, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_look_set", { ruleId, containerId, inherit, lookId, requestId })),
+	/**  NE10 Task 5 (MC-ND9 §1): the look of a set's added shot (`null` = none). */
+	templateRuleAddedShotLookSet: (shotId: CommandId, lookId: CommandId | null, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_added_shot_look_set", { shotId, lookId, requestId })),
 	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
@@ -979,6 +1021,29 @@ export type AttributeValueDto_Serialize = {
 export type AuthorDto = {
 	kind: string,
 	name: string,
+};
+
+/**  One camera's newest baseline (the Camera baseline card reads it). */
+export type BaselineDto = BaselineDto_Serialize | BaselineDto_Deserialize;
+
+/**  One camera's newest baseline (the Camera baseline card reads it). */
+export type BaselineDto_Deserialize = {
+	camera_key: string,
+	rev: number,
+	matrix: [([(number | null), (number | null), (number | null)]), ([(number | null), (number | null), (number | null)]), ([(number | null), (number | null), (number | null)])],
+	chart_edition: string,
+	delta_e_mean?: number | null,
+	delta_e_max?: number | null,
+};
+
+/**  One camera's newest baseline (the Camera baseline card reads it). */
+export type BaselineDto_Serialize = {
+	camera_key: string,
+	rev: number,
+	matrix: [([(number | null), (number | null), (number | null)]), ([(number | null), (number | null), (number | null)]), ([(number | null), (number | null), (number | null)])],
+	chart_edition: string,
+	delta_e_mean: number | null,
+	delta_e_max: number | null,
 };
 
 export type BatchQueuedDto = {
@@ -1744,6 +1809,62 @@ export type DevelopViewDto_Serialize = {
 	by_hand: boolean,
 	pin_state: PinStateDto,
 	controls: DevelopControlsDto,
+};
+
+/**
+ *  `development` (master plan §4.7; NE10 Task 5): the development source, the shadow previews
+ *  switch and Settings' main and condition looks (`null` = none).
+ */
+export type DevelopmentSettingsDto = DevelopmentSettingsDto_Serialize | DevelopmentSettingsDto_Deserialize;
+
+/**
+ *  `development` (master plan §4.7; NE10 Task 5): the development source, the shadow previews
+ *  switch and Settings' main and condition looks (`null` = none).
+ */
+export type DevelopmentSettingsDto_Deserialize = {
+	source: string,
+	shadow_previews: boolean,
+	main_look?: number | null,
+	condition_look?: number | null,
+};
+
+/**
+ *  `development` (master plan §4.7; NE10 Task 5): the development source, the shadow previews
+ *  switch and Settings' main and condition looks (`null` = none).
+ */
+export type DevelopmentSettingsDto_Serialize = {
+	source: string,
+	shadow_previews: boolean,
+	main_look: number | null,
+	condition_look: number | null,
+};
+
+/**
+ *  A partial `development` update: absent fields stay as stored; a look id must name a look
+ *  that exists and is not removed (`invalid_data`), `null` = none.
+ */
+export type DevelopmentSettingsPatchDto = DevelopmentSettingsPatchDto_Serialize | DevelopmentSettingsPatchDto_Deserialize;
+
+/**
+ *  A partial `development` update: absent fields stay as stored; a look id must name a look
+ *  that exists and is not removed (`invalid_data`), `null` = none.
+ */
+export type DevelopmentSettingsPatchDto_Deserialize = {
+	source?: string | null,
+	shadow_previews?: boolean | null,
+	main_look?: number | null,
+	condition_look?: number | null,
+};
+
+/**
+ *  A partial `development` update: absent fields stay as stored; a look id must name a look
+ *  that exists and is not removed (`invalid_data`), `null` = none.
+ */
+export type DevelopmentSettingsPatchDto_Serialize = {
+	source?: string,
+	shadow_previews?: boolean,
+	main_look?: number | null,
+	condition_look?: number | null,
 };
 
 export type DimensionFieldDto = {
@@ -2952,8 +3073,97 @@ export type LineDraftDto_Serialize = {
 	created_at: number,
 };
 
+export type LookDetailDto = LookDetailDto_Serialize | LookDetailDto_Deserialize;
+
+export type LookDetailDto_Deserialize = {
+	look: LookViewDto_Deserialize,
+	reference?: LookReferenceDto_Deserialize | null,
+};
+
+export type LookDetailDto_Serialize = {
+	look: LookViewDto_Serialize,
+	reference: LookReferenceDto_Serialize | null,
+};
+
 /**  NE8: where the photo's look came from. */
 export type LookOriginDto = "template_shot" | "settings_main" | "settings_condition" | "picked";
+
+/**
+ *  One place that names the look: `kind` is `template_shot`, `rule_shot` or `settings`;
+ *  `label` reads "Chair · Front", "Chair · Big ones · Front" or "Settings: main look".
+ */
+export type LookPlaceDto = {
+	kind: string,
+	label: string,
+};
+
+/**
+ *  The reference photo of `look_get`: its Original (Capture One's first preview, when it has
+ *  one) and the addresses its Before and After will be served at (`develop_rendered` follows).
+ */
+export type LookReferenceDto = LookReferenceDto_Serialize | LookReferenceDto_Deserialize;
+
+/**
+ *  The reference photo of `look_get`: its Original (Capture One's first preview, when it has
+ *  one) and the addresses its Before and After will be served at (`develop_rendered` follows).
+ */
+export type LookReferenceDto_Deserialize = {
+	photo_id: number,
+	original?: string | null,
+	before: InteractiveAddressDto,
+	after: InteractiveAddressDto,
+};
+
+/**
+ *  The reference photo of `look_get`: its Original (Capture One's first preview, when it has
+ *  one) and the addresses its Before and After will be served at (`develop_rendered` follows).
+ */
+export type LookReferenceDto_Serialize = {
+	photo_id: number,
+	original: string | null,
+	before: InteractiveAddressDto,
+	after: InteractiveAddressDto,
+};
+
+/**  A look's newest revision: its number and its three layers (control id → value). */
+export type LookRevisionDto = {
+	rev: number,
+	global: { [key in string]: any },
+	subject: { [key in string]: any },
+	background: { [key in string]: any },
+};
+
+/**
+ *  One entry of Settings › Looks. `matched`: `none`, `fitted` or `fitted_on_earlier_version`
+ *  ("Fitted on an earlier version of this look").
+ */
+export type LookViewDto = LookViewDto_Serialize | LookViewDto_Deserialize;
+
+/**
+ *  One entry of Settings › Looks. `matched`: `none`, `fitted` or `fitted_on_earlier_version`
+ *  ("Fitted on an earlier version of this look").
+ */
+export type LookViewDto_Deserialize = {
+	id: number,
+	name: string,
+	revision: LookRevisionDto,
+	matched: string,
+	where_used: WhereUsedDto,
+	reference_photo_id?: number | null,
+};
+
+/**
+ *  One entry of Settings › Looks. `matched`: `none`, `fitted` or `fitted_on_earlier_version`
+ *  ("Fitted on an earlier version of this look").
+ */
+export type LookViewDto_Serialize = {
+	id: number,
+	name: string,
+	revision: LookRevisionDto,
+	matched: string,
+	where_used: WhereUsedDto,
+	reference_photo_id: number | null,
+};
 
 export type MeasuringCloseReasonDto = "done" | "views_left" | "session_switched" | "rearmed" | "item_changed";
 
@@ -3713,6 +3923,11 @@ export type PresetsDto_Deserialize = {
 	shape?: string | null,
 	zoom: number,
 	frame_position: FramePositionDto,
+	/**
+	 *  NE10 (MC-ND9 §1): the look a photo placed in this shot is stamped with (absent =
+	 *  Settings' main look); set by the `…_look_set` commands, kept by a presets edit.
+	 */
+	look?: number | null,
 };
 
 export type PresetsDto_Serialize = {
@@ -3720,6 +3935,11 @@ export type PresetsDto_Serialize = {
 	shape: string | null,
 	zoom: number,
 	frame_position: FramePositionDto,
+	/**
+	 *  NE10 (MC-ND9 §1): the look a photo placed in this shot is stamped with (absent =
+	 *  Settings' main look); set by the `…_look_set` commands, kept by a presets edit.
+	 */
+	look?: number,
 };
 
 export type PresetsInput = PresetsInput_Serialize | PresetsInput_Deserialize;
@@ -4829,6 +5049,8 @@ export type SettingsDto_Deserialize = {
 	research?: ResearchSettingsDto_Deserialize | null,
 	/**  Settings → Phone (LV2); always present on read (the stored value or its default). */
 	phone?: PhoneSettingsDto | null,
+	/**  NE10: `development`, always present on read (the stored value or its default). */
+	development?: DevelopmentSettingsDto_Deserialize | null,
 };
 
 /**
@@ -4856,6 +5078,8 @@ export type SettingsDto_Serialize = {
 	research?: ResearchSettingsDto_Serialize,
 	/**  Settings → Phone (LV2); always present on read (the stored value or its default). */
 	phone?: PhoneSettingsDto,
+	/**  NE10: `development`, always present on read (the stored value or its default). */
+	development?: DevelopmentSettingsDto_Serialize,
 };
 
 /**  A partial update: absent fields stay as stored. */
@@ -4878,6 +5102,7 @@ export type SettingsPatchDto_Deserialize = {
 	export?: ExportSettingsDto | null,
 	research?: ResearchSettingsDto_Deserialize | null,
 	phone?: PhoneSettingsPatchDto_Deserialize | null,
+	development?: DevelopmentSettingsPatchDto_Deserialize | null,
 };
 
 /**  A partial update: absent fields stay as stored. */
@@ -4897,6 +5122,7 @@ export type SettingsPatchDto_Serialize = {
 	export?: ExportSettingsDto,
 	research?: ResearchSettingsDto_Serialize,
 	phone?: PhoneSettingsPatchDto_Serialize,
+	development?: DevelopmentSettingsPatchDto_Serialize,
 };
 
 export type SetupAnswerDto = SetupAnswerDto_Serialize | SetupAnswerDto_Deserialize;
@@ -5463,6 +5689,15 @@ export type VisualMatchDto_Serialize = {
 	title: string,
 	source: string,
 	thumbnail: string | null,
+};
+
+/**
+ *  Where a look is used: the places in order (template shots, rules, Settings) and how many
+ *  photos name it.
+ */
+export type WhereUsedDto = {
+	places: LookPlaceDto[],
+	photos: number,
 };
 
 export type WorkConnectionDto = WorkConnectionDto_Serialize | WorkConnectionDto_Deserialize;

@@ -165,6 +165,68 @@ pub trait DevelopStore: Send + Sync {
     ) -> Result<Vec<(i64, Option<RawInfo>)>>;
     /// Pinned recipes with a stored analysis key, for the launch repair of missing masks.
     fn pinned_mask_rows(&self) -> Result<Vec<(i64, String, String, String)>>;
+
+    // --- NE10: Settings › Looks (master plan §4.8; book `10M` MC-ND8 §1, MC-ND17) ---
+
+    /// A new look whose first revision also records how its `matched` was fitted.
+    fn create_look_fitted(
+        &self,
+        name: &str,
+        layers: &RecipeLayers,
+        matched: Option<&[f64]>,
+        fit: Option<&MatchFit>,
+        at: i64,
+    ) -> Result<Look>;
+    /// A new revision that also records how its `matched` was fitted (MC-ND17 §2).
+    fn save_look_fitted(
+        &self,
+        id: i64,
+        layers: &RecipeLayers,
+        matched: Option<&[f64]>,
+        fit: Option<&MatchFit>,
+        at: i64,
+    ) -> Result<LookRevision>;
+    /// How the revision's `matched` was fitted (`None`: no fit recorded).
+    fn look_fit(&self, id: i64, rev: i64) -> Result<Option<MatchFit>>;
+    /// Every look not removed, by id, each with its newest revision.
+    fn looks_listed(&self) -> Result<Vec<LookRecord>>;
+    /// One look with its newest revision, removed or not.
+    fn look_record(&self, id: i64) -> Result<Option<LookRecord>>;
+    fn set_look_reference(&self, id: i64, photo_id: Option<i64>) -> Result<()>;
+    /// Sets `removed_at`; the revisions stay (pinned photos may name them).
+    fn remove_look(&self, id: i64, at: i64) -> Result<()>;
+    /// The template shots and rules naming the look, and how many photos name it.
+    fn look_usage(&self, id: i64) -> Result<LookUsage>;
+    /// The newest baseline of every camera, by camera key.
+    fn baselines_newest(&self) -> Result<Vec<CameraBaseline>>;
+}
+
+/// MC-ND17 §2: how a look revision's `matched` was fitted.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct MatchFit {
+    /// The look revision `X` was rendered with.
+    pub fitted_on_look_rev: i64,
+    /// The reference photo's RAW hash.
+    pub raw_hash: String,
+    /// SHA-256 of the approved picture's file (`Y`).
+    pub approved_sha256: String,
+}
+
+/// A look as Settings › Looks reads it: its newest revision and its own fields.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LookRecord {
+    pub look: Look,
+    pub reference_photo_id: Option<i64>,
+    pub removed_at: Option<i64>,
+}
+
+/// Where a look is used (NE10 Task 1): template shots (`"<template> · <shot>"`) and rules
+/// (`"<template> · <rule> · <shot>"`) in that order, and how many photos name it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LookUsage {
+    pub template_shots: Vec<String>,
+    pub rule_shots: Vec<String>,
+    pub photos: i64,
 }
 
 /// Which develop rows a new revision can reach (MC-ND9 §3).

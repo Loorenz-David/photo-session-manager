@@ -10,6 +10,7 @@ pub mod history;
 pub mod illustrations;
 pub mod items;
 pub mod labels;
+pub mod looks;
 pub mod measuring;
 pub mod phone;
 pub mod photos;

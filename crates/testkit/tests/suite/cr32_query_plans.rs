@@ -353,6 +353,18 @@ pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
         AllowKind::Start,
         "NE4 Task 4: the missing native preview check, once per App build when an engine is bound (and when one is bound later)",
     ),
+    (
+        "crates/infra/src/sqlite/develop.rs",
+        "SELECT id FROM looks WHERE removed_at IS NULL ORDER BY id",
+        AllowKind::List,
+        "Settings › Looks: the list of every look not removed (NE10 `looks_list`)",
+    ),
+    (
+        "crates/infra/src/sqlite/develop.rs",
+        "SELECT DISTINCT camera_key FROM camera_baselines ORDER BY camera_key",
+        AllowKind::List,
+        "Settings › Looks: the Camera baseline card lists every camera with a baseline (NE10 `baselines_list`)",
+    ),
 ];
 
 /// DB1 (d): statements the check cannot plan (file, text the statement contains, reason).

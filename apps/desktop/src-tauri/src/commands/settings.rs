@@ -128,6 +128,48 @@ pub struct ConditionLevelDto {
     pub choice: Option<String>,
 }
 
+/// `development` (master plan §4.7; NE10 Task 5): the development source, the shadow previews
+/// switch and Settings' main and condition looks (`null` = none).
+#[derive(Serialize, Deserialize, Type, Clone)]
+pub struct DevelopmentSettingsDto {
+    pub source: String,
+    pub shadow_previews: bool,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub main_look: Option<i64>,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub condition_look: Option<i64>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(d).map(Some)
+}
+
+/// A partial `development` update: absent fields stay as stored; a look id must name a look
+/// that exists and is not removed (`invalid_data`), `null` = none.
+#[derive(Serialize, Deserialize, Type, Clone, Default)]
+pub struct DevelopmentSettingsPatchDto {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_previews: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[specta(type = Option<Option<specta_typescript::Number>>)]
+    pub main_look: Option<Option<i64>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[specta(type = Option<Option<specta_typescript::Number>>)]
+    pub condition_look: Option<Option<i64>>,
+}
+
 /// `settings.json` as shown in the settings screen (ch12 §Settings). `preview_delay_s` is the
 /// stored value; `effective_preview_delay_s` is the value clamped to 10–30 s (MC-17).
 #[derive(Serialize, Deserialize, Type)]
@@ -155,6 +197,9 @@ pub struct SettingsDto {
     /// Settings → Phone (LV2); always present on read (the stored value or its default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phone: Option<PhoneSettingsDto>,
+    /// NE10: `development`, always present on read (the stored value or its default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub development: Option<DevelopmentSettingsDto>,
 }
 
 /// A partial update: absent fields stay as stored.
@@ -190,6 +235,8 @@ pub struct SettingsPatchDto {
     pub research: Option<ResearchSettingsDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phone: Option<PhoneSettingsPatchDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub development: Option<DevelopmentSettingsPatchDto>,
 }
 
 fn to_dto(mut value: serde_json::Value) -> Result<SettingsDto, CommandError> {
@@ -197,6 +244,18 @@ fn to_dto(mut value: serde_json::Value) -> Result<SettingsDto, CommandError> {
     let research = psm_research::config::ResearchSettings::from_slot(value.get("research"));
     value["research"] = serde_json::to_value(research)
         .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?;
+    // NE10: the stored `development` block read tolerantly, every field present.
+    let development: psm_core::domain::develop::DevelopSettings = value
+        .get("development")
+        .cloned()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    value["development"] = serde_json::json!({
+        "source": development.source.as_str(),
+        "shadow_previews": development.shadow_previews,
+        "main_look": development.main_look,
+        "condition_look": development.condition_look,
+    });
     serde_json::from_value(value).map_err(|e| psm_core::Error::InvalidData(e.to_string()).into())
 }
 
@@ -247,6 +306,13 @@ pub async fn settings_set(
     state: State<'_, AppState>,
     patch: SettingsPatchDto,
 ) -> Result<SettingsDto, CommandError> {
+    // NE10 Task 5 (MC-ND9 §1): Settings' looks name looks that exist and are not removed.
+    if let Some(development) = &patch.development {
+        let app = state.handles()?;
+        for look in [development.main_look, development.condition_look] {
+            crate::commands::looks::check_look(app.store.as_ref(), look.flatten())?;
+        }
+    }
     let patch =
         serde_json::to_value(&patch).map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
     let saved = state.settings_set(&patch)?;

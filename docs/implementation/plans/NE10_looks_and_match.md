@@ -8,7 +8,7 @@ depends_on: [NE8_adjust_actions]
 ---
 # NE10 — Looks and Match to reference (book `10K` §What the photographer gets 4, MC-ND7; `10M` MC-ND17, MC-ND8 §1)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, codex; looks commands with where-used, template/settings look slots, Match to reference fit through the lane, C1–C7 green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE8_adjust_actions.md` reads APPROVED.)
@@ -96,3 +96,13 @@ including the flat-neighbourhood selection.
 - No model runs; `fit_matched` is deterministic.
 
 ## Review log
+
+### 2026-12-21 — implement r1 (codex)
+
+**Built.** `mechanisms/match_look.rs`: the ten-term per-channel fit (MC-ND17), flat-pixel rule, 384 px resize and frame check. Looks service and develop service: list with where-used, get, create (optionally from another look's layers), rename (no revision), save (new revision, propagation, one `LooksChanged`), duplicate, remove (refused with `look_in_use` while used), reference photo, Match, clear match. Eleven `looks_*`/`look_*` commands plus three template look commands, with settings `development.main_look`/`condition_look`. Before/After of the reference go to the lane as visible_preview. Frontend services, query keys, reads, bridge invalidation, read-guard entries and regenerated bindings. Tests: C4 unit tests in core, C1/C2/C3/C7 IPC tests in `ne_tests.rs`, C5/C6 in `testkit/suite/native/ne10_looks.rs`.
+
+**Assumptions.** `where_used` = `{places:[{kind,label}], photos}`. `look_create.from` copies layers, not `matched`. A `matched` with no fit record reads as `fitted`. A duplicate keeps the fit record (rev 1); the reference photo is not copied. X is rendered with `render_now` at VisiblePreview, and Y is resized to X's 384 px size. The flat rule applies to both pictures. Any image the `image` crate decodes is accepted. Template shots and settings refuse an unknown or removed look (`invalid_data`). Look names are trimmed, non-empty and at most 60 characters. The fit record is stored inside the `matched` column (`{"coefficients", "fit"}`; plain arrays still read), because the domain and schema files are outside the perimeter.
+
+**Deviations.** `infra/imaging/mod.rs::read_approved` (the image decode lives in infra; the desktop crate has `image` only as a dev-dependency). `commands/mod.rs` registers the module. `cr32_query_plans.rs` has two ALLOWED list scans. The gate's workspace test run was split into the testkit run plus the rest because of the 10-minute command limit.
+
+**Notes.** serde_json without `float_roundtrip` reads stored f64 values back up to 1 ULP off. This is pre-existing and affects every stored float, including the baseline matrix; suggested for the backlog. Seven testkit tests (lv2_c28b, p60 c4b, p63 c1a/c3a, ucn_settings_log ×3) failed under full-suite load and passed when their files were re-run alone (25/25).

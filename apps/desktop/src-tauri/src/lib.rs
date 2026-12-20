@@ -3868,6 +3868,20 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::develop::develop_save_as_look,
         commands::develop::develop_session_layer_set,
         commands::develop::develop_interactive::<tauri::Wry>,
+        commands::looks::looks_list,
+        commands::looks::look_get::<tauri::Wry>,
+        commands::looks::baselines_list,
+        commands::looks::look_create,
+        commands::looks::look_rename,
+        commands::looks::look_save,
+        commands::looks::look_duplicate,
+        commands::looks::look_remove,
+        commands::looks::look_set_reference,
+        commands::looks::look_match,
+        commands::looks::look_clear_match,
+        commands::templates::template_container_look_set,
+        commands::templates::template_rule_shot_look_set,
+        commands::templates::template_rule_added_shot_look_set,
     ]))
 }
 

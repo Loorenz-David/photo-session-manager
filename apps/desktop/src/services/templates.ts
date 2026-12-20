@@ -1,5 +1,5 @@
 import { open } from '@tauri-apps/plugin-dialog';
-import { commands, type TemplateDto_Serialize, type TemplateSummaryDto, type TemplateViewDto_Serialize } from './bindings';
+import { commands, type RuleDto_Serialize, type TemplateDto_Serialize, type TemplateSummaryDto, type TemplateViewDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 import type { ReviewResult } from './photos';
 
@@ -26,6 +26,18 @@ export async function setExample(id: number, source: string): Promise<Template> 
 export async function reorderContainers(id: number, ids: number[], requestId?: string): Promise<Template> { return unwrap(await commands.templateContainersReorder(id, ids, requestId ?? null)); }
 export async function setShootingOrder(id: number, ids: number[], requestId?: string): Promise<Template> { return unwrap(await commands.templateShootingOrderSet(id, ids, requestId ?? null)); }
 export async function setPresets(id: number, presets: Presets, requestId?: string): Promise<Template> { return unwrap(await commands.templateContainerPresetsSet(id, presets, requestId ?? null)); }
+/** NE10 (MC-ND9 §1): the look a type shot names (`null` = Settings' main look); later arrivals only. */
+export async function setShotLook(containerId: number, lookId: number | null, requestId?: string): Promise<Template> {
+  return unwrap(await commands.templateContainerLookSet(containerId, lookId, requestId ?? null));
+}
+/** NE10: a set's look of a type shot: `inherit` = the type shot's; else `lookId` (`null` = no look). */
+export async function setRuleShotLook(ruleId: number, containerId: number, inherit: boolean, lookId: number | null, requestId?: string): Promise<RuleDto_Serialize[]> {
+  return unwrap(await commands.templateRuleShotLookSet(ruleId, containerId, inherit, lookId, requestId ?? null));
+}
+/** NE10: the look of a set's added shot (`null` = none). */
+export async function setAddedShotLook(shotId: number, lookId: number | null, requestId?: string): Promise<RuleDto_Serialize[]> {
+  return unwrap(await commands.templateRuleAddedShotLookSet(shotId, lookId, requestId ?? null));
+}
 export async function pickExampleFiles(): Promise<string[]> {
   const chosen = await open({ multiple: true, directory: false, title: 'Add example photos', filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp'] }] });
   if (!chosen) return [];

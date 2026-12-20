@@ -40,6 +40,11 @@ pub struct PresetsDto {
     pub shape: Option<String>,
     pub zoom: u8,
     pub frame_position: FramePositionDto,
+    /// NE10 (MC-ND9 §1): the look a photo placed in this shot is stamped with (absent =
+    /// Settings' main look); set by the `…_look_set` commands, kept by a presets edit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub look: Option<i64>,
 }
 #[derive(Deserialize, Type)]
 pub struct PresetsInput {
@@ -154,6 +159,7 @@ impl From<Container> for ContainerDto {
                     x: c.presets.frame_position.x,
                     y: c.presets.frame_position.y,
                 },
+                look: c.presets.look,
             },
             name: c.name,
             description: c.description,
@@ -595,6 +601,36 @@ pub async fn template_container_presets_set(
         psm_integrations::instant::EditorTarget::Container(container_id.0),
         request_id,
         move |s| s.container_presets_set(container_id.0, presets.into_presets()?),
+    )
+    .await
+}
+/// NE10 Task 5: a look a template shot names exists and is not removed (`invalid_data`).
+fn check_look(
+    state: &State<'_, AppState>,
+    look: Option<i64>,
+) -> std::result::Result<(), CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    crate::commands::looks::check_look(app.store.as_ref(), look).map_err(CommandError::from)
+}
+
+/// NE10 Task 5 (MC-ND9 §1, 10G §7): the look a type shot names (`null` = Settings' main look);
+/// later arrivals only. Its other presets stay.
+#[tauri::command]
+#[specta::specta]
+pub async fn template_container_look_set(
+    state: State<'_, AppState>,
+    container_id: CommandId,
+    look_id: Option<CommandId>,
+    request_id: Option<String>,
+) -> std::result::Result<TemplateDto, CommandError> {
+    let look = look_id.map(|id| id.0);
+    check_look(&state, look)?;
+    editor_run(
+        state,
+        "template_container_look_set",
+        psm_integrations::instant::EditorTarget::Container(container_id.0),
+        request_id,
+        move |s| s.container_look_set(container_id.0, look),
     )
     .await
 }
@@ -1110,6 +1146,53 @@ pub async fn template_rule_type_label_set(
         psm_integrations::instant::EditorTarget::Rule(rule_id.0),
         request_id,
         move |s| s.rule_type_label_set(rule_id.0, container_id.0, &name, &description),
+    )
+    .await
+}
+/// NE10 Task 5 (MC-ND9 §1): a set's look of a type shot. `inherit` = the type shot's look
+/// (`look_id` ignored); else `look_id` (`null` = no look).
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shot_look_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    container_id: CommandId,
+    inherit: bool,
+    look_id: Option<CommandId>,
+    request_id: Option<String>,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    let look = if inherit {
+        None
+    } else {
+        Some(look_id.map(|id| id.0))
+    };
+    check_look(&state, look.flatten())?;
+    rules_editor_run(
+        state,
+        "template_rule_shot_look_set",
+        psm_integrations::instant::EditorTarget::Rule(rule_id.0),
+        request_id,
+        move |s| s.rule_shot_look_set(rule_id.0, container_id.0, look),
+    )
+    .await
+}
+/// NE10 Task 5 (MC-ND9 §1): the look of a set's added shot (`null` = none).
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_added_shot_look_set(
+    state: State<'_, AppState>,
+    shot_id: CommandId,
+    look_id: Option<CommandId>,
+    request_id: Option<String>,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    let look = look_id.map(|id| id.0);
+    check_look(&state, look)?;
+    rules_editor_run(
+        state,
+        "template_rule_added_shot_look_set",
+        psm_integrations::instant::EditorTarget::Shot(shot_id.0),
+        request_id,
+        move |s| s.rule_added_shot_look_set(shot_id.0, look),
     )
     .await
 }

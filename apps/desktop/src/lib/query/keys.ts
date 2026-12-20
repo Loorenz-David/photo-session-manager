@@ -170,4 +170,10 @@ export const qk = {
   develop: (photoId: number) => ['develop', photoId] as const,
   /** NE8: the control registry (`develop_controls`; fixed for the app's run). */
   developControls: () => ['develop', 'controls'] as const,
+  /** NE10 (master plan §4.8): Settings › Looks' list (`looks_changed` invalidates it). */
+  looks: () => ['looks', 'list'] as const,
+  /** NE10: one look with its reference photo's Before / After (`looks_changed` invalidates every kept one). */
+  look: (id: number) => ['looks', 'look', id] as const,
+  /** NE10: each camera's newest baseline. */
+  baselines: () => ['looks', 'baselines'] as const,
 };

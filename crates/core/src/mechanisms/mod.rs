@@ -17,6 +17,7 @@ pub mod house_sku;
 pub mod illustrations;
 pub mod labels;
 pub mod lengths;
+pub mod match_look;
 pub mod measuring;
 pub mod missing;
 pub mod name_key;

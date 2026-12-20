@@ -15,6 +15,12 @@
 //! layer), adjust with one undo step per gesture, the actions on several photos as one step,
 //! Save as look, the session layer's changes, and the recipe of an unsaved interactive change.
 //! Nothing here waits for a render.
+//!
+//! NE10 (book `10K` §Design 4, MC-ND7; `10M` MC-ND8 §1, §4, MC-ND17): the writes of Settings ›
+//! Looks (each a new revision or a field of the look, then `looks_changed`; a new revision
+//! reaches the photos following the look as any other), the reference photo's renderings
+//! (Before = the camera baseline only; After = the look's newest revision) and Match to
+//! reference.
 use crate::{
     Error, Result,
     domain::{
@@ -34,14 +40,16 @@ use crate::{
     },
     ports::{
         clock::Clock,
-        develop::{DevelopEngine, DevelopScope, DevelopStore, NativePreviewStore},
+        develop::{
+            DevelopEngine, DevelopLane, DevelopScope, DevelopStore, MatchFit, NativePreviewStore,
+        },
         events::EventSink,
         images::uid12,
         store::{Store, StoreTx},
     },
     services::{
         history::{DevelopChange, DevelopHook, History, Step, StepKind},
-        looks::LooksService,
+        looks::{ApprovedPicture, LookView, LooksService, MatchedState},
     },
 };
 use std::{
@@ -866,6 +874,264 @@ impl DevelopService {
         Ok(())
     }
 
+    // --- NE10: Settings › Looks (master plan §4.8) ---
+
+    fn looks_service(&self) -> LooksService<'_> {
+        LooksService::new(self.develop.as_ref())
+    }
+
+    /// `looks_list`: every look not removed, with where it is used (Settings' looks included).
+    pub fn looks_list(&self) -> Result<Vec<LookView>> {
+        self.looks_service().list(self.looks())
+    }
+
+    /// One look not removed, as `looks_list` shows it.
+    pub fn look_get(&self, id: LookId) -> Result<LookView> {
+        let looks = self.looks_service();
+        looks.view(looks.live(id)?, self.looks())
+    }
+
+    /// `baselines_list`: the newest baseline of every camera.
+    pub fn baselines(&self) -> Result<Vec<CameraBaseline>> {
+        self.looks_service().baselines()
+    }
+
+    /// `look_create(name, from)`: a new look at revision 1, empty, or holding the layers of
+    /// look `from`'s newest revision (not its `matched`).
+    pub fn look_create(&self, name: &str, from: Option<LookId>) -> Result<LookView> {
+        let name = look_name(name)?;
+        let looks = self.looks_service();
+        let layers = match from {
+            Some(id) => looks.live(id)?.look.revision.layers,
+            None => RecipeLayers::default(),
+        };
+        let created = looks.create(&name, &layers, None, self.clock.now_ms())?;
+        self.events.emit(AppEvent::LooksChanged);
+        self.look_get(created.id)
+    }
+
+    /// `look_rename` (MC-ND8 §4): the name only; no revision, nothing re-resolves.
+    pub fn look_rename(&self, id: LookId, name: &str) -> Result<LookView> {
+        let name = look_name(name)?;
+        let looks = self.looks_service();
+        looks.live(id)?;
+        looks.rename(id, &name)?;
+        self.events.emit(AppEvent::LooksChanged);
+        self.look_get(id)
+    }
+
+    /// `look_save(id, layer, changes)` (MC-ND8 §1, MC-ND9 §3, MC-ND17 §4): `changes` (control id
+    /// → value, `null` = not held) on the newest revision's `layer`, saved as a new revision that
+    /// keeps `matched` and the record of its fit; the photos following the look re-resolve.
+    pub fn look_save_changes(
+        &self,
+        id: LookId,
+        layer: LayerName,
+        changes: &Layer,
+    ) -> Result<LookView> {
+        validate_changes(changes, layer)?;
+        let record = self.looks_service().live(id)?;
+        let revision = record.look.revision;
+        let mut layers = revision.layers.clone();
+        apply_changes(layer_mut(&mut layers, layer), changes);
+        let fit = self.develop.look_fit(id, revision.rev)?;
+        self.save_look_fitted(id, &layers, revision.matched.as_deref(), fit.as_ref())?;
+        self.look_get(id)
+    }
+
+    /// `look_duplicate` (MC-ND8 §4): a new look "<name> copy" at revision 1 with the newest
+    /// revision's layers and `matched` (still fitted when the original's is).
+    pub fn look_duplicate(&self, id: LookId) -> Result<LookView> {
+        let looks = self.looks_service();
+        let record = looks.live(id)?;
+        let state = looks.matched_state(&record.look)?;
+        let revision = &record.look.revision;
+        let fit = self
+            .develop
+            .look_fit(id, revision.rev)?
+            .map(|fit| MatchFit {
+                // The copy's revision 1 holds the layers; 0 names no revision ("earlier").
+                fitted_on_look_rev: if state == MatchedState::Fitted { 1 } else { 0 },
+                ..fit
+            });
+        let created = looks.create_fitted(
+            &format!("{} copy", record.look.name),
+            &revision.layers,
+            revision.matched.as_deref(),
+            fit.as_ref(),
+            self.clock.now_ms(),
+        )?;
+        self.events.emit(AppEvent::LooksChanged);
+        self.look_get(created.id)
+    }
+
+    /// `look_remove` (NE10 Task 2): refused with `LookInUse` while a template shot, a rule,
+    /// Settings or any photo names the look; else `removed_at` is set and its revisions stay
+    /// readable (pinned photos may name them).
+    pub fn look_remove(&self, id: LookId) -> Result<()> {
+        let looks = self.looks_service();
+        looks.live(id)?;
+        if looks.where_used(id, self.looks())?.in_use() {
+            return Err(Error::LookInUse);
+        }
+        self.develop.remove_look(id, self.clock.now_ms())?;
+        self.events.emit(AppEvent::LooksChanged);
+        Ok(())
+    }
+
+    /// `look_set_reference(id, photo_id)`: the photo its Before / After and Match use.
+    pub fn look_set_reference(&self, id: LookId, photo_id: Option<i64>) -> Result<LookView> {
+        self.looks_service().live(id)?;
+        if let Some(photo_id) = photo_id {
+            self.store.photo(photo_id)?;
+        }
+        self.develop.set_look_reference(id, photo_id)?;
+        self.events.emit(AppEvent::LooksChanged);
+        self.look_get(id)
+    }
+
+    /// `look_clear_match(id)`: a new revision without `matched`.
+    pub fn look_clear_match(&self, id: LookId) -> Result<LookView> {
+        let record = self.looks_service().live(id)?;
+        self.save_look_fitted(id, &record.look.revision.layers, None, None)?;
+        self.look_get(id)
+    }
+
+    /// A new revision with the record of its fit, the photos following the look re-resolved,
+    /// then `looks_changed` once.
+    fn save_look_fitted(
+        &self,
+        id: LookId,
+        layers: &RecipeLayers,
+        matched: Option<&[f64]>,
+        fit: Option<&MatchFit>,
+    ) -> Result<LookRevision> {
+        let revision =
+            self.looks_service()
+                .save_fitted(id, layers, matched, fit, self.clock.now_ms())?;
+        self.propagate(DevelopScope::Look(id), LayerChange::Look, None);
+        self.events.emit(AppEvent::LooksChanged);
+        Ok(revision)
+    }
+
+    /// NE10 Task 4 (10K §Design 4): the look's reference photo and the render specs of its
+    /// Before (the camera baseline only) and After (the look's newest revision, `matched`
+    /// included), at purpose preview. `None` while the look has no reference photo.
+    pub fn look_reference_specs(
+        &self,
+        id: LookId,
+    ) -> Result<Option<(i64, RenderSpec, RenderSpec)>> {
+        let record = self.looks_service().live(id)?;
+        let Some(photo_id) = record.reference_photo_id else {
+            return Ok(None);
+        };
+        let before = self.reference_spec(photo_id, None, None)?;
+        let revision = &record.look.revision;
+        let after =
+            self.reference_spec(photo_id, Some(&revision.layers), revision.matched.clone())?;
+        Ok(Some((photo_id, before, after)))
+    }
+
+    /// MC-ND17 §1's `X`: the reference photo with the look's newest revision **without**
+    /// `matched`, at purpose preview.
+    pub fn look_match_spec(&self, id: LookId) -> Result<(i64, RenderSpec)> {
+        let record = self.looks_service().live(id)?;
+        let photo_id = record
+            .reference_photo_id
+            .ok_or_else(|| Error::InvalidData("the look has no reference photo".into()))?;
+        let spec = self.reference_spec(photo_id, Some(&record.look.revision.layers), None)?;
+        Ok((photo_id, spec))
+    }
+
+    /// `look_match(id, approved)` (MC-ND17 §1–§2): `X` rendered on the lane, the frames compared
+    /// (`NotSamePhoto` beyond 1 %), both resized to 384 px on the long edge, the ten-term fit,
+    /// then a new revision holding the 30 numbers, the revision it was fitted on, the reference
+    /// photo's RAW hash and the approved file's SHA-256. Nothing is stored on a refusal.
+    pub fn look_match(
+        &self,
+        id: LookId,
+        lane: &dyn DevelopLane,
+        approved: &ApprovedPicture,
+    ) -> Result<LookView> {
+        use crate::mechanisms::match_look::{fit_matched, match_size, resize, rgb_of, same_frame};
+        let record = self.looks_service().live(id)?;
+        let (photo_id, spec) = self.look_match_spec(id)?;
+        let raw_hash = self
+            .store
+            .photo(photo_id)?
+            .raw_hash
+            .ok_or_else(|| Error::NotFound(format!("{HASH_PENDING}: photo {photo_id}")))?;
+        let x = rgb_of(&lane.render_now(photo_id, LanePurpose::VisiblePreview, spec)?)?;
+        let y = &approved.image;
+        if !same_frame((x.width, x.height), (y.width, y.height)) {
+            return Err(Error::NotSamePhoto);
+        }
+        let (width, height) = match_size(x.width, x.height);
+        let matched = fit_matched(&resize(&x, width, height)?, &resize(y, width, height)?)?;
+        let revision = &record.look.revision;
+        self.save_look_fitted(
+            id,
+            &revision.layers,
+            Some(&matched.to_vec()),
+            Some(&MatchFit {
+                fitted_on_look_rev: revision.rev,
+                raw_hash,
+                approved_sha256: approved.sha256.clone(),
+            }),
+        )?;
+        self.look_get(id)
+    }
+
+    /// The reference photo resolved on the camera's newest baseline and `look` alone (no session
+    /// layer, no photo layer), on the current engine, at purpose preview.
+    fn reference_spec(
+        &self,
+        photo_id: i64,
+        look: Option<&RecipeLayers>,
+        matched: Option<Vec<f64>>,
+    ) -> Result<RenderSpec> {
+        let row = self.get(photo_id)?;
+        self.cache_raw_info(&row)?;
+        let mut out = None;
+        // Reads only: the row's RAW facts are cached above.
+        self.store.transaction(&mut |tx| {
+            let photo = tx.photo(photo_id)?;
+            let row = tx
+                .photo_develop(photo_id)?
+                .ok_or_else(|| Error::NotFound(format!("develop row of photo {photo_id}")))?;
+            let raw_hash = photo
+                .raw_hash
+                .clone()
+                .ok_or_else(|| Error::NotFound(format!("{HASH_PENDING}: photo {photo_id}")))?;
+            let identity = self.engine.identity()?;
+            let info = raw_info_in(tx, self.engine.as_ref(), &photo, &row)?;
+            let camera = camera_key(info.make.as_deref(), info.model.as_deref());
+            let baseline = if camera == "UNKNOWN" {
+                None
+            } else {
+                tx.develop_baseline(&camera, None)?
+            };
+            let (width, height) = info.preview_size();
+            let empty = RecipeLayers::default();
+            let recipe = resolve(
+                &camera,
+                baseline.as_ref(),
+                [look.unwrap_or(&empty), &empty, &empty],
+                matched.clone(),
+                identity.clone(),
+                analysis_key(&raw_hash, &identity, [width, height]),
+            );
+            out = Some(RenderSpec {
+                raw: PathBuf::from(&photo.raw_path),
+                recipe,
+                studio_cleanup: CLEANUP_OFF.into(),
+                purpose: RenderPurpose::Preview,
+            });
+            Ok(())
+        })?;
+        out.ok_or_else(|| Error::InvalidData("no reference recipe".into()))
+    }
+
     // --- NE6: confirmation (MC-ND9 §2, R-N2; projection L2) ---
 
     /// MC-ND9 §2 "confirmation", inside the confirmation's transaction: the photo is `pinned`
@@ -1052,6 +1318,15 @@ impl DevelopService {
 }
 
 // --- NE8: the wire's changes and the view's controls ---
+
+/// A look's name: trimmed, not empty, at most 60 characters (as a template shot's).
+fn look_name(name: &str) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 60 {
+        return Err(Error::InvalidValue("look name".into()));
+    }
+    Ok(name.to_owned())
+}
 
 /// The layer of `layers` a change is written to.
 fn layer_mut(layers: &mut RecipeLayers, layer: LayerName) -> &mut Layer {

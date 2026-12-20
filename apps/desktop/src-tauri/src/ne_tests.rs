@@ -488,3 +488,460 @@ mod ne8 {
         }
     }
 }
+
+// --- NE10 (book `10K` §Design 4, MC-ND7; `10M` MC-ND8 §1, §4, MC-ND9 §1, §6, MC-ND10 §2):
+// Settings › Looks' commands, the look of a template shot through the template commands, and
+// Settings' looks through `settings_set`, through Tauri's IPC ---
+
+mod ne10 {
+    use crate::{commands, state::AppState};
+    use psm_core::{
+        domain::{
+            develop::{LanePurpose, LaneRequest, LookId, RecipeLayers, RenderPurpose, RenderSpec},
+            photo::{NewPhoto, PhotoSource},
+        },
+        events::AppEvent,
+        mechanisms::hash::sha256_file,
+        ports::{
+            clock::Clock,
+            develop::{DevelopLane, DevelopStore},
+        },
+        services::{develop::ShadowStart, looks::LooksService, templates::TemplatesService},
+    };
+    use psm_infra::{imaging::ImageOpsImpl, sqlite::store::SqliteStore};
+    use psm_integrations::develop::DevelopRuntime;
+    use psm_testkit::{
+        TestApp,
+        fake_develop::{FakeDevelopEngine, SyntheticScene},
+        test_app::CollectingEventSink,
+    };
+    use serde_json::{Value, json};
+    use std::sync::Arc;
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{
+        ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+        webview::InvokeRequest,
+    };
+
+    type Window = tauri::WebviewWindow<tauri::test::MockRuntime>;
+
+    fn call(w: &Window, cmd: &str, args: Value) -> Result<Value, Value> {
+        get_ipc_response(
+            w,
+            InvokeRequest {
+                cmd: cmd.into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: InvokeBody::Json(args),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|body| match body {
+            InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+            InvokeResponseBody::Raw(_) => panic!("raw"),
+        })
+    }
+
+    /// What a test keeps once the app is handed to Tauri.
+    struct Ipc {
+        _app: tauri::App<tauri::test::MockRuntime>,
+        w: Window,
+        lane: Arc<DevelopRuntime>,
+        events: Arc<CollectingEventSink>,
+        engine: Arc<FakeDevelopEngine>,
+        store: Arc<SqliteStore>,
+    }
+
+    fn mock(app: psm_integrations::App) -> (tauri::App<tauri::test::MockRuntime>, Window) {
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::looks::looks_list,
+                commands::looks::look_get,
+                commands::looks::look_save,
+                commands::looks::look_rename,
+                commands::looks::look_duplicate,
+                commands::looks::look_remove,
+                commands::settings::settings_set,
+                commands::settings::settings_get,
+                commands::templates::template_container_look_set,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        (tauri_app, w)
+    }
+
+    /// Hands `a`'s app to Tauri (the temp folder is returned to keep it alive).
+    fn ipc(a: TestApp) -> (tempfile::TempDir, Ipc) {
+        let (lane, events, engine, store) = (
+            a.app.develop.clone(),
+            a.events.clone(),
+            a.fake_engine.clone(),
+            a.app.store.clone(),
+        );
+        let TestApp { dir, app, .. } = a;
+        let (tauri_app, w) = mock(app);
+        (
+            dir,
+            Ipc {
+                _app: tauri_app,
+                w,
+                lane,
+                events,
+                engine,
+                store,
+            },
+        )
+    }
+
+    fn contrast(value: i64) -> RecipeLayers {
+        RecipeLayers {
+            global: [("contrast".to_string(), json!(value))].into(),
+            ..Default::default()
+        }
+    }
+
+    fn look(a: &TestApp, name: &str, value: i64, matched: Option<&[f64]>) -> LookId {
+        LooksService::new(a.app.store.as_ref())
+            .create(name, &contrast(value), matched, a.clock.now_ms())
+            .unwrap()
+            .id
+    }
+
+    /// A photo of a synthetic scene in a new session, native (no shadow preview queued),
+    /// resolved; stamped with Settings' main look as any new photo.
+    fn photo(a: &TestApp, name: &str) -> i64 {
+        let session = a
+            .items()
+            .create_local(name, name, "object", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        let raw = SyntheticScene::new(64, 48)
+            .with_field(8, 8, 20, 20, [200, 40, 40])
+            .write(&a.capture_root().join(format!("ne10-{name}")), name)
+            .unwrap();
+        let photo = a
+            .store()
+            .photo_insert_or_get(NewPhoto {
+                session_id: session,
+                raw_path: raw.to_string_lossy().into_owned(),
+                raw_hash: Some(sha256_file(&raw).unwrap()),
+                captured_at: None,
+                source: PhotoSource::Capture,
+                created_at: a.clock.now_ms(),
+            })
+            .unwrap();
+        rusqlite::Connection::open(a.app.paths.db())
+            .unwrap()
+            .execute(
+                "UPDATE photo_develop SET source='native' WHERE photo_id=?1",
+                [photo.id],
+            )
+            .unwrap();
+        a.app.develop_service.resolve(photo.id).unwrap();
+        photo.id
+    }
+
+    fn templates(a: &TestApp) -> TemplatesService<'_> {
+        TemplatesService::new(
+            a.store(),
+            a.clock.as_ref(),
+            &ImageOpsImpl,
+            a.app.paths.root.join("templates"),
+        )
+    }
+
+    /// Template "Chair" with one shot named "Front"; the shot's container id.
+    fn chair_front(a: &TestApp) -> i64 {
+        let t = templates(a).create("Chair").unwrap();
+        templates(a).container_add(t.id, None).unwrap();
+        let front = templates(a).get("Chair").unwrap().unwrap().containers[0].id;
+        templates(a)
+            .container_label_set(front, "Front", "")
+            .unwrap();
+        front
+    }
+
+    fn listed(t: &Ipc, id: LookId) -> Option<Value> {
+        call(&t.w, "looks_list", json!({}))
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["id"] == json!(id))
+            .cloned()
+    }
+
+    fn looks_changed(t: &Ipc) -> usize {
+        t.events
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| matches!(e, AppEvent::LooksChanged))
+            .count()
+    }
+
+    // NE10·C1 — the looks list, save, rename and duplicate
+
+    #[test]
+    fn ne10_c1a_looks_list_says_where_a_look_is_used() {
+        let mut a = TestApp::with_fake_document().unwrap();
+        let a_look = look(&a, "A", 10, None);
+        let front = chair_front(&a);
+        templates(&a)
+            .container_look_set(front, Some(a_look))
+            .unwrap();
+        a.settings_set(&json!({"development": {"main_look": a_look}}))
+            .unwrap();
+        for name in ["P1", "P2", "P3"] {
+            photo(&a, name);
+        }
+        let (_dir, t) = ipc(a);
+        let entry = listed(&t, a_look).unwrap();
+        assert_eq!(
+            entry["where_used"],
+            json!({
+                "places": [
+                    {"kind": "template_shot", "label": "Chair · Front"},
+                    {"kind": "settings", "label": "Settings: main look"},
+                ],
+                "photos": 3,
+            })
+        );
+    }
+
+    #[test]
+    fn ne10_c1b_look_save_makes_a_revision_announces_once_and_re_resolves_followers() {
+        let mut a = TestApp::with_fake_document().unwrap();
+        let a_look = look(&a, "A", 10, None);
+        a.settings_set(&json!({"development": {"main_look": a_look}}))
+            .unwrap();
+        let follower = photo(&a, "F");
+        let (_dir, t) = ipc(a);
+        let before = t.store.photo_develop(follower).unwrap().unwrap();
+        assert_eq!(before.look_id, Some(a_look));
+        let announced = looks_changed(&t);
+        let answer = call(
+            &t.w,
+            "look_save",
+            json!({"id": a_look, "layer": "global", "changes": {"contrast": 20}}),
+        )
+        .unwrap();
+        assert_eq!(answer["revision"]["rev"], json!(2));
+        assert_eq!(answer["revision"]["global"], json!({"contrast": 20}));
+        assert_eq!(looks_changed(&t), announced + 1);
+        let after = t.store.photo_develop(follower).unwrap().unwrap();
+        assert_eq!(after.look_rev, Some(2));
+        assert_eq!(after.adjusted_gen, before.adjusted_gen + 1);
+        let recipe: Value = serde_json::from_str(after.resolved_json.as_deref().unwrap()).unwrap();
+        assert_eq!(recipe["develop"]["contrast"], json!(20));
+    }
+
+    #[test]
+    fn ne10_c1c_rename_makes_no_revision_and_duplicate_copies_layers_and_matched() {
+        let a = TestApp::with_fake_document().unwrap();
+        let matched: Vec<f64> = (0..30).map(|k| f64::from(k) / 64.0).collect();
+        let a_look = look(&a, "A", 10, Some(&matched));
+        let (_dir, t) = ipc(a);
+        let renamed = call(&t.w, "look_rename", json!({"id": a_look, "name": "Main"})).unwrap();
+        assert_eq!(renamed["name"], json!("Main"));
+        assert_eq!(renamed["revision"]["rev"], json!(1));
+        let copy = call(&t.w, "look_duplicate", json!({"id": a_look})).unwrap();
+        let copy_id = copy["id"].as_i64().unwrap();
+        assert_ne!(copy_id, a_look);
+        assert_eq!(copy["name"], json!("Main copy"));
+        assert_eq!(copy["revision"]["rev"], json!(1));
+        assert_eq!(copy["revision"]["global"], renamed["revision"]["global"]);
+        assert_eq!(copy["matched"], renamed["matched"]);
+        let original = t.store.look(a_look, None).unwrap().unwrap().revision;
+        let duplicate = t.store.look(copy_id, None).unwrap().unwrap().revision;
+        assert_eq!(duplicate.layers, original.layers);
+        assert_eq!(duplicate.matched, original.matched);
+        assert!(duplicate.matched.is_some());
+    }
+
+    // NE10·C2 — remove
+
+    #[test]
+    fn ne10_c2a_a_used_look_is_not_removed_an_unused_one_is() {
+        let a = TestApp::with_fake_document().unwrap();
+        let by_shot = look(&a, "Shot", 10, None);
+        let by_photo = look(&a, "Photo", 20, None);
+        let unused = look(&a, "Unused", 30, None);
+        let front = chair_front(&a);
+        templates(&a)
+            .container_look_set(front, Some(by_shot))
+            .unwrap();
+        let p = photo(&a, "P");
+        a.app.develop_service.set_look(p, Some(by_photo)).unwrap();
+        let (_dir, t) = ipc(a);
+        for id in [by_shot, by_photo] {
+            let error = call(&t.w, "look_remove", json!({"id": id})).unwrap_err();
+            assert_eq!(error["code"], json!("look_in_use"));
+            assert!(listed(&t, id).is_some());
+        }
+        call(&t.w, "look_remove", json!({"id": unused})).unwrap();
+        assert!(listed(&t, unused).is_none());
+        let kept = t.store.look(unused, Some(1)).unwrap().unwrap();
+        assert_eq!(kept.revision.layers, contrast(30));
+    }
+
+    // NE10·C3 — the look of a template shot and Settings' looks
+
+    #[test]
+    fn ne10_c3a_the_shot_look_set_through_the_command_stamps_the_next_arrival() {
+        let mut a = TestApp::with_camera().unwrap();
+        let main = look(&a, "Main", 10, None);
+        let b = look(&a, "B", 20, None);
+        a.settings_set(&json!({"development": {"main_look": main}}))
+            .unwrap();
+        let front = chair_front(&a);
+        // The command runs on a second app over the same data folder; `a` then shoots.
+        let side = psm_integrations::App::open_with_adapter(
+            a.app.paths.clone(),
+            a.fake.clone(),
+            a.clock.clone(),
+            false,
+            None,
+            a.secrets.clone(),
+        )
+        .unwrap();
+        let (tauri_app, w) = mock(side);
+        let answer = call(
+            &w,
+            "template_container_look_set",
+            json!({"containerId": front, "lookId": b, "requestId": null}),
+        )
+        .unwrap();
+        assert_eq!(answer["containers"][0]["presets"]["look"], json!(b));
+        drop(w);
+        drop(tauri_app);
+        let stored = templates(&a).get("Chair").unwrap().unwrap();
+        assert_eq!(stored.containers[0].presets.look, Some(b));
+        let (_, opened) = a.items().create_local("C3A", "C3A", "Chair", None).unwrap();
+        a.sessions().activate(opened.session.id).unwrap();
+        let path = a.arrival_photo(opened.session.id, "DSC00001.ARW").unwrap();
+        let arrived = a
+            .store()
+            .photos_in_session(opened.session.id)
+            .unwrap()
+            .into_iter()
+            .find(|p| p.raw_path == path)
+            .unwrap();
+        let slot = a.store().photo_place_row(arrived.id).unwrap().unwrap().slot;
+        assert_eq!(slot, Some(1));
+        let row = a.app.store.photo_develop(arrived.id).unwrap().unwrap();
+        assert_eq!(row.look_id, Some(b));
+    }
+
+    #[test]
+    fn ne10_c3b_settings_refuse_a_main_look_that_does_not_exist() {
+        let mut a = TestApp::with_fake_document().unwrap();
+        let main = look(&a, "Main", 10, None);
+        a.settings_set(&json!({"development": {"main_look": main}}))
+            .unwrap();
+        let (_dir, t) = ipc(a);
+        let error = call(
+            &t.w,
+            "settings_set",
+            json!({"patch": {"development": {"main_look": 987654}}}),
+        )
+        .unwrap_err();
+        assert_eq!(error["code"], json!("invalid_data"));
+        let stored = call(&t.w, "settings_get", json!({})).unwrap();
+        assert_eq!(stored["development"]["main_look"], json!(main));
+    }
+
+    // NE10·C7 — the reference photo's Before / After
+
+    #[test]
+    fn ne10_c7a_look_get_asks_the_lane_for_before_and_after_and_announces_both() {
+        let a = TestApp::with_fake_document().unwrap();
+        let matched: Vec<f64> = (0..30).map(|k| f64::from(k) / 32.0).collect();
+        let id = look(&a, "A", 20, Some(&matched));
+        let reference = photo(&a, "REF");
+        a.app
+            .develop_service
+            .look_set_reference(id, Some(reference))
+            .unwrap();
+        // A full-size background render of the photo waits on the lane first.
+        let ShadowStart::Render { spec, .. } =
+            a.app.develop_service.shadow_start(reference).unwrap()
+        else {
+            panic!("nothing to render");
+        };
+        let (_dir, t) = ipc(a);
+        while t.lane.pump().unwrap() {}
+        let mut background = LaneRequest::new(
+            reference,
+            LanePurpose::Background,
+            RenderSpec {
+                purpose: RenderPurpose::Output,
+                ..*spec
+            },
+            Box::new(|_| {}),
+        );
+        background.durable = true;
+        t.lane.request(background);
+        let (calls, events) = (t.engine.calls().len(), t.events.0.lock().unwrap().len());
+        let detail = call(&t.w, "look_get", json!({"id": id})).unwrap();
+        let reference_dto = &detail["reference"];
+        assert_eq!(reference_dto["photo_id"], json!(reference));
+        assert_eq!(t.engine.calls().len(), calls, "answered before any render");
+        while t.lane.pump().unwrap() {}
+        let served = t.engine.calls()[calls..].to_vec();
+        // `visible_preview` is served before the background render queued earlier.
+        assert_eq!(
+            served.iter().map(|(_, f)| f.purpose).collect::<Vec<_>>(),
+            [
+                RenderPurpose::Preview,
+                RenderPurpose::Preview,
+                RenderPurpose::Output
+            ]
+        );
+        let asked: Vec<_> = served[..2]
+            .iter()
+            .map(|(_, finish)| finish.recipe.clone())
+            .collect();
+        // Before: the baseline only (no look: contrast at its default, no matched).
+        assert_eq!(asked[0].develop["contrast"], json!(0));
+        assert_eq!(asked[0].matched, None);
+        // After: the look's newest revision, matched included.
+        assert_eq!(asked[1].develop["contrast"], json!(20));
+        assert_eq!(asked[1].matched.as_ref().map(Vec::len), Some(30));
+        let rendered: Vec<(i64, String, String)> = t.events.0.lock().unwrap()[events..]
+            .iter()
+            .filter_map(|e| match e {
+                AppEvent::DevelopRendered {
+                    photo_id,
+                    render12,
+                    url,
+                } => Some((*photo_id, render12.clone(), url.clone())),
+                _ => None,
+            })
+            .collect();
+        let address = |which: &str| {
+            (
+                reference,
+                reference_dto[which]["render12"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned(),
+                reference_dto[which]["url"].as_str().unwrap().to_owned(),
+            )
+        };
+        assert_eq!(rendered, vec![address("before"), address("after")]);
+        for (_, render12, url) in &rendered {
+            assert!(url.ends_with(render12.as_str()));
+        }
+        assert_ne!(rendered[0].1, rendered[1].1);
+    }
+}

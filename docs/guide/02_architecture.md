@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE9)
+## Native development (NE1–NE10)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -182,6 +182,33 @@ view reports a current preview with the same `render12`. While a change leaves t
 stays on Native (`useNativeShown`) and keeps drawing the last native file. A Capture One photo is adjusted through its
 shadow recipe only while the tag shows Native; otherwise the section reads "Adjustments apply to the native rendering"
 with **Show Native** (the tag's switch). Until NE10's `looks_list`, the picker lists only the photo's own look.
+
+**Looks commands and Match to reference (NE10; book `10K` §Design 4, MC-ND7; `10M` MC-ND8 §1, §4, MC-ND9 §1,
+MC-ND17).** `commands/looks.rs` holds Settings › Looks' commands, each one call into `DevelopService` (which reads
+through `LooksService`): READ **`looks_list`** (every look not removed: newest revision, `matched` state `none` /
+`fitted` / `fitted_on_earlier_version`, `where_used` = places `{kind: template_shot | rule_shot | settings, label}`
+("Chair · Front", "Chair · <rule> · Front", "Settings: main look") and `photos`, the count naming it, and the
+reference photo id), **`look_get(id)`** and **`baselines_list`**; ACTION `look_create(name, from)`, `look_rename` (no
+revision), `look_save(id, layer, changes)` (a new revision keeping `matched` and its fit record; the following photos
+re-resolve), `look_duplicate` ("<name> copy", revision 1, layers and `matched`), `look_remove` (`look_in_use` while a
+template shot, a rule, Settings or any photo names it; else `looks.removed_at`, revisions kept), `look_set_reference`,
+`look_match(id, approved_path)`, `look_clear_match`. Every write emits **`LooksChanged`**; the bridge invalidates
+`qk.looks()` and every kept `qk.look(id)` (`services/looks.ts`: three READs, the rest ACTION). **`look_get`** asks the
+lane for the reference photo's **Before** (camera baseline only) and **After** (the look's newest revision, `matched`
+included) at `visible_preview`, both durable (so the second does not replace the first), answered at once with their
+`psm-img://` addresses; each lands in the window's `ImageCache` and is announced by `develop_rendered` (as NE8's
+interactive renders). **Match** (`mechanisms/match_look.rs`): `X` = the reference with the look's layers **without**
+`matched` (`DevelopService::look_match_spec`, rendered by `render_now`), `Y` = the chosen file decoded by
+`psm_infra::imaging::read_approved` (any format `image` reads, with its SHA-256); frames whose proportions differ by
+more than 1 % → `not_same_photo`; both resized (area average) to 384 px on the long edge; `fit_matched` = ten-term
+least squares per channel over the pixels flat (3 × 3 range ≤ 0.1) in **both** pictures (Gaussian elimination in
+`f64`; fewer than 30 usable pixels → `invalid_data`). The new revision stores the 30 numbers; its `matched` column then
+holds `{coefficients, fit: {fitted_on_look_rev, raw_hash, approved_sha256}}` (a bare array when no fit is recorded;
+`DevelopStore::look_fit`). **The template commands** carry a shot's look: `presets.look` on every container DTO
+(absent = Settings' main look) and `template_container_look_set`, `template_rule_shot_look_set(rule, container,
+inherit, look_id)`, `template_rule_added_shot_look_set`; **`settings_set`** takes `development` (`source`,
+`shadow_previews`, `main_look`, `condition_look`) and `settings_get` shows it. A look id named by Settings or a
+template shot must exist and not be removed (`invalid_data`).
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

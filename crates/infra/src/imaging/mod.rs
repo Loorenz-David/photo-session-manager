@@ -15,6 +15,24 @@ use psm_core::{
 };
 use std::{fs, path::Path};
 
+/// NE10 (MC-ND17 §1): the approved picture the person chose for Match to reference, decoded
+/// (any format `image` reads: JPEG, PNG, TIFF…) as sRGB-encoded values in 0…1, with the SHA-256
+/// of its file.
+pub fn read_approved(path: &Path) -> Result<psm_core::services::looks::ApprovedPicture> {
+    let decoded = image::open(path)
+        .map_err(|e| psm_core::Error::InvalidData(format!("the picture cannot be read: {e}")))?
+        .to_rgb32f();
+    let (width, height) = decoded.dimensions();
+    Ok(psm_core::services::looks::ApprovedPicture {
+        image: psm_core::mechanisms::match_look::RgbImage {
+            width,
+            height,
+            pixels: decoded.into_raw().into_iter().map(f64::from).collect(),
+        },
+        sha256: psm_core::mechanisms::hash::sha256_file(path)?,
+    })
+}
+
 pub struct ImageOpsImpl;
 impl Imaging for ImageOpsImpl {
     fn dimensions(&self, path: &Path) -> Result<Option<Frame>> {

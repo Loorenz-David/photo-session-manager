@@ -49,6 +49,7 @@ export const CLASSES: ClassTable = {
     'illustrationFrameGet', // UCe: a drawing's framing and unframed layer (key `['illustration',id,'frame']`)
     'developGet', // NE5: a photo's source and its two Adjusted renderings (key `['develop',photoId]`)
     'developControls', // NE8: the control registry for the sliders (key `['develop','controls']`)
+    'looksList', 'lookGet', 'baselinesList', // NE10: Settings › Looks (keys `qk.looks()`, `qk.look(id)`, `qk.baselines()`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -130,6 +131,9 @@ export const CLASSES: ClassTable = {
     // NE8: the Look section's actions (master plan §4.8)
     'developAdjust', 'developBackToLook', 'developSetLook', 'developCopyTo', 'developSaveAsLook',
     'developSessionLayerSet', 'developInteractive',
+    // NE10: the look writes and Match to reference (master plan §4.8)
+    'lookCreate', 'lookRename', 'lookSave', 'lookDuplicate', 'lookRemove', 'lookSetReference', 'lookMatch', 'lookClearMatch',
+    'setShotLook', 'setRuleShotLook', 'setAddedShotLook', // NE10: a template shot's look
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',

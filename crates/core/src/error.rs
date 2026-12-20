@@ -217,6 +217,14 @@ pub enum Error {
     /// 10K NS1: no develop engine is bound on this Mac (master plan §4.8).
     #[error("This Mac cannot develop photos")]
     EngineUnavailable,
+    /// MC-ND17 §1 (NE10): the approved picture's frame differs from the reference's by more
+    /// than 1 %.
+    #[error("This picture is not of the same photo")]
+    NotSamePhoto,
+    /// NE10 (master plan §4.8): a look named by a template shot, a rule, Settings or a photo is
+    /// not removed.
+    #[error("This look is still used")]
+    LookInUse,
 }
 
 impl Error {
@@ -378,6 +386,8 @@ impl Error {
             Error::RemoteItem => "remote_item",
             Error::ControlOutOfRange(_) => "control_out_of_range",
             Error::EngineUnavailable => "engine_unavailable",
+            Error::NotSamePhoto => "not_same_photo",
+            Error::LookInUse => "look_in_use",
         };
         (code, data)
     }

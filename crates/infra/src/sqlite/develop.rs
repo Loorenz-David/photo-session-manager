@@ -7,7 +7,7 @@ use psm_core::{
         RecipeLayers, SessionDevelop,
     },
     mechanisms::develop::Bumps,
-    ports::develop::{DevelopScope, DevelopStore},
+    ports::develop::{DevelopScope, DevelopStore, LookRecord, LookUsage, MatchFit},
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Serialize, de::DeserializeOwned};
@@ -30,14 +30,7 @@ impl DevelopStore for SqliteStore {
         matched: Option<&[f64]>,
         at: i64,
     ) -> Result<Look> {
-        self.research_transaction(|tx| {
-            let conn = tx.conn();
-            conn.execute("INSERT INTO looks(name,created_at) VALUES (?1,?2)", params![name,at]).map_err(db)?;
-            let id = conn.last_insert_rowid();
-            conn.execute("INSERT INTO look_revisions(look_id,rev,global,subject,background,matched,created_at) VALUES (?1,1,?2,?3,?4,?5,?6)",
-                params![id,encode(&layers.global)?,encode(&layers.subject)?,encode(&layers.background)?,matched.map(encode).transpose()?,at]).map_err(db)?;
-            Ok(Look { id, name: name.into(), revision: LookRevision { look_id: id, rev: 1, layers: layers.clone(), matched: matched.map(<[f64]>::to_vec) } })
-        })
+        self.create_look_fitted(name, layers, matched, None, at)
     }
 
     fn save_look(
@@ -47,15 +40,7 @@ impl DevelopStore for SqliteStore {
         matched: Option<&[f64]>,
         at: i64,
     ) -> Result<LookRevision> {
-        self.research_transaction(|tx| {
-            let conn = tx.conn();
-            let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM looks WHERE id=?1)", [id], |r| r.get(0)).map_err(db)?;
-            if !exists { return Err(Error::NotFound(format!("look {id}"))) }
-            let rev: i64 = conn.query_row("SELECT COALESCE(MAX(rev),0)+1 FROM look_revisions WHERE look_id=?1", [id], |r| r.get(0)).map_err(db)?;
-            conn.execute("INSERT INTO look_revisions(look_id,rev,global,subject,background,matched,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-                params![id,rev,encode(&layers.global)?,encode(&layers.subject)?,encode(&layers.background)?,matched.map(encode).transpose()?,at]).map_err(db)?;
-            Ok(LookRevision { look_id: id, rev, layers: layers.clone(), matched: matched.map(<[f64]>::to_vec) })
-        })
+        self.save_look_fitted(id, layers, matched, None, at)
     }
 
     fn rename_look(&self, id: i64, name: &str) -> Result<()> {
@@ -365,6 +350,246 @@ impl DevelopStore for SqliteStore {
                 .map_err(db)
         })
     }
+
+    fn create_look_fitted(
+        &self,
+        name: &str,
+        layers: &RecipeLayers,
+        matched: Option<&[f64]>,
+        fit: Option<&MatchFit>,
+        at: i64,
+    ) -> Result<Look> {
+        let stored = encode_matched(matched, fit)?;
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            conn.execute("INSERT INTO looks(name,created_at) VALUES (?1,?2)", params![name,at]).map_err(db)?;
+            let id = conn.last_insert_rowid();
+            conn.execute("INSERT INTO look_revisions(look_id,rev,global,subject,background,matched,created_at) VALUES (?1,1,?2,?3,?4,?5,?6)",
+                params![id,encode(&layers.global)?,encode(&layers.subject)?,encode(&layers.background)?,stored,at]).map_err(db)?;
+            Ok(Look { id, name: name.into(), revision: LookRevision { look_id: id, rev: 1, layers: layers.clone(), matched: matched.map(<[f64]>::to_vec) } })
+        })
+    }
+
+    fn save_look_fitted(
+        &self,
+        id: i64,
+        layers: &RecipeLayers,
+        matched: Option<&[f64]>,
+        fit: Option<&MatchFit>,
+        at: i64,
+    ) -> Result<LookRevision> {
+        let stored = encode_matched(matched, fit)?;
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM looks WHERE id=?1)", [id], |r| r.get(0)).map_err(db)?;
+            if !exists { return Err(Error::NotFound(format!("look {id}"))) }
+            let rev: i64 = conn.query_row("SELECT COALESCE(MAX(rev),0)+1 FROM look_revisions WHERE look_id=?1", [id], |r| r.get(0)).map_err(db)?;
+            conn.execute("INSERT INTO look_revisions(look_id,rev,global,subject,background,matched,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                params![id,rev,encode(&layers.global)?,encode(&layers.subject)?,encode(&layers.background)?,stored,at]).map_err(db)?;
+            Ok(LookRevision { look_id: id, rev, layers: layers.clone(), matched: matched.map(<[f64]>::to_vec) })
+        })
+    }
+
+    fn look_fit(&self, id: i64, rev: i64) -> Result<Option<MatchFit>> {
+        self.research_transaction(|tx| {
+            let stored: Option<Option<String>> = tx
+                .conn()
+                .query_row(
+                    "SELECT matched FROM look_revisions WHERE look_id=?1 AND rev=?2",
+                    params![id, rev],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(db)?;
+            match stored.flatten() {
+                Some(text) => Ok(decode_matched(&text)?.1),
+                None => Ok(None),
+            }
+        })
+    }
+
+    fn looks_listed(&self) -> Result<Vec<LookRecord>> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let ids: Vec<i64> = {
+                let mut stmt = conn
+                    .prepare("SELECT id FROM looks WHERE removed_at IS NULL ORDER BY id")
+                    .map_err(db)?;
+                stmt.query_map([], |r| r.get(0))
+                    .map_err(db)?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .map_err(db)?
+            };
+            let mut out = Vec::with_capacity(ids.len());
+            for id in ids {
+                if let Some(record) = look_record_read(conn, id)? {
+                    out.push(record);
+                }
+            }
+            Ok(out)
+        })
+    }
+
+    fn look_record(&self, id: i64) -> Result<Option<LookRecord>> {
+        self.research_transaction(|tx| look_record_read(tx.conn(), id))
+    }
+
+    fn set_look_reference(&self, id: i64, photo_id: Option<i64>) -> Result<()> {
+        self.research_transaction(|tx| {
+            if tx
+                .conn()
+                .execute(
+                    "UPDATE looks SET reference_photo_id=?2 WHERE id=?1",
+                    params![id, photo_id],
+                )
+                .map_err(db)?
+                == 0
+            {
+                return Err(Error::NotFound(format!("look {id}")));
+            }
+            Ok(())
+        })
+    }
+
+    fn remove_look(&self, id: i64, at: i64) -> Result<()> {
+        self.research_transaction(|tx| {
+            if tx
+                .conn()
+                .execute(
+                    "UPDATE looks SET removed_at=COALESCE(removed_at,?2) WHERE id=?1",
+                    params![id, at],
+                )
+                .map_err(db)?
+                == 0
+            {
+                return Err(Error::NotFound(format!("look {id}")));
+            }
+            Ok(())
+        })
+    }
+
+    fn look_usage(&self, id: i64) -> Result<LookUsage> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let shot = |name: Option<String>, final_no: Option<i64>| {
+                name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| match final_no {
+                    Some(n) => format!("Container {n}"),
+                    None => "Added shot".into(),
+                })
+            };
+            type UsageRow = (String, Option<String>, Option<String>, Option<i64>);
+            let rows = |sql: &str| -> Result<Vec<UsageRow>> {
+                let mut stmt = conn.prepare(sql).map_err(db)?;
+                stmt.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+                    .map_err(db)?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .map_err(db)
+            };
+            let template_shots = rows(
+                "SELECT t.item_type,NULL,c.name,c.final_no FROM template_containers c JOIN shooting_templates t ON t.id=c.template_id WHERE c.look_id=?1 ORDER BY t.item_type,c.final_no,c.id",
+            )?
+            .into_iter()
+            .map(|(template, _, name, final_no)| format!("{template} · {}", shot(name, final_no)))
+            .collect();
+            let mut rule_shots: Vec<String> = rows(
+                "SELECT t.item_type,COALESCE(NULLIF(r.name,''),r.auto_name),COALESCE(NULLIF(ch.name,''),c.name),c.final_no FROM template_rule_changes ch JOIN template_rules r ON r.id=ch.rule_id JOIN shooting_templates t ON t.id=r.template_id JOIN template_containers c ON c.id=ch.container_id WHERE ch.look_id=?1 ORDER BY t.item_type,r.position,c.final_no",
+            )?
+            .into_iter()
+            .map(|(template, rule, name, final_no)| {
+                format!("{template} · {} · {}", rule.unwrap_or_default(), shot(name, final_no))
+            })
+            .collect();
+            rule_shots.extend(
+                rows(
+                    "SELECT t.item_type,COALESCE(NULLIF(r.name,''),r.auto_name),s.name,NULL FROM template_rule_shots s JOIN template_rules r ON r.id=s.rule_id JOIN shooting_templates t ON t.id=r.template_id WHERE s.look_id=?1 ORDER BY t.item_type,r.position,s.id",
+                )?
+                .into_iter()
+                .map(|(template, rule, name, _)| {
+                    format!("{template} · {} · {}", rule.unwrap_or_default(), shot(name, None))
+                }),
+            );
+            let photos: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM photo_develop WHERE look_id=?1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .map_err(db)?;
+            Ok(LookUsage {
+                template_shots,
+                rule_shots,
+                photos,
+            })
+        })
+    }
+
+    fn baselines_newest(&self) -> Result<Vec<CameraBaseline>> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let keys: Vec<String> = {
+                let mut stmt = conn
+                    .prepare("SELECT DISTINCT camera_key FROM camera_baselines ORDER BY camera_key")
+                    .map_err(db)?;
+                stmt.query_map([], |r| r.get(0))
+                    .map_err(db)?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .map_err(db)?
+            };
+            let mut out = Vec::with_capacity(keys.len());
+            for key in keys {
+                if let Some(baseline) = baseline_read(conn, &key, None)? {
+                    out.push(baseline);
+                }
+            }
+            Ok(out)
+        })
+    }
+}
+
+/// The `matched` column (MC-ND17 §2): the 30 numbers as an array, or, when the fit is recorded,
+/// `{"coefficients": [...], "fit": {fitted_on_look_rev, raw_hash, approved_sha256}}`.
+fn encode_matched(matched: Option<&[f64]>, fit: Option<&MatchFit>) -> Result<Option<String>> {
+    match (matched, fit) {
+        (None, _) => Ok(None),
+        (Some(m), None) => encode(m).map(Some),
+        (Some(m), Some(fit)) => {
+            encode(&serde_json::json!({"coefficients": m, "fit": fit})).map(Some)
+        }
+    }
+}
+
+fn decode_matched(text: &str) -> Result<(Vec<f64>, Option<MatchFit>)> {
+    let value: serde_json::Value = decode(text)?;
+    if value.is_array() {
+        return Ok((
+            serde_json::from_value(value).map_err(|e| Error::InvalidData(e.to_string()))?,
+            None,
+        ));
+    }
+    let coefficients = serde_json::from_value(value["coefficients"].clone())
+        .map_err(|e| Error::InvalidData(e.to_string()))?;
+    let fit = serde_json::from_value(value["fit"].clone())
+        .map_err(|e| Error::InvalidData(e.to_string()))?;
+    Ok((coefficients, fit))
+}
+
+fn look_record_read(conn: &Connection, id: i64) -> Result<Option<LookRecord>> {
+    let fields: Option<(Option<i64>, Option<i64>)> = conn
+        .query_row(
+            "SELECT reference_photo_id,removed_at FROM looks WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(db)?;
+    let Some((reference_photo_id, removed_at)) = fields else {
+        return Ok(None);
+    };
+    Ok(look_read(conn, id, None)?.map(|look| LookRecord {
+        look,
+        reference_photo_id,
+        removed_at,
+    }))
 }
 
 /// A durable native job row (`develop_native`, `analyse_native`, `studio_cleanup`): payload
@@ -467,7 +692,11 @@ pub(super) fn look_read(conn: &Connection, id: i64, rev: Option<i64>) -> Result<
                     subject: decode(&subject)?,
                     background: decode(&background)?,
                 },
-                matched: matched.as_deref().map(decode).transpose()?,
+                matched: matched
+                    .as_deref()
+                    .map(decode_matched)
+                    .transpose()?
+                    .map(|(coefficients, _)| coefficients),
             },
         })
     })
