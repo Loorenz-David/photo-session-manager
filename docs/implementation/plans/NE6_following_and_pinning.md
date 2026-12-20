@@ -8,7 +8,7 @@ depends_on: [NE4_shadow_previews]
 ---
 # NE6 — Following and pinning (book `10M` MC-ND9 §1–§4, §6; R-N1…R-N4, R-N13; `10K` ND13, ND15)
 
-**Tracker:** IMPLEMENTED (2026-12-20, opus; `native::ne6_pinning` 34/34 (33 rows + L7), core `mechanisms::develop` 3/3; workspace gate 5069 pass / 7 red: p01 schema list and NE4·C2(a) fixed then green, p63 c1a/c3a green on re-run (load), `ucn_settings_log` c4a–c4c the known detached baseline; clippy, fmt, typecheck, npm 2465/2465 green)
+**Tracker:** APPROVED (2026-12-20, opus; review r1 APPROVED_WITH_NOTES: 33 rows + L7 verified, six notes to backlog, no owner cards)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE4_shadow_previews.md` reads APPROVED.)
@@ -217,3 +217,24 @@ schema list and moving the rule-table `look_id` ALTER after OP1's (column order)
 `DevelopChanged` (NE4·C2(a) counts one), boxing the step states (clippy), restoring the C1(g) test a local edit had
 dropped and tightening C7(a)'s pin check (L18); each re-run alone: NE6 34/34, `native::`, t1–t4, cr8, cr32, p01,
 p62, p63 (225 + 20 + 70 green), core lib 343, clippy, fmt.
+
+### 2026-12-20 — review r1 (Claude Opus 5.5, `pipeline-reviewer`) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoint `eb05b7bd` in `git log`; `git show --stat` = the 44 declared paths; HEAD
+differs only by the implement handoff and the review prompt. **Checks (one cargo command at a time):**
+`cargo test -p psm-testkit --test suite -- native:: t1_templates:: t2_template_placement:: t3_template_hand::
+t4_template_retake_shift:: cr8_ p01_ p62_ cr32_ review` 420/420; `cargo test -p psm-core --lib` 343/343 (incl. the
+three `mc_nd9_*`); clippy `-D warnings` clean; fmt exit 0. No TS changed; the implementer's full-suite stamp stands.
+**Verified correct.** `next_pin_state` equals MC-ND9 §2 cell for cell (with L11 look picker → look current in every
+state, L12 pinned × writes → `by_hand`); `reaches` = §3; `counters_for` = §4 and `commit_in` drops retouch/`change_seq`
+for non-native rows (PC-2) and touches only the photo's own session. Resolve on a `pinned` row with a stored recipe
+returns it untouched (§6); a person's action on it resolves on its pins + current engine. Stamping: shot/rule look else
+main, Condition → condition look, only the arrived photo; reclassification never writes `look_id`; Back to template
+re-stamps inside its step; preset edits keep the look (L7). Confirmation pins the frozen main + condition lists in
+`confirm`'s transaction, no engine call (L2). Copies: following / look_pinned with the original's `look_rev`, never
+pinned. Tests: every row observed at its boundary and able to fail; C2's fixture (newer look, baseline, session revs
+and a new `os_build` before each event) separates current from unchanged for every pin and the engine. H1–H8 held
+(H7 grep clean; Tauri edits are compile-only `look: None` and settings wiring).
+**Notes (backlog).** (1) baseline pin NULL at confirmation for never-resolved photos → NE12/NE18; (2) synchronous
+unbounded propagation, `put_baseline` scans all rows → NE8/NE10/NE18; (3) undo restores a stale following recipe →
+NE12; (4) rule "no look" = main look → NE11; (5) copy of a pre-NE4 photo gets no look → NE12; (6) `copy_develop`
+untested → NE8.
