@@ -2,7 +2,7 @@
 phase: NE2_engine_ports_and_lane
 title: The engine ports, the engine identity, render and analysis keys, the one engine lane with its priorities, and the fake engine the suite runs on
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-20 AMENDMENTS_REQUIRED; L1–L16 folded in Amendments v2 by the orchestrator; no new round)
 implementer: default
 depends_on: [NE1_recipes]
 ---
@@ -105,5 +105,58 @@ kinds), `docs/guide/03_rules_and_principles.md` (the H7 grep rule of master plan
   the fake's arithmetic cannot make C5 pass for a reason other than the key (rule 2's companion).
 - MC-ND15 §6: no Tauri command awaits a render. This phase adds no command; NE5 and NE8 keep the rule.
 - C8(b)'s Health entry disappears in NE3 on a Mac, where `AppleEngine` is bound.
+
+## Amendments v2 (projection r0, 2026-12-20; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE2_engine_ports_and_lane_projection_r0.md` (L1–L16). Every proposed routing is
+accepted as written there; the points below are the binding wording.
+
+- **L1 (no "engine held" in ordering rows).** C1(a), C1(c), C2(a) and C3(a): everything is queued **before the first
+  `pump()`** (no lane thread started); then `pump()` until empty. C1(a)'s order stands; C2(a)'s outcome is "the engine
+  receives k3 only". A held engine is used only where a running thread is needed: C4(a) and C8(a).
+- **L2 (threading contract; also master plan §4.6).** The runtime claims due rows of `develop_native`,
+  `analyse_native`, `studio_cleanup` at each lane step and pushes each as a durable `LaneRequest`; a row becomes `done` /
+  `retry` from its request's completion. `render_now` pushes a durable request and waits for its completion; with no
+  lane thread started it serves the queue on the caller's thread, in order, up to and including its own request; it is
+  never called from the lane thread. Grant: three `only_kind` runners **or** a claim through `Store::job_due` per kind;
+  if `crates/infra/src/jobs.rs` changes (e.g. `only_kinds`), it joins Files.
+- **L3 (render spec; no photo state yet).** `LaneRequest` = a render spec `{raw, resolved recipe, cleanup ref, render
+  purpose}` + lane purpose + optional display index + a completion; the runtime computes `render_key` from the spec.
+  Until NE4, the "current key" of `(photo_id, lane purpose)` is the key of the newest request pushed for that pair (NE4
+  swaps in `photo_develop.render_key`). A `develop_native` row's payload = `{photo_id, lane_purpose, gen}` (`gen` for
+  logs only). When the row starts, its handler asks a test-installed source (`photo_id → spec`) and hands the result to
+  a test-installed sink (NE4 gives both real bodies). **C3(a) outcome:** both rows `done`; the engine's `calls()` holds
+  two requests; the second is built from the state the test set after both rows were queued.
+- **L4.** The job payload carries its `LanePurpose`; `render_now(photo_id, LanePurpose, …)` (master plan §4.2 amended).
+- **L5 (identity check sees the bound engine).** The `os_build` comparison and the Health `engine` set/clear run at
+  `set_engine` and at each build's `bind` against the runtime's current engine; with `NoEngine` the comparison is
+  skipped and the stored value kept. The runtime receives each build's store, Health and events through a per-build
+  `bind` (the `camera_runtime.bind(AppBinding)` precedent). `TestApp` keeps `Arc`s to its fakes and source/sink and binds
+  them again in `restart`, so a settable `os_build` on the fake survives a restart.
+- **L6.** Carry Health `macos_update` across a runtime rebuild as `backup_failed` is carried, until the next launch;
+  recompute `engine` from the runtime. Grant: `set` (not `set_ok`) for both.
+- **L7.** C7(a)'s vision string is `"vision-x@1"`; exact outcome
+  `{"adapter":1,"os_build":"25F84","raw_decoder":"8","vision":"vision-x@1"}`. No Apple names in `crates/core/src` (H7).
+- **L8.** C6(a) is replaced: **input** same RAW hash, engine version, decoder, size, vision, and a different `os_build`;
+  **outcome** the key is unchanged. (Tonal, look and perspective independence stays with NE7, master plan §10.)
+- **L9.** C4(a): a full-resolution request is in flight until its completion has returned (its `Finished` released);
+  **outcome** the second output's `develop` is not recorded until the first one's completion returns. C4(b) at
+  `admits(in_flight_bytes, next_bytes) -> bool` and `ENGINE_MEMORY_BUDGET = 4_000_000_000` (the book's "4 GB"):
+  `estimate_peak_bytes(output 9504 × 6336) < ENGINE_MEMORY_BUDGET`; `admits(estimate(output), estimate(output)) ==
+  false`; `admits(estimate(output), estimate(preview 2560 × 1707)) == true`. `admits` joins the Core mechanisms.
+- **L10.** One core function builds `(DevelopRequest, FinishRequest)` from the spec: the request carries the RAW
+  location and **no photo id**; the cleanup ref goes in `FinishRequest` (ignored by the engine in NE2). C5(a)/(b) push
+  through the runtime and compare the recorded pairs, both for the same RAW file.
+- **L11 (grant).** Either keep `EngineIdentity` as the `Value` alias with a typed input to `engine_identity_canonical`,
+  or make it a struct and edit `crates/testkit/tests/suite/native/ne1_recipes.rs` as a recorded Deviation.
+- **L12.** Files gain `crates/core/src/ports/develop.rs` (extend NE1's `DevelopStore`: `engine_os_build` get/set,
+  `enqueue_develop_job`) and `crates/infra/src/sqlite/develop.rs`; every new SQL literal passes `cr32_query_plans`.
+- **L13 (grant).** A per-request completion receives `Result<Finished>`; a discarded stale result never calls it
+  (C2(c)); the `NoEngine` failure calls it with `Err(EngineUnavailable)` (C8(b)).
+- **L14 (grant).** Keys use NE1's canonical rules (`canonical_value`), lowercase hex SHA-256 like `resolved_hash`; field
+  names recorded under Assumptions.
+- **L15.** `TestApp::without_engine()` names C8(b)'s app. C8(b) adds: "and with the fakes bound, no `engine` entry".
+  C8(b)'s trace is `10K` NS1 (H7 dropped).
+- **L16 (grant).** The lane thread belongs to the process (`Lanes`) with its own stop; production starts it at launch
+  when `run_startup`; `pump()` is a no-op (or refused) once `start_lane` has run.
 
 ## Review log

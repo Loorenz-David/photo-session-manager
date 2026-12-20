@@ -126,7 +126,8 @@ amends this file; a phase plan is never patched into divergence.
   `develop(&DevelopRequest) -> Result<LinearFrame>`, `finish(LinearFrame, &FinishRequest) -> Result<Finished>`;
   `trait Analysis: Send + Sync` — `rendition(raw) -> Result<AnalysisRendition>`, `subject_mask(&AnalysisRendition) ->
   Result<Mask>`; `trait DevelopStore` (the tables of §4.4; implemented for `SqliteStore`); `trait DevelopLane` —
-  `request(LaneRequest)`, `render_now(photo_id, RenderPurpose) -> Result<Finished>` (durable callers), `pump()`;
+  `request(LaneRequest)`, `render_now(photo_id, LanePurpose, …) -> Result<Finished>` (durable callers; amended NE2
+  projection L4), `pump()`;
   `NoEngine` (every call fails with `Error::EngineUnavailable`).
 - `studio.rs` (new): `trait StudioFinder` (`id()`, `version()`, `find(&AnalysisRendition, &Mask, &RollerKind) ->
   Vec<Candidate>`), `trait StudioMethod` (`name()`, `version()`, `available(&MethodContext, &Region) -> bool`,
@@ -192,6 +193,14 @@ New columns: `sessions.development_source TEXT` (NE12); `compositions.perspectiv
   name. `AppPaths::create` adds `derived`, `plates`.
 
 ### 4.6 Integrations (`crates/integrations/src/`)
+- **Lane threading contract (NE2 projection L2, L5, L16; wins over the text below where they differ).** The runtime
+  claims due job rows of its kinds at each lane step and pushes each as a durable `LaneRequest`, so the order is the
+  queue's (MC-ND15 §1); a row is `done` / `retry` from its request's completion. `render_now` pushes a durable request
+  and waits for its completion; with no lane thread started it serves the queue on the caller's thread, in order, up
+  to and including its own request; it is never called from the lane thread. The lane thread belongs to the process
+  (`Lanes`, its own stop), is started at launch when `run_startup`, and `pump()` is a no-op once it runs. The runtime
+  gets each build's store, Health and events through a per-build `bind` (the `camera_runtime.bind` precedent); the
+  identity check and Health `engine` run at `set_engine` and at each bind.
 - `develop/mod.rs` (new; `pub mod develop;`): `DevelopRuntime` — one per process, created in
   `open_with_adapter_bind` and carried in `Lanes` (`lib.rs`, the struct the launch gate and the work runtime live in), so
   a settings save never loses the warm engine (MC-ND15 §5). `set_engine(Arc<dyn DevelopEngine>, Arc<dyn Analysis>)`
