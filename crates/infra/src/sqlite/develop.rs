@@ -2,7 +2,8 @@ use super::store::SqliteStore;
 use psm_core::{
     Error, Result,
     domain::develop::{
-        Calibration, CameraBaseline, CurvePoint, Look, LookRevision, RecipeLayers, SessionDevelop,
+        Calibration, CameraBaseline, CurvePoint, LanePurpose, Look, LookRevision, RecipeLayers,
+        SessionDevelop,
     },
     ports::develop::DevelopStore,
 };
@@ -116,6 +117,58 @@ impl DevelopStore for SqliteStore {
         self.research_transaction(|tx| {
             let row = tx.conn().query_row("SELECT rev,overrides FROM session_develop WHERE session_id=?1 AND rev=COALESCE(?2,(SELECT MAX(rev) FROM session_develop WHERE session_id=?1))",params![session_id,rev],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?))).optional().map_err(db)?;
             row.map(|(rev,overrides)| Ok(SessionDevelop {session_id,rev,overrides:decode(&overrides)?})).transpose()
+        })
+    }
+
+    fn engine_os_build(&self) -> Result<Option<String>> {
+        self.research_transaction(|tx| {
+            tx.conn()
+                .query_row(
+                    "SELECT value FROM settings WHERE key='engine.os_build'",
+                    [],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(db)
+        })
+    }
+
+    fn set_engine_os_build(&self, value: &str) -> Result<()> {
+        self.research_transaction(|tx| {
+            tx.conn()
+                .execute(
+                    "INSERT INTO settings(key,value) VALUES ('engine.os_build',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    [value],
+                )
+                .map_err(db)?;
+            Ok(())
+        })
+    }
+
+    fn enqueue_develop_job(
+        &self,
+        kind: &str,
+        photo_id: i64,
+        purpose: LanePurpose,
+        generation: i64,
+        at: i64,
+    ) -> Result<i64> {
+        if !matches!(kind, "develop_native" | "analyse_native" | "studio_cleanup") {
+            return Err(Error::InvalidData(format!("not a native job kind: {kind}")));
+        }
+        let payload = encode(&serde_json::json!({
+            "photo_id": photo_id,
+            "lane_purpose": purpose,
+            "gen": generation,
+        }))?;
+        self.research_transaction(|tx| {
+            tx.conn()
+                .execute(
+                    "INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES (?1,?2,?3,'queued',0,?4,?4,?4)",
+                    params![kind, photo_id.to_string(), payload, at],
+                )
+                .map_err(db)?;
+            Ok(tx.conn().last_insert_rowid())
         })
     }
 }

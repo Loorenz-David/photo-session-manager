@@ -214,6 +214,9 @@ pub enum Error {
     RemoteItem,
     #[error("control_out_of_range: {0}")]
     ControlOutOfRange(String),
+    /// 10K NS1: no develop engine is bound on this Mac (master plan §4.8).
+    #[error("This Mac cannot develop photos")]
+    EngineUnavailable,
 }
 
 impl Error {
@@ -374,6 +377,7 @@ impl Error {
             Error::BringBackFailed { .. } => "bring_back_failed",
             Error::RemoteItem => "remote_item",
             Error::ControlOutOfRange(_) => "control_out_of_range",
+            Error::EngineUnavailable => "engine_unavailable",
         };
         (code, data)
     }

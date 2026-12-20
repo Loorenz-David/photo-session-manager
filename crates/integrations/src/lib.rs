@@ -2,6 +2,7 @@ pub mod arranged;
 pub mod camera;
 pub mod commerce;
 pub mod conversations;
+pub mod develop;
 pub mod editing;
 pub mod housekeeping;
 pub mod instant;
@@ -124,6 +125,7 @@ pub struct App {
     pub editing: Arc<dyn EditingProvider>,
     pub camera: Arc<dyn CameraProvider>,
     pub camera_runtime: Arc<CameraRuntime>,
+    pub develop: Arc<develop::DevelopRuntime>,
     pub commerce: Option<Arc<dyn CommerceAdapter>>,
     pub research: Option<Arc<dyn ResearchApi>>,
     /// W1: the writer's surface, the same engine as `research` (`None` exactly when it is).
@@ -243,6 +245,8 @@ pub struct Lanes {
     pub conversations: Arc<ConversationsLane>,
     /// MG1 (master plan §5 TK.4): the process's work runtime (its `instanceId`), across rebuilds.
     pub work: Arc<work::WorkRuntime>,
+    /// NE2 (MC-ND15 §5): the process's one develop lane and its bound engine, across rebuilds.
+    pub develop: Arc<develop::DevelopRuntime>,
 }
 
 pub struct SettingsSetContext {
@@ -833,6 +837,7 @@ impl App {
                 disk: Arc::new(editing::capture_one::adapter::DiskSpace::default()),
                 conversations: Arc::new(ConversationsLane::new()),
                 work: Arc::new(work::WorkRuntime::new()),
+                develop: develop::DevelopRuntime::new(),
             },
             clock,
             run_startup,
@@ -906,6 +911,23 @@ impl App {
         }
         let spool = Arc::new(Spool::new(paths.clone()));
         let health = Arc::new(HealthService::new());
+        // NE2 (MC-ND11 §2, projection L6): a settings rebuild keeps "macOS was updated" until the
+        // next launch, as `backup_failed` is kept; `bind` recomputes Health `engine`.
+        if let Some(item) = previous_health.as_ref().and_then(|previous| {
+            previous
+                .report("", false, false)
+                .items
+                .into_iter()
+                .find(|item| item.code == "macos_update" && !item.ok)
+        }) {
+            health.set("macos_update", item.detail);
+        }
+        lanes
+            .develop
+            .bind(store.clone(), health.clone(), clock.clone())?;
+        if run_startup {
+            lanes.develop.start_lane();
+        }
         if let Some(problem) = settings_problem {
             health.set("settings_invalid", format!("settings.json: {problem}"));
         } else if let Err(error) = settings.integration_settings() {
@@ -1096,6 +1118,9 @@ impl App {
             "publish_step",
             "render_output",
             psm_research::job::KIND,
+            "develop_native",
+            "analyse_native",
+            "studio_cleanup",
         ]);
         let mut publish_runner = JobRunner::new(store.clone()).only_kind("publish_step");
         let mut render_runner = JobRunner::new(store.clone()).only_kind("render_output");
@@ -1626,6 +1651,7 @@ impl App {
             editing,
             camera,
             camera_runtime,
+            develop: lanes.develop.clone(),
             commerce,
             research: research_wiring
                 .as_ref()

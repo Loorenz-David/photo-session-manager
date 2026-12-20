@@ -10,6 +10,7 @@ pub mod conversation_rules;
 pub mod current_shot;
 pub mod develop;
 pub mod dimension_guide;
+pub mod engine_lane;
 pub mod hash;
 pub mod hook_payload;
 pub mod house_sku;

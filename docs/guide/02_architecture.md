@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1)
+## Native development (NE1–NE2)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -16,6 +16,32 @@ are excluded from the hash.
 validates writes. Changes insert a new numbered revision; an older revision is never rewritten.
 The photo's own layer, render engine, and UI arrive in later phases. The existing Capture One
 workflow continues to serve photos until the native source phase.
+
+**The engine seam and the lane (NE2; book `10M` MC-ND15, MC-ND11, MC-ND10 §1, MC-ND12 §2).**
+`core/ports/develop.rs` holds the ports every native pixel crosses: `DevelopEngine` (`identity`,
+`warm_up`, `raw_info`, `develop` → a linear frame, `finish` → the purpose's pixels), `Analysis`
+(rendition, Subject mask), `DevelopLane` (`request`, `render_now`, `pump`) and `NoEngine` (every
+call fails `engine_unavailable`). A request is built from a `RenderSpec` alone (RAW location,
+resolved recipe, clean-up ref, render purpose; no photo id), so equal render keys give equal
+requests. `mechanisms/develop.rs` adds `render_key`, `analysis_key` and
+`engine_identity_canonical`; `mechanisms/engine_lane.rs` holds `LaneQueue` (strict order
+interactive → visible preview (display order) → arrival → studio clean-up → output →
+background, FIFO within a purpose; latest wins for interactive and visible preview; durable
+requests never dropped) and the memory admission (`estimate_peak_bytes`, `admits`, 4 GB).
+`integrations/develop/` is the **`DevelopRuntime`**: one per process, created in
+`open_with_adapter_bind` and carried in `Lanes` (so a settings rebuild keeps the bound, warm
+engine; each build hands it its store and Health through `bind`). One lane thread, started at
+launch when `run_startup`, warms the engine first while launch goes on; requests made meanwhile
+queue. **Durable work is job rows** of kinds `develop_native`, `analyse_native`,
+`studio_cleanup` (payload `{photo_id, lane_purpose, gen}`): only the runtime claims them (the
+App's general runner excludes all three); each due `develop_native` row becomes a durable lane
+request whose spec is read when it starts, and the row is `done`/`retry` from its result. The
+other two kinds wait for their phases' handlers. At `set_engine` and each `bind` the runtime
+compares the engine's `os_build` with `settings`' `engine.os_build` (Health `macos_update`
+when it changed) and sets Health `engine` while no engine is bound. In tests `TestApp` binds
+`FakeDevelopEngine`/`FakeAnalysis` (`testkit/src/fake_develop.rs`, scenes from
+`SyntheticScene`) and `tick` drains the lane (`TestDevelop::pump` steps it); with a lane thread
+started `pump` is a no-op.
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

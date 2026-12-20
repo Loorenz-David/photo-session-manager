@@ -29,6 +29,9 @@ const names: Record<string, string> = {
   work_completions_held: 'Manager completions',
   // MT2 (MC-MT5): the measuring tape's entry (set while it needs action).
   tape: 'Measuring tape',
+  // NE2 (MC-ND11 §2, 10K NS1): the native develop engine's entries.
+  engine: 'Photo engine',
+  macos_update: 'macOS update',
 };
 
 export function HealthPage() {

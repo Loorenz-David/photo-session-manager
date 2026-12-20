@@ -405,3 +405,79 @@ pub fn camera_key(make: Option<&str>, model: Option<&str>) -> String {
         _ => "UNKNOWN".into(),
     }
 }
+
+// --- NE2: render key, analysis key, engine identity (book 10M MC-ND10 §1, MC-ND12 §2, MC-ND11 §1) ---
+
+/// Lowercase hex SHA-256 of a value's canonical JSON (NE1's canonical rules).
+fn canonical_sha256(value: Value) -> String {
+    let bytes = serde_json::to_vec(&canonical_value(value)).expect("a JSON value serializes");
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// MC-ND10 §1: SHA-256 of the canonical `{resolved_hash, cleanup, purpose}`; `cleanup` is the
+/// effective clean-up result hash or `"off"`, `purpose` is `preview` or `output`.
+pub fn render_key(resolved_hash: &str, cleanup: &str, purpose: RenderPurpose) -> String {
+    canonical_sha256(json!({
+        "resolved_hash": resolved_hash,
+        "cleanup": cleanup,
+        "purpose": purpose,
+    }))
+}
+
+/// The render key of a render spec (the one place the lane and its callers compute it).
+pub fn spec_render_key(spec: &RenderSpec) -> Result<String> {
+    Ok(render_key(
+        &resolved_hash(&spec.recipe)?,
+        &spec.studio_cleanup,
+        spec.purpose,
+    ))
+}
+
+/// MC-ND12 §2: SHA-256 of the canonical `{raw_hash, adapter (DEVELOP_ENGINE_VERSION),
+/// raw_decoder, lens_correction: true, size: [w, h], vision}`. The engine identity's `os_build`,
+/// tonal values, the perspective and the baseline are not in it.
+pub fn analysis_key(raw_hash: &str, identity: &EngineIdentity, size: [u32; 2]) -> String {
+    canonical_sha256(json!({
+        "raw_hash": raw_hash,
+        "adapter": identity.get("adapter"),
+        "raw_decoder": identity.get("raw_decoder"),
+        "lens_correction": true,
+        "size": size,
+        "vision": identity.get("vision"),
+    }))
+}
+
+/// MC-ND11 §1: the canonical `{adapter, raw_decoder, vision, os_build}` (keys sorted).
+pub fn engine_identity_canonical(
+    adapter: u32,
+    raw_decoder: &str,
+    vision: &str,
+    os_build: &str,
+) -> EngineIdentity {
+    canonical_value(json!({
+        "adapter": adapter,
+        "raw_decoder": raw_decoder,
+        "vision": vision,
+        "os_build": os_build,
+    }))
+}
+
+/// The engine's two requests, built from the spec alone (so equal render keys give equal
+/// requests, MC-ND11 invariant). The RAW's location is carried; no photo id is.
+pub fn engine_requests(spec: &RenderSpec) -> (DevelopRequest, FinishRequest) {
+    (
+        DevelopRequest {
+            raw: spec.raw.clone(),
+            recipe: spec.recipe.clone(),
+            purpose: spec.purpose,
+        },
+        FinishRequest {
+            recipe: spec.recipe.clone(),
+            studio_cleanup: spec.studio_cleanup.clone(),
+            purpose: spec.purpose,
+        },
+    )
+}

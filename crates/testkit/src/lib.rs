@@ -1,8 +1,10 @@
 pub mod clock;
 pub mod collecting_sink;
+pub mod develop;
 pub mod fake_ble;
 pub mod fake_capture_one;
 pub mod fake_commerce;
+pub mod fake_develop;
 pub mod fake_direct_camera;
 pub mod fake_label_files;
 pub mod fake_manager;

@@ -1,6 +1,8 @@
 use crate::clock::ManualClock;
+use crate::develop::TestDevelop;
 use crate::fake_capture_one::FakeCaptureOneScripting;
 use crate::fake_commerce::FakeCommerce;
+use crate::fake_develop::{FakeAnalysis, FakeDevelopEngine};
 use crate::fake_label_files::FakeLabelFiles;
 use crate::fake_manager::FakeManager;
 use crate::fake_pricing::FakePricing;
@@ -13,7 +15,9 @@ use psm_core::Result;
 use psm_core::{
     domain::photo::{NewPhoto, Photo, PhotoSource},
     events::AppEvent,
-    ports::{camera::CaptureSink, clock::Clock, events::EventSink, store::Store},
+    ports::{
+        camera::CaptureSink, clock::Clock, develop::DevelopLane, events::EventSink, store::Store,
+    },
     services::{
         attributes::AttributesService, history::HistoryService, items::ItemsService,
         review::ReviewService, sessions::SessionsService,
@@ -36,6 +40,12 @@ pub const SCRIPT_EPOCH_MS: i64 = 1_793_959_200_000;
 pub struct TestApp {
     pub dir: TempDir,
     pub app: App,
+    /// NE2 (master plan §4.9): the fake engine and analysis, bound to the lane unless the app
+    /// was made by [`TestApp::without_engine`]; `develop` drives the lane.
+    pub fake_engine: Arc<FakeDevelopEngine>,
+    pub fake_analysis: Arc<FakeAnalysis>,
+    pub develop: TestDevelop,
+    engine_bound: bool,
     pub clock: Arc<ManualClock>,
     pub fake: Arc<FakeCaptureOneScripting>,
     pub events: Arc<CollectingEventSink>,
@@ -380,6 +390,24 @@ impl TestApp {
     }
     pub fn new() -> Result<Self> {
         Self::create(false, false, "custom.damage_report", None, 0)
+    }
+    /// NE2·C8(b) (10K NS1): the app with no develop engine bound (`NoEngine`), as on a Mac
+    /// where the platform's engine is not available.
+    pub fn without_engine() -> Result<Self> {
+        let mut app = Self::new()?;
+        app.engine_bound = false;
+        app.app.develop.set_engine(
+            Arc::new(psm_core::ports::develop::NoEngine),
+            Arc::new(psm_core::ports::develop::NoEngine),
+        )?;
+        Ok(app)
+    }
+    /// Binds the fake engine and analysis to the lane (again).
+    pub fn bind_fake_engine(&mut self) -> Result<()> {
+        self.engine_bound = true;
+        self.app
+            .develop
+            .set_engine(self.fake_engine.clone(), self.fake_analysis.clone())
     }
     /// R7·U1: the wired app with research ready to run: a fake shop, the research fakes as its
     /// providers, both keys in `FakeSecrets`, [`research_test_settings`] saved, and a Details
@@ -746,6 +774,11 @@ impl TestApp {
             opened_commerce,
             secrets.clone(),
         )?;
+        let fake_engine = Arc::new(FakeDevelopEngine::default());
+        let fake_analysis = Arc::new(FakeAnalysis::default());
+        app.develop
+            .set_engine(fake_engine.clone(), fake_analysis.clone())?;
+        let develop = TestDevelop::new(app.develop.clone());
         let events = Arc::new(CollectingEventSink::default());
         app.events.set_target(events.clone());
         let fake_processes = Arc::new(FakeProcessList::default());
@@ -756,6 +789,10 @@ impl TestApp {
         Ok(Self {
             dir,
             app,
+            fake_engine,
+            fake_analysis,
+            develop,
+            engine_bound: true,
             clock,
             fake,
             events,
@@ -879,6 +916,11 @@ impl TestApp {
                 .map(|c| c.clone() as Arc<dyn psm_core::ports::commerce::CommerceAdapter>),
             self.secrets.clone(),
         )?;
+        if self.engine_bound {
+            next.develop
+                .set_engine(self.fake_engine.clone(), self.fake_analysis.clone())?;
+        }
+        self.develop = self.develop.rebind(next.develop.clone());
         self.app_seams(&next);
         let old = std::mem::replace(&mut self.app, next);
         drop(old);
@@ -912,6 +954,8 @@ impl TestApp {
         // Output renders before publish steps, so a publish sees its export done in the same tick.
         let count = count + self.app.render_jobs.tick(self.clock.now_ms())?;
         let count = count + self.app.publish_jobs.tick(self.clock.now_ms())?;
+        // NE2: the develop lane serves what is waiting (its own thread does this in the app).
+        while self.app.develop.pump()? {}
         self.app.previews.tick()?;
         // R7·U1: one turn of the research runner (skipped while another thread is in one).
         self.app.research_tick(self.clock.now_ms())?;

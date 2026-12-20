@@ -8,7 +8,7 @@ depends_on: [NE1_recipes]
 ---
 # NE2 — Engine ports and the lane (book `10M` MC-ND15, MC-ND11 §1–§2, MC-ND10 §1, MC-ND12 §2; `10K` NS1)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-20, claude-opus as the runner's Codex fallback; NE2 19/19 rows, native:: + cr32 65/65, clippy/fmt/typecheck/npm test green; full suite 5004 passed, 1 pre-existing NE1 failure `p01_storage_identity::c1a` named in the handoff)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE1_recipes.md` reads APPROVED.)
@@ -160,3 +160,64 @@ accepted as written there; the points below are the binding wording.
   when `run_startup`; `pump()` is a no-op (or refused) once `start_lane` has run.
 
 ## Review log
+
+### 2026-12-20 — implement r1 (claude-opus; the runner fell back from Codex: Sol at capacity, Terra out of usage)
+**Built.** The engine seam and the lane, proven on a fake engine; nothing on screen changes.
+- Core: `domain/develop.rs` gains `RenderPurpose`, `LanePurpose`, `RenderSpec`, `DevelopRequest`, `FinishRequest`,
+  `RawInfo`, `LinearFrame`/`LinearPixels`, `Finished`/`FinishedPixels`, `AnalysisRendition`, `Mask`, `LaneRequest`,
+  `DevelopCompletion`, `PREVIEW_LONG_EDGE`. `mechanisms/develop.rs`: `render_key`, `spec_render_key`, `analysis_key`,
+  `engine_identity_canonical`, `engine_requests` (L10: the one function building both requests from the spec).
+  `mechanisms/engine_lane.rs`: `LaneQueue` (`push`, `take_next`, `is_current`), `estimate_peak_bytes`, `admits`,
+  `ENGINE_MEMORY_BUDGET`. `ports/develop.rs`: `DevelopEngine`, `Analysis`, `DevelopLane`, `NoEngine`; `DevelopStore`
+  gains `engine_os_build`, `set_engine_os_build`, `enqueue_develop_job` (appended). `Error::EngineUnavailable`
+  ("This Mac cannot develop photos", code `engine_unavailable`, appended).
+- Integrations: `develop/` — `DevelopRuntime` (created in `open_with_adapter_bind`, carried in `Lanes`, `App.develop`),
+  `bind` per build, `set_engine`, `set_develop_job_hooks`, `start_lane` (one named thread, warm-up first and again
+  after each `set_engine`; idle 50 ms like the app's job loops), `stop`; the `DevelopLane` port (`request`,
+  `render_now`, `pump`). `develop/jobs.rs`: the three kinds, the payload, the `develop_native` hooks. `lib.rs`: the
+  general runner excludes the three kinds; `bind` and (when `run_startup`) `start_lane` in `build`; `macos_update`
+  carried across a rebuild (L6). Health page `names`: `engine`, `macos_update`.
+- Testkit: `fake_develop.rs` (`FakeDevelopEngine`, `FakeAnalysis`, `SyntheticScene`, with the arithmetic documented
+  at the top of the file), `develop.rs` (`TestDevelop`), `TestApp` binds the fakes (`fake_engine`, `fake_analysis`,
+  `develop`; `without_engine()`, `bind_fake_engine()`), rebinds them on every restart, and `tick` drains the lane.
+- Guide: `02_architecture.md` §Native development, `03_rules_and_principles.md` (H3 row as the book rewrote it; the
+  H7 grep rule; no command awaits a render).
+
+**Judgment calls (delegated choices; each the smallest option consistent with 10M).**
+1. Request members: `DevelopRequest {raw, recipe, purpose}`, `FinishRequest {recipe, studio_cleanup, purpose}` (the
+   finish stage needs the recipe's tonal layers). `RawInfo` carries what NE3 task 3 reports (oriented size,
+   orientation, make, model, `f35`, as-shot temperature and tint), because NE3's Files list does not include the core
+   domain file. `LinearPixels` is `Rgba16Unorm` or `Rgba16Float` (NE3's delegated choice stays open);
+   `FinishedPixels` is `Rgba8` for a preview and `Rgba16` for an output (NE3 task 4 "the requested 8-bit or 16-bit").
+2. The display position is an index given with the request (`LaneRequest::at_display_index`); a `visible_preview`
+   without one is served after those with one.
+3. `estimate_peak_bytes` = pixels × 36 (28 for Core Image's render with its intermediates, from IP11's 3.95 GB for
+   two full-resolution 16-bit encodes plus two previews; 8 for the one 16-bit copy). Output 9504 × 6336 ≈ 2.17 GB.
+   The lane is serial, so admission is `admits(0, estimate)`; a render that alone exceeds the budget fails with
+   `invalid_data` (no new error variant).
+4. `pump()` serves one request; `TestDevelop::drain()` and `TestApp::tick` serve until empty.
+5. Durability is a request property (`LaneRequest.durable`): job rows and `render_now` are durable; latest-wins and
+   `is_current` apply only to non-durable `interactive`/`visible_preview` requests.
+6. Key field names (L14): render key `{resolved_hash, cleanup, purpose}`; analysis key `{raw_hash, adapter,
+   raw_decoder, lens_correction, size, vision}` (`adapter` = `DEVELOP_ENGINE_VERSION`, as in the identity).
+   `EngineIdentity` stays NE1's `Value` alias (L11 first option); `engine_identity_canonical` takes typed arguments.
+7. Only `develop_native` rows are claimed in this phase (it is the only kind with a handler); `analyse_native` and
+   `studio_cleanup` rows wait for their phases. A claimed row whose payload is unreadable is marked `failed`; a
+   failed render is `retry` with the standard back-off (`psm_infra::jobs::backoff`).
+8. The `settings`-table key `engine.os_build` is read and written through NE1's `research_transaction` helper, like
+   the rest of `sqlite/develop.rs`. The runtime's `bind` receives store, Health and clock; events are not bound yet
+   (nothing in NE2 emits one; NE4 adds them with `DevelopChanged`).
+9. The Rust field for the clean-up reference is `studio_cleanup` (master plan §3: no bare `cleanup` symbol); the key's
+   JSON field stays the book's `cleanup`.
+
+**Deviations.** None outside the Files list. A partial draft of this phase left uncommitted by the interrupted Codex
+run was reviewed and largely rewritten (request shapes, job claiming, durability, `render_now`, the fake engine).
+
+**Observations for the reviewer.**
+- Pre-existing failure, not this phase's: `p01_storage_identity::c1a_open_creates_all_domain_columns` expects the
+  table list from before NE1; NE1's four tables (`looks`, `look_revisions`, `camera_baselines`, `session_develop`)
+  make it fail. NE2 adds no table; the test file is outside this perimeter.
+- The three `ucn_settings_log::ucn_c4*` tests failed in the full run only because the run was moved to the background
+  after 10 minutes ("Bad file descriptor", master plan §7.7); re-run in the foreground they pass.
+- H7 grep (`objc2_core_image|objc2_vision|CIRAW|VNGenerate` over core, infra, integrations, src-tauri): no match.
+
