@@ -8,7 +8,7 @@ depends_on: [NE3_apple_engine, NE6_following_and_pinning]
 ---
 # NE7 — The adjustment stack (book `10K` §The adjustment set, MC-ND2 step 4, MC-ND6; `10M` MC-ND12 §3–§5, MC-ND17 §3)
 
-**Tracker:** IMPLEMENTED (2026-12-20, opus; fix 1: F1 black-level fixture, F2 the stack as one Core Image graph of runtime-compiled Metal kernels; awaiting re-review)
+**Tracker:** APPROVED (2026-12-20, opus; re-review r2 after fix 1: F1 and F2 resolved, the stack runs as one Core Image graph of Metal kernels, preview finish ≈ 10 ms; 1 note to backlog)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE3_apple_engine.md` and `plans/NE6_following_and_pinning.md` read APPROVED.)
@@ -222,3 +222,20 @@ Background carry colour balance and the colour editor). Every other proposed rou
   typecheck green. `develop_check --release` (try-out look, same RAW as review r1): preview finish 696 → 10 ms
   (33 ms first call), full size 9.7 s → 185 ms; neutral 8 ms / 158 ms. Handoff:
   `handoffs/implementer/handoff_NE7_adjustment_stack_fix_r2.md`.
+- **2026-12-20 re-review r2 (opus): APPROVED_WITH_NOTES.** Handoff `handoffs/reviewer/handoff_NE7_adjustment_stack_review_r2.md`.
+  - *Perimeter:* `78800937` touched only `tests/engine/frameworks.rs` (F1) plus the handoff and this file; `4dcc5960`
+    touched `apple-engine/src/{context,kernels,lib,raw,tonal}.rs`, `kernels/adjustments.metal`, guide `02_architecture.md`
+    and this file (Tracker + Review log). All inside F1/F2's allowed files.
+  - *Ran (outside the sandbox, one cargo command at a time):* `PSM_APPLE_TESTS=1 PSM_TEST_RAW=<A7R V .ARW> cargo test -p
+    psm-apple-engine` 29/29; `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+    `npm run typecheck` green; `develop_check --release --full` (try-out look / empty): preview finish 10 / 8 ms, full
+    size 171 / 162 ms (r1: 720 ms / 9.6 s); preview repeats byte-equal; a Subject-only exposure +20 render brightens
+    the masked region by +4.4 levels (mean) and the outside by 0.00.
+  - *F1 resolved:* C2(c)'s black case renders linear 0.03125 (≈ 0.19 encoded, below L8's 0.25) and asserts `[0,0,0]`;
+    passes on the frameworks.
+  - *F2 resolved:* no CPU pixel loop and no intermediate read-back; every step a runtime-compiled Metal colour kernel
+    on the shared context, one render in the purpose's format; formulas read line by line against the r1 CPU code
+    (tone, levels, curves incl. baseline, luma curve, balance, editor, saturation, local gain, blend, sharpening box
+    clipped to the frame via alpha). Declared divergences (curves evaluated from points not a LUT; box by translated
+    copies; the unread `branch` argument; final render without colour matching) are sound.
+  - *Notes:* 1, in `backlog.md` under NE7 r2 (the merge-avoidance and one-function-per-string reliance on Core Image).
