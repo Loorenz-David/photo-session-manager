@@ -8,7 +8,7 @@ depends_on: [NE3_apple_engine]
 ---
 # NE4 — Shadow previews (book `10K` §Migration step 1; `10M` MC-ND10 §1, §2, §4, MC-ND9 §4 (staleness), MC-ND15 §3)
 
-**Tracker:** IMPLEMENTED (2026-12-20, opus; `photo_develop` rows + `DevelopService` shadow path on the NE2 lane; NE4 13/13, native module 56/56; workspace suite 5038 (5 fixed and re-run), clippy, fmt, typecheck, npm test green)
+**Tracker:** APPROVED (2026-12-20, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 29 declared paths (`abf74b15`); native + touched suites 161/161, core/infra/integrations lib 559, clippy, fmt, typecheck green (reviewer run, code tree `abf74b15`); all 13 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 4 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE3_apple_engine.md` reads APPROVED.)
@@ -199,3 +199,29 @@ is the copy's `created_at`; pinned-on-read looks at the photo's own session's pu
 table), `ne2_lane.rs` (`use_stand_in`, L8). Files listed but not changed: `paths.rs`, `test_app.rs`,
 `fake_develop.rs`, testkit `lib.rs`, `review.rs`. Tracker actor `opus` (session on Claude Opus 5.5). No red
 baseline recorded before the production code.
+
+### 2026-12-20 — review r1 (Claude Opus 5.5, `pipeline-reviewer`): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `git show --stat abf74b15` = the 29 paths the handoff declares (deviations outside
+Files disclosed: `session_delete.rs`, `p05`, `cr32_clearing`, `cr32_query_plans`, `p01`, `ne2_lane`); HEAD differs from
+the checkpoint only by the implement handoff and this review's prompt. Checks (reviewer, one at a time):
+`cargo test -p psm-testkit --test suite -- native:: p01_storage_identity:: p05_capture_arrival:: cr32_clearing::
+cr32_query_plans:: a17_delete_session::` 161/161; `cargo test -p psm-core -p psm-infra -p psm-integrations --lib`
+340/20/199; clippy `-D warnings`, `fmt --check`, `npm run typecheck` green; the implementer's full-suite stamp stands.
+Production read against every row: PC-1 row in all four creating transactions (`arrival_insert`, `photo_insert_or_get`,
+`copy_photo` with the original's source, `bring_back`) and on first read (pinned via a confirmed run's frozen
+main/condition lists); `resolve` moves `adjusted_gen` only on a render-key change and queues in the same transaction
+(L3); the source reads state at start (L1, L5, L16), the sink commits only for the current key (L2) and deletes the old
+files after the commit, never another `uid12` (L7); `EngineUnavailable` fails, other errors retry (L12); the lane's
+`job_step` is set and taken under the `serving` lock and job requests are durable, so a step cannot leak to another
+row; the switch is read per arrival and per job start without a rebuild (L9, `development` nulled in
+`SettingsSetContext`). Tests: each of C1(a)…C8(a) observes its row's outcome at the named boundary and would fail on a
+wrong one (C1(a) abort trigger, C2(c)/C5(a)/C6(b) on/off equality with non-empty guards, C4(a) held lane, C7(a) same
+name). H1–H8: no external write, RAW only read, no UI automation, kill/restart idempotent (C6(a)), no platform concept
+in core, Tauri change is one event arm; H7 grep clean; no bare `cleanup` symbol; registries appended at the end.
+Assumptions: none contradicts 10K/10M.
+**Notes (backlog).** (1) a photo whose row has no native preview and no job (arrived while no engine was bound, a
+copy, bring-back, `photo_insert_or_get`) is never caught up: the start check only looks at rows with `preview_path`
+set (L14 vs L12) → NE5/NE6. (2) an undecodable RAW retries its `develop_native` row every 60 s forever (a `raw_info`
+call each time) → NE14. (3) the arrival job's payload `gen` is 0 while the first resolve makes `adjusted_gen` 1
+(logs only, MC-ND15 §3). (4) the plan's Files list named `paths.rs`, `test_app.rs`, `fake_develop.rs`, testkit
+`lib.rs`, `review.rs`; none needed a change.
