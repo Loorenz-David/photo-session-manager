@@ -8,7 +8,7 @@ depends_on: [NE3_apple_engine, NE6_following_and_pinning]
 ---
 # NE7 — The adjustment stack (book `10K` §The adjustment set, MC-ND2 step 4, MC-ND6; `10M` MC-ND12 §3–§5, MC-ND17 §3)
 
-**Tracker:** IMPLEMENTED (2026-12-20, codex; adjustment stack, stored Subject masks, lane prefetch and repair, with sandbox framework verification deferred)
+**Tracker:** CHANGES_REQUESTED (2026-12-20, opus; review r1: C2(c) red outside the sandbox (B4), and the per-pixel stack runs as a CPU loop instead of L1's Metal kernels (B1))
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE3_apple_engine.md` and `plans/NE6_following_and_pinning.md` read APPROVED.)
@@ -182,3 +182,25 @@ Background carry colour balance and the colour editor). Every other proposed rou
 
 ## Review log
 - **2026-12-20 implement r1 (codex).** Added the registry-backed tonal stack, Subject/Background mask blending, matched Metal kernel, derived PNG mask store, `analyse_native` queue/handler and pinned-mask repair with Health; bumped engine version to 2, updated the guide and example. Assumed centre-aligned bilinear sampling and no mask refinement. The matched transform is the compiled Metal kernel; curves, colour balance and the colour editor currently execute in the CPU tonal pass, a deviation from L1 that needs review for the performance target. Also adjusted legacy NE4 and P05 job expectations for the new analysis row. Class A and fake-boundary tests pass; class B/C Apple tests cannot initialize `CIContext` in this sandbox, so the orchestrator's outside-sandbox run is needed (master plan §7.4). The full suite's other red cases were the known `/bin/ps` and Vision restrictions plus transient P63/UCN cases that passed on file rerun.
+- **2026-12-20 review r1 (opus): CHANGES_REQUESTED.** Handoff `handoffs/reviewer/handoff_NE7_adjustment_stack_review_r1.md`.
+  - *Ran (outside the sandbox, one cargo command at a time):* `PSM_APPLE_TESTS=1 PSM_TEST_RAW=<A7R V .ARW> cargo test
+    -p psm-apple-engine` → 28 passed, **1 failed** (`ne7_c2c_known_tonal_answers`, line 270: black +100 on patch 1 gives
+    `[47,47,47]`, not 0); `cargo test -p psm-testkit --test suite native::ne7_masks::` 6/6; `cr32_` 59/59;
+    `develop_check --look` (try-out look), debug and `--release`.
+  - *Verified correct:* perimeter equals the declared files; C1(a–c), C2(a), C2(b), C3(a–d), C4(a–b), C8(a) pass on
+    the frameworks and their tests can fail; C5(a–c), C6(a–b), C7(a) at `TestApp`; L2, L4, L5, L8 (on encoded values,
+    L21), L10, L11, L13, L14, L16, L19/L20, L22, L23, L24; H1–H8 clean (H7 grep empty); engine version 2; guide rows.
+  - **F1 (B4, route production).** C2(c) is red: the test's black-level patch is linear 0.125 = sRGB 0.39, above L8's
+    0.25 input black point on encoded values (L21), so 47 is the correct output and the test's patch is wrong. Fix:
+    give C2(c) a patch whose encoded value is ≤ 0.25 (e.g. linear 0.03125 ≈ 0.19 encoded) and assert 0 there.
+    Files: `crates/apple-engine/tests/engine/frameworks.rs`.
+  - **F2 (B1, route production).** L1 and book 10K §The adjustment set route curves, colour balance and the colour
+    editor through runtime-compiled Metal kernels; `tonal.rs` runs the whole stack (and the sharpening box) as a
+    single-threaded CPU loop over a 16-bit read-back of every frame, on every render. Measured on the M4 Pro
+    (`--release`): preview finish 9 ms (NE3) → 178 ms with no adjustments → 720 ms with the try-out look; full-size
+    finish 2.5 s neutral, 9.6 s with the look (debug: 4.1 s and 57 s). Fix: run the stack on the shared `CIContext`
+    (curves incl. baseline, colour balance and colour editor as L1 kernels; tonal steps as kernels or built-in filters;
+    Subject/Background blended through the mask as an image sampled per L22; sharpening per L3), with one render at
+    the end; C2–C4 outcomes unchanged. Files: `crates/apple-engine/src/{raw,tonal,kernels,context,params,lib}.rs`,
+    `src/kernels/*.metal`, `tests/engine/frameworks.rs`, `docs/guide/02_architecture.md`.
+  - *Notes:* 7, in `backlog.md` under NE7.
