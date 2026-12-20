@@ -8,7 +8,7 @@ depends_on: [NE6_following_and_pinning, NE7_adjustment_stack]
 ---
 # NE8 — Adjust actions (book `10K` §What the photographer gets 2, NS7; `10M` MC-ND9 §2, MC-ND10 §2, MC-ND15 §2, §6)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus (the runner fell back from Codex, out of usage, and Opus finished the session); 16 rows: 8 IPC tests in `ne_tests.rs` + 8 in `native::ne8_actions`, 3 `ImageCache` unit tests; gate green after re-running 8 load/clock-sensitive tests)
+**Tracker:** APPROVED (2026-12-21, opus; review r1 APPROVED_WITH_NOTES: 17 rows verified at their boundaries, phase tests + native suite + clippy + fmt + typecheck + read guard green; 7 notes in backlog)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE6_following_and_pinning.md` and `plans/NE7_adjustment_stack.md` read APPROVED.)
@@ -143,3 +143,30 @@ file descriptor", master plan §7.7) and `p60_take_back_and_self_healing` ×2, `
 waits under full parallel load); all pass re-run alone. `npm test` had one failure, `p66_approve_on_arrival_ui` C3(a),
 whose fixture puts a session "today" 3 minutes ago: it fails between 00:00 and 00:03 (the gate ran at 00:02) and passes
 after.
+
+### 2026-12-21 · review r1 (opus) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoint `5ef0c9bd` in `git log`. `git show --stat 5ef0c9bd`: 24 paths, equal to the
+handoff's declared Files changed (the deviations `Cargo.lock`, both `Cargo.toml`, `keys.ts`, `reads.ts`, the NE5 UI
+fixture declared; `tauri.conf.json` declared unchanged, verified `"csp": null`).
+**Checks run (tree `5ef0c9bd` + runner commits, no production change since).** `cargo test -p psm-testkit --test suite --
+native::ne8_actions::` 8/8 · `-- native::` 104/104 (NE1–NE7 regressions) · `cargo test -p psm-desktop ne` 52/52 (8 NE8 IPC)
+· `cargo test -p psm-integrations --lib develop::` 3/3 (`ImageCache`) · `cargo test -p psm-core --lib` 343/343 · clippy
+`-D warnings` clean · `fmt --check` 0 · `npm run typecheck` clean · vitest `src/lib/query` + `ne5_source_tag` 35/35,
+`cr30_read_guard` 15/15. The implementer's full-suite stamp stands (failures all outside develop, pass in foreground).
+**Verified correct.** C1(a–c): `adjust` → person write (MC-ND9 §2 `following`→`look_pinned`, by hand), one
+`DevelopChanged`; out-of-range refused before any write (`validate_changes`, `null` only for a registered control of the
+layer); the command never touches the lane (C1(c) would time out if it awaited: nothing pumps the lane). C2(a/b): Back to
+look / picker via `person_actions` (one `DevelopBatch` or NE6's single step); origin derived on read. C3(a/b): Copy takes
+the source's overrides and `look_id`, skips the source, one `DevelopBatch` step, undo all-or-none in one transaction;
+pinned native target keeps its pins, re-resolved, its session announced dirty. C4(a): look layers = pinned look
+revision's layers + photo layer, matched kept, photo set with empty layer, hash equal. C5(a–d): `interactive_spec`
+resolves in a read-only transaction with MC-ND9 §2's person-write cell; lane purpose `Interactive`, latest-wins; JPEG
+into the per-webview cache then `DevelopRendered`; `psm_img_response` 200/`image/jpeg`/`immutable` or 404; key is the
+spec's render key (deterministic). C6(a/b): `coalesce_develop` merges only same photo + same `(gesture, layer)` on the
+top of the undo list with an empty redo list, keeping the first `before`. C7(a): session layer changes on the newest
+revision, NE6 propagation (following + look_pinned only), no `change_seq` bump. C8(a/b): read guard classes appended;
+`develop_controls` iterates `CONTROLS`, test's default independent (`merge` on empty layers). H1–H8: no external write,
+no RAW touched, no Apple framework outside `apple-engine` (grep clean), commands thin over `DevelopService`, `psm-img`
+lives in integrations + the desktop shell. Registries appended at the end (`AppEvent`, `collect_commands!`,
+`TauriEvents`, read guard). Assumptions 1–9: none contradicts 10K/10M.
+**Notes (backlog).** 7, under `NE8_adjust_actions` in `docs/implementation/backlog.md`.
