@@ -211,3 +211,88 @@ in `book/10M_native_contracts.md`.
   by any contract (determinism is required per machine and engine identity), recorded for information.
 - Whether a macOS update changes decoder 8's output: re-run IP1 after the next update and compare with the stored hash.
 - Registration on the white set (10L MC-SR2): needs plates from the new studio (day 1).
+
+## ColorChecker reference (for NE18; MC-ND16 §A.3; added 2026-12-20 by the orchestrator)
+**Edition:** ColorChecker Classic 24, the formulation sold since November 2014 (X-Rite: "ColorChecker24 - November2014
+edition and newer", measured 2015-04-28 on an i1Pro 2, M0, no filter; "generic, averaged" reference values).
+**Source:** X-Rite support page "New color specifications for ColorChecker SG and Classic Charts" (2015-10-23, modified
+2016-06-02), file `ColorChecker24_After_Nov2014.txt` (in `ColorChecker24_After_Nov2014.zip`, dated 2015-08-13). The live
+page answers HTTP 403; fetched 2026-12-20 from the Internet Archive:
+https://web.archive.org/web/20170714094615id_/http://xritephoto.com/documents/literature/EN/ColorChecker24_After_Nov2014.zip
+(page: https://web.archive.org/web/20181127114223/http://xritephoto.com/ph_product_overview.aspx?ID=938&Action=Support&SupportID=5884).
+**Cross-check:** colour-science (`colour/characterisation/datasets/colour_checkers/chromaticity_coordinates.py`,
+`DATA_COLORCHECKER24_AFTER_NOV2014_CIE_LAB`, develop branch, commit 094a45cb, 2025-08-24): all 72 values equal.
+**Illuminant:** the X-Rite file does not state it; D50, CIE 1931 2° observer is the reading of i1Profiler reference files
+and of colour-science (ICC D50). Decimal commas converted to points; values as stored. Patch n = (row − 1)·6 + column
+(X-Rite field = column letter A–F, row 1–4). Table generated from the downloaded file, not typed.
+
+| # | Name | X-Rite field | L* | a* | b* |
+|---|---|---|---|---|---|
+| 1 | dark skin | A1 | 37.54 | 14.37 | 14.92 |
+| 2 | light skin | B1 | 64.66 | 19.27 | 17.5 |
+| 3 | blue sky | C1 | 49.32 | -3.82 | -22.54 |
+| 4 | foliage | D1 | 43.46 | -12.74 | 22.72 |
+| 5 | blue flower | E1 | 54.94 | 9.61 | -24.79 |
+| 6 | bluish green | F1 | 70.48 | -32.26 | -0.37 |
+| 7 | orange | A2 | 62.73 | 35.83 | 56.5 |
+| 8 | purplish blue | B2 | 39.43 | 10.75 | -45.17 |
+| 9 | moderate red | C2 | 50.57 | 48.64 | 16.67 |
+| 10 | purple | D2 | 30.1 | 22.54 | -20.87 |
+| 11 | yellow green | E2 | 71.77 | -24.13 | 58.19 |
+| 12 | orange yellow | F2 | 71.51 | 18.24 | 67.37 |
+| 13 | blue | A3 | 28.37 | 15.42 | -49.8 |
+| 14 | green | B3 | 54.38 | -39.72 | 32.27 |
+| 15 | red | C3 | 42.43 | 51.05 | 28.62 |
+| 16 | yellow | D3 | 81.8 | 2.67 | 80.41 |
+| 17 | magenta | E3 | 50.63 | 51.28 | -14.12 |
+| 18 | cyan | F3 | 49.57 | -29.71 | -28.32 |
+| 19 | white 9.5 (.05 D) | A4 | 95.19 | -1.03 | 2.93 |
+| 20 | neutral 8 (.23 D) | B4 | 81.29 | -0.57 | 0.44 |
+| 21 | neutral 6.5 (.44 D) | C4 | 66.89 | -0.75 | -0.06 |
+| 22 | neutral 5 (.70 D) | D4 | 50.76 | -0.13 | 0.14 |
+| 23 | neutral 3.5 (1.05 D) | E4 | 35.63 | -0.46 | -0.48 |
+| 24 | black 2 (1.5 D) | F4 | 20.64 | 0.07 | -0.46 |
+
+## ΔE2000 check pairs (for NE18's ΔE2000 implementation; added 2026-12-20 by the orchestrator)
+**Source:** G. Sharma, W. Wu, E. N. Dalal, "The CIEDE2000 color-difference formula: implementation notes, supplementary
+test data, and mathematical observations", Color Research and Application 30(1), 21–30, February 2005; the authors' data
+file https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/dataNprograms/ciede2000testdata.txt (fetched 2026-12-20,
+HTTP 200, 34 rows). Columns: L*, a*, b* of colour 1; L*, a*, b* of colour 2; ΔE00 (kL = kC = kH = 1). Row numbers follow
+the file order. Table generated from the downloaded file, not typed.
+
+| # | L1 | a1 | b1 | L2 | a2 | b2 | ΔE00 |
+|---|---|---|---|---|---|---|---|
+| 1 | 50.0000 | 2.6772 | -79.7751 | 50.0000 | 0.0000 | -82.7485 | 2.0425 |
+| 2 | 50.0000 | 3.1571 | -77.2803 | 50.0000 | 0.0000 | -82.7485 | 2.8615 |
+| 3 | 50.0000 | 2.8361 | -74.0200 | 50.0000 | 0.0000 | -82.7485 | 3.4412 |
+| 4 | 50.0000 | -1.3802 | -84.2814 | 50.0000 | 0.0000 | -82.7485 | 1.0000 |
+| 5 | 50.0000 | -1.1848 | -84.8006 | 50.0000 | 0.0000 | -82.7485 | 1.0000 |
+| 6 | 50.0000 | -0.9009 | -85.5211 | 50.0000 | 0.0000 | -82.7485 | 1.0000 |
+| 7 | 50.0000 | 0.0000 | 0.0000 | 50.0000 | -1.0000 | 2.0000 | 2.3669 |
+| 8 | 50.0000 | -1.0000 | 2.0000 | 50.0000 | 0.0000 | 0.0000 | 2.3669 |
+| 9 | 50.0000 | 2.4900 | -0.0010 | 50.0000 | -2.4900 | 0.0009 | 7.1792 |
+| 10 | 50.0000 | 2.4900 | -0.0010 | 50.0000 | -2.4900 | 0.0010 | 7.1792 |
+| 11 | 50.0000 | 2.4900 | -0.0010 | 50.0000 | -2.4900 | 0.0011 | 7.2195 |
+| 12 | 50.0000 | 2.4900 | -0.0010 | 50.0000 | -2.4900 | 0.0012 | 7.2195 |
+| 13 | 50.0000 | -0.0010 | 2.4900 | 50.0000 | 0.0009 | -2.4900 | 4.8045 |
+| 14 | 50.0000 | -0.0010 | 2.4900 | 50.0000 | 0.0010 | -2.4900 | 4.8045 |
+| 15 | 50.0000 | -0.0010 | 2.4900 | 50.0000 | 0.0011 | -2.4900 | 4.7461 |
+| 16 | 50.0000 | 2.5000 | 0.0000 | 50.0000 | 0.0000 | -2.5000 | 4.3065 |
+| 17 | 50.0000 | 2.5000 | 0.0000 | 73.0000 | 25.0000 | -18.0000 | 27.1492 |
+| 18 | 50.0000 | 2.5000 | 0.0000 | 61.0000 | -5.0000 | 29.0000 | 22.8977 |
+| 19 | 50.0000 | 2.5000 | 0.0000 | 56.0000 | -27.0000 | -3.0000 | 31.9030 |
+| 20 | 50.0000 | 2.5000 | 0.0000 | 58.0000 | 24.0000 | 15.0000 | 19.4535 |
+| 21 | 50.0000 | 2.5000 | 0.0000 | 50.0000 | 3.1736 | 0.5854 | 1.0000 |
+| 22 | 50.0000 | 2.5000 | 0.0000 | 50.0000 | 3.2972 | 0.0000 | 1.0000 |
+| 23 | 50.0000 | 2.5000 | 0.0000 | 50.0000 | 1.8634 | 0.5757 | 1.0000 |
+| 24 | 50.0000 | 2.5000 | 0.0000 | 50.0000 | 3.2592 | 0.3350 | 1.0000 |
+| 25 | 60.2574 | -34.0099 | 36.2677 | 60.4626 | -34.1751 | 39.4387 | 1.2644 |
+| 26 | 63.0109 | -31.0961 | -5.8663 | 62.8187 | -29.7946 | -4.0864 | 1.2630 |
+| 27 | 61.2901 | 3.7196 | -5.3901 | 61.4292 | 2.2480 | -4.9620 | 1.8731 |
+| 28 | 35.0831 | -44.1164 | 3.7933 | 35.0232 | -40.0716 | 1.5901 | 1.8645 |
+| 29 | 22.7233 | 20.0904 | -46.6940 | 23.0331 | 14.9730 | -42.5619 | 2.0373 |
+| 30 | 36.4612 | 47.8580 | 18.3852 | 36.2715 | 50.5065 | 21.2231 | 1.4146 |
+| 31 | 90.8027 | -2.0831 | 1.4410 | 91.1528 | -1.6435 | 0.0447 | 1.4441 |
+| 32 | 90.9257 | -0.5406 | -0.9208 | 88.6381 | -0.8985 | -0.7239 | 1.5381 |
+| 33 | 6.7747 | -0.2908 | -2.4247 | 5.8714 | -0.0985 | -2.2286 | 0.6377 |
+| 34 | 2.0776 | 0.0795 | -1.1350 | 0.9033 | -0.0636 | -0.5514 | 0.9082 |
