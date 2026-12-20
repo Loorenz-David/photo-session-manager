@@ -112,4 +112,12 @@ render.rs, mod.rs}`, `crates/integrations/src/studio/mod.rs`, `apps/desktop/src-
 - N14 (2026-12-20): C2(a) uses the surround method only; C2(c) added (a textured floor gives `no_method`, the trigger of
   the anticipated per-shot plate); C7(a) no longer develops a plate (its old check is SC11·C3(d)).
 
+## Orchestrator note (2026-12-20, owner N16, R55; binds this plan)
+10L SR18 / 10M MC-SR9 §8: rollers are removed in any scene (hand-held, close-ups, other objects); the photographer
+keeps roller-coloured things out of shot. A photo whose Subject mask is **untrusted** still gets its found roller
+regions rebuilt (`surround`), but the location gate, the shift and the contact shadow do not run, Subject and
+Background layers are not applied, and the status gains `mask_untrusted` (Check clean-up).
+Apply §8 in the decisions: with `mask_untrusted`, no shift and no contact shadow; the audit protects what lies
+outside the roller regions; add one row for it.
+
 ## Review log

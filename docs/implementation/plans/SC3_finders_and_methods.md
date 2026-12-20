@@ -115,4 +115,15 @@ columns), `crates/infra/src/settings_file.rs` (`studio.surround.max_texture`), `
 - N14 (2026-12-20): C5 re-scoped (no plate rows); C6(a) was `PlateMethod::rebuild`, now the order with `plate` reserved.
   The criteria count is unchanged.
 
+## Orchestrator note (2026-12-20, owner N16, R55; binds this plan)
+10L SR18 / 10M MC-SR9 §8: rollers are removed in any scene (hand-held, close-ups, other objects); the photographer
+keeps roller-coloured things out of shot. A photo whose Subject mask is **untrusted** still gets its found roller
+regions rebuilt (`surround`), but the location gate, the shift and the contact shadow do not run, Subject and
+Background layers are not applied, and the status gains `mask_untrusted` (Check clean-up).
+**This plan defines the untrusted test** as one named Core mechanism `mask_untrusted(mask, frame) -> bool`
+(recommended: the mask touches the frame on 2 or more sides, or covers less than 2 % of the frame; record the numbers
+as `studio.*` parameters) and applies §8 to acceptance (gate skipped). Add one criterion row with the close-up case: a
+synthetic frame whose mask touches two sides → `mask_untrusted = true`, a violet roller region is still accepted.
+Evidence: backlog "NE3 — orchestrator check on real RAWs".
+
 ## Review log

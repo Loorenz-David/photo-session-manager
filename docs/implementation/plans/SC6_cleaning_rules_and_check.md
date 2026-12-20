@@ -116,4 +116,12 @@ arrival.rs, storage.rs}`, `crates/core/src/mechanisms/publish.rs` (`publish_summ
 - N14 (2026-12-20): `camera_moved` reserved; C3, C5(c), C6, C6(h) and C7(a) re-scoped to the wide plate and the
   first-build reasons. The criteria count is unchanged.
 
+## Orchestrator note (2026-12-20, owner N16, R55; binds this plan)
+10L SR18 / 10M MC-SR9 §8: rollers are removed in any scene (hand-held, close-ups, other objects); the photographer
+keeps roller-coloured things out of shot. A photo whose Subject mask is **untrusted** still gets its found roller
+regions rebuilt (`surround`), but the location gate, the shift and the contact shadow do not run, Subject and
+Background layers are not applied, and the status gains `mask_untrusted` (Check clean-up).
+`mask_untrusted` joins the Check clean-up reasons; add one row: a close-up with an untrusted mask is cleaned and marked
+Check clean-up. NE7's Subject/Background application skips the layers when the photo's decision says `mask_untrusted`.
+
 ## Review log
