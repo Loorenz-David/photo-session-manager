@@ -337,6 +337,61 @@ pub trait StoreTx {
     /// `pending` row's final path after `EEXIST`.
     fn update_pending_delivery(&mut self, id: i64, update: &PendingUpdate) -> Result<()>;
     fn set_exposure_status(&mut self, id: i64, status: ExposureStatus) -> Result<()>;
+    // --- NE6 (book `10M` MC-ND9; projection L3): the photo's develop row inside a shared
+    // transaction (placement, Back to template, publish confirmation, undo / redo). ---
+    /// The photo's develop row, `None` when it has none.
+    fn photo_develop(&self, photo_id: i64) -> Result<Option<crate::domain::develop::PhotoDevelop>>;
+    /// MC-ND9 §1: stamps the photo's look (placement); nothing else of the row changes.
+    fn set_photo_look(
+        &mut self,
+        photo_id: i64,
+        look_id: Option<crate::domain::develop::LookId>,
+    ) -> Result<()>;
+    /// MC-ND9 §2 (confirmation): the row is `pinned` on `pins`; nothing else changes.
+    fn pin_photo_develop(
+        &mut self,
+        photo_id: i64,
+        pins: &crate::domain::develop::Pins,
+    ) -> Result<()>;
+    /// Writes `state` (look, layer, mark, pin state, pins and the stored resolve) on the row.
+    fn restore_photo_develop(
+        &mut self,
+        photo_id: i64,
+        state: &crate::domain::develop::DevelopState,
+    ) -> Result<()>;
+    /// MC-ND9 §4: `adjusted_gen += 1` and / or `retouch_gen += 1`; with `queue_native` one
+    /// `develop_native` row at `background` (NE4's shadow preview of the new recipe).
+    fn bump_photo_develop(
+        &mut self,
+        photo_id: i64,
+        bumps: crate::mechanisms::develop::Bumps,
+        queue_native: bool,
+        at: i64,
+    ) -> Result<()>;
+    /// Caches what the engine reported about the photo's RAW on its develop row.
+    fn set_photo_develop_raw_info(
+        &mut self,
+        photo_id: i64,
+        info: &crate::domain::develop::RawInfo,
+    ) -> Result<()>;
+    /// A look at `rev` (`None` = its newest revision).
+    fn develop_look(
+        &self,
+        look_id: i64,
+        rev: Option<i64>,
+    ) -> Result<Option<crate::domain::develop::Look>>;
+    /// A camera's baseline at `rev` (`None` = its newest).
+    fn develop_baseline(
+        &self,
+        camera_key: &str,
+        rev: Option<i64>,
+    ) -> Result<Option<crate::domain::develop::CameraBaseline>>;
+    /// A session's layer at `rev` (`None` = its newest).
+    fn develop_session_layer(
+        &self,
+        session_id: i64,
+        rev: Option<i64>,
+    ) -> Result<Option<crate::domain::develop::SessionDevelop>>;
 }
 
 pub trait Store: Send + Sync {
@@ -412,6 +467,14 @@ pub trait Store: Send + Sync {
         &self,
         id: i64,
         presets: &Presets,
+        at: i64,
+    ) -> Result<Template>;
+    /// NE6 (MC-ND9 §1, projection L7): the look the container's shot names; the other presets
+    /// stay. `template_container_presets_set` never changes it.
+    fn template_container_look_set(
+        &self,
+        id: i64,
+        look: Option<crate::domain::develop::LookId>,
         at: i64,
     ) -> Result<Template>;
     /// The container's name and description (owner 2026-11-16); `None` clears them.

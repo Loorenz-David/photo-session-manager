@@ -705,6 +705,8 @@ fn c1a_open_creates_all_domain_columns() {
                 // CR7 (`ensure_template_columns`): the shot's frame position.
                 "frame_x",
                 "frame_y",
+                // NE6 (`ensure_template_columns`): the look the shot names.
+                "look_id",
             ],
         ),
         (
@@ -773,6 +775,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "example_file",
                 "name",
                 "description",
+                // NE6 (`ensure_template_rule_tables`): the set's look of the type shot.
+                "look_id",
             ],
         ),
         (
@@ -792,6 +796,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "final_rank",
                 "shoot_after",
                 "shoot_rank",
+                // NE6 (`ensure_template_rule_tables`): the added shot's look.
+                "look_id",
             ],
         ),
         (

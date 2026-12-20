@@ -8,7 +8,7 @@ depends_on: [NE4_shadow_previews]
 ---
 # NE6 — Following and pinning (book `10M` MC-ND9 §1–§4, §6; R-N1…R-N4, R-N13; `10K` ND13, ND15)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-20, opus; `native::ne6_pinning` 34/34 (33 rows + L7), core `mechanisms::develop` 3/3; workspace gate 5069 pass / 7 red: p01 schema list and NE4·C2(a) fixed then green, p63 c1a/c3a green on re-run (load), `ucn_settings_log` c4a–c4c the known detached baseline; clippy, fmt, typecheck, npm 2465/2465 green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE4_shadow_previews.md` reads APPROVED.)
@@ -176,3 +176,44 @@ there is accepted as written; where it offers options, the choice below binds.
 - **L24.** No plan change (07B header wording noted for a later book touch-up).
 
 ## Review log
+
+### 2026-12-20 — implement r1 (Claude Opus 5.5, `pipeline-implementer`)
+**Built.** MC-ND9 §2's table as `mechanisms/develop.rs::next_pin_state` (12 cells: state, mark, overrides, the four
+pins), `reaches` (look → following; baseline, session → following + look_pinned; engine → nobody) and `counters_for`
+(person vs automatic), with their three unit tests. `DevelopSettings.{main_look, condition_look}` (validated in
+`services/settings.rs`, applied without a rebuild). The look on templates: `template_containers.look_id`,
+`template_rule_changes.look_id` (NULL inherit / 0 none / id), `template_rule_shots.look_id`; `Presets.look`,
+`ShotChange.look`; `TemplatesService::container_look_set`, `TemplateRulesService::{rule_shot_look_set,
+rule_added_shot_look_set}`; preset edits keep the stored look (L7). Stamping: `place_arrival` stamps only the arrived
+photo (shot / rule look, else main; Condition → condition look); every other new row gets the main look
+(`DevelopStore::set_new_photo_look`); Back to template re-stamps inside its step (`DevelopHook::pick_look_in`).
+Person actions on `DevelopService` (`write_photo_layer`, `back_to_look`, `set_look`, `redevelop_one`,
+`copy_develop`): one transaction under the History lock, one `StepKind::Develop` holding the full state before and
+after; undo/redo restore it with no engine call (`restore_develop`). Propagation: `DevelopService::{save_look,
+put_baseline, set_session_layer}` → `propagate` (one photo per transaction, `reaches` re-checked inside, errors
+logged). `pin_for_confirmation` in `PublishService::confirm`'s transaction for the frozen main + condition lists.
+Copies keep look/overrides/mark (`look_pinned` with the original's look revision when by hand, else `following`),
+never pinned, and queue a native preview (L21). `view` no longer creates a row. Indexes `photo_develop_look`,
+`photo_develop_pin` (cr32). Guide `02` §Following and pinning, `04` three rows.
+**Assumptions.** (1) L23: a Settings look id that no longer exists is stamped and resolves with no look layer.
+(2) A null condition look stamps no look. (3) A person action on a photo the engine cannot resolve now fails and
+stores nothing; Back to template's re-stamp instead writes look, look revision, state and mark, clears the stored
+recipe so the next resolve computes it, and logs a warning for errors other than no-engine / hash-pending (arrival
+photos without a readable RAW must not fail Back to template). (4) The undo check compares only the person fields
+(look, overrides, mark, pin state). (5) `get` keeps PC-1's create-on-first-read (NE4·C1(b)); only `view` stopped
+creating. (6) A pinned row that was never resolved and has no `raw_info` gets a NULL baseline pin. (7) An
+automatic resolve emits no `DevelopChanged` (as NE4); person actions and propagation do.
+**Deviations.** `Presets {` literal sites (L22): `phone_view.rs`, `mechanisms/template.rs` tests, src-tauri
+`lib.rs` and `commands/templates.rs`, 16 suite files. Outside the Files list: `services/settings.rs` (the
+`development` validator must accept the two look ids), `p01_storage_identity.rs` (three `look_id` columns in the
+schema list). `StoreTx` gained six methods beyond L3's four (bump, raw-info cache, three layer reads,
+`restore_photo_develop`). `services/looks.rs` and `infra/settings_file.rs` unchanged: propagation lives in
+`DevelopService` (L2) and the settings struct in `domain/develop.rs`. `StepKind::Develop` boxes its two states
+(clippy `large_enum_variant`). C3(c) compares the native lane's job rows only: a restart alone starts Capture One's
+`render_master` preparation, with or without the identity change (checked). `copy_develop` has no criterion row
+and no test. One supporting test beyond the rows: `ne6_l7_preset_edit_keeps_the_shots_look`.
+**Gate.** Run once in order (build, workspace tests, clippy, fmt, typecheck, npm). The fixes after it were p01's
+schema list and moving the rule-table `look_id` ALTER after OP1's (column order), dropping the automatic resolve's
+`DevelopChanged` (NE4·C2(a) counts one), boxing the step states (clippy), restoring the C1(g) test a local edit had
+dropped and tightening C7(a)'s pin check (L18); each re-run alone: NE6 34/34, `native::`, t1–t4, cr8, cr32, p01,
+p62, p63 (225 + 20 + 70 green), core lib 343, clippy, fmt.

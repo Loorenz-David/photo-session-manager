@@ -101,6 +101,7 @@ fn presets(split: bool, shape: Option<Shape>, zoom: u8) -> Presets {
         shape,
         zoom,
         frame_position: FramePosition::CENTRE,
+        look: None,
     }
 }
 fn table(a: &TestApp) -> Template {

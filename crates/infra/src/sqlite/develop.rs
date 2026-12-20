@@ -2,10 +2,12 @@ use super::store::SqliteStore;
 use psm_core::{
     Error, Result,
     domain::develop::{
-        Calibration, CameraBaseline, CurvePoint, DevelopResolve, DevelopSource, LanePurpose, Look,
-        LookRevision, PhotoDevelop, PinState, RawInfo, RecipeLayers, SessionDevelop,
+        Calibration, CameraBaseline, CurvePoint, DevelopResolve, DevelopSource, DevelopState,
+        LanePurpose, Look, LookId, LookRevision, PhotoDevelop, PinState, Pins, RawInfo,
+        RecipeLayers, SessionDevelop,
     },
-    ports::develop::DevelopStore,
+    mechanisms::develop::Bumps,
+    ports::develop::{DevelopScope, DevelopStore},
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Serialize, de::DeserializeOwned};
@@ -71,15 +73,7 @@ impl DevelopStore for SqliteStore {
     }
 
     fn look(&self, id: i64, rev: Option<i64>) -> Result<Option<Look>> {
-        self.research_transaction(|tx| {
-            let row = tx.conn().query_row(
-                "SELECT l.name,r.rev,r.global,r.subject,r.background,r.matched FROM looks l JOIN look_revisions r ON r.look_id=l.id WHERE l.id=?1 AND r.rev=COALESCE(?2,(SELECT MAX(rev) FROM look_revisions WHERE look_id=?1))",
-                params![id,rev], |r| Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?,r.get::<_,Option<String>>(5)?))
-            ).optional().map_err(db)?;
-            row.map(|(name,rev,global,subject,background,matched)| Ok(Look {
-                id,name,revision: LookRevision { look_id:id,rev,layers:RecipeLayers { global:decode(&global)?,subject:decode(&subject)?,background:decode(&background)? },matched:matched.as_deref().map(decode).transpose()? }
-            })).transpose()
-        })
+        self.research_transaction(|tx| look_read(tx.conn(), id, rev))
     }
 
     fn put_baseline(&self, baseline: &CameraBaseline, at: i64) -> Result<CameraBaseline> {
@@ -93,10 +87,7 @@ impl DevelopStore for SqliteStore {
     }
 
     fn baseline(&self, camera_key: &str, rev: Option<i64>) -> Result<Option<CameraBaseline>> {
-        self.research_transaction(|tx| {
-            let row = tx.conn().query_row("SELECT rev,calibration,tone_curve,chart_edition,delta_e_mean,delta_e_max FROM camera_baselines WHERE camera_key=?1 AND rev=COALESCE(?2,(SELECT MAX(rev) FROM camera_baselines WHERE camera_key=?1))",params![camera_key,rev],|r| Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,Option<f64>>(4)?,r.get::<_,Option<f64>>(5)?))).optional().map_err(db)?;
-            row.map(|(rev,calibration,tone_curve,chart_edition,delta_e_mean,delta_e_max)| Ok(CameraBaseline { camera_key:camera_key.into(),rev,calibration:decode::<Calibration>(&calibration)?,tone_curve:decode::<Vec<CurvePoint>>(&tone_curve)?,chart_edition,delta_e_mean,delta_e_max })).transpose()
-        })
+        self.research_transaction(|tx| baseline_read(tx.conn(), camera_key, rev))
     }
 
     fn set_session_layer(
@@ -114,10 +105,7 @@ impl DevelopStore for SqliteStore {
     }
 
     fn session_layer(&self, session_id: i64, rev: Option<i64>) -> Result<Option<SessionDevelop>> {
-        self.research_transaction(|tx| {
-            let row = tx.conn().query_row("SELECT rev,overrides FROM session_develop WHERE session_id=?1 AND rev=COALESCE(?2,(SELECT MAX(rev) FROM session_develop WHERE session_id=?1))",params![session_id,rev],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?))).optional().map_err(db)?;
-            row.map(|(rev,overrides)| Ok(SessionDevelop {session_id,rev,overrides:decode(&overrides)?})).transpose()
-        })
+        self.research_transaction(|tx| session_layer_read(tx.conn(), session_id, rev))
     }
 
     fn engine_os_build(&self) -> Result<Option<String>> {
@@ -293,6 +281,54 @@ impl DevelopStore for SqliteStore {
         })
     }
 
+    fn set_new_photo_look(&self, look: Option<LookId>) {
+        self.set_new_photo_look_value(look);
+    }
+
+    fn develop_rows_in(
+        &self,
+        scope: DevelopScope,
+        states: &[PinState],
+    ) -> Result<Vec<(i64, Option<RawInfo>)>> {
+        let states = encode(&states.iter().map(|s| s.as_str()).collect::<Vec<_>>())?;
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut rows: Vec<(i64, Option<String>)> = match scope {
+                DevelopScope::Look(look_id) => {
+                    let mut stmt = conn
+                        .prepare("SELECT photo_id,raw_info FROM photo_develop WHERE look_id=?1 AND pin_state IN (SELECT value FROM json_each(?2)) ORDER BY photo_id")
+                        .map_err(db)?;
+                    stmt.query_map(params![look_id, states], |r| Ok((r.get(0)?, r.get(1)?)))
+                        .map_err(db)?
+                        .collect::<rusqlite::Result<Vec<_>>>()
+                        .map_err(db)?
+                }
+                DevelopScope::Session(session_id) => {
+                    let mut stmt = conn
+                        .prepare("SELECT d.photo_id,d.raw_info FROM photos p JOIN photo_develop d ON d.photo_id=p.id WHERE p.session_id=?1 AND d.pin_state IN (SELECT value FROM json_each(?2)) ORDER BY d.photo_id")
+                        .map_err(db)?;
+                    stmt.query_map(params![session_id, states], |r| Ok((r.get(0)?, r.get(1)?)))
+                        .map_err(db)?
+                        .collect::<rusqlite::Result<Vec<_>>>()
+                        .map_err(db)?
+                }
+                DevelopScope::All => {
+                    let mut stmt = conn
+                        .prepare("SELECT photo_id,raw_info FROM photo_develop WHERE pin_state IN (SELECT value FROM json_each(?1)) ORDER BY photo_id")
+                        .map_err(db)?;
+                    stmt.query_map(params![states], |r| Ok((r.get(0)?, r.get(1)?)))
+                        .map_err(db)?
+                        .collect::<rusqlite::Result<Vec<_>>>()
+                        .map_err(db)?
+                }
+            };
+            rows.sort_by_key(|(id, _)| *id);
+            rows.into_iter()
+                .map(|(id, info)| Ok((id, info.as_deref().map(decode).transpose()?)))
+                .collect()
+        })
+    }
+
     fn native_preview_rows(&self) -> Result<Vec<(i64, String, Option<String>)>> {
         self.research_transaction(|tx| {
             let mut stmt = tx
@@ -333,29 +369,200 @@ pub(super) fn insert_develop_job(
 }
 
 /// PC-1: a new photo row's `photo_develop` row, written in the transaction that creates the
-/// photo: `following`, generations 0; `source` = the copied photo's (`copy_of`, MC-ND14 §1) or
-/// `capture_one`. A leftover row under a reused photo id is reset to this state.
+/// photo: generations 0, nothing resolved. A new photo is `following` on `look` (NE6, MC-ND9 §1:
+/// Settings' main look; placement may re-stamp it). A copy (`copy_of`, MC-ND9 §2's copy row) takes
+/// the original's source (MC-ND14 §1), look, layer and by-hand mark; it is `look_pinned` on the
+/// original's `look_rev` when by hand, else `following`; published pins are never copied. A
+/// leftover row under a reused photo id is reset to this state.
 pub(super) fn insert_photo_develop(
     conn: &Connection,
     photo_id: i64,
     copy_of: Option<i64>,
+    look: Option<LookId>,
     at: i64,
 ) -> Result<()> {
-    let source = match copy_of {
-        Some(original) => conn
-            .query_row(
-                "SELECT source FROM photo_develop WHERE photo_id=?1",
-                [original],
-                |r| r.get::<_, String>(0),
-            )
-            .optional()
-            .map_err(db)?
-            .unwrap_or_else(|| DevelopSource::CaptureOne.as_str().to_owned()),
-        None => DevelopSource::CaptureOne.as_str().to_owned(),
+    let original = match copy_of {
+        Some(original) => read_row(conn, original)?,
+        None => None,
+    };
+    let (source, look_id, overrides, by_hand, pin_state, look_rev) = match &original {
+        Some(row) => (
+            row.source,
+            row.look_id,
+            Some(encode(&row.overrides)?),
+            row.by_hand,
+            if row.by_hand {
+                PinState::LookPinned
+            } else {
+                PinState::Following
+            },
+            if row.by_hand { row.look_rev } else { None },
+        ),
+        None => (
+            DevelopSource::CaptureOne,
+            if copy_of.is_some() { None } else { look },
+            None,
+            false,
+            PinState::Following,
+            None,
+        ),
     };
     conn.execute(
-        "INSERT INTO photo_develop(photo_id,source,pin_state,updated_at) VALUES (?1,?2,'following',?3) ON CONFLICT(photo_id) DO UPDATE SET source=excluded.source,look_id=NULL,overrides=NULL,by_hand=0,pin_state='following',baseline_rev=NULL,look_rev=NULL,session_rev=NULL,engine=NULL,resolved_json=NULL,resolved_hash=NULL,analysis_key=NULL,adjusted_gen=0,rendered_gen=0,retouch_gen=0,render_key=NULL,preview_path=NULL,thumbnail_path=NULL,raw_info=NULL,updated_at=excluded.updated_at",
-        params![photo_id, source, at],
+        "INSERT INTO photo_develop(photo_id,source,look_id,overrides,by_hand,pin_state,look_rev,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(photo_id) DO UPDATE SET source=excluded.source,look_id=excluded.look_id,overrides=excluded.overrides,by_hand=excluded.by_hand,pin_state=excluded.pin_state,baseline_rev=NULL,look_rev=excluded.look_rev,session_rev=NULL,engine=NULL,resolved_json=NULL,resolved_hash=NULL,analysis_key=NULL,adjusted_gen=0,rendered_gen=0,retouch_gen=0,render_key=NULL,preview_path=NULL,thumbnail_path=NULL,raw_info=NULL,updated_at=excluded.updated_at",
+        params![photo_id, source.as_str(), look_id, overrides, by_hand, pin_state.as_str(), look_rev, at],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+pub(super) fn look_read(conn: &Connection, id: i64, rev: Option<i64>) -> Result<Option<Look>> {
+    let row = conn.query_row(
+        "SELECT l.name,r.rev,r.global,r.subject,r.background,r.matched FROM looks l JOIN look_revisions r ON r.look_id=l.id WHERE l.id=?1 AND r.rev=COALESCE(?2,(SELECT MAX(rev) FROM look_revisions WHERE look_id=?1))",
+        params![id,rev], |r| Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?,r.get::<_,Option<String>>(5)?))
+    ).optional().map_err(db)?;
+    row.map(|(name, rev, global, subject, background, matched)| {
+        Ok(Look {
+            id,
+            name,
+            revision: LookRevision {
+                look_id: id,
+                rev,
+                layers: RecipeLayers {
+                    global: decode(&global)?,
+                    subject: decode(&subject)?,
+                    background: decode(&background)?,
+                },
+                matched: matched.as_deref().map(decode).transpose()?,
+            },
+        })
+    })
+    .transpose()
+}
+
+pub(super) fn baseline_read(
+    conn: &Connection,
+    camera_key: &str,
+    rev: Option<i64>,
+) -> Result<Option<CameraBaseline>> {
+    let row = conn.query_row("SELECT rev,calibration,tone_curve,chart_edition,delta_e_mean,delta_e_max FROM camera_baselines WHERE camera_key=?1 AND rev=COALESCE(?2,(SELECT MAX(rev) FROM camera_baselines WHERE camera_key=?1))",params![camera_key,rev],|r| Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,Option<f64>>(4)?,r.get::<_,Option<f64>>(5)?))).optional().map_err(db)?;
+    row.map(
+        |(rev, calibration, tone_curve, chart_edition, delta_e_mean, delta_e_max)| {
+            Ok(CameraBaseline {
+                camera_key: camera_key.into(),
+                rev,
+                calibration: decode::<Calibration>(&calibration)?,
+                tone_curve: decode::<Vec<CurvePoint>>(&tone_curve)?,
+                chart_edition,
+                delta_e_mean,
+                delta_e_max,
+            })
+        },
+    )
+    .transpose()
+}
+
+pub(super) fn session_layer_read(
+    conn: &Connection,
+    session_id: i64,
+    rev: Option<i64>,
+) -> Result<Option<SessionDevelop>> {
+    let row = conn.query_row("SELECT rev,overrides FROM session_develop WHERE session_id=?1 AND rev=COALESCE(?2,(SELECT MAX(rev) FROM session_develop WHERE session_id=?1))",params![session_id,rev],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?))).optional().map_err(db)?;
+    row.map(|(rev, overrides)| {
+        Ok(SessionDevelop {
+            session_id,
+            rev,
+            overrides: decode(&overrides)?,
+        })
+    })
+    .transpose()
+}
+
+/// NE6 (projection L3): the develop row inside a shared transaction.
+pub(super) fn photo_develop_read(conn: &Connection, photo_id: i64) -> Result<Option<PhotoDevelop>> {
+    read_row(conn, photo_id)
+}
+
+pub(super) fn set_look(conn: &Connection, photo_id: i64, look_id: Option<LookId>) -> Result<()> {
+    conn.execute(
+        "UPDATE photo_develop SET look_id=?2 WHERE photo_id=?1",
+        params![photo_id, look_id],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+pub(super) fn pin(conn: &Connection, photo_id: i64, pins: &Pins) -> Result<()> {
+    conn.execute(
+        "UPDATE photo_develop SET pin_state='pinned',baseline_rev=?2,look_rev=?3,session_rev=?4 WHERE photo_id=?1",
+        params![photo_id, pins.baseline_rev, pins.look_rev, pins.session_rev],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+pub(super) fn restore(conn: &Connection, photo_id: i64, state: &DevelopState) -> Result<()> {
+    let changed = conn
+        .execute(
+            "UPDATE photo_develop SET look_id=?2,overrides=?3,by_hand=?4,pin_state=?5,baseline_rev=?6,look_rev=?7,session_rev=?8,engine=?9,resolved_json=?10,resolved_hash=?11,analysis_key=?12,render_key=?13 WHERE photo_id=?1",
+            params![
+                photo_id,
+                state.look_id,
+                encode(&state.overrides)?,
+                state.by_hand,
+                state.pin_state.as_str(),
+                state.pins.baseline_rev,
+                state.pins.look_rev,
+                state.pins.session_rev,
+                state.engine,
+                state.resolved_json,
+                state.resolved_hash,
+                state.analysis_key,
+                state.render_key
+            ],
+        )
+        .map_err(db)?;
+    if changed == 0 {
+        return Err(Error::NotFound(format!("develop row of photo {photo_id}")));
+    }
+    Ok(())
+}
+
+pub(super) fn bump(
+    conn: &Connection,
+    photo_id: i64,
+    bumps: Bumps,
+    queue_native: bool,
+    at: i64,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE photo_develop SET adjusted_gen=adjusted_gen+?2,retouch_gen=retouch_gen+?3,updated_at=?4 WHERE photo_id=?1",
+        params![photo_id, i64::from(bumps.adjusted), i64::from(bumps.retouch), at],
+    )
+    .map_err(db)?;
+    if queue_native {
+        let generation: i64 = conn
+            .query_row(
+                "SELECT adjusted_gen FROM photo_develop WHERE photo_id=?1",
+                [photo_id],
+                |r| r.get(0),
+            )
+            .map_err(db)?;
+        insert_develop_job(
+            conn,
+            "develop_native",
+            photo_id,
+            LanePurpose::Background,
+            generation,
+            at,
+        )?;
+    }
+    Ok(())
+}
+
+pub(super) fn set_raw_info(conn: &Connection, photo_id: i64, info: &RawInfo) -> Result<()> {
+    conn.execute(
+        "UPDATE photo_develop SET raw_info=?2 WHERE photo_id=?1",
+        params![photo_id, encode(info)?],
     )
     .map_err(db)?;
     Ok(())

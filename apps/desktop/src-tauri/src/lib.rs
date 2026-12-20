@@ -5243,6 +5243,7 @@ mod cr16_exposure_composition_tests {
                     shape: Some(Shape::Square),
                     zoom: 20,
                     frame_position: FramePosition { x: 30, y: 70 },
+                    look: None,
                 },
             )
             .unwrap();

@@ -617,6 +617,7 @@ fn presets_of(
             x: frame_position.x,
             y: frame_position.y,
         },
+        look: None,
     })
 }
 trait ParseShape {

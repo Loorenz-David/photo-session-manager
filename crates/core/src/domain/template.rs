@@ -27,6 +27,11 @@ pub struct Presets {
     pub zoom: u8,
     #[serde(default)]
     pub frame_position: FramePosition,
+    /// NE6 (MC-ND9 §1, R-N13): the look a photo placed in this shot is stamped with (`None` =
+    /// Settings' main look). Changed only by `container_look_set` and the rule equivalents; a
+    /// preset edit keeps it (projection L7). An added shot's look is `AddedShot.presets.look`.
+    #[serde(default)]
+    pub look: Option<crate::domain::develop::LookId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,6 +102,10 @@ pub struct ShotChange {
     pub name: Option<String>,
     /// OP1 (CR20): the set's own description of this type shot.
     pub description: Option<String>,
+    /// NE6 (MC-ND9 §1): the set's look of this type shot, as `shape`: `None` = the type shot's,
+    /// `Some(None)` = no look.
+    #[serde(default)]
+    pub look: Option<Option<crate::domain::develop::LookId>>,
 }
 
 /// CR8 ET1: a shot a rule adds, placed after a type container in each order (`None` = before

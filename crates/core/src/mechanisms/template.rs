@@ -220,6 +220,7 @@ pub fn changed_presets(base: &Presets, change: Option<&ShotChange>) -> Presets {
         shape: change.shape.unwrap_or(base.shape),
         zoom: change.zoom.unwrap_or(base.zoom),
         frame_position: change.frame_position.unwrap_or(base.frame_position),
+        look: change.look.unwrap_or(base.look),
     }
 }
 
@@ -318,6 +319,7 @@ mod tests {
             shape,
             zoom: 0,
             frame_position: FramePosition::CENTRE,
+            look: None,
         }
     }
     fn ratio_near(value: Option<f64>, want: f64) -> bool {
@@ -332,6 +334,7 @@ mod tests {
             shape: Some(Shape::ThreeTwo),
             zoom: 20,
             frame_position: FramePosition::CENTRE,
+            look: None,
         };
         assert_eq!(shot_ratio(&split, Shape::Square), Some(2.0));
         assert!(ratio_near(
@@ -479,6 +482,7 @@ mod tests {
                 shape: None,
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
+                look: None,
             },
             &original,
             frame,
@@ -500,6 +504,7 @@ mod tests {
                 shape: Some(Shape::Square),
                 zoom: 0,
                 frame_position: FramePosition::CENTRE,
+                look: None,
             },
             &original,
             frame,
@@ -535,6 +540,7 @@ mod tests {
             shape,
             zoom,
             frame_position: FramePosition::CENTRE,
+            look: None,
         }
     }
     /// The suite's `table`: A=1 "Front", B=2 "Side" (Square, zoom 30), C=3 "Detail".

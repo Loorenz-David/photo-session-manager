@@ -1154,6 +1154,13 @@ impl PublishService {
                 };
                 let held = row.step == PublishStep::Held;
                 item_ids.push((tx.insert_publish_item(&row)?, p.session_id, held));
+                // NE6 (MC-ND9 §2, R-N2): every photo of the frozen main and condition lists is
+                // pinned in the confirmation's transaction (no engine call).
+                if !p.details_only {
+                    for id in p.main.iter().chain(&p.condition) {
+                        crate::services::develop::DevelopService::pin_for_confirmation(tx, *id)?;
+                    }
+                }
             }
             Ok(())
         })?;

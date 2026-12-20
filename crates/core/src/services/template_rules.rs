@@ -197,6 +197,8 @@ fn change_of(
         example_file: stored.and_then(|s| s.example_file.clone()),
         name: stored.and_then(|s| s.name.clone()),
         description: stored.and_then(|s| s.description.clone()),
+        // NE6 (projection L7): a preset edit never changes the set's look of the shot.
+        look: stored.and_then(|s| s.look),
     };
     kept(change)
 }
@@ -214,6 +216,7 @@ fn stores_field(change: &ShotChange) -> bool {
         || change.example_file.is_some()
         || change.name.is_some()
         || change.description.is_some()
+        || change.look.is_some()
 }
 
 /// The next rank among the rule's added shots anchored at `after` in one order.
@@ -822,7 +825,38 @@ impl<'a> TemplateRulesService<'a> {
     pub fn rule_shot_presets_set(&self, shot_id: i64, presets: Presets) -> Result<Vec<RuleView>> {
         check_presets(&presets)?;
         self.edit_shot(shot_id, |shot| {
-            shot.presets = presets.clone();
+            // NE6 (projection L7): a preset edit keeps the shot's look.
+            shot.presets = Presets {
+                look: shot.presets.look,
+                ..presets.clone()
+            };
+            Ok(())
+        })
+    }
+
+    /// NE6 (MC-ND9 §1, projection L7): the set's look of the type shot `container_id`
+    /// (`None` = the type shot's, `Some(None)` = no look); later arrivals only (10G §7).
+    pub fn rule_shot_look_set(
+        &self,
+        rule_id: i64,
+        container_id: i64,
+        look: Option<Option<crate::domain::develop::LookId>>,
+    ) -> Result<Vec<RuleView>> {
+        self.edit_type_shot(rule_id, container_id, |change| {
+            change.look = look;
+            Ok(())
+        })
+        .map(|(_, rules)| rules)
+    }
+
+    /// NE6 (MC-ND9 §1, projection L7, L8): the look of a set's added shot (`None` = none).
+    pub fn rule_added_shot_look_set(
+        &self,
+        shot_id: i64,
+        look: Option<crate::domain::develop::LookId>,
+    ) -> Result<Vec<RuleView>> {
+        self.edit_shot(shot_id, |shot| {
+            shot.presets.look = look;
             Ok(())
         })
     }

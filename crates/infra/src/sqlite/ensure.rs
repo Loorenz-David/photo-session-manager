@@ -41,7 +41,9 @@ pub fn ensure_develop_tables(conn: &Connection) -> rusqlite::Result<()> {
             rendered_gen INTEGER NOT NULL DEFAULT 0, retouch_gen INTEGER NOT NULL DEFAULT 0,
             render_key TEXT, preview_path TEXT, thumbnail_path TEXT, raw_info TEXT,
             updated_at INTEGER NOT NULL DEFAULT 0
-        );"
+        );
+        CREATE INDEX IF NOT EXISTS photo_develop_look ON photo_develop(look_id, pin_state);
+        CREATE INDEX IF NOT EXISTS photo_develop_pin ON photo_develop(pin_state);"
     )
 }
 
@@ -123,6 +125,8 @@ pub fn ensure_template_columns(conn: &Connection) -> rusqlite::Result<()> {
         ("template_containers", "frame_y"),
         ("photo_places", "pending_frame_x"),
         ("photo_places", "pending_frame_y"),
+        // NE6 (MC-ND9 §1): the look the shot names (NULL = none).
+        ("template_containers", "look_id"),
     ] {
         if !has_column(conn, table, column)? {
             conn.execute(
@@ -795,6 +799,16 @@ pub fn ensure_template_rule_tables(conn: &Connection) -> rusqlite::Result<()> {
         if !has_column(conn, "template_rule_changes", column)? {
             conn.execute(
                 &format!("ALTER TABLE template_rule_changes ADD COLUMN {column} TEXT"),
+                [],
+            )?;
+        }
+    }
+    // NE6 (MC-ND9 §1): a set's look of a type shot (NULL = the type shot's, 0 = no look) and of
+    // an added shot (NULL = none).
+    for table in ["template_rule_changes", "template_rule_shots"] {
+        if !has_column(conn, table, "look_id")? {
+            conn.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN look_id INTEGER"),
                 [],
             )?;
         }

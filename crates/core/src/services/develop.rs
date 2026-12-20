@@ -2,28 +2,45 @@
 //! and, in NE4, the shadow previews of book `10K` migration step 1 (PC-2, MC-ND10 §2, §4): a
 //! native preview and thumbnail made in the background beside Capture One's, named by the photo
 //! row and its render key. Capture One still makes the photo's preview, master and outputs.
+//!
+//! NE6 (book `10M` MC-ND9 §1–§4, §6): which photo follows which change. The person's actions
+//! (write the photo layer, Back to look, the look picker, Re-develop, Copy to selected) apply one
+//! cell of MC-ND9 §2's table in one transaction each and record one undo step; a saved look,
+//! baseline or session revision re-resolves the photos it reaches (§3), one photo per
+//! transaction, never failing the save (projection L1, L2); a publish confirmation pins the
+//! photos of its frozen lists inside its own transaction without an engine call.
 use crate::{
     Error, Result,
-    domain::develop::{
-        DevelopResolve, DevelopSource, DevelopView, Finished, LanePurpose, PhotoDevelop, PinState,
-        RecipeLayers, RenderPurpose, RenderSpec, ResolvedRecipe,
+    domain::{
+        develop::{
+            CameraBaseline, DevelopSource, DevelopState, DevelopView, Finished, LanePurpose, Layer,
+            LayerName, LookId, LookRevision, PhotoDevelop, PinState, Pins, RawInfo, RecipeLayers,
+            RenderPurpose, RenderSpec, ResolvedRecipe, SessionDevelop,
+        },
+        photo::Photo,
     },
     events::AppEvent,
     mechanisms::develop::{
-        analysis_key, camera_key, canonical_bytes, hash12, render_key, resolve, resolved_hash,
+        LayerChange, Origin, OverridesChange, PinChange, PinEvent, analysis_key, camera_key,
+        canonical_bytes, counters_for, hash12, next_pin_state, reaches, render_key, resolve,
+        resolved_hash, validate_layer,
     },
     ports::{
         clock::Clock,
-        develop::{DevelopEngine, DevelopStore, NativePreviewStore},
+        develop::{DevelopEngine, DevelopScope, DevelopStore, NativePreviewStore},
         events::EventSink,
         images::uid12,
-        store::Store,
+        store::{Store, StoreTx},
+    },
+    services::{
+        history::{DevelopHook, History, Step, StepKind},
+        looks::LooksService,
     },
 };
 use std::{
     path::{Path, PathBuf},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -50,6 +67,32 @@ pub enum ShadowStart {
     Wait(&'static str),
 }
 
+/// Which revision of one layer a resolve uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Rev {
+    /// The newest revision now.
+    Current,
+    /// This stored revision (`None`: the layer is not applied).
+    Pinned(Option<i64>),
+}
+
+impl Rev {
+    fn of(change: PinChange, stored: Option<i64>) -> Self {
+        match change {
+            PinChange::Current => Self::Current,
+            PinChange::Unchanged => Self::Pinned(stored),
+        }
+    }
+}
+
+/// What a recorded person's action changed (for its undo step and its events).
+struct Done {
+    session_id: i64,
+    before: DevelopState,
+    after: DevelopState,
+    session_touched: bool,
+}
+
 pub struct DevelopService {
     store: Arc<dyn Store>,
     develop: Arc<dyn DevelopStore>,
@@ -59,9 +102,15 @@ pub struct DevelopService {
     clock: Arc<dyn Clock>,
     /// `development.shadow_previews`; a simple settings save sets it (projection L9).
     shadow_previews: AtomicBool,
+    /// NE6 (projection L5): `development.main_look` and `condition_look`, set at build and on
+    /// each settings save.
+    looks: Mutex<(Option<LookId>, Option<LookId>)>,
+    /// NE6 (projection L4): every person's action records its undo step here.
+    history: Arc<History>,
 }
 
 impl DevelopService {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         store: Arc<dyn Store>,
         develop: Arc<dyn DevelopStore>,
@@ -69,22 +118,42 @@ impl DevelopService {
         files: Arc<dyn NativePreviewStore>,
         events: Arc<dyn EventSink>,
         clock: Arc<dyn Clock>,
-        shadow_previews: bool,
+        settings: crate::domain::develop::DevelopSettings,
+        history: Arc<History>,
     ) -> Self {
-        Self {
+        let service = Self {
             store,
             develop,
             engine,
             files,
             events,
             clock,
-            shadow_previews: AtomicBool::new(shadow_previews),
-        }
+            shadow_previews: AtomicBool::new(settings.shadow_previews),
+            looks: Mutex::new((None, None)),
+            history,
+        };
+        service.set_settings(&settings);
+        service
     }
 
     /// `development.shadow_previews` saved without an App rebuild (MC-ND15 §5, projection L9).
     pub fn set_shadow_previews(&self, on: bool) {
         self.shadow_previews.store(on, Ordering::SeqCst);
+    }
+
+    /// NE6 (projection L5, L6): the saved `development` settings, without an App rebuild: the
+    /// shadow switch, and the main and condition looks (the main look also stamps every new
+    /// photo row that is not a copy, in the transaction that creates it).
+    pub fn set_settings(&self, settings: &crate::domain::develop::DevelopSettings) {
+        self.set_shadow_previews(settings.shadow_previews);
+        *self.looks.lock().unwrap_or_else(|p| p.into_inner()) =
+            (settings.main_look, settings.condition_look);
+        self.develop.set_new_photo_look(settings.main_look);
+    }
+
+    /// Settings' `(main_look, condition_look)` (MC-ND9 §1).
+    pub fn looks(&self) -> (Option<LookId>, Option<LookId>) {
+        *self.looks.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     pub fn shadow_previews(&self) -> bool {
@@ -106,9 +175,20 @@ impl DevelopService {
     /// NE5 (`develop_get`; 10K §Design 3, MC-ND10 §2, §4): the photo's source and both Adjusted
     /// previews. The native one only when `rendered_gen = adjusted_gen` and its file is recorded,
     /// so an old native image is never offered as current.
+    /// NE6 (projection L21, backlog NE5 note 2): reading never creates the row; a photo without
+    /// one reads as Capture One's with no native preview.
     pub fn view(&self, photo_id: i64) -> Result<DevelopView> {
         let photo = self.store.photo(photo_id)?;
-        let row = self.get(photo_id)?;
+        let Some(row) = self.develop.photo_develop(photo_id)? else {
+            return Ok(DevelopView {
+                photo_id,
+                source: DevelopSource::CaptureOne,
+                native_preview: None,
+                capture_one_preview: photo.adjusted_preview_path,
+                render12: None,
+                stale: false,
+            });
+        };
         let stale = row.adjusted_gen > row.rendered_gen;
         let current = if stale { None } else { row.preview_path };
         let render12 = match (&current, row.render_key.as_deref()) {
@@ -125,80 +205,379 @@ impl DevelopService {
         })
     }
 
-    /// MC-ND9 §4, PC-2 (projection L3, L4, L11): resolves the photo with its camera's newest
-    /// baseline, its session's newest layer (no look before NE6) and the current engine. When the
-    /// render key changed (a first resolve counts), the recipe is stored with `adjusted_gen += 1`
-    /// and, while shadow previews are on and the photo is Capture One's, one `develop_native` row
-    /// at `background` in the same transaction. A pinned row is left as it is.
+    /// MC-ND9 §4, PC-2 (NE4 projection L3, L4, L11; NE6 §3, §6): resolves the photo on what its
+    /// pin state follows: a `following` photo on its camera's newest baseline, its look's newest
+    /// revision and its session's newest layer; a `look_pinned` one on its pinned look revision; a
+    /// `pinned` photo is left as it is (its stored recipe is the authority), unless it was never
+    /// resolved, when it resolves on its pins (projection L2). Always on the current engine. When
+    /// the render key changed (a first resolve counts) `adjusted_gen += 1` and, while shadow
+    /// previews are on and the photo is Capture One's, one `develop_native` row at `background`,
+    /// in the same transaction. Every resolve records the revisions it used.
     pub fn resolve(&self, photo_id: i64) -> Result<PhotoDevelop> {
         self.resolve_with(photo_id, true)
     }
 
     fn resolve_with(&self, photo_id: i64, queue: bool) -> Result<PhotoDevelop> {
         let row = self.get(photo_id)?;
-        if row.pin_state == PinState::Pinned {
+        if row.pin_state == PinState::Pinned && row.resolved_json.is_some() {
             return Ok(row);
         }
-        let photo = self.store.photo(photo_id)?;
-        let raw_hash = photo
-            .raw_hash
-            .clone()
-            .ok_or_else(|| Error::NotFound(format!("{HASH_PENDING}: photo {photo_id}")))?;
-        let identity = self.engine.identity()?;
-        let now = self.clock.now_ms();
-        let info = match row.raw_info.clone() {
-            Some(info) => info,
-            None => {
-                let info = self.engine.raw_info(Path::new(&photo.raw_path))?;
-                self.develop.set_develop_raw_info(photo_id, &info, now)?;
-                info
+        self.cache_raw_info(&row)?;
+        let queue = queue && self.shadow_previews();
+        let at = self.clock.now_ms();
+        // As NE4: an automatic resolve emits nothing; the window hears of the photo when its
+        // native preview lands (`shadow_finished`).
+        self.store.transaction(&mut |tx| {
+            let photo = tx.photo(photo_id)?;
+            let Some(before) = tx.photo_develop(photo_id)? else {
+                return Err(Error::NotFound(format!("develop row of photo {photo_id}")));
+            };
+            let Some(after) = automatic_state_in(tx, self.engine.as_ref(), &photo, &before)? else {
+                return Ok(());
+            };
+            commit_in(tx, &photo, &before, &after, Origin::Automatic, queue, at)?;
+            Ok(())
+        })?;
+        self.get(photo_id)
+    }
+
+    /// Caches the RAW's facts on the row before a transaction needs them (one engine call per
+    /// photo, outside the store lock).
+    fn cache_raw_info(&self, row: &PhotoDevelop) -> Result<()> {
+        if row.raw_info.is_some() {
+            return Ok(());
+        }
+        let photo = self.store.photo(row.photo_id)?;
+        if photo.raw_hash.is_none() {
+            return Err(Error::NotFound(format!(
+                "{HASH_PENDING}: photo {}",
+                row.photo_id
+            )));
+        }
+        let info = self.engine.raw_info(Path::new(&photo.raw_path))?;
+        self.develop
+            .set_develop_raw_info(row.photo_id, &info, self.clock.now_ms())
+    }
+
+    // --- NE6: the person's actions (MC-ND9 §2, §4; R-N4) ---
+
+    /// MC-ND9 §2 "person writes the photo layer" (projection L23): `changes` are absolute values
+    /// in control units, written into the photo's `layer`; a value out of its range is refused
+    /// with `ControlOutOfRange` and nothing is stored. One undo step "Adjust".
+    pub fn write_photo_layer(
+        &self,
+        photo_id: i64,
+        layer: LayerName,
+        changes: &Layer,
+    ) -> Result<PhotoDevelop> {
+        validate_layer(changes, layer != LayerName::Global)?;
+        self.person_action(
+            photo_id,
+            "Adjust",
+            PinEvent::PersonWrites,
+            None,
+            &|layers| {
+                let target = match layer {
+                    LayerName::Global => &mut layers.global,
+                    LayerName::Subject => &mut layers.subject,
+                    LayerName::Background => &mut layers.background,
+                };
+                for (id, value) in changes {
+                    target.insert(id.clone(), value.clone());
+                }
+            },
+        )
+    }
+
+    /// MC-ND9 §2 "Back to look". One undo step "Back to look".
+    pub fn back_to_look(&self, photo_id: i64) -> Result<PhotoDevelop> {
+        self.person_action(
+            photo_id,
+            "Back to look",
+            PinEvent::BackToLook,
+            None,
+            &|_| {},
+        )
+    }
+
+    /// MC-ND9 §1–§2 (projection L11): the look picker, a person's write of the photo layer:
+    /// `look_id` and `look_rev` become the picked look's current revision in every state; the
+    /// baseline and session pins stay as the state says. One undo step "Change look".
+    pub fn set_look(&self, photo_id: i64, look_id: Option<LookId>) -> Result<PhotoDevelop> {
+        self.person_action(
+            photo_id,
+            "Change look",
+            PinEvent::PersonWrites,
+            Some(look_id),
+            &|_| {},
+        )
+    }
+
+    /// MC-ND9 §2 "Re-develop" for one photo (the batch and its command are NE14's). One undo
+    /// step "Re-develop".
+    pub fn redevelop_one(&self, photo_id: i64) -> Result<PhotoDevelop> {
+        self.person_action(photo_id, "Re-develop", PinEvent::Redevelop, None, &|_| {})
+    }
+
+    /// MC-ND9 §2 "Copy to selected onto it": the photo layer of `from` becomes each target's,
+    /// a person's write on each (one undo step per target).
+    pub fn copy_develop(&self, from: i64, to: &[i64]) -> Result<Vec<PhotoDevelop>> {
+        let source = self.get(from)?.overrides;
+        to.iter()
+            .map(|id| {
+                self.person_action(
+                    *id,
+                    "Copy adjustments",
+                    PinEvent::PersonWrites,
+                    None,
+                    &|layers| *layers = source.clone(),
+                )
+            })
+            .collect()
+    }
+
+    /// One person's action on one photo (MC-ND9 §2's `event`, with the look picker's look when
+    /// `picked`), applied, resolved and counted in one transaction; one undo step when anything
+    /// changed. Fails, storing nothing, when the photo cannot be resolved now (no engine, the
+    /// RAW's hash not yet computed).
+    fn person_action(
+        &self,
+        photo_id: i64,
+        label: &str,
+        event: PinEvent,
+        picked: Option<Option<LookId>>,
+        write: &dyn Fn(&mut RecipeLayers),
+    ) -> Result<PhotoDevelop> {
+        crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), photo_id)?;
+        let row = self.get(photo_id)?;
+        self.cache_raw_info(&row)?;
+        let queue = self.shadow_previews();
+        let at = self.clock.now_ms();
+        let op = self.history.lock();
+        let mut done = None;
+        self.store.transaction(&mut |tx| {
+            done = None;
+            let photo = tx.photo(photo_id)?;
+            let before = tx
+                .photo_develop(photo_id)?
+                .ok_or_else(|| Error::NotFound(format!("develop row of photo {photo_id}")))?;
+            let after = person_state_in(
+                tx,
+                self.engine.as_ref(),
+                &photo,
+                &before,
+                event,
+                picked,
+                write,
+            )?;
+            if after == before.state() {
+                return Ok(());
+            }
+            let changed = commit_in(tx, &photo, &before, &after, Origin::Person, queue, at)?;
+            done = Some(Done {
+                session_id: photo.session_id,
+                before: before.state(),
+                after,
+                session_touched: changed && before.source == DevelopSource::Native,
+            });
+            Ok(())
+        })?;
+        match done {
+            Some(done) => {
+                self.history.record_held(
+                    op,
+                    done.session_id,
+                    Step {
+                        label: label.into(),
+                        kind: StepKind::Develop {
+                            photo_id,
+                            before: Box::new(done.before),
+                            after: Box::new(done.after),
+                        },
+                    },
+                    false,
+                    true,
+                );
+                self.events.emit(AppEvent::DevelopChanged { photo_id });
+                if done.session_touched {
+                    self.history
+                        .announce(&[(photo_id, done.session_id)], &[done.session_id]);
+                }
+            }
+            None => drop(op),
+        }
+        self.get(photo_id)
+    }
+
+    // --- NE6: propagation (MC-ND9 §3; projection L1, L2) ---
+
+    /// Saves a new revision of look `id` (NE1's checks), then re-resolves every `following`
+    /// photo stamped with it. The save never fails because of a photo.
+    pub fn save_look(
+        &self,
+        id: LookId,
+        layers: &RecipeLayers,
+        matched: Option<&[f64]>,
+    ) -> Result<LookRevision> {
+        let revision = LooksService::new(self.develop.as_ref()).save(
+            id,
+            layers,
+            matched,
+            self.clock.now_ms(),
+        )?;
+        self.propagate(DevelopScope::Look(id), LayerChange::Look, None);
+        Ok(revision)
+    }
+
+    /// Saves a new baseline revision, then re-resolves every `following` and `look_pinned` photo
+    /// of that camera.
+    pub fn put_baseline(&self, baseline: &CameraBaseline) -> Result<CameraBaseline> {
+        let saved =
+            LooksService::new(self.develop.as_ref()).put_baseline(baseline, self.clock.now_ms())?;
+        self.propagate(
+            DevelopScope::All,
+            LayerChange::Baseline,
+            Some(saved.camera_key.as_str()),
+        );
+        Ok(saved)
+    }
+
+    /// Saves a new revision of the session's layer, then re-resolves every `following` and
+    /// `look_pinned` photo of the session.
+    pub fn set_session_layer(
+        &self,
+        session_id: i64,
+        layers: &RecipeLayers,
+    ) -> Result<SessionDevelop> {
+        let saved = LooksService::new(self.develop.as_ref()).set_session_layer(
+            session_id,
+            layers,
+            self.clock.now_ms(),
+        )?;
+        self.propagate(
+            DevelopScope::Session(session_id),
+            LayerChange::Session,
+            None,
+        );
+        Ok(saved)
+    }
+
+    /// MC-ND9 §3: one transaction per photo the change reaches; a `pinned` row is never read.
+    /// A photo that cannot be resolved now (no engine, hash pending) is left for its next
+    /// resolve; nothing here fails the save.
+    fn propagate(&self, scope: DevelopScope, change: LayerChange, camera: Option<&str>) {
+        let states: Vec<PinState> = [PinState::Following, PinState::LookPinned, PinState::Pinned]
+            .into_iter()
+            .filter(|state| reaches(*state, change))
+            .collect();
+        let rows = match self.develop.develop_rows_in(scope, &states) {
+            Ok(rows) => rows,
+            Err(error) => {
+                tracing::warn!(%error, "develop propagation: rows not read");
+                return;
             }
         };
-        let camera = camera_key(info.make.as_deref(), info.model.as_deref());
-        // MC-ND8 §7–§8: an unknown camera matches no baseline.
-        let baseline = if camera == "UNKNOWN" {
-            None
-        } else {
-            self.develop.baseline(&camera, None)?
-        };
-        let session = self.develop.session_layer(photo.session_id, None)?;
-        let session_layers = session
-            .as_ref()
-            .map(|s| s.overrides.clone())
-            .unwrap_or_default();
-        let (width, height) = info.preview_size();
-        let analysis = analysis_key(&raw_hash, &identity, [width, height]);
-        let recipe = resolve(
-            &camera,
-            baseline.as_ref(),
-            [&RecipeLayers::default(), &session_layers, &row.overrides],
-            None,
-            identity.clone(),
-            analysis.clone(),
-        );
-        let hash = resolved_hash(&recipe)?;
-        let key = render_key(&hash, CLEANUP_OFF, RenderPurpose::Preview);
-        if row.render_key.as_deref() == Some(key.as_str()) {
-            return Ok(row);
+        for (photo_id, info) in rows {
+            if let (Some(camera), Some(info)) = (camera, info.as_ref())
+                && camera_key(info.make.as_deref(), info.model.as_deref()) != camera
+            {
+                continue;
+            }
+            if let Err(error) = self.propagate_one(photo_id, change) {
+                tracing::debug!(photo_id, %error, "develop propagation: left for its next resolve");
+            }
         }
-        let resolved_json = String::from_utf8(canonical_bytes(&recipe)?)
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
-        let engine =
-            serde_json::to_string(&identity).map_err(|e| Error::InvalidData(e.to_string()))?;
-        let queue = queue && self.shadow_previews() && row.source == DevelopSource::CaptureOne;
-        self.develop.store_develop_resolve(
-            photo_id,
-            &DevelopResolve {
-                baseline_rev: baseline.map(|b| b.rev),
-                session_rev: session.map(|s| s.rev),
-                engine,
-                resolved_json,
-                resolved_hash: hash,
-                analysis_key: analysis,
-                render_key: key,
+    }
+
+    fn propagate_one(&self, photo_id: i64, change: LayerChange) -> Result<()> {
+        let Some(row) = self.develop.photo_develop(photo_id)? else {
+            return Ok(());
+        };
+        if !reaches(row.pin_state, change) {
+            return Ok(());
+        }
+        self.cache_raw_info(&row)?;
+        let queue = self.shadow_previews();
+        let at = self.clock.now_ms();
+        let mut changed = false;
+        self.store.transaction(&mut |tx| {
+            changed = false;
+            let photo = tx.photo(photo_id)?;
+            let Some(before) = tx.photo_develop(photo_id)? else {
+                return Ok(());
+            };
+            if !reaches(before.pin_state, change) {
+                return Ok(());
+            }
+            let Some(after) = automatic_state_in(tx, self.engine.as_ref(), &photo, &before)? else {
+                return Ok(());
+            };
+            changed = commit_in(tx, &photo, &before, &after, Origin::Automatic, queue, at)?;
+            Ok(())
+        })?;
+        if changed {
+            self.events.emit(AppEvent::DevelopChanged { photo_id });
+        }
+        Ok(())
+    }
+
+    // --- NE6: confirmation (MC-ND9 §2, R-N2; projection L2) ---
+
+    /// MC-ND9 §2 "confirmation", inside the confirmation's transaction: the photo is `pinned`
+    /// with the pins of its table cell. Never calls the engine and never fails for want of one:
+    /// a pin set to "current" is the revision the row's stored resolve used, or, for a row never
+    /// resolved, the newest revision now (it resolves on those pins when first needed).
+    pub fn pin_for_confirmation(tx: &mut dyn StoreTx, photo_id: i64) -> Result<()> {
+        let Some(row) = tx.photo_develop(photo_id)? else {
+            return Ok(());
+        };
+        let t = next_pin_state(row.pin_state, PinEvent::Confirmation);
+        if row.pin_state == t.state {
+            return Ok(());
+        }
+        let resolved = row.resolved_json.is_some();
+        let pick = |change: PinChange, stored: Option<i64>| -> Option<Option<i64>> {
+            match change {
+                PinChange::Unchanged => Some(stored),
+                PinChange::Current if resolved => Some(stored),
+                PinChange::Current => None,
+            }
+        };
+        let baseline_rev = match pick(t.baseline, row.baseline_rev) {
+            Some(rev) => rev,
+            None => match row.raw_info.as_ref() {
+                Some(info) => {
+                    let camera = camera_key(info.make.as_deref(), info.model.as_deref());
+                    if camera == "UNKNOWN" {
+                        None
+                    } else {
+                        tx.develop_baseline(&camera, None)?.map(|b| b.rev)
+                    }
+                }
+                None => None,
             },
-            queue,
-            now,
+        };
+        let look_rev = match pick(t.look, row.look_rev) {
+            Some(rev) => rev,
+            None => match row.look_id {
+                Some(id) => tx.develop_look(id, None)?.map(|l| l.revision.rev),
+                None => None,
+            },
+        };
+        let session_rev = match pick(t.session, row.session_rev) {
+            Some(rev) => rev,
+            None => {
+                let session_id = tx.photo(photo_id)?.session_id;
+                tx.develop_session_layer(session_id, None)?.map(|s| s.rev)
+            }
+        };
+        tx.pin_photo_develop(
+            photo_id,
+            &Pins {
+                baseline_rev,
+                look_rev,
+                session_rev,
+            },
         )
     }
 
@@ -324,5 +703,302 @@ impl DevelopService {
             tracing::info!(queued, "native previews missing at start: queued again");
         }
         Ok(queued)
+    }
+}
+
+// --- NE6: resolving and committing inside a transaction (MC-ND9 §2–§4, §6) ---
+
+/// The RAW's facts of the row, cached by the caller before the transaction; asked of the engine
+/// (and cached) when a caller inside a shared transaction meets a row without them.
+fn raw_info_in(
+    tx: &mut dyn StoreTx,
+    engine: &dyn DevelopEngine,
+    photo: &Photo,
+    row: &PhotoDevelop,
+) -> Result<RawInfo> {
+    if let Some(info) = row.raw_info.clone() {
+        return Ok(info);
+    }
+    let info = engine.raw_info(Path::new(&photo.raw_path))?;
+    tx.set_photo_develop_raw_info(photo.id, &info)?;
+    Ok(info)
+}
+
+/// MC-ND8 §4 on the chosen revisions: `state`'s look, its own layer, and for each of baseline,
+/// look and session either the newest revision or a pinned one; the current engine. Returns
+/// `state` with the revisions used and the stored resolve filled in.
+fn resolve_in(
+    tx: &mut dyn StoreTx,
+    engine: &dyn DevelopEngine,
+    photo: &Photo,
+    row: &PhotoDevelop,
+    state: &DevelopState,
+    [baseline_rev, look_rev, session_rev]: [Rev; 3],
+) -> Result<DevelopState> {
+    let raw_hash = photo
+        .raw_hash
+        .clone()
+        .ok_or_else(|| Error::NotFound(format!("{HASH_PENDING}: photo {}", photo.id)))?;
+    let identity = engine.identity()?;
+    let info = raw_info_in(tx, engine, photo, row)?;
+    let camera = camera_key(info.make.as_deref(), info.model.as_deref());
+    // MC-ND8 §7–§8: an unknown camera matches no baseline.
+    let baseline = match (camera.as_str(), baseline_rev) {
+        ("UNKNOWN", _) | (_, Rev::Pinned(None)) => None,
+        (_, Rev::Current) => tx.develop_baseline(&camera, None)?,
+        (_, Rev::Pinned(rev)) => tx.develop_baseline(&camera, rev)?,
+    };
+    // Projection L23: a look that no longer exists is kept on the photo and resolves as no look.
+    let look = match (state.look_id, look_rev) {
+        (None, _) | (_, Rev::Pinned(None)) => None,
+        (Some(id), Rev::Current) => tx.develop_look(id, None)?,
+        (Some(id), Rev::Pinned(rev)) => tx.develop_look(id, rev)?,
+    };
+    let session = match session_rev {
+        Rev::Pinned(None) => None,
+        Rev::Current => tx.develop_session_layer(photo.session_id, None)?,
+        Rev::Pinned(rev) => tx.develop_session_layer(photo.session_id, rev)?,
+    };
+    let (width, height) = info.preview_size();
+    let analysis = analysis_key(&raw_hash, &identity, [width, height]);
+    let empty = RecipeLayers::default();
+    let recipe = resolve(
+        &camera,
+        baseline.as_ref(),
+        [
+            look.as_ref().map_or(&empty, |l| &l.revision.layers),
+            session.as_ref().map_or(&empty, |s| &s.overrides),
+            &state.overrides,
+        ],
+        look.as_ref().and_then(|l| l.revision.matched.clone()),
+        identity.clone(),
+        analysis.clone(),
+    );
+    let hash = resolved_hash(&recipe)?;
+    let key = render_key(&hash, CLEANUP_OFF, RenderPurpose::Preview);
+    Ok(DevelopState {
+        pins: Pins {
+            baseline_rev: baseline.map(|b| b.rev),
+            look_rev: look.map(|l| l.revision.rev),
+            session_rev: session.map(|s| s.rev),
+        },
+        engine: Some(
+            serde_json::to_string(&identity).map_err(|e| Error::InvalidData(e.to_string()))?,
+        ),
+        resolved_json: Some(
+            String::from_utf8(canonical_bytes(&recipe)?)
+                .map_err(|e| Error::InvalidData(e.to_string()))?,
+        ),
+        resolved_hash: Some(hash),
+        analysis_key: Some(analysis),
+        render_key: Some(key),
+        ..state.clone()
+    })
+}
+
+/// MC-ND9 §3, §6 for an automatic resolve: what the row's state follows. `None` for a pinned
+/// row that has its stored recipe (nothing automatic touches it).
+fn automatic_state_in(
+    tx: &mut dyn StoreTx,
+    engine: &dyn DevelopEngine,
+    photo: &Photo,
+    row: &PhotoDevelop,
+) -> Result<Option<DevelopState>> {
+    let revs = match row.pin_state {
+        PinState::Following => [Rev::Current; 3],
+        PinState::LookPinned => [Rev::Current, Rev::Pinned(row.look_rev), Rev::Current],
+        PinState::Pinned if row.resolved_json.is_some() => return Ok(None),
+        PinState::Pinned => [
+            Rev::Pinned(row.baseline_rev),
+            Rev::Pinned(row.look_rev),
+            Rev::Pinned(row.session_rev),
+        ],
+    };
+    resolve_in(tx, engine, photo, row, &row.state(), revs).map(Some)
+}
+
+/// MC-ND9 §2's cell for a person's `event` on `row`, resolved when the cell resolves (on the
+/// current engine). `picked`: the look picker's look (projection L11: `look_rev` becomes its
+/// current revision in every state).
+fn person_state_in(
+    tx: &mut dyn StoreTx,
+    engine: &dyn DevelopEngine,
+    photo: &Photo,
+    row: &PhotoDevelop,
+    event: PinEvent,
+    picked: Option<Option<LookId>>,
+    write: &dyn Fn(&mut RecipeLayers),
+) -> Result<DevelopState> {
+    let t = next_pin_state(row.pin_state, event);
+    let mut state = row.state();
+    state.pin_state = t.state;
+    if let Some(by_hand) = t.by_hand {
+        state.by_hand = by_hand;
+    }
+    match t.overrides {
+        OverridesChange::Keep => {}
+        OverridesChange::Write => write(&mut state.overrides),
+        OverridesChange::Clear => state.overrides = RecipeLayers::default(),
+    }
+    let mut look = t.look;
+    if let Some(picked) = picked {
+        state.look_id = picked;
+        look = PinChange::Current;
+    }
+    if t.engine == PinChange::Unchanged {
+        return Ok(state);
+    }
+    resolve_in(
+        tx,
+        engine,
+        photo,
+        row,
+        &state,
+        [
+            Rev::of(t.baseline, row.baseline_rev),
+            Rev::of(look, row.look_rev),
+            Rev::of(t.session, row.session_rev),
+        ],
+    )
+}
+
+/// Writes `after` and moves the counters of MC-ND9 §4 (projection L13–L15): a changed render key
+/// moves `adjusted_gen` (and, while `queue` and the photo is Capture One's, queues its shadow
+/// preview); when a person caused it and the photo is native, also `retouch_gen` and the
+/// change sequence of the photo's own session (PC-2: a shadow recipe never dirties). Returns
+/// whether the render key changed.
+fn commit_in(
+    tx: &mut dyn StoreTx,
+    photo: &Photo,
+    before: &PhotoDevelop,
+    after: &DevelopState,
+    origin: Origin,
+    queue: bool,
+    at: i64,
+) -> Result<bool> {
+    let changed = before.render_key != after.render_key;
+    if before.state() == *after {
+        return Ok(false);
+    }
+    tx.restore_photo_develop(photo.id, after)?;
+    let mut bumps = counters_for(origin, changed);
+    if before.source != DevelopSource::Native {
+        bumps.retouch = false;
+    }
+    if bumps.adjusted || bumps.retouch {
+        let queue = changed && queue && before.source == DevelopSource::CaptureOne;
+        tx.bump_photo_develop(photo.id, bumps, queue, at)?;
+    }
+    if bumps.retouch {
+        tx.touch_session(photo.session_id, at)?;
+    }
+    Ok(changed)
+}
+
+/// The engine cannot resolve this photo now (none bound, or the RAW's hash is not computed).
+fn not_resolvable(error: &Error) -> bool {
+    matches!(error, Error::EngineUnavailable)
+        || matches!(error, Error::NotFound(text) if text.starts_with(HASH_PENDING))
+}
+
+/// NE6 (projection L4, L10): what the undo history and Back to template need of the develop row.
+impl DevelopHook for DevelopService {
+    fn looks(&self) -> (Option<LookId>, Option<LookId>) {
+        DevelopService::looks(self)
+    }
+
+    fn queues_shadow(&self) -> bool {
+        DevelopService::queues_shadow(self)
+    }
+
+    /// Back to template's re-stamp (projection L10): the look picker on the photo inside the
+    /// template step. When the photo cannot be resolved now the look, its revision, the state
+    /// and the mark are written and the recipe waits for its next resolve.
+    fn pick_look_in(
+        &self,
+        tx: &mut dyn StoreTx,
+        photo_id: i64,
+        look_id: Option<LookId>,
+        at: i64,
+    ) -> Result<()> {
+        let photo = tx.photo(photo_id)?;
+        let Some(before) = tx.photo_develop(photo_id)? else {
+            return Ok(());
+        };
+        if before.look_id == look_id {
+            return Ok(());
+        }
+        let after = match person_state_in(
+            tx,
+            self.engine.as_ref(),
+            &photo,
+            &before,
+            PinEvent::PersonWrites,
+            Some(look_id),
+            &|_| {},
+        ) {
+            Ok(after) => after,
+            // Back to template must not fail on a photo the engine cannot resolve now (no
+            // engine, hash pending, a file it cannot read): the look is stamped, the state
+            // follows the table, and the photo resolves on its next view.
+            Err(error) => {
+                if !not_resolvable(&error) {
+                    tracing::warn!(photo_id, %error, "look re-stamped without a resolve");
+                }
+                let t = next_pin_state(before.pin_state, PinEvent::PersonWrites);
+                let mut state = before.state();
+                state.look_id = look_id;
+                state.pin_state = t.state;
+                state.by_hand = t.by_hand.unwrap_or(state.by_hand);
+                state.pins.look_rev = match look_id {
+                    Some(id) => tx.develop_look(id, None)?.map(|l| l.revision.rev),
+                    None => None,
+                };
+                // The stored recipe was the old look's: the next resolve computes it again.
+                state.resolved_json = None;
+                state.resolved_hash = None;
+                state
+            }
+        };
+        commit_in(
+            tx,
+            &photo,
+            &before,
+            &after,
+            Origin::Person,
+            self.shadow_previews(),
+            at,
+        )?;
+        Ok(())
+    }
+
+    /// MC-ND9 §2's undo / redo row: while the photo's look, layer, mark and state are as the
+    /// step left them (else `false`), `target` is restored exactly, with no engine call; the
+    /// counters move as for any person's action (§4).
+    fn apply_step_in(
+        &self,
+        tx: &mut dyn StoreTx,
+        photo_id: i64,
+        expected: &DevelopState,
+        target: &DevelopState,
+        at: i64,
+    ) -> Result<bool> {
+        let photo = tx.photo(photo_id)?;
+        let Some(current) = tx.photo_develop(photo_id)? else {
+            return Ok(false);
+        };
+        if current.state().person_fields() != expected.person_fields() {
+            return Ok(false);
+        }
+        commit_in(
+            tx,
+            &photo,
+            &current,
+            target,
+            Origin::Person,
+            self.shadow_previews(),
+            at,
+        )?;
+        Ok(true)
     }
 }

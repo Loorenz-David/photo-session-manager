@@ -405,12 +405,19 @@ impl ArrivalService {
                 source.as_str(),
                 filed_at.map_or("unknown".to_owned(), |at| (photo.created_at - at).max(0).to_string()),
             );
+            // NE6 (MC-ND9 §1, projection L5): Settings' looks reach the placement.
+            let looks = self
+                .develop
+                .as_ref()
+                .map(|develop| develop.looks())
+                .unwrap_or_default();
             if let Err(error) = crate::services::template_placement::place_arrival(
                 self.store.as_ref(),
                 self.clock.as_ref(),
                 self.events.as_ref(),
                 self.current_shots.as_ref(),
                 photo.id,
+                looks,
             ) {
                 tracing::warn!(photo_id = photo.id, %error, "template placement failed; photo kept");
             }

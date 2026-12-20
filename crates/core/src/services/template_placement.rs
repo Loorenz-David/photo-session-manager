@@ -8,6 +8,7 @@ use crate::{
         composition::{
             CompositionKind, CompositionValues, Flip, Frame, Orientation, Origin, Shape,
         },
+        develop::LookId,
         photo::{Classification, Photo},
         template::{
             Container, FramePosition, IncomingShot, PlaceRow, Presets, ShotBinding, Template,
@@ -34,12 +35,16 @@ use std::collections::{HashMap, HashSet};
 
 /// 10G §4 for one arrival: a file with no slot owner and an unbound place row is bound to the
 /// current shot (CS6); then every template-placed photo goes to its binding's place (CS3).
+/// NE6 (MC-ND9 §1, projection L9): the arrived photo, and only it, is stamped with the look of
+/// the shot it was placed in (a rule's change wins), else `looks.0` (Settings' main look); placed
+/// as Condition, with `looks.1` (Settings' condition look).
 pub fn place_arrival(
     store: &dyn Store,
     clock: &dyn Clock,
     events: &dyn EventSink,
     shots: &CurrentShots,
     photo_id: i64,
+    looks: (Option<LookId>, Option<LookId>),
 ) -> Result<()> {
     let now = clock.now_ms();
     let mut changed = Vec::new();
@@ -68,6 +73,7 @@ pub fn place_arrival(
             shots.bind_arrival(tx, session_id, photo_id, now)?;
         }
         changed = place_template_photos(tx, session_id, &template, now, Some(photo_id))?;
+        stamp_arrival(tx, session_id, &template, now, photo_id, looks)?;
         // A10: part of the arrival, not an edit in the app.
         tx.touch_session_on_arrival(session_id, now)?;
         Ok(())
@@ -82,6 +88,56 @@ pub fn place_arrival(
         events.emit(AppEvent::SessionChanged { session_id });
     }
     Ok(())
+}
+
+/// MC-ND9 §1 (R-N13): the look a photo placed by the template at `place` gets: Main in a
+/// container, the shot's look (the effective template's presets carry a rule's change), else
+/// the main look; Condition, the condition look.
+fn stamped_look(
+    class: Classification,
+    presets: Option<&Presets>,
+    (main, condition): (Option<LookId>, Option<LookId>),
+) -> Option<LookId> {
+    match class {
+        Classification::Main => presets.and_then(|p| p.look).or(main),
+        _ => condition,
+    }
+}
+
+/// NE6 (projection L9): stamps the arrived photo when the template placed it.
+fn stamp_arrival(
+    tx: &mut dyn StoreTx,
+    session_id: i64,
+    template: &Template,
+    now: i64,
+    photo_id: i64,
+    looks: (Option<LookId>, Option<LookId>),
+) -> Result<()> {
+    let Some(row) = tx.photo_place_row(photo_id)? else {
+        return Ok(());
+    };
+    if row.place_by_hand || row.released {
+        return Ok(());
+    }
+    let plan = shot_plan(tx, session_id, now, template)?;
+    if plan.photos.get(&photo_id).and_then(|p| p.binding).is_none() {
+        return Ok(());
+    }
+    let photo = tx.photo(photo_id)?;
+    let presets = row.slot.and_then(|slot| {
+        template
+            .containers
+            .iter()
+            .find(|c| c.final_no == slot)
+            .map(|c| &c.presets)
+    });
+    let look = match photo.classification {
+        Classification::Main | Classification::Condition => {
+            stamped_look(photo.classification, presets, looks)
+        }
+        _ => return Ok(()),
+    };
+    tx.set_photo_look(photo_id, look)
 }
 
 /// The template-placed photos of the session (a place row with `place_by_hand = 0`, not Deleted,
@@ -1472,6 +1528,7 @@ pub fn back_to_template(h: &HandAction<'_>, session_id: i64) -> Result<ReviewRes
     crate::services::retention::ensure_session_not_cleared(h.store, session_id)?;
     let at = h.clock.now_ms();
     let mut step = None;
+    let develop = h.history.develop_hook();
     h.store.transaction(&mut |tx| {
         step = None;
         let template = template_of(tx, session_id)?.ok_or(Error::NoTemplate)?;
@@ -1505,6 +1562,17 @@ pub fn back_to_template(h: &HandAction<'_>, session_id: i64) -> Result<ReviewRes
             })?;
             if let Some(presets) = presets.filter(|p| has_presets(p)) {
                 apply_frame(tx, photo.id, Some(presets), false, at)?;
+            }
+            // NE6 (MC-ND9 §1, projection L10): the re-applied photo is re-stamped; a changed
+            // look is the look picker's event, part of this step.
+            if let Some(develop) = &develop {
+                let look = stamped_look(class, presets, develop.looks());
+                if tx
+                    .photo_develop(photo.id)?
+                    .is_some_and(|d| d.look_id != look)
+                {
+                    develop.pick_look_in(tx, photo.id, look, at)?;
+                }
             }
         }
         let indexes: HashMap<i64, usize> =

@@ -150,6 +150,30 @@ pub trait DevelopStore: Send + Sync {
     /// preview whose photo is not `raw_missing`, whose session is not cleared, that is not
     /// pinned and that has no `develop_native` row waiting or running.
     fn native_preview_rows(&self) -> Result<Vec<(i64, String, Option<String>)>>;
+
+    // --- NE6: stamping and propagation (MC-ND9 §1, §3) ---
+
+    /// Settings' main look (MC-ND9 §1, projection L6): every photo row created from now on that
+    /// is not a copy is stamped with it in the transaction that creates it.
+    fn set_new_photo_look(&self, look: Option<crate::domain::develop::LookId>);
+    /// MC-ND9 §3: `(photo_id, raw_info)` of every develop row in `scope` whose pin state is one
+    /// of `states`, by photo id. Rows of other states are not read.
+    fn develop_rows_in(
+        &self,
+        scope: DevelopScope,
+        states: &[crate::domain::develop::PinState],
+    ) -> Result<Vec<(i64, Option<RawInfo>)>>;
+}
+
+/// Which develop rows a new revision can reach (MC-ND9 §3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DevelopScope {
+    /// The photos stamped with this look.
+    Look(crate::domain::develop::LookId),
+    /// The photos of this session.
+    Session(i64),
+    /// Every photo (a baseline revision: the caller keeps those of its camera).
+    All,
 }
 
 /// The native preview files (MC-ND10 §2; PC-6: `psm-infra` writes them, never the engine):

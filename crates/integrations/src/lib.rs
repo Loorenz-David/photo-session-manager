@@ -708,9 +708,9 @@ impl App {
                 }
                 self.prepare_masters
                     .set_enabled(settings.export.prepare_masters);
-                // NE4 (projection L9): later arrivals and rows read the saved switch.
-                self.develop_service
-                    .set_shadow_previews(settings.development.shadow_previews);
+                // NE4 (projection L9): later arrivals and rows read the saved switch; NE6
+                // (projection L5): and the saved main and condition looks.
+                self.develop_service.set_settings(&settings.development);
                 self.settings = *settings;
                 self.export.set_format(self.settings.output_format);
                 self.camera_runtime
@@ -1088,8 +1088,13 @@ impl App {
             Arc::new(psm_infra::media_store::NativePreviewFiles(paths.clone())),
             events.clone(),
             clock.clone(),
-            settings.development.shadow_previews,
+            settings.development,
+            history.clone(),
         ));
+        // NE6 (projection L4): undo / redo of develop steps and Back to template's re-stamp.
+        let develop_hook: std::sync::Weak<dyn psm_core::services::history::DevelopHook> =
+            Arc::downgrade(&develop_service) as _;
+        history.set_develop_hook(develop_hook);
         let arrival = ArrivalService::new(
             store.clone(),
             editing.clone(),

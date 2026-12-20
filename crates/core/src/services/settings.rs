@@ -155,10 +155,15 @@ impl SettingsService {
             }
             if key == "development" {
                 // NE4 (master plan §4.7; projection L15): `{"shadow_previews"?: bool,
-                // "source"?: "capture_one" | "native"}`; the fields given replace those stored.
+                // "source"?: "capture_one" | "native"}`; NE6 (projection L5) adds
+                // `"main_look"?, "condition_look"?: look id | null`; the fields given replace
+                // those stored.
                 let Some(fields) = value.as_object().filter(|fields| {
                     fields.iter().all(|(field, v)| match field.as_str() {
                         "shadow_previews" => v.is_boolean(),
+                        "main_look" | "condition_look" => {
+                            v.is_null() || v.as_i64().is_some_and(|id| id > 0)
+                        }
                         "source" => v
                             .as_str()
                             .and_then(crate::domain::develop::DevelopSource::parse)

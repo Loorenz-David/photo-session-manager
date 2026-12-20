@@ -265,6 +265,7 @@ fn t1_c2g_presets_and_invalid_values() {
         shape: Some(Shape::FourFive),
         zoom: 20,
         frame_position: FramePosition::CENTRE,
+        look: None,
     };
     let after = s.container_presets_set(c3, wanted.clone()).unwrap();
     assert_eq!(after.containers[2].presets, wanted);
@@ -334,6 +335,7 @@ fn t1_c3a_restart_keeps_template() {
                 shape: Some(Shape::FourFive),
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
+                look: None,
             },
         )
         .unwrap();

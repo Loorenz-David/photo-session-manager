@@ -415,12 +415,16 @@ pub struct DevelopView {
 }
 
 /// `settings.json` `development` (master plan §4.7). `source` is stored and read by nothing
-/// before NE12; `shadow_previews` turns the background native previews of 10K step 1 on or off.
+/// before NE12; `shadow_previews` turns the background native previews of 10K step 1 on or off;
+/// `main_look` and `condition_look` are the looks a photo is stamped with when no template shot
+/// names one (MC-ND9 §1; NE6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DevelopSettings {
     pub source: DevelopSource,
     pub shadow_previews: bool,
+    pub main_look: Option<LookId>,
+    pub condition_look: Option<LookId>,
 }
 
 impl Default for DevelopSettings {
@@ -428,6 +432,79 @@ impl Default for DevelopSettings {
         Self {
             source: DevelopSource::CaptureOne,
             shadow_previews: true,
+            main_look: None,
+            condition_look: None,
         }
     }
+}
+
+// --- NE6: following and pinning (book `10M` MC-ND9 §1–§4, §6) ---
+
+/// The revisions a photo is resolved on (MC-ND9): its camera's baseline, its look and its
+/// session's layer. Every resolve records the revisions it used in all three (NE6 projection L13).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pins {
+    pub baseline_rev: Option<i64>,
+    pub look_rev: Option<i64>,
+    pub session_rev: Option<i64>,
+}
+
+/// Everything a develop step restores exactly (MC-ND9 §2's undo row; NE6 projection L4): the
+/// person's fields, the pins, and the stored resolve, so undo and redo make no engine call. The
+/// counters are not part of it: an undo or redo is a person's action and moves them (§4).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DevelopState {
+    pub look_id: Option<LookId>,
+    pub overrides: RecipeLayers,
+    pub by_hand: bool,
+    pub pin_state: PinState,
+    pub pins: Pins,
+    pub engine: Option<String>,
+    pub resolved_json: Option<String>,
+    pub resolved_hash: Option<String>,
+    pub analysis_key: Option<String>,
+    pub render_key: Option<String>,
+}
+
+impl DevelopState {
+    /// The fields only a person's action changes (look, layer, mark, state): an undo applies
+    /// only while these are as the step left them.
+    pub fn person_fields(&self) -> (Option<LookId>, &RecipeLayers, bool, PinState) {
+        (self.look_id, &self.overrides, self.by_hand, self.pin_state)
+    }
+}
+
+impl PhotoDevelop {
+    pub fn pins(&self) -> Pins {
+        Pins {
+            baseline_rev: self.baseline_rev,
+            look_rev: self.look_rev,
+            session_rev: self.session_rev,
+        }
+    }
+
+    pub fn state(&self) -> DevelopState {
+        DevelopState {
+            look_id: self.look_id,
+            overrides: self.overrides.clone(),
+            by_hand: self.by_hand,
+            pin_state: self.pin_state,
+            pins: self.pins(),
+            engine: self.engine.clone(),
+            resolved_json: self.resolved_json.clone(),
+            resolved_hash: self.resolved_hash.clone(),
+            analysis_key: self.analysis_key.clone(),
+            render_key: self.render_key.clone(),
+        }
+    }
+}
+
+/// Which part of the photo layer a write names (MC-ND8 §2: Subject and Background carry the
+/// tonal controls only). Serialized `global` / `subject` / `background`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LayerName {
+    Global,
+    Subject,
+    Background,
 }

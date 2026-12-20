@@ -321,6 +321,12 @@ impl<'a> ReviewService<'a> {
         let mut changed_photos = Vec::new();
         let mut target_folder = String::new();
         let at = self.clock.now_ms();
+        // NE6 (projection L21): a copy queues its background native preview as an arrival does.
+        let queue_native = copy
+            && self
+                .history
+                .develop_hook()
+                .is_some_and(|develop| develop.queues_shadow());
         self.store.transaction(&mut |tx| {
             moved_files.clear();
             changed_photos.clear();
@@ -389,6 +395,14 @@ impl<'a> ReviewService<'a> {
                 };
                 if copy {
                     let id = tx.copy_photo(photo, target, next)?;
+                    if queue_native {
+                        tx.bump_photo_develop(
+                            id,
+                            crate::mechanisms::develop::Bumps::default(),
+                            true,
+                            at,
+                        )?;
+                    }
                     changed_photos.push((id, target));
                     copies
                         .entry(photo.session_id)

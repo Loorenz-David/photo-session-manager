@@ -50,6 +50,9 @@ use std::sync::Mutex;
 pub struct SqliteStore {
     conn: Mutex<Connection>,
     default_shape: String,
+    /// NE6 (MC-ND9 §1, projection L6): Settings' main look, stamped on every new photo row that
+    /// is not a copy (`DevelopStore::set_new_photo_look`).
+    new_photo_look: Mutex<Option<i64>>,
 }
 
 /// DB2 (a): finished and failed jobs, and hook-log rows, are kept two weeks (inclusive).
@@ -96,6 +99,19 @@ const CLEAR_JOBS: &str = "DELETE FROM jobs WHERE id IN (SELECT j.id FROM jobs j 
 pub const WORK_SUPPLIER_LINK: &str = "manager";
 
 impl SqliteStore {
+    /// NE6 (MC-ND9 §1): Settings' main look for new photo rows.
+    pub(super) fn set_new_photo_look_value(&self, look: Option<i64>) {
+        *self
+            .new_photo_look
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = look;
+    }
+    fn new_photo_look(&self) -> Option<i64> {
+        *self
+            .new_photo_look
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
     pub fn open(paths: &AppPaths) -> rusqlite_migration::Result<Self> {
         Self::open_with_default_shape(paths, "1:1")
     }
@@ -131,6 +147,7 @@ impl SqliteStore {
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
+            new_photo_look: Mutex::new(None),
         })
     }
 
@@ -358,7 +375,7 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
         .ok_or_else(|| Error::NotFound("template".into()))?;
     let mut stmt = conn
         .prepare(
-            "SELECT id, final_no, shoot_no, example_file, split, shape, zoom, name, description, frame_x, frame_y
+            "SELECT id, final_no, shoot_no, example_file, split, shape, zoom, name, description, frame_x, frame_y, look_id
          FROM template_containers WHERE template_id=?1 ORDER BY final_no",
         )
         .map_err(db)?;
@@ -383,6 +400,7 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
                         y: r.get::<_, Option<u8>>(10)?
                             .unwrap_or(FramePosition::CENTRE.y),
                     },
+                    look: r.get(11)?,
                 },
                 name: r.get(7)?,
                 description: r.get(8)?,
@@ -397,6 +415,16 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
         containers,
         rule: None,
     })
+}
+
+/// NE6 (MC-ND9 §1): a rule change's stored look: NULL = the type shot's look, `0` = no look (no
+/// look id is 0), else that look.
+fn look_change_of(stored: Option<i64>) -> Option<Option<i64>> {
+    stored.map(|id| (id != 0).then_some(id))
+}
+
+fn look_change_stored(change: Option<Option<i64>>) -> Option<i64> {
+    change.map(|look| look.unwrap_or(0))
 }
 
 fn frame_of(x: Option<u8>, y: Option<u8>) -> Option<FramePosition> {
@@ -499,7 +527,7 @@ fn rule_conditions_read(conn: &Connection, rule_id: i64) -> Result<Vec<Condition
 
 fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>> {
     let mut stmt = conn
-        .prepare("SELECT container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description FROM template_rule_changes WHERE rule_id=?1 ORDER BY container_id")
+        .prepare("SELECT container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description, look_id FROM template_rule_changes WHERE rule_id=?1 ORDER BY container_id")
         .map_err(db)?;
     stmt.query_map([rule_id], |r| {
         let shape: Option<String> = r.get(3)?;
@@ -518,6 +546,7 @@ fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>>
             example_file: r.get(7)?,
             name: r.get(8)?,
             description: r.get(9)?,
+            look: look_change_of(r.get(10)?),
         })
     })
     .map_err(db)?
@@ -527,7 +556,7 @@ fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>>
 
 fn rule_shots_read(conn: &Connection, rule_id: i64) -> Result<Vec<AddedShot>> {
     let mut stmt = conn
-        .prepare("SELECT id, example_file, name, description, split, shape, zoom, frame_x, frame_y, final_after, final_rank, shoot_after, shoot_rank FROM template_rule_shots WHERE rule_id=?1 ORDER BY id")
+        .prepare("SELECT id, example_file, name, description, split, shape, zoom, frame_x, frame_y, final_after, final_rank, shoot_after, shoot_rank, look_id FROM template_rule_shots WHERE rule_id=?1 ORDER BY id")
         .map_err(db)?;
     stmt.query_map([rule_id], |r| {
         let shape: Option<String> = r.get(5)?;
@@ -542,6 +571,7 @@ fn rule_shots_read(conn: &Connection, rule_id: i64) -> Result<Vec<AddedShot>> {
                 shape: shape.map(parse_enum).transpose()?,
                 zoom: r.get(6)?,
                 frame_position: frame_of(r.get(7)?, r.get(8)?).unwrap_or(FramePosition::CENTRE),
+                look: r.get(13)?,
             },
             final_after: r.get(9)?,
             final_rank: r.get(10)?,
@@ -1701,7 +1731,7 @@ impl StoreTx for SqliteTx<'_> {
                 .shape
                 .map(|shape| shape.map_or("none", |s| s.as_str()).to_owned());
             tx.execute(
-                "INSERT INTO template_rule_changes(rule_id, container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+                "INSERT INTO template_rule_changes(rule_id, container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description, look_id) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
                 params![
                     rule.id,
                     ch.container_id,
@@ -1713,7 +1743,8 @@ impl StoreTx for SqliteTx<'_> {
                     ch.frame_position.map(|p| p.y),
                     ch.example_file,
                     ch.name,
-                    ch.description
+                    ch.description,
+                    look_change_stored(ch.look)
                 ],
             )
             .map_err(db)?;
@@ -1735,7 +1766,7 @@ impl StoreTx for SqliteTx<'_> {
         .map_err(db)?;
         for a in &rule.added {
             tx.execute(
-                "UPDATE template_rule_shots SET example_file=?3, name=?4, description=?5, split=?6, shape=?7, zoom=?8, frame_x=?9, frame_y=?10, final_after=?11, final_rank=?12, shoot_after=?13, shoot_rank=?14 WHERE id=?1 AND rule_id=?2",
+                "UPDATE template_rule_shots SET example_file=?3, name=?4, description=?5, split=?6, shape=?7, zoom=?8, frame_x=?9, frame_y=?10, final_after=?11, final_rank=?12, shoot_after=?13, shoot_rank=?14, look_id=?15 WHERE id=?1 AND rule_id=?2",
                 params![
                     a.id,
                     rule.id,
@@ -1750,7 +1781,8 @@ impl StoreTx for SqliteTx<'_> {
                     a.final_after,
                     a.final_rank,
                     a.shoot_after,
-                    a.shoot_rank
+                    a.shoot_rank,
+                    a.presets.look
                 ],
             )
             .map_err(db)?;
@@ -2248,7 +2280,7 @@ impl StoreTx for SqliteTx<'_> {
         self.tx.execute("INSERT INTO compositions SELECT ?1,kind,shape,orientation,quarter_turns,flip,straighten,x,y,w,h,frame_w,frame_h,frame_source,geometry,origin,revision,state,review_reason,updated_at FROM compositions WHERE photo_id=?2", params![id,photo.id]).map_err(db)?;
         // NE4 (PC-1, projection L10): the copy's develop row: the original's source, following,
         // generations 0 (NE6 copies the photo layer, look and by-hand mark, MC-ND9 §2).
-        super::develop::insert_photo_develop(&self.tx, id, Some(photo.id), photo.created_at)?;
+        super::develop::insert_photo_develop(&self.tx, id, Some(photo.id), None, photo.created_at)?;
         Ok(id)
     }
     fn delete_photo_row(&mut self, id: i64) -> Result<()> {
@@ -2854,6 +2886,66 @@ impl StoreTx for SqliteTx<'_> {
             .map_err(db)?;
         Ok(())
     }
+    fn photo_develop(
+        &self,
+        photo_id: i64,
+    ) -> Result<Option<psm_core::domain::develop::PhotoDevelop>> {
+        super::develop::photo_develop_read(&self.tx, photo_id)
+    }
+    fn set_photo_look(&mut self, photo_id: i64, look_id: Option<i64>) -> Result<()> {
+        super::develop::set_look(&self.tx, photo_id, look_id)
+    }
+    fn pin_photo_develop(
+        &mut self,
+        photo_id: i64,
+        pins: &psm_core::domain::develop::Pins,
+    ) -> Result<()> {
+        super::develop::pin(&self.tx, photo_id, pins)
+    }
+    fn restore_photo_develop(
+        &mut self,
+        photo_id: i64,
+        state: &psm_core::domain::develop::DevelopState,
+    ) -> Result<()> {
+        super::develop::restore(&self.tx, photo_id, state)
+    }
+    fn bump_photo_develop(
+        &mut self,
+        photo_id: i64,
+        bumps: psm_core::mechanisms::develop::Bumps,
+        queue_native: bool,
+        at: i64,
+    ) -> Result<()> {
+        super::develop::bump(&self.tx, photo_id, bumps, queue_native, at)
+    }
+    fn set_photo_develop_raw_info(
+        &mut self,
+        photo_id: i64,
+        info: &psm_core::domain::develop::RawInfo,
+    ) -> Result<()> {
+        super::develop::set_raw_info(&self.tx, photo_id, info)
+    }
+    fn develop_look(
+        &self,
+        look_id: i64,
+        rev: Option<i64>,
+    ) -> Result<Option<psm_core::domain::develop::Look>> {
+        super::develop::look_read(&self.tx, look_id, rev)
+    }
+    fn develop_baseline(
+        &self,
+        camera_key: &str,
+        rev: Option<i64>,
+    ) -> Result<Option<psm_core::domain::develop::CameraBaseline>> {
+        super::develop::baseline_read(&self.tx, camera_key, rev)
+    }
+    fn develop_session_layer(
+        &self,
+        session_id: i64,
+        rev: Option<i64>,
+    ) -> Result<Option<psm_core::domain::develop::SessionDevelop>> {
+        super::develop::session_layer_read(&self.tx, session_id, rev)
+    }
 }
 
 const DELIVERY_COLUMNS: &str = "id,exposure_id,camera_filename,file_key,sha256,size,via,completed_at,association,outcome,session_id,written_path,final_path,state,created_at";
@@ -3420,6 +3512,18 @@ impl Store for SqliteStore {
             tx.execute(
                 "UPDATE template_containers SET name=?2, description=?3 WHERE id=?1",
                 params![id, name, description],
+            )
+            .map_err(db)?;
+            template_touch(tx, owner, at)?;
+            template_read(tx, owner)
+        })
+    }
+    fn template_container_look_set(&self, id: i64, look: Option<i64>, at: i64) -> Result<Template> {
+        template_tx(self, |tx| {
+            let owner = template_owner(tx, id)?;
+            tx.execute(
+                "UPDATE template_containers SET look_id=?2 WHERE id=?1",
+                params![id, look],
             )
             .map_err(db)?;
             template_touch(tx, owner, at)?;
@@ -4026,7 +4130,7 @@ impl Store for SqliteStore {
         let id = tx.last_insert_rowid();
         insert_default_composition(&tx, id, &self.default_shape, new.created_at)?;
         // NE4 (PC-1): the photo's develop row, in the transaction that creates the photo.
-        super::develop::insert_photo_develop(&tx, id, None, new.created_at)?;
+        super::develop::insert_photo_develop(&tx, id, None, self.new_photo_look(), new.created_at)?;
         tx.execute(
             "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?1 WHERE id=?2",
             params![new.created_at, new.session_id],
@@ -4107,7 +4211,7 @@ impl Store for SqliteStore {
         }
         // NE4 (PC-1, PC-2; projection L4): the develop row (generations 0) and, when shadow
         // previews are on and an engine is bound, the background native preview's job row.
-        super::develop::insert_photo_develop(&tx, id, None, new.created_at)?;
+        super::develop::insert_photo_develop(&tx, id, None, self.new_photo_look(), new.created_at)?;
         if shadow_job {
             super::develop::insert_develop_job(
                 &tx,
@@ -5241,7 +5345,7 @@ impl Store for SqliteStore {
             .map_err(db)?;
             let id = tx.last_insert_rowid();
             // NE4 (PC-1, projection L10): the brought-back photo's develop row.
-            super::develop::insert_photo_develop(&tx, id, None, at)?;
+            super::develop::insert_photo_develop(&tx, id, None, self.new_photo_look(), at)?;
             tx.execute(
                 "INSERT INTO compositions(photo_id,kind,shape,orientation,quarter_turns,flip,straighten,x,y,w,h,origin,revision,updated_at) VALUES (?1,'normal','original','named',0,'none',0,0,0,1,1,'default',0,?2)",
                 params![id, at],

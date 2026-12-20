@@ -61,6 +61,7 @@ fn fixture() -> (TestApp, i64, i64) {
                 shape: Some(Shape::Square),
                 zoom: ZOOM,
                 frame_position: AT,
+                look: None,
             },
         )
         .unwrap();

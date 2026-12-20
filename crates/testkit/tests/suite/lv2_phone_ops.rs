@@ -50,6 +50,7 @@ fn t3(a: &TestApp) -> [i64; 3] {
                 shape: Some(Shape::Square),
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
+                look: None,
             },
         )
         .unwrap();
@@ -61,6 +62,7 @@ fn t3(a: &TestApp) -> [i64; 3] {
                 shape: None,
                 zoom: 0,
                 frame_position: FramePosition::CENTRE,
+                look: None,
             },
         )
         .unwrap();

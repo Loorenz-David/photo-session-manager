@@ -1,6 +1,7 @@
 use crate::domain::{
     attribute::Value as AttributeValue,
     composition::{Composition, CompositionState, CompositionValues, Origin},
+    develop::{DevelopState, LookId},
     photo::Classification,
     research::{Feedback, FeedbackAction},
     session::SessionDto,
@@ -20,7 +21,34 @@ use crate::ports::{
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
+
+/// NE6 (projection L4, L10): what the undo history and Back to template need of the photo's
+/// develop row, set by the App (`History::set_develop_hook`); `DevelopService` is it.
+pub trait DevelopHook: Send + Sync {
+    /// Settings' `(main_look, condition_look)` (MC-ND9 §1).
+    fn looks(&self) -> (Option<LookId>, Option<LookId>);
+    /// Whether a new photo row queues its background native preview now (NE4 PC-2).
+    fn queues_shadow(&self) -> bool;
+    /// The look picker on `photo_id` inside the caller's transaction (MC-ND9 §2).
+    fn pick_look_in(
+        &self,
+        tx: &mut dyn StoreTx,
+        photo_id: i64,
+        look_id: Option<LookId>,
+        at: i64,
+    ) -> Result<()>;
+    /// Undo / redo of a develop state inside the caller's transaction: `false` when the photo's
+    /// look, layer, mark or state is no longer `expected`.
+    fn apply_step_in(
+        &self,
+        tx: &mut dyn StoreTx,
+        photo_id: i64,
+        expected: &DevelopState,
+        target: &DevelopState,
+        at: i64,
+    ) -> Result<bool>;
+}
 
 pub const HISTORY_LIMIT: usize = 25;
 pub type HistoryStore = Arc<Mutex<HashMap<i64, SessionHistory>>>;
@@ -38,6 +66,8 @@ pub struct History {
     /// MT1A (MC-MG9 §1 (d)): the activity signal every recorded photographer step, undo and redo
     /// sends; set once the App has built its work tracker (`set_activity`), absent in unit tests.
     activity: Mutex<Option<Arc<dyn ActivitySignal>>>,
+    /// NE6 (projection L4): the develop row's hook (weak: `DevelopService` holds this history).
+    develop: Mutex<Option<Weak<dyn DevelopHook>>>,
 }
 
 #[derive(Debug, Clone)]
@@ -105,6 +135,14 @@ pub enum StepKind {
         /// recorded again by its redo (MC-A10, R5·U2 N7).
         resolutions: Vec<(String, serde_json::Value)>,
     },
+    /// NE6 (MC-ND9 §2's undo / redo row, 05A MC-30): a person's action on one photo's develop
+    /// row; undo and redo restore the state before / after exactly (look, layer, mark, pin
+    /// state, pins and the stored resolve).
+    Develop {
+        photo_id: i64,
+        before: Box<DevelopState>,
+        after: Box<DevelopState>,
+    },
 }
 
 impl Step {
@@ -118,6 +156,7 @@ impl Step {
             StepKind::Composition { photos, .. } => photos.iter().map(|p| p.photo_id).collect(),
             StepKind::Template { photos, .. } => photos.iter().map(|p| p.photo_id).collect(),
             StepKind::Attribute { .. } => Vec::new(),
+            StepKind::Develop { photo_id, .. } => vec![*photo_id],
         }
     }
     /// Whether undoing or redoing this step would change the photo `photo_id`.
@@ -135,6 +174,7 @@ impl Step {
             StepKind::Composition { photos, .. } => photos.iter().any(|p| p.photo_id == photo_id),
             StepKind::Template { photos, .. } => photos.iter().any(|p| p.photo_id == photo_id),
             StepKind::Attribute { .. } => false,
+            StepKind::Develop { photo_id: id, .. } => *id == photo_id,
         }
     }
     /// Whether this step reads or writes the session `session_id` (A17).
@@ -149,6 +189,8 @@ impl Step {
             StepKind::Move { source, target, .. } | StepKind::Copy { source, target, .. } => {
                 *source == session_id || *target == session_id
             }
+            // Recorded in its photo's own session's list only.
+            StepKind::Develop { .. } => false,
         }
     }
 }
@@ -179,6 +221,9 @@ pub struct PhotoState {
     pub row: Option<PlaceRow>,
     pub composition: Composition,
     pub denied_at: Option<i64>,
+    /// NE6 (projection L10): the photo's develop state (its `look_id` with the rest), so a
+    /// template step that re-stamped the look restores it.
+    pub develop: Option<DevelopState>,
 }
 #[derive(Debug, Clone)]
 pub struct TemplateChange {
@@ -195,6 +240,7 @@ pub fn photo_state(tx: &dyn StoreTx, photo_id: i64) -> Result<PhotoState> {
         row: tx.photo_place_row(photo_id)?,
         composition: tx.composition(photo_id)?,
         denied_at: tx.photo_denied_at(photo_id)?,
+        develop: tx.photo_develop(photo_id)?.map(|row| row.state()),
     })
 }
 // A row state is a whole `AttributeValue` (CR3 added `ai_evidence`); boxing it would change every
@@ -256,7 +302,20 @@ impl History {
             events,
             operation: Mutex::new(()),
             activity: Mutex::new(None),
+            develop: Mutex::new(None),
         }
+    }
+    /// NE6 (projection L4): the develop row's hook, set once the App has built its
+    /// `DevelopService`.
+    pub fn set_develop_hook(&self, hook: Weak<dyn DevelopHook>) {
+        *self.develop.lock().unwrap() = Some(hook);
+    }
+    pub(crate) fn develop_hook(&self) -> Option<Arc<dyn DevelopHook>> {
+        self.develop
+            .lock()
+            .unwrap()
+            .as_ref()
+            .and_then(Weak::upgrade)
     }
     pub fn store(&self) -> HistoryStore {
         self.store.clone()
@@ -510,6 +569,7 @@ impl<'a> HistoryService<'a> {
         let mut changed_photos = Vec::new();
         let mut released = None;
         let at = self.clock.now_ms();
+        let develop = self.history.develop_hook();
         let result = self.store.transaction(&mut |tx| {
             released = None;
             apply(
@@ -521,6 +581,7 @@ impl<'a> HistoryService<'a> {
                 &mut active,
                 &mut changed_photos,
                 &mut released,
+                develop.as_deref(),
             )?;
             // P7: Main stays in container order in every templated session the step touched.
             let mut sessions = touched.clone();
@@ -661,6 +722,7 @@ fn apply(
     active: &mut Option<i64>,
     changed_photos: &mut Vec<i64>,
     released: &mut Option<crate::services::publish::Released>,
+    develop: Option<&dyn DevelopHook>,
 ) -> Result<()> {
     match step.kind.clone() {
         StepKind::Classify { session_id, photos } => {
@@ -972,8 +1034,40 @@ fn apply(
             }
             touched.push(session_id);
         }
+        StepKind::Develop {
+            photo_id,
+            before,
+            after,
+        } => {
+            let photo = tx.photo(photo_id).map_err(|e| {
+                if matches!(e, Error::NotFound(_)) {
+                    cannot(step, direction, "that photo is gone")
+                } else {
+                    e
+                }
+            })?;
+            let (expected, target) = if direction == Direction::Undone {
+                (&after, &before)
+            } else {
+                (&before, &after)
+            };
+            if !restore_develop(tx, develop, photo_id, expected, target, at)? {
+                return Err(cannot(step, direction, "that photo already changed"));
+            }
+            touched.push(photo.session_id);
+            *active = Some(photo_id);
+        }
         StepKind::Template { session_id, photos } => {
-            apply_template(tx, step, direction, at, session_id, &photos, changed_photos)?;
+            apply_template(
+                tx,
+                step,
+                direction,
+                at,
+                session_id,
+                &photos,
+                changed_photos,
+                develop,
+            )?;
             touched.push(session_id);
             *active = photos.first().map(|p| p.photo_id);
         }
@@ -1004,6 +1098,7 @@ fn apply(
                 active,
                 changed_photos,
                 released,
+                develop,
             )?;
             if undo {
                 tx.set_published_seq(session_id, seq_before)?;
@@ -1170,6 +1265,33 @@ fn apply(
 /// Undo writes every photo's `before`, redo its `after`. Each photo must still be where the step
 /// left it (session, classification, slot); otherwise nothing is written. Main is renumbered by
 /// the caller (P7); the step's photos in ordered groups go back to their recorded positions.
+/// NE6: restores a develop state through the hook (counters as a person's action), or, with no
+/// hook (a history built without develop), writes it as it is. `false` when the photo's person
+/// fields are no longer `expected`.
+fn restore_develop(
+    tx: &mut dyn StoreTx,
+    develop: Option<&dyn DevelopHook>,
+    photo_id: i64,
+    expected: &DevelopState,
+    target: &DevelopState,
+    at: i64,
+) -> Result<bool> {
+    match develop {
+        Some(hook) => hook.apply_step_in(tx, photo_id, expected, target, at),
+        None => {
+            let Some(current) = tx.photo_develop(photo_id)? else {
+                return Ok(false);
+            };
+            if current.state().person_fields() != expected.person_fields() {
+                return Ok(false);
+            }
+            tx.restore_photo_develop(photo_id, target)?;
+            Ok(true)
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn apply_template(
     tx: &mut dyn StoreTx,
     step: &Step,
@@ -1178,6 +1300,7 @@ fn apply_template(
     session_id: i64,
     photos: &[TemplateChange],
     changed_photos: &mut Vec<i64>,
+    develop: Option<&dyn DevelopHook>,
 ) -> Result<()> {
     let undo = direction == Direction::Undone;
     fn pick(c: &TemplateChange, before: bool) -> &PhotoState {
@@ -1237,6 +1360,14 @@ fn apply_template(
         match &target.row {
             Some(row) => tx.photo_place_put(row)?,
             None => tx.photo_place_delete(change.photo_id)?,
+        }
+        // NE6 (projection L10): a step that changed the develop row (Back to template's look
+        // re-stamp) restores it with the place.
+        if let (Some(left_state), Some(wanted_state)) = (&left(change).develop, &target.develop)
+            && left_state != wanted_state
+            && !restore_develop(tx, develop, change.photo_id, left_state, wanted_state, at)?
+        {
+            return Err(cannot(step, direction, "that photo already changed"));
         }
         if left(change).classification != target.classification {
             let raw = tx.photo(change.photo_id)?.raw_path;

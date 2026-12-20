@@ -207,6 +207,17 @@ impl<'a> TemplatesService<'a> {
             .template_container_presets_set(container_id, &presets, self.clock.now_ms())
             .map(|t| self.present(t))
     }
+    /// NE6 (MC-ND9 §1, projection L7): the look the container's shot names (`None` = Settings'
+    /// main look); its other presets stay. Later arrivals only (10G §7).
+    pub fn container_look_set(
+        &self,
+        container_id: i64,
+        look: Option<crate::domain::develop::LookId>,
+    ) -> Result<Template> {
+        self.store
+            .template_container_look_set(container_id, look, self.clock.now_ms())
+            .map(|t| self.present(t))
+    }
     /// Names and describes a container; blank text (after trimming) clears it.
     pub fn container_label_set(
         &self,

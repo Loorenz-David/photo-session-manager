@@ -481,3 +481,300 @@ pub fn engine_requests(spec: &RenderSpec) -> (DevelopRequest, FinishRequest) {
         },
     )
 }
+
+// --- NE6: following and pinning (book 10M MC-ND9 §2–§4) ---
+
+/// MC-ND9 §2's person and publish events (copy and undo/redo are rows of their own: the copy is
+/// written by the copy's transaction, undo/redo restore a recorded state).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PinEvent {
+    /// A slider, Copy to selected onto it, the look picker, a per-photo clean-up control.
+    PersonWrites,
+    BackToLook,
+    /// The confirmation of a publish run whose frozen main or condition list holds the photo.
+    Confirmation,
+    /// Re-develop, explicit, per session or selection.
+    Redevelop,
+}
+
+/// What an event does to one pin (and to the engine identity the photo was resolved with).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PinChange {
+    /// The stored revision (or identity) stays.
+    Unchanged,
+    /// Set to the current revision (or the current engine).
+    Current,
+}
+
+/// What an event does to the photo's own layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverridesChange {
+    /// The layer stays.
+    Keep,
+    /// The event's own value is written (the person's write; the look picker keeps the layer).
+    Write,
+    /// The layer is cleared.
+    Clear,
+}
+
+/// One cell of MC-ND9 §2's table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Transition {
+    pub state: PinState,
+    /// `None` = unchanged.
+    pub by_hand: Option<bool>,
+    pub overrides: OverridesChange,
+    pub baseline: PinChange,
+    pub look: PinChange,
+    pub session: PinChange,
+    /// `Current` = the photo is re-resolved now, with the current engine (MC-ND11 §2: a
+    /// resolve always runs on the current engine); `Unchanged` = no resolve.
+    pub engine: PinChange,
+}
+
+/// MC-ND9 §2 (R-N1, R-N2; NE6 projection L11–L13): the new state, mark, layer and pins of a
+/// photo in `state` when `event` happens. Total over the three states and four events.
+pub fn next_pin_state(state: PinState, event: PinEvent) -> Transition {
+    use OverridesChange::{Clear, Keep, Write};
+    use PinChange::{Current as C, Unchanged as U};
+    use PinState::{Following, LookPinned, Pinned};
+    let t =
+        |state, by_hand, overrides, [baseline, look, session, engine]: [PinChange; 4]| Transition {
+            state,
+            by_hand,
+            overrides,
+            baseline,
+            look,
+            session,
+            engine,
+        };
+    match (state, event) {
+        (Following, PinEvent::PersonWrites) => t(LookPinned, Some(true), Write, [C, C, C, C]),
+        (LookPinned, PinEvent::PersonWrites) => t(LookPinned, Some(true), Write, [C, U, C, C]),
+        (Pinned, PinEvent::PersonWrites) => t(Pinned, Some(true), Write, [U, U, U, C]),
+        (Following, PinEvent::BackToLook) => t(Following, None, Keep, [U, U, U, U]),
+        (LookPinned, PinEvent::BackToLook) => t(Following, Some(false), Clear, [C, C, C, C]),
+        (Pinned, PinEvent::BackToLook) => t(Pinned, Some(false), Clear, [U, U, U, C]),
+        (Following, PinEvent::Confirmation) => t(Pinned, None, Keep, [C, C, C, U]),
+        (LookPinned, PinEvent::Confirmation) => t(Pinned, None, Keep, [C, U, C, U]),
+        (Pinned, PinEvent::Confirmation) => t(Pinned, None, Keep, [U, U, U, U]),
+        (Following, PinEvent::Redevelop) => t(Following, None, Keep, [C, C, C, C]),
+        (LookPinned, PinEvent::Redevelop) => t(LookPinned, None, Keep, [C, C, C, C]),
+        (Pinned, PinEvent::Redevelop) => t(Pinned, None, Keep, [C, C, C, C]),
+    }
+}
+
+/// A new revision of one layer, or a new engine identity (MC-ND9 §3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LayerChange {
+    Look,
+    Baseline,
+    Session,
+    Engine,
+}
+
+/// MC-ND9 §3: whether a photo in `state` is re-resolved by `change`. A look revision reaches
+/// `following` photos only; a baseline or session revision `following` and `look_pinned`; nothing
+/// automatic reaches a `pinned` photo; an engine identity change reaches nobody (MC-ND11 §2).
+pub fn reaches(state: PinState, change: LayerChange) -> bool {
+    match change {
+        LayerChange::Look => state == PinState::Following,
+        LayerChange::Baseline | LayerChange::Session => state != PinState::Pinned,
+        LayerChange::Engine => false,
+    }
+}
+
+/// Who caused a change of a photo's recipe (MC-ND9 §4, R-N4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// A person's action on this photo (§2's rows person writes, Back to look, Re-develop,
+    /// undo / redo).
+    Person,
+    /// A propagated revision, a first resolve, a confirmation.
+    Automatic,
+}
+
+/// Which counters a change moves (MC-ND9 §4). `retouch` also moves the change sequence of the
+/// photo's own session; the caller applies it only to a native photo (PC-2: a shadow recipe
+/// moves `adjusted_gen` only).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Bumps {
+    pub adjusted: bool,
+    pub retouch: bool,
+}
+
+/// MC-ND9 §4: a change of the resolved hash or the render key moves `adjusted_gen`; when, and
+/// only when, a person caused it, `retouch_gen` and the session's `change_seq` too. A change that
+/// leaves both unchanged moves nothing.
+pub fn counters_for(origin: Origin, hash_changed: bool) -> Bumps {
+    Bumps {
+        adjusted: hash_changed,
+        retouch: hash_changed && origin == Origin::Person,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use OverridesChange::{Clear, Keep, Write};
+    use PinChange::{Current as C, Unchanged as U};
+    use PinState::{Following, LookPinned, Pinned};
+
+    /// MC-ND9 §2, one row per cell (NE6·C2 unit half): the state, mark, layer, then
+    /// baseline, look, session, engine.
+    #[test]
+    fn mc_nd9_next_pin_state_every_cell() {
+        let cells = [
+            (
+                Following,
+                PinEvent::PersonWrites,
+                LookPinned,
+                Some(true),
+                Write,
+                [C, C, C, C],
+            ),
+            (
+                LookPinned,
+                PinEvent::PersonWrites,
+                LookPinned,
+                Some(true),
+                Write,
+                [C, U, C, C],
+            ),
+            (
+                Pinned,
+                PinEvent::PersonWrites,
+                Pinned,
+                Some(true),
+                Write,
+                [U, U, U, C],
+            ),
+            (
+                Following,
+                PinEvent::BackToLook,
+                Following,
+                None,
+                Keep,
+                [U, U, U, U],
+            ),
+            (
+                LookPinned,
+                PinEvent::BackToLook,
+                Following,
+                Some(false),
+                Clear,
+                [C, C, C, C],
+            ),
+            (
+                Pinned,
+                PinEvent::BackToLook,
+                Pinned,
+                Some(false),
+                Clear,
+                [U, U, U, C],
+            ),
+            (
+                Following,
+                PinEvent::Confirmation,
+                Pinned,
+                None,
+                Keep,
+                [C, C, C, U],
+            ),
+            (
+                LookPinned,
+                PinEvent::Confirmation,
+                Pinned,
+                None,
+                Keep,
+                [C, U, C, U],
+            ),
+            (
+                Pinned,
+                PinEvent::Confirmation,
+                Pinned,
+                None,
+                Keep,
+                [U, U, U, U],
+            ),
+            (
+                Following,
+                PinEvent::Redevelop,
+                Following,
+                None,
+                Keep,
+                [C, C, C, C],
+            ),
+            (
+                LookPinned,
+                PinEvent::Redevelop,
+                LookPinned,
+                None,
+                Keep,
+                [C, C, C, C],
+            ),
+            (
+                Pinned,
+                PinEvent::Redevelop,
+                Pinned,
+                None,
+                Keep,
+                [C, C, C, C],
+            ),
+        ];
+        for (from, event, state, by_hand, overrides, [baseline, look, session, engine]) in cells {
+            assert_eq!(
+                next_pin_state(from, event),
+                Transition {
+                    state,
+                    by_hand,
+                    overrides,
+                    baseline,
+                    look,
+                    session,
+                    engine
+                },
+                "{from:?} × {event:?}"
+            );
+        }
+    }
+
+    /// MC-ND9 §3: every state × every change.
+    #[test]
+    fn mc_nd9_reaches_every_state_and_change() {
+        let rows = [
+            (Following, [true, true, true, false]),
+            (LookPinned, [false, true, true, false]),
+            (Pinned, [false, false, false, false]),
+        ];
+        let changes = [
+            LayerChange::Look,
+            LayerChange::Baseline,
+            LayerChange::Session,
+            LayerChange::Engine,
+        ];
+        for (state, expected) in rows {
+            for (change, want) in changes.into_iter().zip(expected) {
+                assert_eq!(reaches(state, change), want, "{state:?} × {change:?}");
+            }
+        }
+    }
+
+    /// MC-ND9 §4: both origins × changed or not.
+    #[test]
+    fn mc_nd9_counters_for_each_origin() {
+        let rows = [
+            (Origin::Person, true, true, true),
+            (Origin::Person, false, false, false),
+            (Origin::Automatic, true, true, false),
+            (Origin::Automatic, false, false, false),
+        ];
+        for (origin, changed, adjusted, retouch) in rows {
+            assert_eq!(
+                counters_for(origin, changed),
+                Bumps { adjusted, retouch },
+                "{origin:?}, changed {changed}"
+            );
+        }
+    }
+}

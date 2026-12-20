@@ -61,6 +61,7 @@ fn chair(a: &TestApp) -> Template {
                 shape: None,
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
+                look: None,
             },
         )
         .unwrap();
@@ -540,6 +541,7 @@ fn t4_c4a_the_owners_story() {
                 shape: None,
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
+                look: None,
             },
         )
         .unwrap();
@@ -569,6 +571,7 @@ fn t4_c4a_the_owners_story() {
             shape: None,
             zoom: 20,
             frame_position: FramePosition::CENTRE,
+            look: None,
         }
     );
 

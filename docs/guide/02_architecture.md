@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE5)
+## Native development (NE1–NE6)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -66,7 +66,7 @@ quick pictures), `photo_insert_or_get`, `StoreTx::copy_photo` (the copy takes th
 photo made earlier gets it on first read (`DevelopStore::photo_develop_or_create`: `pinned` when a confirmed
 publish run's frozen main/condition list holds it, else `following`). **`DevelopService`**
 (`core/services/develop.rs`, one per App build, `App.develop_service`) resolves a photo with its camera's newest
-baseline, its session's newest layer (no look before NE6) and the current engine (through
+baseline, its session's newest layer, its look (NE6, below) and the current engine (through
 `DevelopRuntime::engine()`, which follows `set_engine`); the engine's `raw_info` is cached on the row
 (`raw_info` column); a changed render key (a first resolve counts) stores the recipe with `adjusted_gen += 1`
 and, while `development.shadow_previews` is on, one `develop_native` job row at lane purpose `background` in
@@ -102,6 +102,30 @@ Mac: no command exists for it). `useShownRendering(photo)` gives the photo as Ad
 (`SourceTagView`, `.source-tag`) reads the rendering shown; it is a button ("Show the native rendering" / "Show
 the Capture One rendering") only when both renderings exist, plain text otherwise, dimmed while Original is shown.
 The grid's thumbnails, export, publish and the phone keep each photo's own source.
+
+**Following and pinning (NE6; book `10M` MC-ND9 §1–§4, §6, MC-ND11; `10K` ND13, ND15, R-N2).** **The look is
+stamped at placement:** `place_arrival` gives the arrived photo its shot's look (`Presets.look` on the container,
+or a property rule's `ShotChange.look`), else `development.main_look`; a photo placed as Condition gets
+`development.condition_look`. Every other new photo row gets the main look at creation (`DevelopStore::
+set_new_photo_look`, set from settings on `DevelopService::set_settings`). Reclassifying never changes a look;
+Back to template re-stamps the photos it re-applies, inside its own step (`DevelopHook::pick_look_in`). **Three
+states** (`photo_develop.pin_state`): `following` (the look's, baseline's and session's newest revisions),
+`look_pinned` (a person wrote the photo layer: the look revision is kept, baseline and session still follow) and
+`pinned` (publish confirmation of the frozen main/condition lists, `DevelopService::pin_for_confirmation` inside
+`PublishService::confirm`'s transaction, no engine call; export never pins). `mechanisms/develop.rs::
+next_pin_state` is the one table of what an event (person writes / Back to look / confirmation / Re-develop) does
+to state, mark, overrides and the four pins; `reaches` says which state a new revision reaches (look → following;
+baseline, session → following and look_pinned; an engine identity change alone → nobody); `counters_for` which
+counters move (`adjusted_gen` on every hash change; `retouch_gen` and the session's `change_seq` only for a
+person's change on a native photo, PC-2). **Person actions** (`write_photo_layer`, `back_to_look`, `set_look`,
+`redevelop_one`, `copy_develop`) each run one transaction under the History lock and record one
+`StepKind::Develop` holding the row's state before and after (recipe, hash, keys), so undo and redo restore it
+exactly without an engine call. **Propagation:** `DevelopService::{save_look, put_baseline, set_session_layer}`
+save through `LooksService`, then re-resolve each reached photo in its own transaction (`develop_rows_in`);
+a failure is logged and never fails the save. A pinned photo renders from its stored recipe and re-resolves only
+on its pins. A copy keeps the original's look, overrides and mark (`look_pinned` with the original's look
+revision when by hand, else `following`; never pinned) and queues a native preview while shadow previews are on.
+`develop_get` (`view`) no longer creates a row.
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

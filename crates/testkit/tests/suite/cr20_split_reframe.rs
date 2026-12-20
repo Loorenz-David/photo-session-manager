@@ -41,6 +41,7 @@ fn t_presets() -> Presets {
         shape: None,
         zoom: 20,
         frame_position: FramePosition { x: 30, y: 70 },
+        look: None,
     }
 }
 
