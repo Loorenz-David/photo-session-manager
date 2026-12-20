@@ -8,7 +8,7 @@ depends_on: [NE4_shadow_previews]
 ---
 # NE5 — The source tag (book `10K` §What the photographer gets 7, §Design 3; `10M` MC-ND10 §4)
 
-**Tracker:** IMPLEMENTED (2026-12-20, opus; `develop_get` + the source tag on the pill and in the editor's toolbar; 11 rows each with a boundary test; Rust suite 5 040 passed (the 3 known `ucn_settings_log` fd failures pass in the foreground), clippy, fmt, typecheck green; `npm test` 2 464/2 465 with the known `p33_split_grid` C4(d) flake, green alone)
+**Tracker:** APPROVED (2026-12-20, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 24 declared paths (`a9e01301`; `ComposeMode.tsx`, `workspace.css` disclosed); `ne_tests::ne5` 2/2, `native::` 56/56, UI workspace+compose+query 545/545, clippy, fmt, typecheck green (reviewer run, code tree `a9e01301`); all 11 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 3 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE4_shadow_previews.md` reads APPROVED.)
@@ -113,3 +113,29 @@ in the view is the same value from the Mac. `render12` is absent whenever `nativ
 loupe and the tag to `EditorToolbar`; neither can reach it otherwise), `workspace.css` (the tag's style). `editorPicture.ts`
 gets only a doc line: the substitution happens before it, so its logic is unchanged.
 
+
+### 2026-12-20 — review r1 (Claude Opus 5.5, `pipeline-reviewer`): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `git show --stat a9e01301` = the 24 paths the handoff declares (deviations outside
+Files disclosed: `ComposeMode.tsx`, `workspace.css`); HEAD differs from the checkpoint only by the implement handoff
+and this review's prompt. Checks (reviewer, one at a time): `cargo test -p psm-desktop --lib ne_tests::ne5` 2/2,
+`cargo test -p psm-testkit --test suite native::` 56/56, clippy `-D warnings`, `fmt --check`, `npm run typecheck`,
+`vitest run src/features/workspace src/features/compose src/lib/query` 81 files / 545 green; the implementer's
+full-suite stamp stands. Production read against every row: `DevelopService::view` offers `native_preview` and
+`render12` only when `adjusted_gen <= rendered_gen` and `preview_path` is recorded, `capture_one_preview` = the photo's
+`adjusted_preview_path`, `source` = the row's (C1(a), C1(b); the C1(b) test reaches staleness through a real session
+layer + `resolve`, gens (2, 1), old file still recorded). The command is thin (H8): Arc taken under the lock, read in
+`spawn_blocking`. `useShownRendering` picks the chosen rendering when the photo has it, else its own; the tag is a
+button only when both paths exist, and `setShownSource` is the only effect of a click (no command exists; C6(a) proves
+it at the `commands` proxy: the log after three clicks and two moves is exactly one `developGet`). `TogglePill` keeps
+the tag while Original, `aria-disabled`, click guarded (C2(c)). Stage and `ComposeMode` (picture, loupe, toolbar) use
+the same hook; grid tiles, export, publish and the phone files are untouched. `develop_changed` is emitted by NE4's
+`shadow_finished` with `{photo_id}` (lib.rs 3456) and the bridge invalidates exactly `qk.develop(id)` (C5(a): seven
+kept keys, one invalidated); `developGet` READ / `onDevelopChanged` EVENT in the guard (C5(b)). Native files live
+under `<root>/previews`, inside `asset_scope_dirs`, so the stage can load them. Tag text matches 10K §Design 3. H1–H8
+hold (no external write, no RAW touched, no pixel work, core free of Tauri/vendor terms). No assumption contradicts
+the book.
+**Notes (backlog).** (1) A recipe change (`resolve` raising `adjusted_gen`) emits no `develop_changed`; the window's
+kept view (staleTime ∞) keeps offering the previous native file until the new render finishes. No command reaches a
+recipe change today; carry to NE9. (2) `develop_get` reads through `DevelopService::get` (`photo_develop_or_create`),
+so a READ can insert a row, and takes the `mutate` lock for the Arc. (3) NE4 note (1) still open: photos without a
+native preview (older photos, copies, brought-back) show a plain "Capture One" tag; carry to NE6.
