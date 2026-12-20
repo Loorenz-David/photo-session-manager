@@ -205,3 +205,7 @@ Background carry colour balance and the colour editor). Every other proposed rou
     `src/kernels/*.metal`, `tests/engine/frameworks.rs`, `docs/guide/02_architecture.md`.
   - *Notes:* 7, in `backlog.md` under NE7.
 - **2026-12-20 fix r2 (codex): BLOCKED.** Corrected F1's C2(c) black-level fixture to use an encoded input below 0.25 (linear 0.03125). The named Apple framework test compiled but cannot execute in this sandbox: `CIContext.contextWithOptions` returned null before the assertion. F2 remains unresolved; the GPU reroute was not completed, so the tracker stays `CHANGES_REQUESTED`. Handoff: `handoffs/implementer/handoff_NE7_adjustment_stack_fix_r2.md`.
+- 2026-12-20 orchestrator: fix r2 by Codex ended BLOCKED (F1 fixed in the test; F2 not attempted; the Codex sandbox
+  cannot create a `CIContext`). Triage: fix r2 is re-run on Claude Opus (outside the Codex sandbox, so class B tests
+  run) to implement F2 as review r1 specifies: the GPU stack on the shared `CIContext`, formulas unchanged, then
+  `PSM_APPLE_TESTS=1 cargo test -p psm-apple-engine` and `develop_check --release` timings in the handoff.
