@@ -8,7 +8,7 @@ depends_on: [NE3_apple_engine, NE6_following_and_pinning]
 ---
 # NE7 — The adjustment stack (book `10K` §The adjustment set, MC-ND2 step 4, MC-ND6; `10M` MC-ND12 §3–§5, MC-ND17 §3)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-20, opus; review r1: C2(c) red outside the sandbox (B4), and the per-pixel stack runs as a CPU loop instead of L1's Metal kernels (B1))
+**Tracker:** IMPLEMENTED (2026-12-20, opus; fix 1: F1 black-level fixture, F2 the stack as one Core Image graph of runtime-compiled Metal kernels; awaiting re-review)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE3_apple_engine.md` and `plans/NE6_following_and_pinning.md` read APPROVED.)
@@ -209,3 +209,16 @@ Background carry colour balance and the colour editor). Every other proposed rou
   cannot create a `CIContext`). Triage: fix r2 is re-run on Claude Opus (outside the Codex sandbox, so class B tests
   run) to implement F2 as review r1 specifies: the GPU stack on the shared `CIContext`, formulas unchanged, then
   `PSM_APPLE_TESTS=1 cargo test -p psm-apple-engine` and `develop_check --release` timings in the handoff.
+- **2026-12-20 fix r2 (opus, re-run): IMPLEMENTED (fix 1).** F1: Codex's fixture change (linear 0.03125, encoded
+  ≈ 0.19) now runs and passes outside the sandbox. F2: `tonal.rs` builds the whole stack as one Core Image graph on
+  the shared context, every step a runtime-compiled Metal colour kernel (`kernels/adjustments.metal`, 13 kernels:
+  encode, local gain, tone + levels, curves, luma curve, balance, editor, saturation, mask blend, luma, box,
+  sharpen, matched); the mask is an L8 image scaled per L22; `raw::finish` uploads once and renders once in the
+  purpose's format, no CPU pixel loop. Formulas unchanged: a throwaway check against the old CPU code on a drawn
+  frame matched every step exactly (local layers and sharpening within 1). Two Core Image behaviours found and
+  handled: a multi-function Metal string runs its first function for every kernel (each kernel is now compiled
+  from its own string), and a colour kernel is evaluated beyond its extent (the luma keeps the input's alpha).
+  *Ran:* `PSM_APPLE_TESTS=1 PSM_TEST_RAW=<A7R V .ARW> cargo test -p psm-apple-engine` 29/29; clippy, fmt,
+  typecheck green. `develop_check --release` (try-out look, same RAW as review r1): preview finish 696 → 10 ms
+  (33 ms first call), full size 9.7 s → 185 ms; neutral 8 ms / 158 ms. Handoff:
+  `handoffs/implementer/handoff_NE7_adjustment_stack_fix_r2.md`.

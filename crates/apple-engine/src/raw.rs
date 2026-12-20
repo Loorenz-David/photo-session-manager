@@ -10,7 +10,8 @@ use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::AnyObject;
 use objc2_core_foundation::CGRect;
 use objc2_core_image::{
-    CIFilter, CIImage, CIRAWFilter, CIVector, kCIFormatRGBA16, kCIFormatRGBAh, kCIInputImageKey,
+    CIFilter, CIImage, CIRAWFilter, CIVector, kCIFormatRGBA8, kCIFormatRGBA16, kCIFormatRGBAh,
+    kCIInputImageKey,
 };
 use objc2_foundation::{NSObjectNSKeyValueCoding, NSString};
 use psm_core::{
@@ -216,109 +217,50 @@ pub fn develop(request: &DevelopRequest) -> Result<LinearFrame> {
 }
 
 /// `DevelopEngine::finish`: the linear frame adjusted and encoded as sRGB, 8-bit for a preview,
-/// 16-bit for an output (`RenderPurpose`).
+/// 16-bit for an output (`RenderPurpose`). The whole stack is one Core Image graph on the shared
+/// context (NE7 projection L1): uploaded once, rendered once in the purpose's format.
 pub fn finish(frame: LinearFrame, request: &FinishRequest) -> Result<Finished> {
+    if psm_core::mechanisms::develop::needs_mask(&request.recipe) && request.mask.is_none() {
+        return Err(Error::InvalidData(
+            "a local adjustment needs its stored Subject mask".into(),
+        ));
+    }
     autoreleasepool(|_| {
         let shared = context::shared()?;
+        let kernels = &shared.kernels;
         let image = frame_image(&frame)?;
         let bounds = rect(0.0, 0.0, frame.width, frame.height);
-        let encoded = render::<u16>(
+        let mask = request
+            .mask
+            .as_ref()
+            .map(|mask| crate::tonal::mask_image(mask, bounds));
+        let mut image = crate::tonal::apply_stack(
+            kernels,
             &image,
             bounds,
-            4,
-            unsafe { kCIFormatRGBA16 },
-            Some(&shared.srgb),
-        )?;
-        let mut rgb: Vec<[f32; 3]> = encoded
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|p| {
-                [
-                    p[0] as f32 / 65535.0,
-                    p[1] as f32 / 65535.0,
-                    p[2] as f32 / 65535.0,
-                ]
-            })
-            .collect();
-        if psm_core::mechanisms::develop::needs_mask(&request.recipe) && request.mask.is_none() {
-            return Err(Error::InvalidData(
-                "a local adjustment needs its stored Subject mask".into(),
-            ));
-        }
-        crate::tonal::apply(
-            &mut rgb,
-            frame.width,
-            frame.height,
             &request.recipe,
-            request.mask.as_ref(),
+            mask.as_deref(),
             frame.white_balance,
         )?;
         if let Some(coeff) = request.recipe.matched.as_deref() {
-            let intermediate: Vec<u16> = rgb
-                .iter()
-                .flat_map(|p| {
-                    [
-                        (p[0] * 65535.0).round() as u16,
-                        (p[1] * 65535.0).round() as u16,
-                        (p[2] * 65535.0).round() as u16,
-                        65535,
-                    ]
-                })
-                .collect();
-            let input = image_from_pixels(
-                &intermediate,
-                frame.width,
-                frame.height,
-                unsafe { kCIFormatRGBA16 },
-                &shared.srgb,
-            )?;
-            let output = crate::kernels::apply_matched(&input, &shared.matched, coeff)?;
-            let values = render::<u16>(
-                &output,
+            image = crate::kernels::apply_matched(&image, &kernels.matched, bounds, coeff)?;
+        }
+        // The graph already holds sRGB-encoded values: rendered without colour matching.
+        let pixels = match request.purpose {
+            RenderPurpose::Preview => FinishedPixels::Rgba8(render::<u8>(
+                &image,
+                bounds,
+                4,
+                unsafe { kCIFormatRGBA8 },
+                None,
+            )?),
+            RenderPurpose::Output => FinishedPixels::Rgba16(render::<u16>(
+                &image,
                 bounds,
                 4,
                 unsafe { kCIFormatRGBA16 },
-                Some(&shared.srgb),
-            )?;
-            rgb = values
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|p| {
-                    [
-                        p[0] as f32 / 65535.0,
-                        p[1] as f32 / 65535.0,
-                        p[2] as f32 / 65535.0,
-                    ]
-                })
-                .collect();
-        }
-        let pixels = match request.purpose {
-            RenderPurpose::Preview => FinishedPixels::Rgba8(
-                rgb.iter()
-                    .flat_map(|p| {
-                        [
-                            (p[0] * 255.0).round() as u8,
-                            (p[1] * 255.0).round() as u8,
-                            (p[2] * 255.0).round() as u8,
-                            255,
-                        ]
-                    })
-                    .collect(),
-            ),
-            RenderPurpose::Output => FinishedPixels::Rgba16(
-                rgb.iter()
-                    .flat_map(|p| {
-                        [
-                            (p[0] * 65535.0).round() as u16,
-                            (p[1] * 65535.0).round() as u16,
-                            (p[2] * 65535.0).round() as u16,
-                            65535,
-                        ]
-                    })
-                    .collect(),
-            ),
+                None,
+            )?),
         };
         Ok(Finished {
             width: frame.width,

@@ -29,13 +29,16 @@
 //! first in `finish`; an optional baseline LUT remains unimplemented in this build.
 //!
 //! **The linear frame** is half-float RGBA in extended linear sRGB, the one `CIContext`'s
-//! working colour space (working format `RGBAh`). `finish` applies contrast, brightness,
-//! highlights, shadows, levels, curves, three-way colour balance, colour editor and saturation
-//! in that order on sRGB values. Global comes first; Subject and Background follow through the
-//! bilinearly sampled stored mask and its complement. A runtime-compiled Metal colour kernel
-//! applies the ten-term matched transform last. Failed Metal compilation is
-//! `EngineUnavailable`, without a fallback. The output is sRGB: 8-bit for a preview, 16-bit for
-//! an output.
+//! working colour space (working format `RGBAh`). `finish` builds the adjustment stack as one
+//! Core Image graph on the shared context and renders it once (NE7 projection L1, PC-7 settled
+//! as runtime-compiled Metal kernels, [`kernels`]): the frame is encoded to sRGB values, then
+//! the baseline tone curve, contrast, brightness, highlights, shadows, levels, curves, three-way
+//! colour balance, the colour editor and saturation run as colour kernels in that order
+//! ([`tonal`]). Global comes first; Subject and Background follow through the bilinearly
+//! sampled stored mask and its complement; then the luminance unsharp step and the ten-term
+//! matched transform. Each kernel is compiled from its own Metal string, once, with the
+//! context; a failed compilation is `EngineUnavailable`, without a fallback. The output is sRGB:
+//! 8-bit for a preview, 16-bit for an output.
 //!
 //! **The analysis rendition's fixed neutral settings** (MC-ND12 §1): the RAW filter settings
 //! above with exposure 0, as-shot white balance, every detail amount 0, no camera baseline, at

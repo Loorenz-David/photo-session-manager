@@ -2,15 +2,16 @@
 //! working format `RGBAh`, both set explicitly. Created once, lazily (NE3 projection L11), and
 //! shared by the engine and the analysis.
 
+use crate::kernels::Kernels;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_core_foundation::{CFRetained, CFString, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceExtendedLinearSRGB, kCGColorSpaceSRGB};
 use objc2_core_image::{
-    CIColorKernel, CIContext, CIContextOption, CIFormat, CIImage, CIKernel,
-    kCIContextWorkingColorSpace, kCIContextWorkingFormat, kCIFormatRGBAh,
+    CIContext, CIContextOption, CIFormat, CIImage, kCIContextWorkingColorSpace,
+    kCIContextWorkingFormat, kCIFormatRGBAh,
 };
-use objc2_foundation::{NSData, NSDictionary, NSNumber, NSString};
+use objc2_foundation::{NSData, NSDictionary, NSNumber};
 use psm_core::{Error, Result};
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -21,7 +22,8 @@ pub(crate) struct Shared {
     pub context: Retained<CIContext>,
     pub linear: CFRetained<CGColorSpace>,
     pub srgb: CFRetained<CGColorSpace>,
-    pub matched: Retained<CIColorKernel>,
+    /// The adjustment stack's kernels, compiled once with the context (NE7 projection L1).
+    pub kernels: Kernels,
 }
 
 // SAFETY: a `CIContext` is immutable and thread-safe once created (Apple, "Core Image
@@ -57,19 +59,12 @@ fn create() -> std::result::Result<Shared, String> {
     // SAFETY: the options dictionary holds a colour space and a number, the types Core Image
     // documents for these two keys.
     let context = unsafe { CIContext::contextWithOptions(Some(&options)) };
-    let compiled = unsafe {
-        CIKernel::kernelsWithMetalString_error(&NSString::from_str(crate::kernels::source()))
-    }
-    .map_err(|error| format!("Metal adjustment kernel: {}", error.localizedDescription()))?;
-    let matched = compiled
-        .objectAtIndex(0)
-        .downcast::<CIColorKernel>()
-        .map_err(|_| "the matched Metal function is not a colour kernel".to_owned())?;
+    let kernels = crate::kernels::compile()?;
     Ok(Shared {
         context,
         linear,
         srgb,
-        matched,
+        kernels,
     })
 }
 

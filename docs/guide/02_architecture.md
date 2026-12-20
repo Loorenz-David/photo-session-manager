@@ -52,9 +52,12 @@ boost, local tone map, contrast, EDR all 0), exposure, white balance (absent = a
 from the recipe (`params.rs`, pure), the camera baseline's matrix on the filter's linear-space hook
 (`apply_linear_chain` is the same chain on a frame); one geometry per purpose (preview 2560 on the long edge,
 output full size, never in bands). The linear frame is half-float extended linear sRGB. NE7's
-`tonal.rs` applies the baseline tone curve and the fixed global → Subject / Background → matched
-stack; local layers blend through a bilinearly sampled Subject mask, Background its complement.
-`kernels.rs` holds the runtime-compiled Metal matched transform. `DerivedFiles` stores one 8-bit
+`tonal.rs` builds the baseline tone curve and the fixed global → Subject / Background → sharpening
+stack as one Core Image graph on the shared context (the matched transform follows in `raw::finish`,
+then one render, no CPU pixel loop); local layers blend through a bilinearly sampled Subject mask,
+Background its complement. Every step is a Metal colour kernel in `kernels/adjustments.metal`, compiled
+at run time by `kernels.rs`, **one function per Metal string** (Core Image runs the first function of
+a multi-function string for every kernel it returns). `DerivedFiles` stores one 8-bit
 PNG under `derived/<pk2>/<pk>/mask-subject-<key12>.png`; absent pinned files are rebuilt at
 launch and reported as Health `derived`. `finish` encodes sRGB 8-bit (preview) or 16-bit (output).
 `context.rs` holds the one `CIContext`
