@@ -27,7 +27,9 @@ import { clipboardComposition, copyComposition, refitClipboard, useClipboardComp
 import { useComposePrefs } from './useComposePrefs';
 import { FrameMeter } from './FrameMeter';
 import { Loupe } from './Loupe';
-import { editorPicture } from './editorPicture';
+import { editorPicture, useEditorPhoto } from './editorPicture';
+import { LookSection, LookSummary } from './LookSection';
+import { useDevelopView, useNativeShown } from './useDevelop';
 import './compose.css';
 
 /** `localStorage` key of the first-time line. */
@@ -172,8 +174,13 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
   dispatchRef.current = controller.dispatch;
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   // NE5 (10K §Design 3): the editor's picture is the rendering the window chose when the photo has it.
-  const { photo: shown, tag: sourceTag } = useShownRendering(active);
+  const { photo: shownRendering, tag: sourceTag } = useShownRendering(active);
+  // NE9 (10K §Design 2, NS7): the photo's develop view for the Look section; the live picture while adjusting.
+  const developView = useDevelopView(active.id);
+  const nativeShown = useNativeShown(active.id, developView, sourceTag);
+  const shown = useEditorPhoto(shownRendering, developView, nativeShown);
   const loupePicture = state ? editorPicture(shown, state.values) : null;
+  const copyTargets = [...tiles.selection].filter(id => id !== active.id);
   const pending = usePendingCompositions();
   // The stored composition's revision and (CR25 FM6) frame last seen per photo: a change of either reaches the machine.
   const seenRevision = useRef(new Map<number, string>([[active.id, seenOf(active.composition)]]));
@@ -296,6 +303,13 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
             id: 'composition',
             title: 'Composition',
             content: state ? <CompositionSection photo={active} state={state} controller={controller} onReset={reset} onDone={done} overlay={prefs.overlay} onOverlay={prefs.setOverlay} straightenGrid={prefs.straightenGrid} onStraightenGrid={prefs.setStraightenGrid} onStraightening={setStraightening} /> : null,
+          },
+          {
+            id: 'look',
+            title: 'Look',
+            summary: <LookSummary view={developView} />,
+            // Until NE10's looks list the picker offers the photo's own look (handoff NE9, deviation 1).
+            content: developView ? <LookSection view={developView} looks={[]} nativeShown={nativeShown} tag={sourceTag} others={copyTargets} /> : null,
           },
         ]}
       />

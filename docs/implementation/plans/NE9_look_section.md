@@ -8,7 +8,7 @@ depends_on: [NE5_source_tag, NE8_adjust_actions]
 ---
 # NE9 — The Look section (book `10K` §What the photographer gets 2, §Design 1–2)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus; the Look section, Adjust panel, sliders and live picture; 16 rows, one behaviour test each, + 3 core-mechanism unit tests; build, typecheck, `npm test` 357 files / 2484 tests green; the picker's look list waits for NE10, see Review log)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE5_source_tag.md` and `plans/NE8_adjust_actions.md` read APPROVED.)
@@ -109,3 +109,30 @@ No vibrance slider (the control stays registered, mapped to neutral). The colour
 and the colour editor.
 
 ## Review log
+
+### 2026-12-21 · implement r1 (opus)
+**Built.** `LookSection.tsx` (picker, origin line, disclosure, the Capture One note with Show Native), `AdjustPanel.tsx`
+(Global | Subject | Background; Light; Colour; Back to look · Copy to N selected · Save as look… with an inline name
+field), `AdjustSlider.tsx` (drag → `developInteractive` through `throttleLatest`, release → one `developAdjust` with the
+drag's `gestureId()`; arrows step one unit, a key-repeat run is one gesture saved on key-up; typed value on Enter;
+double-click / reset mark → `null`), `useDevelop.ts` (`gestureId`, `throttleLatest`, `useDevelopView`,
+`useDevelopControls`, `useNativeShown`), `ToolsPanel` header summary + `useToolsPanelState` `FOLDED_BY_DEFAULT`
+(`look`), `editorPicture.ts` live-picture store (`pictureRendered`, `setEditorPhoto`, `useEditorPhoto`), bridge
+subscribes `develop_rendered`. Guide `02_architecture.md` §Native development.
+**Assumptions.** (1) Exposure shown in EV with two decimals, Temperature in K, the rest (Tint included, in its 1/10
+unit) as integers; an unset white balance reads "As shot" with the thumb at 5500 K / 0. (2) The disclosure's open state
+is a module variable (window memory, never stored). (3) The picker lists no removed looks (it lists what it is given).
+(4) The "Colour ranges, curves, detail ›" link is not rendered until NE11 (task 3). (5) Copy targets = the selection
+minus the open photo. (6) Save as look… asks the name in an inline field under the row (Enter or Save confirms, Escape
+or Cancel closes). (7) While a change leaves the native preview stale (the window would fall back to Capture One's
+picture), the editor stays on Native for that photo and keeps drawing the last native file (`useNativeShown`,
+`useEditorPhoto`), so the section does not flip to the Capture One note mid-edit. (8) The live picture returns to the
+file when the develop view reports a current preview whose `render12` equals the live image's. (9) NE8 note 1 (origin
+derived on read) accepted as is: the line shows what `develop_get` says.
+**Deviation / plan defect.** Task 2 names `looksList` for the picker; it is NE10's command (master plan §4.8) and does
+not exist yet (NE9 does not depend on NE10). The picker takes a `looks` prop and always includes the photo's own look;
+ComposeMode passes `[]`, so until `looks_list` exists the picker shows only the current look. NE9·C2(b) is proven at
+the `LookSection` boundary with a two-look list. Wiring `looksList` into ComposeMode's `looks` belongs to NE10 or NE11.
+**Not done (no data for it).** NE8 note 7 (Subject/Background not applied on an untrusted mask, R55): `DevelopView`
+carries no mask-trust field, so the section cannot say so yet.
+

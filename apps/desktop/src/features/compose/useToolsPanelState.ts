@@ -6,6 +6,10 @@ export const TOOLS_SECTIONS_KEY = 'tools.sections';
 
 export type ToolsSections = Record<string, boolean>;
 
+/** NE9 (10K §Design 2): sections folded until the person opens them; every other section starts open. */
+const FOLDED_BY_DEFAULT: ReadonlySet<string> = new Set(['look']);
+const openByDefault = (id: string) => !FOLDED_BY_DEFAULT.has(id);
+
 function readHidden(): boolean {
   try {
     return window.localStorage.getItem(TOOLS_HIDDEN_KEY) === '1';
@@ -37,14 +41,14 @@ function write(key: string, value: string | null) {
 export type ToolsPanelState = {
   hidden: boolean;
   toggleHidden: () => void;
-  /** A section is open unless it was folded (new sections open). */
+  /** A section is open unless it was folded (new sections open; NE9: Look starts folded). */
   isOpen: (id: string) => boolean;
   toggleSection: (id: string) => void;
 };
 
 /**
  * The Tools panel's fold state (10D: "sections that fold open and closed … remembered across launches and hidden with
- * ⌘T"): `tools.hidden` (`'1'`) and `tools.sections` (JSON `{ composition: boolean }`) in `localStorage`.
+ * ⌘T"): `tools.hidden` (`'1'`) and `tools.sections` (JSON `{ composition: boolean, look: boolean }`) in `localStorage`.
  */
 export function useToolsPanelState(): ToolsPanelState {
   const [hidden, setHidden] = useState(readHidden);
@@ -52,7 +56,7 @@ export function useToolsPanelState(): ToolsPanelState {
   useEffect(() => write(TOOLS_HIDDEN_KEY, hidden ? '1' : null), [hidden]);
   useEffect(() => write(TOOLS_SECTIONS_KEY, JSON.stringify(sections)), [sections]);
   const toggleHidden = useCallback(() => setHidden(current => !current), []);
-  const isOpen = useCallback((id: string) => sections[id] ?? true, [sections]);
-  const toggleSection = useCallback((id: string) => setSections(current => ({ ...current, [id]: !(current[id] ?? true) })), []);
+  const isOpen = useCallback((id: string) => sections[id] ?? openByDefault(id), [sections]);
+  const toggleSection = useCallback((id: string) => setSections(current => ({ ...current, [id]: !(current[id] ?? openByDefault(id)) })), []);
   return { hidden, toggleHidden, isOpen, toggleSection };
 }

@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE8)
+## Native development (NE1–NE9)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -163,6 +163,25 @@ editor's picture, never a query). The **`psm-img`** scheme (`lib.rs::psm_img_res
 answers `psm-img://photo/<photo_id>/<render12>` from the requesting window's cache (`image/jpeg`,
 `Cache-Control: immutable`), 404 otherwise. `LooksChanged` (`looks_changed`) follows Save as look. The app has no
 content security policy (`tauri.conf.json` `csp: null`), so the scheme needs no entry there.
+
+**The Look section in the editor (NE9; book `10K` §Design 1–2, §What the photographer gets 2, NS7; PC-2).** The
+editor's Tools panel (`features/compose/ToolsPanel.tsx`) has a second section, **Look**, after Composition; it starts
+folded (`useToolsPanelState.ts` `FOLDED_BY_DEFAULT`; `tools.sections` remembers it as before) and its header shows the
+photo's look name and, when `by_hand`, an amber dot ("This photo has its own changes"). Open (`LookSection.tsx`): the
+look picker (`develop_set_look`) and where the look came from (from the template's shot, Settings' main or condition
+look, chosen for this photo), then the disclosure **Adjust this photo…** (closed by default, remembered per window,
+never stored; `AdjustPanel.tsx`): Global | Subject | Background, Light (Exposure, Contrast, Highlights, Shadows), Colour
+(Temperature, Tint, Saturation), then Back to look · Copy to N selected · Save as look…. The registry
+(`develop_controls`) gives every range. **A slider (`AdjustSlider.tsx`)** sends `develop_interactive` while dragged
+through `useDevelop.ts::throttleLatest` (one in flight, the newest value wins) and one `develop_adjust` on release with
+the drag's `gestureId()` (one undo step); arrow keys step one unit (a key-repeat run is one gesture, saved on key-up);
+a typed value saves on Enter; double-click or the reset mark sends `null` (not held). **The live picture:** the window
+bridge writes `develop_rendered` into `features/compose/editorPicture.ts` (`pictureRendered`), which keeps it only for
+the photo the editor has open (`setEditorPhoto`); `editorPicture` then draws that `psm-img://` URL until the develop
+view reports a current preview with the same `render12`. While a change leaves the native preview stale the editor
+stays on Native (`useNativeShown`) and keeps drawing the last native file. A Capture One photo is adjusted through its
+shadow recipe only while the tag shows Native; otherwise the section reads "Adjustments apply to the native rendering"
+with **Show Native** (the tag's switch). Until NE10's `looks_list`, the picker lists only the photo's own look.
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

@@ -28,7 +28,7 @@
  * | (MT1) `session_changed {s}` | `measuringProperties(s)` when kept | read now while shown, else marked stale |
  * | (MG2) `work_changed` | every kept key under `['work']` (`workSettings()`, MG3 `workState()`) | marked changed; read again now where shown, else when shown |
  * | (NE5) `develop_changed {photo_id}` | `develop(photo_id)` | marked changed; read again now where shown, else when shown |
- * | (NE8) `develop_rendered {photo_id, render12, url}` | none | an interactive image: the editor's picture listens itself and shows `url` (`psm-img://`), never a query (pixels never cross the bridge) |
+ * | (NE8, NE9) `develop_rendered {photo_id, render12, url}` | none | an interactive image: written to the editor's picture store (`features/compose/editorPicture.ts` `pictureRendered`, kept only for the photo the editor has open), which shows `url` (`psm-img://`) until the saved preview of that render key is current; never a query (pixels never cross the bridge) |
  * | (NE8) `looks_changed` | none yet | a look was created (Save as look); NE10's looks reads take it |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
@@ -37,7 +37,8 @@ import type { QueryKey } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, onWorkChanged, type LabelsChanged, type PictureReady } from '@/services/events';
 import { onWorkspaceEvents } from '@/services/events';
-import { onDevelopChanged } from '@/services/develop';
+import { onDevelopChanged, onDevelopRendered } from '@/services/develop';
+import { pictureRendered } from '@/features/compose/editorPicture';
 import { onMeasuringChanged, onTapeChanged, onTapeCandidatesChanged, type MeasuringSnapshot, type TapeCandidate, type TapeState } from '@/services/measuring';
 import type { CameraStatus } from '@/services/camera';
 import { onHistoryChanged } from '@/services/history';
@@ -368,6 +369,8 @@ export function ensureWindowBridge(): void {
   }));
   // NE5 (E14 rule 7): a photo's native rendering changed: its develop view, and nothing else.
   subscribe(() => onDevelopChanged(photoId => { void windowClient().invalidateQueries({ queryKey: qk.develop(photoId), exact: true }); }));
+  // NE9 (10K NS7): an interactive image of the photo open in the editor: its picture, never a query.
+  subscribe(() => onDevelopRendered(pictureRendered));
 }
 
 /** Tests only (through `forgetViews()`): ends the subscriptions, so the next test's first hook starts them again. */
