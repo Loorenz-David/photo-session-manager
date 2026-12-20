@@ -8,7 +8,7 @@ depends_on: []
 ---
 # NE1 — Recipes (book `10M` MC-ND8; `10K` NS2, NS3, §Domain model)
 
-**Tracker:** IMPLEMENTED (2026-12-20, codex; 24/24 recipe rows pass; full gate has only documented sandbox-only process/Vision failures)
+**Tracker:** APPROVED (2026-12-20, opus; review r1 APPROVED_WITH_NOTES: perimeter = declared files + disclosed `cr32_query_plans.rs` (`449921ab`); NE1 24/24, cr32 22/22, core lib 340, clippy/fmt/typecheck green on `5526f41b`; all 24 rows bite; H1–H8 hold; 3 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: 10K, 10L and 10M RATIFIED,
 changelog N10 and N13.)
@@ -113,3 +113,19 @@ In `crates/core/src/mechanisms/develop.rs`: `merge` (MC-ND8 §3), `resolve` (§4
   is three RGB triples of whole steps −100…100; each colour-editor range has hue 0…359 and saturation/lightness
   −100…100. The matched transform is stored as optional coefficients and fitted later. Deviation: appended the four
   new tables to the shared query-plan test's `GROWING` registry, required by that guard.
+- **2026-12-20, review r1 (opus): APPROVED_WITH_NOTES.** Perimeter: `git show --stat 449921ab` = the plan's declared
+  files + `cr32_query_plans.rs` (disclosed deviation, needed by the DB1 table guard) + this plan file; no production
+  change after the checkpoint. Checks run on `5526f41b`: `native::ne1_recipes::` 24/24, `cr32_query_plans::` 22/22,
+  `psm-core --lib` 340, clippy `-D warnings`, fmt, typecheck green; the implementer's full-suite stamp stands (only the
+  documented sandbox `/bin/ps` and Vision ANE classes). Verified by reading: `merge` takes photo > session > look per
+  control from `CONTROLS`, absent key = not held, explicit default held, composite values replaced whole (C1);
+  `canonical_value` re-sorts every object through a `BTreeMap` (byte order, independent of serde_json's
+  `preserve_order`), maps every zero number (incl. `-0.0`) to `0`, compact `to_vec`; non-finite matrix/matched refused
+  before `to_value` (which would otherwise write `null`) (C2); `ResolvedRecipe` = exactly MC-ND8 §4's members, no look
+  name/id/rev (C3a, C3c); C3(b) fails if any control is missing from the resolved recipe or collides; full SHA-256 hex,
+  `hash12` a prefix (C3d); `validate_layers` refuses before the store transaction, so a refused save writes nothing; no
+  `UPDATE`/`DELETE` on any revision table, rename touches `looks` only (C4, C5); `camera_key` = trim NULs, collapse ASCII
+  whitespace, upper-case, missing/empty → `UNKNOWN` (C6); `resolve` drops a baseline whose key differs or is `UNKNOWN`
+  (C7). Tables match master plan §4.4 column for column, with `(key, rev DESC)` indexes. H7 grep clean; no Tauri in
+  core (H8). Assumptions within MC-ND8 §2 and the Delegated choices; none contradicts the book. Notes (backlog): registry
+  insertion order, guide 02 header split, `put_baseline` accepts an unnormalised camera key (→ NE18).
