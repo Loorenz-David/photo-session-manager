@@ -6,7 +6,7 @@ projection: yes
 implementer: default
 depends_on: [SC4_decisions_and_audit]
 ---
-# SC5 — Evening and set extension (book `10M` MC-SR10 §2–§3, §7, MC-SR8 §5, MC-SR11 §5; `10L` SR13–SR15, SRS5, MC-SR6a; M-SR6, M-SR11)
+# SC5 — Evening and set extension (book `10M` MC-SR10 §2–§3, §7, MC-SR8 §5, MC-SR11 §5; `10L` SR13–SR15, SR17, SRS5, MC-SR6a; M-SR6, M-SR11; amended N14)
 
 **Tracker:** NOT_STARTED
 
@@ -18,7 +18,8 @@ The two background operations: evening (background = reference white × the shot
 the set's remembered switch and a photo's override; and set extension (lights, stands and other walls outside the white
 set replaced by the set's continuation), both inside the zone and under the audit.
 **Not here:** pinning of the evening value at confirmation and the re-clean when the switch turns (SC6); filling beyond
-the frame's edge (SC11); measuring the reference white from a plate (SC7: here it is a stored value with a default);
+the frame's edge (SC11); measuring the reference white from the wide plate (SC7: here it is a stored value with a
+default);
 the outline's editor (SC8).
 
 ## Read first
@@ -43,9 +44,9 @@ audit.rs}`, `crates/infra/src/sqlite/studio.rs`, `crates/integrations/src/develo
 `imaging::studio::pixels::{shadow_ratio, even_background, extend_set}` and `set_region::{find_set_region, carry}`.
 
 ## Tasks (in order)
-1. `shadow_ratio` (§7): luminance of photo ÷ luminance of the registered plate at analysis size, Gaussian σ = 4 px,
-   clamped 0…1.2; without a registered plate ÷ a second-order surface fitted to the floor outside the masks. Stored in
-   the decision file.
+1. `shadow_ratio` (§7, N14): luminance of photo ÷ a second-order surface fitted to the floor outside the masks, at
+   analysis size, Gaussian σ = 4 px, clamped 0…1.2. This is the first build's only path: the wide plate is not used
+   for `S`, and dividing by a registered per-shot plate is anticipated (10L SR17). Stored in the decision file.
 2. Evening (10L SRS5): inside the background part of the zone (outside the Subject mask dilated by 0.5 % of the long
    edge), background = reference white × `S`. `studio_sets.even_background` (default off) and `reference_white`
    (default: the set's stored value, initially neutral white at linear 0.9); `photo_cleanup.even_override`.
@@ -67,8 +68,8 @@ audit.rs}`, `crates/infra/src/sqlite/studio.rs`, `crates/integrations/src/develo
 ## Criteria
 | Row | Boundary | Input | Exact outcome | Trace |
 |---|---|---|---|---|
-| SC5·C1(a) | `shadow_ratio` (unit) | a photo = its plate with a soft shadow of factor 0.6 under the piece | `S` ≈ 0.6 in the shadow's core and ≈ 1.0 away from it (± 0.02); never above 1.2 | MC-SR10 §7 |
-| SC5·C1(b) | same | no registered plate; a floor with a linear brightness gradient and the same shadow | `S` ≈ 0.6 in the shadow and ≈ 1.0 elsewhere (± 0.05): the fitted surface took the gradient | MC-SR10 §7 |
+| SC5·C1(a) | `shadow_ratio` (unit) | a floor with a linear brightness gradient and a soft shadow of factor 0.6 under the piece | `S` ≈ 0.6 in the shadow's core and ≈ 1.0 elsewhere (± 0.05): the fitted surface took the gradient; never above 1.2 | MC-SR10 §7 |
+| SC5·C1(b) | the `studio_cleanup` job | C1(a)'s scene in a set whose wide plate registers to the photo; the same scene in a set without a wide plate | the two stored `S` fields are bit-equal (the wide plate is not used for `S`) | MC-SR10 §7 (N14), 10L SR17 |
 | SC5·C2(a) | `TestApp` output render | a scene whose background falls off from 0.9 to 0.6 across the frame, with a shadow of factor 0.7; the set's Even background on | the background's luminance away from the shadow is uniform (max − min ≤ 2 % of the reference white); inside the shadow it is 0.7 × the reference white (± 3 %); the audit passes; `status = applied` | 10L SRS5, SR6, SR14, MC-SR10 §2 |
 | SC5·C2(b) | same | the switch off, no override | byte-identical to the render before this phase's stage existed (clean-up result unchanged; with no roller: byte-identical to clean-up off) | 10L SR14, PC-3 |
 | SC5·C2(c) | same | the switch on | every pixel of the piece (Subject mask minus rollers, not dilated) is bit-equal to the switch-off render | MC-SR10 §3, §6, 10L SR15 |
@@ -101,5 +102,7 @@ audit.rs}`, `crates/infra/src/sqlite/studio.rs`, `crates/integrations/src/develo
 - M-SR6 (no light, stand or wall left, on ≥ 15 real big-piece shots) is the owner's judgement on the first studio day.
 - On a plain white set the wide plate may not register (SC2's note): then set extension is off for those photos and
   they are marked Check clean-up; the day-1 try-out shows how often.
+- N14 (2026-12-20): the shadow ratio's plate branch is anticipated with per-shot plates; C1(a) is now the fitted-surface
+  row and C1(b) shows the wide plate is not used for it. The criteria count is unchanged.
 
 ## Review log

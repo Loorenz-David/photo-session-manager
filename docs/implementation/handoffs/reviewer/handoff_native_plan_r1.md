@@ -194,3 +194,11 @@ Sizes: **S** ≈ one short session, **M** ≈ one normal session, **L** ≈ a lo
 Every entry M-ND1…M-ND17 and M-SR1…M-SR14 is served by rows or declared operational / the owner's judgement in master
 plan §10, with the structurally-held clauses (set marks, a second feature source, AI finders and methods, a baseline
 LUT, portrait RAWs) and their triggers.
+
+## Amended by N14 (2026-12-20)
+The owner answered card OD-1's ground differently from both branches: **no clean plate per template shot** in the first
+build (changelog N14, R53; 10L SR17). One wide plate per set, re-taken from a session's three-dot menu (Retake wide
+plate) or Settings › Studio set; rollers removed from the surrounding floor on every shot, tripod or hand-held. OD-1 is
+closed: no hand-held switch, `CleanupPreset` unchanged. The per-shot plate is anticipated, not built (trigger: a
+textured floor the surround method cannot fill). Plans SC1–SC11 and the master plan (v1.1) were re-scoped; SC10 keeps
+its id as the wide plate on the phone. Criteria 226 (unchanged), criterion rows 463. State: no owner card open.

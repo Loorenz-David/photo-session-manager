@@ -1250,3 +1250,19 @@ N12. **2026-12-19 — Owner: no dust removal; set marks anticipated.**
 
 N13. **2026-12-19 — Owner ratifies the native contracts.** Presented in plain language (the 15 resolutions R-N1…R-N15 of
 10M §0), the owner: "yes i approve them". 10M RATIFIED (R52). No card open. Next: the planner.
+
+N14. **2026-12-20 — Owner: one wide plate per set; no clean plate per shot.** Asked whether the first build should drop
+the clean plate per template shot, the owner answered "yes".
+- One wide plate per set (a zoomed-out photo of the empty set), for the set's outline and for set extension past a
+  photo's edge. It is re-taken from a session's three-dot menu (Retake wide plate: the next exposure becomes the active
+  set's wide plate) and from Settings › Studio set.
+- Rollers are removed from the surrounding floor on every shot, tripod or hand-held, close-ups included. No Take clean
+  plate per shot, no plate state per shot, no "camera moved, take a new plate" prompt.
+- Planning card OD-1 (a "hand-held" switch per shot) closed: no switch; `CleanupPreset` unchanged.
+- The per-shot plate method is anticipated, not built (like set marks): `plates.kind` keeps `shot` reserved, `plate`
+  stays a reserved method id, the method port keeps its optional plate. Trigger: a textured floor that the surround
+  method cannot fill. The shadow ratio uses the fitted floor model; the plate difference finder waits with per-shot
+  plates; the reference white is measured from the wide plate or set by the person.
+- 10L: SR3 and SR9 withdrawn, SR11 and SRS8 amended, SR17 added (R53). 10M: MC-SR7…MC-SR12 per-shot clauses struck
+  through and marked anticipated. 14: M-SR9 wording. Plans SC1–SC11, the master plan and the status file re-scoped;
+  SC10 keeps its id and becomes the wide plate on the phone. Status stays RATIFIED.

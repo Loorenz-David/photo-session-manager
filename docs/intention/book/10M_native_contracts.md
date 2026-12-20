@@ -2,7 +2,11 @@
 
 **Status: RATIFIED 2026-12-19 (owner approved resolutions R-N1…R-N15, changelog N13; R52); planning next. Written by the mechanism inventory 2026-12-19 (changelog N11)** against `feature/native-development` at
 `b0ef5ad7`. It deepens 10K MC-ND1…MC-ND7 and 10L MC-SR1…MC-SR6 into MC-ND8…MC-ND17 and MC-SR7…MC-SR13. Owner card
-**D1** (dust spots and the zoom) closed by the owner (N12): no dust removal; MC-ND16 §B withdrawn.
+**D1** (dust spots and the zoom) closed by the owner (N12): no dust removal; MC-ND16 §B withdrawn. **Amended by the
+owner 2026-12-20 (N14, 10L SR17):** no clean plate per template shot in the first build; one wide plate per set,
+re-taken from a session's three-dot menu or Settings › Studio set; rollers removed from the surrounding floor on every
+shot. The per-shot plate clauses of MC-SR7…MC-SR12 are struck through and marked anticipated; planning card OD-1
+closed.
 
 **Authority.** 10K and 10L stay the authority for what the photographer gets; this chapter is the authority for how the
 mechanisms work. Where a sentence here and one in 10K or 10L differ about a mechanism, **this chapter wins**; every such
@@ -355,10 +359,13 @@ relaunch.
 
 ## MC-SR7 — Plates: arming, the plate exposure, arrival and storage (deepens MC-SR1; R-N8)
 
-1. **Arming.** Take clean plate (Mac or phone) on a shot of the active set writes one arm `(set_id, shot_key,
-   armed_at)`; `shot_key` is the type shot's container id or a rule's added-shot id (10G §11). A new arm replaces the
+1. **Arming.** ~~Take clean plate (Mac or phone) on a shot of the active set writes one arm `(set_id, shot_key,
+   armed_at)`; `shot_key` is the type shot's container id or a rule's added-shot id (10G §11).~~ **N14:** **Retake wide
+   plate** (**Take wide plate** while the set has none), in a session's three-dot menu (Mac and phone) or in Settings ›
+   Studio set, writes one arm `(set_id, session_id, armed_at)` for the active set's wide plate. A new arm replaces the
    previous one. An arm ends at the first of: an exposure consumed it, 10 minutes passed, Cancel, the active session
-   changed. While armed the shooting view shows "Next shot is the plate…".
+   changed. While armed the session shows "Next shot is the wide plate…". *(Arming per shot, with a `shot_key` of
+   10G §11, is anticipated with per-shot plates, 10L SR17; not in the first build.)*
 2. **Which exposure.** With the direct camera adapter: the first `camera_exposures` row (10E) with `exposed_at ≥
    armed_at` while armed is marked `kind = plate` when it is recorded, and the delivery matched to it is the plate's RAW.
    With the Capture One tether (no exposure ledger): the first RAW passing MC-2's filter whose stability completes after
@@ -369,8 +376,11 @@ relaunch.
    would create its row, and **no `photos` row is created**, then or at any later scan or event (amends 05A MC-2 and
    M9). It is hashed (MC-3), copied into app storage `plates/<set_id>/<plate_id>.<ext>` (temp + rename, hash checked)
    and left where it arrived (H2).
-5. **Current plate.** For `(set, shot)`: the newest non-superseded `plates` row of kind `shot` (by capture time, then
-   id); a new plate sets `superseded_by` on the one before. The wide plate is kind `wide`, newest per set.
+5. **Current plate.** ~~For `(set, shot)`: the newest non-superseded `plates` row of kind `shot` (by capture time, then
+   id); a new plate sets `superseded_by` on the one before. The wide plate is kind `wide`, newest per set.~~ **N14:** the
+   set's current wide plate is the newest non-superseded `plates` row of kind `wide` (by capture time, then id); a new
+   wide plate sets `superseded_by` on the one before. Kind `shot` is reserved for the anticipated per-shot plate (10L
+   SR17): the first build never writes it.
 6. **Kept.** A plate file is never removed while a `photo_cleanup` row references it.
 
 **Invariant (M-SR8).** An armed exposure yields exactly one plate and zero `photos` rows, whatever the order of hook,
@@ -379,20 +389,26 @@ turns no later exposure into a plate.
 
 ---
 
-## MC-SR8 — Registration and the plate state (deepens MC-SR2; R-N14)
+## MC-SR8 — Registration and the plate state (deepens MC-SR2; R-N14; amended N14)
 
-1. **Registration** of a plate to a photo runs on both analysis renditions (MC-ND12): features outside both Subject
-   masks dilated by 2 % of the long edge; RANSAC homography with a 2.0 px reprojection threshold (analysis size), 2000
-   iterations, seed from the two analysis keys; least-squares refinement on the inliers.
+1. **Registration** of a plate to a photo runs on both analysis renditions (MC-ND12) (N14: the first build registers
+   only the set's current wide plate): features outside both Subject masks dilated by 2 % of the long edge; RANSAC
+   homography with a 2.0 px reprojection threshold (analysis size), 2000 iterations, seed from the two analysis keys;
+   least-squares refinement on the inliers.
 2. **Outcome, first match:** `unregistrable` when fewer than 40 features are found on either image (a plain white set);
    `stale` when inliers < 40, or inliers / matches < 0.5, or the inliers' RMS error > 1.0 px; else `registered` with `H`
    and the RMS. The thresholds are settings (`studio.registration.*`) with these defaults, tuned on the studio's first
    day, and are part of the clean-up decision key.
-3. **Effects.** `registered`: the plate method is available. `stale`: it is not, and the shot's plate state reads
-   "camera moved". `unregistrable`: it is not, and nothing claims the camera moved.
-4. **Plate state per shot** (shooting view): `missing` (no current plate); else `stale` when the newest photo of that
+3. **Effects.** ~~`registered`: the plate method is available. `stale`: it is not, and the shot's plate state reads
+   "camera moved". `unregistrable`: it is not, and nothing claims the camera moved.~~ **N14:** the outcome serves the
+   wide plate's two uses only. `registered` carries the set's outline into the photo (§5) and gives the coverage past
+   the edge (MC-SR13 §1). `stale` and `unregistrable` both mean "not registered": the set region is unknown (§5) and the
+   coverage is 0 (so the set is continued for at most 15 % per side). Nothing claims the camera moved. *(The plate
+   method's effects return with per-shot plates, 10L SR17.)*
+4. **Plate state per shot** ~~(shooting view): `missing` (no current plate); else `stale` when the newest photo of that
    shot registered after the plate was taken returned `stale`; else `unchecked` when it returned `unregistrable`; else
-   `present`.
+   `present`.~~ **N14:** not in the first build (anticipated with per-shot plates). The set's wide plate is `missing` or
+   `present` (with its capture time), shown in the session's three-dot menu and in Settings › Studio set.
 5. **Set region.** The wide plate's outline is carried to a photo by the wide plate's registration to it. When that is
    not `registered`, set extension does not run for the photo; if the shot has set extension on and the set has a wide
    plate, the photo is marked `check` (`set_region_unknown`).
@@ -403,8 +419,8 @@ turns no later exposure into a plate.
    without changing §2–§5; marks then make `unregistrable` rarer, they never weaken §2's thresholds.
 
 **Invariant (M-SR9).** A plate that is the photo warped by a known homography (up to 3 % shift and 2° rotation)
-registers with RMS ≤ 0.5 px; a different scene is `stale`; a featureless white field is `unregistrable`, and the plate
-state never reads "camera moved" for it.
+registers with RMS ≤ 0.5 px; a different scene is `stale`; a featureless white field is `unregistrable`, ~~and the plate
+state never reads "camera moved" for it~~ and nothing reports "camera moved" for it (N14: no plate state per shot).
 
 ---
 
@@ -421,11 +437,13 @@ state never reads "camera moved" for it.
    rollers: no rebuild, no shift, no contact shadow (evening and set extension are their own decisions).
 5. **Mark roller.** Each box the person draws is an accepted candidate of the chosen kind, confidence 1, finder `mark`,
    gate not applied; it is used only on that photo.
-6. **Methods** per accepted region, in the set's order. `plate` is available when the plate is `registered` (MC-SR8) and
-   its registered image covers the whole region; `surround` is available when the floor's texture in a ring 3 % of the
-   long edge wide around the region (outside the Subject mask) has a high-pass luminance standard deviation at most
-   `studio.surround.max_texture`; later methods by their own rule. The first available wins and is recorded as
-   `name@version`. None → the roller stays and the photo is `check` (`no_method`).
+6. **Methods** per accepted region, in the set's order. ~~`plate` is available when the plate is `registered` (MC-SR8)
+   and its registered image covers the whole region;~~ *(N14: `plate` is a reserved method id, anticipated with
+   per-shot plates, 10L SR17, with this rule; the first build's order is `[surround]`, and the port keeps its optional
+   plate)* `surround` is available when the floor's texture in a ring 3 % of the long edge wide around the region
+   (outside the Subject mask) has a high-pass luminance standard deviation at most `studio.surround.max_texture`;
+   later methods by their own rule. The first available wins and is recorded as `name@version`. None → the roller
+   stays and the photo is `check` (`no_method`).
 
 7. **Kinds of thing to remove (anticipated, owner N12, 10L SR16; not in the first build).** Finders, acceptance and
    methods work on a removable *kind* with a `role`. The first build has one role, `roller`. A later `set_mark` role
@@ -443,15 +461,17 @@ for each enumerated availability row is the first available in the set's order.
 ## MC-SR10 — Decisions and pixels; the zone; the audit; the shift and the shadow (deepens MC-SR4; R-N6)
 
 1. **Decisions are cached.** `decision_key` = SHA-256 of canonical `{photo analysis_key, plate id and its analysis key
-   or null, wide plate id or null, the set's roller kinds and their revisions, calibration revision, set revision
-   (outline, reference white), finder and method versions, registration and texture thresholds, the photo's marks,
-   effective evening (MC-SR11 §5), the shot's CleanupPreset}`. A decision file
+   or null (always null in the first build: no per-shot plates, N14), wide plate id or null, the set's roller kinds
+   and their revisions, calibration revision, set revision (outline, reference white), finder and method versions,
+   registration and texture thresholds, the photo's marks, effective evening (MC-SR11 §5), the shot's
+   CleanupPreset}`. A decision file
    (`derived/<pk2>/<pk>/cleanup-<key12>.*`) holds: accepted regions, chosen methods, registrations, gap per foot (the
    roller region's height in pixels at that foot: the roller is its own ruler, SRS3), the shift per column, the contact
    shadow parameters, the shadow ratio field, the set outline in this photo, the zone, the status and reasons. A look
    change never changes `decision_key`.
 2. **Pixels are made at every render** from the decisions, on the photo's develop with its own resolved white balance,
-   exposure and develop controls, with the plate developed with **the same** values; then, inside the zone only:
+   exposure and develop controls, with the plate developed with **the same** values (N14: in the first build, the wide
+   plate wherever its pixels fill past the edge, MC-SR13 §3); then, inside the zone only:
    rebuild regions; shift; contact shadow; evening; set extension; beyond-the-frame fill (MC-SR13). Deterministic
    (seeds from the render key).
 3. **The zone** = accepted roller regions dilated by 1 % of the long edge ∪ the band under the piece from its lowest
@@ -469,12 +489,15 @@ for each enumerated availability row is the first available in the set's order.
    of the shifted piece equals the source pixel at `(x, y − s(x))`. "Above the noise floor" of MC-SR4 is exactly zero
    here, because the clean-up writes only through the zone. A failure marks the photo `check` (`outside_zone`) and the
    clean-up-off render is used everywhere for that photo.
-7. **Shadow ratio** `S` = luminance of photo ÷ luminance of the registered plate (analysis size, Gaussian σ = 4 px,
-   clamped 0…1.2); without a registered plate, ÷ a second-order surface fitted to the floor outside the masks.
+7. **Shadow ratio** `S` = luminance of photo ÷ ~~luminance of the registered plate~~ (analysis size, Gaussian σ = 4 px,
+   clamped 0…1.2); ~~without a registered plate,~~ ÷ a second-order surface fitted to the floor outside the masks.
+   **N14:** the fitted surface is the first build's only path; the wide plate is not used for `S`. Dividing by a
+   registered per-shot plate returns with per-shot plates (10L SR17).
 
-**Invariant (M-SR11).** On enumerated synthetic scenes (one roller kind, two kinds, no roller, a plate, no plate) the
-audit's two checks hold on every cleaned output; a planted change outside the zone is caught and drops the clean-up;
-a look change leaves the decision key and file unchanged while the cleaned pixels follow the new exposure.
+**Invariant (M-SR11).** On enumerated synthetic scenes (one roller kind, two kinds, no roller, ~~a plate, no plate~~
+with and without a wide plate; N14) the audit's two checks hold on every cleaned output; a planted change outside the
+zone is caught and drops the clean-up; a look change leaves the decision key and file unchanged while the cleaned
+pixels follow the new exposure.
 
 ---
 
@@ -511,7 +534,8 @@ leaves every pinned photo's output unchanged.
 1. **Status, first match:** `check` when any reason is recorded; `applied` when a region was rebuilt, the piece
    shifted, the background evened or the set extended; else `none_found`. Photos clean-up does not apply to carry no
    status.
-2. **Reasons** (closed list): `camera_moved` (the plate was needed and registration was `stale`), `similar_colour` (an
+2. **Reasons** (closed list): `camera_moved` (~~the plate was needed and registration was `stale`~~ N14: reserved for
+   the anticipated per-shot plate method, 10L SR17; never produced in the first build), `similar_colour` (an
    accepted roller region within 1 % of the long edge of a piece part whose hue is within 15° of it, both saturations
    ≥ 0.2), `outside_zone` (MC-SR10 §6), `no_method` (MC-SR9 §6), `set_region_unknown` (MC-SR8 §5).
 3. **Publishing** is never blocked by it (SR10). The confirmation lists the photos marked Check clean-up by name with
@@ -548,3 +572,10 @@ pixels.
   registration and removed like rollers (10L SR16; 10M MC-SR8 §6, MC-SR9 §7). Resolutions R-N1…R-N15 still await
   the owner's approval.
 - **N13 (2026-12-19, owner).** "Yes, I approve them": resolutions R-N1…R-N15 ratified (R52). Planning next.
+- **N14 (2026-12-20, owner).** "Yes": no clean plate per template shot in the first build; one wide plate per set,
+  re-taken from a session's three-dot menu or Settings › Studio set; rollers removed from the surrounding floor on
+  every shot (10L SR17). Struck through and marked anticipated: per-shot arming and the current plate per shot (MC-SR7
+  §1, §5), the plate state per shot and the plate method's registration effects (MC-SR8 §3–§4), the `plate` method
+  (MC-SR9 §6), the plate branch of the shadow ratio (MC-SR10 §7), the `camera_moved` reason (MC-SR12 §2). Kept: the
+  wide plate, its registration for the set's outline and past the edge (MC-SR8 §5, MC-SR13), the method port with its
+  optional plate, `plates.kind` with `shot` reserved. Ledger wording of M-SR9 adjusted in 14; R53. Card OD-1 closed.

@@ -8,6 +8,10 @@ files are not edited by this track. Master plan: `docs/implementation/master_pla
 - **2026-12-19:** plan written (planner handoff `handoffs/reviewer/handoff_native_plan_r1.md`,
   OWNER_DECISIONS_PENDING, 1 card: OD-1, a "hand-held" mark on template shots; nothing waits for it): 32 phases
   (20 `NE`, 12 `SC`), 226 criteria, 460 criterion rows. Nothing built yet.
+- **2026-12-20 (N14, R53):** the owner dropped the clean plate per template shot: one wide plate per set (Retake wide
+  plate in the session's menu and in Settings › Studio set), rollers removed from the surrounding floor on every shot.
+  Card OD-1 closed; no card open. SC1–SC11 re-scoped (SC10 keeps its id: the wide plate on the phone). Now 32 phases,
+  226 criteria, 463 criterion rows. Nothing built yet.
 - Counts are derived from the plan files:
   `ls docs/implementation/plans | grep -cE '^(NE|SC)[0-9]+_'` → 32;
   `grep -hE '^\| (NE|SC)[0-9]+·C[0-9]+' docs/implementation/plans/{NE,SC}*.md | wc -l` → 460;
@@ -61,7 +65,7 @@ files are not edited by this track. Master plan: `docs/implementation/master_pla
 | Chart shot and ΔE | M-ND2 | `plans/NE19_chart_card.md` §Manual try-out |
 | The look, compared on about 30 items | M-ND3 | `plans/NE11_looks_settings.md`, `plans/NE15_source_screens.md` §Manual try-out |
 | Speed and memory on the work Mac | M-ND4, M-ND6, M-SR7 | the readiness card (`plans/NE15_source_screens.md`); `tools/spikes/native_develop/time_work_mac.sh` |
-| Plates, registration on the white set, rollers, pieces without rollers, a big piece past the set | M-SR1, M-SR2, M-SR4, M-SR6 | `plans/SC8_studio_set_page.md`, `plans/SC9_cleanup_in_editor_and_shooting.md` §Manual try-out |
+| The wide plate and its registration on the white set, rollers (tripod and hand-held), pieces without rollers, a big piece past the set | M-SR1, M-SR2, M-SR4, M-SR6 | `plans/SC8_studio_set_page.md`, `plans/SC9_cleanup_in_editor_and_shooting.md` §Manual try-out |
 | Two working weeks natively, then without Capture One | M-ND1, M-ND7 | `plans/NE15_source_screens.md`, `plans/NE20_retirement.md` §Manual try-out |
 
 ## Log
@@ -72,3 +76,6 @@ files are not edited by this track. Master plan: `docs/implementation/master_pla
   the same three pass when run in the foreground (`cargo test -p psm-testkit --test suite -- ucn_settings_log::` → 3
   passed). The build directory (`apps/desktop/src-tauri/target`) was absent at the start; a cold build of the suite
   takes about 80 s. Details: master plan §7.
+- 2026-12-20 (N14): plans amended for the owner's decision (no plate per shot; one wide plate per set). Criteria per SC
+  phase unchanged (SC1 8, SC2 7, SC3 8, SC4 8, SC5 7, SC6 8, SC7 4, SC8 7, SC9 6, SC10 5, SC11 7, SC12 6); rows
+  460 → 463. Master plan v1.1 (§4 registry, §6 OD-1 closed, §8, §9, §10).

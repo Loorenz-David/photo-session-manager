@@ -6,7 +6,7 @@ projection: yes
 implementer: default
 depends_on: [SC5_evening_and_set_extension]
 ---
-# SC6 — Cleaning rules and Check clean-up (book `10M` MC-SR11, MC-SR12, MC-SR7 §6; R-N7; `10L` SR7, SR10, SR12, SRS7; M-SR5, M-SR7, M-SR12, M-SR13)
+# SC6 — Cleaning rules and Check clean-up (book `10M` MC-SR11, MC-SR12, MC-SR7 §6; R-N7; `10L` SR7, SR10, SR12, SR17, SRS7; M-SR5, M-SR7, M-SR12, M-SR13; amended N14)
 
 **Tracker:** NOT_STARTED
 
@@ -49,7 +49,7 @@ arrival.rs, storage.rs}`, `crates/core/src/mechanisms/publish.rs` (`publish_summ
    is created in the arrival's transaction for a native photo.
 3. Jobs (§3): a `studio_cleanup` job at arrival for every native photo not placed as Condition; on reclassification
    into `main` or `unreviewed` with no decisions for the current key (§2); when a following photo's decision key
-   changes (a new plate, calibration, roller kind, set revision, the evening switch). Reclassification changes the
+   changes (a new wide plate, calibration, roller kind, set revision, the evening switch). Reclassification changes the
    effective value and so the render key.
 4. Evening for a pinned photo (§5): the value pinned at confirmation. Turning the set's switch changes the decision key
    of every following photo without an override, and only theirs.
@@ -58,14 +58,14 @@ arrival.rs, storage.rs}`, `crates/core/src/mechanisms/publish.rs` (`publish_summ
 6. The person's clean-up actions on one photo — `cleanup_set_enabled`, `cleanup_mark_roller`, `cleanup_unmark`,
    `cleanup_set_evening` — are MC-ND9 §2's "person writes the photo layer" (retouch, dirty, replacement by MC-ND9 §4),
    each one undo step (`StepKind::Cleanup`). Automatic clean-up is never a retouch.
-7. Status and reasons (MC-SR12 §1–§2): `status_of`; the closed list `camera_moved` (the plate was needed — it is first
-   in the order and a roller was accepted — and registration was `stale`), `similar_colour`, `outside_zone`,
+7. Status and reasons (MC-SR12 §1–§2): `status_of`; the closed list `camera_moved` (reserved, N14: only the
+   anticipated per-shot plate method would record it; the first build never does), `similar_colour`, `outside_zone`,
    `no_method`, `set_region_unknown`. Photos clean-up does not apply to carry no status.
 8. Publishing (§3): never blocked; `preview` and the confirmation list the photos marked Check clean-up by name with
-   their reasons ("Check clean-up: <file> (camera moved; roller near a part of similar colour)"); the line is part of
+   their reasons ("Check clean-up: <file> (set outline unknown; roller near a part of similar colour)"); the line is part of
    the frozen confirmation text.
-9. Storage (MC-SR7 §6): a plate file is never removed while a `photo_cleanup` row references it; a superseded plate no
-   row references may be cleared by the budget (10F kind `plates`).
+9. Storage (MC-SR7 §6): a plate file is never removed while a `photo_cleanup` row references it; a superseded wide
+   plate no row references may be cleared by the budget (10F kind `plates`).
 10. Timing: each `studio_cleanup` job records a `studio_cleanup` measure (ms); `Readiness` gains `cleanup_p95_ms`
     (reported, not part of `ready`). Guide.
 
@@ -78,22 +78,22 @@ arrival.rs, storage.rs}`, `crates/core/src/mechanisms/publish.rs` (`publish_summ
 | SC6·C2(c) | same | a photo that arrived as Condition, reclassified to Main | a `studio_cleanup` job is queued; after `tick` it is cleaned | MC-SR11 §2 |
 | SC6·C2(d) | `cleanup_set_enabled(photo, false)` | a cleaned photo | preview and output byte-identical to the 10K rendering | 10L §What the photographer gets 4, M-SR5 |
 | SC6·C2(e) | publish (`with_fake_shop`) | an unreviewed cleaned photo in the frozen main list | the uploaded image is the cleaned one | MC-SR11 §1, M-SR12 |
-| SC6·C3(a) | arrival, then the active set changes | a photo stamped with set 1; set 2 made active; a new plate taken in set 2 | the photo's `set_id` stays 1 and its decision key is unchanged | MC-SR11 §4 |
-| SC6·C3(b) | a new plate for the shot (same set) | photos `following` ×2 and one whose session was published | the two following photos get new decisions; the published one's decision key, file and output are unchanged | MC-SR11 §3, §6, M-SR12, 10L SRS7 |
+| SC6·C3(a) | arrival, then the active set changes | a photo stamped with set 1; set 2 made active; a new wide plate taken in set 2 | the photo's `set_id` stays 1 and its decision key is unchanged | MC-SR11 §4 |
+| SC6·C3(b) | a new wide plate for the set (Retake wide plate) | photos `following` ×2 and one whose session was published | the two following photos get new decisions; the published one's decision key, file and output are unchanged | MC-SR11 §3, §6, M-SR12, 10L SRS7 |
 | SC6·C4(a) | `studio_set_even_background(true)` | following photos: one without override, one with override `false`; one pinned at confirmation while the switch was off | only the first one's decision key changes and it is re-cleaned; the pinned photo stays un-evened | MC-SR11 §5–§6, 10L SR14 |
 | SC6·C5(a) | `PublishService::confirm`, then studio changes | after confirmation: a roller kind saved, the outline edited, a new calibration revision | each pinned photo's `decision_key`, decision file, plate ids, effective evening and output file (name and bytes) are unchanged | MC-SR11 §6, M-SR12 |
 | SC6·C5(b) | `cleanup_mark_roller` on a published photo | — | its `retouch_gen` + 1, its session dirty, the next publish replaces exactly that photo; one undo restores marks and counters' effect | MC-SR11 §6, MC-ND9 §4 |
-| SC6·C5(c) | an automatic re-clean of a following photo in a session with a ready link for another photo | a new plate | no `retouch_gen` or `change_seq` moves | MC-SR11 §6 |
-| SC6·C6 | `status_of` (unit), one test per row | nothing found, nothing evened; a region rebuilt; evened only; a region rebuilt + reason `similar_colour`; reason `no_method` only; reasons `camera_moved` + `set_region_unknown` | `none_found`; `applied`; `applied`; `check` [similar_colour]; `check` [no_method]; `check` [camera_moved, set_region_unknown] | MC-SR12 §1, M-SR13 |
+| SC6·C5(c) | an automatic re-clean of a following photo in a session with a ready link for another photo | a new wide plate | no `retouch_gen` or `change_seq` moves | MC-SR11 §6 |
+| SC6·C6 | `status_of` (unit), one test per row | nothing found, nothing evened; a region rebuilt; evened only; a region rebuilt + reason `similar_colour`; reason `no_method` only; reasons `no_method` + `set_region_unknown` | `none_found`; `applied`; `applied`; `check` [similar_colour]; `check` [no_method]; `check` [no_method, set_region_unknown] | MC-SR12 §1, M-SR13 |
 | SC6·C6(g) | `similar_colour` (unit) + the job | a violet roller (hue 280°, saturation 0.6) touching a piece part of hue 290°, saturation 0.5; hue 300°; hue 290° with saturation 0.1; hue 290° but 2 % of the long edge away | reason; none; none; none | MC-SR12 §2 |
-| SC6·C6(h) | the job | plate first in the order, a roller accepted, registration `stale`; the same with no roller accepted; the same with registration `unregistrable` | `camera_moved`; no reason; no reason | MC-SR12 §2, MC-SR8 §3 |
-| SC6·C7(a) | `PublishService::preview` and `confirm` (`with_fake_shop`) | a session with one `check` photo (reasons `camera_moved`, `similar_colour`) and two clean ones | the preview names it with both reasons; `confirm` succeeds; the photo is uploaded as shown; the run's frozen confirmation text contains the line | MC-SR12 §3, M-SR13, 10L SR10 |
+| SC6·C6(h) | the job | a roller accepted on a textured floor (surround unavailable); the wide plate `stale` for the photo with the shot's set extension on; both at once | [no_method]; [set_region_unknown]; [no_method, set_region_unknown] — `camera_moved` is recorded in none of them (reserved) | MC-SR12 §2, MC-SR8 §3, 10L SR17 |
+| SC6·C7(a) | `PublishService::preview` and `confirm` (`with_fake_shop`) | a session with one `check` photo (reasons `set_region_unknown`, `similar_colour`) and two clean ones | the preview names it with both reasons; `confirm` succeeds; the photo is uploaded as shown; the run's frozen confirmation text contains the line | MC-SR12 §3, M-SR13, 10L SR10 |
 | SC6·C8(a) | `StorageService::tick` under a low budget | a superseded plate still referenced by a pinned photo's `photo_cleanup`; a superseded plate nothing references | the first stays; the second is cleared | MC-SR7 §6 |
 | SC6·C8(b) | `ReadinessService::get` | three clean-up jobs of 800, 900 and 2 500 ms | `cleanup_p95_ms` = 2500 | M-SR7, PC-9 |
 
 ## Delegated choices (decide the smallest option; record under Assumptions)
-- The wording of each reason in the confirmation line (camera moved; roller near a part of similar colour; change
-  outside the zone; no method available; set outline unknown).
+- The wording of each reason in the confirmation line (roller near a part of similar colour; change outside the zone;
+  no method available; set outline unknown).
 - Whether decision-key changes are detected when the studio change is saved or lazily by a sweep job (C3(b) and C4(a)
   must hold after `tick`).
 
@@ -110,7 +110,10 @@ arrival.rs, storage.rs}`, `crates/core/src/mechanisms/publish.rs` (`publish_summ
 - C1 is 32 tests, enumerated from the four factors; no sampling.
 - 10L's constraint text says "outputs with clean-up only for Main"; 10M MC-SR11 §1 (which wins on mechanisms) includes
   `unreviewed`, as changelog 44 publishes them as main photos. C2(e) follows 10M.
-- Projection: every reason of MC-SR12 §2 has a producing row (C6(g), C6(h), SC4·C5, SC3·C5, SC5·C6); MC-SR11 §3's three
-  triggers against C2, C3, C4.
+- Projection: every reason of MC-SR12 §2 the first build records has a producing row (C6(g), C6(h), SC4·C5, SC4·C2(c),
+  SC5·C6); `camera_moved` is reserved (N14) and C6(h) shows it is never recorded; MC-SR11 §3's three triggers against
+  C2, C3, C4.
+- N14 (2026-12-20): `camera_moved` reserved; C3, C5(c), C6, C6(h) and C7(a) re-scoped to the wide plate and the
+  first-build reasons. The criteria count is unchanged.
 
 ## Review log

@@ -1,17 +1,17 @@
-# Native development and studio clean-up — master plan (v1, 2026-12-19)
+# Native development and studio clean-up — master plan (v1.1, 2026-12-20: amended by N14)
 
 Short on purpose. It adds to `docs/implementation/master_plan.md` (roles, standing rules §3, registry §6, environment
 §7), `master_plan_templates.md` (template names), `master_plan_settings.md` (the Settings kit §4.1, §5 KT/SH/UD) and
 `master_plan_live.md` (the phone server §5), and wins over them on a name listed here. Process: `docs/process/flow.md`
 (§4, §4A, §5, §9) with the deltas of §3. Planner: Claude Fable (`pipeline-planner`), from books
 `docs/intention/book/10K_native_development.md`, `10L_studio_cleanup.md` and `10M_native_contracts.md` (RATIFIED
-2026-12-19, changelog N10, N13; decisions R49–R52). Branch `feature/native-development`. Running log:
+2026-12-19, changelog N10, N13; decisions R49–R52; amended N14, R53: one wide plate per set, no plate per shot). Branch `feature/native-development`. Running log:
 `docs/implementation/STATUS_native.md`. Run order: `docs/implementation/phases_native.txt`.
 
 ## 1. Goal
 Build books `10K` and `10L` under the contracts of `10M`: Session Manager develops the RAWs itself through an engine
 behind ports (Apple's RAW engine in one adapter crate), with looks per template shot, adjustments in the existing editor,
-the four-point perspective in Compose, outputs rendered from the RAW, then the studio clean-up (plates, rollers, evening,
+the four-point perspective in Compose, outputs rendered from the RAW, then the studio clean-up (the wide plate, rollers, evening,
 set extension), and last the retirement of Capture One from the default path. Semantics live in 10K and 10L; mechanisms
 in 10M (**10M wins on any mechanism**); measurements in chapter 14 (§Native development, §Studio clean-up and the two
 invariant sections). Plans implement them **verbatim and cite them**; this file only names things and orders the work.
@@ -37,7 +37,7 @@ polish of the design boards beyond a faithful first build (owner N9: "as I use i
 | Measurements M-ND1…M-ND17, M-SR1…M-SR14 | book `14_measurement_ledger.md` |
 | Constraints H1–H8 (H3 rewritten at N10) | book `01_objective_and_constraints.md` |
 | Runtime facts of Apple's RAW engine and Vision (IP1…IP11), work-Mac timing | `docs/intention/evidence/native_develop_r0_r1.md`; scripts `tools/spikes/native_develop/` |
-| The screens (layout, states, texts; a start, N9) | `docs/intention/evidence/design/10K_editor.dc.html`, `10K_looks.dc.html`, `10L_studio_set.dc.html`, `10L_plates.dc.html` (read as text; "Lens and dust spots" is built as "Lens": no dust, N12) |
+| The screens (layout, states, texts; a start, N9) | `docs/intention/evidence/design/10K_editor.dc.html`, `10K_looks.dc.html`, `10L_studio_set.dc.html`, `10L_plates.dc.html` (read as text; "Lens and dust spots" is built as "Lens": no dust, N12; the per-shot plate rows of `10L_plates` and the per-shot plates of `10L_studio_set` are not built, N14) |
 | Composition, the render contract, undo | books `10D` (MC-27…MC-29), `05A` (MC-2, MC-6, MC-30), `07A` (MC-10), `07B` (MC-21) |
 | Templates, presets, rules, placement | book `10G` (§4, §6, §7, §11); `master_plan_templates.md` |
 | Settings kit and shell | book `08E`; `master_plan_settings.md` §4.1, §5 KT/SH/UD; `apps/desktop/src/components/settings-kit/` |
@@ -144,11 +144,11 @@ amends this file; a phase plan is never patched into divergence.
 | `mechanisms/perspective.rs` | `validate_points`, `surface_aspect`, `homography`, `perspective_frame`, `valid_region`, `rect_in_valid_region`, `default_rect_in`, `map_rect_corners` (MC-ND13 §2–§7) | NE16 |
 | `mechanisms/chart.rs` | `patch_centres`, `sample_patches`, `fit_matrix`, `delta_e2000`, `REFERENCE_LAB_D50` (from the evidence, §7.6) | NE18 |
 | `mechanisms/match_look.rs` | `fit_matched`, `apply_matched` (MC-ND17) | NE10 |
-| `mechanisms/studio_cleanup.rs` | `arm_state`, `current_plate`, `registration_outcome`, `plate_state`, `merge_candidates`, `location_gate`, `accepted`, `choose_method`, `decision_key`, `zone`, `gap_per_foot`, `column_shift`, `status_of`, `similar_colour`, `applies_to`, `effective_evening`, `allowance` (MC-SR7…MC-SR13; the pixel audit itself is `imaging/studio/audit.rs`) | SC1–SC6, SC11 |
-| `domain/studio.rs` | `StudioSet`, `Plate`, `PlateKind { Shot, Wide }`, `PlateArm`, `PlateState { Missing, Stale, Unchecked, Present }`, `RegistrationOutcome { Registered { h, rms }, Stale, Unregistrable }`, `RollerKind`, `RemovableRole { Roller }` (the list a later `SetMark` joins, MC-SR9 §7), `StudioCandidate` (not `Candidate`: `mechanisms/cleanup.rs` has one), `Region`, `CleanupPreset { rollers, set_extension, margins }`, `Margins`, `PhotoCleanup`, `CleanupStatus { NoneFound, Applied, Check }`, `CheckReason { CameraMoved, SimilarColour, OutsideZone, NoMethod, SetRegionUnknown }`, `StudioSettings` | SC1–SC6 |
+| `mechanisms/studio_cleanup.rs` | `arm_state`, `current_plate`, `registration_outcome`, `merge_candidates`, `location_gate`, `accepted`, `choose_method`, `decision_key`, `zone`, `gap_per_foot`, `column_shift`, `status_of`, `similar_colour`, `applies_to`, `effective_evening`, `allowance` (MC-SR7…MC-SR13; the pixel audit itself is `imaging/studio/audit.rs`) | SC1–SC6, SC11 |
+| `domain/studio.rs` | `StudioSet`, `Plate`, `PlateKind { Wide, Shot }` (`Shot` reserved, never written: N14), `PlateArm`, `RegistrationOutcome { Registered { h, rms }, Stale, Unregistrable }`, `RollerKind`, `RemovableRole { Roller }` (the list a later `SetMark` joins, MC-SR9 §7), `StudioCandidate` (not `Candidate`: `mechanisms/cleanup.rs` has one), `Region`, `CleanupPreset { rollers, set_extension, margins }`, `Margins`, `PhotoCleanup`, `CleanupStatus { NoneFound, Applied, Check }`, `CheckReason { CameraMoved, SimilarColour, OutsideZone, NoMethod, SetRegionUnknown }` (`CameraMoved` reserved, never recorded: N14), `StudioSettings` | SC1–SC6 |
 | `services/looks.rs` | `LooksService`: looks, baselines and the session layer as immutable revisions (MC-ND8 §1) | NE1, NE10 |
 | `services/develop.rs` | `DevelopService`: resolve, stamp, the person's actions (adjust, Back to look, look picker, Copy to selected, Save as look, Re-develop, Develop natively), pinning at confirmation, propagation of revisions | NE4, NE6, NE8, NE12–NE14 |
-| `services/studio.rs` | `StudioService`: sets, plates, arming, roller kinds, calibration, clean-up decisions and jobs | SC1–SC7 |
+| `services/studio.rs` | `StudioService`: sets, the wide plate, arming, roller kinds, calibration, clean-up decisions and jobs | SC1–SC7 |
 | `services/readiness.rs` | `ReadinessService`: the report of 10K ND12 (PC-9) | NE14 |
 Edits to existing modules are named in each plan (`domain/composition.rs`: `FrameSource::Native`,
 `Composition.perspective`; `domain/template.rs`: `Presets.look`, `Presets.cleanup` and the same on `ShotChange`,
@@ -167,10 +167,10 @@ modules `sqlite/develop.rs` and `sqlite/studio.rs` (as `sqlite/guide.rs`).
 | `session_develop` | `session_id`, `rev`, `overrides TEXT`, `created_at`; PK `(session_id, rev)` | NE1 |
 | `photo_develop` | `photo_id INTEGER PRIMARY KEY`, `source TEXT`, `look_id`, `overrides TEXT`, `by_hand INTEGER`, `pin_state TEXT`, `baseline_rev`, `look_rev`, `session_rev`, `engine TEXT`, `resolved_json TEXT`, `resolved_hash TEXT`, `analysis_key TEXT`, `adjusted_gen INTEGER`, `rendered_gen INTEGER`, `retouch_gen INTEGER`, `render_key TEXT`, `preview_path TEXT`, `thumbnail_path TEXT`, `updated_at INTEGER` | NE4 (row, files), NE6 (pins, counters) |
 | `develop_measures` | `id`, `kind TEXT` (`arrival_preview` / `interactive` / `output` / `studio_cleanup` / `develop_failed`), `ms INTEGER`, `at INTEGER`; index `(kind, at)` | NE14 |
-| `studio_sets` | `id`, `name`, `active INTEGER`, `rev INTEGER`, `set_region TEXT`, `reference_white TEXT`, `even_background INTEGER DEFAULT 0`, `methods TEXT` (ordered names), `created_at` | SC1 |
-| `plates` | `id`, `set_id`, `shot_key TEXT`, `kind TEXT`, `file TEXT`, `raw_hash TEXT`, `camera_key TEXT`, `focal_mm REAL`, `captured_at`, `superseded_by` | SC1 |
+| `studio_sets` | `id`, `name`, `active INTEGER`, `rev INTEGER`, `set_region TEXT`, `reference_white TEXT`, `even_background INTEGER DEFAULT 0`, `methods TEXT` (ordered names; default `["surround"]`, `plate` reserved: N14), `created_at` | SC1 |
+| `plates` | `id`, `set_id`, `shot_key TEXT` (NULL; reserved with `kind = shot`, N14), `kind TEXT` (`wide`; `shot` reserved, never written: N14), `file TEXT`, `raw_hash TEXT`, `camera_key TEXT`, `focal_mm REAL`, `captured_at`, `superseded_by` | SC1 |
 | `plate_sources` | `path TEXT PRIMARY KEY` (canonical, MC-1), `raw_hash TEXT`, `plate_id INTEGER` | SC1 |
-| `plate_arms` | `id`, `set_id`, `shot_key`, `session_id`, `armed_at`, `ended_at`, `ended_by TEXT` (`exposure` / `expired` / `cancel` / `session`) | SC1 |
+| `plate_arms` | `id`, `set_id`, `session_id`, `armed_at`, `ended_at`, `ended_by TEXT` (`exposure` / `expired` / `cancel` / `session`) | SC1 |
 | `plate_registrations` | `photo_id`, `plate_id`, `key TEXT`, `outcome TEXT`, `h TEXT`, `rms REAL`, `inliers INTEGER`, `matches INTEGER`, `at INTEGER`; PK `(photo_id, plate_id)` | SC2 |
 | `roller_kinds` | `id`, `set_id`, `name`, `role TEXT DEFAULT 'roller'`, `height_mm REAL`, `finders TEXT`, `params TEXT`, `threshold REAL DEFAULT 0.8`, `rev INTEGER` | SC3 |
 | `studio_calibration` | `set_id`, `rev`, `contact_shadow TEXT`; PK `(set_id, rev)` | SC7 |
@@ -202,8 +202,8 @@ New columns: `sessions.development_source TEXT` (NE12); `compositions.perspectiv
   `develop/interactive.rs`: the in-memory image cache behind `psm-img://`.
 - `studio/mod.rs` (new): wiring of `StudioService`, the plate diversion at arrival, the finders and methods list.
 - `crates/infra/src/imaging/studio/` (new): `features.rs` (`LooseFeatures`), `register.rs` (RANSAC homography),
-  `finders.rs` (`ColourFinder`, `ShapeFinder`; `location` is the gate, not a finder), `methods.rs` (`PlateMethod`,
-  `SurroundMethod`), `pixels.rs` (shift, contact shadow, shadow ratio, evening, set extension, outside fill),
+  `finders.rs` (`ColourFinder`, `ShapeFinder`; `location` is the gate, not a finder), `methods.rs` (`SurroundMethod`;
+  no `PlateMethod`: anticipated, N14), `pixels.rs` (shift, contact shadow, shadow ratio, evening, set extension, outside fill),
   `set_region.rs`, `calibrate.rs`, `audit.rs`.
   `crates/infra/src/imaging/render.rs` gains `render_frame` (MC-28 steps 2–8 on pixels held in memory; `render_output`
   becomes decode + `render_frame`).
@@ -235,12 +235,12 @@ Tauri commands in new files `apps/desktop/src-tauri/src/commands/{develop.rs, lo
 | `session_source_set(session_id, source)` · `develop_natively(photo_ids)` · `redevelop(session_id | photo_ids)` · `readiness_get()` · `readiness_mark_look_approved(on)` | `sessionSourceSet` · `developNatively` · `redevelop` · ACTION; `readinessGet` · READ · `qk.readiness()` | NE12, NE14 |
 | `perspective_set(photo_id, points, aspect, revision)` · `perspective_clear(photo_id, revision)` (in `commands/compositions.rs`, append) | `perspectiveSet` · `perspectiveClear` · ACTION (`services/compositions.ts`) | NE16 |
 | `chart_measure(photo_id, corners, edition) -> ChartResult` · `chart_confirm(token)` | `chartMeasure` · `chartConfirm` · ACTION | NE18 |
-| `studio_get() -> StudioView` · `plates_state(session_id) -> Vec<ShotPlate>` · `cleanup_get(photo_id) -> CleanupView` | `studioGet` · `platesState` · `cleanupGet` · READ · `qk.studio()`, `qk.plates(sessionId)`, `qk.cleanup(photoId)` | SC1, SC4 |
-| `plate_arm(session_id, shot_key, kind)` · `plate_arm_cancel()` · `studio_set_name` · `studio_set_active` (SC1) · `studio_set_methods(order)` · `roller_kind_create` · `roller_kind_save` · `roller_kind_remove` · `cleanup_mark_roller(photo_id, kind_id, box)` · `cleanup_unmark(photo_id, index)` (SC3) · `studio_set_even_background(on)` · `studio_set_reference_white(value)` · `studio_set_outline(points)` · `cleanup_set_evening(photo_id, on | null)` (SC5) · `cleanup_set_enabled(photo_id, on)` (SC6) · `roller_kind_calibrate(kind_id, photo_id)` · `contact_shadow_calibrate(photo_ids)` · `reference_white_measure()` (SC7) | same names camelCase · ACTION | SC1, SC3, SC5–SC7 |
+| `studio_get() -> StudioView` (with the set's wide plate and the open arm; N14: no `plates_state`, no per-shot read) · `cleanup_get(photo_id) -> CleanupView` | `studioGet` · `cleanupGet` · READ · `qk.studio()`, `qk.cleanup(photoId)` | SC1, SC4 |
+| `plate_arm(session_id)` (arms the active set's wide plate; N14: no shot key, no kind) · `plate_arm_cancel()` · `studio_set_name` · `studio_set_active` (SC1) · `studio_set_methods(order)` · `roller_kind_create` · `roller_kind_save` · `roller_kind_remove` · `cleanup_mark_roller(photo_id, kind_id, box)` · `cleanup_unmark(photo_id, index)` (SC3) · `studio_set_even_background(on)` · `studio_set_reference_white(value)` · `studio_set_outline(points)` · `cleanup_set_evening(photo_id, on | null)` (SC5) · `cleanup_set_enabled(photo_id, on)` (SC6) · `roller_kind_calibrate(kind_id, photo_id)` · `contact_shadow_calibrate(photo_ids)` · `reference_white_measure()` (SC7) | same names camelCase · ACTION | SC1, SC3, SC5–SC7 |
 Events (`AppEvent`, appended; Tauri names snake_case; class EVENT): `DevelopChanged { photo_id }` → `develop_changed`
 (invalidates `qk.develop(id)`); `DevelopRendered { photo_id, render12, url }` → `develop_rendered` (an interactive
 result; written to the editor's picture, never a query); `LooksChanged` → `looks_changed`; `StudioChanged` →
-`studio_changed` (invalidates `qk.studio()` and every kept `qk.plates(*)`); `ReadinessChanged` → `readiness_changed`.
+`studio_changed` (invalidates `qk.studio()`); `ReadinessChanged` → `readiness_changed`.
 `PhotoChanged` and `SessionChanged` keep announcing preview and dirty changes as today.
 Errors (`Error`, appended; code · text): `EngineUnavailable` · `engine_unavailable` · "This Mac cannot develop photos";
 `ControlOutOfRange { control }` · `control_out_of_range` · "<control> is outside its range"; `CaptureOneNeeded` ·
@@ -248,8 +248,8 @@ Errors (`Error`, appended; code · text): `EngineUnavailable` · `engine_unavail
 `perspective_invalid` · "Those four points do not form a usable rectangle"; `NotSamePhoto` · `not_same_photo` · "This
 picture is not of the same photo" (MC-ND17 §1); `LookInUse` · `look_in_use` · "This look is still used"; `NoActiveSet` ·
 `no_active_set` · "No studio set is active".
-Phone (`/api/phone/v1`, paired token; actions through `routes.rs` `action`): `POST /plates/arm {session_id, shot_key}`,
-`POST /plates/cancel`; the session feed's shots gain `plate: {state, taken_at, armed}`; `hello.features` gains
+Phone (`/api/phone/v1`, paired token; actions through `routes.rs` `action`): `POST /plates/arm {session_id}` (the wide
+plate, N14), `POST /plates/cancel`; the session feed gains `wide_plate: {state, taken_at, armed}`; `hello.features` gains
 `"plates"` (last). Phone `api.ts`: `plateArm`, `plateCancel` (ACTION).
 Health codes: `engine` ("Photo engine"), `baseline` ("Camera baseline"), `macos_update` ("macOS update"), `derived`
 ("Rebuilt files"); the existing Capture One codes follow MC-ND14 §5.
@@ -329,10 +329,13 @@ Health codes: `engine` ("Photo engine"), `baseline` ("Camera baseline"), `macos_
 - The chart shot is an ordinary photo in any session; Calibrate from chart asks which photo to use.
 - The app-owned capture folder is `~/Pictures/Session Manager/Capture`, changeable in Settings › Storage.
 - The readiness card lives in Settings › Capture One beside the development source switch.
-- Take clean plate on the Mac sits on each shot of the workspace's template grid. Every template shot can have a plate;
+- ~~Take clean plate on the Mac sits on each shot of the workspace's template grid. Every template shot can have a plate;
   a shot without one reads "No plate yet · the surrounding floor is used"; a session without template shots reads "No
   plate needed: surrounding floor" (owner card OD-1 in the planning handoff asks whether a shot should be markable as
-  hand-held; this is what is built on silence).
+  hand-held; this is what is built on silence).~~ **Card OD-1 closed by the owner (N14, R53):** no plate per shot and no
+  hand-held switch. Take / Retake wide plate sits in the session's ⋯ menu (`SessionActionsMenu`) on the Mac, in the
+  item drawer (the session's menu) on the phone, and on Settings › Studio set; while armed the workspace reads "Next
+  shot is the wide plate…" with Cancel.
 - A studio set is created the first time Settings › Studio set is opened ("Studio", active).
 
 ## 7. Environment (verified on this Mac by running the commands, 2026-12-19, branch `feature/native-development` at `c16b1754`)
@@ -443,16 +446,16 @@ Each plan file's **Tracker** line is that phase's row (sessions change only that
 | 17 | `NE17_perspective_compose` | the Perspective row in Composition, four handles, Aspect, K | fable | high | no | NE15, NE16 | **square up a top-down surface** |
 | 18 | `NE18_chart_calibration` | Calibrate from chart: sampling, fit, ΔE, baseline revisions | default | high | yes | NE13, NE16 (+ §7.6) | — (shown by NE19) |
 | 19 | `NE19_chart_card` | the Camera baseline card and the chart dialog | fable | normal | no | NE17, NE18 | **calibrate the camera from a chart shot** (M-ND2 on day 1) |
-| 20 | `SC1_sets_and_plates` | studio sets, plates, arming, the plate exposure's arrival | default | high | yes | NE13 | nothing on screen |
-| 21 | `SC2_registration` | registration, plate state, the set region carried to a photo | default | high | no | SC1 | nothing on screen |
-| 22 | `SC3_finders_and_methods` | roller kinds, finders, acceptance, Mark roller, plate and surround methods | default | high | no | SC2 | nothing on screen |
+| 20 | `SC1_sets_and_plates` | studio sets, the wide plate, arming, the plate exposure's arrival | default | high | yes | NE13 | nothing on screen |
+| 21 | `SC2_registration` | registration of the wide plate to each photo | default | high | no | SC1 | nothing on screen |
+| 22 | `SC3_finders_and_methods` | roller kinds, finders, acceptance, Mark roller, the surround method (`plate` reserved) | default | high | no | SC2 | nothing on screen |
 | 23 | `SC4_decisions_and_audit` | decisions vs pixels, the zone, the shift, the contact shadow, the audit | default | high | yes | SC3 | nothing on screen |
 | 24 | `SC5_evening_and_set_extension` | shadow ratio, evening, the set outline, set extension | default | high | yes | SC4 | nothing on screen |
 | 25 | `SC6_cleaning_rules_and_check` | which photos are cleaned, jobs, pinning, Check clean-up, the publish warning | default | high | yes | SC5 | cleaned previews arrive (no controls yet) |
 | 26 | `SC7_studio_calibration` | Calibrate roller, contact shadow, reference white | default | normal | no | SC6 | — (shown by SC8) |
 | 27 | `SC8_studio_set_page` | Settings › Studio set | fable | normal | no | NE19, SC7 | **set up the studio set, rollers, methods, evening** |
-| 28 | `SC9_cleanup_in_editor_and_shooting` | clean-up in the Look section, Show clean-up, Mark roller, plate state and Take clean plate on the Mac, the Check clean-up mark | fable | normal | no | SC8 | **take plates, shoot on rollers, see and correct the clean-up** |
-| 29 | `SC10_plates_on_phone` | plate state and Take clean plate on the phone | fable | normal | no | SC9 | **take plates from the phone** |
+| 28 | `SC9_cleanup_in_editor_and_shooting` | clean-up in the Look section, Show clean-up, Mark roller, Take / Retake wide plate in the session's ⋯ menu, the Check clean-up mark | fable | normal | no | SC8 | **take the wide plate, shoot on rollers, see and correct the clean-up** |
+| 29 | `SC10_plates_on_phone` | the wide plate in the phone's session menu (N14; was per-shot plates) | fable | normal | no | SC9 | **retake the wide plate from the phone** |
 | 30 | `SC11_beyond_the_edge` | the allowance in `validate`, the fill, losing the allowance | default | high | no | SC6 | — (shown by SC12) |
 | 31 | `SC12_beyond_the_edge_editors` | both editors draw and allow the outside region | fable | normal | no | SC10, SC11 | **frame past the photo's edge on allowed shots** |
 | 32 | `NE20_retirement` | capture roots as a list, the app-owned root, Capture One out of the default path | default | high | yes | SC12 | **two weeks without Capture One** (M-ND7) |
@@ -472,8 +475,8 @@ touch different modules and may run side by side; SC8 needs NE19 (it re-uses the
 two lines join there. The `depends_on` cells already say this; the orchestrator decides.
 
 **What only day 1 can measure (owner try-outs, never blockers):** the chart shot and M-ND2 (NE19); the look the owner
-approves and M-ND3 (NE11, NE15's readiness mark); plates and registration on the white set, whether `unregistrable` is
-the common outcome (SC2, SC9; the inventory's note on a featureless white set); roller calibration and the acceptance
+approves and M-ND3 (NE11, NE15's readiness mark); the wide plate and its registration on the white set, whether
+`unregistrable` is the common outcome (SC2, SC5, SC9; the inventory's note on a featureless white set); roller calibration and the acceptance
 sets M-SR1, M-SR2, M-SR4, M-SR6 (SC8, SC9); `studio.surround.max_texture` and the registration thresholds (SC8);
 clean-up time on the work Mac, M-SR7, and M-ND4/M-ND6 there (NE14's report). Native as the default waits for M-ND2 and
 M-ND3 (10K §Migration "Exit"); the app reports, the owner switches (PC-9).
@@ -517,7 +520,9 @@ renders; from NE12 to NE15 native exists only for sessions made native on purpos
 Structurally held (no row until its trigger): a second removable role (`set_mark`: never shifts, accepted only outside
 the Subject mask, MC-SR9 §7) — trigger: the build that adds set marks; a second registration feature source (MC-SR8
 §6) — same trigger; a second finder or method family (`ai:<model>`, `ai_inpaint:<model>`) — trigger: the first AI
-adapter; a baseline with a 3D LUT (MC-ND8 §4 "optional LUT digest") — trigger: the build that adds it; orientation 6/8
+adapter; the per-shot clean plate (N14, 10L SR17: `plates.kind = shot`, the `plate` method, the shadow ratio's plate
+branch, the plate difference, the `camera_moved` reason, a plate state per shot) — trigger: a textured floor that the
+surround method cannot fill (SC3·C6(b), SC4·C2(c)); a baseline with a 3D LUT (MC-ND8 §4 "optional LUT digest") — trigger: the build that adds it; orientation 6/8
 RAWs (IP6 unprobed) — trigger: the first portrait RAW probed (NE3's try-out asks for one).
 
 ## 11. Tool protocols
@@ -534,3 +539,10 @@ Review log and the guide.
   Metal compiler (PC-7); the chart's reference table is still owed in the evidence (§7.6); Calibrate from chart is
   sequenced after the perspective for the shared four-point handles; the stored source value keeps the book's literal
   `capture_one` (MC-ND14), a label, not a provider concept (H7).
+- **v1.1 (2026-12-20, owner decision N14, R53).** No clean plate per template shot in the first build; one wide plate per
+  set, re-taken from the session's ⋯ menu (Mac), the item drawer (phone) and Settings › Studio set; rollers removed from
+  the surrounding floor on every shot. Card OD-1 closed (§6). Registry: `plates_state`, `qk.plates`, `PlateState`,
+  `plate_state` and `PlateMethod` removed; `plate_arm(session_id)` loses `shot_key` and `kind`; `plate_arms.shot_key`
+  dropped; `plates.kind = shot` and `CheckReason::CameraMoved` kept as reserved values; the methods default is
+  `["surround"]`. Plans SC1–SC11 re-scoped (SC12 unchanged); SC10 keeps its id and becomes the wide plate on the phone.
+  Criteria 226 → 226 (every phase still ≤ 8); criterion rows 460 → 463 (SC2 −1; SC4, SC7, SC8, SC11 +1 each).

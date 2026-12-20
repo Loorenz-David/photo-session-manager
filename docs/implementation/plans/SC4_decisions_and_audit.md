@@ -6,7 +6,7 @@ projection: yes
 implementer: default
 depends_on: [SC3_finders_and_methods]
 ---
-# SC4 — Decisions and the audit (book `10M` MC-SR10 §1–§6; R-N6; `10L` SRS2–SRS4, SRS6, MC-SR4; M-SR3, M-SR4, M-SR11)
+# SC4 — Decisions and the audit (book `10M` MC-SR10 §1–§6; R-N6; `10L` SRS2–SRS4, SRS6, SR17, MC-SR4; M-SR3, M-SR4, M-SR11; amended N14)
 
 **Tracker:** NOT_STARTED
 
@@ -45,7 +45,8 @@ render.rs, mod.rs}`, `crates/integrations/src/studio/mod.rs`, `apps/desktop/src-
 
 ## Tasks (in order)
 1. `decision_key` (§1): SHA-256 of the canonical object with exactly the listed members (evening and the wide plate are
-   members already; SC5 gives them values other than off / null).
+   members already; SC5 gives them values other than off / null). The per-shot plate id and its analysis key stay
+   members and are always null in the first build (N14, 10L SR17).
 2. The `studio_cleanup` job for a photo (lane purpose `studio_cleanup`, durable): registration (SC2) → finders, merge,
    gate, acceptance (SC3) → method per accepted region → `gap_per_foot` (the accepted roller region's height in pixels
    at that foot) → `column_shift` → contact shadow parameters (from the set's calibration; none stored yet → density 0)
@@ -56,8 +57,8 @@ render.rs, mod.rs}`, `crates/integrations/src/studio/mod.rs`, `apps/desktop/src-
 3. The render key's `cleanup` = `result_hash` when clean-up applies and the status is not dropped by the audit, else
    `"off"` (MC-ND10 §1).
 4. Pixels at every render (§2, PC-5): `develop` (the photo's own resolved white balance, exposure and develop controls)
-   → for the plate method, the plate developed with **the same** values → inside the zone only: rebuild regions; shift;
-   contact shadow → `finish`. For previews the decisions are scaled to the render's size; the shift is in whole
+   → inside the zone only: rebuild regions; shift; contact shadow → `finish`. No plate is developed here (N14: no
+   plate method; the wide plate developed with **the same** values fills past the edge in SC11). For previews the decisions are scaled to the render's size; the shift is in whole
    full-resolution pixels and scaled for a preview. Seeds from the render key.
 5. The zone (§3) and the piece (Subject mask minus roller regions).
 6. The shift (§4): columns move down by `s(c)`, values copied exactly; the strip the piece leaves is rebuilt like a
@@ -75,8 +76,9 @@ render.rs, mod.rs}`, `crates/integrations/src/studio/mod.rs`, `apps/desktop/src-
 |---|---|---|---|---|
 | SC4·C1(a) | `decision_key` (unit) | each member changed in turn (analysis key, plate id, plate analysis key, wide plate id, a roller kind's revision, calibration revision, set revision, a finder version, a method version, a registration threshold, the texture threshold, a mark, effective evening, the shot's preset) | 14 keys, each different from the base and from each other | MC-SR10 §1 |
 | SC4·C1(b) | `TestApp`: a cleaned photo, then `look_save` and an exposure change on the photo | — | `decision_key`, the decision file (name, bytes, modification time) and the fake analysis's call count are unchanged; the photo's cleaned preview changes with the exposure (the rebuilt floor is brighter by the same factor as the floor beside it, ≤ 1 %) | MC-SR10 §1–§2, M-SR11 |
-| SC4·C2(a) | `TestApp` output render (the fake engine; scenes: one roller kind + plate; two kinds + plate; rollers, no plate, plain floor) | each scene, clean-up applied | in each output: no pixel of roller colour remains in the roller regions; the audit passes; `status = applied`; `methods` lists `plate@1` (or `surround@1` for the third) per region | MC-SR10 §2, §6, M-SR11, M-SR3 |
+| SC4·C2(a) | `TestApp` output render (the fake engine; scenes on a plain floor, no plate: one roller kind; two kinds) | each scene, clean-up applied | in each output: no pixel of roller colour remains in the roller regions; the audit passes; `status = applied`; `methods` lists `surround@1` per region | MC-SR10 §2, §6, M-SR11, M-SR3, 10L SR17 |
 | SC4·C2(b) | same | a scene with no roller | `status = none_found`; the output is byte-identical to the same photo's output with clean-up off | MC-SR9 §4, PC-3, M-SR10 |
+| SC4·C2(c) | same | rollers on a textured floor (the surround method unavailable) | the roller regions equal the clean-up-off render; the piece is not shifted; `status = check` with `no_method` | MC-SR9 §6, 10L SR17 |
 | SC4·C3(a) | `column_shift` (unit) | feet at columns 100 and 300 with gaps 20 and 30 px | `s(100) = 20`, `s(200) = 25`, `s(300) = 30`, `s(50) = 20`, `s(400) = 30`; all whole numbers | MC-SR10 §4 |
 | SC4·C3(b) | `shift_piece` + the audit's check (ii), on a full-resolution frame | a piece with a per-pixel unique pattern on two rollers of different heights | every pixel of the shifted piece equals the source pixel at `(x, y − s(x))` bit for bit; the gap left between the piece's lowest row and the floor line is ≤ 2 px at each foot | MC-SR10 §4, §6, M-SR4 |
 | SC4·C3(c) | same | a removable kind whose role is not `roller` (constructed in the test) | no shift and no contact shadow are applied | MC-SR9 §7 |
@@ -84,13 +86,13 @@ render.rs, mod.rs}`, `crates/integrations/src/studio/mod.rs`, `apps/desktop/src-
 | SC4·C5(a) | `audit` (unit) + `TestApp` | a cleaned result with one pixel changed outside the zone, planted through a test method that writes outside its region | the audit fails; the photo is `check` with `outside_zone`; its preview and output equal the clean-up-off render byte for byte; the render key's `cleanup` is `"off"` | MC-SR10 §6, M-SR11, M-SR3 |
 | SC4·C5(b) | `audit` | a result whose shifted piece has one pixel altered | fails on check (ii) | MC-SR10 §6 |
 | SC4·C6(a) | `zone` (unit) | a 2560-wide analysis frame, one roller region, the piece's lowest row at y = 1500, largest gap 30 px, feet spanning x 800…1700 | the zone = the region dilated by 26 px ∪ the band y 1500…1556 over x 800…1700; nothing else (evening and set extension off) | MC-SR10 §3, 10L SRS4 |
-| SC4·C7(a) | the plate method inside a render | the photo's recipe has exposure +50 and temperature 4000 | the fake engine's develop request for the plate carries the same exposure, white balance and develop controls as the photo's | MC-SR10 §2, 10L MC-SR1 |
+| SC4·C7(a) | the engine requests of one cleaned photo's preview and output render (C2(a)'s scene; the set has a wide plate; no framing past the edge) | — | the fake engine receives no develop request for any plate (N14: the plate-with-the-same-values row moved to SC11·C3(d)) | MC-SR10 §2, 10L SR17 |
 | SC4·C7(b) | preview and output of one cleaned photo | — | both use the same decision file; no finder, registration or analysis runs during either render (their call counts stay) | MC-ND11 §3, MC-SR10 §1 |
 | SC4·C8(a) | Tauri command `cleanup_get` | the two-roller scene | `status = applied`; two found regions each with finder, confidence and method; the summary counts 2 rollers | 10L §What the photographer gets 4 |
 
 ## Delegated choices (decide the smallest option; record under Assumptions)
 - The decision file's layout (one JSON plus PNG masks) and how regions are scaled between analysis and render sizes.
-- How the strip above the shifted piece is rebuilt when neither method is available (the piece is then not shifted and
+- How the strip above the shifted piece is rebuilt when no method is available (the piece is then not shifted and
   the reason is `no_method`).
 - Where the full-resolution audit's clean-up-off render comes from (the same `develop` frame before the zone writes: one
   16-bit copy, within MC-ND15 §4).
@@ -107,5 +109,7 @@ render.rs, mod.rs}`, `crates/integrations/src/studio/mod.rs`, `apps/desktop/src-
   of the output path with the audit's extra copy against MC-ND15 §4 and IP11.
 - M-SR4's "0 floating pieces" is the owner's judgement on real shots (SC9 try-out); C3(b) guards the arithmetic.
 - The contact shadow has no calibration until SC7; density 0 means the multiplication is skipped (no pixel operation).
+- N14 (2026-12-20): C2(a) uses the surround method only; C2(c) added (a textured floor gives `no_method`, the trigger of
+  the anticipated per-shot plate); C7(a) no longer develops a plate (its old check is SC11·C3(d)).
 
 ## Review log

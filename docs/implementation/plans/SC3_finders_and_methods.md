@@ -1,12 +1,12 @@
 ---
 phase: SC3_finders_and_methods
-title: Finders and methods — roller kinds with a role, the colour and shape finders, merging, the location gate and the threshold, Mark roller, the plate and surrounding-floor methods in the set's order, and the clean-up preset of a template shot
+title: Finders and methods — roller kinds with a role, the colour and shape finders, merging, the location gate and the threshold, Mark roller, the surrounding-floor method in the set's order (the plate method reserved, N14), and the clean-up preset of a template shot
 difficulty: high
 projection: no
 implementer: default
 depends_on: [SC2_registration]
 ---
-# SC3 — Finders and methods (book `10M` MC-SR9; `10L` SR8, SR11, SRS8, MC-SR3; M-SR10)
+# SC3 — Finders and methods (book `10M` MC-SR9; `10L` SR8, SR11, SR17, SRS8, MC-SR3; M-SR10; amended N14)
 
 **Tracker:** NOT_STARTED
 
@@ -15,15 +15,16 @@ depends_on: [SC2_registration]
 
 ## Goal
 Finding what to remove and choosing how: the `StudioFinder` and `StudioMethod` ports, the first build's two finders
-and two methods as neutral Rust, the acceptance rules as pure functions, the person's Mark roller, and the per-shot
+and its one method (the surrounding floor) as neutral Rust, the acceptance rules as pure functions, the person's Mark roller, and the per-shot
 `CleanupPreset`.
 **Not here:** putting any of it into a photo's rendering (SC4: this phase's pixel rows call the methods directly on a
 frame); the shift and contact shadow (SC4); calibrating a kind from a shot (SC7: kinds are created with given values);
-AI finders and inpainting, and set marks (not built: `role` exists with one value).
+AI finders and inpainting, and set marks (not built: `role` exists with one value); the per-shot plate method (N14:
+anticipated, not built; `plate` is a reserved method id, 10L SR17).
 
 ## Read first
 `docs/process/flow.md` §4, §4A, §6 · `master_plan_native.md` §3 (two words), §4.2–§4.8, **§5 PC-5** · book `10M`
-**MC-SR9**, MC-SR8 §3, MC-SR10 §2 · book `10L` SR8, SR11, SR16, SRS1, SRS8, §Domain model (`roller_kinds`,
+**MC-SR9**, MC-SR10 §2 · book `10L` SR8, SR11, SR16, SR17, SRS1, SRS8, §Domain model (`roller_kinds`,
 `CleanupPreset`, `photo_cleanup`), MC-SR3 · book `10G` §7, §11 (presets, rules) · `crates/core/src/ports/studio.rs`,
 `crates/core/src/domain/template.rs` (`Presets`, `ShotChange`, `AddedShot`), `crates/infra/src/imaging/studio/` (SC2),
 `crates/infra/src/sqlite/ensure.rs` (`ensure_template_columns`).
@@ -43,8 +44,8 @@ columns), `crates/infra/src/settings_file.rs` (`studio.surround.max_texture`), `
 
 ## Core mechanisms (the only functions that may have unit tests)
 `mechanisms::studio_cleanup::{merge_candidates, location_gate, accepted, choose_method}`; in infra
-`imaging::studio::finders::{ColourFinder, ShapeFinder}::find`, `methods::{PlateMethod, SurroundMethod}::{available,
-rebuild}` and `methods::floor_texture`.
+`imaging::studio::finders::{ColourFinder, ShapeFinder}::find`, `methods::SurroundMethod::{available, rebuild}` and
+`methods::floor_texture`.
 
 ## Tasks (in order)
 1. `roller_kinds` (ensure) with `role` (default and only value `roller`), `height_mm`, `finders` (ordered ids:
@@ -59,12 +60,14 @@ rebuild}` and `methods::floor_texture`.
 4. Mark roller (§5): `cleanup_mark_roller(photo_id, kind_id, box)` stores the box in `photo_cleanup.marks`
    (creating the row); `cleanup_unmark(photo_id, index)`; a mark is an accepted candidate of that kind, confidence 1,
    finder `mark`, gate not applied, used only on that photo.
-5. Methods (§6): `PlateMethod` — available when the plate is `registered` and its registered image covers the whole
-   region; rebuilds the region from the plate's pixels through `H`. `SurroundMethod` — available when `floor_texture`
+5. Methods (§6, N14): the port is `StudioMethod::{available, rebuild(region, analysis, plate: Option<…>)}` (the
+   optional plate stays; the first build always passes none). No `PlateMethod` (anticipated with per-shot plates).
+   `SurroundMethod` — available when `floor_texture`
    (the high-pass luminance standard deviation in a ring 3 % of the long edge wide around the region, outside the
    Subject mask) ≤ `studio.surround.max_texture`; rebuilds from the ring by a smooth fill with matched noise seeded by
-   the caller. `choose_method`: the first available in the set's order (`studio_sets.methods`, default `["plate",
-   "surround"]`, changed by the command `studio_set_methods(order)`, which refuses an unknown or repeated name), recorded `name@version`; none → the region stays and the reason is `no_method`.
+   the caller. `choose_method`: the first available in the set's order (`studio_sets.methods`, default `["surround"]`, changed by
+   the command `studio_set_methods(order)`, which refuses an unknown or repeated name and the reserved `plate`),
+   recorded `name@version`; none → the region stays and the reason is `no_method`.
 6. §7: the shift and the contact shadow are requested only for `role == roller` (the branch exists; SC4 uses it).
 7. `CleanupPreset { rollers: bool, set_extension: bool, margins: Option<Margins> }` on `Presets`, `ShotChange`
    (`Option<Option<…>>`) and `AddedShot`; stored as JSON columns; carried by the template commands; absent = all on,
@@ -80,8 +83,8 @@ rebuild}` and `methods::floor_texture`.
 | SC3·C4(a) | `ColourFinder::find` on a `SyntheticScene` | a piece on two violet rollers (hue 280°) under its feet; the kind's band 270°…290° | two candidates whose regions cover the rollers (IoU ≥ 0.8 with the drawn rollers), confidence ≥ 0.8, foot points at their bases | MC-SR9 §1, 10L SR8 |
 | SC3·C4(b) | same | the same piece without rollers; a piece with a violet cushion on top and no rollers | no candidate in the first; in the second any candidate fails the location gate (kind lists `location`) so nothing is accepted | MC-SR9 §3–§4, M-SR2 |
 | SC3·C4(c) | `ShapeFinder::find` | grey rollers of the kind's outline under the feet; none | two candidates ≥ 0.8; none | MC-SR9 §1 |
-| SC3·C5 | `choose_method` (unit), one test per row | order [plate, surround]: plate registered and covering, floor plain; plate `stale`, floor plain; plate `unregistrable`, floor plain; plate registered but not covering the region, floor textured; order [surround, plate] with both available | `plate@1`; `surround@1`; `surround@1`; none (`no_method`); `surround@1` | MC-SR9 §6, M-SR10 |
-| SC3·C6(a) | `PlateMethod::rebuild` on a linear frame | the roller scene, its plate registered with a known shift | inside the region every pixel equals the plate's pixel through `H` (≤ 1 of 65535); every pixel outside the region is bit-equal to the input | MC-SR9 §6, MC-SR10 §2 |
+| SC3·C5 | `choose_method` (unit), one test per row | order [surround]: floor plain; floor textured; order [m1, m2] of two test methods: m1 unavailable, m2 available; both available | `surround@1`; none (`no_method`); `m2@1`; `m1@1` | MC-SR9 §6, M-SR10 |
+| SC3·C6(a) | `studio_set_methods` + `studio_get` | a new set; `["plate", "surround"]`; `["surround", "surround"]`; `["magic"]`; `["surround"]` | the new set's order is `["surround"]`; refused (`invalid_data`: `plate` is reserved); refused; refused; stored | MC-SR9 §6, 10L SR17 |
 | SC3·C6(b) | `SurroundMethod` | a plain floor (texture 0.005); a wood-grain floor (texture 0.05) | available and the rebuilt region's mean is within 1 % of the ring's mean, pixels outside the region bit-equal; unavailable | MC-SR9 §6, 10L SR11 |
 | SC3·C6(c) | `SurroundMethod::rebuild` twice | the same seed; another seed | bit-equal results; different noise | MC-ND11 §3 |
 | SC3·C7(a) | `cleanup_mark_roller`, `cleanup_unmark` | a box on photo 1 | photo 1's `photo_cleanup.marks` holds it; photo 2 (same shot) has none; unmark removes it | MC-SR9 §5, 10L §What the photographer gets 4 |
@@ -106,5 +109,10 @@ rebuild}` and `methods::floor_texture`.
 - `studio.surround.max_texture` 0.015 is a first value (master plan §4.7); no row asserts that literal.
 - Structurally held: `role = set_mark` (never shifts, no contact shadow, accepted only outside the Subject mask) —
   trigger: the build that adds set marks.
+- Structurally held (N14, 10L SR17): the per-shot plate method (`plate`, its availability rule in MC-SR9 §6, the port's
+  optional plate) — trigger: a textured floor that the surround method cannot fill (C6(b) shows it reports
+  `unavailable` there).
+- N14 (2026-12-20): C5 re-scoped (no plate rows); C6(a) was `PlateMethod::rebuild`, now the order with `plate` reserved.
+  The criteria count is unchanged.
 
 ## Review log

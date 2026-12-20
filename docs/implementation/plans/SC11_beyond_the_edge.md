@@ -54,7 +54,8 @@ stays green), `apps/desktop/src/services/bindings.ts`, `crates/integrations/src/
    its rows and gains rows with an `allowance` member.
 3. Pixels (§3): `pixel_rect` may return a negative `left` or `top`; `render_frame` cuts from the source frame extended
    by the allowance (mapped back through turns, flip and straighten); the studio stage enlarges the linear frame by the
-   allowance and `fill_outside` fills it — from the registered wide plate where it covers, else by the set's
+   allowance and `fill_outside` fills it — from the registered wide plate (developed with the photo's own white
+   balance, exposure and develop controls, MC-SR10 §2) where it covers, else by the set's
    continuation (SC5's `extend_set` arithmetic) — as the last step of MC-SR10 §2; the outside of the frame is part of
    the zone; the original frame's pixels are unchanged.
 4. Losing the allowance (§4): whenever a saved rect needs more than the current allowance (reclassified to Condition,
@@ -73,6 +74,7 @@ stays green), `apps/desktop/src/services/bindings.ts`, `crates/integrations/src/
 | SC11·C3(a) | `TestApp` output render | a scene with a registered wide plate reaching 30 % past the left edge; the shot's left margin 0.3; a rect starting at −0.2 | output size = the format's; the part inside the original frame equals the same crop of the in-frame render bit for bit (before resize: compared on the 16-bit frame); the outside part shows the wide plate's floor (mean within 3 %) | MC-SR13 §3, M-SR14, 10L MC-SR6b |
 | SC11·C3(b) | same | no wide plate; margin 0.3; a rect at −0.15 | accepted and filled by continuation; a rect at −0.16 is refused | MC-SR13 §1, 10L MC-SR6b "at most 15 %" |
 | SC11·C3(c) | the audit on C3(a)'s output | — | passes: every pixel inside the original frame and outside the zone equals the clean-up-off render | MC-SR10 §6, M-SR3 |
+| SC11·C3(d) | the fill inside C3(a)'s render | the photo's recipe has exposure +50 and temperature 4000 | the fake engine's develop request for the wide plate carries the same exposure, white balance and develop controls as the photo's (moved from SC4·C7(a) by N14) | MC-SR10 §2, R-N6, 10L MC-SR1 |
 | SC11·C4 | the service that makes each change, one test per row | a photo framed at −0.2, then: reclassified to Condition; `cleanup_set_enabled(false)`; the shot's left margin reduced to 0.1; the wide plate superseded by one that does not register (coverage 0 → allowance 0.15); a perspective set | each: the composition is `needs_review` (`frame`) with its rect untouched | MC-SR13 §4, M-SR14 |
 | SC11·C4(f) | same | the margin reduced to 0.25 (the rect needs 0.2) | the composition stays `ok` | MC-SR13 §4 |
 | SC11·C5(a) | `ExportService`, `PublishService::confirm` | a session holding C4's Condition photo | both refuse with the existing needs-review error naming the photo; after re-framing inside the photo both succeed and the Condition output contains no pixel from outside the original frame (its size and content equal the in-frame render) | MC-SR13 §4, M-SR14, 10L SR7 |
@@ -96,5 +98,7 @@ stays green), `apps/desktop/src/services/bindings.ts`, `crates/integrations/src/
 - `composition_cases.json` is shared with both editors; SC12 implements the allowance in `geometry.ts` and the phone's
   `geometry.ts` against the same rows.
 - C4 enumerates MC-SR13 §4's five causes; no sampling.
+- N14 (2026-12-20): the wide plate is the only plate whose pixels are used in the first build; C3(d) (the plate
+  developed with the photo's values) came from SC4. The criteria count is unchanged.
 
 ## Review log

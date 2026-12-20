@@ -1,12 +1,12 @@
 ---
 phase: SC7_studio_calibration
-title: Studio calibration — a roller kind measured from a shot of the roller alone, the contact shadow fitted from roller-free shots, the reference white from a plate or by hand, each as a new revision
+title: Studio calibration — a roller kind measured from a shot of the roller alone, the contact shadow fitted from roller-free shots, the reference white from the wide plate or by hand, each as a new revision
 difficulty: normal
 projection: no
 implementer: default
 depends_on: [SC6_cleaning_rules_and_check]
 ---
-# SC7 — Studio calibration (book `10L` MC-SR5, SRS3; `10M` MC-SR10 §5, MC-SR11 §3, §6)
+# SC7 — Studio calibration (book `10L` MC-SR5, SRS3, SR17; `10M` MC-SR10 §5, MC-SR11 §3, §6; amended N14)
 
 **Tracker:** NOT_STARTED
 
@@ -16,7 +16,7 @@ depends_on: [SC6_cleaning_rules_and_check]
 ## Goal
 The three calibrations the Studio set page offers, computed from photos the owner chooses: a roller kind's hue band,
 outline and pixel height from a shot of the roller alone; the contact shadow's radius and density from three or more
-roller-free shots; the reference white from the plate or typed by the person.
+roller-free shots; the reference white from the wide plate or typed by the person (N14: there is no plate per shot).
 **Not here:** the page (SC8); any change to finders or methods themselves.
 
 ## Read first
@@ -35,7 +35,7 @@ what to buy, §White studio, day 1 · book `10M` MC-SR9 §1, §3, MC-SR10 §1, �
 
 ## Core mechanisms (the only functions that may have unit tests)
 `imaging::studio::calibrate::{measure_roller(rendition, mask) -> RollerMeasure, fit_contact_shadow(shots) ->
-ContactShadow, measure_white(plate_rendition, set_region) -> [f64; 3]}`.
+ContactShadow, measure_white(wide_plate_rendition, set_region) -> [f64; 3]}`.
 
 ## Tasks (in order)
 1. `roller_kind_calibrate(kind_id, photo_id)`: on a native photo of the roller alone, the Subject mask is the roller:
@@ -47,8 +47,9 @@ ContactShadow, measure_white(plate_rendition, set_region) -> [f64; 3]}`.
    one `(radius_px at analysis size, density)` to the floor's darkening around the contact points (the lowest points of
    the Subject mask's bottom segments) by least squares on `1 − density · g(d)`; saved as a new `studio_calibration`
    revision. Fewer than 3 → refused.
-3. `reference_white_measure()`: the median linear colour of the set region on the wide plate (or of the shot plate's
-   floor without a wide plate); saved to `studio_sets.reference_white` (set revision + 1). The typed value goes through
+3. `reference_white_measure()`: the median linear colour of the set region on the set's current wide plate; saved to
+   `studio_sets.reference_white` (set revision + 1). Without a wide plate it is refused ("Take the wide plate first,
+   or set the white by hand"; N14: no shot plate to fall back on). The typed value goes through
    SC5's `studio_set_reference_white`.
 4. Each change is a new revision, so following photos' decision keys change and they are re-cleaned (SC6); published
    photos keep theirs.
@@ -64,6 +65,7 @@ ContactShadow, measure_white(plate_rendition, set_region) -> [f64; 3]}`.
 | SC7·C2(a) | `fit_contact_shadow` (unit) | three synthetic shots whose floor is darkened by `1 − 0.3 · g(d)` with radius 12 px around each foot | density 0.3 ± 0.02, radius 12 ± 1 px | 10L MC-SR5, MC-SR10 §5 |
 | SC7·C2(b) | `contact_shadow_calibrate` | two photos; three photos | refused ("Choose at least three photos of pieces without rollers"); a new `studio_calibration` revision | 10L MC-SR5 |
 | SC7·C3(a) | `reference_white_measure` | a wide plate whose set region is linear (0.82, 0.80, 0.78) with noise | stored within 1 % per channel; the set's revision + 1 | 10L MC-SR5 |
+| SC7·C3(b) | same | a set without a wide plate | refused with the sentence; `reference_white` and the set's revision unchanged | 10L MC-SR5 (N14), SR17 |
 | SC7·C4(a) | after each of the three calibrations, with photos `following` and pinned | — | the following photo's decision key changes and it is re-cleaned after `tick`; the pinned photo's key, file and output are unchanged | 10L MC-SR5 "published ones keep theirs", MC-SR11 §3, §6 |
 | SC7·C4(b) | a cleaned roller photo after the contact-shadow calibration | density 0.3 stored | the floor at each foot's contact point is darker than before the calibration by the factor 0.7 (± 0.02); the audit passes | MC-SR10 §5, 10L SR6 |
 
@@ -80,5 +82,6 @@ ContactShadow, measure_white(plate_rendition, set_region) -> [f64; 3]}`.
 ## Notes
 - The real calibration shots (each roller kind alone; three or more pieces without rollers) are taken on the studio's
   first day (10L §White studio, day 1).
+- N14 (2026-12-20): the reference white comes from the wide plate only; C3(b) added.
 
 ## Review log
