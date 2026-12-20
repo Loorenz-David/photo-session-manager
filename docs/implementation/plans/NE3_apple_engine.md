@@ -2,7 +2,7 @@
 phase: NE3_apple_engine
 title: The Apple adapter crate — RAW stage on Apple's RAW engine with the decoder pinned, the camera baseline, one render geometry per purpose, the analysis rendition and the Subject mask, bound in the app
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-20 AMENDMENTS_REQUIRED; L1–L19 folded in Amendments v2 by the orchestrator; no new round)
 implementer: default
 depends_on: [NE2_engine_ports_and_lane]
 ---
@@ -117,5 +117,56 @@ other source until retired; repo map row), `docs/guide/02_architecture.md` (the 
   (C4(a) asserts our "no instance → zeros" rule, not what Vision finds).
 - Rule 13: no row pins the owner's camera model, a file name or a pixel value of a real photo.
 - IP6: orientation 6/8 is unprobed; C1(d) fixes our arithmetic only. Try-out step 5 collects the fact.
+
+## Amendments v2 (projection r0, 2026-12-20; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE3_apple_engine_projection_r0.md` (L1–L19). Every proposed routing is accepted as
+written there, with the recommended option where it offers two; the points below are the binding wording.
+
+- **L1 (scene-linear develop; book 10K MC-ND2 step 1, 10M MC-ND16 §A.2).** Every float property of the RAW filter is
+  **set explicitly** on every filter, and the values are listed in `lib.rs`'s doc comment (they belong to
+  `DEVELOP_ENGINE_VERSION`): `boostAmount = 0`, `localToneMapAmount = 0`, `boostShadowAmount`, `contrastAmount`,
+  `extendedDynamicRangeAmount` at stated neutral values. The `LinearFrame` is scene-linear; tone comes from the baseline
+  tone curve and the look (NE7). Try-out step 2 reads: "flat, low contrast: the look adds tone in a later phase".
+  NE5's native preview stays flat until NE7 (note carried to NE5).
+- **L2.** Seam: `psm_apple_engine::raw::apply_linear_chain(frame: &LinearFrame, baseline: Option<&ResolvedBaseline>)
+  -> Result<LinearFrame>` (`pub`, class B); `develop` builds its `linearSpaceFilter` through the same function. C3's
+  Boundary is this function.
+- **L3.** C3 fixture: an RGBA half-float image whose values are exactly representable in half, in the seam's colour
+  handling (extended linear sRGB tag, or untagged with colour management off: record which), compared in the
+  `LinearFrame`'s own units. C3(a) and C3(c) bit-equal; C3(b) bit-equal to the permuted input.
+- **L4.** Convention `out_i = Σ_j m[i][j] · in_j` (row *i* = output channel *i*). C3(b) uses the cyclic permutation
+  `[[0,1,0],[0,0,1],[1,0,0]]` (r←g, g←b, b←r).
+- **L5.** New row **C6(c)** (class C): one recipe with the cyclic-permutation baseline vs `baseline: null`, purpose
+  preview → the previews differ.
+- **L6.** C7(a) adds: "and at least one value is non-zero".
+- **L7.** Task 5: Vision's three "nothing found" shapes (nil results, empty array, observation with empty
+  `allInstances`) give the all-zero mask; a perform or scaled-mask error is `Err`, never zeros.
+- **L8 (delegated, recommended).** The Subject mask's float → 8-bit rule is soft, `round(clamp(v,0,1)·255)`; part of
+  `DEVELOP_ENGINE_VERSION`; recorded in `lib.rs`.
+- **L9.** C6(a): output pairs (16-bit) compare `|a−b| ≤ 257`; preview pairs compare 8-bit values as written.
+- **L10.** `run()` calls `bind_platform_engine(&app.develop)`: on macOS it builds `AppleEngine`/`AppleAnalysis` and
+  calls `set_engine`; on an error it keeps `NoEngine`. Add `DevelopRuntime::identity() -> Result<EngineIdentity>`;
+  `crates/integrations/src/develop/mod.rs` and `apps/desktop/src-tauri/src/ne_tests.rs` (with its
+  `#[cfg(test)] mod ne_tests;` line) join Files. C8(a): the test builds `TestApp`, calls the same function, and asserts
+  `identity()` is the adapter's (`adapter`, `raw_decoder = "8"`).
+- **L11.** `AppleEngine::new()` and `identity()` make no Core Image or Vision call; the `CIContext` and the Vision
+  request are created lazily at `warm_up` or first use; `identity()` reads constants and the OS build only.
+- **L12.** The decoder set on the filter is the adapter's constant `RAW_DECODER = "8"` (the one `identity()` reports);
+  `recipe.engine` only feeds the key. C1(a)'s input loses "the identity's decoder".
+- **L13.** Fixed control → property table: `noise_luma→luminanceNoiseReductionAmount`,
+  `noise_colour→colorNoiseReductionAmount`, `noise_detail→detailAmount`, `moire→moireReductionAmount`,
+  `sharpening_amount→sharpnessAmount`; `sharpening_radius`/`threshold` are NE7's (ignored here). Only the scale stays
+  delegated (monotonic, 0 = off, always set explicitly).
+- **L14.** Not here: the baseline's tone curve (NE7's curve stage) and LUT (not in the first build); NE3 ignores both.
+- **L15.** C5(a) reads: `camera_key(make, model)` ≠ `UNKNOWN`; `f35` is `Some(> 0)`; `orientation` in 1…8; the
+  as-shot temperature is `Some(> 0)`. (Size is proven by C5(b), C5(c).)
+- **L16 (delegated).** Field types of `RawStageParams` are the implementer's; tests compare with the same expression
+  type (e.g. `31.0_f32/100.0`); "as shot" = `None`.
+- **L17 (delegated).** `libc` may be a macOS dependency; `image` and `serde_json` may be dev-dependencies; record them.
+- **L18.** Task 8: `run()` binds the platform engine after `App::open`; the lane is already started there and re-warms
+  on `set_engine`. No `start_lane` call.
+- **L19.** `ne_tests.rs` asserts `raw_decoder = "8"` and `adapter`, never the Vision string (H7 grep).
+- **Real RAW for class C rows:** the orchestrator provides `PSM_TEST_RAW` (an A7R V landscape RAW outside the repo).
+  Never write its path into a committed file; refer to it as `$PSM_TEST_RAW`.
 
 ## Review log

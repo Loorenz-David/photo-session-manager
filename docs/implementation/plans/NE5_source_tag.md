@@ -88,4 +88,9 @@ None.
 - The shown source is never stored and never sent to the backend: no command exists for it.
 - The phone keeps showing each photo's own source; no phone file changes.
 
+## Orchestrator note (2026-12-20, from NE3 projection L1)
+The native develop is scene-linear (no Apple tone boost). Until NE7 adds the baseline tone curve and the look, the
+native preview looks flat and low in contrast next to Capture One's. The try-out says so; the comparison of the look
+itself starts after NE7.
+
 ## Review log
