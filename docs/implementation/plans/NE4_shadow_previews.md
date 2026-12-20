@@ -2,7 +2,7 @@
 phase: NE4_shadow_previews
 title: Native previews beside Capture One's — a develop row for every photo, a durable native render after each arrival at the lowest priority, files named per photo and render key, publish and export untouched
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-20 AMENDMENTS_REQUIRED; L1–L17 and criteria folded in Amendments v2 by the orchestrator; no new round)
 implementer: default
 depends_on: [NE3_apple_engine]
 ---
@@ -101,5 +101,64 @@ None new (the keys are NE2's; the resolve is NE1's).
 - Projection: MC-ND10's file-name rows against what `media_store.rs` can produce; PC-1's transaction claim against
   every place a photo row is created (arrival, import, copy, quick pictures, bring back: `grep -n "insert_photo\|NewPhoto"`).
 - M-ND6: the job runs at `background`, below everything else; no criterion measures the burst here (NE14's try-out does).
+
+## Amendments v2 (projection r0, 2026-12-20; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE4_shadow_previews_projection_r0.md` (L1–L17 and the criteria table). Every
+proposed routing there is accepted as written; the points below are the binding wording.
+
+**Tasks**
+- **L1.** The job source returns the spec **and** `g` (the row's `adjusted_gen` read when the row starts); the sink
+  receives `(photo_id, render_key, g, Finished)`; files are named from the rendered key; `rendered_gen = max(rendered_gen, g)`.
+- **L2.** The sink commits only when the rendered key equals the row's current `render_key`; otherwise it writes
+  nothing (temp files removed) and the row ends `done`.
+- **L3.** When `resolve` changes the render key, `shadow_previews` is on and the row's source is `capture_one`, it
+  queues one `develop_native` row at `background` in the same transaction as the counter.
+- **L4.** The arrival transaction writes the `photo_develop` row (gens 0) and, when on, the job; the job's source calls
+  `DevelopService::resolve` (one `raw_info`, then cached) and builds the spec from the stored recipe. A first resolve
+  counts as a render-key change (`adjusted_gen` 0 → 1).
+- **L5.** While `photos.raw_hash` is NULL the source fails with a retryable `hash_pending`; it never resolves with an
+  empty hash.
+- **L6.** `analysis_key`'s size = `raw_info` scaled to `PREVIEW_LONG_EDGE` with the lane's rounding; one shared
+  function (placement delegated), no second copy.
+- **L7.** After a commit, delete the row's previous `preview_path` / `thumbnail_path` only when they differ from the new
+  ones; never touch another `uid12`.
+- **L8.** Each App build installs the real develop-job hooks on `bind`; `TestApp` no longer installs the stand-in by
+  default; NE2 rows that need it opt in explicitly. `crates/testkit/tests/suite/native/ne2_lane.rs` joins Files (edits
+  listed under Deviations).
+- **L9.** The switch takes effect without a rebuild: a setter on the arrival service from `apply_settings`, or the job
+  and arrival read the current setting (implementer's choice, recorded).
+- **L10.** All four creation paths write the row in their own transaction: `arrival_insert`, `photo_insert_or_get`,
+  `StoreTx::copy_photo`, `bring_back`. A copy's row: `source` = the original's, `following`, gens 0 (NE6 copies
+  overrides, `look_id`, `by_hand`). `crates/core/src/services/review.rs` joins Files if a core edit is needed.
+- **L11.** In NE4, `resolve` leaves a `pinned` row unchanged and queues nothing; the startup check skips pinned rows.
+- **L12.** No row is queued while the runtime has no engine; a row meeting `EngineUnavailable` ends `failed`
+  (`engine_unavailable`), not retried; the startup check re-queues once an engine exists.
+- **L13.** Shadow previews stay **on** in `TestApp` by default. Existing tests that now see an extra `develop_native`
+  row or a failed fake `raw_info` are declared-addition deviations, listed in the handoff.
+- **L14.** Startup check: a row with `preview_path` set whose preview **or** thumbnail is missing, photo not
+  `RawMissing`, session not cleared, not pinned, switch on → one `develop_native` row unless one is already
+  `queued`/`retry` for that photo.
+- **L15–L17 (delegated; record under Assumptions).** `development` patch: given fields replace stored ones; `source`
+  accepts only `capture_one`/`native`, stored, read by nothing before NE12. A row starting while the switch is off ends
+  `done` without an engine call. Thumbnail size, JPEG quality, caches and the check's placement stay delegated; a new
+  `photo_develop` column is named in the handoff for master plan §4.4.
+
+**Criteria (rows reworded)**
+- **C1(a).** Input: the test installs, through its own connection, a trigger `BEFORE INSERT ON photo_develop …
+  RAISE(ABORT)`, then an arrival. Outcome: the arrival returns an error; `photos` has no row for the RAW;
+  `photo_develop` is empty.
+- **C2(a).** The arrival is of a `SyntheticScene` RAW written into the session's capture folder (`watcher_event` /
+  `import`). Outcome clause: "the `develop_native` job row's payload has `lane_purpose = "background"`".
+- **C2(c).** Compare after replacing each app's root with a placeholder; job rows compared on `(kind, status,
+  attempts, payload, relativised target)`, `develop_native` excluded.
+- **C3(a).** Input: copy → set the target session's layer → `resolve` both → `tick`. Outcome adds: both files exist
+  after both renders.
+- **C4(a).** Lane thread started, `fake_engine.hold()`: while held, the old file exists and `preview_path` is the old
+  one; after `release`, the new file exists, the old one is gone, `adjusted_gen = 2`.
+- **C6(b).** "Capture One flow unaffected" = after the hook, `adjusted_preview_path` and `raw_state.rendered_gen`
+  equal those of the same arrival with shadow previews off; `tick(≥ 1000)` for the backoff.
+- **C7(a).** "The file exists again once the lane has served the row" (wait, as NE2·C8(a) does).
+- **C8(a).** Assert `prepare` returns `PreparedSettings::Simple`, and after `apply_settings` (off) a new arrival
+  queues no `develop_native` row.
 
 ## Review log
