@@ -266,7 +266,15 @@ fn ne7_c2c_known_tonal_answers() {
         None,
     );
     assert!((0..12).all(|x| pixel(&red_zero, x)[0] == 0));
-    let black = finished(colour_frame(), recipe(&[("black", json!(100))]), None);
+    let black_frame = LinearFrame {
+        width: 12,
+        height: 1,
+        pixels: LinearPixels::Rgba16Float(
+            [half(0.03125), half(0.03125), half(0.03125), half(1.0)].repeat(12),
+        ),
+        white_balance: (5500, 0),
+    };
+    let black = finished(black_frame, recipe(&[("black", json!(100))]), None);
     assert_eq!(pixel(&black, 1), [0, 0, 0]);
     let white = finished(colour_frame(), recipe(&[("white", json!(-100))]), None);
     assert_eq!(pixel(&white, 4), [255, 255, 255]);

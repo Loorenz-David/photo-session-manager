@@ -204,3 +204,4 @@ Background carry colour balance and the colour editor). Every other proposed rou
     the end; C2–C4 outcomes unchanged. Files: `crates/apple-engine/src/{raw,tonal,kernels,context,params,lib}.rs`,
     `src/kernels/*.metal`, `tests/engine/frameworks.rs`, `docs/guide/02_architecture.md`.
   - *Notes:* 7, in `backlog.md` under NE7.
+- **2026-12-20 fix r2 (codex): BLOCKED.** Corrected F1's C2(c) black-level fixture to use an encoded input below 0.25 (linear 0.03125). The named Apple framework test compiled but cannot execute in this sandbox: `CIContext.contextWithOptions` returned null before the assertion. F2 remains unresolved; the GPU reroute was not completed, so the tracker stays `CHANGES_REQUESTED`. Handoff: `handoffs/implementer/handoff_NE7_adjustment_stack_fix_r2.md`.
