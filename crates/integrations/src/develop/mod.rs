@@ -8,8 +8,8 @@ use jobs::{DevelopJobHooks, Payload};
 use psm_core::{
     Error, Result,
     domain::develop::{
-        DevelopCompletion, Finished, LanePurpose, LaneRequest, PREVIEW_LONG_EDGE, RawInfo,
-        RenderPurpose, RenderSpec,
+        DevelopCompletion, EngineIdentity, Finished, LanePurpose, LaneRequest, PREVIEW_LONG_EDGE,
+        RawInfo, RenderPurpose, RenderSpec,
     },
     mechanisms::{
         develop::{engine_requests, spec_render_key},
@@ -147,6 +147,12 @@ impl DevelopRuntime {
         };
         self.engine_generation.fetch_add(1, Ordering::SeqCst);
         self.check_identity()
+    }
+
+    /// The bound engine's identity (MC-ND11 §1); `EngineUnavailable` while none is bound.
+    pub fn identity(&self) -> Result<EngineIdentity> {
+        let engine = lock(&self.engines).develop.clone();
+        engine.identity()
     }
 
     pub fn analysis(&self) -> Arc<dyn Analysis> {

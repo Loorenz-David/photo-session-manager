@@ -4,6 +4,8 @@ mod alerts;
 mod commands;
 #[cfg(test)]
 mod mt_tests;
+#[cfg(test)]
+mod ne_tests;
 mod screen_lock;
 pub mod search_window;
 mod state;
@@ -3862,10 +3864,24 @@ pub fn asset_scope_dirs(paths: &AppPaths) -> Vec<std::path::PathBuf> {
     ]
 }
 
+/// NE3 (book `10K` NS1, MC-ND15 §5): binds Apple's engine and analysis to the process's develop
+/// lane. The lane was started by `App::open` and warms the new engine itself. On an error (or a
+/// platform without Apple's frameworks) the lane keeps `NoEngine` and Health says so.
+pub(crate) fn bind_platform_engine(develop: &psm_integrations::develop::DevelopRuntime) {
+    let bound = psm_apple_engine::AppleEngine::new().and_then(|engine| {
+        let analysis = psm_apple_engine::AppleAnalysis::new()?;
+        develop.set_engine(Arc::new(engine), Arc::new(analysis))
+    });
+    if let Err(error) = bound {
+        tracing::warn!(%error, "photo engine not bound");
+    }
+}
+
 pub fn run() {
     let paths = AppPaths::from_env_or_default();
     let (_logging, app) =
         open_logged(paths, psm_integrations::App::open).expect("open Session Manager data");
+    bind_platform_engine(&app.develop);
     let builder = specta_builder();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

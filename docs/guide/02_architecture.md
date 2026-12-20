@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE2)
+## Native development (NE1–NE3)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -42,6 +42,21 @@ when it changed) and sets Health `engine` while no engine is bound. In tests `Te
 `FakeDevelopEngine`/`FakeAnalysis` (`testkit/src/fake_develop.rs`, scenes from
 `SyntheticScene`) and `tick` drains the lane (`TestDevelop::pump` steps it); with a lane thread
 started `pump` is a no-op.
+
+**The Apple engine (NE3; book `10K` NS1, `10M` MC-ND11, MC-ND12 §1, §3).** `crates/apple-engine` implements
+both ports on Apple's frameworks: `raw.rs` builds one `CIRAWFilter` per develop with the decoder pinned to
+`RAW_DECODER` (`"8"`), lens correction on, every float property set explicitly (scene-linear: boost, shadow
+boost, local tone map, contrast, EDR all 0), exposure, white balance (absent = as shot) and the detail amounts
+from the recipe (`params.rs`, pure), the camera baseline's matrix on the filter's linear-space hook
+(`apply_linear_chain` is the same chain on a frame); one geometry per purpose (preview 2560 on the long edge,
+output full size, never in bands). The linear frame is half-float extended linear sRGB; `finish` encodes sRGB
+8-bit (preview) or 16-bit (output); the tonal stack joins in NE7. `context.rs` holds the one `CIContext`
+(working space extended linear sRGB, format `RGBAh`), made lazily. `vision.rs`: the analysis rendition and the
+Subject mask (`VNGenerateForegroundInstanceMaskRequest` revision 1, soft 8-bit, nothing found → zeros). The
+identity is `{adapter: DEVELOP_ENGINE_VERSION, raw_decoder, vision, os_build}`; `lib.rs`'s doc comment lists
+everything `DEVELOP_ENGINE_VERSION` fixes. **PC-6:** the adapter returns pixels and never writes a product
+file. The desktop app's `run()` calls `bind_platform_engine(&app.develop)` after `App::open` (the lane is
+already started and re-warms on `set_engine`); on an error it keeps `NoEngine`.
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

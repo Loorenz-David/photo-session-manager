@@ -17,6 +17,7 @@ psm-core = { path = "../../../crates/core" }
 psm-infra = { path = "../../../crates/infra" }
 psm-integrations = { path = "../../../crates/integrations" }
 psm-research = { path = "../../../crates/research" }
+psm-apple-engine = { path = "../../../crates/apple-engine" }
 tauri = { version = "2", features = ["specta", "protocol-asset", "unstable"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"

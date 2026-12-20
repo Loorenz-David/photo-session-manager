@@ -11,9 +11,10 @@ summarises and points; it never replaces the authorities below. Keep it current 
    publish. Two Macs: a studio/dev Mac and a work Mac; no server, no accounts.
 2. A **Sony camera** delivers RAWs over Wi-Fi FTP or USB-C through a C++ helper process (the
    *camera sidecar*, Sony SDK never in the repo) or through Capture One's tether.
-3. **Capture One** does all image development; the app drives it only through its AppleScript
-   dictionary (`osascript`, JXA). The app's own pixel work is limited to framing (crop, turn,
-   straighten, resize, JPEG encode) from Capture One's master.
+3. The app **develops RAWs itself** (book `10K`, from NE3) through its own engine behind ports: Apple's
+   RAW engine and Vision live only in `crates/apple-engine`. **Capture One** is the other development
+   source until it is retired (driven only through its AppleScript dictionary, `osascript`, JXA); a
+   Capture One photo is still framed (crop, turn, straighten, resize, JPEG encode) from its master.
 4. **Shopify** (Admin GraphQL, custom app) receives product, gallery, metafields, damage report,
    inventory. Nothing is written without a recorded confirmation (H1).
 5. Everything platform-specific lives behind ports in adapters; core knows Item, Session, Photo,
@@ -80,6 +81,9 @@ crates/research/    psm-research  the research engine, isolated: domain, config,
                                   tests/engine/. App code reaches it through api.rs (ResearchApi) and the wiring in crates/integrations/src/lib.rs
 crates/research-tool/ psm-research-tool  dev-Mac CLI, bin `psm-research`: probes, benchmarks, accept, score-accept, report, replay;
                                   tests in tests/tool/. Nothing in the app depends on it
+crates/apple-engine/ psm-apple-engine  the Apple adapter (NE3): AppleEngine (DevelopEngine) and AppleAnalysis (Analysis)
+                                  on Core Image's RAW filter and Vision; every Core Image/Vision/Metal call (H7); returns pixels,
+                                  writes no product file (PC-6); own tests tests/engine/ (classes A/B/C); example develop_check
 crates/testkit/     psm-testkit   TestApp harness, fakes (Capture One, commerce, transport, secrets, processes, sleep, direct camera),
                                   fake_sidecar binary, fixtures; tests/suite/ = ALL behaviour tests (one program, one module per phase)
 apps/desktop/src-tauri/           Tauri app psm-desktop: commands/, state.rs, lib.rs (specta builder, event bridge, run()), build.rs

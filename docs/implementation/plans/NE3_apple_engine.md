@@ -8,7 +8,7 @@ depends_on: [NE2_engine_ports_and_lane]
 ---
 # NE3 — The Apple engine (book `10M` MC-ND11, MC-ND12 §1, §3, MC-ND13 §1; `10K` NS1, MC-ND2 step 1, MC-ND6)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-20, opus; `crates/apple-engine` + `run()` binding; NE3 16/16 adapter tests incl. class B and C on `$PSM_TEST_RAW`, `ne3_c8a` green; workspace suite, clippy, fmt, typecheck, npm test green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE2_engine_ports_and_lane.md` reads APPROVED.)
@@ -170,3 +170,54 @@ written there, with the recommended option where it offers two; the points below
   Never write its path into a committed file; refer to it as `$PSM_TEST_RAW`.
 
 ## Review log
+
+### 2026-12-20 — implement r1 (Claude Opus 5.5, `pipeline-implementer`)
+**Built.** `crates/apple-engine` (`psm-apple-engine`): `params.rs` (pure: `raw_stage`, `rendition_stage`, `scale_for`,
+`preview_size`, `RAW_DECODER = "8"`, the neutral constants, the detail-amount table), `context.rs` (the one lazy
+`CIContext`, working space extended linear sRGB, working format `RGBAh`), `info.rs` (`raw_info`), `raw.rs` (`develop`,
+`finish`, `pub apply_linear_chain`; the baseline's `CIColorMatrix` hung on `linearSpaceFilter` through the same
+`linear_chain` function), `vision.rs` (`rendition`, `subject_mask`), `lib.rs` (`AppleEngine`, `AppleAnalysis`,
+`DEVELOP_ENGINE_VERSION = 1`, `VISION_REQUEST`, identity with `os_build` from `sysctl kern.osversion`; the doc comment
+lists every value version 1 fixes). `examples/develop_check.rs`. `DevelopRuntime::identity()` (L10).
+`bind_platform_engine` in the desktop `lib.rs`, called in `run()` right after `App::open` (L18: no `start_lane`).
+Guide README line 3 + repo map, `02` §Native development, `03` H3 row and the H7 grep note, `05` test commands.
+
+**Commands and results** (this session, dev Mac, macOS 25F84; `PSM_TEST_RAW` = the orchestrator's A7R V RAW, outside
+the repo): `PSM_APPLE_TESTS=1 cargo test -p psm-apple-engine` → 16 passed (class A 5, B 4, C 7; 10.2 s); the
+frameworks were not refused in this session. `cargo test -p psm-desktop --lib ne_tests::` → 1 passed.
+`cargo run -p psm-apple-engine --example develop_check -- $PSM_TEST_RAW <scratch> --full` → decoder 8, 9504 × 6336,
+orientation 1, preview develop 366 ms + finish 9 ms (warm), repeat preview byte-equal, rendition 373 ms, mask 66 ms
+(2560 × 1707, 5 % set), full size 514 ms + 154 ms; preview upright and lens-corrected, mask aligned with the
+foreground (looked at by eye).
+
+**Judgment calls (delegated choices).**
+- Neutral tone settings (L1): `boostAmount`, `boostShadowAmount`, `localToneMapAmount`, `contrastAmount`,
+  `extendedDynamicRangeAmount` all 0. Gamut mapping and highlight recovery set explicitly on (the filter's defaults).
+  `baselineExposure` and `shadowBias` are left at the decoder's per-camera values (they are the camera calibration of
+  the pinned decoder; they move only with `raw_decoder` / `os_build`). Probed defaults on the test RAW: boost 1,
+  boost shadow 0.9, local tone map 0 (unsupported), EDR 0, contrast 0, sharpness 1, colour NR 0.5.
+- Detail scale (L13): noise, detail, moiré = control / 100; sharpening = control / 1000; all set explicitly (recipe
+  default 0 = off).
+- `LinearFrame` = `Rgba16Float` (half), extended linear sRGB; C3's fixture is tagged extended linear sRGB (L3).
+- Analysis rendition's neutral settings = the develop's neutral RAW stage (exposure 0, as shot, detail amounts 0,
+  scene-linear tone), sRGB RGBA8 at the preview geometry.
+- `os_build` from `sysctlbyname("kern.osversion")` (`libc`, L17), cached per process.
+- Oriented size = the RAW filter's output extent at scale 1 with lens correction on (= `nativeSize` for orientation
+  1, IP5; oriented by construction for 6/8, which stays unprobed: try-out step 5).
+- A preview's bounds are the `preview_size` rectangle at the extent's origin over the image clamped to its extent, so
+  a fractional extent edge is never transparent (on the test RAW the extent is exactly 2560 × 1707).
+- `warm_up` makes the context, loads the RAW engine's camera list and runs the mask request once on a 64 × 64 grey
+  image (warm-up 362 ms in the example, after the first process start).
+- Dependencies: `objc2-core-foundation` added to the crate's macOS list (needed for `CGRect`/`CGSize`/`CFString`);
+  `libc`; dev `image` (jpeg, png) and `serde_json`. No new package in `Cargo.lock` besides `psm-apple-engine` (only
+  feature unification of crates already locked).
+
+**Deviations.** None from the rows. Tracker actor is `opus` (the session ran on Claude Opus 5.5; the prompt template
+says `codex`). No red baseline was recorded before the production code (tests written after the first compile).
+
+**Suite notes.** The one full run (`cargo test --workspace --no-fail-fast`, stdout to a file) had 4 red in the suite
+program: `ucn_settings_log::ucn_c4a/b/c` ("Bad file descriptor", the §7.7 descriptor case) and
+`p29_master_and_output_render::c8b…` (`NotFound("job-2")`, a Capture One render job; no file of this phase is on its
+path). Re-run in the foreground: `cargo test -p psm-testkit --test suite -- p29_master_and_output_render::
+ucn_settings_log::` → 29 passed. `p01_storage_identity::c1a` (NE2's note) was green.
+

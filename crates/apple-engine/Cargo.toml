@@ -1,0 +1,37 @@
+[package]
+name = "psm-apple-engine"
+version.workspace = true
+edition.workspace = true
+# The adapter's own tests are one program (master plan native §4.1, §7.4).
+autotests = false
+
+[lib]
+name = "psm_apple_engine"
+
+[dependencies]
+psm-core = { path = "../core" }
+
+# Every Core Image, Vision and Metal call lives here (H7, master plan native §4.1).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-image = "0.3.2"
+objc2-core-graphics = "0.3.2"
+objc2-core-video = "0.3.2"
+objc2-vision = "0.3.2"
+objc2-image-io = "0.3.2"
+objc2-metal = "0.3.2"
+libc = "0.2"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+serde_json.workspace = true
+
+[[test]]
+name = "engine"
+path = "tests/engine/main.rs"
+
+[[example]]
+name = "develop_check"
+path = "examples/develop_check.rs"
