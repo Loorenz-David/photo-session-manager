@@ -8,7 +8,7 @@ depends_on: [NE2_engine_ports_and_lane]
 ---
 # NE3 — The Apple engine (book `10M` MC-ND11, MC-ND12 §1, §3, MC-ND13 §1; `10K` NS1, MC-ND2 step 1, MC-ND6)
 
-**Tracker:** IMPLEMENTED (2026-12-20, opus; `crates/apple-engine` + `run()` binding; NE3 16/16 adapter tests incl. class B and C on `$PSM_TEST_RAW`, `ne3_c8a` green; workspace suite, clippy, fmt, typecheck, npm test green)
+**Tracker:** APPROVED (2026-12-20, opus; review r1 APPROVED_WITH_NOTES: 17 rows verified, class A/B/C 16/16 on `$PSM_TEST_RAW` re-run by the reviewer, `ne3_c8a`, clippy, fmt, typecheck green, H7 grep clean; 4 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE2_engine_ports_and_lane.md` reads APPROVED.)
@@ -221,3 +221,42 @@ program: `ucn_settings_log::ucn_c4a/b/c` ("Bad file descriptor", the §7.7 descr
 path). Re-run in the foreground: `cargo test -p psm-testkit --test suite -- p29_master_and_output_render::
 ucn_settings_log::` → 29 passed. `p01_storage_identity::c1a` (NE2's note) was green.
 
+
+### 2026-12-20 — review r1 (Claude Opus 5.5, `pipeline-reviewer`): APPROVED_WITH_NOTES
+**Gate:** Tracker IMPLEMENTED; checkpoint `5cf48442` exists. **Perimeter:** `git show --stat 5cf48442` = the handoff's 23
+paths (the plan's Files list plus L10's `crates/integrations/src/develop/mod.rs` and `ne_tests.rs`); nothing extra or
+missing. HEAD `88d76563` adds only the implement handoff and this review's prompt.
+
+**Commands and results** (dev Mac, macOS 25F84, one at a time, foreground; master plan §7.4 class C record):
+`PSM_APPLE_TESTS=1 PSM_TEST_RAW=$PSM_TEST_RAW cargo test -p psm-apple-engine` → 16 passed (A 5, B 4, C 7; 7.75 s; no
+`skipped` line). `cargo test -p psm-desktop --lib ne_tests::` → 1 passed. `cargo clippy --workspace --all-targets -- -D
+warnings` → exit 0. `cargo fmt --all -- --check` → exit 0. `npm run typecheck` → exit 0. H7 grep over core, infra,
+integrations, src-tauri src → no match. Full suite: the implementer's stamp stands (4 red re-run green in the
+foreground; none on this phase's paths).
+
+**Variation (new evidence).** `develop_check` on a second A7R V RAW (not `$PSM_TEST_RAW`, a session RAW under the
+owner's Downloads, only read) with `--full`: decoder 8, 9504 × 6336, orientation 1, warm preview 388 ms + 9 ms, repeat
+preview byte-equal, rendition 386 ms, mask 70 ms (40 % set), full 532 + 210 ms; preview upright, flat, lens-corrected;
+mask aligned with the piece (looked at). Portrait search: Spotlight finds 1 629 `.ARW` under `~`, none portrait
+(`kMDItemOrientation = 1` → 0 hits), so IP6 remains the owner's try-out step 5.
+
+**Verified correct.** C1(a)–(d): `params::raw_stage`/`scale_for`/`preview_size` are pure and the tests compare exact
+values (tint −20 → −2.0, as-shot = `None`, 2560 × 1707 and 1707 × 2560 by integer rounding half up). C2(a): identity
+compared as the whole canonical object against `sw_vers -buildVersion`; `new()`/`identity()` touch no framework (L11:
+`os_build` via `sysctlbyname`, context and Vision lazy). C3(a)–(c): `apply_linear_chain` is the same `linear_chain`
+`stage_image` hangs on `setLinearSpaceFilter`; fixture tagged extended linear sRGB = the working space, half-exact
+values, bit-equal compares; the cyclic matrix follows L4's row convention. C4(a): `subject_mask` returns zeros for the
+three L7 "nothing" shapes and `Err` on a perform or scaled-mask error. C5(a)–(c), C6(a)–(c), C7(a): exact row shapes,
+L9's 257 tolerance on the 16-bit pair, L6's non-zero clause, L5's baseline-vs-null row. C8(a): `run()` calls
+`bind_platform_engine(&app.develop)` right after `App::open` (L18, no `start_lane`); the test calls the same function on
+`TestApp::without_engine()` and observes identity and the Health `engine` entry disappearing; no Vision string (L19).
+Every float property L1 names is set on every filter; the L13 table is in `params.rs`; the decoder is pinned at `open`
+and refused when not offered. Defaults of the detail controls in core are 0, so "absent = off" matches the recipe's
+own defaults. H1–H8: no external write; RAWs opened read-only (H2); pixel work behind the ports (H3); H7 clean;
+`psm-core` gains no framework dependency (H8). Guide files updated (README line 3 + map, 02, 03, 05).
+
+**Findings:** none blocking. **Notes (backlog):** (1) `baselineExposure`/`shadowBias` left at the decoder's per-camera
+values (L1 says "every float property"; same bytes today, carry to NE7); (2) IP6 portrait still unprobed (no portrait
+RAW on this Mac); (3) `raw::stage_info` builds a `RawInfo` with `orientation: 1` and no camera facts, used only for
+the size (carry to NE7); (4) `p29…c8b` red once in the full run with `NotFound("job-2")`, green on re-run (watch).
+Mutation-probe files: none (flow §4). Scratch output: `/tmp/ne3_review_out/` only.
