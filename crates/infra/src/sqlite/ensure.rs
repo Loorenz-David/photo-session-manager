@@ -8,6 +8,33 @@ use psm_core::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
+pub fn ensure_develop_tables(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS camera_baselines (
+            camera_key TEXT NOT NULL, rev INTEGER NOT NULL, calibration TEXT NOT NULL,
+            tone_curve TEXT NOT NULL, chart_edition TEXT NOT NULL,
+            delta_e_mean REAL, delta_e_max REAL, created_at INTEGER NOT NULL,
+            PRIMARY KEY(camera_key,rev)
+        );
+        CREATE TABLE IF NOT EXISTS looks (
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL, reference_photo_id INTEGER,
+            removed_at INTEGER, created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS look_revisions (
+            look_id INTEGER NOT NULL, rev INTEGER NOT NULL, global TEXT NOT NULL,
+            subject TEXT NOT NULL, background TEXT NOT NULL, matched TEXT,
+            created_at INTEGER NOT NULL, PRIMARY KEY(look_id,rev)
+        );
+        CREATE TABLE IF NOT EXISTS session_develop (
+            session_id INTEGER NOT NULL, rev INTEGER NOT NULL, overrides TEXT NOT NULL,
+            created_at INTEGER NOT NULL, PRIMARY KEY(session_id,rev)
+        );
+        CREATE INDEX IF NOT EXISTS look_revisions_latest ON look_revisions(look_id, rev DESC);
+        CREATE INDEX IF NOT EXISTS session_develop_latest ON session_develop(session_id, rev DESC);
+        CREATE INDEX IF NOT EXISTS camera_baselines_latest ON camera_baselines(camera_key, rev DESC);"
+    )
+}
+
 fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
     let names = stmt.query_map([], |row| row.get::<_, String>(1))?;

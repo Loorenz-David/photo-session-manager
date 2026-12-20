@@ -8,7 +8,7 @@ depends_on: []
 ---
 # NE1 — Recipes (book `10M` MC-ND8; `10K` NS2, NS3, §Domain model)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-20, codex; 24/24 recipe rows pass; full gate has only documented sandbox-only process/Vision failures)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: 10K, 10L and 10M RATIFIED,
 changelog N10 and N13.)
@@ -103,3 +103,13 @@ In `crates/core/src/mechanisms/develop.rs`: `merge` (MC-ND8 §3), `resolve` (§4
   pinned photos are never rewritten. This phase ships schema 1.
 
 ## Review log
+
+- **2026-12-20, implement r1 (codex).** Added the schema-1 control registry, held-value layers, merge and resolve,
+  canonical JSON and SHA-256, EXIF camera key, and append-only SQLite revisions for looks, baselines and session trims.
+  All 24 NE1 criterion tests pass, as does `cr32_query_plans`; build, clippy, format, typecheck and UI tests pass.
+  The full Rust suite failed only on the documented `/bin/ps` sandbox process cases and Apple's Vision ANE model load.
+  Assumptions: held controls are JSON values in sorted maps; `look_revisions` stores only held values in its three
+  layers; Subject and Background use exposure, white balance, basic tonal sliders, saturation and curves; the wheel
+  is three RGB triples of whole steps −100…100; each colour-editor range has hue 0…359 and saturation/lightness
+  −100…100. The matched transform is stored as optional coefficients and fitted later. Deviation: appended the four
+  new tables to the shared query-plan test's `GROWING` registry, required by that guard.

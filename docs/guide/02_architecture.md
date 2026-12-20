@@ -1,6 +1,21 @@
 # 02 — Architecture: layers, crates, flows, persistence, events, frontend
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
+
+## Native development (NE1)
+
+`core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
+global, Subject, and Background controls; absent controls inherit, while an explicit default is
+held. `core/mechanisms/develop.rs` registers the controls, merges those three layers, resolves
+every control, writes canonical JSON bytes, and hashes them. The resolved recipe includes the
+matching camera baseline, engine identity, and analysis key. Look names and revision identifiers
+are excluded from the hash.
+
+`infra/sqlite/ensure.rs` installs `looks`, `look_revisions`, `camera_baselines`, and
+`session_develop`; `infra/sqlite/develop.rs` implements the `DevelopStore` port. `LooksService`
+validates writes. Changes insert a new numbered revision; an older revision is never rewritten.
+The photo's own layer, render engine, and UI arrive in later phases. The existing Capture One
+workflow continues to serve photos until the native source phase.
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

@@ -5,6 +5,7 @@ pub mod attribute;
 pub mod camera;
 pub mod composition;
 pub mod conversation;
+pub mod develop;
 pub mod dimension_guide;
 pub mod editing;
 pub mod illustration;

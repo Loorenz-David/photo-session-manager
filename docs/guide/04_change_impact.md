@@ -552,3 +552,9 @@ the writer may state (its request and its post-check) and when "New facts since 
 **UCp (the shipped writer instruction, 08C §7B.3).** The shipped writer instruction ↔ its frozen `_V<n>` text and
 `WRITER_DEFAULTS_VERSION`: a new shipped instruction freezes the old one, bumps the version and adds it to `from_slot`'s
 follow list (and an edited stored text is offered the new one through `Instruction.newer_shipped`).
+
+# Native recipe change impact (NE1)
+
+| If you change… | Check… |
+|---|---|
+| a photographic control | Add it to `core/mechanisms/develop.rs::CONTROLS` with an integer unit, range and default; update the Apple adapter's mapping when that phase exists; if canonical recipe bytes change, bump `RECIPE_SCHEMA` and migrate rather than rewriting pinned recipes (10M MC-ND8 §9). |

@@ -212,6 +212,8 @@ pub enum Error {
     /// SX5 (CR23; 10H §6): a session whose item is remote is never opened as the capture target.
     #[error("Bring this item back on the Mac to shoot it")]
     RemoteItem,
+    #[error("control_out_of_range: {0}")]
+    ControlOutOfRange(String),
 }
 
 impl Error {
@@ -371,6 +373,7 @@ impl Error {
             Error::BringBackRunning => "bring_back_running",
             Error::BringBackFailed { .. } => "bring_back_failed",
             Error::RemoteItem => "remote_item",
+            Error::ControlOutOfRange(_) => "control_out_of_range",
         };
         (code, data)
     }

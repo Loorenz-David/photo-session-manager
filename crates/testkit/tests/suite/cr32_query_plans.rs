@@ -28,6 +28,16 @@ pub const ROOTS: &[&str] = &[
 
 /// DB1 (e): tables that grow with work (table, why).
 pub const GROWING: &[(&str, &str)] = &[
+    (
+        "camera_baselines",
+        "a row per calibration revision for a camera",
+    ),
+    ("looks", "a row per look the owner creates"),
+    ("look_revisions", "a row per saved change to a look"),
+    (
+        "session_develop",
+        "a row per saved session adjustment revision",
+    ),
     ("jobs", "a row per background task (several per photo)"),
     ("photos", "a row per capture"),
     ("sessions", "a row per session (~60 a week)"),
