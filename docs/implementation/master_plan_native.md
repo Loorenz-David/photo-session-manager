@@ -561,3 +561,8 @@ Review log and the guide.
   dropped; `plates.kind = shot` and `CheckReason::CameraMoved` kept as reserved values; the methods default is
   `["surround"]`. Plans SC1–SC11 re-scoped (SC12 unchanged); SC10 keeps its id and becomes the wide plate on the phone.
   Criteria 226 → 226 (every phase still ≤ 8); criterion rows 460 → 463 (SC2 −1; SC4, SC7, SC8, SC11 +1 each).
+
+- **2026-12-20 orchestrator (owner N16, R55):** SC3, SC4 and SC6 must carry 10M MC-SR9 §8 (untrusted Subject mask:
+  removal still runs on found rollers; no location gate, shift, contact shadow or Subject/Background; reason
+  `mask_untrusted`, Check clean-up). The untrusted test itself is SC3's to define (evidence: backlog NE3 close-up check).
+  NE7's Subject/Background application honours the same flag once SC3 defines it.

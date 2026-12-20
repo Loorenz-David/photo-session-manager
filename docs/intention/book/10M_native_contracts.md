@@ -462,6 +462,12 @@ for each enumerated availability row is the first available in the set's order.
 
 ---
 
+8. **Untrusted Subject mask (owner N16, 10L SR18).** A photo's mask is *untrusted* when it cannot stand for the piece
+   (the rule is planned in SC3/SC4: e.g. the piece fills the frame, or the mask covers too little of it). Then: finders
+   still run and accepted roller regions are still rebuilt (`surround`); the location gate (§3) is skipped; the shift and
+   the contact shadow (MC-SR10 §4–§5) do not run; the audit protects only what lies outside the roller regions; Subject
+   and Background layers are not applied (MC-ND8); the status gains the reason `mask_untrusted` (Check clean-up).
+
 ## MC-SR10 — Decisions and pixels; the zone; the audit; the shift and the shadow (deepens MC-SR4; R-N6)
 
 1. **Decisions are cached.** `decision_key` = SHA-256 of canonical `{photo analysis_key, plate id and its analysis key
@@ -586,3 +592,4 @@ pixels.
 - **N15 (2026-12-20, owner).** Colour-editor ranges can turn a colour's hue (`shift` −180…180, beside `hue`,
   `saturation`, `lightness`); Subject and Background also carry colour balance and the colour editor (MC-ND8 §2;
   answers NE7 projection cards 1 and 2; R54).
+- **N16 (2026-12-20, owner).** Rollers removed in any scene; the untrusted-mask rule MC-SR9 §8 (R55).

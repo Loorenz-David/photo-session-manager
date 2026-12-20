@@ -1271,3 +1271,10 @@ N15. **2026-12-20 — Owner: the colour editor turns hues; Subject and Backgroun
 projection (two cards), the owner chose: (1) each colour-editor range can turn its colour's hue, as Capture One's
 editor does (`{hue, shift −180…180, saturation, lightness}`); (2) Subject and Background layers also hold colour
 balance and the colour editor. 10M MC-ND8 §2 and 10K §The adjustment set amended; R54. Status stays RATIFIED.
+
+N16. **2026-12-20 — Owner: rollers are removed in any scene.** Asked what to do on close-ups where the piece detection
+picked a hand and a tape measure, the owner answered that roller removal is targeted by the rollers' own settings, so
+it should work with hand-held shots and other objects in the scene; keeping roller-coloured things out of shot is the
+photographer's job ("like a green screen"). Skipping and marking Check clean-up is viable where the piece detection
+cannot be trusted. Recorded: 10L SR18, 10M MC-SR9 §8 (untrusted mask: removal still runs; no shift, contact shadow or
+Subject/Background; Check clean-up), R55. SC3/SC4/SC6 plans pick it up at their projection. Status stays RATIFIED.
