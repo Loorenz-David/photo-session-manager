@@ -8,7 +8,7 @@ depends_on: [NE1_recipes]
 ---
 # NE2 — Engine ports and the lane (book `10M` MC-ND15, MC-ND11 §1–§2, MC-ND10 §1, MC-ND12 §2; `10K` NS1)
 
-**Tracker:** IMPLEMENTED (2026-12-20, claude-opus as the runner's Codex fallback; NE2 19/19 rows, native:: + cr32 65/65, clippy/fmt/typecheck/npm test green; full suite 5004 passed, 1 pre-existing NE1 failure `p01_storage_identity::c1a` named in the handoff)
+**Tracker:** APPROVED (2026-12-20, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 20 declared files (`8fa783c4`); NE2 19/19, native:: + cr32 green, core lib 340, clippy/fmt/typecheck, health UI tests green; all 19 rows bite; H1–H8 hold; the one red suite test `p01_storage_identity::c1a` is NE1's (its four tables), outside this perimeter, routed to the orchestrator; 6 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE1_recipes.md` reads APPROVED.)
@@ -221,3 +221,51 @@ run was reviewed and largely rewritten (request shapes, job claiming, durability
   after 10 minutes ("Bad file descriptor", master plan §7.7); re-run in the foreground they pass.
 - H7 grep (`objc2_core_image|objc2_vision|CIRAW|VNGenerate` over core, infra, integrations, src-tauri): no match.
 
+
+### 2026-12-20 — review r1 (opus): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoint `8fa783c4` exists. `git show --stat 8fa783c4` = exactly the 20 declared
+files (Files list + L12's `crates/infra/src/sqlite/develop.rs`); no extra, none missing.
+**Checks run (HEAD `58cd9cfa`, production tree = `8fa783c4`).** `cargo test -p psm-testkit --test suite -- native::
+cr32_query_plans:: p01_storage_identity::`: 84 passed, 1 failed (`p01_storage_identity::c1a`, see below);
+`cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo fmt --all -- --check` clean;
+`cargo test -p psm-core --lib` 340 passed; `npm run typecheck` clean; `vitest src/features/health` 4 passed. The
+implementer's full-suite stamp stands.
+**`p01_storage_identity::c1a` (not an NE2 finding).** Its expected table set lacks exactly NE1's `looks`,
+`look_revisions`, `camera_baselines`, `session_develop` (left − right = those four); NE2 adds no table or ensure step.
+Red since NE1 (NE1's review ran no full suite); the fix is one line in a file outside NE2's perimeter. Routed to the
+orchestrator (backlog note 1).
+**Verified correct, row by row** (production code read, then its test; each test asserts an exact outcome that a
+wrong implementation changes):
+- C1(a)/(b)/(c): `LaneQueue::take_next` keys `(rank, display_index | seq, seq)`; tests assert exact served lists (C1(c)
+  uses photo ids 7, 5, 9 so an id-sorted queue fails; C1(b) fails under FIFO).
+- C2(a)/(b): `push` drops queued non-durable entries of the same `(photo, purpose)` only; exact served list and exact
+  completion list. C2(c): `step` checks `is_current` after the render; test holds k1 in flight on the lane thread and
+  asserts k1's completion never ran and k2 delivered.
+- C3(a): `claim_jobs` claims every due row into durable requests with `spec: None`; the spec is read by the source hook
+  in `step` at start; test changes the spec after the claim → served [1, 2], both rows `done`. C3(b): unclaimed row
+  survives `kill_and_restart`, served exactly once, row `done`; claimed-but-unserved rows are requeued by the existing
+  `requeue_running_jobs` at a start.
+- C4(a): the lane is serial and holds `serving` through the completion; test holds the first output's completion and
+  asserts the second `develop` has not started. C4(b): `estimate_peak_bytes` = px × 36 (2.17 GB for 9504 × 6336);
+  `admits(out, out)` false, `admits(out, preview)` true, as amended L9.
+- C5(a)/(b): `engine_requests` builds both requests from the spec only (no photo id); pushed through the runtime on
+  the FIFO output lane; pairwise-different keys and recorded pairs (a dropped clean-up ref makes pair 0 = pair 2).
+- C6(a)/(b), C7(a): `analysis_key` excludes `os_build`; five inputs each move the key; exact canonical string (L7).
+- C7(b)/(c): `check_identity` at `bind` and `set_engine`; with `NoEngine` the stored build is kept, so a restart's
+  NoEngine-then-fakes order compares against the right value. Exact sentence, no job row, no engine call; no entry on
+  first start and same build. L6 carry across a settings rebuild read in `lib.rs`.
+- C8(a): `start_lane` spawns and returns; warm-up precedes the first `step` in `lane_loop`. C8(b): `NoEngine` fails
+  the completion with `engine_unavailable`; Health `engine` set, cleared when the fakes are bound; next request served.
+- Assumptions 1–12 checked against 10M MC-ND15 §1–§5 and MC-ND11 §1–§2: none contradicts the book.
+- H1–H8: no external write (H1); fake scenes in temp dirs, no RAW touched (H2); pixel work behind ports (H3); durable
+  rows + start requeue (H4); H5/H6 untouched; H7 grep over core/infra/integrations/src-tauri finds nothing (only a
+  prose "Core Image" in an `engine_lane.rs` comment); H8 no Tauri in the runtime. No secrets, no live services.
+**Findings.** None blocking.
+**Notes (backlog.md, NE2 entry).** (1) `p01_storage_identity::c1a` red since NE1 → orchestrator; (2) `testkit/src/lib.rs`
+modules inserted alphabetically, not appended (master plan §3 registry rule; same as NE1's note 2); (3)
+`LaneQueue.current` never pruned; (4) `render_now` from inside a completion with no lane thread deadlocks on the
+non-reentrant `serving` lock; (5) the guide's NE2 paragraph extends the NE1 section that still swallows the "Paths
+below are real at P70" sentence (NE1 note 3 unfixed); (6) `TestApp::tick`'s count omits lane work.
+**Mutation probes:** none (flow §4). Files touched by this review: this plan's Tracker line and Review log,
+`docs/implementation/backlog.md`, `docs/implementation/narratives/NE2_engine_ports_and_lane.md`,
+`docs/implementation/handoffs/reviewer/handoff_NE2_engine_ports_and_lane_review_r1.md`.
