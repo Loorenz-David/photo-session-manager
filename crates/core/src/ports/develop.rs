@@ -1,11 +1,12 @@
 use crate::{
     Error, Result,
     domain::develop::{
-        AnalysisRendition, CameraBaseline, DevelopRequest, EngineIdentity, FinishRequest, Finished,
-        LanePurpose, LaneRequest, LinearFrame, Look, LookRevision, Mask, RawInfo, RecipeLayers,
-        RenderSpec, SessionDevelop,
+        AnalysisRendition, CameraBaseline, DevelopRequest, DevelopResolve, EngineIdentity,
+        FinishRequest, Finished, LanePurpose, LaneRequest, LinearFrame, Look, LookRevision, Mask,
+        PhotoDevelop, RawInfo, RecipeLayers, RenderSpec, SessionDevelop,
     },
 };
+use std::path::{Path, PathBuf};
 
 /// The develop engine (10K NS1, MC-ND2; master plan §4.2). Every pixel of a native photo
 /// crosses this port; the platform's frameworks stay in the adapter (H7).
@@ -110,4 +111,59 @@ pub trait DevelopStore: Send + Sync {
         generation: i64,
         at: i64,
     ) -> Result<i64>;
+
+    // --- NE4: the photo's develop row (PC-1; MC-ND9 §4, MC-ND10 §2) ---
+
+    /// The photo's develop row, `None` when it has none.
+    fn photo_develop(&self, photo_id: i64) -> Result<Option<PhotoDevelop>>;
+    /// PC-1 (R-N2): the row, created on first read for a photo made before NE4: `capture_one`,
+    /// `pinned` when a confirmed publish run's frozen main or condition list holds the photo,
+    /// else `following`. An existing row is returned unchanged.
+    fn photo_develop_or_create(&self, photo_id: i64, at: i64) -> Result<PhotoDevelop>;
+    /// Caches what the engine reported about the photo's RAW on its row.
+    fn set_develop_raw_info(&self, photo_id: i64, info: &RawInfo, at: i64) -> Result<()>;
+    /// MC-ND9 §4, PC-2: stores a resolve whose render key differs from the row's, in one
+    /// transaction: the recipe, its hash, keys, pins and engine, `adjusted_gen += 1`, and, when
+    /// `queue`, one `develop_native` row at `background` (NE4 projection L3). Returns the stored
+    /// row. A resolve with the row's render key stores nothing.
+    fn store_develop_resolve(
+        &self,
+        photo_id: i64,
+        resolve: &DevelopResolve,
+        queue: bool,
+        at: i64,
+    ) -> Result<PhotoDevelop>;
+    /// MC-ND10 §2, MC-ND15 §2 (NE4 projection L1, L2): commits a native preview rendered from
+    /// `render_key` only while that key is still the row's: the two paths and
+    /// `rendered_gen = max(rendered_gen, generation)`. Returns the row's previous paths, or
+    /// `None` (nothing written) when the key is no longer current.
+    fn commit_native_preview(
+        &self,
+        photo_id: i64,
+        render_key: &str,
+        generation: i64,
+        preview: &str,
+        thumbnail: &str,
+        at: i64,
+    ) -> Result<Option<(Option<String>, Option<String>)>>;
+    /// NE4 projection L14: `(photo_id, preview_path, thumbnail_path)` of every row with a native
+    /// preview whose photo is not `raw_missing`, whose session is not cleared, that is not
+    /// pinned and that has no `develop_native` row waiting or running.
+    fn native_preview_rows(&self) -> Result<Vec<(i64, String, Option<String>)>>;
+}
+
+/// The native preview files (MC-ND10 §2; PC-6: `psm-infra` writes them, never the engine):
+/// `previews/<pk2>/<pk>/native-<uid12>-<render12>.jpg` and its `-thumb.jpg`.
+pub trait NativePreviewStore: Send + Sync {
+    /// Encodes the preview and its thumbnail under their final names (temp + rename) and
+    /// returns `(preview, thumbnail)`.
+    fn write(
+        &self,
+        raw: &str,
+        uid12: &str,
+        render12: &str,
+        finished: &Finished,
+    ) -> Result<(PathBuf, PathBuf)>;
+    /// Removes one file (a missing file is not an error).
+    fn remove(&self, path: &Path) -> Result<()>;
 }

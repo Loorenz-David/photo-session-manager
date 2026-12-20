@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE3)
+## Native development (NE1–NE4)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -57,6 +57,36 @@ identity is `{adapter: DEVELOP_ENGINE_VERSION, raw_decoder, vision, os_build}`; 
 everything `DEVELOP_ENGINE_VERSION` fixes. **PC-6:** the adapter returns pixels and never writes a product
 file. The desktop app's `run()` calls `bind_platform_engine(&app.develop)` after `App::open` (the lane is
 already started and re-warms on `set_engine`); on an error it keeps `NoEngine`.
+
+**The develop row and shadow previews (NE4; book `10K` migration step 1, `10M` MC-ND9 §4, MC-ND10 §1–§2, §4,
+MC-ND15 §3; master plan PC-1, PC-2).** Every photo has a **`photo_develop`** row (`ensure_develop_tables`), written
+in the transaction that creates the photo row by all four creation paths: `arrival_insert` (arrival, import,
+quick pictures), `photo_insert_or_get`, `StoreTx::copy_photo` (the copy takes the original's `source`) and
+`bring_back` (`sqlite/develop.rs::insert_photo_develop`, which also resets a leftover row under a reused id); a
+photo made earlier gets it on first read (`DevelopStore::photo_develop_or_create`: `pinned` when a confirmed
+publish run's frozen main/condition list holds it, else `following`). **`DevelopService`**
+(`core/services/develop.rs`, one per App build, `App.develop_service`) resolves a photo with its camera's newest
+baseline, its session's newest layer (no look before NE6) and the current engine (through
+`DevelopRuntime::engine()`, which follows `set_engine`); the engine's `raw_info` is cached on the row
+(`raw_info` column); a changed render key (a first resolve counts) stores the recipe with `adjusted_gen += 1`
+and, while `development.shadow_previews` is on, one `develop_native` job row at lane purpose `background` in
+the same transaction. A pinned row is left alone. **The shadow path:** when the switch is on and an engine is
+bound, the arrival transaction also writes one `develop_native` row (`ArrivalService::with_develop`). Each App
+build installs the real hooks on the runtime (`develop::shadow_hooks`): the source (`shadow_start`) reads the
+photo when the row starts (switch off or photo gone → done without an engine call; RAW hash not computed yet →
+retried with `hash_pending`; else resolve and render the stored recipe at preview purpose), the runtime keeps
+the rendered key and the row's `adjusted_gen` (`JobStep`) and hands both to the sink (`shadow_finished`), which
+writes files only while that key is still the row's: **`native-<uid12>-<render12>.jpg`** and
+**`native-<uid12>-<render12>-thumb.jpg`** in `previews/<pk2>/<pk>/` (`media_store.rs::NativePreviewFiles`,
+temp + rename, 640 px thumbnail, JPEG quality 90), then commits the paths and `rendered_gen = max(rendered_gen,
+g)`, deletes the row's previous files when their names differ (never another row's), and emits
+**`DevelopChanged { photo_id }`** (Tauri `develop_changed`). `EngineUnavailable` ends a row `failed`; other
+errors retry by backoff. The missing-file check (`check_missing_previews`) runs when a build installs its hooks
+with an engine bound and at every `set_engine`: a row whose preview or thumbnail file is missing (not pinned,
+RAW present, session not cleared, no row waiting) is queued again. A simple settings save of `development`
+(`SettingsSetContext::prepare` never rebuilds for it) sets the switch on the service. Shadow previews never feed
+an output, export, research copy or the phone; nothing shows them before NE5. `TestApp` keeps the real hooks;
+NE2's lane rows opt in to a stand-in (`TestDevelop::use_stand_in`).
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

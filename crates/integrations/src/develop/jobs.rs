@@ -2,7 +2,8 @@
 //! runtime; the App's general runner excludes every one of them.
 use psm_core::{
     Result,
-    domain::develop::{Finished, LanePurpose, RenderSpec},
+    domain::develop::{Finished, LanePurpose},
+    services::develop::ShadowStart,
 };
 use serde::Deserialize;
 use std::sync::Arc;
@@ -22,14 +23,20 @@ pub struct Payload {
     pub generation: i64,
 }
 
-/// `develop_native`: the photo's current render spec, read when the row starts.
-pub type DevelopSourceFn = Arc<dyn Fn(i64) -> Result<RenderSpec> + Send + Sync>;
-/// `develop_native`: receives the finished pixels of the photo (NE4 writes the files).
-pub type DevelopSinkFn = Arc<dyn Fn(i64, Finished) -> Result<()> + Send + Sync>;
+/// `develop_native`: what the row does, read from the photo's state when it starts (MC-ND15 §3):
+/// a render spec and the row's `adjusted_gen` then (NE4 projection L1), nothing, or a wait.
+pub type DevelopSourceFn = Arc<dyn Fn(i64) -> Result<ShadowStart> + Send + Sync>;
+/// `develop_native`: receives `(photo_id, render_key, generation, pixels)` of a finished render;
+/// the render key is the one the pixels were made from (NE4 projection L1).
+pub type DevelopSinkFn = Arc<dyn Fn(i64, &str, i64, Finished) -> Result<()> + Send + Sync>;
+/// Run when an engine is bound (at `set_engine`, and when a build installs its hooks): queues
+/// the rows whose files went missing (NE4 Task 4, projection L12). Returns how many it queued.
+pub type DevelopCheckFn = Arc<dyn Fn() -> Result<usize> + Send + Sync>;
 
-/// The `develop_native` handler's two ends.
+/// The `develop_native` handler's ends. Each App build installs its own (projection L8).
 #[derive(Clone)]
 pub struct DevelopJobHooks {
     pub source: DevelopSourceFn,
     pub sink: DevelopSinkFn,
+    pub check: DevelopCheckFn,
 }

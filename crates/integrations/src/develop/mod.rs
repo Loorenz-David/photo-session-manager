@@ -8,8 +8,8 @@ use jobs::{DevelopJobHooks, Payload};
 use psm_core::{
     Error, Result,
     domain::develop::{
-        DevelopCompletion, EngineIdentity, Finished, LanePurpose, LaneRequest, PREVIEW_LONG_EDGE,
-        RawInfo, RenderPurpose, RenderSpec,
+        DevelopCompletion, DevelopRequest, EngineIdentity, FinishRequest, Finished, LanePurpose,
+        LaneRequest, LinearFrame, RawInfo, RenderPurpose, RenderSpec,
     },
     mechanisms::{
         develop::{engine_requests, spec_render_key},
@@ -20,7 +20,7 @@ use psm_core::{
         develop::{Analysis, DevelopEngine, DevelopLane, DevelopStore, NoEngine},
         store::Store,
     },
-    services::health::HealthService,
+    services::{develop::ShadowStart, health::HealthService},
 };
 use psm_infra::{jobs::backoff, sqlite::store::SqliteStore};
 use std::{
@@ -45,6 +45,31 @@ struct Binding {
     clock: Arc<dyn Clock>,
 }
 
+/// What the `develop_native` row being served found when it started (NE4 projection L1): the
+/// lane is serial, so at most one row's step is open between `step` and its completion.
+enum JobStep {
+    Rendered { render_key: String, generation: i64 },
+    Nothing,
+    Wait(&'static str),
+}
+
+/// How a `develop_native` row ends.
+enum JobEnd {
+    Done,
+    Retry(&'static str),
+    Fail(&'static str),
+}
+
+impl JobEnd {
+    /// Projection L12: an engine that is not there is not retried; anything else is.
+    fn of(error: &Error) -> Self {
+        match error {
+            Error::EngineUnavailable => Self::Fail(error.code()),
+            _ => Self::Retry(error.code()),
+        }
+    }
+}
+
 #[derive(Clone)]
 struct Engines {
     develop: Arc<dyn DevelopEngine>,
@@ -60,6 +85,8 @@ pub struct DevelopRuntime {
     engine_generation: AtomicU64,
     binding: Mutex<Option<Binding>>,
     hooks: Mutex<Option<DevelopJobHooks>>,
+    /// The open `develop_native` step, read by that row's completion.
+    job_step: Arc<Mutex<Option<JobStep>>>,
     started: AtomicBool,
     lane_thread: Mutex<Option<ThreadId>>,
     stop: AtomicBool,
@@ -75,13 +102,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 fn render_size(info: &RawInfo, purpose: RenderPurpose) -> (u32, u32) {
     match purpose {
         RenderPurpose::Output => (info.width, info.height),
-        RenderPurpose::Preview => {
-            let long = u64::from(info.width.max(info.height).max(1));
-            let scale = |side: u32| {
-                ((u64::from(side) * u64::from(PREVIEW_LONG_EDGE) + long / 2) / long) as u32
-            };
-            (scale(info.width), scale(info.height))
-        }
+        RenderPurpose::Preview => info.preview_size(),
     }
 }
 
@@ -113,6 +134,7 @@ impl DevelopRuntime {
             engine_generation: AtomicU64::new(0),
             binding: Mutex::new(None),
             hooks: Mutex::new(None),
+            job_step: Arc::new(Mutex::new(None)),
             started: AtomicBool::new(false),
             lane_thread: Mutex::new(None),
             stop: AtomicBool::new(false),
@@ -146,7 +168,15 @@ impl DevelopRuntime {
             analysis,
         };
         self.engine_generation.fetch_add(1, Ordering::SeqCst);
-        self.check_identity()
+        self.check_identity()?;
+        self.check_files();
+        Ok(())
+    }
+
+    /// The bound engine, as it is at each call (a later `set_engine` is seen); `NoEngine` once
+    /// the runtime is gone. What `DevelopService` resolves and checks availability with.
+    pub fn engine(self: &Arc<Self>) -> Arc<dyn DevelopEngine> {
+        Arc::new(CurrentEngine(Arc::downgrade(self)))
     }
 
     /// The bound engine's identity (MC-ND11 §1); `EngineUnavailable` while none is bound.
@@ -160,9 +190,25 @@ impl DevelopRuntime {
     }
 
     /// The `develop_native` handler's ends: where a row's current spec comes from when it
-    /// starts, and where its pixels go (NE4 gives both their real bodies).
+    /// starts, where its pixels go, and the missing-file check (each App build installs its
+    /// own, NE4 projection L8). The check runs now when an engine is bound.
     pub fn set_develop_job_hooks(&self, hooks: DevelopJobHooks) {
         *lock(&self.hooks) = Some(hooks);
+        self.check_files();
+    }
+
+    /// NE4 Task 4 (projection L12): the hooks' missing-file check, once an engine is bound.
+    fn check_files(&self) {
+        let Some(hooks) = lock(&self.hooks).clone() else {
+            return;
+        };
+        let engine = lock(&self.engines).develop.clone();
+        if engine.identity().is_err() {
+            return;
+        }
+        if let Err(error) = (hooks.check)() {
+            tracing::warn!(%error, "native preview check failed");
+        }
     }
 
     /// MC-ND11 §2 on the bound engine: Health `engine` while there is none; after a launch whose
@@ -229,22 +275,45 @@ impl DevelopRuntime {
                 generation = payload.generation,
                 "develop_native claimed"
             );
-            let (store, clock, sink) = (
+            let (store, clock, sink, step) = (
                 binding.store.clone(),
                 binding.clock.clone(),
                 hooks.sink.clone(),
+                self.job_step.clone(),
             );
             let (job_id, attempts, photo_id) = (job.id, job.attempts + 1, payload.photo_id);
             let completion: DevelopCompletion = Box::new(move |result| {
                 let at = clock.now_ms();
-                let outcome = result.and_then(|finished| sink(photo_id, finished));
-                let written = match outcome {
-                    Ok(()) => store.job_done(job_id, at),
-                    Err(error) => {
+                let found = lock(&step).take();
+                let end = match (found, result) {
+                    (Some(JobStep::Nothing), _) => JobEnd::Done,
+                    (Some(JobStep::Wait(code)), _) => JobEnd::Retry(code),
+                    (
+                        Some(JobStep::Rendered {
+                            render_key,
+                            generation,
+                        }),
+                        Ok(finished),
+                    ) => match sink(photo_id, &render_key, generation, finished) {
+                        Ok(()) => JobEnd::Done,
+                        Err(error) => {
+                            tracing::warn!(job = job_id, %error, "develop_native not stored");
+                            JobEnd::of(&error)
+                        }
+                    },
+                    (_, Err(error)) => {
                         tracing::warn!(job = job_id, %error, "develop_native failed");
-                        let wait = backoff(attempts).as_millis() as i64;
-                        store.job_retry(job_id, error.code(), at + wait, at)
+                        JobEnd::of(&error)
                     }
+                    (None, Ok(_)) => JobEnd::Retry("invalid_data"),
+                };
+                let written = match end {
+                    JobEnd::Done => store.job_done(job_id, at),
+                    JobEnd::Retry(code) => {
+                        let wait = backoff(attempts).as_millis() as i64;
+                        store.job_retry(job_id, code, at + wait, at)
+                    }
+                    JobEnd::Fail(code) => store.job_fail(job_id, code, at),
                 };
                 if let Err(error) = written {
                     tracing::warn!(job = job_id, %error, "develop_native row not updated");
@@ -270,15 +339,39 @@ impl DevelopRuntime {
         let Some(mut request) = lock(&self.queue).take_next() else {
             return Ok(false);
         };
+        // A job row's request reads the photo's state now (MC-ND15 §3).
+        let mut job_generation = None;
         let spec = match request.spec.take() {
             Some(spec) => Ok(spec),
             None => match lock(&self.hooks).clone() {
-                Some(hooks) => (hooks.source)(request.photo_id),
+                Some(hooks) => match (hooks.source)(request.photo_id) {
+                    Ok(ShadowStart::Render { spec, generation }) => {
+                        job_generation = Some(generation);
+                        Ok(*spec)
+                    }
+                    Ok(ShadowStart::Nothing) => {
+                        *lock(&self.job_step) = Some(JobStep::Nothing);
+                        (request.completion)(Err(Error::InvalidData("nothing to render".into())));
+                        return Ok(true);
+                    }
+                    Ok(ShadowStart::Wait(code)) => {
+                        *lock(&self.job_step) = Some(JobStep::Wait(code));
+                        (request.completion)(Err(Error::InvalidData(code.into())));
+                        return Ok(true);
+                    }
+                    Err(error) => Err(error),
+                },
                 None => Err(Error::InvalidData("no develop_native handler".into())),
             },
         };
         let spec = match spec.and_then(|spec| spec_render_key(&spec).map(|key| (spec, key))) {
             Ok((spec, key)) => {
+                if let Some(generation) = job_generation {
+                    *lock(&self.job_step) = Some(JobStep::Rendered {
+                        render_key: key.clone(),
+                        generation,
+                    });
+                }
                 request.render_key = key;
                 spec
             }
@@ -319,6 +412,37 @@ impl DevelopRuntime {
     /// Ends the lane thread after its current request.
     pub fn stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
+    }
+}
+
+/// The runtime's engine as seen by core (`DevelopRuntime::engine`): every call goes to the
+/// engine bound at that moment. Holds the runtime weakly (no cycle through the job hooks).
+struct CurrentEngine(Weak<DevelopRuntime>);
+
+impl CurrentEngine {
+    fn current(&self) -> Arc<dyn DevelopEngine> {
+        match self.0.upgrade() {
+            Some(runtime) => lock(&runtime.engines).develop.clone(),
+            None => Arc::new(NoEngine),
+        }
+    }
+}
+
+impl DevelopEngine for CurrentEngine {
+    fn identity(&self) -> Result<EngineIdentity> {
+        self.current().identity()
+    }
+    fn warm_up(&self) -> Result<()> {
+        self.current().warm_up()
+    }
+    fn raw_info(&self, raw: &std::path::Path) -> Result<RawInfo> {
+        self.current().raw_info(raw)
+    }
+    fn develop(&self, request: &DevelopRequest) -> Result<LinearFrame> {
+        self.current().develop(request)
+    }
+    fn finish(&self, frame: LinearFrame, request: &FinishRequest) -> Result<Finished> {
+        self.current().finish(frame, request)
     }
 }
 
@@ -411,5 +535,18 @@ impl DevelopLane for DevelopRuntime {
             return Ok(false);
         }
         self.step()
+    }
+}
+
+/// NE4 (projection L8): the real `develop_native` hooks of one App build, over its
+/// `DevelopService`: the shadow preview's source and sink, and the missing-file check.
+pub fn shadow_hooks(service: Arc<psm_core::services::develop::DevelopService>) -> DevelopJobHooks {
+    let (source, sink, check) = (service.clone(), service.clone(), service);
+    DevelopJobHooks {
+        source: Arc::new(move |photo_id| source.shadow_start(photo_id)),
+        sink: Arc::new(move |photo_id, render_key, generation, finished| {
+            sink.shadow_finished(photo_id, render_key, generation, finished)
+        }),
+        check: Arc::new(move || check.check_missing_previews()),
     }
 }

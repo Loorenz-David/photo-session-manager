@@ -112,6 +112,10 @@ pub enum AppEvent {
     GuideSaved {
         item_type: String,
     },
+    /// NE4 (master plan §4.8): the photo's develop row changed (a native preview committed).
+    DevelopChanged {
+        photo_id: i64,
+    },
 }
 
 /// `export_progress.state` (master plan §6.7).

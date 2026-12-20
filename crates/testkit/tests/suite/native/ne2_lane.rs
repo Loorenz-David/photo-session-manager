@@ -232,6 +232,8 @@ fn ne2_c2c_superseded_preview_result_discarded() {
 fn ne2_c3a_durable_rows_never_dropped_and_read_state_when_they_start() {
     let app = TestApp::new().unwrap();
     let raw = scene(&app);
+    // NE4 (projection L8): the lane's rows alone, over the stand-in handler.
+    app.develop.use_stand_in();
     app.develop.set_spec(1, spec(&raw, 1, Render::Preview));
     let rows: Vec<i64> = (1..=2)
         .map(|generation| {
@@ -256,6 +258,7 @@ fn ne2_c3a_durable_rows_never_dropped_and_read_state_when_they_start() {
 fn ne2_c3b_queued_row_runs_once_after_a_kill() {
     let mut app = TestApp::new().unwrap();
     let raw = scene(&app);
+    app.develop.use_stand_in();
     app.develop.set_spec(1, spec(&raw, 7, Render::Preview));
     let id = app
         .app

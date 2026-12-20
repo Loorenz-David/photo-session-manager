@@ -8,7 +8,7 @@ depends_on: [NE3_apple_engine]
 ---
 # NE4 — Shadow previews (book `10K` §Migration step 1; `10M` MC-ND10 §1, §2, §4, MC-ND9 §4 (staleness), MC-ND15 §3)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-20, opus; `photo_develop` rows + `DevelopService` shadow path on the NE2 lane; NE4 13/13, native module 56/56; workspace suite 5038 (5 fixed and re-run), clippy, fmt, typecheck, npm test green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE3_apple_engine.md` reads APPROVED.)
@@ -162,3 +162,40 @@ proposed routing there is accepted as written; the points below are the binding 
   queues no `develop_native` row.
 
 ## Review log
+
+### 2026-12-20 — implement r1 (Claude Opus 5.5, `pipeline-implementer`)
+**Built.** `photo_develop` table (ensure, 21 columns incl. one new `raw_info` cache column); the row written in every
+photo-creating transaction (`photo_insert_or_get`, `arrival_insert`, `copy_photo` with the original's `source`,
+`bring_back`), on first read for older photos (pinned when a confirmed publish run froze it), deleted with its
+session. `DevelopService` (`crates/core/src/services/develop.rs`): `get`, `resolve` (session layer, `analysis_key`,
+`render_key`, `adjusted_gen` moves only on a key change), the shadow source/sink (L1, L2, L7), the missing-file check
+(L14). `NativePreviewFiles` writes `native-<uid12>-<render12>.jpg` + `-thumb.jpg`. `DevelopRuntime::engine()` proxy,
+`shadow_hooks`, `JobEnd` (EngineUnavailable fails the row, L12). Arrival queues `develop_native` only with the switch
+on and an engine bound. `settings.development` (`shadow_previews`, `source`), applied without a rebuild.
+`AppEvent::DevelopChanged` → `develop_changed`. Guide `02` §Native development, `04` two rows.
+
+**Commands and results.** `cargo test -p psm-testkit --test suite -- native::ne4_shadow::` → 13 passed;
+`-- native::` → 56 passed. `cargo test --workspace --no-fail-fast` → 5033 passed, 5 failed: `ucn_settings_log::`
+×3 (the detached-run descriptor artefact, §7.7: the tool moved the long run to the background), `p05·c5c` (the
+declared extra `develop_native` job) and `a17` (develop rows outlived a deleted session); after the fixes
+`-- a17_delete_session:: p05_capture_arrival:: cr32_query_plans:: ucn_settings_log::` → 66 passed in the
+foreground. `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all -- --check`, `npm run
+typecheck` green; `npm test` 2457/2457 (one unnamed failure on the first run, green on two re-runs; no frontend file
+changed).
+
+**Judgment calls.** Thumbnail 640 px long edge (Lanczos3, never enlarged), JPEG quality 90 for both files;
+`raw_info` cached in one JSON column; preview size rounding shared through `RawInfo::preview_size` (L6); the switch
+lives on `DevelopService` (arrival asks it per photo, the job reads it at start, L9); engine available =
+`identity()` answers; `hash_pending` is a `ShadowStart::Wait` (no new error variant) and a public `resolve`
+without a hash answers `not_found: hash_pending`; an unchanged render key stores nothing; files written for a key
+that went stale before commit are removed; a reused photo id resets its leftover row; the copy row's `updated_at`
+is the copy's `created_at`; pinned-on-read looks at the photo's own session's publish items; errors other than
+`EngineUnavailable` retry by backoff; `develop_changed` payload `{photo_id}`; L15 patch fields `shadow_previews`
+(bool) and `source` (`capture_one`/`native`); L16 a switch-off row ends `done` without an engine call.
+
+**Deviations.** Outside Files: `sqlite/session_delete.rs` (develop rows go with their session; needed by `a17`),
+`p05_capture_arrival.rs` (c5c lists the new job, L13), `cr32_clearing.rs` (new `arrival_insert` argument),
+`cr32_query_plans.rs` (GROWING + one Start entry for the missing-file check), `p01_storage_identity.rs` (the new
+table), `ne2_lane.rs` (`use_stand_in`, L8). Files listed but not changed: `paths.rs`, `test_app.rs`,
+`fake_develop.rs`, testkit `lib.rs`, `review.rs`. Tracker actor `opus` (session on Claude Opus 5.5). No red
+baseline recorded before the production code.

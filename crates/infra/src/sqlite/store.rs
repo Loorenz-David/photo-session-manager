@@ -2246,6 +2246,9 @@ impl StoreTx for SqliteTx<'_> {
         self.tx.execute("INSERT INTO photos(uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)", params![uid,target_session,photo.raw_path,photo.raw_hash,photo.integrity.as_str(),photo.provider_ref,photo.original_preview_path,photo.adjusted_preview_path,photo.orientation,photo.classification.as_str(),position,photo.captured_at,photo.source.as_str(),photo.created_at,photo.thumbnail_path]).map_err(db)?;
         let id = self.tx.last_insert_rowid();
         self.tx.execute("INSERT INTO compositions SELECT ?1,kind,shape,orientation,quarter_turns,flip,straighten,x,y,w,h,frame_w,frame_h,frame_source,geometry,origin,revision,state,review_reason,updated_at FROM compositions WHERE photo_id=?2", params![id,photo.id]).map_err(db)?;
+        // NE4 (PC-1, projection L10): the copy's develop row: the original's source, following,
+        // generations 0 (NE6 copies the photo layer, look and by-hand mark, MC-ND9 §2).
+        super::develop::insert_photo_develop(&self.tx, id, Some(photo.id), photo.created_at)?;
         Ok(id)
     }
     fn delete_photo_row(&mut self, id: i64) -> Result<()> {
@@ -4022,6 +4025,8 @@ impl Store for SqliteStore {
         tx.execute("INSERT INTO photos(uid,session_id,raw_path,raw_hash,source,captured_at,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)", params![uid,new.session_id,new.raw_path,shared_hash.or(new.raw_hash),new.source.as_str(),new.captured_at,new.created_at]).map_err(db)?;
         let id = tx.last_insert_rowid();
         insert_default_composition(&tx, id, &self.default_shape, new.created_at)?;
+        // NE4 (PC-1): the photo's develop row, in the transaction that creates the photo.
+        super::develop::insert_photo_develop(&tx, id, None, new.created_at)?;
         tx.execute(
             "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?1 WHERE id=?2",
             params![new.created_at, new.session_id],
@@ -4043,6 +4048,7 @@ impl Store for SqliteStore {
         mut new: NewPhoto,
         path_key: &str,
         classification: Classification,
+        shadow_job: bool,
     ) -> Result<(Photo, bool)> {
         new.raw_path = canon(std::path::Path::new(&new.raw_path))?;
         let mut conn = self.locked()?;
@@ -4098,6 +4104,19 @@ impl Store for SqliteStore {
                 continue;
             }
             tx.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES (?1,?2,'{}','queued',0,?3,?3,?3)", params![kind,new.raw_path,new.created_at]).map_err(db)?;
+        }
+        // NE4 (PC-1, PC-2; projection L4): the develop row (generations 0) and, when shadow
+        // previews are on and an engine is bound, the background native preview's job row.
+        super::develop::insert_photo_develop(&tx, id, None, new.created_at)?;
+        if shadow_job {
+            super::develop::insert_develop_job(
+                &tx,
+                "develop_native",
+                id,
+                psm_core::domain::develop::LanePurpose::Background,
+                0,
+                new.created_at,
+            )?;
         }
         tx.execute(
             "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?1 WHERE id=?2",
@@ -5221,6 +5240,8 @@ impl Store for SqliteStore {
             )
             .map_err(db)?;
             let id = tx.last_insert_rowid();
+            // NE4 (PC-1, projection L10): the brought-back photo's develop row.
+            super::develop::insert_photo_develop(&tx, id, None, at)?;
             tx.execute(
                 "INSERT INTO compositions(photo_id,kind,shape,orientation,quarter_turns,flip,straighten,x,y,w,h,origin,revision,updated_at) VALUES (?1,'normal','original','named',0,'none',0,0,0,1,1,'default',0,?2)",
                 params![id, at],

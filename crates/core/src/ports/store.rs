@@ -530,12 +530,15 @@ pub trait Store: Send + Sync {
     fn photo_insert_or_get(&self, photo: NewPhoto) -> Result<Photo>;
     /// MC-1 arrival: the photo row once per (session, RAW), as `classification` — at the end of
     /// its group when the group is ordered (changelog 46 (2): `main`). Its colour tag is mirrored
-    /// once the editing provider has delivered its first adjusted preview.
+    /// once the editing provider has delivered its first adjusted preview. NE4 (PC-1): the
+    /// photo's `photo_develop` row is written in the same transaction and, when `shadow_job`,
+    /// one `develop_native` row at `background` (PC-2, NE4 projection L4).
     fn arrival_insert(
         &self,
         photo: NewPhoto,
         path_key: &str,
         classification: Classification,
+        shadow_job: bool,
     ) -> Result<(Photo, bool)>;
     fn session_folder_candidates(&self, folder_key: &str) -> Result<Vec<(String, i64)>>;
     fn session_for_item(&self, item_id: i64) -> Result<Option<i64>>;

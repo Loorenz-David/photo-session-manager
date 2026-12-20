@@ -300,6 +300,13 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
         )
         .map_err(db)?;
     }
+    // NE4 (PC-1): each photo's develop row. Its native preview files live under the photo's
+    // previews folder, which the storage service already sends to the Trash.
+    tx.execute(
+        "DELETE FROM photo_develop WHERE photo_id IN (SELECT value FROM json_each(?1))",
+        [&photos_json],
+    )
+    .map_err(db)?;
     tx.execute(
         "DELETE FROM photo_links WHERE photo_id IN (SELECT value FROM json_each(?1)) \
          OR (?3=0 AND item_id=?2)",

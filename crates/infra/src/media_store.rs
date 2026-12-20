@@ -1,14 +1,22 @@
 //! The two render caches of 10D MC-28 in app storage: masters (`masters/<pk[0..2]>/<pk>/
 //! master-<adjusted_gen>.tif`, one per RAW, the previous generation deleted on commit) and outputs
 //! (`outputs/<pk[0..2]>/<pk>/<uid12>-<slot>-g<g>-r<rev>-<format_key>.jpg`, the name being the cache
-//! key). Plain file helpers; core decides when they are used.
+//! key). Plain file helpers; core decides when they are used. NE4: the native preview files of
+//! MC-ND10 §2 (`previews/<pk[0..2]>/<pk>/native-<uid12>-<render12>.jpg` and `…-thumb.jpg`).
 
 use crate::paths::AppPaths;
 use psm_core::{
-    Result,
-    domain::{composition::OutputSlot, output::slot_name},
+    Error, Result,
+    domain::{
+        composition::OutputSlot,
+        develop::{Finished, FinishedPixels},
+        output::slot_name,
+    },
     mechanisms::arrival::path_key,
-    ports::images::{MasterStore, OutputStore},
+    ports::{
+        develop::NativePreviewStore,
+        images::{MasterStore, OutputStore},
+    },
 };
 use std::{
     fs,
@@ -113,5 +121,101 @@ impl OutputStore for OutputFiles {
             }
         }
         Ok(())
+    }
+}
+
+/// The long edge of a native preview's thumbnail (the app's thumbnails are 640 px, P28).
+pub const NATIVE_THUMBNAIL_LONG_EDGE: u32 = 640;
+/// JPEG quality of a native preview and of its thumbnail.
+pub const NATIVE_PREVIEW_QUALITY: u8 = 90;
+
+/// MC-ND10 §2: a native preview and its thumbnail per photo row and render key (PC-6: written
+/// here from the engine's pixels, temp + rename).
+pub struct NativePreviewFiles(pub AppPaths);
+
+impl NativePreviewFiles {
+    pub fn preview_path(&self, raw: &str, uid12: &str, render12: &str) -> PathBuf {
+        folder(&self.0, "previews", raw).join(format!("native-{uid12}-{render12}.jpg"))
+    }
+    pub fn thumbnail_path(&self, raw: &str, uid12: &str, render12: &str) -> PathBuf {
+        folder(&self.0, "previews", raw).join(format!("native-{uid12}-{render12}-thumb.jpg"))
+    }
+}
+
+/// sRGB RGB8 of the engine's finished pixels (alpha dropped; a 16-bit result keeps its high byte).
+fn rgb8(finished: &Finished) -> Result<image::RgbImage> {
+    let pixels: Vec<u8> = match &finished.pixels {
+        FinishedPixels::Rgba8(values) => values
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect(),
+        FinishedPixels::Rgba16(values) => values
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| [(p[0] >> 8) as u8, (p[1] >> 8) as u8, (p[2] >> 8) as u8])
+            .collect(),
+    };
+    image::RgbImage::from_raw(finished.width, finished.height, pixels)
+        .ok_or_else(|| Error::InvalidData("finished pixels do not match their size".into()))
+}
+
+/// One JPEG under `dest`, written to a temporary name beside it and renamed into place.
+fn write_jpeg(image: &image::RgbImage, dest: &Path) -> Result<()> {
+    let dir = dest.parent().map(Path::to_path_buf).unwrap_or_default();
+    fs::create_dir_all(&dir)?;
+    let name = dest.file_name().unwrap_or_default().to_string_lossy();
+    let temp = dir.join(format!(".{name}-{}.tmp", std::process::id()));
+    let written = (|| -> Result<()> {
+        let file = fs::File::create(&temp)?;
+        let mut writer = std::io::BufWriter::new(file);
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, NATIVE_PREVIEW_QUALITY)
+            .encode_image(image)
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        std::io::Write::flush(&mut writer)?;
+        Ok(())
+    })();
+    if let Err(error) = written {
+        let _ = fs::remove_file(&temp);
+        return Err(error);
+    }
+    fs::rename(&temp, dest)?;
+    Ok(())
+}
+
+impl NativePreviewStore for NativePreviewFiles {
+    fn write(
+        &self,
+        raw: &str,
+        uid12: &str,
+        render12: &str,
+        finished: &Finished,
+    ) -> Result<(PathBuf, PathBuf)> {
+        let preview = self.preview_path(raw, uid12, render12);
+        let thumbnail = self.thumbnail_path(raw, uid12, render12);
+        let image = rgb8(finished)?;
+        write_jpeg(&image, &preview)?;
+        let long = image.width().max(image.height());
+        let small = if long > NATIVE_THUMBNAIL_LONG_EDGE {
+            image::DynamicImage::ImageRgb8(image)
+                .resize(
+                    NATIVE_THUMBNAIL_LONG_EDGE,
+                    NATIVE_THUMBNAIL_LONG_EDGE,
+                    image::imageops::FilterType::Lanczos3,
+                )
+                .to_rgb8()
+        } else {
+            image
+        };
+        if let Err(error) = write_jpeg(&small, &thumbnail) {
+            let _ = remove_file(&preview);
+            return Err(error);
+        }
+        Ok((preview, thumbnail))
+    }
+    fn remove(&self, path: &Path) -> Result<()> {
+        remove_file(path)
     }
 }

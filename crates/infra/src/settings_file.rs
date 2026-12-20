@@ -3,6 +3,7 @@ use psm_core::{
     Error, Result,
     domain::{
         camera::CameraSettings,
+        develop::DevelopSettings,
         live::PhoneSettings,
         output::OutputFormat,
         storage::{ExportSettings, StorageSettings},
@@ -59,6 +60,8 @@ pub struct Settings {
     /// LV2 (`master_plan_live.md` §4.5): the phone server's switch and port.
     pub phone: PhoneSettings,
     pub tape: TapeSettings,
+    /// NE4 (master plan §4.7): `{source, shadow_previews}`; missing → `capture_one`, `true`.
+    pub development: DevelopSettings,
 }
 
 /// Changelog 45 (P65): `{"inventory_default": null | {"location_id", "location_name", "quantity"}}`.
@@ -116,6 +119,7 @@ impl Default for Settings {
             commerce: CommerceSettings::default(),
             phone: PhoneSettings::default(),
             tape: TapeSettings::default(),
+            development: DevelopSettings::default(),
         }
     }
 }

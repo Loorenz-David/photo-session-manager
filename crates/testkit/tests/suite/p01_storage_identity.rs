@@ -999,6 +999,34 @@ fn c1a_open_creates_all_domain_columns() {
             "session_develop",
             &["session_id", "rev", "overrides", "created_at"],
         ),
+        // NE4 (`ensure_develop_tables`): every photo's develop row (PC-1); `raw_info` caches
+        // the engine's report on the RAW (camera key, frame size).
+        (
+            "photo_develop",
+            &[
+                "photo_id",
+                "source",
+                "look_id",
+                "overrides",
+                "by_hand",
+                "pin_state",
+                "baseline_rev",
+                "look_rev",
+                "session_rev",
+                "engine",
+                "resolved_json",
+                "resolved_hash",
+                "analysis_key",
+                "adjusted_gen",
+                "rendered_gen",
+                "retouch_gen",
+                "render_key",
+                "preview_path",
+                "thumbnail_path",
+                "raw_info",
+                "updated_at",
+            ],
+        ),
     ];
     let actual_tables: BTreeSet<String> = conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__rusqlite_%'").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
     let expected_tables: BTreeSet<String> = expected

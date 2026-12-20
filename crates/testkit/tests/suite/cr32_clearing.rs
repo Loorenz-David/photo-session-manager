@@ -320,6 +320,7 @@ fn arrive(d: &Db, session: i64) -> String {
             },
             "F",
             Classification::Unreviewed,
+            false,
         )
         .unwrap();
     assert!(inserted);

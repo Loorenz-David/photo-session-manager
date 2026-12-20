@@ -31,7 +31,17 @@ pub fn ensure_develop_tables(conn: &Connection) -> rusqlite::Result<()> {
         );
         CREATE INDEX IF NOT EXISTS look_revisions_latest ON look_revisions(look_id, rev DESC);
         CREATE INDEX IF NOT EXISTS session_develop_latest ON session_develop(session_id, rev DESC);
-        CREATE INDEX IF NOT EXISTS camera_baselines_latest ON camera_baselines(camera_key, rev DESC);"
+        CREATE INDEX IF NOT EXISTS camera_baselines_latest ON camera_baselines(camera_key, rev DESC);
+        CREATE TABLE IF NOT EXISTS photo_develop (
+            photo_id INTEGER PRIMARY KEY, source TEXT NOT NULL DEFAULT 'capture_one', look_id INTEGER,
+            overrides TEXT, by_hand INTEGER NOT NULL DEFAULT 0,
+            pin_state TEXT NOT NULL DEFAULT 'following', baseline_rev INTEGER, look_rev INTEGER,
+            session_rev INTEGER, engine TEXT, resolved_json TEXT, resolved_hash TEXT,
+            analysis_key TEXT, adjusted_gen INTEGER NOT NULL DEFAULT 0,
+            rendered_gen INTEGER NOT NULL DEFAULT 0, retouch_gen INTEGER NOT NULL DEFAULT 0,
+            render_key TEXT, preview_path TEXT, thumbnail_path TEXT, raw_info TEXT,
+            updated_at INTEGER NOT NULL DEFAULT 0
+        );"
     )
 }
 

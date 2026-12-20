@@ -51,6 +51,8 @@ pub struct ArrivalService {
     follow: Option<std::sync::Arc<dyn ArrivalFollow>>,
     follow_capture: bool,
     pending: Mutex<HashMap<PathBuf, Pending>>,
+    /// NE4 (PC-2): whether an arriving photo gets its background native preview's job row.
+    develop: Option<std::sync::Arc<crate::services::develop::DevelopService>>,
 }
 
 pub type CaptureRootFn = std::sync::Arc<dyn Fn() -> Result<PathBuf> + Send + Sync>;
@@ -77,7 +79,18 @@ impl ArrivalService {
             follow: None,
             follow_capture: false,
             pending: Mutex::new(HashMap::new()),
+            develop: None,
         }
+    }
+    /// NE4 (PC-2, projection L4, L9): the arrival transaction asks `develop` whether to queue
+    /// the shadow preview's job (the switch is read at each arrival, so a saved "off" holds
+    /// without a rebuild).
+    pub fn with_develop(
+        mut self,
+        develop: std::sync::Arc<crate::services::develop::DevelopService>,
+    ) -> Self {
+        self.develop = Some(develop);
+        self
     }
     pub fn with_current_shots(
         mut self,
@@ -357,6 +370,10 @@ impl ArrivalService {
         let key = path_key(&canonical);
         // Changelog 46 (2): a new photo is approved on arrival — `main`, at the end of Main in
         // arrival order, mirrored green; the photographer marks Condition or Deny instead.
+        let shadow_job = self
+            .develop
+            .as_ref()
+            .is_some_and(|develop| develop.queues_shadow());
         let (photo, inserted) = self.store.arrival_insert(
             NewPhoto {
                 session_id,
@@ -368,6 +385,7 @@ impl ArrivalService {
             },
             &key,
             Classification::Main,
+            shadow_job,
         )?;
         if inserted {
             // A10 (owner 2026-11-18): one line per photo, the arrival timeline's first half

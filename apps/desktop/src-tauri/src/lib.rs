@@ -3452,6 +3452,12 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                 );
             }
             AppEvent::GuideSaved { .. } => {}
+            // NE4 (master plan §4.8): `develop_changed {photo_id}` (NE5 invalidates its read).
+            AppEvent::DevelopChanged { photo_id } => {
+                let _ = self
+                    .app
+                    .emit("develop_changed", serde_json::json!({"photo_id": photo_id}));
+            }
         }
     }
     /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.

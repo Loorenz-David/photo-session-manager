@@ -126,6 +126,8 @@ pub struct App {
     pub camera: Arc<dyn CameraProvider>,
     pub camera_runtime: Arc<CameraRuntime>,
     pub develop: Arc<develop::DevelopRuntime>,
+    /// NE4 (master plan §4.3): the photos' develop rows and the shadow native previews.
+    pub develop_service: Arc<psm_core::services::develop::DevelopService>,
     pub commerce: Option<Arc<dyn CommerceAdapter>>,
     pub research: Option<Arc<dyn ResearchApi>>,
     /// W1: the writer's surface, the same engine as `research` (`None` exactly when it is).
@@ -390,6 +392,8 @@ impl SettingsSetContext {
             "conversations",
             "tape",
             "work_tracker",
+            // NE4 (MC-ND15 §5): the develop service reads the switch; the lane stays warm.
+            "development",
         ] {
             a[key] = serde_json::Value::Null;
             b[key] = serde_json::Value::Null;
@@ -704,6 +708,9 @@ impl App {
                 }
                 self.prepare_masters
                     .set_enabled(settings.export.prepare_masters);
+                // NE4 (projection L9): later arrivals and rows read the saved switch.
+                self.develop_service
+                    .set_shadow_previews(settings.development.shadow_previews);
                 self.settings = *settings;
                 self.export.set_format(self.settings.output_format);
                 self.camera_runtime
@@ -1072,6 +1079,17 @@ impl App {
                 .upgrade()
                 .map_or(Ok(()), |follow| follow.prepare_render(raw))
         }));
+        // NE4 (PC-1, PC-2): the develop rows and the background native previews, over the
+        // process's engine (whatever `set_engine` bound last).
+        let develop_service = Arc::new(psm_core::services::develop::DevelopService::new(
+            store.clone(),
+            store.clone(),
+            lanes.develop.engine(),
+            Arc::new(psm_infra::media_store::NativePreviewFiles(paths.clone())),
+            events.clone(),
+            clock.clone(),
+            settings.development.shadow_previews,
+        ));
         let arrival = ArrivalService::new(
             store.clone(),
             editing.clone(),
@@ -1079,7 +1097,8 @@ impl App {
             events.clone(),
             clock.clone(),
         )
-        .with_current_shots(camera_runtime.current_shots());
+        .with_current_shots(camera_runtime.current_shots())
+        .with_develop(develop_service.clone());
         // A10: the arrival thread queues Capture One's work for a new photo; the background loop
         // runs it (`DeferredFollow::flush`), so a busy Capture One never holds arrivals up.
         // Without the background loop (`run_startup` off: tests, tools) nothing would flush the
@@ -1114,6 +1133,11 @@ impl App {
         if let Err(error) = previews.on_startup() {
             tracing::warn!(%error, "startup sidecar check deferred");
         }
+        // NE4 (projection L8, Task 4): this build's `develop_native` hooks; with an engine bound
+        // the missing native previews are queued again now (else when `set_engine` binds one).
+        lanes
+            .develop
+            .set_develop_job_hooks(develop::shadow_hooks(develop_service.clone()));
         let mut runner = JobRunner::new(store.clone()).excluding_kinds(&[
             "publish_step",
             "render_output",
@@ -1652,6 +1676,7 @@ impl App {
             camera,
             camera_runtime,
             develop: lanes.develop.clone(),
+            develop_service,
             commerce,
             research: research_wiring
                 .as_ref()

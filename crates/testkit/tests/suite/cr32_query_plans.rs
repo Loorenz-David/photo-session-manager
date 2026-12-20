@@ -38,6 +38,7 @@ pub const GROWING: &[(&str, &str)] = &[
         "session_develop",
         "a row per saved session adjustment revision",
     ),
+    ("photo_develop", "a row per photo (NE4, PC-1)"),
     ("jobs", "a row per background task (several per photo)"),
     ("photos", "a row per capture"),
     ("sessions", "a row per session (~60 a week)"),
@@ -345,6 +346,12 @@ pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
         "FROM research_calls ORDER BY id",
         AllowKind::Start,
         "MC-A11 purge (at launch, then at most hourly, only when a record expired): keeps the files a remaining call names; the records themselves last record_days",
+    ),
+    (
+        "crates/infra/src/sqlite/develop.rs",
+        "FROM photo_develop d JOIN photos p ON p.id=d.photo_id WHERE d.preview_path IS NOT NULL",
+        AllowKind::Start,
+        "NE4 Task 4: the missing native preview check, once per App build when an engine is bound (and when one is bound later)",
     ),
 ];
 

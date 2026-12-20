@@ -177,8 +177,9 @@ pub struct FinishRequest {
     pub purpose: RenderPurpose,
 }
 
-/// What the engine reports about a RAW without developing it (MC-ND13 §1, MC-ND8 §7).
-#[derive(Debug, Clone, PartialEq)]
+/// What the engine reports about a RAW without developing it (MC-ND13 §1, MC-ND8 §7). NE4
+/// caches it on the photo's develop row (`photo_develop.raw_info`, JSON).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawInfo {
     /// The oriented native size (lens correction keeps it, IP5).
     pub width: u32,
@@ -191,6 +192,18 @@ pub struct RawInfo {
     pub f35: Option<f64>,
     pub as_shot_temperature: Option<f64>,
     pub as_shot_tint: Option<f64>,
+}
+
+impl RawInfo {
+    /// The one size of a preview render and of the analysis rendition (MC-ND11 §3, MC-ND12 §1):
+    /// [`PREVIEW_LONG_EDGE`] on the long edge, each side rounded to the nearest pixel. The lane's
+    /// memory admission and `analysis_key`'s `size` both read it (NE4 projection L6).
+    pub fn preview_size(&self) -> (u32, u32) {
+        let long = u64::from(self.width.max(self.height).max(1));
+        let scale =
+            |side: u32| ((u64::from(side) * u64::from(PREVIEW_LONG_EDGE) + long / 2) / long) as u32;
+        (scale(self.width), scale(self.height))
+    }
 }
 
 /// Linear-light RGBA, 16 bits per channel, row-major; the engine chooses integer or half float.
@@ -282,5 +295,121 @@ impl LaneRequest {
     pub fn at_display_index(mut self, index: usize) -> Self {
         self.display_index = Some(index);
         self
+    }
+}
+
+// --- NE4: the photo's develop row and the development settings (master plan §4.3, §4.4, §4.7) ---
+
+/// Where a photo's pixels come from (MC-ND14). Stored and serialized `capture_one` / `native`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DevelopSource {
+    #[default]
+    CaptureOne,
+    Native,
+}
+
+impl DevelopSource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CaptureOne => "capture_one",
+            Self::Native => "native",
+        }
+    }
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "capture_one" => Some(Self::CaptureOne),
+            "native" => Some(Self::Native),
+            _ => None,
+        }
+    }
+}
+
+/// MC-ND9 §2's pin states. Stored `following` / `look_pinned` / `pinned`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PinState {
+    #[default]
+    Following,
+    LookPinned,
+    Pinned,
+}
+
+impl PinState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Following => "following",
+            Self::LookPinned => "look_pinned",
+            Self::Pinned => "pinned",
+        }
+    }
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "following" => Some(Self::Following),
+            "look_pinned" => Some(Self::LookPinned),
+            "pinned" => Some(Self::Pinned),
+            _ => None,
+        }
+    }
+}
+
+/// A photo's `photo_develop` row (PC-1; MC-ND9). Every photo has one from NE4 on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PhotoDevelop {
+    pub photo_id: i64,
+    pub source: DevelopSource,
+    pub look_id: Option<LookId>,
+    /// The photo's own layer (MC-ND8 §1; written by the person's actions from NE6 on).
+    pub overrides: RecipeLayers,
+    pub by_hand: bool,
+    pub pin_state: PinState,
+    pub baseline_rev: Option<i64>,
+    pub look_rev: Option<i64>,
+    pub session_rev: Option<i64>,
+    /// The engine identity the photo was last resolved with (canonical JSON).
+    pub engine: Option<String>,
+    /// The resolved recipe's canonical bytes (MC-ND8 §5), the authority for a pinned photo.
+    pub resolved_json: Option<String>,
+    pub resolved_hash: Option<String>,
+    pub analysis_key: Option<String>,
+    pub adjusted_gen: i64,
+    pub rendered_gen: i64,
+    pub retouch_gen: i64,
+    pub render_key: Option<String>,
+    pub preview_path: Option<String>,
+    pub thumbnail_path: Option<String>,
+    /// What the engine reported about the RAW (camera key and frame size), cached at the first
+    /// resolve so later resolves make no engine call for it.
+    pub raw_info: Option<RawInfo>,
+    pub updated_at: i64,
+}
+
+/// One resolve's outcome, stored on the row in one transaction (MC-ND9 §4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DevelopResolve {
+    pub baseline_rev: Option<i64>,
+    pub session_rev: Option<i64>,
+    pub engine: String,
+    pub resolved_json: String,
+    pub resolved_hash: String,
+    pub analysis_key: String,
+    pub render_key: String,
+}
+
+/// `settings.json` `development` (master plan §4.7). `source` is stored and read by nothing
+/// before NE12; `shadow_previews` turns the background native previews of 10K step 1 on or off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DevelopSettings {
+    pub source: DevelopSource,
+    pub shadow_previews: bool,
+}
+
+impl Default for DevelopSettings {
+    fn default() -> Self {
+        Self {
+            source: DevelopSource::CaptureOne,
+            shadow_previews: true,
+        }
     }
 }

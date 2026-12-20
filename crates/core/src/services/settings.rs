@@ -56,6 +56,7 @@ impl SettingsService {
                 "conversations",
                 "phone",
                 "tape",
+                "development",
             ]
             .contains(&key.as_str())
             {
@@ -150,6 +151,31 @@ impl SettingsService {
                     phone.insert(field.clone(), v.clone());
                 }
                 next[key] = Value::Object(phone);
+                continue;
+            }
+            if key == "development" {
+                // NE4 (master plan §4.7; projection L15): `{"shadow_previews"?: bool,
+                // "source"?: "capture_one" | "native"}`; the fields given replace those stored.
+                let Some(fields) = value.as_object().filter(|fields| {
+                    fields.iter().all(|(field, v)| match field.as_str() {
+                        "shadow_previews" => v.is_boolean(),
+                        "source" => v
+                            .as_str()
+                            .and_then(crate::domain::develop::DevelopSource::parse)
+                            .is_some(),
+                        _ => false,
+                    })
+                }) else {
+                    return Err(Error::InvalidValue("development".into()));
+                };
+                let mut development = match current.get("development") {
+                    Some(Value::Object(stored)) => stored.clone(),
+                    _ => serde_json::Map::new(),
+                };
+                for (field, v) in fields {
+                    development.insert(field.clone(), v.clone());
+                }
+                next[key] = Value::Object(development);
                 continue;
             }
             if key == "camera" && !valid_camera(value) {
