@@ -600,3 +600,8 @@
      (except rollers and the vacated strip). When the piece stands within 2 % of the set's edge, the sampled level mixes
      evened and un-evened floor, and with no fall-off factor the replaced area keeps that mix. Why: only for pieces
      touching the set's side; M-SR6 (first studio day) shows whether it occurs. Fixtures keep ≥ 1 % (L22).
+- SC6 (2026-12-21, orchestrator readings for the owner's next ratification): 10M MC-SR11 §6 — a job caused by a
+  person's action on a pinned photo re-decides it on its pinned plates and evening and the current roller kinds,
+  outline, finders and methods (MC-ND9 §6 analogy); MC-ND9 §4 — a person's clean-up action bumps `retouch_gen` in its
+  own transaction although the render key changes later; 10F — clean plates are never cleared by the budget, referenced
+  or not. Note: a set rename moves `studio_sets.rev` and re-decides following photos (SC4 behaviour).

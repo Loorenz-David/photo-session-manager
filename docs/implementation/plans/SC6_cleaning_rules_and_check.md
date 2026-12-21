@@ -2,7 +2,7 @@
 phase: SC6_cleaning_rules_and_check
 title: Which photos are cleaned — the applies rule, jobs at arrival and on change, the set stamped on a photo, pinning with the recipe, the person's clean-up actions as retouch, the Check clean-up status and the publish warning
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED; L1–L25 folded as Amendments v2; no new round)
 implementer: default
 depends_on: [SC5_evening_and_set_extension]
 ---
@@ -143,5 +143,82 @@ photo's arrival writes, for that photo id, `cleanup.started cause=arrival`, at l
 and `cleanup.done status=applied`; (b) a Condition photo writes `cleanup.skipped … why=condition` and no `cleanup.done`;
 (c) a scene with a roller-coloured object the finder rejects writes that candidate with `verdict=rejected` and a non-empty `why`.
 Guide: `docs/guide/02_architecture.md` §Studio clean-up gains "Tracing clean-up: grep the log for `psm::studio` and the photo id".
+
+## Amendments v2 (projection r0, 2026-12-21; orchestrator; these win over the text above where they differ)
+Ledger: `handoffs/reviewer/handoff_SC6_cleaning_rules_and_check_projection_r0.md`.
+- **L1 Files.** Add to Files expected to change (and the first two to Read first): `crates/integrations/src/develop/mod.rs`
+  (the `studio_cleanup` job step), `crates/integrations/src/studio/mod.rs` (`register_photo`, `decide_photo`,
+  `decisions_of`, `shot_preset`), `crates/core/src/ports/{store.rs, studio.rs}`, `crates/infra/src/sqlite/{store.rs,
+  develop.rs}`, `crates/core/src/domain/{develop.rs, publish.rs}`, `crates/core/src/services/template_placement.rs`,
+  `crates/core/src/ports/` finder port (L20). `crates/core/src/mechanisms/cleanup.rs` is **not** changed (L11).
+- **L2 Reclassification seam.** One seam that every classification writer reaches: after the transaction of a step that
+  changes classification, the photos the step names (as `History::announce` lists them) are re-resolved and, when
+  clean-up applies and no decisions exist for the new key, a job is queued. Writers covered: `template_placement::classify`
+  (Mac and phone), placement rule 5, transfer (`review.rs`), restore, and undo/redo of Classify/Move/Transfer.
+  C2(b)/C2(c) Boundary: `template_placement::classify`. Add **C2(i)**: undo of a Classify to Condition restores the
+  cleaned render key.
+- **L3 Arrival.** The `photo_cleanup` row (set stamped) is written in the arrival transaction; the job is queued after
+  `place_arrival` from the placed classification; when not queued, `cleanup.skipped why=condition` is logged there.
+- **L4 Following = not pinned.** "Following" means `photo_cleanup.pinned = 0` (any develop pin state except a
+  published pin); `queue_following_registrations`' SQL changes accordingly; triggers reach only rows whose stamped
+  `set_id` is the changed set. C3(b)'s fixture gains a `look_pinned` unpublished photo, which is re-decided.
+- **L5** Registration and decisions both use the row's stamped set (the active set only for a row without one).
+- **L6 Counters.** A person's clean-up action, when clean-up applies to the photo and the action changed its inputs,
+  bumps `retouch_gen` and the session's `change_seq` in the action's own transaction; the later automatic refresh
+  moves `adjusted_gen` only. (Reading of MC-ND9 §4 for a render key that changes asynchronously; recorded in backlog.md.)
+- **L7 Undo step.** `StepKind::Cleanup` holds `(enabled, marks, even_override)` and the `DevelopState` before/after,
+  written through `StoreTx` in the history transaction. On a following photo the action makes it `look_pinned`,
+  `by_hand = true`, `look_rev` = current. C5(b) outcome becomes: after the mark, `retouch_gen` = published + 1, session
+  dirty, the next publish replaces exactly that photo; after one undo, marks = before, render key = the pre-mark key
+  (cached decision file reused), `retouch_gen` = published + 2, and the next publish uploads bytes equal to the pre-mark
+  output. Add to C2(d): on a following photo the action leaves it `look_pinned`, `by_hand = true`.
+- **L8 Pinned photo re-decided by a person (orchestrator reading, by MC-ND9 §6's analogy; backlog.md for 10M wording).**
+  A job caused by a person's action on a pinned photo (clean-up action or reclassification) re-decides it on its pinned
+  plate ids and pinned evening and on the current roller kinds, outline, finders and methods. Add **C5(d)**: a pinned
+  photo, a roller kind then changed, then `cleanup_mark_roller` → the new decisions use the pinned plate ids and pinned
+  evening; the new kind's band is used.
+- **L9** C5(a) input becomes "a roller kind saved, the outline edited, the evening switch turned"; the calibration case
+  moves to SC7 (already C4(a) there). Task 3's "calibration" trigger is wired by SC7.
+- **L10** Never storage candidates: the decision file and shadow field of every pinned row and of every row's current
+  `decision_key`. C8(a)'s fixture adds a pinned photo's decision file that stays after the tick.
+- **L11 Plates are kept (10F "Clean plates are a kept kind").** The budget never clears a plate file, referenced or not;
+  no new `CleanupKind`. Task 9 becomes: plate files (and their analysis/mask files) are never candidates. C8(a)
+  outcome: both plates stay; the unreferenced superseded plate is listed nowhere as a candidate.
+- **L12 `similar_colour`.** Roller hue/saturation = circular mean hue and mean saturation of the region's pixels on the
+  analysis rendition (the HSV `ColourFinder` reads); piece part = the piece pixels (Subject mask minus roller regions)
+  within 1 % of the long edge of the region, taken as one part with circular mean hue and mean saturation; reason when
+  both saturations ≥ 0.2 and the circular hue difference ≤ 15°. C6(g)'s four cases are unit cases; the job half is the
+  first case through `TestApp` (reason recorded).
+- **L13** Add `mask_untrusted` to Task 7's list, the delegated wording list and one `status_of` row (a region rebuilt
+  + `mask_untrusted` → `check` [mask_untrusted]); add **C6(i)**: the job on a close-up whose mask is untrusted → the
+  roller rebuilt (`surround`), no shift, status `check` [mask_untrusted]. Trace 10M MC-SR9 §8, N16.
+- **L14** C-LOG is folded into C2 as **C2(f), C2(g), C2(h)** (its (a), (b), (c)); Trace "owner 2026-12-21, trace
+  logging; 10L SR12". Criteria stay C1–C8.
+- **L15** `Parts { applies, rollers, set_extension }` (registry, master plan §4.3). C1: in each of the 32 rows the
+  preset's `set_extension` is the opposite of `rollers`; outcome `applies = P`, `rollers = P ∧ r`,
+  `set_extension = P ∧ ¬r`, P = native ∧ (unreviewed ∨ main) ∧ enabled. The finders do not run when `rollers` is off.
+- **L16** C2(b): the fixture shot has the default preset; outcome back as Main: `decision_key`, `result_hash`, the
+  decision file's bytes unchanged and the stored render key equal to the first cleaned one (a job may run and reuses the
+  file).
+- **L17** The "10K rendering" reference = `render_now` of the photo's current spec with `studio_cleanup = "off"`
+  (PC-3), plus the stored render key equal to `render_key(resolved_hash, "off", purpose)`.
+- **L18** `<file>` = the RAW's file name; reasons in stored order; `PublishPreviewItem` gains
+  `cleanup_check: Vec<(photo_id, file, reasons)>`; the line is appended last in the confirmation text. Photo separator
+  and the six reason wordings are delegated.
+- **L19** Rows per path: import = arrival; copy = the original's `set_id`, `enabled`, `even_override`, marks, not
+  pinned, a job queued; becoming native later (`develop_natively`, `set_session_source`) = a row with the active set
+  and a job; bring-back = no new row.
+- **L20 Log details.** Job payload gains optional `cause` (old jobs read `unknown`); causes: `arrival`, `reclassified`,
+  `set_changed` (new wide plate, roller kind saved, outline, reference white, evening switch), `calibration` (SC7),
+  `manual` (mark, unmark, enable, override), `copied`, `became_native`. `why=`: `condition` / `deleted` by
+  classification; `pinned` = `photo_cleanup.pinned = 1` (there is no separate `published`); `disabled`; `not_native`;
+  `no_set` = no stamped set and no active set. The finder port may return rejected candidates with a reason; this
+  logging-only change bumps no finder `version()` and no `DEVELOP_ENGINE_VERSION` (outputs unchanged).
+- **L21** A measure is recorded only for a job that ran a decision (not skipped, not a cached reuse); `cleanup_p95_ms`
+  at `Readiness`' top level, from the last 200 measures.
+- **L22** Pinning a native photo with no row creates it with `pinned = 1`. **L23** Re-develop of a pinned photo leaves
+  clean-up pins unchanged. **L24** A clean-up action where clean-up does not apply is stored, one undo step, no
+  counter moves.
+- **L25** Note only (backlog): a set rename moves `studio_sets.rev` and re-decides following photos.
 
 ## Review log
