@@ -8,7 +8,7 @@ depends_on: [NE9_look_section, NE10_looks_and_match]
 ---
 # NE11 — Settings › Looks (book `10K` §What the photographer gets 4, §Design 4; `08E` kit rules)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus; Settings › Looks kit page, look editor with every control, Match dialog, default looks, baseline card, template Look select; 15 rows tested; build, typecheck, npm test green)
+**Tracker:** APPROVED (2026-12-21, opus; review r1 APPROVED_WITH_NOTES: all 15 rows tested at their boundary, build/typecheck/touched tests green; five notes to backlog)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE9_look_section.md` and `plans/NE10_looks_and_match.md` read APPROVED.)
@@ -118,3 +118,21 @@ ne11_match.test.tsx, ne11_template_look.test.tsx}` (new), `docs/guide/02_archite
   Deviations: `AdjustSlider.tsx` (optional `onSave` / `live` / `disabled` props, so the look editor re-uses it),
   `SettingsNav.tsx` (`'looks'` in the section type), `t1_settings_drawer.test.tsx` and `va1_shell.test.tsx` (expected
   category lists gain "Looks"). No Rust changed: gate = `npm run build`, `npm run typecheck`, `npm test` (master plan §3).
+- **2026-12-21 review r1 (opus): APPROVED_WITH_NOTES.** Gate: tracker IMPLEMENTED, checkpoint `1debd4bb` exists; its 25
+  paths equal the declared files (Files list + four declared deviations + plan). Checks: `npm run build` ok, `npm run
+  typecheck` clean, `npx vitest run src/features/settings src/features/compose src/components/settings-kit` 112 files /
+  744 tests green; implementer's full `npm test` stamp stands (no Rust changed). Verified correct: C1(a) category order and
+  page; C1(b) where-used line from `where_used`, Remove disabled with described "Still used", unused Remove → `lookRemove(9)`;
+  C1(c) `lookCreate('Detail', null)`, `lookDuplicate(5)`; C2(a) tabs, group order, and every registry id once per tab via
+  `data-control` (test iterates the mocked `developControls` answer, would fail on a missing or doubled control); the
+  disabled set on Subject/Background equals the registry's non-tonal controls (`mechanisms/develop.rs` `tonal: false`);
+  C2(b) one `lookSave(5,'subject',{saturation:-20})` on release only; C2(c) five points, sixth refused, dragged point stops at
+  499 before 500, one save per gesture; `movePoint` unit tests on the real function; C3(a)/(b) Before/After `src` from
+  `lookGet`, `lookSetReference(5,102)`; C4(a)–(c) match, `not_same_photo` sentence with the dialog open and no other call,
+  earlier-version line + Fit again; C5(a) `saveSettings({development:{main_look:9}})`; C6(a) both baseline states; C7(a)
+  `setShotLook(1,B)`, `setRuleShotLook(41,2,true,null)` then `(41,2,false,B)`; C8(a) link → Settings on Looks with the
+  photo's look selected. ColourBalance `hueAmountOf` is the exact inverse of `shiftOf`. H1–H8: no Rust, no core change, no
+  H7 names, no personal paths; UI conversions are presentation only (H8). Guide updated. Notes (backlog): editor's look
+  picker still `looks={[]}`; reference picture stuck on "Developing…" when `lookGet` fails; colour-balance hue lost at
+  amount 0; NE10 notes 1 and 3 still open; "Unchanged" vs an explicit equal look not distinguished. No probes; no file
+  outside the review's own outputs touched.
