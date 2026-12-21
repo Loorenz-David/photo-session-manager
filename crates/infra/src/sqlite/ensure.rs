@@ -173,6 +173,11 @@ pub fn ensure_live_columns(conn: &Connection) -> rusqlite::Result<()> {
             )?;
         }
     }
+    // SC11 (book `10M` MC-SR13 §4): a shot's margin edit re-checks the photos bound to it.
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS photo_places_shot_container
+            ON photo_places(shot_container_id) WHERE shot_bound=1",
+    )?;
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS phone_pairings (
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, token_sha256 TEXT NOT NULL UNIQUE,

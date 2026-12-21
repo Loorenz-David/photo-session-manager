@@ -717,12 +717,13 @@ impl DevelopRuntime {
         } else {
             None
         };
+        // A photo without a stored composition has no framing beyond its edge: zero allowance.
         let allowance = if spec.purpose == RenderPurpose::Output {
-            binding
-                .as_ref()
-                .map(|b| b.store.composition(photo_id))
-                .transpose()?
-                .map_or(Default::default(), |c| c.allowance)
+            match binding.as_ref().map(|b| b.store.composition(photo_id)) {
+                Some(Ok(c)) => c.allowance,
+                None | Some(Err(Error::NotFound(_))) => Default::default(),
+                Some(Err(e)) => return Err(e),
+            }
         } else {
             Default::default()
         };

@@ -12,7 +12,8 @@ use crate::{
     Result,
     domain::{
         composition::{
-            CompositionKind, CompositionState, Flip, Frame, Orientation, Perspective, Rect, Shape,
+            Allowance, CompositionKind, CompositionState, Flip, Frame, Orientation, Perspective,
+            Rect, Shape,
         },
         develop::DevelopSource,
         photo::{Classification, Photo},
@@ -169,11 +170,20 @@ pub struct PhoneComposition {
     pub rect: Rect,
     pub frame: Frame,
     pub state: CompositionState,
+    /// SC11 (book `10M` MC-SR13 §1): the photo's current room beyond each side of the turned
+    /// frame; absent from the JSON when it has none (read as zero), so the wire of a photo
+    /// without room is unchanged.
+    #[serde(skip_serializing_if = "no_room")]
+    pub allowance: Allowance,
     /// NE17 (book `10M` MC-ND13 §5, `10K` ND10): a native photo's four-point perspective, which the
     /// phone draws the photo through (`frame` and `rect` are then in the perspective frame);
     /// absent from the JSON without one, and always for a quick picture's framing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub perspective: Option<Perspective>,
+}
+
+fn no_room(allowance: &Allowance) -> bool {
+    *allowance == Allowance::default()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -187,6 +197,7 @@ pub struct PhoneCounts {
 struct ImageRow {
     photo: Photo,
     composition: crate::domain::composition::Composition,
+    allowance: Allowance,
     quick_file: Option<String>,
     exposure_id: Option<i64>,
 }
@@ -238,6 +249,7 @@ fn image(row: &ImageRow, default_shape: Shape) -> PhoneImage {
                 rect: v.rect,
                 frame,
                 state: c.state,
+                allowance: row.allowance,
                 perspective: c.perspective.clone(),
             }),
             _ => None,
@@ -291,6 +303,7 @@ fn quick_ref(row: Option<&QuickRow>) -> Option<QuickRef> {
             rect: f.values.rect,
             frame: f.frame,
             state: CompositionState::Ok,
+            allowance: Allowance::default(),
             perspective: None,
         }),
     })
@@ -415,6 +428,7 @@ pub fn phone_view_build(
         let mut quick = tx.session_quick_pictures(session_id)?;
         let exposures = tx.session_photo_exposures(session_id)?;
         let mut row_of = |p: Photo| -> Result<ImageRow> {
+            let allowance = crate::services::composition::allowance_in(tx, p.id)?;
             let composition = compositions
                 .remove(&p.id)
                 .ok_or_else(|| crate::Error::NotFound(format!("composition {}", p.id)))?;
@@ -423,6 +437,7 @@ pub fn phone_view_build(
                 exposure_id: exposures.get(&p.id).copied(),
                 photo: p,
                 composition,
+                allowance,
                 quick_file,
             })
         };

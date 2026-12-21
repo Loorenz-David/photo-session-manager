@@ -913,6 +913,14 @@ export type AiPriorDto = {
 	provenance: string,
 };
 
+/**  SC11 (book `10M` MC-SR13 §1): room beyond each side of the turned frame, fractions of it. */
+export type AllowanceDto = {
+	left: number | null,
+	right: number | null,
+	top: number | null,
+	bottom: number | null,
+};
+
 export type AppPathsDto = {
 	data_dir: string,
 	database: string,
@@ -1530,6 +1538,11 @@ export type CompositionDto_Deserialize = {
 	straighten: number | null,
 	rect?: RectDto | null,
 	/**
+	 *  SC11: the photo's current room beyond the turned frame; absent when it has none (read
+	 *  as zero), so the answer of a photo without room is unchanged.
+	 */
+	allowance?: AllowanceDto,
+	/**
 	 *  NE16: the photo's perspective; absent when it has none. With one, `frame` is the
 	 *  perspective frame (MC-ND13 §4) and `rect` is measured in it.
 	 */
@@ -1556,6 +1569,11 @@ export type CompositionDto_Serialize = {
 	flip: string,
 	straighten: number | null,
 	rect: RectDto | null,
+	/**
+	 *  SC11: the photo's current room beyond the turned frame; absent when it has none (read
+	 *  as zero), so the answer of a photo without room is unchanged.
+	 */
+	allowance?: AllowanceDto,
 	/**
 	 *  NE16: the photo's perspective; absent when it has none. With one, `frame` is the
 	 *  perspective frame (MC-ND13 §4) and `rect` is measured in it.

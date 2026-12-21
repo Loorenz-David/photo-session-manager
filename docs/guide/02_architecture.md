@@ -400,6 +400,9 @@ turned frame. Output rendering enlarges the developed linear frame, preserves ev
 pixels from the developed plate where it covers and continues the frame elsewhere. If reclassification, a clean-up
 switch, a margin edit, a new plate, or perspective removes space a saved framing uses, its change transaction marks
 the composition `needs_review` with reason `frame` and keeps the rectangle for the photographer to fix.
+The Mac composition response (`CompositionDto.allowance`) and the phone session feed (`PhoneComposition.allowance`)
+both expose the current four-sided allowance, omitted when it is zero on every side (read as zero, the case file's
+default); the phone reads it in the same transaction as the composition.
 
 **Kinds, finders, acceptance, methods (SC3; book `10M` MC-SR9, `10L` SR8, SR11, SR17, SR18).** A set's **roller kinds**
 (`domain/studio.rs` `RollerKind`; table `roller_kinds`, `ensure_studio_tables`) carry a `role` (`RemovableRole::Roller`,
@@ -3135,7 +3138,7 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   example file is written once under a new name), else `no-store`; every error `no-store`. `phone_view::image` makes
   one `metadata` call per shown photo (it gives the token and PH6c's "adjusted preview on disk").
 - **The composition on the wire (PH6c, LV10·U1).** `phone_view.rs::image` gives `PhoneImage.composition` (`{kind, shape,
-  orientation, quarter_turns, flip, straighten, rect, frame: {w, h}, state}`, core's serde spellings, so the phone hands
+  orientation, quarter_turns, flip, straighten, rect, frame: {w, h}, state, allowance?}`, core's serde spellings; `allowance` only when non-zero, SC11, so the phone hands
   them to the Mac's TypeScript geometry unchanged) only when the stored composition has a rect and a frame **and** the
   photo's `adjusted_preview_path` is set and on disk: the picture the preview route serves is then the full frame MC-27
   measures in. Otherwise `null` (the camera's own preview: shown as it is, not reframable). `PhoneSession.default_shape`

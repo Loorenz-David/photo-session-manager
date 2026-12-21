@@ -98,6 +98,8 @@ export type PhoneComposition = {
   rect: { x: number; y: number; w: number; h: number };
   frame: { w: number; h: number };
   state: 'ok' | 'needs_review';
+  /** SC11: the photo's room beyond each side of the turned frame; absent when it has none (read as zero). */
+  allowance?: { left: number; right: number; top: number; bottom: number };
   /**
    * NE17 (book `10M` MC-ND13 §2, §4): a natively developed photo's four points (fractions of the source frame, top-left,
    * top-right, bottom-right, bottom-left) and fine tune; `frame` is then the perspective frame. Absent without one (and

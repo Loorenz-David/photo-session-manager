@@ -8,7 +8,7 @@ depends_on: [SC6_cleaning_rules_and_check]
 ---
 # SC11 — Beyond the edge (book `10M` MC-SR13; R-N10, R-N11; `10L` MC-SR6b; M-SR14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-22, codex (this continuation ran on Claude Opus 5.5) — all rows C1–C7 built and tested; `cargo test --workspace` green (100 load-related camera/sidecar failures re-run green alone), clippy, fmt, typecheck, `npm test` 2607/2607 green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC6_cleaning_rules_and_check.md` reads APPROVED.)
@@ -172,3 +172,14 @@ or build `CompositionDto::from` the core view if that is how the command maps it
   (and the phone test seam) to the perimeter. The tracker stays NOT_STARTED and the full closing
   gate was not run. Assumptions: missing registration extents give zero coverage; outside-mask
   pixels are background; the extended linear frame carries an origin offset to the output crop.
+
+- 2026-12-22 implement r1 continuation 2 (Claude Opus 5.5 under the codex actor), IMPLEMENTED per orchestrator note 2.
+  C6(a): `PhoneComposition.allowance` (phone feed, read in the feed's transaction through `allowance_in`) and
+  `CompositionDto.allowance` (`AllowanceDto`, bindings regenerated; phone `api.ts` type optional). Both are omitted from
+  the JSON when every side is zero (read as zero, the case file's default), so existing exact-JSON phone suites (`lv10`,
+  the `cr13` case file) are unchanged; the fixture did not need regenerating. Tests: `sc11_c6a_phone_feed_carries_current_allowance`
+  (suite) and `sc11_c6a_mac_composition_response_carries_current_allowance` (in `commands/compositions.rs`: the testkit
+  cannot depend on the desktop crate, which dev-depends on it; built through `CompositionDto::from` the core view as note
+  2 allows). Closing-gate repairs to r1 code: an output render of a photo with no stored composition reads zero allowance
+  instead of failing (`ne2_lane`); index `photo_places_shot_container` for the margin edit's bound-photo query (`cr32`);
+  `p01` expects the four registration-extent columns; a `type_complexity` alias in `sqlite/store.rs` (clippy).

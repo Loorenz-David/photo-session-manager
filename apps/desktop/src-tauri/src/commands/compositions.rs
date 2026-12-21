@@ -5,8 +5,8 @@ use crate::{
 use psm_core::{
     Error,
     domain::composition::{
-        Composition, CompositionKind, CompositionValues, Flip, Frame, Orientation, Perspective,
-        Rect, Shape,
+        Allowance, Composition, CompositionKind, CompositionValues, Flip, Frame, Orientation,
+        Perspective, Rect, Shape,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,29 @@ pub struct RectDto {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+}
+/// SC11 (book `10M` MC-SR13 §1): room beyond each side of the turned frame, fractions of it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Type)]
+pub struct AllowanceDto {
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
+    pub bottom: f64,
+}
+impl From<Allowance> for AllowanceDto {
+    fn from(value: Allowance) -> Self {
+        Self {
+            left: value.left,
+            right: value.right,
+            top: value.top,
+            bottom: value.bottom,
+        }
+    }
+}
+impl AllowanceDto {
+    fn is_none(&self) -> bool {
+        *self == Self::default()
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct FrameDto {
@@ -184,6 +207,11 @@ pub struct CompositionDto {
     pub flip: String,
     pub straighten: f64,
     pub rect: Option<RectDto>,
+    /// SC11: the photo's current room beyond the turned frame; absent when it has none (read
+    /// as zero), so the answer of a photo without room is unchanged.
+    #[serde(default, skip_serializing_if = "AllowanceDto::is_none")]
+    #[specta(optional)]
+    pub allowance: AllowanceDto,
     /// NE16: the photo's perspective; absent when it has none. With one, `frame` is the
     /// perspective frame (MC-ND13 §4) and `rect` is measured in it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -216,6 +244,7 @@ impl From<Composition> for CompositionDto {
                 w: r.w,
                 h: r.h,
             }),
+            allowance: c.allowance.into(),
             perspective: c.perspective.clone().map(Into::into),
             frame: c.frame().map(|f| FrameDto { w: f.w, h: f.h }),
             frame_source: c.fingerprint.as_ref().map(|f| f.source.as_str().into()),
@@ -266,6 +295,48 @@ pub async fn composition_reset(
     })
     .await
     .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
+}
+
+#[cfg(test)]
+mod sc11_tests {
+    use super::*;
+    use psm_core::domain::composition::{Allowance, CompositionState, Origin};
+    use serde_json::json;
+
+    #[test]
+    fn sc11_c6a_mac_composition_response_carries_current_allowance() {
+        let composition = Composition {
+            photo_id: 7,
+            allowance: Allowance {
+                left: 0.3,
+                ..Allowance::default()
+            },
+            kind: CompositionKind::Normal,
+            shape: Shape::Free,
+            orientation: Orientation::Named,
+            quarter_turns: 0,
+            flip: Flip::None,
+            straighten: 0.0,
+            rect: Some(Rect {
+                x: -0.2,
+                y: 0.2,
+                w: 0.5,
+                h: 0.5,
+            }),
+            perspective: None,
+            fingerprint: None,
+            origin: Origin::User,
+            revision: 1,
+            state: CompositionState::Ok,
+            review_reason: None,
+            updated_at: 0,
+        };
+        let response = serde_json::to_value(CompositionDto::from(composition)).unwrap();
+        assert_eq!(
+            response["allowance"],
+            json!({"left": 0.3, "right": 0.0, "top": 0.0, "bottom": 0.0})
+        );
+    }
 }
 #[tauri::command]
 #[specta::specta]

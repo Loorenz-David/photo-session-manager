@@ -1095,6 +1095,8 @@ fn c1a_open_creates_all_domain_columns() {
             "plate_registrations",
             &[
                 "photo_id", "plate_id", "key", "outcome", "h", "rms", "inliers", "matches", "at",
+                // SC11: the registration's analysis extents (coverage beyond the frame).
+                "plate_w", "plate_h", "photo_w", "photo_h",
             ],
         ),
         // SC3 (`ensure_studio_tables`): the set's roller kinds and each photo's clean-up row.

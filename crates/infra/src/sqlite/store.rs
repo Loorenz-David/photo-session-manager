@@ -2993,7 +2993,16 @@ impl StoreTx for SqliteTx<'_> {
         let Some(plate_id) = plate_id else {
             return Ok(Default::default());
         };
-        let row: Option<(Option<String>, Option<f64>, Option<u32>, Option<u32>, Option<u32>, Option<u32>)> = self.tx.query_row(
+        /// `h`, `rms` and the four analysis extents of one registration row.
+        type RegistrationRow = (
+            Option<String>,
+            Option<f64>,
+            Option<u32>,
+            Option<u32>,
+            Option<u32>,
+            Option<u32>,
+        );
+        let row: Option<RegistrationRow> = self.tx.query_row(
             "SELECT h,rms,plate_w,plate_h,photo_w,photo_h FROM plate_registrations WHERE photo_id=?1 AND plate_id=?2 AND outcome='registered'",
             params![photo_id,plate_id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?))
         ).optional().map_err(db)?;

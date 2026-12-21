@@ -432,3 +432,24 @@ fn sc11_c5_export_and_publish_refuse_until_the_condition_photo_is_reframed_insid
     assert_eq!((finished.width, finished.height), (600, 400));
     assert_eq!(finished.pixels, expected.pixels);
 }
+
+#[test]
+fn sc11_c6a_phone_feed_carries_current_allowance() {
+    use psm_core::{ports::clock::Clock, services::phone_view::phone_view};
+    let (a, photo, _) = app(0.3);
+    wide_plate(&a, photo);
+    let session = a.store().photo(photo).unwrap().session_id;
+    let feed = phone_view(
+        a.store(),
+        a.app.camera_runtime.current_shots().as_ref(),
+        Shape::Square,
+        Some(session),
+        a.clock.now_ms(),
+    )
+    .unwrap();
+    let serialized = serde_json::to_value(feed).unwrap();
+    assert_eq!(
+        serialized["session"]["shots"][0]["photo"]["composition"]["allowance"],
+        json!({"left": 0.3, "right": 0.0, "top": 0.0, "bottom": 0.0})
+    );
+}
