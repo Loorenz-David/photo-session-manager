@@ -2,7 +2,7 @@ use crate::{
     Error, Result,
     domain::composition::{
         Allowance, Composition, CompositionKind, CompositionState, CompositionValues, Flip, Frame,
-        FrameSource, Orientation, Origin, Perspective, ReviewReason, Shape,
+        FrameSource, Orientation, Origin, Perspective, Rect, ReviewReason, Shape,
     },
     domain::develop::DevelopSource,
     events::AppEvent,
@@ -197,7 +197,7 @@ impl CompositionService {
         made_on: Option<Frame>,
     ) -> Result<Composition> {
         let current = self.at_revision(photo_id, revision)?;
-        let values = fit_made_on(photo_id, &current, values, made_on);
+        let values = fit_made_on(self.store.as_ref(), photo_id, &current, values, made_on)?;
         if current.state == CompositionState::Ok && current.values().as_ref() == Some(&values) {
             return Ok(current);
         }
@@ -228,7 +228,7 @@ impl CompositionService {
         crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), photo_id)?;
         let current = self.store.composition(photo_id)?;
         let frame = current.frame().ok_or(Error::FrameUnknown)?;
-        let values = fit_made_on(photo_id, &current, values, made_on);
+        let values = fit_made_on(self.store.as_ref(), photo_id, &current, values, made_on)?;
         // MC-ND13 §4: with a perspective the rect must lie inside the valid region.
         let region = self.region_for(&current, values.quarter_turns, values.flip)?;
         let valid = region.as_ref().map(|(valid, _)| valid.as_slice());
@@ -562,20 +562,35 @@ fn turned_valid_region(pf: &PerspectiveFrame, turns: u8, flip: Flip) -> (Vec<Poi
     )
 }
 
+/// SC11 (MC-SR13 §4, R-N11): whether a rect reaches past the frame (an edge outside 0…1, with
+/// `validate`'s tolerance). Such a rect is never refitted: a refit would clamp it silently.
+pub fn reaches_past_frame(rect: Rect) -> bool {
+    rect.x < -1e-9 || rect.y < -1e-9 || rect.x + rect.w > 1.0 + 1e-9 || rect.y + rect.h > 1.0 + 1e-9
+}
+
 /// FM2 (CR25): `values` fitted to the stored frame when they were made on another one (`made_on`
-/// given and different in `w` or `h`); otherwise as sent.
+/// given and different in `w` or `h`); otherwise as sent. SC11: judged with the photo's current
+/// allowance; a rect valid with it, or one reaching past the frame, is kept as sent (the save's
+/// validation then accepts or refuses it; it is never clamped silently).
 fn fit_made_on(
+    store: &dyn Store,
     photo_id: i64,
     current: &Composition,
     values: CompositionValues,
     made_on: Option<Frame>,
-) -> CompositionValues {
-    match (made_on, current.frame()) {
+) -> Result<CompositionValues> {
+    Ok(match (made_on, current.frame()) {
         (Some(made_on), Some(stored)) if made_on != stored => {
-            fitted(photo_id, &values, Some(made_on), stored)
+            if reaches_past_frame(values.rect)
+                || validate(&values, stored, allowance_for(store, photo_id)?).is_ok()
+            {
+                values
+            } else {
+                fitted(photo_id, &values, Some(made_on), stored)
+            }
         }
         _ => values,
-    }
+    })
 }
 
 /// FR1 (CR20): `values` with the rect fitted to `to` (`refit_rect`: unchanged when it validates

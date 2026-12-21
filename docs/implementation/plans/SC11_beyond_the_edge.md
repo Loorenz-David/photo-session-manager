@@ -8,7 +8,7 @@ depends_on: [SC6_cleaning_rules_and_check]
 ---
 # SC11 — Beyond the edge (book `10M` MC-SR13; R-N10, R-N11; `10L` MC-SR6b; M-SR14)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-22, opus — review r1: C1–C7 rows hold and checks are green, but two callers still judge a stored framing with zero allowance: the app-start repair silently clamps a beyond-edge framing (MC-SR13 §4, probe-confirmed) and undo of a beyond-edge framing is refused (Task 2, probe-confirmed))
+**Tracker:** IMPLEMENTED (2026-12-22, opus (pipeline-implementer, fix) — fix 1: F1 the app-start repair and the `made_on` fit judge a framing with the photo's allowance and never refit one past the edge; F2 undo/redo validates with the allowance; suite `native::sc11_beyond_edge::` 13/13)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC6_cleaning_rules_and_check.md` reads APPROVED.)
@@ -204,3 +204,19 @@ or build `CompositionDto::from` the core view if that is how the command maps it
   frame at −0.2, re-frame at 0.1, undo → `StepCannotApply "the framing no longer fits this photo"` (reviewer probe).
   Plan Task 2: "Every existing caller passes the photo's allowance". Probes were appended to `native/sc11_beyond_edge.rs`
   and reverted (`git checkout`, shasum verified). Notes → backlog (4).
+
+- 2026-12-22 fix r2 (opus, pipeline-implementer), **IMPLEMENTED (fix 1)**. **F1:** `SqliteStore::repair_compositions`
+  now reads the photo's allowance (`allowance_in`, through a `SqliteTx` on the repair's own transaction) only for an
+  `ok` framing that fails the zero-allowance rule: valid with the allowance → left alone; reaching past 0…1 beyond it →
+  `mark_frame_review` (state `needs_review`, reason `frame`, rect untouched, not counted as repaired); otherwise refit as
+  before (CR20·C5 unchanged). `services::composition::fit_made_on` (the editor's `made_on` path into `fitted`) keeps the
+  values as sent when they validate with the photo's allowance or reach past the frame, so the save's own validation
+  accepts or refuses them; never a silent clamp. New shared predicate `services::composition::reaches_past_frame`
+  (validate's 1e-9 tolerance). `fitted` itself keeps its zero-allowance behaviour for its other callers (frame adoption
+  of Capture One frames, the quick framing held before a photo exists), which the reviewer judged correct.
+  **F2:** `History::apply` validates the restored framing with `allowance_in(tx, change.photo_id)`. Tests:
+  `sc11_f1_a_framing_past_the_edge_survives_the_app_start_unchanged`, `sc11_f2_undo_restores_a_framing_past_the_edge`
+  (both the reviewer's probe set-ups, asserting the exact rect and state). Judgment: for `fitted` the correction's
+  "becomes needs_review" cannot apply (the values are an incoming edit, nothing is stored yet); leaving them unrefit makes
+  the save refuse them visibly instead. Observation for SC12: a beyond-edge framing made on a preview of another aspect
+  is no longer ratio-fitted, so one off its locked ratio by more than a pixel is refused rather than fitted.

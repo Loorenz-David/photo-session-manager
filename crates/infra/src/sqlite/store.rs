@@ -4236,6 +4236,13 @@ impl Store for SqliteStore {
                 .collect::<rusqlite::Result<_>>()
                 .map_err(db)?
         };
+        // SC11 (MC-SR13 §4, R-N11): the photo's allowance is read in this transaction.
+        let mut store_tx = SqliteTx {
+            tx,
+            default_shape: self.default_shape.clone(),
+            new_session_source: self.new_session_source(),
+            after_commit: Vec::new(),
+        };
         let mut repaired = 0;
         for c in stored {
             let (Some(values), Some(frame)) = (c.values(), c.frame()) else {
@@ -4246,14 +4253,30 @@ impl Store for SqliteStore {
             {
                 continue;
             }
+            // A framing past the edge within the photo's allowance is valid as stored; one that
+            // exceeds it needs review with its rect untouched, never a silent clamp.
+            let allowance =
+                psm_core::services::composition::allowance_in(&mut store_tx, c.photo_id)?;
+            if psm_core::mechanisms::composition::validate(&values, frame, allowance).is_ok() {
+                continue;
+            }
+            if psm_core::services::composition::reaches_past_frame(values.rect) {
+                store_tx.mark_frame_review(c.photo_id)?;
+                continue;
+            }
             let rect = psm_core::mechanisms::composition::refit_rect(&values, frame);
-            tx.execute(
-                "UPDATE compositions SET x=?1,y=?2,w=?3,h=?4 WHERE photo_id=?5",
-                params![rect.x, rect.y, rect.w, rect.h, c.photo_id],
-            )
-            .map_err(db)?;
+            store_tx
+                .tx
+                .execute(
+                    "UPDATE compositions SET x=?1,y=?2,w=?3,h=?4 WHERE photo_id=?5",
+                    params![rect.x, rect.y, rect.w, rect.h, c.photo_id],
+                )
+                .map_err(db)?;
             repaired += 1;
         }
+        // Nothing here queues an after-commit closure (`allowance_in` and `mark_frame_review`
+        // only read and write rows).
+        let SqliteTx { tx, .. } = store_tx;
         tx.commit().map_err(db)?;
         Ok(repaired)
     }

@@ -453,3 +453,48 @@ fn sc11_c6a_phone_feed_carries_current_allowance() {
         json!({"left": 0.3, "right": 0.0, "top": 0.0, "bottom": 0.0})
     );
 }
+
+#[test]
+fn sc11_f1_a_framing_past_the_edge_survives_the_app_start_unchanged() {
+    let (mut a, photo, _) = app(0.3);
+    wide_plate(&a, photo);
+    outside(&a, photo, -0.2);
+    let before = a.composition(photo).unwrap();
+    a.restart_with_startup().unwrap();
+    let after = a.composition(photo).unwrap();
+    assert_eq!(
+        after.rect,
+        Some(Rect {
+            x: -0.2,
+            y: 0.2,
+            w: 0.5,
+            h: 0.5
+        })
+    );
+    assert_eq!(after.rect, before.rect);
+    assert_eq!(
+        (after.state, after.review_reason),
+        (CompositionState::Ok, None)
+    );
+}
+
+#[test]
+fn sc11_f2_undo_restores_a_framing_past_the_edge() {
+    let (a, photo, _) = app(0.3);
+    wide_plate(&a, photo);
+    outside(&a, photo, -0.2);
+    outside(&a, photo, 0.1);
+    let session = a.store().photo(photo).unwrap().session_id;
+    a.history().undo(session).unwrap();
+    let after = a.composition(photo).unwrap();
+    assert_eq!(
+        after.rect,
+        Some(Rect {
+            x: -0.2,
+            y: 0.2,
+            w: 0.5,
+            h: 0.5
+        })
+    );
+    assert_eq!(after.state, CompositionState::Ok);
+}
