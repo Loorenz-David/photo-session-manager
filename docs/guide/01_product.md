@@ -36,6 +36,20 @@ short form with chapter pointers; when in doubt the chapter wins.
 | Bring back (H3, H4) | The first photo edit of a remote product (classify, deny, drag, compose, split, move, copy, assign) asks "Bring back N photos from Shopify to edit them? About X MB." (**Bring back** / **Cancel**), then shows "Bringing back k of N photos…"; afterwards the product is an ordinary session (the capture folder follows it). An archived product (its files cleared after publishing) or a shop-only product (linked, never photographed on this Mac) gets its **published pictures** back from Shopify at full size into its session folder (`<SKU>-main-01.jpg` …, `-b2` on a second time), **all of them or none** (three tries per picture; a failure removes what it downloaded and changes nothing). They become the session's photos in the published order, exactly as published (no crop, no turn, no house style), each linked to the Shopify media it came from, so the next Publish uploads only what was changed since. The earlier photo entries stay, hidden; the undo list starts empty; a published product stays Published and is not cleared again before its next publish. Brought-back photos are JPEGs and work like RAWs everywhere | `10H` §7; master plan archive MC-H4 |
 | Retention/cleanup | Duplicates deleted 24 h after verification; Capture One preview exports deleted once copied; a storage budget (min free space, default 20 GB) with a removal order; **published, clean items are cleared N days after publish (default 4) and shown from Shopify afterwards** (amends H2); a per-item "keep files" pin | `10F`, M41 |
 
+## Development: Capture One or the app itself (the transition; book `10K` ND11, ND12, `10M` MC-ND14)
+Two development sources live side by side: **Capture One** (the old route) and **Session Manager** (the app's own
+native development). Settings › Capture One › **Development** sets "New sessions are developed by" (default Capture One;
+`development.source`) and the shadow previews switch (a native preview of Capture One photos, to compare). Open sessions
+keep their source until switched one by one (the sessions panel's ⋯: **Develop this session natively** / **with Capture
+One**, with a confirmation that says how many photos change and how many published photos keep their rendering);
+published photos never change by themselves: **Develop natively** in the photo menu (one photo or a selection) is the
+person's change that moves them, and the session then shows as changed. **Re-develop** in the same menu re-renders native
+photos. A Capture One photo that cannot render because Capture One is absent says "Capture One is needed to render this
+photo" with **Develop natively**. The **readiness card** beside the switch reports M-ND1…M-ND4 (every photo develops,
+colour from the chart, speed on this Mac, the owner's own "I compared about 30 items and approve the look") and reads
+"Ready to switch" or "Not ready yet: …"; it never switches anything: native becomes the default only when the owner sets it
+(the owner's flip, ND12). NE15.
+
 ## Research assistant (book `08A`, `08B`; the code is `crates/research`)
 
 Research source links open in the item's Search this photo window beside a reference photo. ⌘-click opens the default browser.

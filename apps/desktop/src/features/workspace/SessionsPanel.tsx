@@ -6,6 +6,7 @@ import { useWindowQuery } from '@/lib/query/client';
 import { reads } from '@/lib/query/reads';
 import { Thumb } from '@/features/sessions/HoverPreview';
 import type { SessionRowResponse_Serialize } from '@/services/bindings';
+import { SessionSourceMenu } from './SourceSwitchDialog';
 
 export type SessionRow = SessionRowResponse_Serialize;
 export const sessionDropId = (sessionId: number) => `session:${sessionId}`;
@@ -39,6 +40,8 @@ function SessionDropRow({ row }: { row: SessionRow }) {
           {row.sku} · {photoCount(row)} photos{enabled ? '' : ' · published'}
         </small>
       </span>
+      {/* NE15 (MC-ND14 §2): the session's development source switch. */}
+      <SessionSourceMenu sessionId={row.id} title={row.item_type || row.title} />
     </li>
   );
 }

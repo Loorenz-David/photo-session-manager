@@ -8,7 +8,7 @@ depends_on: [NE11_looks_settings, NE14_readiness_and_redevelop]
 ---
 # NE15 — Source screens (book `10K` ND11, ND12, §What the photographer gets 7; `10M` MC-ND14 §2, §4)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, codex [run on Claude Opus, `implementer: opus`]; Development + readiness cards, session source switch, Develop natively / Re-develop, Capture One needed tile; 12 tests on 10 rows, gate green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE11_looks_settings.md` and `plans/NE14_readiness_and_redevelop.md` read APPROVED.)
@@ -95,3 +95,19 @@ None.
 - The Capture One page keeps its existing content; the cards are appended under it.
 
 ## Review log
+
+### Implement r1 (2026-12-21, opus)
+- **Built:** `DevelopmentCard` (source Segmented + note + shadow Switch, saves `settingsSet({development: …})`) and
+  `ReadinessCard` (four rows with kit StatusPills and figures, the approval Switch → `readinessMarkLookApproved`, the summary;
+  re-read each time it is shown, backlog NE14 r1 note 4) under Settings › Capture One; the sessions panel's per-row ⋯ with
+  "Develop this session natively / with Capture One" and `SourceSwitchDialog`; "Develop natively" / "Re-develop" in both photo
+  menus (selection-aware); the tile's "Capture One is needed to render this photo" + Develop natively; guide 01 and 02.
+- **Assumptions:** published = `pin_state: pinned`; a session's source is read from its photos (no read carries the
+  column); the per-photo `capture_one_needed` is inferred from the session's failed export/publish run (no read carries a
+  per-photo render error); the approval "checkbox" is the kit's Switch (the kit has no checkbox); no "Native" hint on the
+  session rows (it would cost one read per photo per row); readiness rows show as kit StatusPills (Passed / Not yet).
+- **Deviations:** `WorkspacePage.tsx` (outside the Files list) provides `PhotoSelectionContext` and `RenderErrorsContext`
+  (5 lines); the cards sit in their own section just outside the Capture One page's `<form>` (inside it, Radix's Switch
+  needs `ResizeObserver`, which broke 25 existing Settings test files).
+- **Gate:** `npm run build` 0 · `npm run typecheck` 0 · `npm test` 364 files / 2 514 tests green (first run 65 failures in
+  25 files from the form placement; fixed; those 25 files re-run green).

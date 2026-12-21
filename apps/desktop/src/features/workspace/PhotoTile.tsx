@@ -1,4 +1,5 @@
-import { createContext, useContext, type MouseEvent } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { toast } from 'sonner';
 import { Crop } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -11,9 +12,55 @@ import type { Photo } from '@/services/photos';
 import { orientationTransform } from './StageImage';
 import { outputLabel } from './outputs';
 import { PhotoUploadBadge } from '@/features/publish/PhotoUploadBadge';
+import { developNatively } from '@/services/develop';
+import { onExportProgress } from '@/services/export';
+import { useDevelopViews } from './PhotoMenu';
 
 export const photoDragId = (photoId: number) => `photo:${photoId}`;
 export const PublishFailedContext = createContext(false);
+/** NE15 (10M MC-ND14 §4): the error code of each photo whose render failed (photo id → code, e.g. `capture_one_needed`). */
+export const RenderErrorsContext = createContext<ReadonlyMap<number, string>>(new Map());
+
+export const CAPTURE_ONE_NEEDED = 'capture_one_needed';
+/** The sentence of `Error::CaptureOneNeeded` (master plan §4.8). */
+export const CAPTURE_ONE_NEEDED_TEXT = 'Capture One is needed to render this photo';
+
+/**
+ * NE15 Task 5: the render errors of a session's tiles. No read carries a per-photo render error; what the window learns
+ * is the session's run that failed with `capture_one_needed` (an export's `export_progress` reason, or the publish
+ * run's error). Then each of its Capture One-sourced photos is the one that needs Capture One (a native photo never
+ * does, MC-ND14 §3). A later export run of the session clears it; the develop views are read only while it holds.
+ */
+export function useRenderErrors(sessionId: number, photos: readonly Photo[], publishError: string | null | undefined): ReadonlyMap<number, string> {
+  const [exportNeeded, setExportNeeded] = useState(false);
+  useEffect(() => {
+    setExportNeeded(false);
+    let unlisten: (() => void) | null = null;
+    let gone = false;
+    void onExportProgress(progress => {
+      if (progress.session_id !== sessionId) return;
+      setExportNeeded(progress.state === 'failed' && progress.reason === CAPTURE_ONE_NEEDED);
+    }).then(stop => { if (gone) stop(); else unlisten = stop; });
+    return () => { gone = true; unlisten?.(); };
+  }, [sessionId]);
+  const publishNeeded = Boolean(publishError && (publishError.includes(CAPTURE_ONE_NEEDED) || publishError.includes(CAPTURE_ONE_NEEDED_TEXT)));
+  const needed = exportNeeded || publishNeeded;
+  const views = useDevelopViews(needed ? photos.map(photo => photo.id) : []);
+  const key = views.filter(view => view.source === 'capture_one').map(view => view.photo_id).join(',');
+  return useMemo(() => new Map(key === '' ? [] : key.split(',').map(id => [Number(id), CAPTURE_ONE_NEEDED] as const)), [key]);
+}
+
+/** MC-ND14 §4: the tile of a photo that cannot render without Capture One says so and offers Develop natively. */
+function CaptureOneNeeded({ photoId }: { photoId: number }) {
+  return <span className="tile-render-error" role="note">
+    <span>{CAPTURE_ONE_NEEDED_TEXT}</span>
+    <button type="button" onPointerDown={event => event.stopPropagation()}
+      onClick={event => { event.stopPropagation(); developNatively([photoId]).catch(error => { toast.error(`Develop natively failed: ${(error as Error).message ?? String(error)}`); }); }}>
+      Develop natively
+    </button>
+  </span>;
+}
+
 /** The photos that differ from the session's template (10G §6.2); their tiles carry a small mark. */
 export const TemplateDiffersContext = createContext<ReadonlySet<number>>(new Set());
 
@@ -86,6 +133,7 @@ export function PhotoTileFace({ photo, number, last = number, variant }: Pick<Ph
   const unreviewed = photo.classification === 'unreviewed';
   const isCover = photo.classification === 'main' && number === 1;
   const failed = useContext(PublishFailedContext);
+  const renderError = useContext(RenderErrorsContext).get(photo.id);
   const composed = photo.composition.rect !== null && photo.composition.frame !== null;
   const values = valuesOf(photo.composition);
   return <>
@@ -98,6 +146,7 @@ export function PhotoTileFace({ photo, number, last = number, variant }: Pick<Ph
       {(photo.upload_state || failed) && <PhotoUploadBadge state={photo.upload_state ?? 'none'} />}
       {photo.composition.state === 'needs_review' && <span className="tile-review">Re-frame</span>}
       {values && photo.composition.frame && leavesFrameOut(values, photo.composition.frame) && <span className="tile-crop-mark" aria-label="Part of the frame is left out"><Crop aria-hidden /></span>}
+      {renderError === CAPTURE_ONE_NEEDED && <CaptureOneNeeded photoId={photo.id} />}
     </>}
     {unreviewed && <span className="tile-unreviewed" aria-hidden />}
     {pending && <span className="tile-unsaved" aria-label="Unsaved composition" />}

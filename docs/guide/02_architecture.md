@@ -279,6 +279,16 @@ filters to native rows, applies MC-ND9's Re-develop pin and counter rule in one 
 previews at `background`. A different RAW decoder remakes default framing or marks user framing for geometry
 review; an engine change by itself leaves photo state and files alone.
 
+**Source screens (NE15).** `features/settings/development/{DevelopmentCard,ReadinessCard}.tsx` sit under the Capture One
+page of `LegacyPages` and save by themselves (`settingsSet({development: …})`, `readinessMarkLookApproved`); the readiness
+card reads `qk.readiness()` again each time it is shown. The sessions panel's per-row ⋯ (`workspace/SourceSwitchDialog.tsx`)
+reads the session's view and each photo's `qk.develop(id)` only while open: no read carries a session's own source, so
+it is taken from its photos (native when every unpinned photo is native; published = `pinned`), then `sessionSourceSet`.
+`PhotoMenu.tsx` adds Develop natively / Re-develop from the photos' develop views (the workspace's selection comes through
+`PhotoSelectionContext`). No read carries a per-photo render error either: `PhotoTile.tsx` `useRenderErrors` marks the
+session's Capture One-sourced photos `capture_one_needed` when the session's export (`export_progress` reason) or publish
+run failed with it, and `RenderErrorsContext` feeds the tiles.
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

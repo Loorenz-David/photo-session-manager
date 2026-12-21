@@ -23,6 +23,8 @@ import { TemplatesSection } from './TemplatesSection';
 import { IllustratorSection } from './IllustratorSection';
 import { DrawingsFieldPill } from './DrawingsFieldPill';
 import { TapePage } from './TapePage';
+import { DevelopmentCard } from './development/DevelopmentCard';
+import { ReadinessCard } from './development/ReadinessCard';
 
 const emptyIntegration: IntegrationSettings = {
   kind: 'shopify', shop_domain: '', api_version: '2026-10', client_id: '', client_secret: '', condition_photos_key: 'custom.damage_report', dimension_illustrations_key: '',
@@ -274,6 +276,12 @@ export function LegacyPages({ section }: { section: SettingsSection }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    {/* NE15 (10K ND11, ND12): the Capture One page's Development and readiness cards, appended under it. They save by
+        themselves, so they sit outside the page's form (its Save and unsaved-changes guard never include them). */}
+    <section className="health-section flex max-w-xl flex-col gap-4" aria-label="Development" data-active={section === 'capture-one'}>
+      <DevelopmentCard />
+      {section === 'capture-one' && <ReadinessCard />}
+    </section>
     {/* C1: saves by itself, outside the unsaved-changes guard (like the research keys). */}
     <section data-section="pricing" data-active={section === 'pricing'}><PricingSection /></section>
     <section data-section="storage" data-active={section === 'storage'}><StorageSection /></section>

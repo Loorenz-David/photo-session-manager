@@ -44,8 +44,8 @@ import { displayOrder, displaySequence } from './order';
 import { outputNumbers, type OutputNumbers } from './outputs';
 import { ItemPickerDialog, SessionPickerDialog } from './PickerDialogs';
 import { PhotoPanel } from './PhotoPanel';
-import type { PhotoMenuAction } from './PhotoMenu';
-import { PhotoTileFace, PublishFailedContext } from './PhotoTile';
+import { PhotoSelectionContext, type PhotoMenuAction } from './PhotoMenu';
+import { PhotoTileFace, PublishFailedContext, RenderErrorsContext, useRenderErrors } from './PhotoTile';
 import { SessionsPanel } from './SessionsPanel';
 import { Stage } from './Stage';
 import type { SwipeAction } from './SwipeLayer';
@@ -260,6 +260,9 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   const projected = dragging ? outputNumbers(projectedList).get(dragging.id) ?? NO_NUMBERS : NO_NUMBERS;
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const failure = state.view?.session.publish?.step === 'failed' ? state.view.session.publish : null;
+  // NE15: the menus' selection (Develop natively / Re-develop act on it) and the tiles that need Capture One.
+  const selectedPhotos = useMemo(() => displaySequence(state.photos).filter(p => state.selection.has(p.id)), [state.photos, state.selection]);
+  const renderErrors = useRenderErrors(sessionId, state.photos, failure?.error);
   const retry = useCallback(() => {
     if (!failure) return;
     return publishRetry(failure.item_id).then(() => { setFailureOpen(false); toast.dismiss(`publish-failed-${failure.item_id}`); void state.reload(); });
@@ -497,6 +500,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
 
   return (
     <PublishFailedContext.Provider value={failure !== null}>
+    <PhotoSelectionContext.Provider value={selectedPhotos}>
+    <RenderErrorsContext.Provider value={renderErrors}>
     <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDraggingId(null); setOverId(null); }}>
       <main className="workspace" data-folded={folded || undefined} data-composing={composing || undefined} data-photos-view={pageView && !folded && !composing ? 'page' : undefined}>
         {composing && subject && canCompose(subject) ? (
@@ -571,6 +576,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
       {item && <FormDialog open={detailsOpen} onOpenChange={onDetailsOpenChange} item={item} photos={sessionPhotos} sessionId={sessionId} position={detailsStep ? { step: detailsStep, scroll: 0 } : undefined} reviewFirst review={reviewQueue} field={detailsField} onItemChanged={() => void state.reload()} />}
       {unassigned && <ItemPickerDialog open={assignOpen} title="Assign product" onOpenChange={onAssignOpenChange} onPick={assignWhole} />}
     </DndContext>
+    </RenderErrorsContext.Provider>
+    </PhotoSelectionContext.Provider>
     </PublishFailedContext.Provider>
   );
 }
