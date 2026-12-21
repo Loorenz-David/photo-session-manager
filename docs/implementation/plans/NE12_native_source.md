@@ -8,7 +8,7 @@ depends_on: [NE8_adjust_actions]
 ---
 # NE12 — Native as a source (book `10M` MC-ND14 §1–§5, MC-ND13 §1, §7 (source rows); `10K` ND11, ND12, MC-ND4)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus; fix 1: R1-F1 resolved by the reviewer's second route: C2(a) checks L5's op scope on a native import arrival, classified Main, with the fake Capture One running, and keeps the `fail_all` arrival for the native preview; one-off probe: the same input Capture One-sourced records `sync_folder`/`find_image`/`process`; `ne12_source::` 15/15, clippy, fmt, typecheck green; test file only)
+**Tracker:** APPROVED (2026-12-21, opus; re-review r2: R1-F1 resolved, the C2(a) provider clause now watches a native import arrival with the fake Capture One answering and fails when the same arrival is Capture One-sourced (reviewer re-checked); `ne12_source::` 15/15, clippy, fmt, typecheck green; one new backlog note)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE8_adjust_actions.md` reads APPROVED.)
@@ -277,3 +277,21 @@ session recorded `sync_folder:…/N1`, 3 × `find_image:…/B.ARW`, `find_image_
 `process:B:PSM Preview` (twice), so the clause fails on the wrong outcome. Checks, one at a time: fmt clean,
 `native::ne12_source::` 15/15, clippy `-D warnings` clean, `npm run typecheck` clean. No full suite (no shared code
 changed). Backlog notes not touched (not the fix's task).
+
+### 2026-12-21 · re-review r2 (opus): APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat 2b78f60f`: `crates/testkit/tests/suite/native/ne12_source.rs` (the finding's allowed file) and
+this plan file (Tracker line, Review log). Nothing else; `fake_capture_one.rs` unchanged, so `fail_all` and C6(a) are as
+reviewed in r1. HEAD after the checkpoint adds only the runner's fix handoff and re-review prompt.
+**R1-F1: resolved** as the correction's second route. `provider_work_of_an_arrival` selects the session, clears the op
+list, imports `B`, classifies it Main, ticks 5 × 15 s and returns `capture_one_work` (L5's scope: ops naming the RAW, its
+file name or variant, and every `process:`/`process_started:`/`apply_style:`/`set_color_tag:`/`sync_folder:`/
+`set_current_collection:` op). The fake answers normally, so a call would be recorded. The `fail_all` arrival keeps the
+read-model, `arrival_develop` and `capture_one_preview = None` outcomes; the vacuous clause is gone. **Reviewer check by
+changed input** (temporary test appended, run, `git checkout`, `shasum -c` OK): the same helper on a Capture One-sourced
+`N1` returned `sync_folder:…/N1`, 3 × `find_image:…/B.ARW`, `find_image_in_folder`, `process_started:B:PSM Preview`,
+`process:B:PSM Preview`, then `find_image`/`find_image_in_folder`/`process_started`/`process` again: the clause fails on
+the wrong outcome.
+**Checks** (one at a time, on HEAD `6ecb6b61`): `native::ne12_source::` 15/15; clippy `-D warnings` clean; fmt clean;
+`npm run typecheck` clean. No full suite (test file only; the implementer's stamp stands).
+**Triage.** No blocking item remains; nothing to triage.
+**Notes** (backlog, NE12 r2): one. Settled areas from r1 not re-verified.
