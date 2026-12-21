@@ -8,7 +8,7 @@ depends_on: [SC2_registration]
 ---
 # SC3 — Finders and methods (book `10M` MC-SR9; `10L` SR8, SR11, SR17, SRS8, MC-SR3; M-SR10; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus — implement r1: 22 SC3 tests green (7 suite, 2 Tauri IPC, 9 core + 4 infra unit), every row plus the N16 untrusted-mask row (C4(d)); full workspace 5,237 passed, the 46 failures being the known camera-module load flake + `ucn_settings_log` (all 118 pass alone in the foreground); clippy, fmt, typecheck, `npm test` 2,544/2,544 green)
+**Tracker:** APPROVED (2026-12-21, opus — review r1 APPROVED_WITH_NOTES: perimeter = the handoff's declared paths over `542b9c25^..afa0fcfd` (deviations disclosed); reviewer run: SC3 suite 7/7, Tauri `ne_tests::sc3` 2/2, core `studio_cleanup` + `mechanisms::template` 33/33, infra studio 4/4, touched template/storage suite modules 201/201, clippy `-D warnings`, fmt, typecheck, UI services 29/29 green; implementer's full-suite stamp stands; every row's test bites; H1–H8 hold; 4 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC2_registration.md` reads APPROVED.)
@@ -168,3 +168,27 @@ and the store method its commands need), 18 suite files given `cleanup: None` by
 and `cr32_query_plans` (the new tables and columns, master plan §3), `apps/desktop/src-tauri/src/ne_tests.rs` (Tauri
 rows C1(a), C6(a), master plan §4.9). `crates/infra/src/settings_file.rs` is unchanged: `StudioSettings` in core
 already carries `studio.surround.max_texture` and the new `studio.mask.*`.
+
+### 2026-12-21 — opus, review r1: APPROVED_WITH_NOTES
+**Perimeter.** `git diff --stat 542b9c25^ afa0fcfd` (WIP + checkpoint, 50 paths) = the handoff's Files changed; the
+paths outside the plan's list (`core/{mechanisms/template.rs, services/template_rules.rs, services/phone_view.rs,
+ports/store.rs}`, 18 suite files given `cleanup: None`, `p01_storage_identity`, `cr32_query_plans`, `ne_tests.rs`) are
+disclosed and compiler- or registry-required; `settings_file.rs` unchanged because `Settings.studio` already carries
+`StudioSettings` (checked). **Checks (reviewer run, tree `b08cfee3`, clean):** `--test suite -- native::sc3_finders::`
+7/7; `psm-desktop --lib ne_tests::sc3` 2/2; `psm-core --lib studio_cleanup mechanisms::template` 33/33; `psm-infra --lib
+studio sqlite` 4/4; the touched suite modules (t1–t4, cr8 ×2, cr11, p01, cr32, `native::sc*`) 201/201; clippy
+`-D warnings`, fmt, typecheck, vitest `src/services src/lib/query` 29/29. The implementer's full-workspace stamp stands
+(its 46 failures are the known camera-module load flake). **Verified correct:** `merge_candidates` merges only one
+kind's candidates at IoU ≥ 0.3 (exact 0.30 / 0.29 fixtures), keeps the higher confidence and its foot point, lists
+finders once, repeats to a fixpoint and orders by foot x then y; `location_gate` passes everything without `location`
+and within `radius_px` of a contact point otherwise; `accepted` skips the gate for a mark and for an untrusted mask
+(MC-SR9 §5, §8) and is inclusive at the threshold; `choose_method` is the first available in the set's order, as
+`name@version`; `set_methods` refuses `plate` (reserved), unknown and repeated names before writing or announcing; the
+colour and shape finders return `{region, foot_point, confidence, finders}` at analysis size and `location` is never a
+finder; `SurroundMethod` judges the floor in a 3 % ring outside the Subject mask, writes only the region's pixels and
+its noise is a pure function of (seed, pixel, channel); `CleanupPreset` rides `Presets` / `ShotChange`
+(`Option<Option<…>>`, kept on preset edits and by `change_of`) / `AddedShot`, margins > 0.5 refused; Tauri commands are
+thin DTO mappings. Each row's test observes its outcome at the named boundary and fails on a wrong one (C4(b)'s gate
+assertion runs over an empty list, see note 1; the row's outcome "nothing accepted" is still observed). **Assumptions:**
+none contradicts 10L/10M; they go to the owner in the narrative. **H1–H8:** hold (H7 grep clean; no I/O, no external
+call, no RAW write; business logic in core services). Notes → backlog (4).
