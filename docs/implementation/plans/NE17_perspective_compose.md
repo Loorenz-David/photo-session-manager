@@ -8,7 +8,7 @@ depends_on: [NE15_source_screens, NE16_perspective_core]
 ---
 # NE17 — Perspective in Compose (book `10K` §What the photographer gets 3, §Design 1, ND10; `10M` MC-ND13 §1, §4–§5)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus: 19 tests in 5 new files, `npm test` 369 files / 2 533 tests green; one plan defect open — the phone feed does not carry the perspective, see Review log)
+**Tracker:** CHANGES_REQUESTED (2026-12-21, opus: review r1 — one blocking finding F1: Amendments v2 row C6(b) not built, the phone feed (`phone_view.rs` `PhoneComposition`) still carries no perspective; every other row verified, typecheck + compose/phone/workspace tests green (141 files / 1 096 tests))
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE15_source_screens.md` and `plans/NE16_perspective_core.md` read APPROVED.)
@@ -157,3 +157,28 @@ case-file arithmetic).
 - **Observed.** `p33_split_grid` C4(d) failed once under a parallel folder run (1 s `waitFor`) and passes alone; the
   closing `npm test` was green.
 
+
+### Review r1 (2026-12-21, opus; CHANGES_REQUESTED)
+- **Gate.** Tracker IMPLEMENTED; checkpoint `0139c049` exists. Perimeter: the 29 committed paths equal the handoff's
+  Files changed (the extra front-end files are accepted by Amendments v2); `phone_view.rs` was not touched.
+- **Checks (reviewer run, tree `7a60e772`, UI only, no Rust changed).** `npm run typecheck` exit 0; `vitest run
+  src/features/compose src/phone src/features/workspace`: 141 files, 1 096 tests passed. The implementer's full
+  `npm test` stamp (369 / 2 533) stands.
+- **Verified correct.** C1(a) every case-file row (accept/refuse, aspect to 1e-9 vs the Rust value, fallback, frame
+  sizes incl. strong tilt, containment by the file's default-square rule); C1(b) corners within 0.01 px at 2560 px;
+  `drawnPerspective` is exact in fractions (anisotropic scale and source-size scaling commute with §4's axis-aligned box,
+  so only the ceiling differs — assumption 1 holds, 2 px inset covers it); C2(a)/(b) row order and the Capture One title;
+  C3(a)–(e) placing, warning class, Apply with points re-ordered as seen (test places them out of order), Escape/K with no
+  call, Clear at the stored revision; C4(a) 1 / 10 px with the framing unchanged; C5(a) turn·warp·turn⁻¹ lands the
+  corners under a quarter turn + flip, no-perspective markup byte-equal; C5(b) drag held at the Mac region's edge (5 px
+  further fails); C6(a) phone matrices equal the Mac's, pan held, no point control; C7(a) geometry review banner and
+  Return saves the proposal. H1–H8 hold (front end only; the Mac service stays the authority on validity). No
+  assumption contradicts the book.
+- **F1 (blocking, B1 + B2, route: production).** Amendments v2 row NE17·C6(b) is not built: `crates/core/src/services/
+  phone_view.rs` `PhoneComposition` has no `perspective`, so on a real phone a photo with a perspective is drawn
+  un-warped with a rect in perspective-frame fractions (MC-ND13 §5, 10K ND10). Correction: add
+  `perspective: Option<Perspective>` (`#[serde(skip_serializing_if = "Option::is_none")]`), filled from the stored
+  composition in the photo builder, `None` in the quick-framing builder; add the C6(b) `TestApp` test (saved perspective
+  equals the stored one; absent key in the JSON without one). Files: `crates/core/src/services/phone_view.rs`, a new
+  `crates/testkit/tests/suite/ne17_*.rs` plus its `mod` line, `apps/desktop/src/phone/api.ts` only if its type must change.
+- **Notes → backlog** (4).
