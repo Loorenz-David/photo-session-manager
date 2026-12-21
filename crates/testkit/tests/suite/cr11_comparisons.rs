@@ -89,6 +89,7 @@ fn presets(split: bool, shape: Option<Shape>, zoom: u8) -> Presets {
         zoom,
         frame_position: FramePosition::CENTRE,
         look: None,
+        cleanup: None,
     }
 }
 fn image(a: &TestApp, name: &str, width: u32, height: u32) -> PathBuf {
@@ -195,6 +196,7 @@ fn chair(a: &TestApp) -> (Template, i64, [i64; 3]) {
         zoom: 30,
         frame_position: FramePosition { x: 0, y: 50 },
         look: None,
+        cleanup: None,
     };
     let t = s.container_presets_set(ids[2], d3.clone()).unwrap();
     let rq = rule(

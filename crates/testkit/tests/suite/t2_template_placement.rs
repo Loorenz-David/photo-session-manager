@@ -59,6 +59,7 @@ fn chair(a: &TestApp) -> Template {
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
                 look: None,
+                cleanup: None,
             },
         )
         .unwrap();

@@ -2,17 +2,23 @@
 //! reads the active set with its wide plate and the open arm; `plate_arm` (Retake wide plate),
 //! `plate_arm_cancel`, `studio_set_name` and `studio_set_active` change it and answer the studio
 //! as `studio_get` shows it; each change is announced by `studio_changed`. Each command is one
-//! call into `StudioService`, run off the async runtime.
+//! call into `StudioService`, run off the async runtime. SC3 (book `10M` MC-SR9 §5–§6): the set's
+//! method order (`studio_set_methods`), the roller kinds (`roller_kind_create`, `roller_kind_save`,
+//! `roller_kind_remove`) and the person's marks on a photo (`cleanup_mark_roller`,
+//! `cleanup_unmark`).
 use crate::{
     commands::items::{CommandError, CommandId},
     state::AppState,
 };
 use psm_core::{
     Error,
-    domain::studio::{StudioSet, StudioView, WidePlateState},
+    domain::studio::{
+        CleanupMark, ColourParams, LocationParams, MarkBox, RollerKind, RollerKindDraft,
+        RollerParams, ShapeParams, StudioSet, StudioView, WidePlateState,
+    },
     services::studio::StudioService,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
@@ -23,6 +29,8 @@ pub struct StudioSetDto {
     pub id: i64,
     pub name: String,
     pub active: bool,
+    /// SC3: the methods tried per region, in order (`["surround"]` by default).
+    pub methods: Vec<String>,
 }
 
 impl From<StudioSet> for StudioSetDto {
@@ -31,6 +39,161 @@ impl From<StudioSet> for StudioSetDto {
             id: set.id,
             name: set.name,
             active: set.active,
+            methods: set.methods,
+        }
+    }
+}
+
+/// SC3: the colour finder's hue band (degrees, wrapping through 0 when `hue_from > hue_to`) and
+/// least saturation (0…1).
+#[derive(Serialize, Deserialize, Type)]
+pub struct ColourParamsDto {
+    pub hue_from: f64,
+    pub hue_to: f64,
+    pub min_saturation: f64,
+}
+
+/// SC3: the shape finder's outline (analysis pixels from the roller's bottom-centre, y down).
+#[derive(Serialize, Deserialize, Type)]
+pub struct ShapeParamsDto {
+    pub outline: Vec<[f64; 2]>,
+}
+
+/// SC3: the location gate's radius (analysis pixels).
+#[derive(Serialize, Deserialize, Type)]
+pub struct LocationParamsDto {
+    pub radius_px: f64,
+}
+
+/// SC3: a kind's parameters per finder (`null` until given).
+#[derive(Serialize, Deserialize, Type, Default)]
+pub struct RollerParamsDto {
+    #[serde(default)]
+    pub colour: Option<ColourParamsDto>,
+    #[serde(default)]
+    pub shape: Option<ShapeParamsDto>,
+    #[serde(default)]
+    pub location: Option<LocationParamsDto>,
+}
+
+impl From<RollerParams> for RollerParamsDto {
+    fn from(p: RollerParams) -> Self {
+        Self {
+            colour: p.colour.map(|c| ColourParamsDto {
+                hue_from: c.hue_from,
+                hue_to: c.hue_to,
+                min_saturation: c.min_saturation,
+            }),
+            shape: p.shape.map(|s| ShapeParamsDto { outline: s.outline }),
+            location: p.location.map(|l| LocationParamsDto {
+                radius_px: l.radius_px,
+            }),
+        }
+    }
+}
+
+impl From<RollerParamsDto> for RollerParams {
+    fn from(p: RollerParamsDto) -> Self {
+        Self {
+            colour: p.colour.map(|c| ColourParams {
+                hue_from: c.hue_from,
+                hue_to: c.hue_to,
+                min_saturation: c.min_saturation,
+            }),
+            shape: p.shape.map(|s| ShapeParams { outline: s.outline }),
+            location: p.location.map(|l| LocationParams {
+                radius_px: l.radius_px,
+            }),
+        }
+    }
+}
+
+/// SC3 (10L §Domain model): one roller kind of the active set. `role` = `roller` (the only value
+/// of the first build); `finders` ordered (`colour`, `shape`, `location`); `rev` + 1 on each save.
+#[derive(Serialize, Type)]
+pub struct RollerKindDto {
+    #[specta(type = specta_typescript::Number)]
+    pub id: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub set_id: i64,
+    pub name: String,
+    pub role: String,
+    pub height_mm: f64,
+    pub finders: Vec<String>,
+    pub params: RollerParamsDto,
+    pub threshold: f64,
+    #[specta(type = specta_typescript::Number)]
+    pub rev: i64,
+}
+
+impl From<RollerKind> for RollerKindDto {
+    fn from(k: RollerKind) -> Self {
+        Self {
+            id: k.id,
+            set_id: k.set_id,
+            name: k.name,
+            role: k.role.as_str().into(),
+            height_mm: k.height_mm,
+            finders: k.finders,
+            params: k.params.into(),
+            threshold: k.threshold,
+            rev: k.rev,
+        }
+    }
+}
+
+/// SC3: what `roller_kind_create` / `roller_kind_save` write (`threshold` absent: 0.8 for a new
+/// kind, unchanged on a save).
+#[derive(Deserialize, Type)]
+pub struct RollerKindInput {
+    pub name: String,
+    pub height_mm: f64,
+    pub finders: Vec<String>,
+    #[serde(default)]
+    pub params: RollerParamsDto,
+    #[serde(default)]
+    pub threshold: Option<f64>,
+}
+
+impl From<RollerKindInput> for RollerKindDraft {
+    fn from(k: RollerKindInput) -> Self {
+        Self {
+            name: k.name,
+            height_mm: k.height_mm,
+            finders: k.finders,
+            params: k.params.into(),
+            threshold: k.threshold,
+        }
+    }
+}
+
+/// SC3 (MC-SR9 §5): a Mark roller box, as fractions 0…1 of the photo's frame.
+#[derive(Serialize, Deserialize, Type, Clone, Copy)]
+pub struct MarkBoxDto {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// SC3: one of a photo's marks: the kind chosen and its box.
+#[derive(Serialize, Type)]
+pub struct CleanupMarkDto {
+    #[specta(type = specta_typescript::Number)]
+    pub kind_id: i64,
+    pub bounds: MarkBoxDto,
+}
+
+impl From<CleanupMark> for CleanupMarkDto {
+    fn from(m: CleanupMark) -> Self {
+        Self {
+            kind_id: m.kind_id,
+            bounds: MarkBoxDto {
+                x: m.bounds.x,
+                y: m.bounds.y,
+                w: m.bounds.w,
+                h: m.bounds.h,
+            },
         }
     }
 }
@@ -53,6 +216,8 @@ pub struct StudioViewDto {
     pub armed: bool,
     #[specta(type = Option<specta_typescript::Number>)]
     pub armed_session_id: Option<i64>,
+    /// SC3: the active set's roller kinds, by id.
+    pub roller_kinds: Vec<RollerKindDto>,
 }
 
 impl From<StudioView> for StudioViewDto {
@@ -70,6 +235,7 @@ impl From<StudioView> for StudioViewDto {
             },
             armed: view.armed,
             armed_session_id: view.armed_session_id,
+            roller_kinds: view.roller_kinds.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -78,11 +244,21 @@ async fn on_service(
     state: &AppState,
     work: impl FnOnce(&StudioService) -> psm_core::Result<StudioView> + Send + 'static,
 ) -> Result<StudioViewDto, CommandError> {
+    Ok(run(state, work).await?.into())
+}
+
+async fn run<T: Send + 'static>(
+    state: &AppState,
+    work: impl FnOnce(&StudioService) -> psm_core::Result<T> + Send + 'static,
+) -> Result<T, CommandError> {
     let service = state.mutate(|app| Ok(psm_integrations::studio::service_of_app(app)))?;
-    let view = tauri::async_runtime::spawn_blocking(move || work(&service))
+    Ok(tauri::async_runtime::spawn_blocking(move || work(&service))
         .await
-        .map_err(|e| Error::InvalidData(e.to_string()))??;
-    Ok(view.into())
+        .map_err(|e| Error::InvalidData(e.to_string()))??)
+}
+
+fn marks(marks: Vec<CleanupMark>) -> Vec<CleanupMarkDto> {
+    marks.into_iter().map(Into::into).collect()
 }
 
 /// `studio_get()` (READ, `qk.studio()`; `studio_changed` invalidates it).
@@ -129,4 +305,92 @@ pub async fn studio_set_active(
     set_id: CommandId,
 ) -> Result<StudioViewDto, CommandError> {
     on_service(&state, move |service| service.set_active(set_id.0)).await
+}
+
+/// `studio_set_methods(order)` (ACTION; MC-SR9 §6, N14): the active set's method order. An
+/// unknown or repeated name and the reserved `plate` are refused (`invalid_data`).
+#[tauri::command]
+#[specta::specta]
+pub async fn studio_set_methods(
+    state: State<'_, AppState>,
+    order: Vec<String>,
+) -> Result<StudioViewDto, CommandError> {
+    on_service(&state, move |service| service.set_methods(&order)).await
+}
+
+/// `roller_kind_create(kind)` (ACTION): a new kind of the active set (`role` roller, `threshold`
+/// 0.8 unless given, `rev` 1).
+#[tauri::command]
+#[specta::specta]
+pub async fn roller_kind_create(
+    state: State<'_, AppState>,
+    kind: RollerKindInput,
+) -> Result<StudioViewDto, CommandError> {
+    on_service(&state, move |service| {
+        service.roller_kind_create(kind.into())
+    })
+    .await
+}
+
+/// `roller_kind_save(kind_id, kind)` (ACTION): replaces the kind's fields (`rev` + 1).
+#[tauri::command]
+#[specta::specta]
+pub async fn roller_kind_save(
+    state: State<'_, AppState>,
+    kind_id: CommandId,
+    kind: RollerKindInput,
+) -> Result<StudioViewDto, CommandError> {
+    on_service(&state, move |service| {
+        service.roller_kind_save(kind_id.0, kind.into())
+    })
+    .await
+}
+
+/// `roller_kind_remove(kind_id)` (ACTION).
+#[tauri::command]
+#[specta::specta]
+pub async fn roller_kind_remove(
+    state: State<'_, AppState>,
+    kind_id: CommandId,
+) -> Result<StudioViewDto, CommandError> {
+    on_service(&state, move |service| service.roller_kind_remove(kind_id.0)).await
+}
+
+/// `cleanup_mark_roller(photo_id, kind_id, box)` (ACTION; MC-SR9 §5): Mark roller — the box
+/// (`mark_box`, fractions of the photo) becomes a mark of that kind on that photo only. The
+/// photo's marks after it.
+#[tauri::command]
+#[specta::specta]
+pub async fn cleanup_mark_roller(
+    state: State<'_, AppState>,
+    photo_id: CommandId,
+    kind_id: CommandId,
+    mark_box: MarkBoxDto,
+) -> Result<Vec<CleanupMarkDto>, CommandError> {
+    let bounds = MarkBox {
+        x: mark_box.x,
+        y: mark_box.y,
+        w: mark_box.w,
+        h: mark_box.h,
+    };
+    run(&state, move |service| {
+        service.mark_roller(photo_id.0, kind_id.0, bounds)
+    })
+    .await
+    .map(marks)
+}
+
+/// `cleanup_unmark(photo_id, index)` (ACTION): removes the photo's mark at `index`.
+#[tauri::command]
+#[specta::specta]
+pub async fn cleanup_unmark(
+    state: State<'_, AppState>,
+    photo_id: CommandId,
+    index: u32,
+) -> Result<Vec<CleanupMarkDto>, CommandError> {
+    run(&state, move |service| {
+        service.unmark(photo_id.0, index as usize)
+    })
+    .await
+    .map(marks)
 }

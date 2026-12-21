@@ -3906,6 +3906,15 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::studio::plate_arm_cancel,
         commands::studio::studio_set_name,
         commands::studio::studio_set_active,
+        commands::studio::studio_set_methods,
+        commands::studio::roller_kind_create,
+        commands::studio::roller_kind_save,
+        commands::studio::roller_kind_remove,
+        commands::studio::cleanup_mark_roller,
+        commands::studio::cleanup_unmark,
+        commands::templates::template_container_cleanup_set,
+        commands::templates::template_rule_shot_cleanup_set,
+        commands::templates::template_rule_added_shot_cleanup_set,
     ]))
 }
 
@@ -5337,6 +5346,7 @@ mod cr16_exposure_composition_tests {
                     zoom: 20,
                     frame_position: FramePosition { x: 30, y: 70 },
                     look: None,
+                    cleanup: None,
                 },
             )
             .unwrap();

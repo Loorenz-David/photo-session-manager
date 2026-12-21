@@ -266,6 +266,7 @@ fn t1_c2g_presets_and_invalid_values() {
         zoom: 20,
         frame_position: FramePosition::CENTRE,
         look: None,
+        cleanup: None,
     };
     let after = s.container_presets_set(c3, wanted.clone()).unwrap();
     assert_eq!(after.containers[2].presets, wanted);
@@ -336,6 +337,7 @@ fn t1_c3a_restart_keeps_template() {
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
                 look: None,
+                cleanup: None,
             },
         )
         .unwrap();

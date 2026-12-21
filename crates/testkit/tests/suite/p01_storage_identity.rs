@@ -713,6 +713,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "frame_y",
                 // NE6 (`ensure_template_columns`): the look the shot names.
                 "look_id",
+                // SC3 (`ensure_studio_tables`): the shot's clean-up preset.
+                "cleanup",
             ],
         ),
         (
@@ -783,6 +785,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "description",
                 // NE6 (`ensure_template_rule_tables`): the set's look of the type shot.
                 "look_id",
+                // SC3 (`ensure_studio_tables`): the set's clean-up of the type shot.
+                "cleanup",
             ],
         ),
         (
@@ -804,6 +808,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "shoot_rank",
                 // NE6 (`ensure_template_rule_tables`): the added shot's look.
                 "look_id",
+                // SC3 (`ensure_studio_tables`): the added shot's clean-up preset.
+                "cleanup",
             ],
         ),
         (
@@ -1090,6 +1096,25 @@ fn c1a_open_creates_all_domain_columns() {
             &[
                 "photo_id", "plate_id", "key", "outcome", "h", "rms", "inliers", "matches", "at",
             ],
+        ),
+        // SC3 (`ensure_studio_tables`): the set's roller kinds and each photo's clean-up row.
+        (
+            "roller_kinds",
+            &[
+                "id",
+                "set_id",
+                "name",
+                "role",
+                "height_mm",
+                "finders",
+                "params",
+                "threshold",
+                "rev",
+            ],
+        ),
+        (
+            "photo_cleanup",
+            &["photo_id", "set_id", "enabled", "marks", "rev"],
         ),
     ];
     let actual_tables: BTreeSet<String> = conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__rusqlite_%'").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();

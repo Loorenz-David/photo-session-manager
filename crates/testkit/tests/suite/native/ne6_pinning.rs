@@ -1315,6 +1315,7 @@ fn ne6_l7_preset_edit_keeps_the_shots_look() {
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
                 look: None,
+                cleanup: None,
             },
         )
         .unwrap();

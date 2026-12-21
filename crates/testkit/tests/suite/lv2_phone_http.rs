@@ -200,6 +200,7 @@ fn fixture(script: Option<&str>) -> Fx {
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
                 look: None,
+                cleanup: None,
             },
         )
         .unwrap();
@@ -212,6 +213,7 @@ fn fixture(script: Option<&str>) -> Fx {
                 zoom: 0,
                 frame_position: FramePosition::CENTRE,
                 look: None,
+                cleanup: None,
             },
         )
         .unwrap();

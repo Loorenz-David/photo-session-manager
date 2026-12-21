@@ -125,12 +125,20 @@ pub const GROWING: &[(&str, &str)] = &[
         "plate_registrations",
         "a row per photo and wide plate aligned (SC2)",
     ),
+    (
+        "photo_cleanup",
+        "a row per photo the person marked or switched (SC3)",
+    ),
 ];
 
 /// DB1 (e): tables bounded by what the owner sets up, not by work (table, why).
 pub const SETTLED: &[(&str, &str)] = &[
     ("settings", "one row per setting key"),
     ("studio_sets", "the studio sets the owner sets up (SC1)"),
+    (
+        "roller_kinds",
+        "the roller kinds the owner sets up per set (SC3)",
+    ),
     (
         "work_instance",
         "one row: the last launch's instance id (MGCb)",

@@ -400,7 +400,7 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
         .ok_or_else(|| Error::NotFound("template".into()))?;
     let mut stmt = conn
         .prepare(
-            "SELECT id, final_no, shoot_no, example_file, split, shape, zoom, name, description, frame_x, frame_y, look_id
+            "SELECT id, final_no, shoot_no, example_file, split, shape, zoom, name, description, frame_x, frame_y, look_id, cleanup
          FROM template_containers WHERE template_id=?1 ORDER BY final_no",
         )
         .map_err(db)?;
@@ -426,6 +426,7 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
                             .unwrap_or(FramePosition::CENTRE.y),
                     },
                     look: r.get(11)?,
+                    cleanup: cleanup_of(r, 12)?,
                 },
                 name: r.get(7)?,
                 description: r.get(8)?,
@@ -440,6 +441,40 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
         containers,
         rule: None,
     })
+}
+
+/// SC3: a stored shot clean-up (`cleanup` column, JSON `CleanupPreset`; NULL = none stored).
+fn cleanup_of(
+    r: &rusqlite::Row<'_>,
+    column: usize,
+) -> rusqlite::Result<Option<psm_core::domain::studio::CleanupPreset>> {
+    Ok(cleanup_change_of(r, column)?.flatten())
+}
+
+/// SC3: a set's change of a type shot's clean-up: NULL = the type shot's (`None`), JSON `null` =
+/// all on (`Some(None)`), else that preset.
+fn cleanup_change_of(
+    r: &rusqlite::Row<'_>,
+    column: usize,
+) -> rusqlite::Result<Option<Option<psm_core::domain::studio::CleanupPreset>>> {
+    let text: Option<String> = r.get(column)?;
+    text.map(|t| {
+        serde_json::from_str(&t).map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(
+                column,
+                rusqlite::types::Type::Text,
+                Box::new(e),
+            )
+        })
+    })
+    .transpose()
+}
+
+/// SC3: the stored text of a clean-up (`None` → NULL).
+fn cleanup_text<T: serde::Serialize>(value: Option<&T>) -> Result<Option<String>> {
+    value
+        .map(|v| serde_json::to_string(v).map_err(|e| Error::InvalidData(e.to_string())))
+        .transpose()
 }
 
 /// NE6 (MC-ND9 §1): a rule change's stored look: NULL = the type shot's look, `0` = no look (no
@@ -552,7 +587,7 @@ fn rule_conditions_read(conn: &Connection, rule_id: i64) -> Result<Vec<Condition
 
 fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>> {
     let mut stmt = conn
-        .prepare("SELECT container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description, look_id FROM template_rule_changes WHERE rule_id=?1 ORDER BY container_id")
+        .prepare("SELECT container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description, look_id, cleanup FROM template_rule_changes WHERE rule_id=?1 ORDER BY container_id")
         .map_err(db)?;
     stmt.query_map([rule_id], |r| {
         let shape: Option<String> = r.get(3)?;
@@ -572,6 +607,7 @@ fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>>
             name: r.get(8)?,
             description: r.get(9)?,
             look: look_change_of(r.get(10)?),
+            cleanup: cleanup_change_of(r, 11)?,
         })
     })
     .map_err(db)?
@@ -581,7 +617,7 @@ fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>>
 
 fn rule_shots_read(conn: &Connection, rule_id: i64) -> Result<Vec<AddedShot>> {
     let mut stmt = conn
-        .prepare("SELECT id, example_file, name, description, split, shape, zoom, frame_x, frame_y, final_after, final_rank, shoot_after, shoot_rank, look_id FROM template_rule_shots WHERE rule_id=?1 ORDER BY id")
+        .prepare("SELECT id, example_file, name, description, split, shape, zoom, frame_x, frame_y, final_after, final_rank, shoot_after, shoot_rank, look_id, cleanup FROM template_rule_shots WHERE rule_id=?1 ORDER BY id")
         .map_err(db)?;
     stmt.query_map([rule_id], |r| {
         let shape: Option<String> = r.get(5)?;
@@ -597,6 +633,7 @@ fn rule_shots_read(conn: &Connection, rule_id: i64) -> Result<Vec<AddedShot>> {
                 zoom: r.get(6)?,
                 frame_position: frame_of(r.get(7)?, r.get(8)?).unwrap_or(FramePosition::CENTRE),
                 look: r.get(13)?,
+                cleanup: cleanup_of(r, 14)?,
             },
             final_after: r.get(9)?,
             final_rank: r.get(10)?,
@@ -1884,7 +1921,7 @@ impl StoreTx for SqliteTx<'_> {
                 .shape
                 .map(|shape| shape.map_or("none", |s| s.as_str()).to_owned());
             tx.execute(
-                "INSERT INTO template_rule_changes(rule_id, container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description, look_id) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+                "INSERT INTO template_rule_changes(rule_id, container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description, look_id, cleanup) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
                 params![
                     rule.id,
                     ch.container_id,
@@ -1897,7 +1934,8 @@ impl StoreTx for SqliteTx<'_> {
                     ch.example_file,
                     ch.name,
                     ch.description,
-                    look_change_stored(ch.look)
+                    look_change_stored(ch.look),
+                    cleanup_text(ch.cleanup.as_ref())?
                 ],
             )
             .map_err(db)?;
@@ -1919,7 +1957,7 @@ impl StoreTx for SqliteTx<'_> {
         .map_err(db)?;
         for a in &rule.added {
             tx.execute(
-                "UPDATE template_rule_shots SET example_file=?3, name=?4, description=?5, split=?6, shape=?7, zoom=?8, frame_x=?9, frame_y=?10, final_after=?11, final_rank=?12, shoot_after=?13, shoot_rank=?14, look_id=?15 WHERE id=?1 AND rule_id=?2",
+                "UPDATE template_rule_shots SET example_file=?3, name=?4, description=?5, split=?6, shape=?7, zoom=?8, frame_x=?9, frame_y=?10, final_after=?11, final_rank=?12, shoot_after=?13, shoot_rank=?14, look_id=?15, cleanup=?16 WHERE id=?1 AND rule_id=?2",
                 params![
                     a.id,
                     rule.id,
@@ -1935,7 +1973,8 @@ impl StoreTx for SqliteTx<'_> {
                     a.final_rank,
                     a.shoot_after,
                     a.shoot_rank,
-                    a.presets.look
+                    a.presets.look,
+                    cleanup_text(a.presets.cleanup.as_ref())?
                 ],
             )
             .map_err(db)?;
@@ -3827,6 +3866,24 @@ impl Store for SqliteStore {
             tx.execute(
                 "UPDATE template_containers SET look_id=?2 WHERE id=?1",
                 params![id, look],
+            )
+            .map_err(db)?;
+            template_touch(tx, owner, at)?;
+            template_read(tx, owner)
+        })
+    }
+    fn template_container_cleanup_set(
+        &self,
+        id: i64,
+        cleanup: Option<&psm_core::domain::studio::CleanupPreset>,
+        at: i64,
+    ) -> Result<Template> {
+        let cleanup = cleanup_text(cleanup)?;
+        template_tx(self, |tx| {
+            let owner = template_owner(tx, id)?;
+            tx.execute(
+                "UPDATE template_containers SET cleanup=?2 WHERE id=?1",
+                params![id, cleanup],
             )
             .map_err(db)?;
             template_touch(tx, owner, at)?;

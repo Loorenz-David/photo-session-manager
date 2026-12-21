@@ -12,6 +12,7 @@ use psm_core::{
         attribute::Definition,
         composition::Shape,
         property_rule::TestKind,
+        studio::{CleanupPreset, Margins},
         template::{
             CardRef, ComparisonView, Container, FramePosition, OrderKind, Presets, RuleView,
             Template, TemplateSummary, TemplateView,
@@ -45,6 +46,59 @@ pub struct PresetsDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(type = Option<specta_typescript::Number>)]
     pub look: Option<i64>,
+    /// SC3 (10L §Domain model): the shot's clean-up (absent = all on, no margins); set by the
+    /// `…_cleanup_set` commands, kept by a presets edit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cleanup: Option<CleanupPresetDto>,
+}
+/// SC3 (MC-SR13 §1): how far the framing may reach past each side (fractions of the turned
+/// frame, at most 0.5; a side not named has none).
+#[derive(Serialize, Deserialize, Type, Default)]
+pub struct MarginsDto {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom: Option<f64>,
+}
+/// SC3 (10L §Domain model, SR12): a shot's clean-up — rollers, set extension, margins.
+#[derive(Serialize, Deserialize, Type)]
+pub struct CleanupPresetDto {
+    pub rollers: bool,
+    pub set_extension: bool,
+    #[serde(default)]
+    pub margins: Option<MarginsDto>,
+}
+impl From<CleanupPreset> for CleanupPresetDto {
+    fn from(c: CleanupPreset) -> Self {
+        Self {
+            rollers: c.rollers,
+            set_extension: c.set_extension,
+            margins: c.margins.map(|m| MarginsDto {
+                left: m.left,
+                top: m.top,
+                right: m.right,
+                bottom: m.bottom,
+            }),
+        }
+    }
+}
+impl From<CleanupPresetDto> for CleanupPreset {
+    fn from(c: CleanupPresetDto) -> Self {
+        Self {
+            rollers: c.rollers,
+            set_extension: c.set_extension,
+            margins: c.margins.map(|m| Margins {
+                left: m.left,
+                top: m.top,
+                right: m.right,
+                bottom: m.bottom,
+            }),
+        }
+    }
 }
 #[derive(Deserialize, Type)]
 pub struct PresetsInput {
@@ -160,6 +214,7 @@ impl From<Container> for ContainerDto {
                     y: c.presets.frame_position.y,
                 },
                 look: c.presets.look,
+                cleanup: c.presets.cleanup.map(Into::into),
             },
             name: c.name,
             description: c.description,
@@ -634,6 +689,26 @@ pub async fn template_container_look_set(
     )
     .await
 }
+/// SC3 (10L §Domain model, SR12): the type shot's clean-up (`null` = all on, no margins); its
+/// other presets stay; later arrivals only. A margin above 0.5 is refused (`invalid_data`).
+#[tauri::command]
+#[specta::specta]
+pub async fn template_container_cleanup_set(
+    state: State<'_, AppState>,
+    container_id: CommandId,
+    cleanup: Option<CleanupPresetDto>,
+    request_id: Option<String>,
+) -> std::result::Result<TemplateDto, CommandError> {
+    let cleanup = cleanup.map(CleanupPreset::from);
+    editor_run(
+        state,
+        "template_container_cleanup_set",
+        psm_integrations::instant::EditorTarget::Container(container_id.0),
+        request_id,
+        move |s| s.container_cleanup_set(container_id.0, cleanup),
+    )
+    .await
+}
 impl PresetsInput {
     fn into_presets(self) -> Result<Presets> {
         presets_of(self.split, self.shape, self.zoom, self.frame_position)
@@ -654,6 +729,7 @@ fn presets_of(
             y: frame_position.y,
         },
         look: None,
+        cleanup: None,
     })
 }
 trait ParseShape {
@@ -1193,6 +1269,51 @@ pub async fn template_rule_added_shot_look_set(
         psm_integrations::instant::EditorTarget::Shot(shot_id.0),
         request_id,
         move |s| s.rule_added_shot_look_set(shot_id.0, look),
+    )
+    .await
+}
+/// SC3 (10L §Domain model): a set's clean-up of a type shot. `inherit` = the type shot's
+/// (`cleanup` ignored); else `cleanup` (`null` = all on, no margins).
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shot_cleanup_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    container_id: CommandId,
+    inherit: bool,
+    cleanup: Option<CleanupPresetDto>,
+    request_id: Option<String>,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    let cleanup = if inherit {
+        None
+    } else {
+        Some(cleanup.map(CleanupPreset::from))
+    };
+    rules_editor_run(
+        state,
+        "template_rule_shot_cleanup_set",
+        psm_integrations::instant::EditorTarget::Rule(rule_id.0),
+        request_id,
+        move |s| s.rule_shot_cleanup_set(rule_id.0, container_id.0, cleanup),
+    )
+    .await
+}
+/// SC3: the clean-up of a set's added shot (`null` = all on, no margins).
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_added_shot_cleanup_set(
+    state: State<'_, AppState>,
+    shot_id: CommandId,
+    cleanup: Option<CleanupPresetDto>,
+    request_id: Option<String>,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    let cleanup = cleanup.map(CleanupPreset::from);
+    rules_editor_run(
+        state,
+        "template_rule_added_shot_cleanup_set",
+        psm_integrations::instant::EditorTarget::Shot(shot_id.0),
+        request_id,
+        move |s| s.rule_added_shot_cleanup_set(shot_id.0, cleanup),
     )
     .await
 }

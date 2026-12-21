@@ -1,5 +1,5 @@
 import { open } from '@tauri-apps/plugin-dialog';
-import { commands, type RuleDto_Serialize, type TemplateDto_Serialize, type TemplateSummaryDto, type TemplateViewDto_Serialize } from './bindings';
+import { commands, type CleanupPresetDto_Deserialize, type RuleDto_Serialize, type TemplateDto_Serialize, type TemplateSummaryDto, type TemplateViewDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 import type { ReviewResult } from './photos';
 
@@ -37,6 +37,20 @@ export async function setRuleShotLook(ruleId: number, containerId: number, inher
 /** NE10: the look of a set's added shot (`null` = none). */
 export async function setAddedShotLook(shotId: number, lookId: number | null, requestId?: string): Promise<RuleDto_Serialize[]> {
   return unwrap(await commands.templateRuleAddedShotLookSet(shotId, lookId, requestId ?? null));
+}
+/** SC3 (10L §Domain model): a shot's clean-up — rollers, set extension, margins (fractions, at most 0.5). */
+export type CleanupPreset = CleanupPresetDto_Deserialize;
+/** SC3: the clean-up of a type shot (`null` = all on, no margins); later arrivals only. */
+export async function setShotCleanup(containerId: number, cleanup: CleanupPreset | null, requestId?: string): Promise<Template> {
+  return unwrap(await commands.templateContainerCleanupSet(containerId, cleanup, requestId ?? null));
+}
+/** SC3: a set's clean-up of a type shot: `inherit` = the type shot's; else `cleanup` (`null` = all on, no margins). */
+export async function setRuleShotCleanup(ruleId: number, containerId: number, inherit: boolean, cleanup: CleanupPreset | null, requestId?: string): Promise<RuleDto_Serialize[]> {
+  return unwrap(await commands.templateRuleShotCleanupSet(ruleId, containerId, inherit, cleanup, requestId ?? null));
+}
+/** SC3: the clean-up of a set's added shot (`null` = all on, no margins). */
+export async function setAddedShotCleanup(shotId: number, cleanup: CleanupPreset | null, requestId?: string): Promise<RuleDto_Serialize[]> {
+  return unwrap(await commands.templateRuleAddedShotCleanupSet(shotId, cleanup, requestId ?? null));
 }
 export async function pickExampleFiles(): Promise<string[]> {
   const chosen = await open({ multiple: true, directory: false, title: 'Add example photos', filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp'] }] });

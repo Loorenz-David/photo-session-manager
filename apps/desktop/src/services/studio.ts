@@ -4,7 +4,7 @@
  * the active set. Each write answers the studio as `studioGet` shows it and is announced by `studio_changed`.
  */
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { commands, type StudioViewDto_Serialize } from './bindings';
+import { commands, type CleanupMarkDto, type MarkBoxDto, type RollerKindInput_Deserialize, type StudioViewDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 
 /**
@@ -27,6 +27,32 @@ export async function studioSetName(setId: number, name: string): Promise<Studio
 
 /** `studio_set_active` (ACTION): the one active set. */
 export async function studioSetActive(setId: number): Promise<StudioView> { return unwrap(await commands.studioSetActive(setId)); }
+
+/** SC3 `studio_set_methods` (ACTION): the active set's method order (`plate` is reserved and refused). */
+export async function studioSetMethods(order: string[]): Promise<StudioView> { return unwrap(await commands.studioSetMethods(order)); }
+
+/** SC3: what `roller_kind_create` / `roller_kind_save` write (`threshold` absent: 0.8 for a new kind, unchanged on a save). */
+export type RollerKindInput = RollerKindInput_Deserialize;
+
+/** SC3 `roller_kind_create` (ACTION): a new roller kind of the active set. */
+export async function rollerKindCreate(kind: RollerKindInput): Promise<StudioView> { return unwrap(await commands.rollerKindCreate(kind)); }
+
+/** SC3 `roller_kind_save` (ACTION): replaces a kind's fields (its `rev` moves on). */
+export async function rollerKindSave(kindId: number, kind: RollerKindInput): Promise<StudioView> { return unwrap(await commands.rollerKindSave(kindId, kind)); }
+
+/** SC3 `roller_kind_remove` (ACTION). */
+export async function rollerKindRemove(kindId: number): Promise<StudioView> { return unwrap(await commands.rollerKindRemove(kindId)); }
+
+/** SC3: one Mark roller box on a photo (fractions 0…1 of the photo's frame) and its kind. */
+export type CleanupMark = CleanupMarkDto;
+
+/** SC3 `cleanup_mark_roller` (ACTION): Mark roller — the box becomes a mark of that kind on that photo only; the photo's marks. */
+export async function cleanupMarkRoller(photoId: number, kindId: number, box: MarkBoxDto): Promise<CleanupMark[]> {
+  return unwrap(await commands.cleanupMarkRoller(photoId, kindId, box));
+}
+
+/** SC3 `cleanup_unmark` (ACTION): removes the photo's mark at `index`; the photo's marks. */
+export async function cleanupUnmark(photoId: number, index: number): Promise<CleanupMark[]> { return unwrap(await commands.cleanupUnmark(photoId, index)); }
 
 /** `studio_changed`: a set, the wide plate or the arm changed. */
 export async function onStudioChanged(handler: () => void): Promise<UnlistenFn> {

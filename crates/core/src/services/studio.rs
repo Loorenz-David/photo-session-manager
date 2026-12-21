@@ -1,12 +1,16 @@
 //! SC1 (book `10L` SR17, MC-SR1; `10M` MC-SR7 §1, §5; master plan §4.3): `StudioService` — the
 //! studio's sets, the set's wide plate and arming Retake wide plate. The plate itself is made at
 //! arrival (`ArrivalService`, `Store::arrival_insert`) and by the capture ledger; the copy into app
-//! storage is the durable `plate_copy` job (`integrations/studio`).
+//! storage is the durable `plate_copy` job (`integrations/studio`). SC3 (book `10M` MC-SR9 §5–§6,
+//! `10L` §Domain model): the roller kinds, the set's method order and the person's marks.
 use std::sync::Arc;
 
 use crate::{
     Error, Result,
-    domain::studio::{ArmEnd, PlateArm, PlateRegistration, StudioSet, StudioView, WidePlate},
+    domain::studio::{
+        ArmEnd, CleanupMark, METHOD_PLATE, MarkBox, PlateArm, PlateRegistration, RollerKindDraft,
+        STUDIO_METHODS, StudioSet, StudioView, WidePlate,
+    },
     events::AppEvent,
     mechanisms::studio_cleanup::{ArmState, arm_state, current_plate},
     ports::{clock::Clock, events::EventSink, store::Store, studio::StudioStore},
@@ -67,8 +71,105 @@ impl StudioService {
             armed: armed.is_some(),
             armed_session_id: armed.map(|arm| arm.session_id),
             sets: self.studio.studio_sets()?,
+            roller_kinds: self.studio.roller_kinds(set.id)?,
             set,
         })
+    }
+
+    /// `roller_kind_create` (SC3): a new kind of the active set (`role` roller, `threshold` 0.8
+    /// unless given, `rev` 1); `InvalidData` for a wrong field.
+    pub fn roller_kind_create(&self, draft: RollerKindDraft) -> Result<StudioView> {
+        let draft = draft.checked()?;
+        let set = self.active_set()?;
+        let kind = self.studio.roller_kind_insert(set.id, &draft)?;
+        tracing::info!(target: "psm::studio", "roller_kind.created kind={} set={}", kind.id, set.id);
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    /// `roller_kind_save` (SC3): replaces kind `id`'s fields (`rev` + 1).
+    pub fn roller_kind_save(&self, id: i64, draft: RollerKindDraft) -> Result<StudioView> {
+        let draft = draft.checked()?;
+        let kind = self.studio.roller_kind_update(id, &draft)?;
+        tracing::info!(target: "psm::studio", "roller_kind.saved kind={} rev={}", kind.id, kind.rev);
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    /// `roller_kind_remove` (SC3).
+    pub fn roller_kind_remove(&self, id: i64) -> Result<StudioView> {
+        self.studio.roller_kind_delete(id)?;
+        tracing::info!(target: "psm::studio", "roller_kind.removed kind={id}");
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    /// `studio_set_methods(order)` (MC-SR9 §6, N14): the active set's method order. A name this
+    /// build does not provide, a repeated name and the reserved `plate` are refused
+    /// (`InvalidData`).
+    pub fn set_methods(&self, order: &[String]) -> Result<StudioView> {
+        for (n, name) in order.iter().enumerate() {
+            if name == METHOD_PLATE {
+                return Err(Error::InvalidData(
+                    "plate is reserved: the per-shot plate method is not built".into(),
+                ));
+            }
+            if !STUDIO_METHODS.contains(&name.as_str()) {
+                return Err(Error::InvalidData(format!("unknown method {name}")));
+            }
+            if order[..n].contains(name) {
+                return Err(Error::InvalidData(format!("method {name} is listed twice")));
+            }
+        }
+        let set = self.active_set()?;
+        self.studio.studio_set_methods(set.id, order)?;
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    /// The photo's marks (`photo_cleanup.marks`).
+    pub fn marks(&self, photo_id: i64) -> Result<Vec<CleanupMark>> {
+        self.studio.cleanup_marks(photo_id)
+    }
+
+    /// `cleanup_mark_roller(photo_id, kind_id, box)` (MC-SR9 §5): the box becomes a mark of kind
+    /// `kind_id` on that photo only, creating its `photo_cleanup` row (stamped with the kind's
+    /// set). `NotFound` for a missing photo or kind; `InvalidData` for a box outside the photo or
+    /// a kind of another set than the photo's row names.
+    pub fn mark_roller(
+        &self,
+        photo_id: i64,
+        kind_id: i64,
+        bounds: MarkBox,
+    ) -> Result<Vec<CleanupMark>> {
+        let bounds = bounds.checked()?;
+        self.store.photo(photo_id)?;
+        let kind = self
+            .studio
+            .roller_kind(kind_id)?
+            .ok_or_else(|| Error::NotFound(format!("roller kind {kind_id}")))?;
+        if let Some(set_id) = self.studio.cleanup_set_of(photo_id)?
+            && set_id != kind.set_id
+        {
+            return Err(Error::InvalidData(
+                "this roller kind belongs to another studio set".into(),
+            ));
+        }
+        let marks = self.studio.cleanup_mark_add(
+            photo_id,
+            kind.set_id,
+            &CleanupMark { kind_id, bounds },
+        )?;
+        tracing::info!(target: "psm::studio", "cleanup.marked photo={photo_id} kind={kind_id}");
+        Ok(marks)
+    }
+
+    /// `cleanup_unmark(photo_id, index)`: removes the photo's mark at `index` (`NotFound` when
+    /// there is none).
+    pub fn unmark(&self, photo_id: i64, index: usize) -> Result<Vec<CleanupMark>> {
+        let marks = self.studio.cleanup_mark_remove(photo_id, index)?;
+        tracing::info!(target: "psm::studio", "cleanup.unmarked photo={photo_id} index={index}");
+        Ok(marks)
     }
 
     /// `studio_set_name`: renames set `id`.

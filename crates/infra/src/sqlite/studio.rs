@@ -1,13 +1,14 @@
 //! SC1 (master plan §4.4; book `10M` MC-SR7): the studio's SQL — sets, plates, plate sources and
-//! arms. The functions over a `Connection` are shared by `StudioStore` and by the store's own
+//! arms; SC3: the set's method order, roller kinds and the photo's marks (`photo_cleanup`). The functions over a `Connection` are shared by `StudioStore` and by the store's own
 //! transactions (the arrival's plate decision, the ledger's exposure, the active-session switch).
 use super::store::SqliteStore;
 use psm_core::{
     Error, Result,
     domain::develop::LanePurpose,
     domain::studio::{
-        ArmEnd, DEFAULT_SET_NAME, Plate, PlateArm, PlateId, PlateKind, PlateRegistration,
-        RegistrationOutcome, StudioSet,
+        ArmEnd, CleanupMark, DEFAULT_SET_NAME, DEFAULT_THRESHOLD, Plate, PlateArm, PlateId,
+        PlateKind, PlateRegistration, RegistrationOutcome, RemovableRole, RollerKind,
+        RollerKindDraft, StudioSet,
     },
     mechanisms::studio_cleanup::current_plate,
     ports::studio::StudioStore,
@@ -19,10 +20,25 @@ fn db(e: rusqlite::Error) -> Error {
     Error::InvalidData(e.to_string())
 }
 
-const SET_COLUMNS: &str = "id,name,active,rev,created_at";
+const SET_COLUMNS: &str = "id,name,active,rev,created_at,methods";
+const KIND_COLUMNS: &str = "id,set_id,name,role,height_mm,finders,params,threshold,rev";
 const PLATE_COLUMNS: &str =
     "id,set_id,shot_key,kind,file,raw_hash,camera_key,focal_mm,captured_at,superseded_by";
 const ARM_COLUMNS: &str = "id,set_id,session_id,armed_at,ended_at,ended_by";
+
+fn json_column<T: serde::de::DeserializeOwned>(
+    r: &rusqlite::Row<'_>,
+    column: usize,
+) -> rusqlite::Result<T> {
+    let text: String = r.get(column)?;
+    serde_json::from_str(&text).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, Box::new(e))
+    })
+}
+
+fn json_text<T: serde::Serialize>(value: &T) -> Result<String> {
+    serde_json::to_string(value).map_err(|e| Error::InvalidData(e.to_string()))
+}
 
 fn set_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<StudioSet> {
     Ok(StudioSet {
@@ -31,7 +47,56 @@ fn set_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<StudioSet> {
         active: r.get::<_, i64>(2)? != 0,
         rev: r.get(3)?,
         created_at: r.get(4)?,
+        methods: json_column(r, 5)?,
     })
+}
+
+fn kind_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<RollerKind> {
+    let role: String = r.get(3)?;
+    Ok(RollerKind {
+        id: r.get(0)?,
+        set_id: r.get(1)?,
+        name: r.get(2)?,
+        role: RemovableRole::parse(&role).ok_or_else(|| bad(3, &role))?,
+        height_mm: r.get(4)?,
+        finders: json_column(r, 5)?,
+        params: json_column(r, 6)?,
+        threshold: r.get(7)?,
+        rev: r.get(8)?,
+    })
+}
+
+fn kind_by_id(conn: &Connection, id: i64) -> Result<Option<RollerKind>> {
+    conn.query_row(
+        &format!("SELECT {KIND_COLUMNS} FROM roller_kinds WHERE id=?1"),
+        [id],
+        kind_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// The photo's `photo_cleanup` row as `(set_id, marks)`, if any.
+fn cleanup_row(
+    conn: &Connection,
+    photo_id: i64,
+) -> Result<Option<(Option<i64>, Vec<CleanupMark>)>> {
+    conn.query_row(
+        "SELECT set_id,marks FROM photo_cleanup WHERE photo_id=?1",
+        [photo_id],
+        |r| Ok((r.get(0)?, json_column(r, 1)?)),
+    )
+    .optional()
+    .map_err(db)
+}
+
+fn marks_write(conn: &Connection, photo_id: i64, marks: &[CleanupMark]) -> Result<()> {
+    conn.execute(
+        "UPDATE photo_cleanup SET marks=?2,rev=rev+1 WHERE photo_id=?1",
+        params![photo_id, json_text(&marks)?],
+    )
+    .map_err(db)?;
+    Ok(())
 }
 
 fn bad(column: usize, text: &str) -> rusqlite::Error {
@@ -421,6 +486,144 @@ impl StudioStore for SqliteStore {
                 params![row.photo_id, row.plate_id, row.key, outcome, h, rms, row.inliers as i64, row.matches as i64, row.at]
             ).map_err(db)?;
             Ok(())
+        })
+    }
+
+    fn roller_kinds(&self, set_id: i64) -> Result<Vec<RollerKind>> {
+        self.research_transaction(|tx| {
+            let mut stmt = tx
+                .conn()
+                .prepare(&format!(
+                    "SELECT {KIND_COLUMNS} FROM roller_kinds WHERE set_id=?1 ORDER BY id"
+                ))
+                .map_err(db)?;
+            stmt.query_map([set_id], kind_row)
+                .map_err(db)?
+                .collect::<rusqlite::Result<_>>()
+                .map_err(db)
+        })
+    }
+
+    fn roller_kind(&self, id: i64) -> Result<Option<RollerKind>> {
+        self.research_transaction(|tx| kind_by_id(tx.conn(), id))
+    }
+
+    fn roller_kind_insert(&self, set_id: i64, draft: &RollerKindDraft) -> Result<RollerKind> {
+        let (finders, params) = (json_text(&draft.finders)?, json_text(&draft.params)?);
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            if set_by_id(conn, set_id)?.is_none() {
+                return Err(Error::NotFound(format!("studio set {set_id}")));
+            }
+            conn.execute(
+                "INSERT INTO roller_kinds(set_id,name,role,height_mm,finders,params,threshold,rev) VALUES (?1,?2,'roller',?3,?4,?5,?6,1)",
+                params![set_id, draft.name, draft.height_mm, finders, params, draft.threshold.unwrap_or(DEFAULT_THRESHOLD)],
+            )
+            .map_err(db)?;
+            kind_by_id(conn, conn.last_insert_rowid())?
+                .ok_or_else(|| Error::InvalidData("roller kind not written".into()))
+        })
+    }
+
+    fn roller_kind_update(&self, id: i64, draft: &RollerKindDraft) -> Result<RollerKind> {
+        let (finders, params) = (json_text(&draft.finders)?, json_text(&draft.params)?);
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let changed = conn
+                .execute(
+                    "UPDATE roller_kinds SET name=?2,height_mm=?3,finders=?4,params=?5,threshold=COALESCE(?6,threshold),rev=rev+1 WHERE id=?1",
+                    params![id, draft.name, draft.height_mm, finders, params, draft.threshold],
+                )
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("roller kind {id}")));
+            }
+            kind_by_id(conn, id)?.ok_or_else(|| Error::NotFound(format!("roller kind {id}")))
+        })
+    }
+
+    fn roller_kind_delete(&self, id: i64) -> Result<()> {
+        self.research_transaction(|tx| {
+            let changed = tx
+                .conn()
+                .execute("DELETE FROM roller_kinds WHERE id=?1", [id])
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("roller kind {id}")));
+            }
+            Ok(())
+        })
+    }
+
+    fn studio_set_methods(&self, set_id: i64, order: &[String]) -> Result<StudioSet> {
+        let order = json_text(&order)?;
+        self.research_transaction(|tx| {
+            let changed = tx
+                .conn()
+                .execute(
+                    "UPDATE studio_sets SET methods=?2,rev=rev+1 WHERE id=?1",
+                    params![set_id, order],
+                )
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("studio set {set_id}")));
+            }
+            set_by_id(tx.conn(), set_id)?
+                .ok_or_else(|| Error::NotFound(format!("studio set {set_id}")))
+        })
+    }
+
+    fn cleanup_marks(&self, photo_id: i64) -> Result<Vec<CleanupMark>> {
+        self.research_transaction(|tx| {
+            Ok(cleanup_row(tx.conn(), photo_id)?
+                .map(|(_, marks)| marks)
+                .unwrap_or_default())
+        })
+    }
+
+    fn cleanup_mark_add(
+        &self,
+        photo_id: i64,
+        set_id: i64,
+        mark: &CleanupMark,
+    ) -> Result<Vec<CleanupMark>> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut marks = match cleanup_row(conn, photo_id)? {
+                Some((_, marks)) => marks,
+                None => {
+                    conn.execute(
+                        "INSERT INTO photo_cleanup(photo_id,set_id,enabled,marks,rev) VALUES (?1,?2,1,'[]',0)",
+                        params![photo_id, set_id],
+                    )
+                    .map_err(db)?;
+                    Vec::new()
+                }
+            };
+            marks.push(*mark);
+            marks_write(conn, photo_id, &marks)?;
+            Ok(marks)
+        })
+    }
+
+    fn cleanup_mark_remove(&self, photo_id: i64, index: usize) -> Result<Vec<CleanupMark>> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut marks = cleanup_row(conn, photo_id)?
+                .map(|(_, marks)| marks)
+                .unwrap_or_default();
+            if index >= marks.len() {
+                return Err(Error::NotFound(format!("mark {index} of photo {photo_id}")));
+            }
+            marks.remove(index);
+            marks_write(conn, photo_id, &marks)?;
+            Ok(marks)
+        })
+    }
+
+    fn cleanup_set_of(&self, photo_id: i64) -> Result<Option<i64>> {
+        self.research_transaction(|tx| {
+            Ok(cleanup_row(tx.conn(), photo_id)?.and_then(|(set, _)| set))
         })
     }
 

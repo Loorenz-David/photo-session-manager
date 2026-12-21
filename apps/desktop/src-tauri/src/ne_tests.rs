@@ -1472,3 +1472,183 @@ mod sc1 {
         assert_eq!(t.arms().0, 0);
     }
 }
+
+/// SC3 (`plans/SC3_finders_and_methods.md`; book `10M` MC-SR9 §6–§7, `10L` §Domain model, SR17):
+/// rows C1(a) and C6(a) through Tauri's IPC — the roller kinds and the set's method order, each
+/// change announced by `studio_changed` and read back by `studio_get`.
+mod sc3 {
+    use crate::{commands, state::AppState};
+    use psm_core::events::AppEvent;
+    use psm_testkit::{TestApp, test_app::CollectingEventSink};
+    use serde_json::{Value, json};
+    use std::sync::Arc;
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{
+        ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+        webview::InvokeRequest,
+    };
+
+    type Window = tauri::WebviewWindow<tauri::test::MockRuntime>;
+
+    fn call(w: &Window, cmd: &str, args: Value) -> Result<Value, Value> {
+        get_ipc_response(
+            w,
+            InvokeRequest {
+                cmd: cmd.into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: InvokeBody::Json(args),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|body| match body {
+            InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+            InvokeResponseBody::Raw(_) => panic!("raw"),
+        })
+    }
+
+    struct Ipc {
+        _dir: tempfile::TempDir,
+        _app: tauri::App<tauri::test::MockRuntime>,
+        w: Window,
+        events: Arc<CollectingEventSink>,
+        db: std::path::PathBuf,
+    }
+    impl Ipc {
+        /// The active set's stored `(methods, rev)`.
+        fn stored_order(&self) -> (String, i64) {
+            rusqlite::Connection::open(&self.db)
+                .unwrap()
+                .query_row(
+                    "SELECT methods, rev FROM studio_sets WHERE active=1",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap()
+        }
+        fn studio_changed(&self) -> usize {
+            self.events
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|e| matches!(e, AppEvent::StudioChanged))
+                .count()
+        }
+    }
+
+    fn setup() -> Ipc {
+        let a = TestApp::new().unwrap();
+        let (events, db) = (a.events.clone(), a.app.paths.db());
+        let TestApp { dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::studio::studio_get,
+                commands::studio::studio_set_methods,
+                commands::studio::roller_kind_create,
+                commands::studio::roller_kind_save,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        Ipc {
+            _dir: dir,
+            _app: tauri_app,
+            w,
+            events,
+            db,
+        }
+    }
+
+    /// SC3·C1(a): a kind "Violet roller", 60 mm, finders `[colour, location]`; then its hue band
+    /// saved → `role = roller`, `threshold = 0.8`, `rev` 1 then 2; `studio_changed` each time.
+    #[test]
+    fn sc3_c1a_roller_kind_create_then_save() {
+        let t = setup();
+        let created = call(
+            &t.w,
+            "roller_kind_create",
+            json!({"kind": {"name": "Violet roller", "height_mm": 60.0, "finders": ["colour", "location"]}}),
+        )
+        .unwrap();
+        assert_eq!(t.studio_changed(), 1);
+        let kind = &created["roller_kinds"][0];
+        assert_eq!(created["roller_kinds"].as_array().unwrap().len(), 1);
+        assert_eq!(kind["name"], "Violet roller");
+        assert_eq!(kind["height_mm"], 60.0);
+        assert_eq!(kind["finders"], json!(["colour", "location"]));
+        assert_eq!(kind["role"], "roller");
+        assert_eq!(kind["threshold"], 0.8);
+        assert_eq!(kind["rev"], 1);
+
+        let id = kind["id"].clone();
+        call(
+            &t.w,
+            "roller_kind_save",
+            json!({"kindId": id, "kind": {
+                "name": "Violet roller", "height_mm": 60.0, "finders": ["colour", "location"],
+                "params": {"colour": {"hue_from": 270.0, "hue_to": 290.0, "min_saturation": 0.3}}
+            }}),
+        )
+        .unwrap();
+        assert_eq!(t.studio_changed(), 2);
+        let read = call(&t.w, "studio_get", json!({})).unwrap();
+        let kind = &read["roller_kinds"][0];
+        assert_eq!(kind["rev"], 2);
+        assert_eq!(kind["role"], "roller");
+        assert_eq!(kind["threshold"], 0.8);
+        assert_eq!(
+            kind["params"]["colour"],
+            json!({"hue_from": 270.0, "hue_to": 290.0, "min_saturation": 0.3})
+        );
+    }
+
+    /// SC3·C6(a): a new set's order is `["surround"]`; `["plate", "surround"]` is refused
+    /// (`invalid_data`: `plate` is reserved), so are `["surround", "surround"]` and `["magic"]`;
+    /// `["surround"]` is stored.
+    #[test]
+    fn sc3_c6a_studio_set_methods_refuses_plate_repeats_and_unknown_names() {
+        let t = setup();
+        let fresh = call(&t.w, "studio_get", json!({})).unwrap();
+        assert_eq!(fresh["set"]["methods"], json!(["surround"]));
+        for order in [
+            json!(["plate", "surround"]),
+            json!(["surround", "surround"]),
+            json!(["magic"]),
+        ] {
+            let refused = call(&t.w, "studio_set_methods", json!({"order": order})).unwrap_err();
+            assert_eq!(refused["code"], "invalid_data", "{order}: {refused}");
+        }
+        let refused = call(
+            &t.w,
+            "studio_set_methods",
+            json!({"order": ["plate", "surround"]}),
+        )
+        .unwrap_err();
+        assert!(
+            refused.to_string().contains("plate is reserved"),
+            "{refused}"
+        );
+        assert_eq!(t.studio_changed(), 0, "a refused order announces nothing");
+        assert_eq!(
+            t.stored_order(),
+            (r#"["surround"]"#.to_owned(), 1),
+            "nothing written"
+        );
+        let stored = call(&t.w, "studio_set_methods", json!({"order": ["surround"]})).unwrap();
+        assert_eq!(stored["set"]["methods"], json!(["surround"]));
+        assert_eq!(
+            t.stored_order(),
+            (r#"["surround"]"#.to_owned(), 2),
+            "written: rev 2"
+        );
+        assert_eq!(t.studio_changed(), 1);
+        let read = call(&t.w, "studio_get", json!({})).unwrap();
+        assert_eq!(read["set"]["methods"], json!(["surround"]));
+    }
+}

@@ -1,12 +1,52 @@
-//! SC1 (master plan §4.2): the studio's storage port. Later phases add `StudioFinder`,
-//! `StudioMethod` and `FeatureSource` here and extend `StudioStore` only with methods their plans
-//! name. The plate decision at arrival is not here: it runs inside the arrival's own transaction
+//! SC1 (master plan §4.2): the studio's storage port; SC2 added `FeatureSource`, SC3 the
+//! `StudioFinder` and `StudioMethod` ports (book `10M` MC-SR9, `10L` MC-SR3). Later phases extend
+//! `StudioStore` only with methods their plans name. The plate decision at arrival is not here: it runs inside the arrival's own transaction
 //! (`Store::arrival_accept`, MC-SR7 §4), and the ledger's inside the exposure's (`StoreTx`).
 use crate::{
     Result,
-    domain::develop::{AnalysisRendition, Mask},
-    domain::studio::{ArmEnd, Plate, PlateArm, PlateId, PlateRegistration, StudioSet},
+    domain::develop::{AnalysisRendition, LinearFrame, Mask},
+    domain::studio::{
+        ArmEnd, CleanupMark, Plate, PlateArm, PlateId, PlateRegistration, Region, RollerKind,
+        RollerKindDraft, StudioCandidate, StudioSet,
+    },
 };
+
+/// MC-SR9 §1: a finder of one kind's things on a photo's analysis rendition and its Subject mask.
+/// A change to what a finder finds bumps its `version()` and `DEVELOP_ENGINE_VERSION` (PC-5).
+pub trait StudioFinder: Send + Sync {
+    /// The id a kind lists (`colour`, `shape`).
+    fn id(&self) -> &'static str;
+    fn version(&self) -> u32;
+    /// Candidates `{region, foot_point, confidence, finders: [id]}` of `kind`, at analysis size.
+    fn find(
+        &self,
+        image: &AnalysisRendition,
+        subject: &Mask,
+        kind: &RollerKind,
+    ) -> Vec<StudioCandidate>;
+}
+
+/// What a method sees besides the frame it rebuilds: the photo's analysis rendition and Subject
+/// mask (the region is at their size), the plate (MC-SR3: the port keeps its optional plate; the
+/// first build always passes `None`, N14), the seed of any noise (MC-ND11 §3: from the caller,
+/// the render key) and the surround texture limit (`studio.surround.max_texture`).
+pub struct MethodContext<'a> {
+    pub analysis: &'a AnalysisRendition,
+    pub subject: &'a Mask,
+    pub plate: Option<&'a LinearFrame>,
+    pub seed: u64,
+    pub max_texture: f64,
+}
+
+/// MC-SR9 §6: a way to rebuild an accepted region. Tried in the set's order; the first available
+/// is recorded `name@version`. A change bumps its `version()` and `DEVELOP_ENGINE_VERSION` (PC-5).
+pub trait StudioMethod: Send + Sync {
+    fn name(&self) -> &'static str;
+    fn version(&self) -> u32;
+    fn available(&self, context: &MethodContext<'_>, region: &Region) -> bool;
+    /// Rebuilds the pixels of `region` (scaled from analysis size to the frame) and only them.
+    fn rebuild(&self, frame: &mut LinearFrame, context: &MethodContext<'_>, region: &Region);
+}
 
 /// A point and a compact descriptor in analysis-pixel coordinates.
 #[derive(Debug, Clone)]
@@ -57,4 +97,34 @@ pub trait StudioStore: Send + Sync {
     fn put_registration(&self, row: &PlateRegistration) -> Result<()>;
     /// A newly copied wide plate causes following native photos to register to it.
     fn queue_following_registrations(&self, plate_id: PlateId, at: i64) -> Result<()>;
+
+    // ---- SC3 (MC-SR9; 10L §Domain model)
+    /// Set `set_id`'s roller kinds, by id.
+    fn roller_kinds(&self, set_id: i64) -> Result<Vec<RollerKind>>;
+    fn roller_kind(&self, id: i64) -> Result<Option<RollerKind>>;
+    /// A new kind of set `set_id` (`role` roller, `threshold` the draft's or 0.8, `rev` 1). The
+    /// draft is checked by the caller.
+    fn roller_kind_insert(&self, set_id: i64, draft: &RollerKindDraft) -> Result<RollerKind>;
+    /// Replaces kind `id`'s name, height, finders, params and (when given) threshold; `rev` + 1.
+    /// `NotFound` when absent.
+    fn roller_kind_update(&self, id: i64, draft: &RollerKindDraft) -> Result<RollerKind>;
+    /// Removes kind `id`; `NotFound` when absent.
+    fn roller_kind_delete(&self, id: i64) -> Result<()>;
+    /// Set `set_id`'s method order (checked by the caller); its `rev` moves on. `NotFound` when
+    /// absent.
+    fn studio_set_methods(&self, set_id: i64, order: &[String]) -> Result<StudioSet>;
+    /// Photo `photo_id`'s marks (`photo_cleanup.marks`; none without a row).
+    fn cleanup_marks(&self, photo_id: i64) -> Result<Vec<CleanupMark>>;
+    /// Appends `mark` to the photo's marks, creating its `photo_cleanup` row (`set_id`, enabled)
+    /// when absent; the row's `rev` moves on. The photo's marks after it.
+    fn cleanup_mark_add(
+        &self,
+        photo_id: i64,
+        set_id: i64,
+        mark: &CleanupMark,
+    ) -> Result<Vec<CleanupMark>>;
+    /// Removes the photo's mark at `index` (`NotFound` when there is none); `rev` moves on.
+    fn cleanup_mark_remove(&self, photo_id: i64, index: usize) -> Result<Vec<CleanupMark>>;
+    /// The set the photo's `photo_cleanup` row names, if it has one.
+    fn cleanup_set_of(&self, photo_id: i64) -> Result<Option<i64>>;
 }

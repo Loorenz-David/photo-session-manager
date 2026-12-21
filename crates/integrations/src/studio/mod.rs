@@ -3,28 +3,68 @@
 //! (`plates/<set_id>/<plate_id>.<ext>`, temp + rename, hash checked; skipped when the copy is
 //! already there) and its camera key and focal length are read from the engine's `raw_info`, best
 //! effort (projection L4, L8). The plate diversion itself sits in the arrival's transaction
-//! (`SqliteStore::arrival_insert`) and in the capture ledger.
+//! (`SqliteStore::arrival_insert`) and in the capture ledger. SC3 (MC-SR9): the build's finders
+//! and methods lists, and a kind's merged candidates on a photo's analysis rendition.
 use std::sync::Arc;
 
 use psm_core::{
     Error, Result,
-    domain::editing::Job,
-    mechanisms::develop::{analysis_key, camera_key, hash12},
+    domain::{
+        develop::{AnalysisRendition, Mask},
+        editing::Job,
+        studio::{RollerKind, StudioCandidate},
+    },
+    mechanisms::{
+        develop::{analysis_key, camera_key, hash12},
+        studio_cleanup::merge_candidates,
+    },
     ports::{
         develop::{Analysis, DevelopEngine, DevelopStore},
         store::Store,
-        studio::{FeatureSource, StudioStore},
+        studio::{FeatureSource, StudioFinder, StudioMethod, StudioStore},
     },
     services::studio::StudioService,
 };
 use psm_infra::{
-    imaging::studio::{features::LooseFeatures, register::register},
+    imaging::studio::{
+        features::LooseFeatures,
+        finders::{ColourFinder, ShapeFinder},
+        methods::SurroundMethod,
+        register::register,
+    },
     paths::AppPaths,
     settings_file::Settings,
 };
 use psm_infra::{jobs::JobHandler, media_store::PlateFiles, sqlite::store::SqliteStore};
 
 use crate::{App, AppHandles};
+
+/// SC3 (MC-SR9 §1): the build's finders (`location` is the gate, not a finder).
+pub fn finders() -> Vec<Box<dyn StudioFinder>> {
+    vec![Box::new(ColourFinder), Box::new(ShapeFinder)]
+}
+
+/// SC3 (MC-SR9 §6, N14): the build's methods (no plate method: `plate` is reserved).
+pub fn methods() -> Vec<Box<dyn StudioMethod>> {
+    vec![Box::new(SurroundMethod)]
+}
+
+/// SC3 (MC-SR9 §1–§2): the candidates of `kind` from each finder it lists (in its order, except
+/// `location`), merged.
+pub fn candidates(
+    image: &AnalysisRendition,
+    subject: &Mask,
+    kind: &RollerKind,
+) -> Vec<StudioCandidate> {
+    let finders = finders();
+    let found = kind
+        .finders
+        .iter()
+        .filter_map(|id| finders.iter().find(|f| f.id() == id))
+        .flat_map(|finder| finder.find(image, subject, kind))
+        .collect();
+    merge_candidates(found)
+}
 
 /// The studio service over an App's store, events and clock.
 pub fn service_of(

@@ -528,6 +528,7 @@ fn ne12_c3a_a_native_arrival_on_a_template_shot_is_framed_on_the_native_frame() 
         zoom: 20,
         frame_position: FramePosition::CENTRE,
         look: None,
+        cleanup: None,
     };
     let templates = TemplatesService::new(
         a.store(),

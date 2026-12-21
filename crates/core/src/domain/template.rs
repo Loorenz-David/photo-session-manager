@@ -32,6 +32,11 @@ pub struct Presets {
     /// preset edit keeps it (projection L7). An added shot's look is `AddedShot.presets.look`.
     #[serde(default)]
     pub look: Option<crate::domain::develop::LookId>,
+    /// SC3 (10L §Domain model, SR12): the shot's clean-up; `None` = all on, no margins. Changed
+    /// only by `container_cleanup_set` and the rule equivalents; a preset edit keeps it (as the
+    /// look). An added shot's is `AddedShot.presets.cleanup`.
+    #[serde(default)]
+    pub cleanup: Option<crate::domain::studio::CleanupPreset>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +111,10 @@ pub struct ShotChange {
     /// `Some(None)` = no look.
     #[serde(default)]
     pub look: Option<Option<crate::domain::develop::LookId>>,
+    /// SC3 (10L §Domain model): the set's clean-up of this type shot, as `look`: `None` = the
+    /// type shot's (unchanged), `Some(None)` = all on, no margins.
+    #[serde(default)]
+    pub cleanup: Option<Option<crate::domain::studio::CleanupPreset>>,
 }
 
 /// CR8 ET1: a shot a rule adds, placed after a type container in each order (`None` = before

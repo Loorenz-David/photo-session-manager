@@ -220,6 +220,7 @@ fn image(row: &ImageRow, default_shape: Shape) -> PhoneImage {
                 zoom: 0,
                 frame_position: FramePosition::CENTRE,
                 look: None,
+                cleanup: None,
             },
             default_shape,
         ),

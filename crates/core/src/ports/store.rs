@@ -538,6 +538,14 @@ pub trait Store: Send + Sync {
         look: Option<crate::domain::develop::LookId>,
         at: i64,
     ) -> Result<Template>;
+    /// SC3 (10L §Domain model): the container's shot clean-up (`None` = all on); the other
+    /// presets stay. `template_container_presets_set` never changes it.
+    fn template_container_cleanup_set(
+        &self,
+        id: i64,
+        cleanup: Option<&crate::domain::studio::CleanupPreset>,
+        at: i64,
+    ) -> Result<Template>;
     /// The container's name and description (owner 2026-11-16); `None` clears them.
     fn template_container_label_set(
         &self,

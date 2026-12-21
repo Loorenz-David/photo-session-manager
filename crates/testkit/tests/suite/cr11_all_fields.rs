@@ -90,6 +90,7 @@ fn presets(split: bool, shape: Option<Shape>, zoom: u8) -> Presets {
         zoom,
         frame_position: FramePosition::CENTRE,
         look: None,
+        cleanup: None,
     }
 }
 fn table(a: &TestApp) -> Template {

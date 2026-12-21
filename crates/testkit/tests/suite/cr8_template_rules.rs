@@ -92,6 +92,7 @@ fn presets(split: bool, shape: Option<Shape>, zoom: u8) -> Presets {
         zoom,
         frame_position: FramePosition::CENTRE,
         look: None,
+        cleanup: None,
     }
 }
 /// "Table": A "Front", B "Side" (Square, zoom 30), C "Detail"; final and shooting order A, B, C.

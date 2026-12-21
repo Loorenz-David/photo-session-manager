@@ -44,6 +44,43 @@ impl Default for RegistrationThresholds {
 #[serde(default)]
 pub struct StudioSettings {
     pub registration: RegistrationThresholds,
+    /// SC3 (MC-SR9 §6): `studio.surround.max_texture`.
+    pub surround: SurroundSettings,
+    /// SC3 (MC-SR9 §8, owner N16): `studio.mask.*`, when a Subject mask is untrusted.
+    pub mask: MaskTrust,
+}
+
+/// MC-SR9 §6 (master plan §4.7): the surrounding-floor method is available when the floor's
+/// texture around a region is at most `max_texture` (of full scale; a first value, tuned on the
+/// studio's first day).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SurroundSettings {
+    pub max_texture: f64,
+}
+
+impl Default for SurroundSettings {
+    fn default() -> Self {
+        Self { max_texture: 0.015 }
+    }
+}
+
+/// MC-SR9 §8 (owner N16, plan SC3 orchestrator note): a Subject mask is untrusted when it touches
+/// at least `untrusted_sides` sides of the frame, or covers less than `min_coverage` of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MaskTrust {
+    pub untrusted_sides: u32,
+    pub min_coverage: f64,
+}
+
+impl Default for MaskTrust {
+    fn default() -> Self {
+        Self {
+            untrusted_sides: 2,
+            min_coverage: 0.02,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -68,6 +105,8 @@ pub struct StudioSet {
     pub active: bool,
     pub rev: i64,
     pub created_at: i64,
+    /// SC3 (MC-SR9 §6, N14): the methods tried per region, in order (default `["surround"]`).
+    pub methods: Vec<String>,
 }
 
 /// `plates.kind`: `wide` (the set's wide plate) or `shot` (reserved, never written: N14).
@@ -192,7 +231,7 @@ impl WidePlate {
 }
 
 /// `studio_get`: the active set, every set, its wide plate and the open arm (N14: no per-shot read).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StudioView {
     pub set: StudioSet,
     pub sets: Vec<StudioSet>,
@@ -201,4 +240,465 @@ pub struct StudioView {
     pub armed: bool,
     /// The session the open arm was pressed in (`None` when not armed).
     pub armed_session_id: Option<i64>,
+    /// SC3: the active set's roller kinds, by id.
+    pub roller_kinds: Vec<RollerKind>,
+}
+
+// ---- SC3 (book `10M` MC-SR9; `10L` SR8, SR11, SR16–SR18, §Domain model): kinds, candidates,
+// regions, the per-shot clean-up preset and the person's marks.
+
+/// The finder ids a kind may list (MC-SR9 §1): `location` is the gate, never a finder.
+pub const FINDER_COLOUR: &str = "colour";
+pub const FINDER_SHAPE: &str = "shape";
+pub const FINDER_LOCATION: &str = "location";
+/// A candidate the person drew (Mark roller, MC-SR9 §5).
+pub const FINDER_MARK: &str = "mark";
+/// The finder ids a kind may list, in no particular order.
+pub const KIND_FINDERS: [&str; 3] = [FINDER_COLOUR, FINDER_SHAPE, FINDER_LOCATION];
+
+/// The surrounding-floor method (MC-SR9 §6).
+pub const METHOD_SURROUND: &str = "surround";
+/// Reserved for the per-shot plate method, anticipated, never built in the first build (N14,
+/// 10L SR17): an order naming it is refused.
+pub const METHOD_PLATE: &str = "plate";
+/// The methods this build provides (a set's order may name only these).
+pub const STUDIO_METHODS: [&str; 1] = [METHOD_SURROUND];
+/// A new set's order (`studio_sets.methods` default).
+pub const DEFAULT_METHODS: [&str; 1] = [METHOD_SURROUND];
+
+/// A kind's threshold when none is given (MC-SR9 §4).
+pub const DEFAULT_THRESHOLD: f64 = 0.8;
+
+/// MC-SR9 §7: what a removable kind is for. The first build has one role; a later `SetMark`
+/// joins the list (10L SR16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemovableRole {
+    Roller,
+}
+
+impl RemovableRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Roller => "roller",
+        }
+    }
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "roller" => Some(Self::Roller),
+            _ => None,
+        }
+    }
+    /// MC-SR9 §7: the shift and the contact shadow are requested only for a roller (a set mark
+    /// has no gap). SC4 uses this branch.
+    pub fn shifts_and_shadows(self) -> bool {
+        matches!(self, Self::Roller)
+    }
+}
+
+/// The colour finder's parameters: the hue band `hue_from…hue_to` in degrees (wrapping through 0
+/// when `hue_from > hue_to`) and the least HSV saturation (0…1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ColourParams {
+    pub hue_from: f64,
+    pub hue_to: f64,
+    pub min_saturation: f64,
+}
+
+/// The shape finder's parameter: the kind's outline at analysis size, as polygon points relative
+/// to the bottom-centre of the roller (x to the right, y downwards, so the outline lies at y ≤ 0).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ShapeParams {
+    pub outline: Vec<[f64; 2]>,
+}
+
+/// The location gate's parameter (MC-SR9 §3): the greatest distance, in analysis pixels, from a
+/// foot point to a contact point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LocationParams {
+    pub radius_px: f64,
+}
+
+/// `roller_kinds.params`: one entry per finder (absent until given).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RollerParams {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub colour: Option<ColourParams>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shape: Option<ShapeParams>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<LocationParams>,
+}
+
+/// A `roller_kinds` row: each kind of thing the studio removes (10L §Domain model).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RollerKind {
+    pub id: i64,
+    pub set_id: i64,
+    pub name: String,
+    pub role: RemovableRole,
+    pub height_mm: f64,
+    /// Ordered finder ids (`colour`, `shape`, `location`).
+    pub finders: Vec<String>,
+    pub params: RollerParams,
+    /// A candidate is accepted at a confidence of at least this (MC-SR9 §4).
+    pub threshold: f64,
+    /// + 1 on every save.
+    pub rev: i64,
+}
+
+impl RollerKind {
+    pub fn lists(&self, finder: &str) -> bool {
+        self.finders.iter().any(|f| f == finder)
+    }
+}
+
+/// What `roller_kind_create` and `roller_kind_save` write (`threshold` `None`: 0.8 for a new kind,
+/// the kind's own on a save).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RollerKindDraft {
+    pub name: String,
+    pub height_mm: f64,
+    pub finders: Vec<String>,
+    #[serde(default)]
+    pub params: RollerParams,
+    #[serde(default)]
+    pub threshold: Option<f64>,
+}
+
+fn refuse(message: &str) -> crate::Error {
+    crate::Error::InvalidData(message.to_owned())
+}
+
+impl RollerKindDraft {
+    /// The draft with its name trimmed, or `InvalidData` naming the first wrong field.
+    pub fn checked(mut self) -> crate::Result<Self> {
+        self.name = self.name.trim().to_owned();
+        if self.name.is_empty() || self.name.chars().count() > 60 {
+            return Err(refuse(
+                "a roller kind needs a name of at most 60 characters",
+            ));
+        }
+        if !self.height_mm.is_finite() || self.height_mm <= 0.0 {
+            return Err(refuse("a roller kind's height is more than 0 mm"));
+        }
+        for (n, finder) in self.finders.iter().enumerate() {
+            if !KIND_FINDERS.contains(&finder.as_str()) {
+                return Err(refuse(&format!("unknown finder {finder}")));
+            }
+            if self.finders[..n].contains(finder) {
+                return Err(refuse(&format!("finder {finder} is listed twice")));
+            }
+        }
+        if let Some(threshold) = self.threshold
+            && !(0.0..=1.0).contains(&threshold)
+        {
+            return Err(refuse("a threshold is between 0 and 1"));
+        }
+        if let Some(colour) = &self.params.colour
+            && (!(0.0..360.0).contains(&colour.hue_from)
+                || !(0.0..360.0).contains(&colour.hue_to)
+                || !(0.0..=1.0).contains(&colour.min_saturation))
+        {
+            return Err(refuse("a hue is 0…359 and a saturation 0…1"));
+        }
+        if let Some(shape) = &self.params.shape
+            && (shape.outline.len() < 3
+                || shape
+                    .outline
+                    .iter()
+                    .any(|p| !p[0].is_finite() || !p[1].is_finite()))
+        {
+            return Err(refuse("an outline has at least three points"));
+        }
+        if let Some(location) = &self.params.location
+            && (!location.radius_px.is_finite() || location.radius_px <= 0.0)
+        {
+            return Err(refuse("a location radius is more than 0 px"));
+        }
+        Ok(self)
+    }
+}
+
+/// A region at analysis size, stored as runs: each `[y, x0, x1]` covers the pixels `x0 ≤ x < x1`
+/// of row `y`. Runs are ordered by row, then column, and never overlap or touch.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Region {
+    pub width: u32,
+    pub height: u32,
+    pub runs: Vec<[u32; 3]>,
+}
+
+impl Region {
+    /// The pixels of a `width` × `height` image where `inside(x, y)`.
+    pub fn from_fn(width: u32, height: u32, inside: impl Fn(u32, u32) -> bool) -> Self {
+        Self::from_rows(width, height, 0..height, 0..width, inside)
+    }
+
+    /// As [`Region::from_fn`], looking only inside `rows` × `columns`.
+    pub fn from_rows(
+        width: u32,
+        height: u32,
+        rows: std::ops::Range<u32>,
+        columns: std::ops::Range<u32>,
+        inside: impl Fn(u32, u32) -> bool,
+    ) -> Self {
+        let mut runs = Vec::new();
+        for y in rows.start..rows.end.min(height) {
+            let mut start = None;
+            for x in columns.start..columns.end.min(width) {
+                match (inside(x, y), start) {
+                    (true, None) => start = Some(x),
+                    (false, Some(x0)) => {
+                        runs.push([y, x0, x]);
+                        start = None;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(x0) = start {
+                runs.push([y, x0, columns.end.min(width)]);
+            }
+        }
+        Self {
+            width,
+            height,
+            runs,
+        }
+    }
+
+    /// The rectangle `x0 ≤ x < x1`, `y0 ≤ y < y1` (clipped to the image).
+    pub fn rect(width: u32, height: u32, x0: u32, y0: u32, x1: u32, y1: u32) -> Self {
+        let (x1, y1) = (x1.min(width), y1.min(height));
+        let runs = if x0 < x1 {
+            (y0..y1).map(|y| [y, x0, x1]).collect()
+        } else {
+            Vec::new()
+        };
+        Self {
+            width,
+            height,
+            runs,
+        }
+    }
+
+    pub fn area(&self) -> u64 {
+        self.runs.iter().map(|r| u64::from(r[2] - r[1])).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.runs.is_empty()
+    }
+
+    pub fn contains(&self, x: u32, y: u32) -> bool {
+        let start = self.runs.partition_point(|r| r[0] < y);
+        self.runs[start..]
+            .iter()
+            .take_while(|r| r[0] == y)
+            .any(|r| r[1] <= x && x < r[2])
+    }
+
+    /// `(x0, y0, x1, y1)`, ends exclusive; `None` when empty.
+    pub fn bounds(&self) -> Option<(u32, u32, u32, u32)> {
+        let first = self.runs.first()?;
+        let last = self.runs.last()?;
+        let x0 = self.runs.iter().map(|r| r[1]).min()?;
+        let x1 = self.runs.iter().map(|r| r[2]).max()?;
+        Some((x0, first[0], x1, last[0] + 1))
+    }
+
+    /// The region's base: its lowest row, at the mean column of that row's pixels.
+    pub fn foot_point(&self) -> Option<[f64; 2]> {
+        let y = self.runs.last()?[0];
+        let (mut sum, mut count) = (0.0, 0.0);
+        for run in self.runs.iter().filter(|r| r[0] == y) {
+            for x in run[1]..run[2] {
+                sum += f64::from(x);
+                count += 1.0;
+            }
+        }
+        Some([sum / count, f64::from(y)])
+    }
+
+    fn row_runs(&self) -> std::collections::BTreeMap<u32, Vec<(u32, u32)>> {
+        let mut rows = std::collections::BTreeMap::<u32, Vec<(u32, u32)>>::new();
+        for r in &self.runs {
+            rows.entry(r[0]).or_default().push((r[1], r[2]));
+        }
+        rows
+    }
+
+    /// Every pixel of either region.
+    pub fn union(&self, other: &Self) -> Self {
+        let mut rows = self.row_runs();
+        for (y, spans) in other.row_runs() {
+            rows.entry(y).or_default().extend(spans);
+        }
+        let mut runs = Vec::new();
+        for (y, mut spans) in rows {
+            spans.sort_unstable();
+            let mut current: Option<(u32, u32)> = None;
+            for (a, b) in spans {
+                current = match current {
+                    Some((c0, c1)) if a <= c1 => Some((c0, c1.max(b))),
+                    Some((c0, c1)) => {
+                        runs.push([y, c0, c1]);
+                        Some((a, b))
+                    }
+                    None => Some((a, b)),
+                };
+            }
+            if let Some((c0, c1)) = current {
+                runs.push([y, c0, c1]);
+            }
+        }
+        Self {
+            width: self.width.max(other.width),
+            height: self.height.max(other.height),
+            runs,
+        }
+    }
+
+    /// The number of pixels in both regions.
+    pub fn intersection_area(&self, other: &Self) -> u64 {
+        let theirs = other.row_runs();
+        let mut total = 0;
+        for (y, spans) in self.row_runs() {
+            let Some(others) = theirs.get(&y) else {
+                continue;
+            };
+            for &(a0, a1) in &spans {
+                for &(b0, b1) in others {
+                    let (lo, hi) = (a0.max(b0), a1.min(b1));
+                    if lo < hi {
+                        total += u64::from(hi - lo);
+                    }
+                }
+            }
+        }
+        total
+    }
+
+    /// Intersection over union (0 when both are empty).
+    pub fn iou(&self, other: &Self) -> f64 {
+        let both = self.intersection_area(other);
+        let either = self.area() + other.area() - both;
+        if either == 0 {
+            0.0
+        } else {
+            both as f64 / either as f64
+        }
+    }
+}
+
+/// One thing a finder found (MC-SR9 §1), or a mark: its region at analysis size, its foot point
+/// (analysis pixels, `[x, y]`), a confidence 0…1 and the finders that found it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StudioCandidate {
+    pub kind_id: i64,
+    pub region: Region,
+    pub foot_point: [f64; 2],
+    pub confidence: f64,
+    pub finders: Vec<String>,
+}
+
+/// MC-SR13 §1: how far the framing may reach past each side, as a fraction of the turned frame
+/// (a side not named has none). At most 0.5.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Margins {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub left: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub right: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bottom: Option<f64>,
+}
+
+/// Every stored margin is a checked, finite number ([`CleanupPreset::checked`]), so equality is
+/// reflexive.
+impl Eq for Margins {}
+
+/// The most a margin may name (MC-SR13 §1).
+pub const MAX_MARGIN: f64 = 0.5;
+
+/// A template shot's clean-up (10L §Domain model, SR12): which parts run. Absent = all on, no
+/// margins (`CleanupPreset::default()`); evening is per set, not per shot (SR14).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CleanupPreset {
+    pub rollers: bool,
+    pub set_extension: bool,
+    #[serde(default)]
+    pub margins: Option<Margins>,
+}
+
+impl Default for CleanupPreset {
+    fn default() -> Self {
+        Self {
+            rollers: true,
+            set_extension: true,
+            margins: None,
+        }
+    }
+}
+
+impl CleanupPreset {
+    /// The preset a shot holds, absent = all on, no margins.
+    pub fn effective(stored: Option<&Self>) -> Self {
+        stored.cloned().unwrap_or_default()
+    }
+
+    /// The preset, or `InvalidData` when a margin is not a number 0…0.5 (MC-SR13 §1).
+    pub fn checked(self) -> crate::Result<Self> {
+        if let Some(margins) = &self.margins {
+            for value in [margins.left, margins.top, margins.right, margins.bottom]
+                .into_iter()
+                .flatten()
+            {
+                if !value.is_finite() || !(0.0..=MAX_MARGIN).contains(&value) {
+                    return Err(refuse("margins are at most 0.5"));
+                }
+            }
+        }
+        Ok(self)
+    }
+}
+
+/// A box the person drew on a photo (Mark roller), as fractions 0…1 of the photo's frame.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MarkBox {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl MarkBox {
+    /// The box, or `InvalidData` when it is empty or leaves the frame.
+    pub fn checked(self) -> crate::Result<Self> {
+        let ok = [self.x, self.y, self.w, self.h]
+            .iter()
+            .all(|v| v.is_finite())
+            && self.x >= 0.0
+            && self.y >= 0.0
+            && self.w > 0.0
+            && self.h > 0.0
+            && self.x + self.w <= 1.0 + 1e-9
+            && self.y + self.h <= 1.0 + 1e-9;
+        if ok {
+            Ok(self)
+        } else {
+            Err(refuse("a mark is a box inside the photo"))
+        }
+    }
+}
+
+/// One entry of `photo_cleanup.marks` (MC-SR9 §5): the kind chosen and the box.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CleanupMark {
+    pub kind_id: i64,
+    pub bounds: MarkBox,
 }

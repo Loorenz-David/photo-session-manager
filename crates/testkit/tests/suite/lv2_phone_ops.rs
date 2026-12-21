@@ -51,6 +51,7 @@ fn t3(a: &TestApp) -> [i64; 3] {
                 zoom: 20,
                 frame_position: FramePosition::CENTRE,
                 look: None,
+                cleanup: None,
             },
         )
         .unwrap();
@@ -63,6 +64,7 @@ fn t3(a: &TestApp) -> [i64; 3] {
                 zoom: 0,
                 frame_position: FramePosition::CENTRE,
                 look: None,
+                cleanup: None,
             },
         )
         .unwrap();

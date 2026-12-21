@@ -159,6 +159,7 @@ fn presets(split: bool) -> Presets {
         zoom: 0,
         frame_position: FramePosition::default(),
         look: None,
+        cleanup: None,
     }
 }
 /// C1(e)'s command, as `template_container_presets_set` runs it.

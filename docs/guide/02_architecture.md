@@ -391,6 +391,31 @@ photos. Retaking the wide plate queues following native photos for its new id, w
 prior rows. `StudioService::registration` reads a row; `studio_get` continues to report the set's wide plate as
 present regardless of an individual photo's registration outcome. SC5 and SC11 consume this alignment later.
 
+**Kinds, finders, acceptance, methods (SC3; book `10M` MC-SR9, `10L` SR8, SR11, SR17, SR18).** A set's **roller kinds**
+(`domain/studio.rs` `RollerKind`; table `roller_kinds`, `ensure_studio_tables`) carry a `role` (`RemovableRole::Roller`,
+the only value; `shifts_and_shadows()` is the branch a later set mark takes), a height, an ordered `finders` list
+(`colour`, `shape`, `location`), per-finder `params` (hue band and least saturation; outline at analysis size;
+`location.radius_px`), a `threshold` (0.8) and a `rev` (+ 1 per save). `StudioService::roller_kind_create/save/remove`
+and `set_methods` (commands `roller_kind_*`, `studio_set_methods`; `studio_get` lists the kinds and the set's
+`methods`) emit `StudioChanged`; `studio_set_methods` refuses an unknown or repeated name and the reserved `plate`
+(N14). The ports `StudioFinder` and `StudioMethod` (`core/ports/studio.rs`, with `MethodContext`: analysis, mask,
+optional plate always `None`, seed, `max_texture`) are implemented in neutral Rust in `infra/imaging/studio/`:
+`finders.rs` `ColourFinder` (8-connected regions of the hue band in the lower 35 % of the Subject mask's box;
+confidence = share of the region inside the band) and `ShapeFinder` (the outline slid under each bottom segment of the
+mask; score = overlap over union in a widened window; reported from 0.7), `methods.rs` `SurroundMethod` (available
+when `floor_texture` ≤ `studio.surround.max_texture`; a second-order surface fitted to the ring plus seeded noise of
+the ring's spread, only the region's pixels written). Acceptance is pure (`mechanisms/studio_cleanup.rs`):
+`merge_candidates` (IoU ≥ 0.3 per kind, ordered by foot point), `location_gate` (contact points from
+`bottom_segments`), `accepted` (gate skipped for a mark and when `mask_untrusted`: two sides touched or under 2 %
+coverage, `studio.mask.*`), `choose_method` (first available in the set's order, `name@version`; `None` =
+`no_method`). `integrations/studio::{finders, methods, candidates}` are the build's lists. **Mark roller**
+(`cleanup_mark_roller`, `cleanup_unmark`) stores boxes (fractions of the photo) in `photo_cleanup.marks` (row created
+with the kind's set); `mark_candidate` turns one into an accepted candidate (confidence 1, finder `mark`). A shot's
+`CleanupPreset { rollers, set_extension, margins }` sits on `Presets.cleanup` (JSON column `cleanup` on
+`template_containers`, `template_rule_changes`, `template_rule_shots`; absent = all on); it is set only by the
+`template_*_cleanup_set` commands (a presets edit keeps it, as the look) and a margin above 0.5 is `invalid_data`.
+Nothing here touches a rendering yet: SC4 runs them in the clean-up job.
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

@@ -827,6 +827,40 @@ export const commands = {
 	/**  `studio_set_active(set_id)` (ACTION): the one active set. */
 	studioSetActive: (setId: CommandId) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("studio_set_active", { setId })),
 	/**
+	 *  `studio_set_methods(order)` (ACTION; MC-SR9 §6, N14): the active set's method order. An
+	 *  unknown or repeated name and the reserved `plate` are refused (`invalid_data`).
+	 */
+	studioSetMethods: (order: string[]) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("studio_set_methods", { order })),
+	/**
+	 *  `roller_kind_create(kind)` (ACTION): a new kind of the active set (`role` roller, `threshold`
+	 *  0.8 unless given, `rev` 1).
+	 */
+	rollerKindCreate: (kind: RollerKindInput_Deserialize) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("roller_kind_create", { kind })),
+	/**  `roller_kind_save(kind_id, kind)` (ACTION): replaces the kind's fields (`rev` + 1). */
+	rollerKindSave: (kindId: CommandId, kind: RollerKindInput_Deserialize) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("roller_kind_save", { kindId, kind })),
+	/**  `roller_kind_remove(kind_id)` (ACTION). */
+	rollerKindRemove: (kindId: CommandId) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("roller_kind_remove", { kindId })),
+	/**
+	 *  `cleanup_mark_roller(photo_id, kind_id, box)` (ACTION; MC-SR9 §5): Mark roller — the box
+	 *  (`mark_box`, fractions of the photo) becomes a mark of that kind on that photo only. The
+	 *  photo's marks after it.
+	 */
+	cleanupMarkRoller: (photoId: CommandId, kindId: CommandId, markBox: MarkBoxDto) => typedError<CleanupMarkDto[], CommandError>(__TAURI_INVOKE("cleanup_mark_roller", { photoId, kindId, markBox })),
+	/**  `cleanup_unmark(photo_id, index)` (ACTION): removes the photo's mark at `index`. */
+	cleanupUnmark: (photoId: CommandId, index: number) => typedError<CleanupMarkDto[], CommandError>(__TAURI_INVOKE("cleanup_unmark", { photoId, index })),
+	/**
+	 *  SC3 (10L §Domain model, SR12): the type shot's clean-up (`null` = all on, no margins); its
+	 *  other presets stay; later arrivals only. A margin above 0.5 is refused (`invalid_data`).
+	 */
+	templateContainerCleanupSet: (containerId: CommandId, cleanup: CleanupPresetDto_Deserialize | null, requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_cleanup_set", { containerId, cleanup, requestId })),
+	/**
+	 *  SC3 (10L §Domain model): a set's clean-up of a type shot. `inherit` = the type shot's
+	 *  (`cleanup` ignored); else `cleanup` (`null` = all on, no margins).
+	 */
+	templateRuleShotCleanupSet: (ruleId: CommandId, containerId: CommandId, inherit: boolean, cleanup: CleanupPresetDto_Deserialize | null, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_cleanup_set", { ruleId, containerId, inherit, cleanup, requestId })),
+	/**  SC3: the clean-up of a set's added shot (`null` = all on, no margins). */
+	templateRuleAddedShotCleanupSet: (shotId: CommandId, cleanup: CleanupPresetDto_Deserialize | null, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_added_shot_cleanup_set", { shotId, cleanup, requestId })),
+	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
 	 */
@@ -1270,6 +1304,39 @@ export type CheckSummaryDto = {
 	mark_printed: number,
 	reprint: number,
 	no_price: number,
+};
+
+/**  SC3: one of a photo's marks: the kind chosen and its box. */
+export type CleanupMarkDto = {
+	kind_id: number,
+	bounds: MarkBoxDto,
+};
+
+/**  SC3 (10L §Domain model, SR12): a shot's clean-up — rollers, set extension, margins. */
+export type CleanupPresetDto = CleanupPresetDto_Serialize | CleanupPresetDto_Deserialize;
+
+/**  SC3 (10L §Domain model, SR12): a shot's clean-up — rollers, set extension, margins. */
+export type CleanupPresetDto_Deserialize = {
+	rollers: boolean,
+	set_extension: boolean,
+	margins?: MarginsDto_Deserialize | null,
+};
+
+/**  SC3 (10L §Domain model, SR12): a shot's clean-up — rollers, set extension, margins. */
+export type CleanupPresetDto_Serialize = {
+	rollers: boolean,
+	set_extension: boolean,
+	margins: MarginsDto_Serialize | null,
+};
+
+/**
+ *  SC3: the colour finder's hue band (degrees, wrapping through 0 when `hue_from > hue_to`) and
+ *  least saturation (0…1).
+ */
+export type ColourParamsDto = {
+	hue_from: number | null,
+	hue_to: number | null,
+	min_saturation: number | null,
 };
 
 export type CommandError = {
@@ -3192,6 +3259,11 @@ export type LineDraftDto_Serialize = {
 	created_at: number,
 };
 
+/**  SC3: the location gate's radius (analysis pixels). */
+export type LocationParamsDto = {
+	radius_px: number | null,
+};
+
 export type LookDetailDto = LookDetailDto_Serialize | LookDetailDto_Deserialize;
 
 export type LookDetailDto_Deserialize = {
@@ -3282,6 +3354,42 @@ export type LookViewDto_Serialize = {
 	matched: string,
 	where_used: WhereUsedDto,
 	reference_photo_id: number | null,
+};
+
+/**
+ *  SC3 (MC-SR13 §1): how far the framing may reach past each side (fractions of the turned
+ *  frame, at most 0.5; a side not named has none).
+ */
+export type MarginsDto = MarginsDto_Serialize | MarginsDto_Deserialize;
+
+/**
+ *  SC3 (MC-SR13 §1): how far the framing may reach past each side (fractions of the turned
+ *  frame, at most 0.5; a side not named has none).
+ */
+export type MarginsDto_Deserialize = {
+	left?: number | null,
+	top?: number | null,
+	right?: number | null,
+	bottom?: number | null,
+};
+
+/**
+ *  SC3 (MC-SR13 §1): how far the framing may reach past each side (fractions of the turned
+ *  frame, at most 0.5; a side not named has none).
+ */
+export type MarginsDto_Serialize = {
+	left?: number | null,
+	top?: number | null,
+	right?: number | null,
+	bottom?: number | null,
+};
+
+/**  SC3 (MC-SR9 §5): a Mark roller box, as fractions 0…1 of the photo's frame. */
+export type MarkBoxDto = {
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
 };
 
 export type MeasuringCloseReasonDto = "done" | "views_left" | "session_switched" | "rearmed" | "item_changed";
@@ -4056,6 +4164,11 @@ export type PresetsDto_Deserialize = {
 	 *  Settings' main look); set by the `…_look_set` commands, kept by a presets edit.
 	 */
 	look?: number | null,
+	/**
+	 *  SC3 (10L §Domain model): the shot's clean-up (absent = all on, no margins); set by the
+	 *  `…_cleanup_set` commands, kept by a presets edit.
+	 */
+	cleanup?: CleanupPresetDto_Deserialize | null,
 };
 
 export type PresetsDto_Serialize = {
@@ -4068,6 +4181,11 @@ export type PresetsDto_Serialize = {
 	 *  Settings' main look); set by the `…_look_set` commands, kept by a presets edit.
 	 */
 	look?: number,
+	/**
+	 *  SC3 (10L §Domain model): the shot's clean-up (absent = all on, no margins); set by the
+	 *  `…_cleanup_set` commands, kept by a presets edit.
+	 */
+	cleanup?: CleanupPresetDto_Serialize,
 };
 
 export type PresetsInput = PresetsInput_Serialize | PresetsInput_Deserialize;
@@ -4608,6 +4726,91 @@ export type ReviewResponse_Serialize = {
 	 *  not yet on the standard).
 	 */
 	rev: number,
+};
+
+/**
+ *  SC3 (10L §Domain model): one roller kind of the active set. `role` = `roller` (the only value
+ *  of the first build); `finders` ordered (`colour`, `shape`, `location`); `rev` + 1 on each save.
+ */
+export type RollerKindDto = RollerKindDto_Serialize | RollerKindDto_Deserialize;
+
+/**
+ *  SC3 (10L §Domain model): one roller kind of the active set. `role` = `roller` (the only value
+ *  of the first build); `finders` ordered (`colour`, `shape`, `location`); `rev` + 1 on each save.
+ */
+export type RollerKindDto_Deserialize = {
+	id: number,
+	set_id: number,
+	name: string,
+	role: string,
+	height_mm: number | null,
+	finders: string[],
+	params: RollerParamsDto_Deserialize,
+	threshold: number | null,
+	rev: number,
+};
+
+/**
+ *  SC3 (10L §Domain model): one roller kind of the active set. `role` = `roller` (the only value
+ *  of the first build); `finders` ordered (`colour`, `shape`, `location`); `rev` + 1 on each save.
+ */
+export type RollerKindDto_Serialize = {
+	id: number,
+	set_id: number,
+	name: string,
+	role: string,
+	height_mm: number | null,
+	finders: string[],
+	params: RollerParamsDto_Serialize,
+	threshold: number | null,
+	rev: number,
+};
+
+/**
+ *  SC3: what `roller_kind_create` / `roller_kind_save` write (`threshold` absent: 0.8 for a new
+ *  kind, unchanged on a save).
+ */
+export type RollerKindInput = RollerKindInput_Serialize | RollerKindInput_Deserialize;
+
+/**
+ *  SC3: what `roller_kind_create` / `roller_kind_save` write (`threshold` absent: 0.8 for a new
+ *  kind, unchanged on a save).
+ */
+export type RollerKindInput_Deserialize = {
+	name: string,
+	height_mm: number | null,
+	finders: string[],
+	params?: RollerParamsDto_Deserialize,
+	threshold?: number | null,
+};
+
+/**
+ *  SC3: what `roller_kind_create` / `roller_kind_save` write (`threshold` absent: 0.8 for a new
+ *  kind, unchanged on a save).
+ */
+export type RollerKindInput_Serialize = {
+	name: string,
+	height_mm: number | null,
+	finders: string[],
+	params: RollerParamsDto_Serialize,
+	threshold: number | null,
+};
+
+/**  SC3: a kind's parameters per finder (`null` until given). */
+export type RollerParamsDto = RollerParamsDto_Serialize | RollerParamsDto_Deserialize;
+
+/**  SC3: a kind's parameters per finder (`null` until given). */
+export type RollerParamsDto_Deserialize = {
+	colour?: ColourParamsDto | null,
+	shape?: ShapeParamsDto | null,
+	location?: LocationParamsDto | null,
+};
+
+/**  SC3: a kind's parameters per finder (`null` until given). */
+export type RollerParamsDto_Serialize = {
+	colour: ColourParamsDto | null,
+	shape: ShapeParamsDto | null,
+	location: LocationParamsDto | null,
 };
 
 export type RowLabelResponse = { kind: "waiting_for_you"; value: number } | { kind: "publishing"; value: number } | { kind: "publish_failed" } | 
@@ -5283,6 +5486,11 @@ export type SetupAnswerDto_Serialize = {
 	text: string | null,
 };
 
+/**  SC3: the shape finder's outline (analysis pixels from the roller's bottom-centre, y down). */
+export type ShapeParamsDto = {
+	outline: ([(number | null), (number | null)])[],
+};
+
 export type ShotChangeInputDto = ShotChangeInputDto_Serialize | ShotChangeInputDto_Deserialize;
 
 export type ShotChangeInputDto_Deserialize = {
@@ -5463,6 +5671,8 @@ export type StudioSetDto = {
 	id: number,
 	name: string,
 	active: boolean,
+	/**  SC3: the methods tried per region, in order (`["surround"]` by default). */
+	methods: string[],
 };
 
 /**
@@ -5481,6 +5691,8 @@ export type StudioViewDto_Deserialize = {
 	wide_plate: WidePlateDto_Deserialize,
 	armed: boolean,
 	armed_session_id?: number | null,
+	/**  SC3: the active set's roller kinds, by id. */
+	roller_kinds: RollerKindDto_Deserialize[],
 };
 
 /**
@@ -5493,6 +5705,8 @@ export type StudioViewDto_Serialize = {
 	wide_plate: WidePlateDto_Serialize,
 	armed: boolean,
 	armed_session_id: number | null,
+	/**  SC3: the active set's roller kinds, by id. */
+	roller_kinds: RollerKindDto_Serialize[],
 };
 
 /**  ID3 (§4.5): a house-style example: its name and the file the screen shows. */

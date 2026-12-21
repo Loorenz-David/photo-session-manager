@@ -53,6 +53,7 @@ fn c_presets(at: FramePosition) -> Presets {
         zoom: 20,
         frame_position: at,
         look: None,
+        cleanup: None,
     }
 }
 /// Three containers, shooting order B, A, C; C's presets as `at` gives. Returns the template the

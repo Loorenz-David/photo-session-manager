@@ -956,5 +956,32 @@ pub fn ensure_studio_tables(conn: &Connection) -> rusqlite::Result<()> {
             RELEASE studio_deliveries;",
         )?;
     }
+    // SC3 (master plan §4.4; book `10L` §Domain model, `10M` MC-SR9): the set's roller kinds and
+    // each photo's clean-up row (here: its set, switch, marks and revision; later phases add the
+    // decision columns), and the shot clean-up presets (JSON `CleanupPreset`; NULL = all on, and
+    // on a set's change of a type shot NULL = the type shot's, `null` = all on).
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS roller_kinds (
+            id INTEGER PRIMARY KEY, set_id INTEGER NOT NULL, name TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'roller' CHECK (role IN ('roller')),
+            height_mm REAL NOT NULL, finders TEXT NOT NULL DEFAULT '[]',
+            params TEXT NOT NULL DEFAULT '{}', threshold REAL NOT NULL DEFAULT 0.8,
+            rev INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE INDEX IF NOT EXISTS roller_kinds_set ON roller_kinds(set_id, id);
+        CREATE TABLE IF NOT EXISTS photo_cleanup (
+            photo_id INTEGER PRIMARY KEY, set_id INTEGER, enabled INTEGER NOT NULL DEFAULT 1,
+            marks TEXT NOT NULL DEFAULT '[]', rev INTEGER NOT NULL DEFAULT 1
+        );",
+    )?;
+    for table in [
+        "template_containers",
+        "template_rule_changes",
+        "template_rule_shots",
+    ] {
+        if !has_column(conn, table, "cleanup")? {
+            conn.execute(&format!("ALTER TABLE {table} ADD COLUMN cleanup TEXT"), [])?;
+        }
+    }
     Ok(())
 }

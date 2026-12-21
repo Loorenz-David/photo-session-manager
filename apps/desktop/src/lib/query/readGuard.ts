@@ -141,6 +141,8 @@ export const CLASSES: ClassTable = {
     'perspectiveSet', 'perspectiveClear', // NE16: the four-point perspective (MC-ND13 §7–§8)
     'chartMeasure', 'chartConfirm', // NE18: Calibrate from chart (MC-ND16 §A)
     'plateArm', 'plateArmCancel', 'studioSetName', 'studioSetActive', // SC1: Retake wide plate, Cancel, the sets
+    'studioSetMethods', 'rollerKindCreate', 'rollerKindSave', 'rollerKindRemove', 'cleanupMarkRoller', 'cleanupUnmark', // SC3: methods, kinds, marks
+    'setShotCleanup', 'setRuleShotCleanup', 'setAddedShotCleanup', // SC3: a template shot's clean-up
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',

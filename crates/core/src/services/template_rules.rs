@@ -199,6 +199,8 @@ fn change_of(
         description: stored.and_then(|s| s.description.clone()),
         // NE6 (projection L7): a preset edit never changes the set's look of the shot.
         look: stored.and_then(|s| s.look),
+        // SC3: nor its clean-up.
+        cleanup: stored.and_then(|s| s.cleanup.clone()),
     };
     kept(change)
 }
@@ -217,6 +219,7 @@ fn stores_field(change: &ShotChange) -> bool {
         || change.name.is_some()
         || change.description.is_some()
         || change.look.is_some()
+        || change.cleanup.is_some()
 }
 
 /// The next rank among the rule's added shots anchored at `after` in one order.
@@ -825,9 +828,10 @@ impl<'a> TemplateRulesService<'a> {
     pub fn rule_shot_presets_set(&self, shot_id: i64, presets: Presets) -> Result<Vec<RuleView>> {
         check_presets(&presets)?;
         self.edit_shot(shot_id, |shot| {
-            // NE6 (projection L7): a preset edit keeps the shot's look.
+            // NE6 (projection L7): a preset edit keeps the shot's look (SC3: and its clean-up).
             shot.presets = Presets {
                 look: shot.presets.look,
+                cleanup: shot.presets.cleanup.clone(),
                 ..presets.clone()
             };
             Ok(())
@@ -857,6 +861,39 @@ impl<'a> TemplateRulesService<'a> {
     ) -> Result<Vec<RuleView>> {
         self.edit_shot(shot_id, |shot| {
             shot.presets.look = look;
+            Ok(())
+        })
+    }
+
+    /// SC3 (10L §Domain model): the set's clean-up of the type shot `container_id` (`None` = the
+    /// type shot's, `Some(None)` = all on, no margins); later arrivals only. A margin above 0.5
+    /// is refused (`InvalidData`).
+    pub fn rule_shot_cleanup_set(
+        &self,
+        rule_id: i64,
+        container_id: i64,
+        cleanup: Option<Option<crate::domain::studio::CleanupPreset>>,
+    ) -> Result<Vec<RuleView>> {
+        let cleanup = match cleanup {
+            Some(Some(preset)) => Some(Some(preset.checked()?)),
+            other => other,
+        };
+        self.edit_type_shot(rule_id, container_id, |change| {
+            change.cleanup = cleanup.clone();
+            Ok(())
+        })
+        .map(|(_, rules)| rules)
+    }
+
+    /// SC3: the clean-up of a set's added shot (`None` = all on, no margins).
+    pub fn rule_added_shot_cleanup_set(
+        &self,
+        shot_id: i64,
+        cleanup: Option<crate::domain::studio::CleanupPreset>,
+    ) -> Result<Vec<RuleView>> {
+        let cleanup = cleanup.map(|preset| preset.checked()).transpose()?;
+        self.edit_shot(shot_id, |shot| {
+            shot.presets.cleanup = cleanup.clone();
             Ok(())
         })
     }

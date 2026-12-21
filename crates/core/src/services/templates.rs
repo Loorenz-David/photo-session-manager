@@ -218,6 +218,18 @@ impl<'a> TemplatesService<'a> {
             .template_container_look_set(container_id, look, self.clock.now_ms())
             .map(|t| self.present(t))
     }
+    /// SC3 (10L §Domain model, SR12): the container's shot clean-up (`None` = all on, no margins);
+    /// its other presets stay. A margin above 0.5 is refused (`InvalidData`, MC-SR13 §1).
+    pub fn container_cleanup_set(
+        &self,
+        container_id: i64,
+        cleanup: Option<crate::domain::studio::CleanupPreset>,
+    ) -> Result<Template> {
+        let cleanup = cleanup.map(|preset| preset.checked()).transpose()?;
+        self.store
+            .template_container_cleanup_set(container_id, cleanup.as_ref(), self.clock.now_ms())
+            .map(|t| self.present(t))
+    }
     /// Names and describes a container; blank text (after trimming) clears it.
     pub fn container_label_set(
         &self,
