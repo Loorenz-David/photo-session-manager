@@ -589,3 +589,14 @@
   5. **The Codex session's architecture-graph batch has unreliable anchors.** It added three SC5 nodes with relative
      evidence paths that the tool reported as `evidence-file-missing` (handoff). This state is outside git.
      Why: the anchors should be fixed at the next graph pass.
+- **SC5_evening_and_set_extension re-reviewer r2 (APPROVED_WITH_NOTES):** two notes.
+  1. **`find_set_region` closes its first and last rows on a slant** (fix r2 observation, confirmed by its measurement):
+     left points at `y/h`, right points at `(y+1)/h`, so on a set that fills the frame half of the top and bottom
+     analysis rows fall outside the carried region. Those pixels leave the shadow fit's domain and set extension may
+     replace them. Why: one analysis row at each frame edge; nearly invisible, but it makes "the outline covers the
+     floor" false for the automatic outline. Fix in `set_region.rs` by emitting the top and bottom corners at the same y.
+  2. **With Even background on, the continuation's edge sample can include un-evened pixels.** `extend_set` averages the
+     in-set pixels within 2 % of the long edge from the set's boundary; evening skips the 0.5 % ring around the piece
+     (except rollers and the vacated strip). When the piece stands within 2 % of the set's edge, the sampled level mixes
+     evened and un-evened floor, and with no fall-off factor the replaced area keeps that mix. Why: only for pieces
+     touching the set's side; M-SR6 (first studio day) shows whether it occurs. Fixtures keep ≥ 1 % (L22).

@@ -8,7 +8,7 @@ depends_on: [SC4_decisions_and_audit]
 ---
 # SC5 — Evening and set extension (book `10M` MC-SR10 §2–§3, §7, MC-SR8 §5, MC-SR11 §5; `10L` SR13–SR15, SR17, SRS5, MC-SR6a; M-SR6, M-SR11; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, claude opus — fix 1: F1 the evened set's continuation takes no fall-off; F2 C1(b) registers with a whole-frame outline; sc5_evening 20/20, native:: 226/226)
+**Tracker:** APPROVED (2026-12-21, opus — re-review r2: APPROVED_WITH_NOTES; F1 and F2 resolved; sc5_evening 20/20, native:: + p01 246/246, clippy/fmt/typecheck green; 2 new notes to backlog)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC4_decisions_and_audit.md` reads APPROVED.)
@@ -205,3 +205,22 @@ proposed routing is accepted; the binding wording:
     last row, and row 0 is a fit sample, so the words differed. A photo framed 1 % closer, or 1 px lower, than the
     plate did not register with this sparse scene (13 and 29 inliers against the 40 required). `set_region.rs` is
     outside this fix's perimeter. The slant is an observation for the backlog.
+- **2026-12-21, opus, re-review r2: APPROVED_WITH_NOTES.**
+  - **Perimeter.** `git show --stat 89619f16`: `pixels.rs`, `fake_develop.rs`, `sc5_evening.rs` and this plan
+    (Tracker line + Review log only), all within F1/F2's allowed files. Nothing else changed since.
+  - **Checks (this tree).** `sc5_evening` 20/20; `psm-infra --lib` 31/31; `native::` + `p01_storage_identity::`
+    246/246; clippy `-D warnings`, fmt `--check` and `npm run typecheck` exit 0.
+  - **F1 resolved.** `apply_decisions` passes `None` for the surface when `decisions.evening`; `extend_set`'s
+    fall-off is then 1, so an evened edge (ref × S) continues as ref × S (value / ratio × min(ratio, 1.1)). With
+    evening off the `F(t)/F(s)` factor is the same expression as before, so C5(a)–(c) are unchanged. The new
+    `sc5_c5a_evened_set_continues_without_the_fall_off` (0.9 → 0.6 floor, Even on, far band 610–640 ±3 % of the
+    adjacent evened set) is the case r1's probe measured failing (0.73 vs 0.93), so it can fail.
+  - **F2 resolved, divergence sound.** C1(b) now asserts `Registered`, a carried `set_region` covering every pixel, and
+    bit-equal S words. The whole-frame outline is set through `studio_set_outline` (the product's own person-outline
+    path, C4(b)) instead of the automatic one; the row's input ("a wide plate that registers") holds. A build that
+    divided by the registered plate would cancel the feature squares and tiles in S and break bit-equality.
+  - **`fake_develop` split.** `set_with_surroundings` = `lit_floor` → features → stand → wall → piece, the same order
+    as before; its callers are unchanged.
+  - **Notes.** Two new, to the backlog (the `find_set_region` row slant; an evened continuation sampling un-evened
+    ring pixels when the piece is near the set's edge). Guide §Studio clean-up is not stale (it does not describe
+    the fall-off).
