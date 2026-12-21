@@ -8,7 +8,7 @@ depends_on: [NE8_adjust_actions]
 ---
 # NE12 — Native as a source (book `10M` MC-ND14 §1–§5, MC-ND13 §1, §7 (source rows); `10K` ND11, ND12, MC-ND4)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus; 16 criterion rows + C1(d) reverse in `native::ne12_source`, 3 MC-ND13 unit tests; closing gate green, see the handoff's stamp)
+**Tracker:** CHANGES_REQUESTED (2026-12-21, opus; review r1: one B2: C2(a)'s "provider operation list is empty" cannot fail under `fail_all` (probe: a Capture One-sourced arrival also records no op); production behaviour verified correct; fix touches tests/fake only)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE8_adjust_actions.md` reads APPROVED.)
@@ -228,3 +228,39 @@ one ALLOWED row (Health's "any photo still needs Capture One"); `p01` lists the 
 NE8·C5(a) drains the native photo's own queued develop before its "nothing saved" baseline (L3 makes a native photo's
 first resolve queue it). `items.rs`, `history.rs`, `follow.rs`, `template_placement.rs` needed no change (stamping is in
 `insert_session`; the mirror-tag guard and the follow skip cover their sites). C8's stems are unchanged (`git diff` empty).
+
+### 2026-12-21 · review r1 (opus): CHANGES_REQUESTED
+**Checked.** Gate: the Tracker line read IMPLEMENTED; `df47e9c5` exists. Perimeter: `git show --stat df47e9c5` = the 43 paths
+the handoff declares (the over-list files are disclosed and needed to compile; C8 stems untouched). Checks run by the reviewer
+on `df47e9c5` + the runner's doc commits: `native::ne12_source::` 15/15, `psm-core --lib` 350/350 (the 3 `ne12_tests`),
+`psm-desktop --lib ne_tests` 18/18, clippy `-D warnings` clean, fmt clean, `npm run typecheck` clean, vitest on
+`src/lib/query` + `src/services` 29/29. The implementer's full-suite stamp stands (environmental failures re-run green).
+**Verified correct.** Stamping in `insert_session` (both creation paths), Unassigned takes the held setting, copy/move
+keep the source, the copy of a native photo queues its own develop at `arrival_develop` (C1). Every per-RAW Capture One
+path in `store.rs` (`adjusted_event`, `complete_preview`, `adopt_frame_tx`, `raw_preview_state`, `preview_states_where`,
+`ensure_initial_generation`, `set_missing_preview_paths`, `render_preview` at insert) filters to Capture One-sourced rows
+(L1); the read model (`PHOTO_COLUMNS`, session list cover/missing count) serves the develop row's files (L2); the
+follow skip and the `enqueue_mirror_tag` guard (L5). Native frame adoption at develop start and MC-ND13 §7 rows in
+`source_switch_outcome` / `switch_frames_equal` (one function, literal), both directions (L10, L12); L20 defaults.
+`set_session_source` skips pinned rows after PC-1 creates every row (published photos are pinned, PC-1), so a published
+photo changes source only through `develop_natively`; `develop_natively` raises then bumps `retouch_gen`, touches the
+session, re-resolves pinned rows on their pins (L13, C5). Export: native run refused before any provider call (L18);
+Unavailable expiry → `capture_one_needed` on the run and the `Failed` event; publish maps it (L6, C6). Health filter at
+report time, shown unless setting native and no unpinned Capture One photo (L7, C7). Every criterion test other than
+C2(a)'s provider clause observes its row's outcome at its boundary and would fail on the wrong outcome (read-through).
+H1–H8 hold (commands thin, no RAW write, no external write, no UI automation). Assumptions 1–9: none contradicts the book
+(session switch not a retouch is unobservable for publish because published photos are pinned).
+**Findings.** R1-F1 (B2, route: production): C2(a)'s third outcome "the provider's operation list is empty" cannot fail.
+Under `fail_all` the fake answers `is_running` false, so the adapter reaches no scripting call, and `find_image`,
+`apply_style`, `set_color_tag` fail in `check_id` before recording. Reviewer probe (temporary test, reverted, checksum
+identical): the same import arrival **Capture One-sourced**, classified Main, with `fail_all` → `ops = []`; with `fail_all`
+off → `sync_folder:…/N1` + 10 × `find_image:…/A.ARW`; native with `fail_all` off → `ops = []` (production correct).
+Authority: flow.md §5 B2; plan C2(a) + Amendments L5; `master_plan_native.md` §4 (`fail_all`: "every script fails; calls
+are still recorded"); M-ND14. Correction: make the op-list clause able to see a call. Either the fake records every call
+it receives under `fail_all` and lets the adapter reach it (scripts fail with -600), or C2(a) checks L5's op scope for
+the native arrival with the fake running, keeping the `fail_all` arrival for "completes with the native preview". Check
+once that the clause fails when the arrival is Capture One-sourced. Files: `crates/testkit/tests/suite/native/ne12_source.rs`,
+`crates/testkit/src/fake_capture_one.rs` (then re-run C6(a), which uses `fail_all`).
+**Notes** (backlog): four, see `backlog.md` NE12 r1.
+**Probe declaration.** One file touched and restored: `crates/testkit/tests/suite/native/ne12_source.rs` (appended probe
+test, `git checkout`, `shasum -c` OK). No production file touched; no DB or state outside test temp dirs.
