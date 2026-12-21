@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE16)
+## Native development (NE1–NE18)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -306,6 +306,24 @@ The machine (`machine.ts`) keeps the valid region: drags, wheel, pinch and trims
 (`holdInRegion`), control changes and Paste shrink into it; an answer with another perspective is adopted like a new
 frame (a `needs_review` proposal shows with the Re-frame notice, worded for a native photo). The phone (`reframe.ts`)
 does the same with `PhoneComposition.perspective`, and offers no way to place points (10K ND10).
+
+**Camera baseline from a chart (NE18; book `10M` MC-ND16 §A).** The arithmetic is `core/mechanisms/chart.rs`:
+`REFERENCE_LAB_D50` (the ColorChecker Classic 24, November 2014 formulation, copied from the evidence file
+`docs/intention/evidence/native_develop_r0_r1.md` §ColorChecker reference — the only source of those numbers; edition
+`"2014"`), `reference_linear_srgb` (Lab D50 → Bradford → D65 → linear sRGB), `patch_centres` (bilinear over the 4 × 6
+grid from the **outer corners of the 24-patch area**, placed patch 1, 6, 24, 19 as seen), `sample_patches` (per-channel
+median of each cell's central `(u, v) ∈ [0.3, 0.7]²`, both `LinearPixels` kinds, never clipped), `fit_matrix` (exposure
+scale from patch 22's luminance, then least squares with each row summing to 1), `evaluate` and `delta_e2000` (checked on
+`chart_cases.json`, Sharma–Wu–Dalal's 34 pairs). `DevelopService::chart_measure(photo, corners, edition, lane)` refuses an
+unknown edition or an `UNKNOWN` camera (`invalid_data`) and corners that fail `validate_points` (`perspective_invalid`),
+then develops the photo neutrally (preview size, exposure 0, as-shot white balance, no baseline, no look or layer) through
+`DevelopLane::develop_now` (the engine's `develop` alone, under the lane's serial lock and memory admission) and holds the
+result in memory under an opaque token (one per process; a new measure replaces it). `chart_confirm(token)` consumes it
+and calls `DevelopService::put_baseline` (a new `camera_baselines` revision: matrix, edition, ΔE mean and max; the photos
+it reaches re-resolve, `readiness_changed` when a pass flips), then emits `looks_changed`. Commands `chart_measure` /
+`chart_confirm` (`commands/looks.rs`; the measure awaits the lane as `look_match` does); TS `chartMeasure` /
+`chartConfirm` in `services/looks.ts`. The card and its dialog come with NE19. The fake's `SyntheticScene::chart` paints
+the reference through a distortion as 8-bit sRGB.
 
 **Native readiness and Re-develop (NE14).** `develop_measures` keeps the newest 5,000 render observations of each kind (so interactive renders never push a failure or an arrival out): the
 first committed native preview of each photo (including a shadow preview) records photo creation to commit;

@@ -687,6 +687,31 @@ impl DevelopLane for DevelopRuntime {
         }
         self.step()
     }
+    /// NE18 (projection L2): served between two lane steps under the lane's serial lock, so
+    /// nothing else is in flight while it runs (MC-ND15 §4), and admitted by the same estimate.
+    fn develop_now(
+        &self,
+        photo_id: i64,
+        purpose: LanePurpose,
+        request: DevelopRequest,
+    ) -> Result<LinearFrame> {
+        if *lock(&self.lane_thread) == Some(thread::current().id()) {
+            return Err(Error::InvalidData(
+                "develop_now is never called from the develop lane".into(),
+            ));
+        }
+        let _serving = lock(&self.serving);
+        let engine = lock(&self.engines).develop.clone();
+        let info = engine.raw_info(&request.raw)?;
+        let (width, height) = render_size(&info, request.purpose);
+        if !admits(0, estimate_peak_bytes(width, height)) {
+            return Err(Error::InvalidData(format!(
+                "a {width} × {height} develop exceeds the engine's memory budget"
+            )));
+        }
+        tracing::debug!(photo_id, ?purpose, "linear develop on the lane");
+        engine.develop(&request)
+    }
 }
 
 impl DevelopRuntime {

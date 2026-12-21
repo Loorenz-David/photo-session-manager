@@ -6,6 +6,7 @@
 import {
   commands,
   type BaselineDto_Serialize,
+  type ChartResultDto,
   type DevelopChangesDto,
   type DevelopLayerDto,
   type LookDetailDto_Serialize,
@@ -23,6 +24,10 @@ export type LookView = LookViewDto_Serialize;
 export type LookDetail = LookDetailDto_Serialize;
 /** One camera's newest baseline (the Camera baseline card). */
 export type Baseline = BaselineDto_Serialize;
+/** NE18: one chart measurement (ΔE2000 mean, max and per patch), held under `token` until confirmed. */
+export type ChartResult = ChartResultDto;
+/** NE18: the outer corners of the chart's 24-patch area as fractions of the photo: patch 1, 6, 24, 19 as seen. */
+export type ChartCorners = [[number, number], [number, number], [number, number], [number, number]];
 
 /** `looks_list` (READ, `qk.looks()`): every look not removed. */
 export async function looksList(): Promise<LookView[]> { return unwrap(await commands.looksList()); }
@@ -60,3 +65,14 @@ export async function lookMatch(id: number, approvedPath: string): Promise<LookV
 
 /** `look_clear_match` (ACTION): a new revision without `matched`. */
 export async function lookClearMatch(id: number): Promise<LookView> { return unwrap(await commands.lookClearMatch(id)); }
+
+/**
+ * `chart_measure` (ACTION, NE18, MC-ND16 §A): measures the chart in the photo (`edition` `"2014"`); nothing is stored.
+ * `perspective_invalid` for unusable corners.
+ */
+export async function chartMeasure(photoId: number, corners: ChartCorners, edition: string): Promise<ChartResult> {
+  return unwrap(await commands.chartMeasure(photoId, corners, edition));
+}
+
+/** `chart_confirm` (ACTION, NE18): the measurement becomes the camera's new baseline; announced by `looks_changed`. */
+export async function chartConfirm(token: string): Promise<Baseline> { return unwrap(await commands.chartConfirm(token)); }

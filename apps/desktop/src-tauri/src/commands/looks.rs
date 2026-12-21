@@ -12,7 +12,7 @@ use crate::{
 };
 use psm_core::{
     Error,
-    domain::develop::{CameraBaseline, Layer, LookId, RenderSpec},
+    domain::develop::{CameraBaseline, ChartResult, Layer, LookId, RenderSpec},
     events::AppEvent,
     mechanisms::develop::{hash12, spec_render_key},
     ports::{develop::DevelopLane, events::EventSink},
@@ -378,4 +378,63 @@ pub fn check_look(
         }
         _ => Ok(()),
     }
+}
+
+/// NE18 (MC-ND16 §A.5): one chart measurement as the card shows it; nothing is stored until
+/// `chart_confirm(token)`.
+#[derive(Serialize, Type)]
+pub struct ChartResultDto {
+    pub token: String,
+    pub camera_key: String,
+    pub mean: f64,
+    pub max: f64,
+    /// ΔE2000 per patch, patch 1 first.
+    pub per_patch: Vec<f64>,
+}
+
+impl From<ChartResult> for ChartResultDto {
+    fn from(r: ChartResult) -> Self {
+        Self {
+            token: r.token,
+            camera_key: r.camera_key,
+            mean: r.mean,
+            max: r.max,
+            per_patch: r.per_patch,
+        }
+    }
+}
+
+/// `chart_measure(photo_id, corners, edition)` (ACTION, MC-ND16 §A): `corners` are the outer
+/// corners of the chart's 24-patch area as fractions of the photo (patch 1, 6, 24, 19 as seen);
+/// `edition` is `"2014"`. The photo is developed neutrally on the lane (the command awaits it, as
+/// `look_match` does), then sampled, fitted and evaluated; `perspective_invalid` for unusable
+/// corners, `invalid_data` for an unknown edition or camera.
+#[tauri::command]
+#[specta::specta]
+pub async fn chart_measure(
+    state: State<'_, AppState>,
+    photo_id: CommandId,
+    corners: [[f64; 2]; 4],
+    edition: String,
+) -> Result<ChartResultDto, CommandError> {
+    let runtime = state.mutate(|app| Ok(app.develop.clone()))?;
+    on_service(&state, move |service| {
+        let lane: &dyn DevelopLane = runtime.as_ref();
+        service.chart_measure(photo_id.0, corners, &edition, lane)
+    })
+    .await
+    .map(Into::into)
+}
+
+/// `chart_confirm(token)` (ACTION): the measurement becomes the camera's new baseline revision;
+/// `invalid_data` for an unknown or already used token.
+#[tauri::command]
+#[specta::specta]
+pub async fn chart_confirm(
+    state: State<'_, AppState>,
+    token: String,
+) -> Result<BaselineDto, CommandError> {
+    on_service(&state, move |service| service.chart_confirm(&token))
+        .await
+        .map(Into::into)
 }

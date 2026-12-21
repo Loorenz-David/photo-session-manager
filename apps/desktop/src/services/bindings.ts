@@ -801,6 +801,19 @@ export const commands = {
 	/**  NE16 (book `10M` MC-ND13 §7–§8): removes a photo's perspective at the composition's `revision`. */
 	perspectiveClear: (photoId: CommandId, revision: CommandId, requestId: string | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("perspective_clear", { photoId, revision, requestId })),
 	/**
+	 *  `chart_measure(photo_id, corners, edition)` (ACTION, MC-ND16 §A): `corners` are the outer
+	 *  corners of the chart's 24-patch area as fractions of the photo (patch 1, 6, 24, 19 as seen);
+	 *  `edition` is `"2014"`. The photo is developed neutrally on the lane (the command awaits it, as
+	 *  `look_match` does), then sampled, fitted and evaluated; `perspective_invalid` for unusable
+	 *  corners, `invalid_data` for an unknown edition or camera.
+	 */
+	chartMeasure: (photoId: CommandId, corners: [([(number | null), (number | null)]), ([(number | null), (number | null)]), ([(number | null), (number | null)]), ([(number | null), (number | null)])], edition: string) => typedError<ChartResultDto, CommandError>(__TAURI_INVOKE("chart_measure", { photoId, corners, edition })),
+	/**
+	 *  `chart_confirm(token)` (ACTION): the measurement becomes the camera's new baseline revision;
+	 *  `invalid_data` for an unknown or already used token.
+	 */
+	chartConfirm: (token: string) => typedError<BaselineDto_Serialize, CommandError>(__TAURI_INVOKE("chart_confirm", { token })),
+	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
 	 */
@@ -1159,6 +1172,19 @@ export type CaptureResponse = {
 export type CardLineDto = {
 	line_id: number,
 	name: string,
+};
+
+/**
+ *  NE18 (MC-ND16 §A.5): one chart measurement as the card shows it; nothing is stored until
+ *  `chart_confirm(token)`.
+ */
+export type ChartResultDto = {
+	token: string,
+	camera_key: string,
+	mean: number | null,
+	max: number | null,
+	/**  ΔE2000 per patch, patch 1 first. */
+	per_patch: (number | null)[],
 };
 
 /**  One group of the check (`template` null = the products without a template, always last). */

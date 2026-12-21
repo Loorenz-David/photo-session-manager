@@ -138,6 +138,7 @@ export const CLASSES: ClassTable = {
     'sessionSourceSet', 'developNatively', // NE12: the source switches (MC-ND14 §2)
     'redevelop', 'readinessMarkLookApproved', // NE14: the person's actions
     'perspectiveSet', 'perspectiveClear', // NE16: the four-point perspective (MC-ND13 §7–§8)
+    'chartMeasure', 'chartConfirm', // NE18: Calibrate from chart (MC-ND16 §A)
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',

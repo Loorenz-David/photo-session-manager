@@ -232,7 +232,23 @@ pub struct SyntheticScene {
     /// NE16: quadrilaterals painted after the fields, each as a 2 × 2 chequer in its own
     /// coordinates: `(corners as fractions TL, TR, BR, BL; colours TL, TR, BL, BR quadrant)`.
     pub surfaces: Vec<Surface>,
+    /// NE18: a ColorChecker painted over everything else ([`SyntheticScene::chart`]).
+    pub chart: Option<ChartPaint>,
 }
+
+/// NE18: a ColorChecker Classic painted into a scene: its 24-patch area between `corners`
+/// (fractions; the outer corners of patch 1, 6, 24 and 19, as MC-ND16 §A.1 places them), each
+/// cell bilinear in those corners, the outer `border` fraction of every cell dark ([`CHART_DARK`]).
+#[derive(Debug, Clone)]
+pub struct ChartPaint {
+    pub corners: [[f64; 2]; 4],
+    /// Each patch's 8-bit sRGB colour, patch 1 first.
+    pub colours: [[u8; 3]; 24],
+    pub border: f64,
+}
+
+/// The dark border between a synthetic chart's patches.
+pub const CHART_DARK: [u8; 3] = [20, 20, 20];
 
 impl SyntheticScene {
     /// A mid-grey scene of this size from a made-up camera ("FAKE", "SCENE-1"), 35 mm, upright.
@@ -247,7 +263,36 @@ impl SyntheticScene {
             f35: Some(35.0),
             orientation: 1,
             surfaces: Vec::new(),
+            chart: None,
         }
+    }
+
+    /// NE18 (projection L4, L9): a mid-grey scene holding a ColorChecker whose 24-patch area has
+    /// the outer corners `corners` (fractions; patch 1, 6, 24, 19). Each patch is the chart
+    /// maker's reference (`reference_linear_srgb("2014")`) passed through `distortion` in linear
+    /// light, then painted as 8-bit sRGB; each cell's outer `border` fraction is dark.
+    pub fn chart(
+        width: u32,
+        height: u32,
+        corners: [[f64; 2]; 4],
+        distortion: [[f64; 3]; 3],
+        border: f64,
+    ) -> Self {
+        let reference = psm_core::mechanisms::chart::reference_linear_srgb("2014")
+            .expect("the 2014 edition has a reference");
+        let colours = reference.map(|r| {
+            [0, 1, 2].map(|i| {
+                let linear = (0..3).map(|j| distortion[i][j] * r[j]).sum::<f64>();
+                (to_srgb(linear) * 255.0).round() as u8
+            })
+        });
+        let mut scene = Self::new(width, height);
+        scene.chart = Some(ChartPaint {
+            corners,
+            colours,
+            border,
+        });
+        scene
     }
 
     /// NE16: a surface seen in perspective: the quadrilateral `corners` (fractions of the scene,
@@ -277,6 +322,21 @@ impl SyntheticScene {
     pub fn colour_at(&self, x: u32, y: u32) -> [u8; 3] {
         let (w, h) = (f64::from(self.width), f64::from(self.height));
         let centre = [f64::from(x) + 0.5, f64::from(y) + 0.5];
+        if let Some(chart) = &self.chart {
+            let corners = chart.corners.map(|c| [c[0] * w, c[1] * h]);
+            if let Some([u, v]) = psm_core::mechanisms::chart::chart_uv(corners, centre)
+                && (0.0..1.0).contains(&u)
+                && (0.0..1.0).contains(&v)
+            {
+                let (cu, cv) = (u * 6.0, v * 4.0);
+                let (lu, lv) = (cu.fract(), cv.fract());
+                let b = chart.border;
+                if lu < b || lu > 1.0 - b || lv < b || lv > 1.0 - b {
+                    return CHART_DARK;
+                }
+                return chart.colours[cv.floor() as usize * 6 + cu.floor() as usize];
+            }
+        }
         for (corners, colours) in self.surfaces.iter().rev() {
             let unit = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
             let Some(g) = homography(corners.map(|c| [c[0] * w, c[1] * h]), unit) else {

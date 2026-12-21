@@ -3,6 +3,7 @@ pub mod ne12_source;
 pub mod ne13_outputs;
 pub mod ne14_readiness;
 pub mod ne16_perspective;
+pub mod ne18_chart;
 pub mod ne1_recipes;
 pub mod ne2_lane;
 pub mod ne4_shadow;

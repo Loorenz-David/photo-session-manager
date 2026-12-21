@@ -47,6 +47,15 @@ pub trait DevelopLane: Send + Sync {
     /// Tests: serves one request (`false` when nothing was waiting). A no-op once the lane
     /// thread runs.
     fn pump(&self) -> Result<bool>;
+    /// NE18 (MC-ND16 §A.2, projection L2): the engine's `develop` alone, returning the linear
+    /// frame (no `finish`), under the same serial lock and memory admission as
+    /// [`Self::render_now`]. Never called from the lane's own thread.
+    fn develop_now(
+        &self,
+        photo_id: i64,
+        purpose: LanePurpose,
+        request: DevelopRequest,
+    ) -> Result<LinearFrame>;
 }
 
 /// No engine on this Mac: every call fails with [`Error::EngineUnavailable`].

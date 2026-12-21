@@ -628,6 +628,18 @@ impl PhotoDevelop {
     }
 }
 
+/// NE18 (MC-ND16 §A.5): one chart measurement, held in memory under `token` until the person
+/// confirms it (nothing is stored before): the photo's camera key, ΔE2000 mean and maximum after
+/// calibration, and per patch (patch 1 first).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartResult {
+    pub token: String,
+    pub camera_key: String,
+    pub mean: f64,
+    pub max: f64,
+    pub per_patch: Vec<f64>,
+}
+
 /// Which part of the photo layer a write names (MC-ND8 §2: Subject and Background carry the
 /// tonal controls only). Serialized `global` / `subject` / `background`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs, NE14_readiness_and_redevelop, NE16_perspective
 ---
 # NE18 — Chart calibration (book `10M` MC-ND16 §A; `10K` ND2, NS3, M-ND2)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, claude-opus; chart mechanisms + measure/confirm on `DevelopService` + `develop_now` lane method + commands; `mc_nd16_` 7/7, `native::ne18_chart::` 5/5; full suite 5 219 green (36 child-process tests re-run in the foreground), clippy, fmt, typecheck green; `npm test` 2 532/2 533 with the known `p33_split_grid` C4(d) flake, green on re-run)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gates: the Tracker lines of
 `plans/NE13_native_outputs.md` and `plans/NE16_perspective_core.md` read APPROVED; **and**
@@ -142,3 +142,27 @@ Every proposed routing is accepted; the binding wording:
 - **N3.** Patch 18 (cyan) is outside sRGB; the real engine's half-float frame keeps negative values. Never clip samples.
 
 ## Review log
+- 2026-12-21, implement r1 (claude-opus). **Built:** `mechanisms/chart.rs` (`REFERENCE_LAB_D50`
+  generated from the evidence table; `CHART_EDITIONS = ["2014"]`; `reference_lab`, `reference_linear_srgb`,
+  `patch_centres`, `chart_uv` (the inverse bilinear, also used by the fake's painter), `sample_patches`, `fit_matrix`,
+  `evaluate`, `delta_e2000`, `luminance`) with `chart_cases.json` (the 34 pairs, generated from the evidence table);
+  `ChartResult` (domain); `DevelopLane::develop_now` (port) and its `DevelopRuntime` implementation;
+  `DevelopService::{chart_measure, chart_confirm}`; commands `chart_measure` / `chart_confirm` (`commands/looks.rs`,
+  registered last); TS `chartMeasure` / `chartConfirm` (ACTION); `SyntheticScene::chart`; guide paragraph. Tests:
+  `mc_nd16_c1a…c4b` (7, inline in `chart.rs`), `native::ne18_chart::ne18_c5a/c5c/c5b/c6a/c7a` (5). Synthetic chart
+  figures (C5(a) fixture): mean ΔE2000 0.2249, max 0.4730 — the projection's simulated figures exactly.
+  **Assumptions:** (1) `develop_now` takes the lane's serial lock (`serving`) and the same admission estimate and calls
+  the engine's `develop` directly, between two lane steps: it does not queue behind waiting lane requests (the
+  `LaneRequest` completion type carries `Finished`, not a linear frame); the purpose is logged only. (2) The command
+  awaits the lane as `look_match` does (L2's accepted exception to MC-ND15 §6). (3) The sRGB matrix is derived in code
+  from IEC 61966-2-1's primaries and the D65 white of L7 (the standard's four-decimal inverse misses L8(i)'s 1e-4 on
+  blue by 1.7e-4); Lab uses the CIE 6/29 form both ways. (4) The exposure scale is a fitting normalisation only: the
+  baseline stores the matrix (no LUT, identity tone curve), never the scale. (5) Corners are fractions of the photo's
+  oriented source frame, validated with `validate_points` at `aspect` 1 against `raw_info`'s size; `sample_patches`
+  takes the same fractions of the developed (preview-size) frame. (6) Token: `uuid` v4; an unknown token leaves the
+  pending one in place; a failed `put_baseline` restores it. (7) L13's "nothing stored" for an `UNKNOWN` camera: no
+  baseline and no engine develop; reading the RAW's facts still caches them on the photo's develop row (as every resolve
+  does). **Deviations:** none from the Files list; the tracker actor is `claude-opus` (this session ran on Claude, not
+  Codex). **Red baseline:** not captured before the production edits (tests and code were written together); every test
+  was run green after.
+

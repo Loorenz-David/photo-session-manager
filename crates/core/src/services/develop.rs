@@ -149,6 +149,20 @@ pub struct DevelopService {
     /// NE12 (MC-ND14 §1, §5): `development.source`, set at build and on each settings save.
     source: Mutex<DevelopSource>,
     readiness: Mutex<Option<Arc<crate::services::readiness::ReadinessService>>>,
+    /// NE18 (projection L14): the one chart measurement waiting for confirmation in this
+    /// process; a new measure replaces it, a successful confirm consumes it.
+    chart_pending: Mutex<Option<PendingChart>>,
+}
+
+/// NE18: what `chart_confirm` writes for a measurement's token (MC-ND16 §A.5).
+#[derive(Debug, Clone)]
+struct PendingChart {
+    token: String,
+    camera_key: String,
+    edition: String,
+    matrix: [[f64; 3]; 3],
+    mean: f64,
+    max: f64,
 }
 
 impl DevelopService {
@@ -175,6 +189,7 @@ impl DevelopService {
             history,
             source: Mutex::new(settings.source),
             readiness: Mutex::new(None),
+            chart_pending: Mutex::new(None),
         };
         service.set_settings(&settings);
         service
@@ -923,6 +938,152 @@ impl DevelopService {
             readiness.announce_from(&before)?;
         }
         Ok(saved)
+    }
+
+    // --- NE18: calibrate from chart (book `10M` MC-ND16 §A; projection L1–L16) ---
+
+    /// `chart_measure(photo_id, corners, edition)` (MC-ND16 §A.1–§A.5): `corners` are the outer
+    /// corners of the 24-patch area as fractions of the photo's source frame, in the order the
+    /// person places them (patch 1, 6, 24, 19 as seen). Refused with `invalid_data` for an edition
+    /// without a reference or a photo whose camera key is `UNKNOWN`, and with
+    /// `perspective_invalid` when the corners fail MC-ND13 §2 — each before any develop. Then
+    /// the photo is developed on the lane in linear light at the preview size with lens
+    /// correction on, as-shot white balance, exposure 0, no baseline, no look and no layer (the
+    /// registry's defaults), sampled, fitted and evaluated. The result is held in memory under a
+    /// new token (replacing any earlier one); nothing is stored.
+    pub fn chart_measure(
+        &self,
+        photo_id: i64,
+        corners: [[f64; 2]; 4],
+        edition: &str,
+        lane: &dyn DevelopLane,
+    ) -> Result<crate::domain::develop::ChartResult> {
+        use crate::{
+            domain::{
+                composition::Perspective,
+                develop::{ChartResult, DevelopRequest},
+            },
+            mechanisms::{
+                chart::{
+                    evaluate, fit_matrix, reference_lab, reference_linear_srgb, sample_patches,
+                },
+                perspective::validate_points,
+            },
+        };
+        let reference = reference_linear_srgb(edition)?;
+        let reference_lab = reference_lab(edition)?;
+        let row = self.get(photo_id)?;
+        self.cache_raw_info(&row)?;
+        let info = self
+            .get(photo_id)?
+            .raw_info
+            .ok_or_else(|| Error::InvalidData(format!("photo {photo_id} has no RAW facts")))?;
+        let camera = camera_key(info.make.as_deref(), info.model.as_deref());
+        if camera == "UNKNOWN" {
+            return Err(Error::InvalidData(
+                "the photo's camera is unknown: no baseline can be made for it".into(),
+            ));
+        }
+        let points = Perspective {
+            points: corners,
+            aspect: 1.0,
+        };
+        let source = Frame {
+            w: i64::from(info.width),
+            h: i64::from(info.height),
+        };
+        if !validate_points(&points, source) {
+            return Err(Error::PerspectiveInvalid);
+        }
+        let photo = self.store.photo(photo_id)?;
+        let raw_hash = photo
+            .raw_hash
+            .clone()
+            .ok_or_else(|| Error::NotFound(format!("{HASH_PENDING}: photo {photo_id}")))?;
+        let identity = self.engine.identity()?;
+        let (width, height) = info.preview_size();
+        let empty = RecipeLayers::default();
+        let recipe = resolve(
+            &camera,
+            None,
+            [&empty, &empty, &empty],
+            None,
+            identity.clone(),
+            analysis_key(&raw_hash, &identity, [width, height]),
+        );
+        let frame = lane.develop_now(
+            photo_id,
+            LanePurpose::VisiblePreview,
+            DevelopRequest {
+                raw: PathBuf::from(&photo.raw_path),
+                recipe,
+                purpose: RenderPurpose::Preview,
+            },
+        )?;
+        let samples = sample_patches(&frame, corners)?;
+        let (scale, matrix) = fit_matrix(&samples, &reference)?;
+        let (per_patch, mean, max) = evaluate(&samples, scale, &matrix, &reference_lab);
+        let token = uuid::Uuid::new_v4().to_string();
+        *self.chart_pending.lock().unwrap_or_else(|p| p.into_inner()) = Some(PendingChart {
+            token: token.clone(),
+            camera_key: camera.clone(),
+            edition: edition.to_owned(),
+            matrix,
+            mean,
+            max,
+        });
+        Ok(ChartResult {
+            token,
+            camera_key: camera,
+            mean,
+            max,
+            per_patch: per_patch.to_vec(),
+        })
+    }
+
+    /// `chart_confirm(token)` (MC-ND16 §A.5, MC-ND8 §1): the measurement held under `token`
+    /// becomes a new baseline revision of its camera (the matrix, the edition, mean and max; no
+    /// LUT, identity tone curve) through [`Self::put_baseline`] (the photos it reaches
+    /// re-resolve by MC-ND9 §3; `readiness_changed` when a pass flips), then `looks_changed`.
+    /// An unknown or already used token → `invalid_data`, nothing written.
+    pub fn chart_confirm(&self, token: &str) -> Result<CameraBaseline> {
+        let pending = {
+            let mut slot = self.chart_pending.lock().unwrap_or_else(|p| p.into_inner());
+            match slot.take() {
+                Some(pending) if pending.token == token => pending,
+                other => {
+                    *slot = other;
+                    return Err(Error::InvalidData(
+                        "this chart measurement is unknown or already saved".into(),
+                    ));
+                }
+            }
+        };
+        let baseline = CameraBaseline {
+            camera_key: pending.camera_key.clone(),
+            rev: 0,
+            calibration: crate::domain::develop::Calibration {
+                matrix: pending.matrix,
+                lut_digest: None,
+            },
+            tone_curve: Vec::new(),
+            chart_edition: pending.edition.clone(),
+            delta_e_mean: Some(pending.mean),
+            delta_e_max: Some(pending.max),
+        };
+        match self.put_baseline(&baseline) {
+            Ok(saved) => {
+                self.events.emit(AppEvent::LooksChanged);
+                Ok(saved)
+            }
+            Err(error) => {
+                let mut slot = self.chart_pending.lock().unwrap_or_else(|p| p.into_inner());
+                if slot.is_none() {
+                    *slot = Some(pending);
+                }
+                Err(error)
+            }
+        }
     }
 
     /// Saves a new revision of the session's layer, then re-resolves every `following` and

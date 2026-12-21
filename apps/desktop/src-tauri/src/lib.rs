@@ -3895,6 +3895,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::develop::readiness_mark_look_approved,
         commands::compositions::perspective_set,
         commands::compositions::perspective_clear,
+        commands::looks::chart_measure,
+        commands::looks::chart_confirm,
     ]))
 }
 
