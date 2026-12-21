@@ -8,7 +8,7 @@ depends_on: [SC4_decisions_and_audit]
 ---
 # SC5 — Evening and set extension (book `10M` MC-SR10 §2–§3, §7, MC-SR8 §5, MC-SR11 §5; `10L` SR13–SR15, SR17, SRS5, MC-SR6a; M-SR6, M-SR11; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex — shadow ratio, Even background, carried set outline and set extension; implement r1)
+**Tracker:** CHANGES_REQUESTED (2026-12-21, opus — review r1: F1 extension re-applies the floor fall-off when evening is on; F2 C1(b)'s plate does not register)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC4_decisions_and_audit.md` reads APPROVED.)
@@ -175,3 +175,16 @@ proposed routing is accepted; the binding wording:
 ## Review log
 - **2026-12-21, codex, implement r1.** Built the fitted shadow field and its checked PNG, linear-light flat-field evening with set switch and photo override, automatic and manual set outlines, registration-based carry, deterministic set continuation, audit coverage, and desktop commands/bindings. Added one boundary test per criterion case and the two pure image-mechanism tests. Choices: a single robust refit with ratio blur, flood-connected neutral set finding, scanline polygon carry, adjacent-floor continuation with seeded grain and carried shadow, and linear RGB reference-white storage. The test fake now removes its default sharpening offset so C2(a) can compare exact linear-light white. Deviations: bumped `DEVELOP_ENGINE_VERSION` in `crates/apple-engine/src/lib.rs` as PC-5 requires, and added SQLite `even_override` migration; both sit outside the original file list. The set switch does not bump set revision; effective evening enters the decision key. Full closing-gate stamp is in the implementer handoff.
 - **2026-12-21, claude opus (runner fallback after Codex went out of usage), implement r1 continued.** The Codex session had committed the phase (`f5ef787b`) and stopped BLOCKED only because its sandbox could not run the Core Image tests. Checked the build against the criteria and amendments; added the missing L30 assertion as its own C2(a) test (`sc5_c2a_rebuilt_rollers_are_evened_with_the_floor`: rollers removed on a floor at linear 0.7, Even background on → rebuilt roller pixels within 3 % of the evened open floor, `applied`). Ran the full closing gate on the dev Mac outside the sandbox; stamp in the handoff. The gate showed two regressions from r1, both fixed in test code: the fake engine's changed sharpening offset broke the approved NE16·C7(b) (restored; SC5's exact-white checks set the photo's sharpening radius to its minimum instead), and P01's schema test lacked the new `photo_cleanup.even_override` column (added). No production code changed in this continuation.
+- **2026-12-21, opus, review r1: CHANGES_REQUESTED.**
+  - **Verified.** The perimeter equals the declared files. Re-run on this tree: `sc5_evening` 19/19, infra SC5 units
+    2/2, `native::` + `p01` 245/245, clippy, fmt and typecheck all green. Read correct against the amendments: L2–L4,
+    L6–L15, L19, L25, L27, L28 and L30. Every row's test is able to fail except C1(b).
+  - **F1 (B1, production).** `pixels.rs::extend_set` multiplies the continuation by the pre-evening surface ratio
+    `F(t)/F(s)`. With Even background on, the replaced area falls off again: on a 0.9 → 0.6 floor the probe measured
+    0.89 → 0.73 against an evened set at ~0.9. This breaks C5(a) ("continues the set's brightness, ±3 %") and
+    MC-SR10 §2 / SRS5. Fix: when evening is on, do not apply that factor. Add a C5(a) case with evening on over a
+    falling floor.
+  - **F2 (B2, production/test).** C1(b)'s plate is `Unregistrable` (the photo is `check`, `set_region_unknown`), so the
+    row's input "wide plate registers" is not met and the test cannot fail. Fix: use a registering fixture whose
+    outline covers the floor, assert `Registered`, then compare.
+  - **Notes.** Five, written to the backlog.

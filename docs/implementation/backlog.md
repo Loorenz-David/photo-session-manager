@@ -573,3 +573,19 @@
   MC-SR9 §8 names the reason); (2) MC-SR10 §1's decision key also carries the mask-trust thresholds
   (`studio.mask.untrusted_sides`, `min_coverage`) and the set of roller kinds.
 - **SC4_decisions_and_audit reviewer r1 (APPROVED_WITH_NOTES):** five notes. (1) **The output-time rename has no test** (`integrations/develop/render.rs` `NativeOutputs::output`: after an audit drops the clean-up mid-render, the file is named with the `"off"` key; the implementer disclosed it). C5(a) covers the lane's drop through `render_now`, not an export run. Why: a wrong name would leave an uncleaned output under the cleaned key, so the next run would reuse it as if cleaned; SC9/SC6's export rows should cover it. (2) **Previews are not audited** (MC-SR10 §6 names only the after-arrival run and outputs): a method that writes outside its region after the job's audit passed (a build change without a version bump) shows a cleaned preview until the next output drops it. Why: the photographer may judge a preview the audit would refuse. (3) **`cleanup_enable(off)` does not re-resolve the photo** (the store cannot): the stored render key keeps the result hash until something resolves. Why: SC6's `cleanup_set_enabled` must call `DevelopService::resolve`, or switching clean-up off will not change the preview. (4) **New `Cleanup…` symbols outside master plan §4.3** (`CleanupFound`, `CleanupDecided`, `CleanupSummary`, `CleanupRender`, `cleanup_decided`, `cleanup_audit_failed`): compound names, no clash with 10F's storage clearing, but §3 "Two words" asks for the `Studio…` prefix on new symbols. Why: keep the registry the one place names are read from; add them there or rename at SC6. (5) **The job's after-arrival run is seeded by the decision key, renders by the render key** (F5 assumption): the audited after-arrival pixels are not the pixels any render shows. Harmless while `surround` writes only inside its region (the audit checks location, not values), but a seeded method that leaks only for some seeds would pass the job and fail at the first output. Why: SC6 pinning or SC11 should note it if a seeded method arrives.
+- **SC5_evening_and_set_extension reviewer r1 (CHANGES_REQUESTED; notes):** five notes.
+  1. **`extend_set` carries a bright S up to 1.1.** It uses `shade = ratio.min(1.1)`, so S between 1.0 and 1.1 at the
+     boundary is propagated. The comment and the Assumption say "only where S < 1" (L15).
+     Why: a bright reflection at the set's edge would brighten the whole continued row a little.
+  2. **No following photo is re-queued on set changes.** The switch, the hand outline and the reference white change
+     the decision key, but no job is queued for following photos (MC-SR11 §3). Only `cleanup_set_evening` queues.
+     Why: SC6 (the re-clean when the switch turns) should cover the outline and the reference white too, or previews
+     stay on the old decisions.
+  3. **C4(b)'s reference-white test does not assert `studio_changed`** (L27 lists it). The code emits it.
+     Why: it is low risk; a later screen relies on the event.
+  4. **`find_set_region` fills holes row by row.** A dark stand standing inside the white set, with white on both sides
+     in its rows, stays inside the outline and is never replaced. Why: M-SR6 (the owner's judgement on the first
+     studio day) will show whether a hand outline is needed often.
+  5. **The Codex session's architecture-graph batch has unreliable anchors.** It added three SC5 nodes with relative
+     evidence paths that the tool reported as `evidence-file-missing` (handoff). This state is outside git.
+     Why: the anchors should be fixed at the next graph pass.
