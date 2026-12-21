@@ -12,8 +12,8 @@ depends_on: [SC12_beyond_the_edge_editors]
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gates: the Tracker line of
 `plans/SC12_beyond_the_edge_editors.md` reads APPROVED; **and** the orchestrator has confirmed with the owner that
-native is their default (`development.source = native` in daily use). This phase is not needed for the white studio's
-first day and should not run before the owner has switched.)
+native is their default (`development.source = native` in daily use). **Confirmed by the owner 2026-12-21 (N18):**
+native from the start, Capture One not kept; this phase runs right after SC12.)
 
 ## Goal
 With native as the source, the app runs without Capture One installed: new session folders go to an app-owned capture
@@ -114,5 +114,15 @@ bring_back.rs, photos.rs, remote.rs, review.rs, health.rs, develop.rs}`, `crates
   is either inside a Capture One-sourced photo's path or behind `editing_needed`; a call site with neither is a finding.
 - C2(a) is M-ND7's behaviour test in its final form (NE13·C7 recorded operations from session selection on; this one
   from app start). The two production weeks are operational.
+
+## Orchestrator note (2026-12-21, owner N18; binds this plan)
+- **Native is the default source.** `DevelopSettings::default()` gives `development.source = native` (a settings file
+  without the key reads native; one that says `capture_one` keeps it until the person switches). New installs therefore
+  never launch Capture One. Add row **NE20·C-DEF:** a fresh `TestApp::without_editing()` with no settings file creates
+  a session, receives a RAW and publishes it with the provider never called, and Settings reads `native`.
+- The "two working weeks" of the manual try-out become the owner's test sessions; nothing else changes in the tasks.
+- Clean-up logging (SC6/SC7 notes) applies here too: `tracing::info!(target: "psm::develop", "editing.skipped reason=not_needed")`
+  once at start-up when `editing_needed` is false, and `editing.needed photos=<n>` when it is true, so a log shows why
+  Capture One was or was not started.
 
 ## Review log

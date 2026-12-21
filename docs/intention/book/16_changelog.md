@@ -1283,3 +1283,9 @@ N17. **2026-12-21 — Owner: evening reaches under the feet.** Asked by SC5's pr
 when Even background is on, the floor rebuilt where rollers were removed and the strip the piece was lowered from are
 evened too, so no faint smudges show at the feet; only the thin 0.5 % ring around the piece stays untouched as
 protection. 10M MC-SR10 §3 amended. Status stays RATIFIED.
+
+N18. **2026-12-21 — Owner: native from the start; Capture One retired at once.** "I see no value on keeping Capture
+One active." The owner shoots test sessions on the new build and starts real sessions only when the output is what
+they want, so there is no production overlap. Native development is the default from the first build; NE20 (Capture
+One out of the default path, an app-owned capture folder) runs right after SC12 instead of waiting for two production
+weeks; M-ND3's A/B against Capture One no longer gates. 10K ND12 and §Migration exit amended. Status stays RATIFIED.

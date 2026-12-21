@@ -63,7 +63,7 @@ The owner wants a specialised, local, fast development step inside Session Manag
 | ND9 | **K1 Yes:** Session Manager decodes and develops RAWs itself; H3 is rewritten as proposed (§Constraints) | 01 H3 |
 | ND10 | **K2 Compose:** the four-point perspective lives in Compose with the framing (NS8 confirmed) | 10D |
 | ND11 | **K3 New sessions only:** switching the development source affects new sessions; open sessions keep their source until switched one by one; published photos never change without the person's action | — |
-| ND12 | **K4 The owner's flip:** native becomes the default only when the owner switches it; the app reports when M-ND1…M-ND4 pass | — |
+| ND12 | **K4 The owner's flip:** native becomes the default only when the owner switches it; the app reports when M-ND1…M-ND4 pass. **Switched by the owner (N18, 2026-12-21):** native is the default from the first build and Capture One leaves the default path with it (§Migration step 5 runs with the rest); the owner tests on their own sessions, no production overlap | — |
 | ND13 | **K5 The hand wins:** a look change reaches untouched unpublished photos; photos adjusted by hand keep their values ("Back to look" offered); published photos never follow | — |
 | ND14 | ~~**K6 Yes:** sensor dust spots (per camera) are removed on every photo, condition photos included~~ **Withdrawn by the owner (N12):** no dust removal; keeping the sensor clean is the photographer's job. | 10L condition rule (dust excepted) |
 | ND15 | **K7 Per shot:** looks are chosen per template shot, with Settings' default for shots without one; property rules may switch them | 10G |
@@ -263,6 +263,9 @@ perspective change only re-warps the masks.
 
 **Exit:** M-ND1…M-ND7. Steps 1–4 can ship before the white studio's chart day. Turning native on by default waits
 for M-ND2 and M-ND3.
+**N18 (owner, 2026-12-21):** native is on by default from the first build, without waiting for M-ND2 and M-ND3. M-ND2
+is still measured on the chart day; M-ND3 (the A/B against Capture One) no longer gates anything, since Capture One is
+not kept as a comparison; the owner's test sessions decide when real sessions start.
 
 ## Design (shaper's MVP, 2026-12-19, N8; accepted by the owner as a start, N9)
 
