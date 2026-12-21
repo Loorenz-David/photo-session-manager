@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs, NE14_readiness_and_redevelop, NE16_perspective
 ---
 # NE18 — Chart calibration (book `10M` MC-ND16 §A; `10K` ND2, NS3, M-ND2)
 
-**Tracker:** IMPLEMENTED (2026-12-21, claude-opus; chart mechanisms + measure/confirm on `DevelopService` + `develop_now` lane method + commands; `mc_nd16_` 7/7, `native::ne18_chart::` 5/5; full suite 5 219 green (36 child-process tests re-run in the foreground), clippy, fmt, typecheck green; `npm test` 2 532/2 533 with the known `p33_split_grid` C4(d) flake, green on re-run)
+**Tracker:** APPROVED (2026-12-21, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 17 declared paths (`e1eb1935`); reviewer run on code tree `e1eb1935`: `psm-core --lib` 374/0 (`mc_nd16_` 7/7), suite `native::` 162/0 (`ne18_chart::` 5/5), `psm-integrations --lib` 202/0, `psm-desktop --lib` 196/0 (bindings regenerate byte-identical), clippy, fmt, typecheck, `cr30_read_guard` 15/15 green; implementer's full-suite stamp stands; all 12 rows have a boundary test that fails on a wrong outcome; reference table and the 34 ΔE2000 pairs equal the evidence value by value; H1–H8 hold; 3 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gates: the Tracker lines of
 `plans/NE13_native_outputs.md` and `plans/NE16_perspective_core.md` read APPROVED; **and**
@@ -165,4 +165,23 @@ Every proposed routing is accepted; the binding wording:
   does). **Deviations:** none from the Files list; the tracker actor is `claude-opus` (this session ran on Claude, not
   Codex). **Red baseline:** not captured before the production edits (tests and code were written together); every test
   was run green after.
-
+- 2026-12-21, review r1 (opus, pipeline-reviewer). **APPROVED_WITH_NOTES.** **Verified correct:** perimeter = the 17
+  declared paths of `e1eb1935` (tree clean, HEAD differs only in pipeline files). Checks on that code tree: `cargo test
+  -p psm-core --lib` 374/0, `--test suite native::` 162/0 (NE18 5/5), `psm-integrations --lib` 202/0, `psm-desktop --lib`
+  196/0 (`export_bindings` rewrites `bindings.ts` byte-identical), clippy `-D warnings`, fmt, typecheck, `cr30_read_guard`
+  15/15. `REFERENCE_LAB_D50` equals the evidence section's 24 rows (72 values, compared by script) and `chart_cases.json`
+  holds its 34 pairs with tolerance 1e-4. Per row: C1(a) exact grid + nearest-centre order; C1(b) turned pixels, only
+  dark skin and white coloured, so a swapped axis or order lands on the wrong colour; C2(a) exact equality in both pixel
+  kinds with 5 % salt; C3(a) L8 (i)–(iv); C3(b) every published pair; C4(a)/(b) L9/L11 inputs; C5(a) the L10 fixture
+  (camera baseline, look with exposure and temperature, photo override all present in the photo's own recipe) yet the
+  recorded request is all registry defaults, `baseline`/`matched` None, lens on, preview purpose, and no row written —
+  mean ≤ 0.5 also proves sampling order and fit end to end; C5(c) no engine request; C5(b) unknown → nothing written,
+  confirm → rev 2 with M·D ≈ I, re-use refused; C6(a) four photos, pinned and other camera untouched (`baseline` null);
+  C7(a) `nd2` equals the result's figures. Constrained fit (third column eliminated) gives rows summing to 1 by
+  construction; Bradford/sRGB/Lab inverse pair exact; `develop_now` under `serving` with the same admission, refuses the
+  lane's own thread. H1–H8: RAW read only (H2); token consumed once (H4); commands thin, logic in `DevelopService` (H8);
+  no device/app concept added to core (H7). Assumptions 1–8 sit inside L1–L16 and the delegated choices; none
+  contradicts 10M/10K. **Notes** (backlog): small chart refused as `perspective_invalid` by the 5 % area floor (→ NE19
+  wording); reported ΔE is the fit's, not re-sampled through the engine (projection N1 → NE19 try-out); L13 refusals
+  untested (delegated). No probes; no file edited outside this log, the Tracker line, the backlog, the narrative and the
+  handoff.
