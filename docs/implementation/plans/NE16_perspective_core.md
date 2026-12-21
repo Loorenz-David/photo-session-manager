@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # NE16 — Perspective core (book `10M` MC-ND13 §2–§8; `10K` ND5, ND10, MC-ND3; `10D` MC-27, MC-29)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex [run on Claude Opus: Codex out of usage]; `mechanisms/perspective.rs` + shared `perspective_cases.json`, `perspective_set`/`perspective_clear`, valid-region validation and default, outputs warped by both engines; 13 unit + 6 suite + 5 command + 1 Apple class-B tests on 20 rows; suite, clippy, fmt, typecheck, npm test green)
+**Tracker:** CHANGES_REQUESTED (2026-12-21, opus; review r1: one B1, a photo keeps its perspective after its session switches to Capture One and can then no longer be framed, reset or cleared; all 20 rows' tests sound; checks green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -152,3 +152,38 @@ In `mechanisms/perspective.rs`: `validate_points` (§2), `surface_aspect` (§3),
   (71 + 3 tests; camera timing under full load, ucn = the baseline's descriptor issue, master plan §7.7); clippy ✓; fmt ✓; typecheck ✓; `npm test` 364
   files / 2 514 tests ✓. Class B: `PSM_APPLE_TESTS=1 cargo test -p psm-apple-engine` 30 passed (NE16·C8(a) included).
 
+
+### Review r1 (2026-12-21, opus): CHANGES_REQUESTED
+- **Checks:** perimeter of `f1d9073c` equals the handoff's declared files (36, including the disclosed deviations).
+  `cargo test -p psm-core perspective` 13/13, `cargo test -p psm-core` 367/367, `--test suite native::ne16_perspective::`
+  6/6, `cargo test -p psm-desktop ne16` 5/5, clippy `-D warnings` 0, fmt 0, `npm run typecheck` 0. The implementer's
+  full-suite and class-B stamps stand (not contradicted).
+- **F1 (B1, route: production):** a native photo with a perspective whose session is switched to Capture One
+  (`DevelopService::set_session_source` → `switch_source_in`, reachable from NE15's per-session switch) keeps
+  `compositions.perspective` and its perspective frame. After that, `CompositionService::set`/`apply`/`reset` reach
+  `region_for` → `native_source` and fail with `invalid_value` ("only a natively developed photo takes a perspective").
+  `perspective_clear` fails the same way. Reviewer probe (a temporary suite test, reverted byte-identical): after the
+  switch, perspective `Some(..)`, frame 710 × 481, and set, reset and clear each return `InvalidValue`. The photo can no
+  longer be framed. Authority: MC-ND13 §2 and plan Notes (a perspective is only for native photos); 10D MC-27 (a
+  framing can be set and reset); MC-ND14 §2. Correction: when a photo leaves native, its perspective goes with it, in
+  the same transaction as the source switch (`compositions.perspective` NULL, native fingerprint perspective null).
+  Its frame then follows NE12's existing source-switch rows. A framing command never fails on a non-native photo
+  because of a stored perspective. Add one suite test at `CompositionService` for the switch. Files:
+  `crates/core/src/services/develop.rs` and/or `crates/infra/src/sqlite/{store.rs, develop.rs}` (+
+  `crates/core/src/ports/store.rs` if a store method is needed), `crates/core/src/services/composition.rs`,
+  `crates/testkit/tests/suite/native/ne16_perspective.rs`.
+- **Verified correct:** C1–C4(b) against MC-ND13 §2–§6 (convexity by signed turns in pixels, inclusive 20°/160°/5 %
+  limits, Zhang–He with `f` from `f35` and the parallel/`f² ≤ 0` fallbacks, the 8 × 8 direct solve, an area-preserving
+  rectangle, the ceiled box clipped to 3×, the valid region by inverse half-planes, and a bisection default that fails
+  when grown by 1e-3). C4(a) refuses with revision unchanged. C5(a)–(e) at the Tauri IPC (revision + 1; the default
+  re-made; `needs_review`/`geometry` with the mapped, boxed, refitted proposal; one undo step restoring the composition
+  minus revision; `perspective_invalid` and `invalid_value` leave it unchanged; a published session turns dirty).
+  C6(a): paste and apply carry rect, turns and straighten, never the perspective, and a target's own perspective stays
+  (`CompositionValues` has no perspective; plain saves leave the column alone). C7(a)–(c): the warp comes before the tonal
+  stack and the mask is sampled at the same source position; the analysis key and mask bytes are unchanged. C8(a):
+  Core Image corners are flipped to bottom-left. Native frame re-adoption skips photos already native, so a
+  re-render never overwrites the perspective frame. H1–H8 hold (the Core Image filter stays in the adapter; the
+  commands are thin). The guide is updated.
+- **Notes (backlog):** paste/apply across frames is refitted to the box and not the valid region, so it may be refused
+  where it could be fitted. The implementer's three default-remaking paths. Task 6's "bicubic" against the delegated
+  bilinear sampling.
