@@ -84,4 +84,18 @@ ContactShadow, measure_white(wide_plate_rendition, set_region) -> [f64; 3]}`.
   first day (10L §White studio, day 1).
 - N14 (2026-12-20): the reference white comes from the wide plate only; C3(b) added.
 
+## Orchestrator note (2026-12-21, owner: trace logging; binds this plan)
+Every calibration writes `tracing::info!(target: "psm::studio", …)` lines (ids and numbers only):
+- `calibration.roller kind=<id> rev=<new> photo=<id> hue=<centre°> band=<lo°..hi°> min_sat=<0..1> height_px=<n>
+  mask_px=<n> outline_points=<n>`;
+- `calibration.shadow rev=<new> photos=[ids] contacts=<n> radius_px=<r> density=<d> rms=<residual of the fit>
+  per_photo_rms=[…]` (so one odd photo shows);
+- `calibration.white set=<id> rev=<new> plate=<id> rgb=<r,g,b linear, 4 decimals> spread=<per-channel MAD>`;
+  the typed value writes the same line with `plate=typed`;
+- `tracing::warn!` `calibration.refused what=<roller|shadow|white> reason=<the sentence's key> …` with the ids involved
+  (e.g. `mask_px=0`, `touches_edge=<side>`, `photos=<n>`).
+**Row SC7·C5:** with the log captured (the thread-scoped capture of `lv2_current_shot.rs`): C1(b), C2(b) (three photos)
+and C3(a) each write their line with the stored values (the logged band, radius, density and white equal what is saved);
+C1(c) and C3(b) each write `calibration.refused` and no calibration line.
+
 ## Review log

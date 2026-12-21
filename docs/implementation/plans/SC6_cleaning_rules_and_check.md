@@ -124,4 +124,24 @@ Background layers are not applied, and the status gains `mask_untrusted` (Check 
 `mask_untrusted` joins the Check clean-up reasons; add one row: a close-up with an untrusted mask is cleaned and marked
 Check clean-up. NE7's Subject/Background application skips the layers when the photo's decision says `mask_untrusted`.
 
+## Orchestrator note (2026-12-21, owner: trace logging; binds this plan)
+The owner asked that clean-up be traceable from the log when real sessions go wrong. Every clean-up job writes
+`tracing::info!(target: "psm::studio", …)` lines (the app's log is INFO; ids and numbers only, no file paths, no pixels):
+- `cleanup.started photo=<id> set=<id|none> key=<decision key> cause=<arrival|reclassified|calibration|decision|set_changed|manual>`;
+- `cleanup.skipped photo=<id> why=<condition|published|disabled|pinned|not_native|no_set>` (each place the applies
+  rule or the job says no);
+- one `cleanup.candidate photo=<id> kind=<id> box=<x,y,w,h as fractions, 3 decimals> hue_share=<0..1>
+  shape=<score> height_px=<n> verdict=<accepted|rejected> why=<rule that decided>` per candidate the finders
+  returned, at most 20 per photo, then `cleanup.candidates_truncated photo=<id> more=<n>`;
+- `cleanup.method photo=<id> region=<index> method=<surround|plate_copy|…> mask=<trusted|untrusted>`;
+- `cleanup.done photo=<id> status=<none_found|applied|check> reasons=[…] found=<n> ms=<elapsed> result=<first 12 hex of the hash>`;
+- `tracing::warn!` `cleanup.audit_failed photo=<id> <the AuditFailure's Display>` and `cleanup.failed photo=<id> error=<…>`.
+If a finder drops a candidate without saying why, give its return value the reason (`crates/infra/src/imaging/studio/finders.rs`
+and its callers are in this phase's perimeter for that purpose only; finder behaviour unchanged).
+**Row SC6·C-LOG:** with the log captured (the thread-scoped capture of `lv2_current_shot.rs`), (a) a native roller
+photo's arrival writes, for that photo id, `cleanup.started cause=arrival`, at least one `cleanup.candidate … verdict=accepted`
+and `cleanup.done status=applied`; (b) a Condition photo writes `cleanup.skipped … why=condition` and no `cleanup.done`;
+(c) a scene with a roller-coloured object the finder rejects writes that candidate with `verdict=rejected` and a non-empty `why`.
+Guide: `docs/guide/02_architecture.md` §Studio clean-up gains "Tracing clean-up: grep the log for `psm::studio` and the photo id".
+
 ## Review log
