@@ -8,7 +8,7 @@ depends_on: [NE17_perspective_compose, NE18_chart_calibration]
 ---
 # NE19 — The chart card (book `10K` §What the photographer gets 5, §Design 4; `10M` MC-ND16 §A.1, §A.5)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus: card + three-step chart dialog built, C1–C5 have UI tests (11 green); two additive backend fields (baseline `created_at`, per-patch reference/measured colours) added as declared deviations; full gate green)
+**Tracker:** APPROVED (2026-12-21, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 21 declared paths (`568e2edf`); UI 16/16 (ne19 + ne11), typecheck, `native::` 162, psm-core lib 374, clippy, fmt green; all 9 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; no assumption contradicts the book; 2 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE17_perspective_compose.md` and `plans/NE18_chart_calibration.md` read APPROVED.)
@@ -119,3 +119,27 @@ None.
   descriptor"/child-process tests (§7.7: the tool moved the run to the background); those 9 modules re-run in the
   foreground: 90 passed, 0 failed · clippy `-D warnings` ok · fmt ok · typecheck ok · `npm test` 371 files, 2 544 tests
   passed.
+
+### 2026-12-21 — review r1 (opus): APPROVED_WITH_NOTES
+- **Gate.** Tracker IMPLEMENTED; checkpoint `568e2edf` in `git log`; its 21 paths equal the handoff's declared perimeter
+  (the plan's UI files plus the declared additive backend deviations, compiler-required literals, the NE11 test line,
+  two guide files, this plan).
+- **Checks (reviewer run, tree `568e2edf` + prompt/handoff commits).** vitest `ne19_baseline_card`, `ne19_chart_dialog`,
+  `ne11_looks_list`: 16/16 · `npm run typecheck` ok · `cargo test -p psm-testkit --test suite native::` 162 passed ·
+  `cargo test -p psm-core --lib` 374 passed · clippy `-D warnings` ok · fmt ok. Implementer's full-suite stamp stands
+  (36 known child-process failures re-run green in the foreground; none in modules this diff touches).
+- **Verified correct.** C1(a) `baselineLine` gives "Calibrated <date> · ΔE mean … · max …" from the new
+  `created_at` (ms, written by `put_baseline` from `clock.now_ms()`, read by `baseline_read`), "Not calibrated" without
+  ΔE; one button per card matches the design board (`10K_looks.dc.html` l.48). C2(a) selectability from
+  `develop_get`'s `source`. C2(b) `patchSquares` = bilinear in corners (patch 1, 6, 24, 19 as `a,b,c,d`, the same
+  convention as `mechanisms/chart.rs::patch_centres`), window 0.3…0.7 of each cell; the test recomputes from the book,
+  before and after drags. C2(c) the preview is the unwarped source frame (perspective is applied to outputs only,
+  `domain/develop.rs` NE16), so box fractions = source fractions; placed order kept (quarter-turned chart). C3(a)
+  within = mean ≤ 2.0 **and** max ≤ 4.0; Save enabled in both; max-only breach tested. C3(b) 24 pairs in chart order,
+  ΔE `toFixed(1)`, swatches sRGB-encoded linear values; `corrected` = `M·(scale·sample)`, the value `evaluate` scores.
+  C4(a) one `chartConfirm(token)`, close, toast text verbatim, card row updated through `qk.baselines()`. C4(b) Place
+  again + Cancel → no confirm. C5(a) `ServiceError.code === 'perspective_invalid'` → the exact text, step 2 shown.
+  Recipe untouched: `resolve` builds `ResolvedBaseline` from matrix/LUT/tone curve only. No new `services/*.ts` export
+  (read guard unchanged). H1–H8 hold; H7 grep clean.
+- **Notes (backlog).** (1) The bridge's `looks_changed` does not refresh `qk.baselines()`; only the dialog writes it.
+  (2) Cancel while **Measuring…** then reopening lets the late answer land on the new dialog's step.
