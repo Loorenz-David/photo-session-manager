@@ -649,3 +649,14 @@
   Why: the structured list asked for in the SC6 note would make this a field, not a string match. (4) **Show clean-up (H)
   stays on when stepping to the next photo** in the editor (`showCleanup` is not reset per photo). Harmless, maybe
   wanted; mention if the owner finds it surprising.
+- **SC10_plates_on_phone reviewer r1 (APPROVED_WITH_NOTES, 2026-12-21):** three notes. (1) **The phone and the Mac
+  decide "native" differently**: the phone's feed sends the wide plate when the session's stored `development_source` is
+  `native` (orchestrator note); the Mac's ⋯ menu uses `useNativeSession` (its photos' sources, or the new-session setting
+  for an empty session). Why: an empty session made while the setting was Capture One, or a session whose photos were
+  switched one by one, shows Take wide plate on the Mac but nothing on the phone (or the reverse); one shared rule (a
+  `native` flag in the feed computed like the Mac's) would close it. (2) **A Capture One session's open arm still limits
+  the feed's `holds_until`** although the phone shows no row. Why: harmless today (the Mac offers no arm there), but a
+  stale arm would make the phone's view expire early for no visible reason. (3) **Plan lesson:** the Files list missed
+  `phone/PhoneApp.tsx` (where the drawer's props are built) and `phone/predict.ts` (C2(c) cannot pass without it), and the
+  C4(a) Capture One half needed a Rust feed change the plan did not foresee. Why: planners of phone rows should check
+  what the feed actually carries and where the drawer is wired before listing files.

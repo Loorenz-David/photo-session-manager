@@ -8,7 +8,7 @@ depends_on: [SC9_cleanup_in_editor_and_shooting]
 ---
 # SC10 — Plates on the phone (book `10L` §What the photographer gets 1, §Design "Shooting view (Mac and phone)", SR17; `10M` MC-SR7 §1, §5, MC-SR8 §4; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex: phone wide-plate row in the item drawer, arm/cancel through the feed, plate exposure binds no shot on the phone; r1 continuation per the orchestrator note: the feed sends `wide_plate` only for a native session (C4(b)); see handoff r1)
+**Tracker:** APPROVED (2026-12-21, opus: review r1 APPROVED_WITH_NOTES; perimeter = declared files + disclosed deviations (`20c7157b`, `048ba6e4`); `native::sc1_plates` 21/21, `cr13_prediction_cases` 1/1, phone + read-guard UI tests 61 files / 562 green, clippy, fmt, typecheck clean, implementer's full stamp stands; all 9 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 3 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC9_cleanup_in_editor_and_shooting.md` reads APPROVED.)
@@ -148,3 +148,28 @@ widened perimeter: `crates/core/src/ports/store.rs`, `crates/infra/src/sqlite/{s
 **Gate.** `cargo fmt --check` 0; `cargo clippy --workspace --all-targets -- -D warnings` 0; `native::sc1_plates` 21/21;
 `cr13_prediction_cases::` 1/1; `psm-core --lib phone_view` 0 tests (none exist); `npm run build` 0; `npm run typecheck` 0;
 `npm test` 2 598/2 599: the one failure `p33_split_grid.test.tsx` C4(d) (Mac workspace, untouched) passes alone twice.
+
+### Review r1 (2026-12-21, reviewer on Opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git diff --stat 20c7157b^ 048ba6e4`: the plan's files, the orchestrator note's widened perimeter, and the
+disclosed deviations (`PhoneApp.tsx`, `predict.ts`, `ports/store.rs`, `sqlite/{store.rs, develop.rs}`); nothing undeclared
+(the runner's handoff and state files aside). Working tree clean.
+**Checks (run once each).** `cargo fmt --check` 0; `cargo clippy --workspace --all-targets -- -D warnings` 0;
+`native::sc1_plates` 21/21; `cr13_prediction_cases::` 1/1; `npm run typecheck` 0; `vitest run src/phone
+cr30_read_guard.test.ts` 61 files / 562 tests green. The implementer's full `npm test` stamp stands (its one failure is the
+known `p33_split_grid` C4(d) flake, backlog P35 → P33).
+**Verified correct.** C1: `WidePlateRow` + `widePlateLine` give the Mac's words and time format (`plateTime` identical to
+`useStudio.plateTime`); tests pin exact text and the single button label. C2(a): one `POST /plates/arm {session_id: 7}`,
+row unchanged while held and after an `{ok}` answer whose re-read still says unarmed. C2(b): armed only from the feed;
+Cancel → one `/plates/cancel`. C2(c): `predict.ts` `taking`/`capture` return the view unchanged while armed (MC-SR7 §3);
+the test fires the phone shutter while armed and pins facts, current shot and dock tiles through press, exposure and the
+Mac's new view. C3(a): three states, nothing plate-like outside the drawer. C4(a): no `plates` feature → no row and no
+`/plates` request; feed without the key → no row. C4(b): `phone_view_build` sets `wide_plate` only when
+`StoreTx::session_development_source == Native` in the view's transaction; `session_source_in` is a pure extraction of the
+old `session_source` body (absent/unparseable → Capture One); the HTTP test sees no key for Capture One and the exact
+object after `set_session_source(Native)` (which emits `SessionChanged`, so a paired phone re-reads). C5(a): `plateArm`,
+`plateCancel` classed ACTION in `readGuard.ts`, guard test green. C5(b): a `session` message → exactly one `GET /session`,
+row follows. H1–H8: no external write, no RAW touch, H7 grep clean, logic in core service with routes thin (H8).
+**Findings.** None blocking.
+**Notes (backlog).** (1) Phone "native" = stored `development_source`; Mac ⋯ menu = `useNativeSession` (photo sources /
+new-session setting): can differ. (2) A Capture One session's open arm still shortens `holds_until` though the phone shows
+no row. (3) Plan lesson: Files list missed `PhoneApp.tsx` (where drawer props are built) and `predict.ts` (C2(c) needs it).
