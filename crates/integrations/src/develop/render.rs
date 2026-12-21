@@ -31,7 +31,7 @@ use psm_core::{
         readiness::ReadinessService,
     },
 };
-use psm_infra::imaging::{metadata, render::render_frame};
+use psm_infra::imaging::{metadata, render::render_frame_extended};
 use std::{path::Path, sync::Arc, time::Instant};
 
 pub struct NativeOutputs {
@@ -134,9 +134,14 @@ impl NativeOutputs {
             // Projection L6: the RAW's own EXIF through the same allowlist.
             let meta = metadata::read_master(Path::new(&photo.raw_path));
             let temp = dest.with_extension("jpg.render");
-            let rendered = render_frame(finished, &values, slot, &format, &meta, &temp)
-                .and_then(|_| self.outputs.commit(&dest, &temp))
-                .and_then(|_| self.outputs.record_engine(&dest, &engine));
+            let original = composition
+                .frame()
+                .filter(|_| composition.allowance != Default::default())
+                .map(|frame| (frame, composition.allowance));
+            let rendered =
+                render_frame_extended(finished, original, &values, slot, &format, &meta, &temp)
+                    .and_then(|_| self.outputs.commit(&dest, &temp))
+                    .and_then(|_| self.outputs.record_engine(&dest, &engine));
             if let Err(error) = rendered {
                 let _ = std::fs::remove_file(&temp);
                 return Err(error);

@@ -226,9 +226,17 @@ impl<'a> TemplatesService<'a> {
         cleanup: Option<crate::domain::studio::CleanupPreset>,
     ) -> Result<Template> {
         let cleanup = cleanup.map(|preset| preset.checked()).transpose()?;
-        self.store
-            .template_container_cleanup_set(container_id, cleanup.as_ref(), self.clock.now_ms())
-            .map(|t| self.present(t))
+        let mut saved = None;
+        self.store.transaction(&mut |tx| {
+            let template =
+                tx.template_cleanup_write(container_id, cleanup.as_ref(), self.clock.now_ms())?;
+            for photo_id in tx.photos_bound_to_container(container_id)? {
+                crate::services::composition::check_allowance(tx, photo_id)?;
+            }
+            saved = Some(template);
+            Ok(())
+        })?;
+        Ok(self.present(saved.expect("template saved")))
     }
     /// Names and describes a container; blank text (after trimming) clears it.
     pub fn container_label_set(

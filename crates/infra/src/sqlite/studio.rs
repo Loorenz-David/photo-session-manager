@@ -14,7 +14,7 @@ use psm_core::{
         StudioCalibration, StudioSet,
     },
     mechanisms::studio_cleanup::current_plate,
-    ports::studio::StudioStore,
+    ports::{store::Store, studio::StudioStore},
     services::studio::PLATE_COPY_JOB,
 };
 use rusqlite::{Connection, OptionalExtension, params};
@@ -532,6 +532,23 @@ pub(super) fn insert_wide_plate(
     Ok(id)
 }
 
+pub(super) fn put_registration_in(conn: &Connection, row: &PlateRegistration) -> Result<()> {
+    let (outcome, h, rms) = match &row.outcome {
+        RegistrationOutcome::Registered { h, rms } => (
+            "registered",
+            Some(serde_json::to_string(h).map_err(|e| Error::InvalidData(e.to_string()))?),
+            Some(*rms),
+        ),
+        RegistrationOutcome::Stale => ("stale", None, None),
+        RegistrationOutcome::Unregistrable => ("unregistrable", None, None),
+    };
+    conn.execute(
+                "INSERT INTO plate_registrations(photo_id,plate_id,key,outcome,h,rms,inliers,matches,at,plate_w,plate_h,photo_w,photo_h) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13) ON CONFLICT(photo_id,plate_id) DO UPDATE SET key=excluded.key,outcome=excluded.outcome,h=excluded.h,rms=excluded.rms,inliers=excluded.inliers,matches=excluded.matches,at=excluded.at,plate_w=excluded.plate_w,plate_h=excluded.plate_h,photo_w=excluded.photo_w,photo_h=excluded.photo_h",
+                params![row.photo_id, row.plate_id, row.key, outcome, h, rms, row.inliers as i64, row.matches as i64, row.at, row.extents.map(|e| e.plate_w), row.extents.map(|e| e.plate_h), row.extents.map(|e| e.photo_w), row.extents.map(|e| e.photo_h)]
+            ).map_err(db)?;
+    Ok(())
+}
+
 impl StudioStore for SqliteStore {
     fn studio_sets(&self) -> Result<Vec<StudioSet>> {
         self.research_transaction(|tx| {
@@ -746,7 +763,7 @@ impl StudioStore for SqliteStore {
     fn registration(&self, photo_id: i64, plate_id: PlateId) -> Result<Option<PlateRegistration>> {
         self.research_transaction(|tx| {
             tx.conn().query_row(
-                "SELECT key,outcome,h,rms,inliers,matches,at FROM plate_registrations WHERE photo_id=?1 AND plate_id=?2",
+                "SELECT key,outcome,h,rms,inliers,matches,at,plate_w,plate_h,photo_w,photo_h FROM plate_registrations WHERE photo_id=?1 AND plate_id=?2",
                 params![photo_id, plate_id], |r| {
                     let outcome: String = r.get(1)?;
                     let h: Option<String> = r.get(2)?;
@@ -760,28 +777,22 @@ impl StudioStore for SqliteStore {
                         "unregistrable" => RegistrationOutcome::Unregistrable,
                         _ => return Err(bad(1, &outcome)),
                     };
+                    let sizes: [Option<u32>; 4] = [r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?];
+                    let extents = match sizes {
+                        [Some(plate_w), Some(plate_h), Some(photo_w), Some(photo_h)] => Some(psm_core::domain::studio::RegistrationExtents {plate_w, plate_h, photo_w, photo_h}),
+                        _ => None,
+                    };
                     Ok(PlateRegistration { photo_id, plate_id, key: r.get(0)?, outcome,
-                        inliers: r.get::<_, i64>(4)? as usize, matches: r.get::<_, i64>(5)? as usize, at: r.get(6)? })
+                        inliers: r.get::<_, i64>(4)? as usize, matches: r.get::<_, i64>(5)? as usize, at: r.get(6)?, extents })
                 }
             ).optional().map_err(db)
         })
     }
 
     fn put_registration(&self, row: &PlateRegistration) -> Result<()> {
-        let (outcome, h, rms) = match &row.outcome {
-            RegistrationOutcome::Registered { h, rms } => (
-                "registered",
-                Some(serde_json::to_string(h).map_err(|e| Error::InvalidData(e.to_string()))?),
-                Some(*rms),
-            ),
-            RegistrationOutcome::Stale => ("stale", None, None),
-            RegistrationOutcome::Unregistrable => ("unregistrable", None, None),
-        };
-        self.research_transaction(|tx| {
-            tx.conn().execute(
-                "INSERT INTO plate_registrations(photo_id,plate_id,key,outcome,h,rms,inliers,matches,at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9) ON CONFLICT(photo_id,plate_id) DO UPDATE SET key=excluded.key,outcome=excluded.outcome,h=excluded.h,rms=excluded.rms,inliers=excluded.inliers,matches=excluded.matches,at=excluded.at",
-                params![row.photo_id, row.plate_id, row.key, outcome, h, rms, row.inliers as i64, row.matches as i64, row.at]
-            ).map_err(db)?;
+        Store::transaction(self, &mut |tx| {
+            tx.plate_registration_write(row)?;
+            psm_core::services::composition::check_allowance(tx, row.photo_id)?;
             Ok(())
         })
     }

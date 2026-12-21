@@ -10,6 +10,7 @@ pub mod ne4_shadow;
 pub mod ne6_pinning;
 pub mod ne7_masks;
 pub mod ne8_actions;
+pub mod sc11_beyond_edge;
 pub mod sc1_plates;
 pub mod sc2_registration;
 pub mod sc3_finders;

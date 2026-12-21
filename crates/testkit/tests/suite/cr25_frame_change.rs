@@ -135,7 +135,7 @@ fn fixture() -> Fx {
     }
 }
 fn valid(c: &Composition) -> Result<(), &'static str> {
-    validate(&c.values().unwrap(), c.frame().unwrap())
+    validate(&c.values().unwrap(), c.frame().unwrap(), c.allowance)
 }
 
 /// Lines captured on the test's own thread.

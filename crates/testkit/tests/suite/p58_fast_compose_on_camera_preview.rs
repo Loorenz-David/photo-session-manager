@@ -136,7 +136,14 @@ fn c1c_adjusted_preview_replaces_provisional_frame_without_changing_saved_rect()
     let after = a.composition(id).unwrap();
     let rect = after.rect.unwrap();
     assert_ne!(rect, whole);
-    assert!(validate(&after.values().unwrap(), Frame { w: 300, h: 203 }).is_ok());
+    assert!(
+        validate(
+            &after.values().unwrap(),
+            Frame { w: 300, h: 203 },
+            after.allowance
+        )
+        .is_ok()
+    );
     assert_eq!(after.state, CompositionState::Ok);
 }
 

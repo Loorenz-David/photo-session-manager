@@ -125,7 +125,7 @@ fn adopt(a: &TestApp, raw: &str, frame: Frame, source: FrameSource) {
 }
 /// `validate(values, stored frame)` of a stored composition.
 fn valid(c: &Composition) -> Result<(), &'static str> {
-    validate(&c.values().unwrap(), c.frame().unwrap())
+    validate(&c.values().unwrap(), c.frame().unwrap(), c.allowance)
 }
 fn centre(r: Rect) -> (f64, f64) {
     (r.x + r.w / 2.0, r.y + r.h / 2.0)
@@ -353,8 +353,8 @@ fn cr20_c2a_a_late_carry_fits_the_held_framing_to_the_embedded_frame() {
     assert_eq!(a.composition(p).unwrap().frame(), Some(E));
     // The held framing (revision 1): T's start on Q, saved before the photo (QF4 (c)).
     let start = arrival_framing(Some(&t_presets()), a.app.compositions.default_shape, Q).0;
-    assert!(validate(&start, Q).is_ok());
-    assert!(validate(&start, E).is_err());
+    assert!(validate(&start, Q, Default::default()).is_ok());
+    assert!(validate(&start, E, Default::default()).is_err());
     a.store()
         .transaction(&mut |tx| {
             tx.put_held_framing(&HeldFramingRow {
@@ -394,7 +394,7 @@ fn cr20_c2b_a_carry_on_the_same_frame_keeps_the_values_exactly() {
     );
     // v: the held framing as stored (revision 1), valid on Q.
     let v = held_row(&a, e).unwrap().values;
-    assert!(validate(&v, Q).is_ok());
+    assert!(validate(&v, Q, Default::default()).is_ok());
     let raw = a.file_photo("DSC00004.ARW").unwrap();
     a.take_in_photo(&raw).unwrap();
     let p = photo_id(&a, s, &raw);
@@ -411,8 +411,8 @@ fn cr20_c3a_a_save_on_the_quick_frame_lands_fitted_on_the_master() {
     let row = held_row(&a, e).unwrap();
     assert_eq!(row.photo_id, Some(p));
     let v = split_on_q();
-    assert!(validate(&v, Q).is_ok());
-    assert!(validate(&v, M).is_err());
+    assert!(validate(&v, Q, Default::default()).is_ok());
+    assert!(validate(&v, M, Default::default()).is_err());
     let revision = QuickFraming::new(&a.app.compositions)
         .save(e, row.revision, v.clone())
         .unwrap();

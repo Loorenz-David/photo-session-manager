@@ -529,6 +529,79 @@ pub fn allowance(
     }
 }
 
+/// Conservative amount of the photo frame covered by a registered wide plate on every side.
+/// A side is covered only when the projected plate spans both ends of that edge.
+pub fn registration_coverage(
+    registration: &crate::domain::studio::PlateRegistration,
+) -> crate::domain::composition::Allowance {
+    use crate::domain::{composition::Allowance, studio::RegistrationOutcome};
+    let (RegistrationOutcome::Registered { h, .. }, Some(ext)) =
+        (&registration.outcome, registration.extents)
+    else {
+        return Allowance::default();
+    };
+    let project = |x: f64, y: f64| {
+        let d = h[2][0] * x + h[2][1] * y + h[2][2];
+        (d.is_finite() && d.abs() > 1e-12).then_some((
+            (h[0][0] * x + h[0][1] * y + h[0][2]) / d,
+            (h[1][0] * x + h[1][1] * y + h[1][2]) / d,
+        ))
+    };
+    let Some(points) = [
+        project(0.0, 0.0),
+        project(f64::from(ext.plate_w), 0.0),
+        project(f64::from(ext.plate_w), f64::from(ext.plate_h)),
+        project(0.0, f64::from(ext.plate_h)),
+    ]
+    .into_iter()
+    .collect::<Option<Vec<_>>>() else {
+        return Allowance::default();
+    };
+    let cuts = |axis: usize, at: f64| -> Option<(f64, f64)> {
+        let mut values = Vec::new();
+        for i in 0..4 {
+            let a = points[i];
+            let b = points[(i + 1) % 4];
+            let (u, v) = if axis == 0 { (a.1, b.1) } else { (a.0, b.0) };
+            if (u <= at && at <= v) || (v <= at && at <= u) {
+                if (v - u).abs() < 1e-12 {
+                    values.extend([
+                        if axis == 0 { a.0 } else { a.1 },
+                        if axis == 0 { b.0 } else { b.1 },
+                    ]);
+                } else {
+                    let t = (at - u) / (v - u);
+                    values.push(if axis == 0 {
+                        a.0 + t * (b.0 - a.0)
+                    } else {
+                        a.1 + t * (b.1 - a.1)
+                    });
+                }
+            }
+        }
+        (!values.is_empty()).then(|| {
+            (
+                values.iter().copied().fold(f64::INFINITY, f64::min),
+                values.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+            )
+        })
+    };
+    let (w, height) = (f64::from(ext.photo_w), f64::from(ext.photo_h));
+    if w <= 0.0 || height <= 0.0 {
+        return Allowance::default();
+    }
+    let horizontal = cuts(0, 0.0).zip(cuts(0, height));
+    let vertical = cuts(1, 0.0).zip(cuts(1, w));
+    Allowance {
+        left: horizontal.map_or(0.0, |(a, b)| (-a.0).min(-b.0).max(0.0) / w),
+        right: horizontal.map_or(0.0, |(a, b)| (a.1 - w).min(b.1 - w).max(0.0) / w),
+        top: vertical.map_or(0.0, |(a, b)| (-a.0).min(-b.0).max(0.0) / height),
+        bottom: vertical.map_or(0.0, |(a, b)| {
+            (a.1 - height).min(b.1 - height).max(0.0) / height
+        }),
+    }
+}
+
 #[cfg(test)]
 mod sc11_allowance_tests {
     use super::allowance;

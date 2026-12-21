@@ -30,7 +30,9 @@ use psm_core::{
     },
 };
 use psm_infra::{
-    imaging::studio::pixels::apply_decisions, jobs::backoff, paths::AppPaths,
+    imaging::studio::pixels::{Continuation, Padding, apply_decisions, fill_outside},
+    jobs::backoff,
+    paths::AppPaths,
     sqlite::store::SqliteStore,
 };
 use std::{
@@ -715,11 +717,23 @@ impl DevelopRuntime {
         } else {
             None
         };
-        let (Some(cleanup), Some(binding)) =
-            (cleanup.filter(|c| c.decisions.writes_pixels()), binding)
-        else {
-            return render(engine, spec, mask, warp);
+        let allowance = if spec.purpose == RenderPurpose::Output {
+            binding
+                .as_ref()
+                .map(|b| b.store.composition(photo_id))
+                .transpose()?
+                .map_or(Default::default(), |c| c.allowance)
+        } else {
+            Default::default()
         };
+        let writes_pixels = cleanup
+            .as_ref()
+            .is_some_and(|c| c.decisions.writes_pixels());
+        if !writes_pixels && allowance == Default::default() {
+            return render(engine, spec, mask, warp);
+        }
+        let binding = binding
+            .ok_or_else(|| Error::InvalidData("an extended render needs a bound store".into()))?;
         let info = engine.raw_info(&spec.raw)?;
         let (width, height) = render_size(&info, spec.purpose);
         if !admits(0, estimate_peak_bytes(width, height)) {
@@ -733,7 +747,8 @@ impl DevelopRuntime {
         let mut frame = engine.develop(&develop)?;
         let methods = self.studio_methods();
         let seed = crate::studio::seed_of(render_key);
-        if spec.purpose == RenderPurpose::Output {
+        if writes_pixels && spec.purpose == RenderPurpose::Output {
+            let cleanup = cleanup.as_ref().expect("decisions write pixels");
             let passed = crate::studio::apply_and_audit(
                 photo_id,
                 &mut frame,
@@ -753,7 +768,8 @@ impl DevelopRuntime {
                     (hooks.refresh)(photo_id)?;
                 }
             }
-        } else {
+        } else if writes_pixels {
+            let cleanup = cleanup.as_ref().expect("decisions write pixels");
             apply_decisions(
                 &mut frame,
                 &cleanup.decisions,
@@ -764,6 +780,72 @@ impl DevelopRuntime {
                 cleanup.max_texture,
                 &cleanup.shadow,
             )?;
+        }
+        if allowance != Default::default() {
+            let composition = binding.store.composition(photo_id)?;
+            let source = psm_core::mechanisms::composition::source_allowance(
+                allowance,
+                composition.quarter_turns,
+                composition.flip,
+            );
+            let padding = Padding {
+                left: (source.left * f64::from(frame.width)).round() as u32,
+                right: (source.right * f64::from(frame.width)).round() as u32,
+                top: (source.top * f64::from(frame.height)).round() as u32,
+                bottom: (source.bottom * f64::from(frame.height)).round() as u32,
+            };
+            let plate_data =
+                crate::studio::wide_plate_for_frame(&binding.store, &binding.paths, photo_id)?;
+            let plate = plate_data.as_ref().and_then(|(path, registration)| {
+                match (&registration.outcome, registration.extents) {
+                    (
+                        psm_core::domain::studio::RegistrationOutcome::Registered { h, .. },
+                        Some(ext),
+                    ) => Some((path, *h, ext)),
+                    _ => None,
+                }
+            });
+            let plate_frame = if let Some((path, _, _)) = plate.as_ref() {
+                let mut request = develop.clone();
+                request.raw = (*path).clone();
+                Some(engine.develop(&request)?)
+            } else {
+                None
+            };
+            let plate_input = plate_frame
+                .as_ref()
+                .zip(plate.as_ref())
+                .map(|(p, (_, h, ext))| (p, *h, *ext));
+            let continuation = cleanup.as_ref().map(|clean| Continuation {
+                shadow: &clean.shadow,
+                analysis: [clean.image.width, clean.image.height],
+                surface: (!clean.decisions.evening).then_some(&clean.decisions.surface),
+                seed,
+            });
+            fill_outside(&mut frame, padding, plate_input, continuation);
+            if let Some(mask) = finish.mask.as_mut() {
+                let (mw, mh) = (mask.mask.width, mask.mask.height);
+                let mp = Padding {
+                    left: (source.left * f64::from(mw)).round() as u32,
+                    right: (source.right * f64::from(mw)).round() as u32,
+                    top: (source.top * f64::from(mh)).round() as u32,
+                    bottom: (source.bottom * f64::from(mh)).round() as u32,
+                };
+                let nw = mw + mp.left + mp.right;
+                let nh = mh + mp.top + mp.bottom;
+                let mut pixels = vec![0u8; (nw * nh) as usize];
+                for y in 0..mh {
+                    let dst = ((y + mp.top) * nw + mp.left) as usize;
+                    let src = (y * mw) as usize;
+                    pixels[dst..dst + mw as usize]
+                        .copy_from_slice(&mask.mask.pixels[src..src + mw as usize]);
+                }
+                mask.mask = psm_core::domain::develop::Mask {
+                    width: nw,
+                    height: nh,
+                    pixels,
+                };
+            }
         }
         engine.finish(frame, &finish)
     }

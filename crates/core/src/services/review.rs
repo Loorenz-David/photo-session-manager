@@ -81,6 +81,7 @@ impl<'a> ReviewService<'a> {
                 None
             };
             tx.set_photo_review(photo_id, session_id, target, next)?;
+            crate::services::composition::check_allowance(tx, photo_id)?;
             tx.photo_place_mark(photo_id, true, false, None)?;
             crate::services::template_placement::renumber_main(tx, session_id)?;
             tx.enqueue_mirror_tag(&photo.raw_path, photo_id, at)?;

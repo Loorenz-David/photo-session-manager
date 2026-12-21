@@ -251,6 +251,7 @@ fn place_template_photos(
         }
         if photo.classification != class {
             tx.set_photo_review(photo.id, session_id, class, None)?;
+            crate::services::composition::check_allowance(tx, photo.id)?;
             tx.enqueue_mirror_tag(&photo.raw_path, photo.id, now)?;
         }
         if place_changed || Some(photo.id) == arrived {

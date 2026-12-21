@@ -18,6 +18,137 @@ use psm_core::{
 };
 use std::sync::Arc;
 
+/// Padding around the original, unturned frame in full-resolution pixels.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Padding {
+    pub left: u32,
+    pub top: u32,
+    pub right: u32,
+    pub bottom: u32,
+}
+
+/// The same set-fit inputs used by `extend_set` for uncovered outside pixels.
+pub struct Continuation<'a> {
+    pub shadow: &'a [u16],
+    pub analysis: [u32; 2],
+    pub surface: Option<&'a [f64; 6]>,
+    pub seed: u64,
+}
+
+fn linear_words(pixels: &LinearPixels) -> &[u16] {
+    match pixels {
+        LinearPixels::Rgba16Unorm(v) | LinearPixels::Rgba16Float(v) => v,
+    }
+}
+
+/// Extend a developed linear frame without writing any in-frame pixel. The plate's homography
+/// maps its analysis pixels to the photo's; uncovered pixels continue the nearest set floor.
+pub fn fill_outside(
+    frame: &mut LinearFrame,
+    padding: Padding,
+    plate: Option<(
+        &LinearFrame,
+        [[f64; 3]; 3],
+        psm_core::domain::studio::RegistrationExtents,
+    )>,
+    continuation: Option<Continuation<'_>>,
+) {
+    if padding == Padding::default() {
+        return;
+    }
+    let (w, h) = (frame.width, frame.height);
+    let (new_w, new_h) = (
+        w + padding.left + padding.right,
+        h + padding.top + padding.bottom,
+    );
+    let inverse = plate.and_then(|(_, h, _)| psm_core::mechanisms::perspective::inverse(h));
+    let original = linear_words(&frame.pixels);
+    let plate_words = plate.map(|(p, _, _)| linear_words(&p.pixels));
+    let mut expanded = vec![0u16; new_w as usize * new_h as usize * 4];
+    for y in 0..new_h {
+        for x in 0..new_w {
+            let px = i64::from(x) - i64::from(padding.left);
+            let py = i64::from(y) - i64::from(padding.top);
+            let dst = ((y * new_w + x) * 4) as usize;
+            if px >= 0 && py >= 0 && px < i64::from(w) && py < i64::from(h) {
+                let src = ((py as u32 * w + px as u32) * 4) as usize;
+                expanded[dst..dst + 4].copy_from_slice(&original[src..src + 4]);
+                continue;
+            }
+            let plate_src = plate.zip(inverse).and_then(|((p, _, ext), inv)| {
+                if ext.photo_w == 0 || ext.photo_h == 0 || ext.plate_w == 0 || ext.plate_h == 0 {
+                    return None;
+                }
+                let fx = (px as f64 + 0.5) * f64::from(ext.photo_w) / f64::from(w);
+                let fy = (py as f64 + 0.5) * f64::from(ext.photo_h) / f64::from(h);
+                let d = inv[2][0] * fx + inv[2][1] * fy + inv[2][2];
+                if !d.is_finite() || d.abs() < 1e-12 {
+                    return None;
+                }
+                let ax = (inv[0][0] * fx + inv[0][1] * fy + inv[0][2]) / d;
+                let ay = (inv[1][0] * fx + inv[1][1] * fy + inv[1][2]) / d;
+                let sx = (ax * f64::from(p.width) / f64::from(ext.plate_w)).floor() as i64;
+                let sy = (ay * f64::from(p.height) / f64::from(ext.plate_h)).floor() as i64;
+                (sx >= 0 && sy >= 0 && sx < i64::from(p.width) && sy < i64::from(p.height))
+                    .then_some(((sy as u32 * p.width + sx as u32) * 4) as usize)
+            });
+            if let (Some(src), Some(words)) = (plate_src, plate_words) {
+                expanded[dst..dst + 4].copy_from_slice(&words[src..src + 4]);
+            } else {
+                let sx = px.clamp(0, i64::from(w) - 1) as u32;
+                let sy = py.clamp(0, i64::from(h) - 1) as u32;
+                let src = ((sy * w + sx) * 4) as usize;
+                expanded[dst..dst + 4].copy_from_slice(&original[src..src + 4]);
+                if let Some(ref fit) = continuation {
+                    let [aw, ah] = fit.analysis;
+                    let ax = (u64::from(sx) * u64::from(aw) / u64::from(w.max(1))) as usize;
+                    let ay = (u64::from(sy) * u64::from(ah) / u64::from(h.max(1))) as usize;
+                    let ratio = f64::from(*fit.shadow.get(ay * aw as usize + ax).unwrap_or(&54612))
+                        / 65535.0
+                        * 1.2;
+                    let ratio = ratio.max(0.01);
+                    let fall_off = fit.surface.map_or(1.0, |surface| {
+                        surface_at(
+                            surface,
+                            px as f64 / f64::from(w.max(1)),
+                            py as f64 / f64::from(h.max(1)),
+                        ) / surface_at(
+                            surface,
+                            f64::from(sx) / f64::from(w.max(1)),
+                            f64::from(sy) / f64::from(h.max(1)),
+                        )
+                    });
+                    let hash = (fit.seed
+                        ^ ((px as u64).wrapping_mul(0x9E3779B97F4A7C15))
+                        ^ (py as u64).wrapping_mul(0xBF58476D1CE4E5B9))
+                    .rotate_left(17);
+                    let grain = 1.0 + ((hash & 1023) as f64 / 1023.0 - 0.5) * 0.01;
+                    let float = matches!(&frame.pixels, LinearPixels::Rgba16Float(_));
+                    for c in 0..3 {
+                        let value = if float {
+                            half_to_f64(original[src + c])
+                        } else {
+                            f64::from(original[src + c]) / 65535.0
+                        };
+                        let value = (value / ratio * fall_off * ratio.min(1.1) * grain).max(0.0);
+                        expanded[dst + c] = if float {
+                            f64_to_half(value)
+                        } else {
+                            (value * 65535.0).round().clamp(0.0, 65535.0) as u16
+                        };
+                    }
+                }
+            }
+        }
+    }
+    frame.width = new_w;
+    frame.height = new_h;
+    frame.pixels = match &frame.pixels {
+        LinearPixels::Rgba16Unorm(_) => LinearPixels::Rgba16Unorm(expanded),
+        LinearPixels::Rgba16Float(_) => LinearPixels::Rgba16Float(expanded),
+    };
+}
+
 fn bitmap(region: &Region, aw: u32, ah: u32) -> Vec<bool> {
     let mut out = vec![false; aw as usize * ah as usize];
     for run in &region.runs {

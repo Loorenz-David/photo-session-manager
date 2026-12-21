@@ -40,7 +40,9 @@ use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 use psm_core::{
     Error, Result,
     domain::{
-        composition::{CompositionKind, CompositionValues, Flip, Frame, OutputSlot, PixelRect},
+        composition::{
+            Allowance, CompositionKind, CompositionValues, Flip, Frame, OutputSlot, PixelRect,
+        },
         develop::{Finished, FinishedPixels},
         output::{OutputFormat, OutputInfo},
     },
@@ -162,19 +164,10 @@ fn slot_rect(values: &CompositionValues, slot: OutputSlot, turned: Frame) -> Res
         (CompositionKind::Split, OutputSlot::Right) => split_halves(pixel).1,
         _ => pixel,
     };
-    let left = rect.left.clamp(0, turned.w);
-    let top = rect.top.clamp(0, turned.h);
-    let width = rect.width.min(turned.w - left);
-    let height = rect.height.min(turned.h - top);
-    if width <= 0 || height <= 0 {
+    if rect.width <= 0 || rect.height <= 0 {
         return Err(Error::InvalidData("empty pixel rect".into()));
     }
-    Ok(PixelRect {
-        left,
-        top,
-        width,
-        height,
-    })
+    Ok(rect)
 }
 
 pub fn render_output(
@@ -188,7 +181,7 @@ pub fn render_output(
     let meta = metadata::read_master(master);
     // Step 1.
     let (w0, h0, data) = decode(master)?;
-    render_samples(data, 3, w0, h0, values, slot, format, &meta, dest)
+    render_samples(data, 3, w0, h0, None, values, slot, format, &meta, dest)
 }
 
 /// NE13 (MC-ND10 §3): MC-28 steps 2–8 on the engine's finished pixels held in memory (sRGB-encoded
@@ -196,6 +189,20 @@ pub fn render_output(
 /// the metadata read from the RAW. Takes the pixels by value and converts them in place.
 pub fn render_frame(
     pixels: Finished,
+    values: &CompositionValues,
+    slot: OutputSlot,
+    format: &OutputFormat,
+    metadata: &metadata::MasterMeta,
+    dest: &Path,
+) -> Result<OutputInfo> {
+    render_frame_extended(pixels, None, values, slot, format, metadata, dest)
+}
+
+/// A native frame may carry studio pixels beyond its original edge. `original` gives the
+/// pre-extension size and the turned-frame allowance used to locate those pixels.
+pub fn render_frame_extended(
+    pixels: Finished,
+    original: Option<(Frame, Allowance)>,
     values: &CompositionValues,
     slot: OutputSlot,
     format: &OutputFormat,
@@ -216,7 +223,9 @@ pub fn render_frame(
             "finished pixels do not match their size".into(),
         ));
     }
-    render_samples(data, 4, width, height, values, slot, format, metadata, dest)
+    render_samples(
+        data, 4, width, height, original, values, slot, format, metadata, dest,
+    )
 }
 
 /// Steps 2–8 on `channels` sRGB-encoded 16-bit samples per pixel (the first three are RGB).
@@ -226,6 +235,7 @@ fn render_samples(
     channels: usize,
     w0: u32,
     h0: u32,
+    original: Option<(Frame, Allowance)>,
     values: &CompositionValues,
     slot: OutputSlot,
     format: &OutputFormat,
@@ -243,6 +253,14 @@ fn render_samples(
     };
     // Step 3.
     let turned_size = turned_frame(frame, values.quarter_turns);
+    let logical = original.map_or(frame, |(size, _)| size);
+    let logical_turned = turned_frame(logical, values.quarter_turns);
+    let offset = original.map_or((0i64, 0i64), |(_, a)| {
+        (
+            (a.left * logical_turned.w as f64).round() as i64,
+            (a.top * logical_turned.h as f64).round() as i64,
+        )
+    });
     let turned = Turned {
         data: &data,
         channels,
@@ -254,22 +272,34 @@ fn render_samples(
         flip: values.flip == Flip::Horizontal,
     };
     // Step 4.
-    let rect = slot_rect(values, slot, turned_size)?;
+    let rect = slot_rect(values, slot, logical_turned)?;
+    if rect.left + offset.0 < 0
+        || rect.top + offset.1 < 0
+        || rect.left + offset.0 + rect.width > turned_size.w
+        || rect.top + offset.1 + rect.height > turned_size.h
+    {
+        return Err(Error::InvalidData(
+            "pixel rect outside extended frame".into(),
+        ));
+    }
     let (cw, ch) = (rect.width as usize, rect.height as usize);
     // Step 5.
     let mut cut = vec![0u16; cw * ch * 3];
     if values.straighten == 0.0 {
         for j in 0..ch {
             for i in 0..cw {
-                let s = turned.source(rect.left as usize + i, rect.top as usize + j);
+                let s = turned.source(
+                    (rect.left + offset.0) as usize + i,
+                    (rect.top + offset.1) as usize + j,
+                );
                 let o = (j * cw + i) * 3;
                 cut[o..o + 3].copy_from_slice(&data[s..s + 3]);
             }
         }
     } else {
         let (sin, cos) = values.straighten.to_radians().sin_cos();
-        let cx = turned_size.w as f64 / 2.0;
-        let cy = turned_size.h as f64 / 2.0;
+        let cx = logical_turned.w as f64 / 2.0;
+        let cy = logical_turned.h as f64 / 2.0;
         for j in 0..ch {
             let py = rect.top as f64 + j as f64 + 0.5;
             for i in 0..cw {
@@ -278,7 +308,8 @@ fn render_samples(
                 let sx = cx + cos * dx + sin * dy;
                 let sy = cy - sin * dx + cos * dy;
                 let o = (j * cw + i) * 3;
-                cut[o..o + 3].copy_from_slice(&turned.bicubic(sx, sy));
+                cut[o..o + 3]
+                    .copy_from_slice(&turned.bicubic(sx + offset.0 as f64, sy + offset.1 as f64));
             }
         }
     }
@@ -351,6 +382,6 @@ fn render_samples(
     Ok(OutputInfo {
         width: ow as u32,
         height: oh as u32,
-        frame,
+        frame: logical,
     })
 }

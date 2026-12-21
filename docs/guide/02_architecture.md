@@ -392,6 +392,15 @@ photos. Retaking the wide plate queues following native photos for its new id, w
 prior rows. `StudioService::registration` reads a row; `studio_get` continues to report the set's wide plate as
 present regardless of an individual photo's registration outcome. SC5 and SC11 consume this alignment later.
 
+**Beyond the source edge (SC11).** A registered wide plate records both analysis dimensions with its homography.
+The projected plate corners give conservative coverage on each photo side. A shot's named clean-up margin grants
+up to that coverage, with 15% continuation available when the plate does not cover it; a photo without applicable
+clean-up or with perspective has zero allowance. The saved composition view computes these four fractions on the
+turned frame. Output rendering enlarges the developed linear frame, preserves every in-frame pixel, fills outside
+pixels from the developed plate where it covers and continues the frame elsewhere. If reclassification, a clean-up
+switch, a margin edit, a new plate, or perspective removes space a saved framing uses, its change transaction marks
+the composition `needs_review` with reason `frame` and keeps the rectangle for the photographer to fix.
+
 **Kinds, finders, acceptance, methods (SC3; book `10M` MC-SR9, `10L` SR8, SR11, SR17, SR18).** A set's **roller kinds**
 (`domain/studio.rs` `RollerKind`; table `roller_kinds`, `ensure_studio_tables`) carry a `role` (`RemovableRole::Roller`,
 the only value; `shifts_and_shadows()` is the branch a later set mark takes), a height, an ordered `finders` list

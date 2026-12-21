@@ -570,6 +570,7 @@ impl DevelopService {
             }
             let develop_before = tx.photo_develop(photo_id)?;
             tx.put_cleanup_inputs(photo_id, &after, at)?;
+            crate::services::composition::check_allowance(tx, photo_id)?;
             let (develop_after, retouched) = cleanup_commit_in(
                 tx,
                 self.engine.as_ref(),

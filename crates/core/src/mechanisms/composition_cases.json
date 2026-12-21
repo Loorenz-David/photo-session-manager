@@ -1183,7 +1183,7 @@
     },
     {
       "id": "sc11-left-edge",
-      "op": "allowance_validate",
+      "op": "validate",
       "input": {
         "values": {
           "kind": "normal",
@@ -1216,7 +1216,7 @@
     },
     {
       "id": "sc11-left-too-far",
-      "op": "allowance_validate",
+      "op": "validate",
       "input": {
         "values": {
           "kind": "normal",
@@ -1249,7 +1249,7 @@
     },
     {
       "id": "sc11-right-unallowed",
-      "op": "allowance_validate",
+      "op": "validate",
       "input": {
         "values": {
           "kind": "normal",
@@ -1282,7 +1282,7 @@
     },
     {
       "id": "sc11-turned-left",
-      "op": "allowance_validate",
+      "op": "validate",
       "input": {
         "values": {
           "kind": "normal",
@@ -1315,7 +1315,7 @@
     },
     {
       "id": "sc11-straighten-in",
-      "op": "allowance_validate",
+      "op": "validate",
       "input": {
         "values": {
           "kind": "normal",
@@ -1348,7 +1348,7 @@
     },
     {
       "id": "sc11-straighten-out",
-      "op": "allowance_validate",
+      "op": "validate",
       "input": {
         "values": {
           "kind": "normal",
@@ -1381,7 +1381,7 @@
     },
     {
       "id": "sc11-negative-pixel",
-      "op": "allowance_pixel_rect",
+      "op": "pixel_rect",
       "input": {
         "rect": {
           "x": -0.2,
@@ -1403,7 +1403,7 @@
     },
     {
       "id": "sc11-both-sides",
-      "op": "allowance_validate",
+      "op": "validate",
       "input": {
         "values": {
           "kind": "normal",

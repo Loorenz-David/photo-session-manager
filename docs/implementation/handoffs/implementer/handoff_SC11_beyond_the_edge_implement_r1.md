@@ -7,54 +7,60 @@ date: 2026-12-21
 actor: codex
 ---
 
-# SC11 implement r1 — blocked by plan perimeter and test contract
-
-## ⚠ OWNER DECISIONS REQUIRED (0)
-None. The coordinator can amend the plan's file perimeter and test instruction from the code evidence below.
+# SC11 implement r1 — response DTO perimeter gap
 
 ## What was built
-Framing validation can now accept a named allowance past each side of the turned frame. The pure allowance rule caps each margin by registered plate coverage or the 15% continuation minimum; clean-up off and perspective produce zero. The shared geometry cases cover negative origins, edge refusals, turns and straighten. The Rust pixel rule already returns negative coordinates; a case now proves it. The TypeScript geometry function understands the same allowance in its input while its old two-argument calls still use zero.
+A photo may now be framed beyond a named side of its source frame when its shot allows studio clean-up. The current allowance uses the shot margin, registered wide-plate coverage and a 15% continuation floor. The saved composition view in core carries the current four-sided allowance. The shared Rust/Mac geometry cases accept and refuse outside rectangles at the specified edges.
 
-The saved photo's current allowance, outside pixels, composition view and needs-review transitions are **not built**. The phase must not be approved on this checkpoint.
+The native output stage enlarges the linear frame and fills outside pixels from the registered wide plate, developed with the photo's own controls, or from set continuation. It preserves in-frame pixels. A classification, clean-up switch, margin, plate or perspective change that removes required allowance marks the unchanged rectangle `needs_review` (`frame`) in the change's transaction. Export and publish refuse it until the photographer reframes.
+
+**SC11 is incomplete:** the Mac Tauri command and phone response do not yet carry `allowance`, so C6(a) is unimplemented.
 
 ## Tests → criterion rows
-| Row | Test and result | Status |
+| Row | Evidence | Result |
 |---|---|---|
-| C1 (seven inputs) | `studio_cleanup::sc11_allowance_tests::sc11_c1a`…`g` | Passes at the unit boundary. |
-| C2(a) | `composition::tests::c1c_validate` on the unchanged old rows | Passes. |
-| C2(b) | `composition::tests::sc11_c2b_allowance_rows` on new shared cases | Passes at unit boundary; case file operation is separate pending C7 plan repair. |
-| C3 pixel rule only | `composition::tests::sc11_c3_negative_pixel_origin` | Passes; the output render and audit rows C3(a)–(d) are uncovered. |
-| C4–C6 | none | Uncovered. |
-| C7(a) | Existing `geometry.test.ts` | Passes on its original 49 cases; it does not read the new allowance rows, so C7(a) is uncovered. |
+| C1 | Seven `sc11_c1*` mechanism cases | Pass |
+| C2(a), C2(b) | Existing zero-allowance and new allowance rows in `composition_cases.json`; Rust `c1c_validate` / `sc11_c2b_allowance_rows` | Pass |
+| C3(a), C3(c) | `sc11_c3a_registered_plate_fills_the_outside_and_preserves_the_original`: registered plate, output dimensions, pre-resize 16-bit equality over the entire original frame, outside floor JPEG comparison | Pass |
+| C3(b) | `sc11_c3b_without_a_plate_continuation_reaches_fifteen_percent_only`: output fill at −0.15, refusal at −0.16 | Pass |
+| C3(d) | `sc11_c3d_wide_plate_develop_uses_the_photos_exposure_and_white_balance`: fake engine requests for plate and photo | Pass |
+| C4, C4(f) | Five change-boundary tests plus safe margin reduction | Pass |
+| C5(a) | `sc11_c5_export_and_publish_refuse_until_the_condition_photo_is_reframed_inside`: both refusal names, success after reframe, in-frame native output equality | Pass |
+| C6(a) | Tauri and phone response tests cannot be written in the declared perimeter | Blocked |
+| C7(a) | Existing `geometry.test.ts` reads all shared rows with zero default | 57 pass |
 
 ## Assumptions
-- `Allowance` is four finite fractions of the turned frame. A side with no named margin has zero. The shared case file puts the allowance inside `input.values` so the existing TypeScript call can read it without a third argument.
-- With no registered wide plate, coverage is zero and the 15% continuation floor applies. Coverage from a registered plate still needs its analysis image extents.
+- `Allowance` is four fractions on the turned frame. Missing margin or registration extents give zero coverage; without a plate, the allowance can still reach 15% through continuation.
+- The developed linear frame is enlarged with an origin offset. The mask's outside values are zero (background).
+- Coverage is measured from the registered plate's projected analysis-image corners over the full photo edge. The current wide plate is used for following photos and the pinned plate for pinned photos.
+- For uncovered outside pixels, the nearest frame-edge sample is continued with the existing set falloff, shadow ratio and seeded grain arithmetic.
 
 ## Deviations
-- Compiler-required calls of the new `validate(values, frame, allowance)` signature touched `mechanisms/template.rs`, `services/history.rs`, `services/quick_framing.rs`, `infra/sqlite/store.rs` and `research/illustrator/place.rs`; each passes zero. They add no behavior.
-- The plan's unchanged TypeScript case-file test cannot exercise new rows. It hardcodes 13 `validate` cases and five pixel/split cases, and always calls `validate(i.values, i.frame)`. Adding one new `pixel_rect` case first produced `expected 6 to be 5`. The new rows use `allowance_validate` and `allowance_pixel_rect` until a plan amendment permits updating that test.
-- To finish C3, the studio stage must change in `crates/integrations/src/develop/mod.rs`, absent from the file perimeter. To finish C4 transactionally, `StoreTx` needs a way to mark `needs_review` and its SQLite implementation; `crates/core/src/ports/store.rs` is absent, and the listed SQLite edit is only a compiler-required signature edit. Calculating plate coverage also requires recording the analysis extents with registration, beyond the listed files. These are implementation scope changes, not construction edits. The implementer stopped at the scope fence.
-- The SC11 tracker remains NOT_STARTED. No full closing gate was run.
+- The original C7 instruction said to leave `geometry.test.ts` unchanged, but the orchestrator note explicitly permits its minimal change. Its hard-coded counts and missing allowance argument were updated.
+- Compiler-required signature changes touched `cr20_split_reframe.rs`, `cr25_frame_change.rs` and `p58_fast_compose_on_camera_preview.rs`; they only pass the current or zero allowance.
+- The plan names `crates/integrations/src/phone/wire.rs` for the phone composition DTO. That file defines the incoming `CompositionBody`. The actual response is `PhoneComposition` in `crates/core/src/services/phone_view.rs:162`. The Mac response is `CompositionDto` in `apps/desktop/src-tauri/src/commands/compositions.rs:177`. Neither response file is in the Files expected list or the orchestrator's additions. `bindings.ts` is listed but its source DTO is not. Project doctrine requires the declared file perimeter, so the two response types were not changed. The plan needs those files and the phone/Tauri behavior-test seam added for C6(a).
+- The SC11 tracker remains NOT_STARTED. The full closing gate was not run because C6(a) remains impossible as written. No sandbox command was refused.
 
 ## Files changed
-`apps/desktop/src/features/compose/geometry.ts`; `crates/core/src/domain/composition.rs`; `crates/core/src/mechanisms/composition.rs`; `crates/core/src/mechanisms/composition_cases.json`; `crates/core/src/mechanisms/studio_cleanup.rs`; `crates/core/src/mechanisms/template.rs`; `crates/core/src/services/composition.rs`; `crates/core/src/services/history.rs`; `crates/core/src/services/quick_framing.rs`; `crates/infra/src/sqlite/store.rs`; `crates/research/src/illustrator/place.rs`; `docs/implementation/plans/SC11_beyond_the_edge.md`; this handoff. No mutation probes.
+`apps/desktop/src/features/compose/__tests__/geometry.test.ts`; `crates/core/src/domain/{composition,studio}.rs`; `crates/core/src/mechanisms/{composition.rs,composition_cases.json,studio_cleanup.rs}`; `crates/core/src/ports/store.rs`; `crates/core/src/services/{composition,develop,review,template_placement,templates}.rs`; `crates/infra/src/imaging/{render.rs,studio/pixels.rs}`; `crates/infra/src/sqlite/{ensure,store,studio}.rs`; `crates/integrations/src/{develop/mod.rs,develop/render.rs,studio/mod.rs}`; `crates/testkit/tests/suite/{cr20_split_reframe.rs,cr25_frame_change.rs,p58_fast_compose_on_camera_preview.rs,native/mod.rs,native/sc11_beyond_edge.rs}`; `docs/guide/{02_architecture,04_change_impact}.md`; SC11 plan Review log; this handoff. The prior checkpoint `f03033f0` already changed other SC11 files.
 
 ## Checkpoint SHA
-The single `CHECKPOINT (not approved):` commit containing this handoff (self-reference; exact SHA is in the runner's commit record).
+This handoff is in the single `CHECKPOINT (not approved):` commit for this continuation; see the runner's commit record or `git log -1` for the SHA.
 
 ## Stamp
 | Command | Result |
 |---|---|
 | `cargo test -p psm-core sc11_ --lib` | 9 passed |
-| `cargo test -p psm-core composition --lib` | 14 passed |
-| `cd apps/desktop && npx vitest run src/features/compose/__tests__/geometry.test.ts` | 49 passed |
-| `cargo check -p psm-research` | passed |
+| `cargo test -p psm-core composition::tests --lib` | 6 passed (old and new shared rows) |
+| `cargo test -p psm-testkit --test suite native::sc11_beyond_edge::` | 10 passed |
+| `cargo test -p psm-testkit --test suite native::sc4_decisions::` | 8 passed earlier in this run |
+| `cd apps/desktop && npx vitest run src/features/compose/__tests__/geometry.test.ts` | 57 passed |
 | `cargo check -p psm-testkit` | passed |
 | `cargo check -p psm-desktop` | passed |
-| `cd apps/desktop && npm run typecheck` | passed |
-| `cargo fmt --all -- --check` | passed |
-| Full closing gate | not run; blocked before C3–C7 integration |
+| Full closing gate | not run; C6(a) is blocked by the plan perimeter |
 
 ## Manual try-out
-Run `cargo test -p psm-core sc11_ --lib` and `cargo test -p psm-core composition --lib`. These prove the partial allowance and validation logic. There is no app-visible beyond-the-edge workflow in this checkpoint.
+Run `cargo test -p psm-testkit --test suite native::sc11_beyond_edge::` and `cargo test -p psm-core sc11_ --lib`. The first test creates fake native shots and a wide plate, saves a beyond-edge framing, verifies its output, then checks the review and export/publish behavior. The editors' outside-region UI belongs to SC12; the C6 response field is still missing.
+
+## ⚠ OWNER DECISIONS REQUIRED (0)
+None. The orchestrator can amend the plan's file perimeter to include the actual two response DTO files and their boundary tests.

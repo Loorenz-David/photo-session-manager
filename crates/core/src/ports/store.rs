@@ -5,7 +5,7 @@ use crate::domain::{
         DeliveryOutcome, DeliveryRow, Exposure, ExposureStatus, HeldFramingRow, NewDelivery,
         NewExposure, PendingUpdate, QuickPicture, QuickPictureState,
     },
-    composition::{Composition, CompositionValues, Fingerprint, Origin},
+    composition::{Allowance, Composition, CompositionValues, Fingerprint, Origin},
     dimension_guide::{DimensionGuide, EligibleDimensionField, GuideEntity, GuideSetDiff},
     editing::Job,
     item::{Item, NewItem},
@@ -86,6 +86,14 @@ pub struct FrameCommit {
 
 pub trait StoreTx {
     fn template_for_session(&self, session_id: i64) -> Result<Option<Template>>;
+    /// Writes a type shot's cleanup preset in the caller's transaction.
+    fn template_cleanup_write(
+        &mut self,
+        container_id: i64,
+        cleanup: Option<&crate::domain::studio::CleanupPreset>,
+        at: i64,
+    ) -> Result<Template>;
+    fn photos_bound_to_container(&self, container_id: i64) -> Result<Vec<i64>>;
     /// CR8: the type template `id` (`NotFound("template")` when absent).
     fn template_by_id(&self, id: i64) -> Result<Template>;
     /// CR8 ET1: the template's rules in list order, each with its conditions (in order), changes
@@ -330,6 +338,14 @@ pub trait StoreTx {
     /// Inserts or replaces the row (`item_id`, `key`).
     fn put_attribute_value(&mut self, value: &AttributeValue) -> Result<()>;
     fn composition(&self, photo_id: i64) -> Result<Composition>;
+    /// Current plate coverage for the photo's stamped set, in the unturned source frame.
+    fn plate_coverage(&self, photo_id: i64, set_id: Option<i64>) -> Result<Allowance>;
+    /// Marks an invalidated framing without changing its rect; returns the changed photo/session.
+    fn mark_frame_review(&mut self, photo_id: i64) -> Result<Option<(i64, i64)>>;
+    fn plate_registration_write(
+        &mut self,
+        row: &crate::domain::studio::PlateRegistration,
+    ) -> Result<()>;
     fn save_composition(
         &mut self,
         photo_id: i64,

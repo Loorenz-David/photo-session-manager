@@ -92,6 +92,17 @@ pub struct PlateRegistration {
     pub inliers: usize,
     pub matches: usize,
     pub at: i64,
+    #[serde(default)]
+    pub extents: Option<RegistrationExtents>,
+}
+
+/// Sizes of the plate and photo analysis renditions on which `h` was fitted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegistrationExtents {
+    pub plate_w: u32,
+    pub plate_h: u32,
+    pub photo_w: u32,
+    pub photo_h: u32,
 }
 
 /// The name of the set made the first time one is needed (master plan §6).

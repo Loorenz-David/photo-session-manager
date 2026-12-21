@@ -1,7 +1,7 @@
 use crate::{
     Error, Result,
     domain::composition::{
-        Composition, CompositionKind, CompositionState, CompositionValues, Flip, Frame,
+        Allowance, Composition, CompositionKind, CompositionState, CompositionValues, Flip, Frame,
         FrameSource, Orientation, Origin, Perspective, ReviewReason, Shape,
     },
     domain::develop::DevelopSource,
@@ -15,7 +15,11 @@ use crate::{
             turned_point, turned_region, validate_points,
         },
     },
-    ports::{clock::Clock, events::EventSink, store::Store},
+    ports::{
+        clock::Clock,
+        events::EventSink,
+        store::{Store, StoreTx},
+    },
     services::history::{CompositionChange, History, Step, StepKind},
 };
 use std::sync::Arc;
@@ -26,6 +30,65 @@ pub struct CompositionService {
     pub events: Arc<dyn EventSink>,
     pub history: Arc<History>,
     pub default_shape: Shape,
+}
+
+/// The photo's allowance as one transactional read of placement, clean-up and registration.
+pub fn allowance_in(tx: &mut dyn StoreTx, photo_id: i64) -> Result<Allowance> {
+    use crate::{
+        domain::{develop::DevelopSource, studio::CleanupPreset},
+        mechanisms::{
+            composition::turned_allowance,
+            studio_cleanup::{allowance, applies_to},
+        },
+    };
+    let photo = tx.photo(photo_id)?;
+    let composition = tx.composition(photo_id)?;
+    let cleanup = tx.photo_cleanup(photo_id)?;
+    let source = tx
+        .photo_develop(photo_id)?
+        .map_or(DevelopSource::CaptureOne, |d| d.source);
+    let place = tx.photo_place_row(photo_id)?;
+    let template = crate::services::current_shot::template_of(tx, photo.session_id)?;
+    let preset = template
+        .and_then(|template| {
+            let id = place?.shot?.container_id?;
+            template
+                .containers
+                .into_iter()
+                .find(|c| c.id == id)
+                .and_then(|c| c.presets.cleanup)
+        })
+        .unwrap_or_else(CleanupPreset::default);
+    let enabled = cleanup.as_ref().is_some_and(|c| c.enabled);
+    let applies = applies_to(source, photo.classification, enabled, &preset).applies;
+    if !applies || preset.margins.is_none() || composition.perspective.is_some() {
+        return Ok(Allowance::default());
+    }
+    let source_coverage = tx.plate_coverage(photo_id, cleanup.and_then(|c| c.set_id))?;
+    let coverage = turned_allowance(source_coverage, composition.quarter_turns, composition.flip);
+    Ok(allowance(applies, preset.margins.as_ref(), false, coverage))
+}
+
+pub fn allowance_for(store: &dyn Store, photo_id: i64) -> Result<Allowance> {
+    let mut value = Allowance::default();
+    store.transaction(&mut |tx| {
+        value = allowance_in(tx, photo_id)?;
+        Ok(())
+    })?;
+    Ok(value)
+}
+
+/// Called in the same transaction as a change that can take away space beyond the frame.
+pub fn check_allowance(tx: &mut dyn StoreTx, photo_id: i64) -> Result<Option<(i64, i64)>> {
+    let current = tx.composition(photo_id)?;
+    let (Some(values), Some(frame)) = (current.values(), current.frame()) else {
+        return Ok(None);
+    };
+    if validate(&values, frame, allowance_in(tx, photo_id)?).is_err() {
+        tx.mark_frame_review(photo_id)
+    } else {
+        Ok(None)
+    }
 }
 struct SavedChange {
     composition: Composition,
@@ -169,7 +232,12 @@ impl CompositionService {
         // MC-ND13 §4: with a perspective the rect must lie inside the valid region.
         let region = self.region_for(&current, values.quarter_turns, values.flip)?;
         let valid = region.as_ref().map(|(valid, _)| valid.as_slice());
-        if let Err(reason) = validate_in(&values, frame, Default::default(), valid) {
+        if let Err(reason) = validate_in(
+            &values,
+            frame,
+            allowance_for(self.store.as_ref(), photo_id)?,
+            valid,
+        ) {
             let made_on = made_on.map_or_else(|| "-".to_owned(), |f| format!("{}x{}", f.w, f.h));
             tracing::info!(
                 target: "psm::composition",
@@ -260,7 +328,8 @@ impl CompositionService {
             saved = Some(value);
             Ok(())
         })?;
-        let (result, changed) = saved.expect("transaction saved composition");
+        let (_, changed) = saved.expect("transaction saved composition");
+        let result = self.store.composition(photo_id)?;
         if changed {
             let session_id = self.store.photo(photo_id)?.session_id;
             self.events.emit(AppEvent::PhotoChanged {
@@ -354,15 +423,26 @@ impl CompositionService {
             return Ok(current);
         }
         let values = current.values().ok_or(Error::FrameUnknown)?;
-        let target = perspective_change(&current, next, source, f35)?;
+        let mut target = perspective_change(&current, next, source, f35)?;
+        if target.perspective.is_some()
+            && current.values().is_some_and(|v| {
+                validate(&v, current.frame().unwrap_or(source), Allowance::default()).is_err()
+            })
+        {
+            target.rect = current.rect;
+            target.state = CompositionState::NeedsReview;
+            target.review_reason = Some(ReviewReason::Frame);
+        }
         let mut saved = None;
         self.store.transaction(&mut |tx| {
             let result = tx.save_perspective_composition(&target, self.clock.now_ms())?;
+            check_allowance(tx, photo_id)?;
             tx.photo_place_mark(photo_id, false, true, None)?;
             saved = Some(result);
             Ok(())
         })?;
-        let saved = saved.expect("transaction saved the perspective");
+        let _ = saved.expect("transaction saved the perspective");
+        let saved = self.store.composition(photo_id)?;
         let photo = self.store.photo(photo_id)?;
         let session_id = photo.session_id;
         let label = photo

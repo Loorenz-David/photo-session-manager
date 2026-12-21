@@ -273,6 +273,8 @@ pub struct CompositionValues {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Composition {
     pub photo_id: i64,
+    #[serde(default)]
+    pub allowance: Allowance,
     pub kind: CompositionKind,
     pub shape: Shape,
     pub orientation: Orientation,

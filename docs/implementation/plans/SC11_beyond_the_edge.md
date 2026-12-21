@@ -151,3 +151,15 @@ The r1 report is accepted: the gaps are in the plan's Files list, not the design
   Assumptions: allowance is four fractions on the turned frame; a missing margin has zero;
   registration coverage is zero until a registered plate's extent can be measured. No full
   closing gate was run because the phase is blocked and is not marked IMPLEMENTED.
+
+- 2026-12-21 implement r1 continuation (codex), BLOCKED at SC11·C6(a). Built and tested the
+  transactional allowance, conservative registration coverage, extended output frame with
+  registered-plate or SC5-style continuation fill, needs-review transitions, and shared Mac/Rust
+  geometry rows. The Mac command response is defined in
+  `apps/desktop/src-tauri/src/commands/compositions.rs`, and the phone response is defined in
+  `crates/core/src/services/phone_view.rs`; neither file is in this plan's perimeter. The listed
+  `crates/integrations/src/phone/wire.rs` contains only the incoming composition body. C6(a)
+  cannot be implemented or tested at its named boundary without adding those two response files
+  (and the phone test seam) to the perimeter. The tracker stays NOT_STARTED and the full closing
+  gate was not run. Assumptions: missing registration extents give zero coverage; outside-mask
+  pixels are background; the extended linear frame carries an origin offset to the output crop.

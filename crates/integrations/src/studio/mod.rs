@@ -210,6 +210,12 @@ pub fn register_photo(
         inliers: fit.inliers,
         matches: fit.matches,
         at: now,
+        extents: Some(psm_core::domain::studio::RegistrationExtents {
+            plate_w: plate_image.width,
+            plate_h: plate_image.height,
+            photo_w: photo_image.width,
+            photo_h: photo_image.height,
+        }),
     })
 }
 
@@ -1038,6 +1044,55 @@ pub struct CleanupRender {
     pub shadow: Vec<u16>,
 }
 
+/// The current registered wide plate for filling a following photo's frame edge.
+pub fn wide_plate_for_frame(
+    store: &SqliteStore,
+    paths: &AppPaths,
+    photo_id: i64,
+) -> Result<
+    Option<(
+        std::path::PathBuf,
+        psm_core::domain::studio::PlateRegistration,
+    )>,
+> {
+    let Some(row) = StudioStore::photo_cleanup(store, photo_id)? else {
+        return Ok(None);
+    };
+    let set_id = match row.set_id {
+        Some(id) => Some(id),
+        None => store
+            .studio_sets()?
+            .into_iter()
+            .find(|s| s.active)
+            .map(|s| s.id),
+    };
+    let Some(set_id) = set_id else {
+        return Ok(None);
+    };
+    let plates = store.plates(set_id)?;
+    let plate_id = if row.pinned {
+        row.wide_plate_id
+    } else {
+        current_plate(&plates)
+    };
+    let Some(id) = plate_id else {
+        return Ok(None);
+    };
+    let plate = plates.into_iter().find(|p| p.id == id);
+    let registration = store.registration(photo_id, id)?;
+    Ok(match (plate, registration) {
+        (Some(plate), Some(registration))
+            if matches!(
+                registration.outcome,
+                psm_core::domain::studio::RegistrationOutcome::Registered { .. }
+            ) =>
+        {
+            Some((PlateFiles(paths.clone()).path(&plate.file), registration))
+        }
+        _ => None,
+    })
+}
+
 /// L7: `None` for a spec whose clean-up is `"off"`. Otherwise the photo's decision file, used
 /// only when its SHA-256 equals the spec's `studio_cleanup`; a mismatch or a missing file fails
 /// the render (a durable request retries). The analysis files are read, not recomputed (made
@@ -1052,8 +1107,10 @@ pub fn cleanup_render(
     if spec.studio_cleanup == psm_core::services::develop::CLEANUP_OFF {
         return Ok(None);
     }
-    let key = StudioStore::photo_cleanup(store, photo_id)?
-        .and_then(|row| row.decision_key)
+    let cleanup_row = StudioStore::photo_cleanup(store, photo_id)?;
+    let key = cleanup_row
+        .as_ref()
+        .and_then(|row| row.decision_key.clone())
         .ok_or_else(|| Error::InvalidData(format!("photo {photo_id} has no decisions")))?;
     let files = DerivedFiles(paths.clone());
     let raw = spec.raw.to_string_lossy().into_owned();

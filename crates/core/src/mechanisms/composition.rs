@@ -34,6 +34,71 @@ pub fn turned_frame(frame: Frame, quarter_turns: u8) -> Frame {
     }
 }
 
+/// A plate's source-frame coverage expressed on the turned and flipped frame.
+pub fn turned_allowance(
+    source: Allowance,
+    quarter_turns: u8,
+    flip: crate::domain::composition::Flip,
+) -> Allowance {
+    let mut result = match quarter_turns % 4 {
+        0 => source,
+        1 => Allowance {
+            left: source.bottom,
+            right: source.top,
+            top: source.left,
+            bottom: source.right,
+        },
+        2 => Allowance {
+            left: source.right,
+            right: source.left,
+            top: source.bottom,
+            bottom: source.top,
+        },
+        _ => Allowance {
+            left: source.top,
+            right: source.bottom,
+            top: source.right,
+            bottom: source.left,
+        },
+    };
+    if flip == crate::domain::composition::Flip::Horizontal {
+        std::mem::swap(&mut result.left, &mut result.right);
+    }
+    result
+}
+
+/// Inverse of `turned_allowance`: the margins to add around the source pixels.
+pub fn source_allowance(
+    mut turned: Allowance,
+    quarter_turns: u8,
+    flip: crate::domain::composition::Flip,
+) -> Allowance {
+    if flip == crate::domain::composition::Flip::Horizontal {
+        std::mem::swap(&mut turned.left, &mut turned.right);
+    }
+    match quarter_turns % 4 {
+        0 => turned,
+        1 => Allowance {
+            left: turned.top,
+            right: turned.bottom,
+            top: turned.right,
+            bottom: turned.left,
+        },
+        2 => Allowance {
+            left: turned.right,
+            right: turned.left,
+            top: turned.bottom,
+            bottom: turned.top,
+        },
+        _ => Allowance {
+            left: turned.bottom,
+            right: turned.top,
+            top: turned.left,
+            bottom: turned.right,
+        },
+    }
+}
+
 /// Axis-aligned extent of the framed output in the unturned source photo.
 pub fn source_box(values: &CompositionValues, frame: Frame) -> Rect {
     let turned = turned_frame(frame, values.quarter_turns);
@@ -581,10 +646,9 @@ mod tests {
     }
     #[test]
     fn sc11_c2b_allowance_rows() {
-        for c in cases()
-            .into_iter()
-            .filter(|c| c["op"] == "allowance_validate")
-        {
+        for c in cases().into_iter().filter(|c| {
+            c["op"] == "validate" && c["id"].as_str().is_some_and(|id| id.starts_with("sc11-"))
+        }) {
             let i = &c["input"];
             let actual = validate(
                 &parse(&i["values"]),
@@ -603,10 +667,9 @@ mod tests {
     }
     #[test]
     fn sc11_c3_negative_pixel_origin() {
-        for c in cases()
-            .into_iter()
-            .filter(|c| c["op"] == "allowance_pixel_rect")
-        {
+        for c in cases().into_iter().filter(|c| {
+            c["op"] == "pixel_rect" && c["id"].as_str().is_some_and(|id| id.starts_with("sc11-"))
+        }) {
             let i = &c["input"];
             assert_eq!(
                 pixel_rect(parse(&i["rect"]), parse(&i["frame"])),

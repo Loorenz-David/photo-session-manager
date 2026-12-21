@@ -876,6 +876,7 @@ fn composition_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
     let geometry: Option<String> = r.get(14)?;
     Ok(Composition {
         photo_id: r.get(0)?,
+        allowance: Default::default(),
         kind: parse_enum(r.get(1)?)?,
         shape: parse_enum(r.get(2)?)?,
         orientation: parse_enum(r.get(3)?)?,
@@ -2083,6 +2084,30 @@ impl StoreTx for SqliteTx<'_> {
             .map_err(db)?;
         id.map(|id| template_read(&self.tx, id)).transpose()
     }
+    fn template_cleanup_write(
+        &mut self,
+        container_id: i64,
+        cleanup: Option<&psm_core::domain::studio::CleanupPreset>,
+        at: i64,
+    ) -> Result<Template> {
+        let owner = template_owner(&self.tx, container_id)?;
+        let text = cleanup_text(cleanup)?;
+        self.tx
+            .execute(
+                "UPDATE template_containers SET cleanup=?2 WHERE id=?1",
+                params![container_id, text],
+            )
+            .map_err(db)?;
+        template_touch(&self.tx, owner, at)?;
+        template_read(&self.tx, owner)
+    }
+    fn photos_bound_to_container(&self, container_id: i64) -> Result<Vec<i64>> {
+        let mut stmt = self.tx.prepare("SELECT photo_id FROM photo_places WHERE shot_bound=1 AND shot_container_id=?1 ORDER BY photo_id").map_err(db)?;
+        stmt.query_map([container_id], |r| r.get(0))
+            .map_err(db)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(db)
+    }
     fn shot_keys(&self, session_id: i64) -> Result<Vec<ShotKey>> {
         let mut stmt = self.tx.prepare("SELECT p.id,COALESCE(pp.key_at,p.captured_at,p.created_at),COALESCE(pp.key_name,(SELECT d.file_key FROM camera_deliveries d WHERE d.final_path=p.raw_path AND d.state='done' AND d.outcome!='duplicate' ORDER BY d.id DESC LIMIT 1)),COALESCE(pp.released,0),(SELECT d.exposure_id FROM camera_deliveries d WHERE d.final_path=p.raw_path AND d.state='done' AND d.outcome!='duplicate' ORDER BY d.id DESC LIMIT 1) FROM photos p LEFT JOIN photo_places pp ON pp.photo_id=p.id WHERE p.session_id=?1 ORDER BY p.id").map_err(db)?;
         stmt.query_map([session_id], |r| {
@@ -2952,6 +2977,67 @@ impl StoreTx for SqliteTx<'_> {
     }
     fn composition(&self, photo_id: i64) -> Result<Composition> {
         composition(&self.tx, photo_id)
+    }
+    fn plate_coverage(
+        &self,
+        photo_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<psm_core::domain::composition::Allowance> {
+        use psm_core::{
+            domain::studio::{PlateRegistration, RegistrationExtents, RegistrationOutcome},
+            mechanisms::studio_cleanup::registration_coverage,
+        };
+        let plate_id: Option<i64> = self.tx.query_row(
+            "SELECT id FROM plates WHERE set_id=COALESCE(?1,(SELECT id FROM studio_sets WHERE active=1 LIMIT 1)) AND kind='wide' AND superseded_by IS NULL ORDER BY captured_at DESC,id DESC LIMIT 1",
+            [set_id], |r| r.get(0)).optional().map_err(db)?;
+        let Some(plate_id) = plate_id else {
+            return Ok(Default::default());
+        };
+        let row: Option<(Option<String>, Option<f64>, Option<u32>, Option<u32>, Option<u32>, Option<u32>)> = self.tx.query_row(
+            "SELECT h,rms,plate_w,plate_h,photo_w,photo_h FROM plate_registrations WHERE photo_id=?1 AND plate_id=?2 AND outcome='registered'",
+            params![photo_id,plate_id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?))
+        ).optional().map_err(db)?;
+        let Some((Some(h), rms, Some(plate_w), Some(plate_h), Some(photo_w), Some(photo_h))) = row
+        else {
+            return Ok(Default::default());
+        };
+        let h = serde_json::from_str(&h).map_err(|e| Error::InvalidData(e.to_string()))?;
+        Ok(registration_coverage(&PlateRegistration {
+            photo_id,
+            plate_id,
+            key: String::new(),
+            outcome: RegistrationOutcome::Registered {
+                h,
+                rms: rms.unwrap_or_default(),
+            },
+            inliers: 0,
+            matches: 0,
+            at: 0,
+            extents: Some(RegistrationExtents {
+                plate_w,
+                plate_h,
+                photo_w,
+                photo_h,
+            }),
+        }))
+    }
+    fn mark_frame_review(&mut self, photo_id: i64) -> Result<Option<(i64, i64)>> {
+        let session_id: i64 = self
+            .tx
+            .query_row(
+                "SELECT session_id FROM photos WHERE id=?1",
+                [photo_id],
+                |r| r.get(0),
+            )
+            .map_err(db)?;
+        let changed = self.tx.execute("UPDATE compositions SET state='needs_review',review_reason='frame' WHERE photo_id=?1 AND (state!='needs_review' OR review_reason IS NOT 'frame')",[photo_id]).map_err(db)?;
+        Ok((changed > 0).then_some((photo_id, session_id)))
+    }
+    fn plate_registration_write(
+        &mut self,
+        row: &psm_core::domain::studio::PlateRegistration,
+    ) -> Result<()> {
+        super::studio::put_registration_in(&self.tx, row)
     }
     fn save_composition(
         &mut self,
@@ -4090,15 +4176,25 @@ impl Store for SqliteStore {
     }
     fn composition(&self, photo_id: i64) -> Result<Composition> {
         let conn = self.locked()?;
-        composition(&conn, photo_id)
+        let mut row = composition(&conn, photo_id)?;
+        drop(conn);
+        row.allowance = psm_core::services::composition::allowance_for(self, photo_id)?;
+        Ok(row)
     }
     fn compositions_in_session(&self, session_id: i64) -> Result<Vec<Composition>> {
         let conn = self.locked()?;
         let mut stmt = conn.prepare(&format!("SELECT {COMPOSITION_SELECT} JOIN photos p ON p.id=c.photo_id WHERE p.session_id=?1 ORDER BY CASE p.classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,p.position,p.captured_at,p.id")).map_err(db)?;
-        stmt.query_map([session_id], composition_row)
+        let mut rows: Vec<Composition> = stmt
+            .query_map([session_id], composition_row)
             .map_err(db)?
             .collect::<rusqlite::Result<_>>()
-            .map_err(db)
+            .map_err(db)?;
+        drop(stmt);
+        drop(conn);
+        for row in &mut rows {
+            row.allowance = psm_core::services::composition::allowance_for(self, row.photo_id)?;
+        }
+        Ok(rows)
     }
     fn save_composition(
         &self,
@@ -4656,7 +4752,23 @@ impl Store for SqliteStore {
                 new.captured_at.unwrap_or(new.created_at),
                 new.created_at,
             )?;
-            tx.commit().map_err(db)?;
+            let mut store_tx = SqliteTx {
+                tx,
+                default_shape: self.default_shape.clone(),
+                new_session_source: self.new_session_source(),
+                after_commit: Vec::new(),
+            };
+            let photos: Vec<i64> = {
+                let mut stmt = store_tx.tx.prepare("SELECT photo_id FROM photo_cleanup WHERE set_id=?1 AND pinned=0 ORDER BY photo_id").map_err(db)?;
+                stmt.query_map([set_id], |r| r.get(0))
+                    .map_err(db)?
+                    .collect::<rusqlite::Result<_>>()
+                    .map_err(db)?
+            };
+            for photo_id in photos {
+                psm_core::services::composition::check_allowance(&mut store_tx, photo_id)?;
+            }
+            store_tx.tx.commit().map_err(db)?;
             return Ok(ArrivalInserted::Plate {
                 plate_id,
                 inserted: true,
