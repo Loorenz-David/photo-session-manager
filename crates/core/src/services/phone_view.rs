@@ -11,7 +11,9 @@ use std::{
 use crate::{
     Result,
     domain::{
-        composition::{CompositionKind, CompositionState, Flip, Frame, Orientation, Rect, Shape},
+        composition::{
+            CompositionKind, CompositionState, Flip, Frame, Orientation, Perspective, Rect, Shape,
+        },
         photo::{Classification, Photo},
         template::{FramePosition, HeldFraming, Presets},
     },
@@ -148,6 +150,11 @@ pub struct PhoneComposition {
     pub rect: Rect,
     pub frame: Frame,
     pub state: CompositionState,
+    /// NE17 (book `10M` MC-ND13 §5, `10K` ND10): a native photo's four-point perspective, which the
+    /// phone draws the photo through (`frame` and `rect` are then in the perspective frame);
+    /// absent from the JSON without one, and always for a quick picture's framing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub perspective: Option<Perspective>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -211,6 +218,7 @@ fn image(row: &ImageRow, default_shape: Shape) -> PhoneImage {
                 rect: v.rect,
                 frame,
                 state: c.state,
+                perspective: c.perspective.clone(),
             }),
             _ => None,
         },
@@ -263,6 +271,7 @@ fn quick_ref(row: Option<&QuickRow>) -> Option<QuickRef> {
             rect: f.values.rect,
             frame: f.frame,
             state: CompositionState::Ok,
+            perspective: None,
         }),
     })
 }

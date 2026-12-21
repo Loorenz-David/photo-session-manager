@@ -8,7 +8,7 @@ depends_on: [NE15_source_screens, NE16_perspective_core]
 ---
 # NE17 — Perspective in Compose (book `10K` §What the photographer gets 3, §Design 1, ND10; `10M` MC-ND13 §1, §4–§5)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-21, opus: review r1 — one blocking finding F1: Amendments v2 row C6(b) not built, the phone feed (`phone_view.rs` `PhoneComposition`) still carries no perspective; every other row verified, typecheck + compose/phone/workspace tests green (141 files / 1 096 tests))
+**Tracker:** IMPLEMENTED (2026-12-21, opus: fix 1 — F1 resolved: `PhoneComposition.perspective` (serialized only when present) filled from the stored composition in the photo builder, `None` for quick framing; C6(b) `TestApp` test `ne17_phone_perspective` green; phone suite modules 212 passed, clippy, fmt, typecheck green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE15_source_screens.md` and `plans/NE16_perspective_core.md` read APPROVED.)
@@ -182,3 +182,18 @@ case-file arithmetic).
   equals the stored one; absent key in the JSON without one). Files: `crates/core/src/services/phone_view.rs`, a new
   `crates/testkit/tests/suite/ne17_*.rs` plus its `mod` line, `apps/desktop/src/phone/api.ts` only if its type must change.
 - **Notes → backlog** (4).
+
+### Fix r2 (2026-12-21, opus; fix 1)
+- **F1 → resolved.** `crates/core/src/services/phone_view.rs`: `PhoneComposition` gains `perspective: Option<Perspective>`
+  (`#[serde(skip_serializing_if = "Option::is_none")]`), filled with the stored composition's perspective in the photo
+  builder (`image`), `None` in the quick-framing builder (`quick_ref`). New C6(b) test
+  `crates/testkit/tests/suite/ne17_phone_perspective.rs` (+ `mod` line): two native Main photos in one session; the one
+  with a saved perspective (aspect 1.25) reaches the phone with `perspective` equal to the stored one (struct and JSON);
+  the other's composition JSON has `rect` and no `perspective` key. `api.ts` unchanged (its optional
+  `perspective` already matches the wire shape; the type is hand-written, no bindings to regenerate).
+- **`full_frame` gate (backlog note 1).** Not hit: in the test both native photos receive a composition, so the gate
+  passes for a natively developed photo's served preview.
+- **Checks.** `cargo test -p psm-testkit --test suite ne17_phone_perspective::` 1 passed;
+  `… --test suite -- phone cr16_ lv10_ ne17_` 212 passed; `cargo clippy -p psm-core -p psm-testkit --all-targets
+  -- -D warnings` clean; `cargo fmt --all --check` clean; `npm run typecheck` exit 0. No shared code changed, so no
+  full suite.
