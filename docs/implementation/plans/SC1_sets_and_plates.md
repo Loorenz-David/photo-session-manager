@@ -2,7 +2,7 @@
 phase: SC1_sets_and_plates
 title: Studio sets and the wide plate — the active set, arming Retake wide plate from the Mac or the phone, the plate exposure that never becomes a photo, the plate's storage and the set's current wide plate (amended N14)
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED; card 1 settled from M-SR8 by the orchestrator, owner may override; L1–L19 folded in Amendments v2; no new round)
 implementer: default
 depends_on: [NE13_native_outputs]
 ---
@@ -114,5 +114,69 @@ readGuard.ts}`, `apps/desktop/src/phone/{api.ts, query.ts}`, `crates/testkit/tes
 - N14 (2026-12-20): C1, C2(a), C5 and C7 were re-scoped from per-shot plates to the set's wide plate; the criteria count
   is unchanged. Per-shot plates are anticipated (10L SR17): `plates.kind = shot` and `plates.shot_key` stay in the
   schema, unused.
+
+## Amendments v2 (projection r0, 2026-12-21; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_SC1_sets_and_plates_projection_r0.md` (L1–L19, owner card 1). Every proposed routing
+is accepted unless stated otherwise; the binding wording:
+
+- **L1 / card 1 (settled from the ratified invariant; the owner may override).** MC-SR7 §2 is silent on the order of the
+  file and the camera's exposure report, but the ratified invariant M-SR8 binds: "an armed exposure yields **exactly
+  one plate and zero `photos` rows**". Branch B (the file becomes a photo when it arrives before its report) breaks it,
+  so the plan takes branch A: with the direct adapter, while armed, a delivery with `completed_at ≥ armed_at` that the
+  FIFO rule matches to no earlier exposure is the plate (outcome `plate`, the arm consumed); the exposure that later
+  late-matches it (LR1, `LATE_REPORT_MS`) takes `kind = plate` and is excluded as §3 says. New row **SC1·C2(b)(iv)**: the
+  plate's delivery completes before its exposure report (report 12 s later) → exactly one plate, zero `photos` rows, the
+  exposure's `kind = plate`, `next_shot` unchanged. A clarifying line for MC-SR7 §2 is queued for the owner's next
+  ratification (backlog).
+- **L2.** `hold_times` (and with it `TemplateView.incoming`, slot owners and the phone's `incoming` / `incoming_quick`)
+  excludes `kind = plate` exposures; no quick picture is kept for a plate exposure. C3(a) adds: `TemplateView.incoming`
+  and `PhoneSession.incoming` do not contain the plate exposure, also for an untemplated session.
+- **L3.** The session end is written eagerly: `plate_arms.ended_by = 'session'` inside the store's
+  `set_active_session_id` when the id differs from the open arm's session (covers both callers). `arm_state` keeps the
+  lazy check as a second guard. C1(c) adds "A → B → A, then an exposure → an ordinary photo". "Lazy or tick" stays
+  delegated for expiry only.
+- **L4.** The plate transaction inserts a durable `jobs` row (kind `plate_copy`, target `plate_id`); the App's job
+  runner in `integrations/studio/mod.rs` runs it with `PlateFiles` (temp + rename, hash checked; skip when the file
+  exists with the hash). C4(b): a plate arrival by hook (accepted without a tick), `kill_and_restart`, `tick` → one copy,
+  hash equal, 0 `photos`.
+- **L5.** The `plate_sources` lookup, the open arm and its consumption (`ended_by = 'exposure'`), and the insert of
+  `plates` / `plate_sources` **or** the `photos` row all happen in the one arrival transaction (`arrival_insert` or a
+  sibling store method on the same connection).
+- **L6.** In `accept`, a path with a `camera_deliveries` row is a plate iff that delivery's outcome is `plate`
+  (`delivery_for_path` returns the outcome). The "first RAW after `armed_at`" rule applies only to paths with no
+  delivery row.
+- **L7.** `Plate` files like `Photo` (the session's target folder, left where it arrived); on a name collision it keeps
+  `Plate` with `__dupN`. Same bytes → `Duplicate` as today (not a plate; the arm stays open).
+- **L8.** The plate is created regardless of the engine. `camera_key` / `focal_mm` are filled best effort in the L4 job;
+  on failure they stay NULL with a log line. C2/C4 fixtures need no engine.
+- **L9.** Arm, cancel, session end and plate arrival also emit `SessionChanged { session_id: active }`. `wide_plate`
+  lives on `PhoneSession` (`core/src/services/phone_view.rs`). C7(a)'s fixture reads `/session` once before arming.
+- **L10.** Files adds: `crates/core/src/mechanisms/studio_cleanup.rs` (new), `crates/core/src/mechanisms/mod.rs`,
+  `crates/core/src/domain/camera.rs`, `crates/core/src/ports/store.rs`, `crates/core/src/services/phone_view.rs`,
+  `crates/integrations/src/camera/runtime.rs`, `apps/desktop/src-tauri/src/ne_tests.rs`,
+  `crates/testkit/tests/suite/p01_storage_identity.rs`, `crates/infra/src/ftp/session.rs`; the test run adds
+  `p01_storage_identity::` and `cr32_query_plans::` (a new table must be classified).
+- **L11.** New row **SC1·C5(c)**: boundary `SqliteStore` open over a file built with the 006 shape holding
+  `camera_deliveries` rows of each outcome; outcome every row equal field by field, the six indexes
+  (`camera_deliveries_file_key`, `_final_path`, `_written_path`, `_exposure`, `_session`, `_state_completed`) present, an
+  insert with `outcome = 'plate'` accepted, a second open leaves `sqlite_master.sql` unchanged. Trace MC-SR7 §2, H4.
+  How idempotence is detected is delegated.
+- **L12.** C3(a)'s "shot count" is replaced by: `session_view_with_current(…).next_shot` unchanged,
+  `CurrentShots::current` unchanged, `TemplateView.incoming` and `PhoneSession.incoming` without the plate,
+  `TemplateView.photos.len()` unchanged.
+- **L13.** C1(c) per case: `arm_state` returns the exact `Ended(reason)`; `studio_get` shows `armed = false`;
+  `plate_arms.ended_by` is asserted for `cancel`, `session` and `exposure`, and for `expired` only if the tick was chosen.
+- **L14.** `plate_arm(session_id)` requires `session_id` = the active session, else `InvalidValue`; Settings passes the
+  active session and refuses with none. C1 adds that case.
+- **L15.** C5(a)'s second set is inserted directly into `studio_sets` by the test and activated with
+  `studio_set_active`; both plates of set 1 come through arrivals.
+- **L16.** C1 adds a sub-row: the rename persists; activating set 2 leaves exactly one active set. `Error::NoActiveSet`
+  is not added in SC1 (nothing can raise it).
+- **L17.** C2(c)'s fixture: RAW 1 is seen before arming and becomes stable on an earlier tick than RAW 2.
+- **L18 (delegated with these proposals).** (a) "while armed" is judged at `exposed_at`; (b) `<ext>` lower-cased;
+  (c) `plates.captured_at` = MC-2 rule 0 (exposure time, else completion, else mtime); (d) hashed before the
+  transaction, so `plate_sources.raw_hash` is never NULL (the direct adapter reuses the delivery's `sha256`); (e) how the
+  ledger and arrival reach the `StudioStore` is the implementer's.
+- **L19.** The plates folder's size in the storage view is a backlog line (SC8).
 
 ## Review log
