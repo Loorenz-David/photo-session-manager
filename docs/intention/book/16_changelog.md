@@ -1278,3 +1278,8 @@ it should work with hand-held shots and other objects in the scene; keeping roll
 photographer's job ("like a green screen"). Skipping and marking Check clean-up is viable where the piece detection
 cannot be trusted. Recorded: 10L SR18, 10M MC-SR9 §8 (untrusted mask: removal still runs; no shift, contact shadow or
 Subject/Background; Check clean-up), R55. SC3/SC4/SC6 plans pick it up at their projection. Status stays RATIFIED.
+
+N17. **2026-12-21 — Owner: evening reaches under the feet.** Asked by SC5's projection (card 1), the owner chose that
+when Even background is on, the floor rebuilt where rollers were removed and the strip the piece was lowered from are
+evened too, so no faint smudges show at the feet; only the thin 0.5 % ring around the piece stays untouched as
+protection. 10M MC-SR10 §3 amended. Status stays RATIFIED.

@@ -487,7 +487,9 @@ for each enumerated availability row is the first available in the set's order.
 3. **The zone** = accepted roller regions dilated by 1 % of the long edge ∪ the band under the piece from its lowest
    Subject row down by the largest gap + 1 %, across the feet's span ∪ (for evening and set extension only) the
    background outside the Subject mask dilated by 0.5 % ∪ the outside of the frame. The piece is the Subject mask
-   minus the roller regions.
+   minus the roller regions. **N17:** evening also writes the rest of the zone that is not the piece as it now stands
+   (the rebuilt roller regions and the vacated strip under the feet), so no un-evened patch shows at the feet; the
+   0.5 % ring around the piece stays protected.
 4. **The shift (SRS2).** Each column `c` of the piece and of its near shadow (a band of the largest gap below it) moves
    down by `s(c)` = the gap interpolated linearly between the feet, rounded to whole full-resolution pixels (columns
    beyond the outer feet take the nearest foot's gap). Pixel values are copied exactly, never resampled. The strip the

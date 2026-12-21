@@ -2,7 +2,7 @@
 phase: SC5_evening_and_set_extension
 title: Evening and set extension — the shadow ratio, the remembered Even background switch with a photo's override, the set's outline on the wide plate carried to each photo, and what lies outside the set replaced by its continuation
 difficulty: high
-projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED; L1–L29 folded in Amendments v2 by the orchestrator; L30 owner card 1; no new round)
+projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED; L1–L29 folded in Amendments v2 by the orchestrator; L30 owner card 1 answered Yes (N17); no new round)
 implementer: default
 depends_on: [SC4_decisions_and_audit]
 ---
@@ -167,6 +167,9 @@ proposed routing is accepted; the binding wording:
   `InvalidData`; `rev + 1`; `studio_changed`; add it as a C4(b) case. L28: `effective_evening(over: Option<bool>,
   pinned: Option<bool>, switch: bool)`, `None` for pinned in SC5. L29: command rows tested in the suite through the
   service; `ne_tests.rs` only if a command adds logic.
-- **L30 (owner card 1, evening under the feet):** see the decision line below.
+- **L30 (owner card 1 → Yes, N17, 2026-12-21).** Evening also writes `zone ∧ ¬piece_now` (the rebuilt roller regions and
+  the vacated strip; the protection the contact shadow already has); the 0.5 % ring around the piece stays protected.
+  C2(a) adds: with rollers removed under a darker floor, the rebuilt roller regions' linear Y is within 3 % of the
+  evened open floor.
 
 ## Review log
