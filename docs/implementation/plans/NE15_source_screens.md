@@ -8,7 +8,7 @@ depends_on: [NE11_looks_settings, NE14_readiness_and_redevelop]
 ---
 # NE15 — Source screens (book `10K` ND11, ND12, §What the photographer gets 7; `10M` MC-ND14 §2, §4)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex [run on Claude Opus, `implementer: opus`]; Development + readiness cards, session source switch, Develop natively / Re-develop, Capture One needed tile; 12 tests on 10 rows, gate green)
+**Tracker:** CHANGES_REQUESTED (2026-12-21, opus; review r1: one B4 finding, the workspace tests exit 1 on 185 unhandled rejections from the new export listener in `useRenderErrors`; all 10 rows verified correct)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE11_looks_settings.md` and `plans/NE14_readiness_and_redevelop.md` read APPROVED.)
@@ -111,3 +111,16 @@ None.
   needs `ResizeObserver`, which broke 25 existing Settings test files).
 - **Gate:** `npm run build` 0 · `npm run typecheck` 0 · `npm test` 364 files / 2 514 tests green (first run 65 failures in
   25 files from the form placement; fixed; those 25 files re-run green).
+
+### Review r1 (2026-12-21, opus): CHANGES_REQUESTED
+- **Checks:** perimeter of `3d18ac26` equals the declared files (15). `npm run typecheck` 0; the three NE15 files 12/12
+  green; `vitest run src/features/settings src/features/workspace` 773/773 tests passed but **185 unhandled errors, exit 1**.
+- **F1 (B4, route: production):** `useRenderErrors` (`PhotoTile.tsx` ~L426) calls `void onExportProgress(...)`; with no
+  Tauri bridge (21 existing workspace test files that render `WorkspacePage`) `listen` rejects (`transformCallback` of
+  undefined) unhandled, so `npm test` exits 1. Fix: handle the subscription's failure in the hook, then one full
+  `npm test` with its exit code recorded. Files: `PhotoTile.tsx` (and `services/export.ts` only if needed).
+- **Verified correct:** C1(a)–C5(a) at their boundaries (exact patch, exact summary sentence, exact dialog sentence and
+  call, exact id lists per action, the tile's sentence and button); the backend merges `development` per field; the
+  export emits `capture_one_needed`; assumptions consistent with MC-ND14 §1–§4; H1–H8 hold; guide updated.
+- **Notes (backlog):** session source inferred from photos; `capture_one_needed` inferred per session run and kept in
+  memory only; cards sit under the page's sticky Save footer; NE11/NE13/NE14 carried notes still open.
