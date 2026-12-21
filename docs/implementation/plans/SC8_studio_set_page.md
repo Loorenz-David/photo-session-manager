@@ -8,7 +8,7 @@ depends_on: [NE19_chart_card, SC7_studio_calibration]
 ---
 # SC8 — The Studio set page (book `10L` §Design "Settings › Studio set", §Owed 2, SR17; `08E` kit rules; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus: fix 1 — SC8-R1-B1: `paths.plates()` added to `asset_scope_dirs`, `/d/plates` to `cr15_c1a`, guide row in `02_architecture.md` lists the scoped folders; `psm-desktop` 203/203, clippy, fmt, typecheck green)
+**Tracker:** APPROVED (2026-12-21, opus: re-review r2 — fix `107edc9f` touched only `lib.rs`, the guide row and this plan's tracker/log; SC8-R1-B1 resolved: `plates` is in `asset_scope_dirs` and pinned by `cr15_c1a`; `psm-desktop` 203/203, clippy, fmt, typecheck green; no new findings)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE19_chart_card.md` and `plans/SC7_studio_calibration.md` read APPROVED.)
@@ -215,3 +215,14 @@ comment names the folders. `cr15_c1a_asset_scope_has_previews_templates_and_quic
 `docs/guide/02_architecture.md` names every scoped folder. `tauri.conf.json` keeps `scope: []` (the scope is only the
 runtime list, `cr15_c1b`). Checks: `cargo test -p psm-desktop` 203/203 (incl. `cr15_` 2/2), clippy `-D warnings`,
 `fmt --check`, typecheck green; full suite not run (no shared code changed).
+
+### 2026-12-21 — re-review r2 (reviewer, Claude Opus) — APPROVED
+**Perimeter.** `git show --stat 107edc9f`: `apps/desktop/src-tauri/src/lib.rs`, `docs/guide/02_architecture.md`, this
+plan (tracker line + Review log). All allowed by SC8-R1-B1. Later commits: the fix handoff and this re-review prompt only.
+**SC8-R1-B1 resolved as written.** `asset_scope_dirs` ends with `paths.plates()` (= `<data>/plates`, `paths.rs`);
+`PlateFiles::analysis_path` puts `<plate>-analysis-<key>.png` beside the plate copy under that folder, and the setup
+allows each listed folder recursively (`allow_directory(dir, true)`), so the `preview_path` that `OutlineDialog` loads is
+now readable. `cr15_c1a` expects `/d/plates` in the exact list; `cr15_c1b` (only the list is allowed) unchanged.
+The guide row names all six folders. **Checks (once each, foreground):** `cargo test -p psm-desktop` 203/203 (incl.
+`cr15_` 2/2); clippy `-D warnings` exit 0; `fmt --check` exit 0; `npm run typecheck` exit 0. No UI file changed.
+**Triage:** no blocking item remains. **Notes:** none new (r1's three stay in the backlog).
