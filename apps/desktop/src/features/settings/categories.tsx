@@ -17,6 +17,8 @@ export const CATEGORIES: { id: SettingsSection; label: string }[] = [
   { id: 'shooting-templates', label: 'Shooting templates' },
   // NE11 (book 10K §Design 4): Settings › Looks, directly after the templates that pick a look.
   { id: 'looks', label: 'Looks' },
+  // SC8 (book 10L §Design): Settings › Studio set, directly after Looks.
+  { id: 'studio-set', label: 'Studio set' },
   { id: 'dimensions', label: 'Dimensions' },
   // MT2 (book 10I MC-MT5): the measuring tape, after Dimensions.
   { id: 'tape', label: 'Tape' },

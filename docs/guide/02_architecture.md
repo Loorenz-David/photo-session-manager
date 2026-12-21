@@ -541,6 +541,19 @@ revision, so following rows get `calibration` jobs and are cleaned again; pinned
 `calibration.shadow rev= photos=[…] contacts= radius_px= density= rms= per_photo_rms=[…]`, `calibration.white set= rev=
 plate=<id|typed> rgb= spread=`, and warnings `calibration.refused what=<roller|shadow|white> reason= …`.
 
+**Settings › Studio set (SC8; book `10L` §Design, SR17).** A kit page (`features/settings/studio/StudioSetPage.tsx`,
+category `studio-set` after `looks`) over the one read `qk.studio()`: `WidePlateCard` (the set's wide plate and its
+time; Take / Retake wide plate = `plateArm(open session)`, a second click while armed = `plateArmCancel`; Edit outline…
+→ `OutlineDialog`, NE17's `FourPointHandles` with any number of points over the frame, Save = `studioSetOutline`
+fractions), `RollerKindsCard` + `RollerKindDialog` (a save sends the kind's `params` back so its calibration stays;
+Calibrate = `rollerKindCalibrate` on a photo of the open session), `MethodsCard` (the set's methods, the anticipated
+ones disabled with "Later"; no reorder while one method is active) + `ContactShadowDialog`, `EveningCard` (the switch,
+the reference white as a swatch, Measure, Set… as a `#RRGGBB` converted to linear RGB). Every write's answer is
+written to `qk.studio()` (`useStudio.ts` `studioAnswered`). The template shot editor (`TemplatesSection`) has the
+**Clean-up** group: Remove rollers, Replace what is outside the set and the four margins (0…50 %, all 0 = none) through
+`setShotCleanup` / `setAddedShotCleanup` / `setRuleShotCleanup` (a set's type shot: "Unchanged" or its own values).
+The Advanced fields (registration thresholds, texture limit) are not built: the settings command does not carry `studio`.
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

@@ -8,7 +8,7 @@ depends_on: [NE19_chart_card, SC7_studio_calibration]
 ---
 # SC8 — The Studio set page (book `10L` §Design "Settings › Studio set", §Owed 2, SR17; `08E` kit rules; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED except C7(a) — BLOCKED on a plan defect (2026-12-21, opus: Tasks 1–6 and 8 built, rows C1(a)–C6(b) each with a UI test, 14/14; build, typecheck, `npm test` 375 files green; Task 7 / C7(a) not built: the `settings_set` / `settings_get` command carries no `studio` block and core refuses `studio.surround`)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE19_chart_card.md` and `plans/SC7_studio_calibration.md` read APPROVED.)
@@ -109,3 +109,33 @@ None.
   this page), C4(a) and C5(b) re-scoped. The criteria count is unchanged.
 
 ## Review log
+
+### 2026-12-21 — implement r1 (implementer, Claude Opus)
+**Built.** Settings › **Studio set** (category `studio-set` straight after Looks; `StudioSetPage` with the cards Wide
+plate, Rollers, Removing rollers, Background over the one read `qk.studio()`; every write's answer is kept with
+`studioAnswered`). `WidePlateCard`: "Wide plate · HH:MM" + Retake wide plate, or "No wide plate yet" + Take wide plate;
+`plateArm(open session)`, armed → "Next shot is the wide plate…" and a second click `plateArmCancel()`; no session →
+disabled + "Open a session to take it"; the N14 note; Edit outline… (disabled without a wide plate) → `OutlineDialog`
+(NE17's `FourPointHandles` with any number of points; click an edge to add, Backspace/Delete removes down to three,
+arrows nudge; Save → `studioSetOutline(fractions)`). `RollerKindsCard` + `RollerKindDialog` (name, height mm, threshold,
+"Found by" chips in fixed order; Save → `rollerKindSave` with the kind's `params` sent back; Add → `rollerKindCreate` then
+the photo chooser; Calibrate → `rollerKindCalibrate(kind, photo)`, a refusal's sentence in the dialog). `MethodsCard`
+(the set's methods, then Clean plate per shot and AI fill `aria-disabled` with "Later"; no move control) +
+`ContactShadowDialog` (≥ 3 photos, else the confirm is disabled with "Choose at least three"). `EveningCard` (the Even
+background switch with its note; reference white swatch; Measure from the wide plate, disabled without a wide plate;
+Set… a `#RRGGBB` colour converted to linear RGB). Template shot editor: the **Clean-up** group (Remove rollers, Replace
+what is outside the set, four margins 0…50 %, all 0 → `margins: null`, only non-zero sides sent) on the Original's shots
+(`setShotCleanup`), a set's added shots (`setAddedShotCleanup`) and a set's type shots ("Unchanged" / "Own values ·
+Unchanged" → `setRuleShotCleanup`). Guide 01 and 02 updated.
+**Not built — plan defect (Task 7, row C7(a)).** The Advanced fields cannot be saved or read through the app:
+`apps/desktop/src-tauri/src/commands/settings.rs` `SettingsPatchDto` has no `studio` field (serde drops it silently, so
+`settingsSet({studio: …})` would save nothing), `SettingsDto` has no `studio` (the current values cannot be shown), and
+`crates/core/src/services/settings.rs` accepts only `studio.registration.*` (it refuses `studio.surround.max_texture`).
+The plan's perimeter has no Rust file and the phase's closing gate is the screen-phase one. Fix: add `studio` to both
+DTOs (+ bindings) and accept `surround.max_texture` in the core settings merge, then build Task 7.
+**Assumptions.** See the handoff (labels, outline default, colour entry, calibrated rule, photo chooser).
+**Deviations.** `SettingsNav.tsx` (the `SettingsSection` union gains `'studio-set'`, compiler-required);
+`va1_shell.test.tsx`, `t1_settings_drawer.test.tsx` (their exact category lists gain "Studio set"; they failed only
+because of the declared category). The wide plate's picture is not under the outline (no command serves it); the
+contact shadow's current radius and strength are not shown (`StudioView` does not carry the calibration).
+

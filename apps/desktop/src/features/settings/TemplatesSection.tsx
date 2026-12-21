@@ -10,14 +10,16 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ChoiceSelect, type Choice } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/settings-kit';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import { ANSWERED_WITHOUT_REV, Lane, registerLane } from '@/lib/instant/lane';
 import { freshRead, keptOrRead, publishShown, qk, reads, templateWritten, useWindowQuery, writeAnswer, writeChanged } from '@/lib/query';
 import type { Pending } from '@/lib/instant/pending';
 import {
   addContainer, createTemplate, deleteTemplate, pickExampleFiles,
-  removeContainer, reorderContainers, setAddedShotLook, setExample, setLabel, setPresets, setRuleShotLook, setShootingOrder, setShotLook,
-  type Presets, type Template, type TemplateSummary,
+  removeContainer, reorderContainers, setAddedShotCleanup, setAddedShotLook, setExample, setLabel, setPresets, setRuleShotCleanup, setRuleShotLook,
+  setShootingOrder, setShotCleanup, setShotLook,
+  type CleanupPreset, type Presets, type Template, type TemplateSummary,
 } from '@/services/templates';
 import {
   templateRuleShotAdd, templateRuleShotExampleSet, templateRuleShotLabelSet, templateRuleShotPresetsSet, templateRuleShotRemove,
@@ -48,6 +50,76 @@ type LookField = { value: string; choices: Choice[]; onChange: (value: string) =
 const MAIN_LOOK = "Settings' main look";
 const UNCHANGED = 'unchanged';
 const lookOf = (value: string): number | null => (value === '' ? null : Number(value));
+
+/**
+ * SC8 Task 6 (book `10L` §Domain model, `10M` MC-SR13 §1): a shot's Clean-up group — Remove rollers, Replace what is
+ * outside the set, and Frame beyond the edge (four margins, 0…50 % of the frame; all 0 = off). `value` is the shot's
+ * effective clean-up (`null`: all on, no margins). On a set's type shot `unchanged` says whether it follows the
+ * Original's; `onUseOriginal` makes it follow again.
+ */
+type CleanupField = { value: CleanupPreset | null; onChange: (next: CleanupPreset) => void; unchanged?: boolean; onUseOriginal?: () => void };
+type Side = 'left' | 'right' | 'top' | 'bottom';
+const SIDES: { side: Side; label: string }[] = [{ side: 'left', label: 'Left' }, { side: 'right', label: 'Right' }, { side: 'top', label: 'Top' }, { side: 'bottom', label: 'Bottom' }];
+/** MC-SR13 §1: a margin is at most half the frame. */
+const MAX_MARGIN = 0.5;
+const ALL_ON: CleanupPreset = { rollers: true, set_extension: true, margins: null };
+const marginOf = (preset: CleanupPreset | null, side: Side) => preset?.margins?.[side] ?? 0;
+/** The margins as saved: only the sides that are not 0; none (`null`) when all are 0 (off). */
+function marginsSaved(margins: Record<Side, number>): CleanupPreset['margins'] {
+  const kept = Object.fromEntries(SIDES.map(({ side }) => [side, margins[side]] as const).filter(([, value]) => value !== 0));
+  return Object.keys(kept).length === 0 ? null : kept;
+}
+/** A sent clean-up as the template shows it (absent margins = none). */
+const shownCleanup = (next: CleanupPreset) => ({ ...next, margins: next.margins ?? null });
+/** Two clean-ups mean the same (absent = all on, no margins). */
+function sameCleanup(a: CleanupPreset | null | undefined, b: CleanupPreset | null | undefined): boolean {
+  const [x, y] = [a ?? ALL_ON, b ?? ALL_ON];
+  return x.rollers === y.rollers && x.set_extension === y.set_extension && SIDES.every(({ side }) => marginOf(x, side) === marginOf(y, side));
+}
+
+/** One margin in % (0…50): saved when the field is left or Enter is pressed; above 50 it says "At most 50 %" and nothing is sent. */
+function MarginField({ label, value, number, onSave }: { label: string; value: number; number: number; onSave: (fraction: number) => void }) {
+  const shown = String(Math.round(value * 1000) / 10);
+  const [draft, setDraft] = useState(shown);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => { setDraft(shown); setProblem(null); }, [shown]);
+  const commit = () => {
+    const percent = draft.trim() === '' ? 0 : Number(draft);
+    if (!Number.isFinite(percent) || percent < 0) { setProblem('From 0 to 50 %'); return; }
+    if (percent > MAX_MARGIN * 100) { setProblem('At most 50 %'); return; }
+    setProblem(null);
+    const fraction = Math.round(percent * 10) / 1000;
+    if (fraction !== value) onSave(fraction);
+  };
+  return <label className="template-margin" style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+    <span>{label}</span>
+    <Input type="number" min={0} max={50} step={1} inputMode="decimal" aria-label={`${label} margin container ${number}`} value={draft} style={{ width: 64 }}
+      aria-invalid={problem !== null || undefined}
+      onChange={event => { setDraft(event.target.value); setProblem(null); }} onBlur={commit}
+      onKeyDown={event => { if (event.key === 'Enter') commit(); }} />
+    <span aria-hidden>%</span>
+    {problem && <span role="alert" className="template-margin-problem" style={{ color: 'var(--danger-700)', width: '100%' }}>{problem}</span>}
+  </label>;
+}
+
+function CleanupGroup({ field, number }: { field: CleanupField; number: number }) {
+  const value = field.value ?? ALL_ON;
+  const margins = Object.fromEntries(SIDES.map(({ side }) => [side, marginOf(value, side)])) as Record<Side, number>;
+  const send = (patch: Partial<CleanupPreset>) => field.onChange({ rollers: value.rollers, set_extension: value.set_extension, margins: marginsSaved(margins), ...patch });
+  return <fieldset className="template-cleanup" aria-label={`Clean-up container ${number}`} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <legend className="template-control-label">Clean-up</legend>
+    {field.unchanged !== undefined && (field.unchanged
+      ? <span className="template-cleanup-state">Unchanged</span>
+      : <span className="template-cleanup-state">Own values · <button type="button" className="set-line-original" onClick={field.onUseOriginal}>Unchanged</button></span>)}
+    <Switch label="Remove rollers" checked={value.rollers} onChange={on => send({ rollers: on })} />
+    <Switch label="Replace what is outside the set" checked={value.set_extension} onChange={on => send({ set_extension: on })} />
+    <span className="template-control-label">Frame beyond the edge</span>
+    <div className="template-margins" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      {SIDES.map(({ side, label }) => <MarginField key={side} label={label} value={margins[side]} number={number}
+        onSave={fraction => send({ margins: marginsSaved({ ...margins, [side]: fraction }) })} />)}
+    </div>
+  </fieldset>;
+}
 
 /**
  * CR22 (book 11 "Instant actions, one standard" decision 3, "the template editor's saves"; `master_plan_corrections.md`
@@ -210,11 +282,11 @@ type OwnInSet = { name: string | null; description: string | null; example: bool
  * the set has its own photo.
  */
 function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemove, mark, typeInRule = false, onBringBack,
-  own, onUseOriginal, comparison, onCompare, onUncompare, look }:
+  own, onUseOriginal, comparison, onCompare, onUncompare, look, cleanup }:
   { container: Container; order: Order; onPresets: (presets: Presets) => void;
     onLabel: (name: string, description: string) => void; onReplace: () => void; onRemove: () => void;
     mark?: Mark; typeInRule?: boolean; onBringBack?: () => void; own?: OwnInSet; onUseOriginal?: () => void;
-    comparison?: Comparison; onCompare?: () => void; onUncompare?: () => void; look?: LookField }) {
+    comparison?: Comparison; onCompare?: () => void; onUncompare?: () => void; look?: LookField; cleanup?: CleanupField }) {
   const leftOut = mark === 'left_out';
   // CR10 RE6: in a set every card but a left-out one can be dragged (the service decides whether the order becomes own).
   const sortable = useSortable({ id: container.id, disabled: leftOut });
@@ -248,7 +320,7 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
     {leftOut
       ? <Button type="button" variant="outline" size="sm" aria-label={`Bring back ${title}`} onClick={onBringBack}>Bring back</Button>
       : <TemplateCardBody container={container} order={order} title={title} zoom={zoom} setZoom={setZoom} replaceable={editable}
-        onPresets={onPresets} onReplace={onReplace} onPosition={cancelZoom} comparison={comparison} onUncompare={onUncompare} look={look} />}
+        onPresets={onPresets} onReplace={onReplace} onPosition={cancelZoom} comparison={comparison} onUncompare={onUncompare} look={look} cleanup={cleanup} />}
     {!leftOut && own?.example && <Button type="button" variant="link" size="sm" className="template-use-original" onClick={onUseOriginal}>Use the Original's photo</Button>}
   </article>;
 }
@@ -269,10 +341,10 @@ function ComparedShot({ comparison, onUncompare, onShown }: { comparison: Compar
   </div>;
 }
 
-function TemplateCardBody({ container, order, title, zoom, setZoom, replaceable, onPresets, onReplace, onPosition, comparison, onUncompare, look }:
+function TemplateCardBody({ container, order, title, zoom, setZoom, replaceable, onPresets, onReplace, onPosition, comparison, onUncompare, look, cleanup }:
   { container: Container; order: Order; title: string; zoom: number; setZoom: (zoom: number) => void; replaceable: boolean;
     onPresets: (presets: Presets) => void; onReplace: () => void; onPosition: () => void;
-    comparison?: Comparison; onUncompare?: () => void; look?: LookField }) {
+    comparison?: Comparison; onUncompare?: () => void; look?: LookField; cleanup?: CleanupField }) {
   // CR12 CP5a: with a comparison, both results sit together under the two pictures, each from what its picture shows.
   const [ownShown, setOwnShown] = useState<PresetShown>({ frame: INITIAL_FRAME, position: container.presets.frame_position });
   const [otherShown, setOtherShown] = useState<PresetShown>({ frame: INITIAL_FRAME, position: comparison?.other_shot.presets.frame_position ?? container.presets.frame_position });
@@ -322,6 +394,7 @@ function TemplateCardBody({ container, order, title, zoom, setZoom, replaceable,
           onValueChange={look.onChange} />
       </>}
     </div>
+    {cleanup && <CleanupGroup field={cleanup} number={container.final_no} />}
   </>;
 }
 
@@ -585,6 +658,20 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       },
     };
   };
+  /** SC8 Task 6: a set's type shot: "Unchanged" (the Original's clean-up) or its own values. */
+  const ruleCleanup = (ruleId: number, container: Container, original: Container | undefined): CleanupField => {
+    const base = original?.presets.cleanup ?? null;
+    const own = (inherit: boolean, next: CleanupPreset | null) => void ruleChange(id => setRuleShotCleanup(ruleId, container.id, inherit, next, id), {
+      key: `rule-cleanup:${ruleId}:${container.id}`,
+      predict: stored => withShot(stored, ruleId, container.id, shot => ({ ...shot, container: { ...shot.container, presets: { ...shot.container.presets, cleanup: inherit ? (base ?? undefined) : next ? shownCleanup(next) : undefined } } })),
+    });
+    return {
+      value: container.presets.cleanup ?? null,
+      unchanged: sameCleanup(container.presets.cleanup, base),
+      onChange: next => own(false, next),
+      onUseOriginal: () => own(true, null),
+    };
+  };
   const ruleCard = (ruleId: number, shot: RuleShot) => {
     const container = shot.container;
     if (shot.mark === 'added') {
@@ -604,6 +691,13 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
           onChange: value => void ruleChange(id => setAddedShotLook(container.id, lookOf(value), id), {
             key: `shot-look:${container.id}`,
             predict: stored => withShot(stored, null, container.id, shot => ({ ...shot, container: { ...shot.container, presets: { ...shot.container.presets, look: lookOf(value) ?? undefined } } })),
+          }),
+        }}
+        cleanup={{
+          value: container.presets.cleanup ?? null,
+          onChange: next => void ruleChange(id => setAddedShotCleanup(container.id, next, id), {
+            key: `shot-cleanup:${container.id}`,
+            predict: stored => withShot(stored, null, container.id, shot => ({ ...shot, container: { ...shot.container, presets: { ...shot.container.presets, cleanup: shownCleanup(next) } } })),
           }),
         }} />;
     }
@@ -629,7 +723,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
         })),
       })}
       onRemove={() => set(true, container.presets)} onBringBack={() => set(false, container.presets)}
-      look={ruleLook(ruleId, container, original)} />;
+      look={ruleLook(ruleId, container, original)} cleanup={ruleCleanup(ruleId, container, original)} />;
   };
   const remove = (container: Container) => { void change(() => removeContainer(container.id).then(t => { refreshList(); return t; })); };
   const deleteCurrent = async () => {
@@ -693,6 +787,13 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
                 onChange: value => void change(id => setShotLook(container.id, lookOf(value), id), {
                   key: `look:${container.id}`,
                   predict: stored => withContainer(stored, container.id, c => ({ ...c, presets: { ...c.presets, look: lookOf(value) ?? undefined } })),
+                }),
+              }}
+              cleanup={{
+                value: container.presets.cleanup ?? null,
+                onChange: next => void change(id => setShotCleanup(container.id, next, id), {
+                  key: `cleanup:${container.id}`,
+                  predict: stored => withContainer(stored, container.id, c => ({ ...c, presets: { ...c.presets, cleanup: shownCleanup(next) } })),
                 }),
               }} />)}
             <div className="template-add-tile">
