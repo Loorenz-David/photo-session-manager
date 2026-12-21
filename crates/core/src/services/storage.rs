@@ -1365,16 +1365,25 @@ impl StorageService {
     }
 
     /// NE13 (MC-ND12 §5): `(RAW path key, key12)` of every analysis key a pinned photo
-    /// references; its derived files are not candidates.
+    /// references; its derived files are not candidates. SC6 (projection L10): nor are the
+    /// decision file and shadow field of every row's current `decision_key` (a pinned row's
+    /// is its pinned one).
     fn pinned_derived(&self) -> Result<HashSet<(String, String)>> {
         let Some(develop) = &self.develop else {
             return Ok(HashSet::new());
         };
+        let mut decisions = Vec::new();
+        self.store.transaction(&mut |tx| {
+            decisions = tx.cleanup_decision_keys()?;
+            Ok(())
+        })?;
         Ok(develop
             .pinned_mask_rows()?
             .into_iter()
-            .filter(|(_, _, key, _)| key.len() >= 12)
-            .map(|(_, raw, key, _)| (path_key(&raw), key[..12].to_string()))
+            .map(|(_, raw, key, _)| (raw, key))
+            .chain(decisions)
+            .filter(|(_, key)| key.len() >= 12)
+            .map(|(raw, key)| (path_key(&raw), key[..12].to_string()))
             .collect())
     }
 

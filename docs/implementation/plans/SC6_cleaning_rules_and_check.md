@@ -8,7 +8,7 @@ depends_on: [SC5_evening_and_set_extension]
 ---
 # SC6 — Cleaning rules and Check clean-up (book `10M` MC-SR11, MC-SR12, MC-SR7 §6; R-N7; `10L` SR7, SR10, SR12, SR17, SRS7; M-SR5, M-SR7, M-SR12, M-SR13; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, claude opus as implementer (prompt actor codex) — sc6_rules 22/22, studio_cleanup sc6_ units 43/43, workspace 5 387 tests: 5 310 green in one run + the 77 camera-process load-flake tests green alone; clippy, fmt, typecheck, npm 2 544/2 544 green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC5_evening_and_set_extension.md` reads APPROVED.)
@@ -222,3 +222,23 @@ Ledger: `handoffs/reviewer/handoff_SC6_cleaning_rules_and_check_projection_r0.md
 - **L25** Note only (backlog): a set rename moves `studio_sets.rev` and re-decides following photos.
 
 ## Review log
+- **2026-12-21, claude opus (implementer role; the prompt names actor codex), implement r1.** Built: `applies_to` →
+  `Parts` (native ∧ main/unreviewed ∧ enabled ∧ the preset part) read in every resolve, so reclassification moves the
+  render key; the `photo_cleanup` row stamped with the active set in the arrival's transaction (copy and became-native
+  rows by L19); jobs with a `cause` (arrival after `place_arrival`, reclassified through one seam in
+  `History::record_held`/`reverse` → `DevelopHook::classification_changed`, set_changed on kind/methods/outline/white/
+  evening switch/new plate, manual, copied, became_native); the job's gate (`skip_reason`) and its trace lines;
+  registration and decisions on the stamped set; pinning at confirmation (`pinned`, `pinned_evening`) and a person's job
+  re-deciding a pinned row on its pinned plate and evening (L8); the four person actions through
+  `DevelopService::cleanup_action` (one `StepKind::Cleanup` step, retouch in the action's transaction, L24 no counters
+  where clean-up does not apply) plus the `cleanup_set_enabled` command; `status_of`, `similar_colour`, the
+  `mask_untrusted` row; `PublishPreviewItem.cleanup_check` and the last summary line; decision files of current keys
+  kept by the budget; `Readiness.cleanup_p95_ms`. Assumptions: `none_found` decisions read as `"off"` in the render key
+  (MC-ND10 "effective"; no second render per arrival, NE tests unchanged); studio changes are detected at save time
+  (delegated choice); a set rename queues nothing (L25 note only); candidate `hue_share`/`shape` = the merged
+  confidence when that finder found it, else `-`; `why` = `mark`/`mask_untrusted`/`location`/`threshold`; the Tauri
+  publish and readiness DTOs are unchanged (the summary text carries the line). Deviations: the arrival-time
+  `studio_cleanup` row left `queue_native_develop` (L3); `place_arrival` returns the photos it reclassified; SC2·C7(a)'s
+  fixture also sets `photo_cleanup.pinned` (L4); P01's schema list and CR32's allowed list gained the new columns and
+  the storage read; `bridge.ts` needed no change (`develop_changed` already invalidates `cleanup`). C7(a)'s two reasons
+  are written onto a really decided row by SQL (the boundary is the publish).

@@ -119,7 +119,7 @@ fn cleanup_row(
     .map_err(db)
 }
 
-const CLEANUP_COLUMNS: &str = "photo_id,set_id,enabled,marks,decision_key,result_hash,status,reasons,found,methods,plate_id,wide_plate_id,calibration_rev,engine,rev,updated_at,even_override";
+const CLEANUP_COLUMNS: &str = "photo_id,set_id,enabled,marks,decision_key,result_hash,status,reasons,found,methods,plate_id,wide_plate_id,calibration_rev,engine,rev,updated_at,even_override,pinned,pinned_evening";
 
 fn photo_cleanup_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PhotoCleanup> {
     let status: Option<String> = r.get(6)?;
@@ -143,6 +143,8 @@ fn photo_cleanup_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PhotoCleanup> {
         engine: r.get(13)?,
         rev: r.get(14)?,
         updated_at: r.get(15)?,
+        pinned: r.get::<_, i64>(17)? != 0,
+        pinned_evening: r.get::<_, Option<i64>>(18)?.map(|v| v != 0),
     })
 }
 
@@ -156,6 +158,162 @@ pub(super) fn photo_cleanup_of(conn: &Connection, photo_id: i64) -> Result<Optio
     )
     .optional()
     .map_err(db)
+}
+
+// ---- SC6 (book `10M` MC-SR11 §3–§6; projection L3, L4, L6, L19, L20, L22)
+
+/// The causes a person's action gives a `studio_cleanup` job (L8: such a job reaches a pinned
+/// photo). A waiting job takes a person's cause over an automatic one, so the action is never
+/// absorbed into a job that would skip the photo.
+pub const PERSON_CAUSES: [&str; 2] = ["manual", "reclassified"];
+
+/// One durable `studio_cleanup` row for `photo_id` with its `cause` (L20), unless one is already
+/// queued (its cause then becomes `cause` when that is a person's). A running row does not count:
+/// its decision read the inputs before this change. Returns whether a row was written.
+pub(super) fn queue_cleanup_job(
+    conn: &Connection,
+    photo_id: i64,
+    cause: &str,
+    at: i64,
+) -> Result<bool> {
+    let waiting: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM jobs WHERE kind='studio_cleanup' AND target=?1 AND status='queued' ORDER BY id LIMIT 1",
+            [photo_id.to_string()],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    let payload = json_text(&serde_json::json!({
+        "photo_id": photo_id,
+        "lane_purpose": LanePurpose::StudioCleanup,
+        "gen": 0,
+        "cause": cause,
+    }))?;
+    if let Some(id) = waiting {
+        if PERSON_CAUSES.contains(&cause) {
+            conn.execute(
+                "UPDATE jobs SET payload=?2,updated_at=?3 WHERE id=?1",
+                params![id, payload, at],
+            )
+            .map_err(db)?;
+        }
+        return Ok(false);
+    }
+    conn.execute(
+        "INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('studio_cleanup',?1,?2,'queued',0,?3,?3,?3)",
+        params![photo_id.to_string(), payload, at],
+    )
+    .map_err(db)?;
+    Ok(true)
+}
+
+/// MC-SR11 §4 (L3, L19): a native photo's row, written in the transaction that makes it native
+/// (arrival, a session or photo switched to native): stamped with the active set (none while no
+/// set exists, L20 `no_set`), clean-up on, no marks. An existing row is left as it is.
+pub(super) fn cleanup_row_for_native(conn: &Connection, photo_id: i64, at: i64) -> Result<()> {
+    let set = active_set(conn)?.map(|s| s.id);
+    conn.execute(
+        "INSERT INTO photo_cleanup(photo_id,set_id,enabled,marks,rev,updated_at) VALUES (?1,?2,1,'[]',0,?3) ON CONFLICT(photo_id) DO NOTHING",
+        params![photo_id, set, at],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// L19: a copy's row takes the original's set, switch, evening override and marks, never its
+/// pins; its job is queued (`copied`) when the copy is native.
+pub(super) fn copy_cleanup_row(conn: &Connection, original: i64, copy: i64, at: i64) -> Result<()> {
+    conn.execute(
+        "INSERT INTO photo_cleanup(photo_id,set_id,enabled,marks,even_override,rev,updated_at) SELECT ?2,set_id,enabled,marks,even_override,0,?3 FROM photo_cleanup WHERE photo_id=?1 ON CONFLICT(photo_id) DO UPDATE SET set_id=excluded.set_id,enabled=excluded.enabled,marks=excluded.marks,even_override=excluded.even_override,decision_key=NULL,result_hash=NULL,status=NULL,reasons='[]',found='[]',methods='[]',plate_id=NULL,wide_plate_id=NULL,calibration_rev=NULL,engine=NULL,pinned=0,pinned_evening=NULL,rev=0,updated_at=excluded.updated_at",
+        params![original, copy, at],
+    )
+    .map_err(db)?;
+    if super::develop::is_native(conn, copy)? {
+        cleanup_row_for_native(conn, copy, at)?;
+        queue_cleanup_job(conn, copy, "copied", at)?;
+    }
+    Ok(())
+}
+
+/// The person's clean-up inputs written on the photo's row (created when absent); `rev` moves on.
+pub(super) fn put_cleanup_inputs(
+    conn: &Connection,
+    photo_id: i64,
+    inputs: &psm_core::domain::studio::CleanupInputs,
+    at: i64,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO photo_cleanup(photo_id,set_id,enabled,marks,even_override,rev,updated_at) VALUES (?1,?2,?3,?4,?5,1,?6) ON CONFLICT(photo_id) DO UPDATE SET set_id=excluded.set_id,enabled=excluded.enabled,marks=excluded.marks,even_override=excluded.even_override,rev=rev+1,updated_at=excluded.updated_at",
+        params![
+            photo_id,
+            inputs.set_id,
+            i64::from(inputs.enabled),
+            json_text(&inputs.marks)?,
+            inputs.even_override.map(i64::from),
+            at
+        ],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// MC-SR11 §6 (L22), inside the confirmation's transaction: a native photo's row is pinned with
+/// its effective evening now (its override, else its set's switch; the active set's for a row
+/// without one). Its decision key, decision file and plate ids are the row's and stay as they
+/// are. A row already pinned is unchanged; a native photo without a row gets one, pinned.
+pub(super) fn pin_cleanup(conn: &Connection, photo_id: i64, at: i64) -> Result<()> {
+    if !super::develop::is_native(conn, photo_id)? {
+        return Ok(());
+    }
+    cleanup_row_for_native(conn, photo_id, at)?;
+    conn.execute(
+        "UPDATE photo_cleanup SET pinned=1,pinned_evening=COALESCE(even_override,(SELECT even_background FROM studio_sets WHERE id=photo_cleanup.set_id),(SELECT even_background FROM studio_sets WHERE active=1),0),rev=rev+1,updated_at=?2 WHERE photo_id=?1 AND pinned=0",
+        params![photo_id, at],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// MC-SR11 §3, §5 (L4): a `studio_cleanup` job (`cause`) for every following row of set
+/// `set_id` — not pinned, clean-up on, its photo native and `main` or `unreviewed` — stamped with
+/// that set, or with none while that set is the active one. `without_override`: only the rows
+/// whose evening follows the set's switch. Returns how many rows were queued.
+pub(super) fn queue_following(
+    conn: &Connection,
+    set_id: i64,
+    cause: &str,
+    without_override: bool,
+    at: i64,
+) -> Result<usize> {
+    let mut statement = conn
+        .prepare(
+            "SELECT c.photo_id FROM photo_cleanup c JOIN photo_develop d ON d.photo_id=c.photo_id JOIN photos p ON p.id=c.photo_id WHERE c.pinned=0 AND c.enabled=1 AND d.source='native' AND p.classification IN ('main','unreviewed') AND (c.set_id=?1 OR (c.set_id IS NULL AND EXISTS(SELECT 1 FROM studio_sets s WHERE s.id=?1 AND s.active=1))) AND (?2=0 OR c.even_override IS NULL) ORDER BY c.photo_id",
+        )
+        .map_err(db)?;
+    let ids: Vec<i64> = statement
+        .query_map(params![set_id, i64::from(without_override)], |r| r.get(0))
+        .map_err(db)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db)?;
+    drop(statement);
+    for id in &ids {
+        queue_cleanup_job(conn, *id, cause, at)?;
+    }
+    Ok(ids.len())
+}
+
+/// L10: `(RAW path, decision key)` of every row with decisions (pinned rows and every row's
+/// current key): their decision files are never storage candidates.
+pub(super) fn decision_keys(conn: &Connection) -> Result<Vec<(String, String)>> {
+    let mut statement = conn
+        .prepare("SELECT p.raw_path,c.decision_key FROM photo_cleanup c JOIN photos p ON p.id=c.photo_id WHERE c.decision_key IS NOT NULL ORDER BY c.photo_id")
+        .map_err(db)?;
+    statement
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(db)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db)
 }
 
 fn marks_write(conn: &Connection, photo_id: i64, marks: &[CleanupMark]) -> Result<()> {
@@ -487,14 +645,16 @@ impl StudioStore for SqliteStore {
     fn cleanup_set_evening(&self, photo_id: i64, on: Option<bool>, at: i64) -> Result<()> {
         self.research_transaction(|tx| {
             let conn = tx.conn();
-            let changed = conn.execute(
-                "UPDATE photo_cleanup SET even_override=?2,rev=rev+1 WHERE photo_id=?1",
-                params![photo_id, on.map(i64::from)],
-            ).map_err(db)?;
-            if changed == 0 { return Err(Error::NotFound(format!("clean-up row of photo {photo_id}"))); }
-            if conn.query_row("SELECT 1 FROM jobs WHERE kind='studio_cleanup' AND target=?1 AND status IN ('queued','running') LIMIT 1", [photo_id.to_string()], |_| Ok(())).optional().map_err(db)?.is_none() {
-                super::develop::insert_develop_job(conn, "studio_cleanup", photo_id, LanePurpose::StudioCleanup, 0, at)?;
+            let changed = conn
+                .execute(
+                    "UPDATE photo_cleanup SET even_override=?2,rev=rev+1 WHERE photo_id=?1",
+                    params![photo_id, on.map(i64::from)],
+                )
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("clean-up row of photo {photo_id}")));
             }
+            queue_cleanup_job(conn, photo_id, "manual", at)?;
             Ok(())
         })
     }
@@ -775,25 +935,8 @@ impl StudioStore for SqliteStore {
                 params![photo_id, set_id, i64::from(on)],
             )
             .map_err(db)?;
-            if on
-                && conn
-                    .query_row(
-                        "SELECT 1 FROM jobs WHERE kind='studio_cleanup' AND target=?1 AND status IN ('queued','running') LIMIT 1",
-                        [photo_id.to_string()],
-                        |_| Ok(()),
-                    )
-                    .optional()
-                    .map_err(db)?
-                    .is_none()
-            {
-                super::develop::insert_develop_job(
-                    conn,
-                    "studio_cleanup",
-                    photo_id,
-                    LanePurpose::StudioCleanup,
-                    0,
-                    at,
-                )?;
+            if on {
+                queue_cleanup_job(conn, photo_id, "manual", at)?;
             }
             Ok(())
         })
@@ -852,23 +995,26 @@ impl StudioStore for SqliteStore {
         })
     }
 
+    fn queue_following_cleanup(
+        &self,
+        set_id: i64,
+        cause: &str,
+        without_override: bool,
+        at: i64,
+    ) -> Result<usize> {
+        self.research_transaction(|tx| {
+            queue_following(tx.conn(), set_id, cause, without_override, at)
+        })
+    }
+
     fn queue_following_registrations(&self, plate_id: PlateId, at: i64) -> Result<()> {
         self.research_transaction(|tx| {
             let conn = tx.conn();
-            if plate_by_id(conn, plate_id)?.is_none() {
-                return Err(Error::NotFound(format!("plate {plate_id}")));
-            }
-            let mut statement = conn.prepare(
-                "SELECT photo_id FROM photo_develop WHERE source='native' AND pin_state='following' ORDER BY photo_id"
-            ).map_err(db)?;
-            let ids: Vec<i64> = statement.query_map([], |r| r.get(0)).map_err(db)?
-                .collect::<rusqlite::Result<_>>().map_err(db)?;
-            drop(statement);
-            for id in ids {
-                if conn.query_row("SELECT 1 FROM jobs WHERE kind='studio_cleanup' AND target=?1 AND status IN ('queued','running') LIMIT 1", [id.to_string()], |_| Ok(())).optional().map_err(db)?.is_none() {
-                    super::develop::insert_develop_job(conn, "studio_cleanup", id, LanePurpose::StudioCleanup, 0, at)?;
-                }
-            }
+            let plate = plate_by_id(conn, plate_id)?
+                .ok_or_else(|| Error::NotFound(format!("plate {plate_id}")))?;
+            // SC6 (L4): the following rows of the plate's set (not pinned), whatever their
+            // develop pin state.
+            queue_following(conn, plate.set_id, "set_changed", false, at)?;
             Ok(())
         })
     }

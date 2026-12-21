@@ -36,6 +36,7 @@ use crate::{
             RenderPurpose, RenderSpec, ResolvedRecipe, SessionDevelop,
         },
         photo::{Classification, Photo},
+        studio::{CleanupInputs, CleanupPreset},
     },
     events::AppEvent,
     mechanisms::develop::{
@@ -43,6 +44,7 @@ use crate::{
         camera_key, canonical_bytes, counters_for, hash12, next_pin_state, reaches, render_key,
         resolve, resolved_hash, spec_render_key, validate_layer,
     },
+    mechanisms::studio_cleanup::applies_to,
     ports::{
         clock::Clock,
         develop::{
@@ -53,7 +55,7 @@ use crate::{
         store::{Store, StoreTx},
     },
     services::{
-        history::{DevelopChange, DevelopHook, History, Step, StepKind},
+        history::{CleanupStepState, DevelopChange, DevelopHook, History, Step, StepKind},
         looks::{ApprovedPicture, LookView, LooksService, MatchedState},
     },
 };
@@ -73,15 +75,30 @@ pub const HASH_PENDING: &str = "hash_pending";
 pub const CLEANUP_OFF: &str = "off";
 
 /// SC4 (MC-ND10 §1, MC-SR11 §1 with projection L4, L5): the effective clean-up of a photo — the
-/// decisions' result hash when the photo is native, its `photo_cleanup` row is enabled and the
-/// audit did not drop it; else `"off"`.
+/// decisions' result hash when clean-up applies to it (SC6: `applies_to`: native, `main` or
+/// `unreviewed`, its `photo_cleanup` row enabled) and the audit did not drop it; else `"off"`.
+/// So a reclassification changes the render key (MC-SR11 §2).
 fn effective_cleanup_in(tx: &dyn StoreTx, row: &PhotoDevelop) -> Result<String> {
     if row.source != DevelopSource::Native {
         return Ok(CLEANUP_OFF.into());
     }
-    Ok(tx
-        .photo_cleanup(row.photo_id)?
-        .and_then(|c| c.effective().map(str::to_owned))
+    let Some(cleanup) = tx.photo_cleanup(row.photo_id)? else {
+        return Ok(CLEANUP_OFF.into());
+    };
+    let classification = tx.photo(row.photo_id)?.classification;
+    if !applies_to(
+        row.source,
+        classification,
+        cleanup.enabled,
+        &CleanupPreset::default(),
+    )
+    .applies
+    {
+        return Ok(CLEANUP_OFF.into());
+    }
+    Ok(cleanup
+        .effective()
+        .map(str::to_owned)
         .unwrap_or_else(|| CLEANUP_OFF.into()))
 }
 
@@ -387,7 +404,7 @@ impl DevelopService {
     fn resolve_with(&self, photo_id: i64, queue: bool) -> Result<PhotoDevelop> {
         let row = self.get(photo_id)?;
         if row.pin_state == PinState::Pinned && row.resolved_json.is_some() {
-            return Ok(row);
+            return self.rekey_pinned(photo_id, queue);
         }
         self.cache_raw_info(&row)?;
         let queue = Queue {
@@ -409,6 +426,198 @@ impl DevelopService {
             Ok(())
         })?;
         self.get(photo_id)
+    }
+
+    /// SC6 (MC-SR11 §2, §6; MC-ND9 §6): a `pinned` photo keeps its stored recipe; only its render
+    /// key follows its effective clean-up, which moves only by a person's action on it (its
+    /// classification, its clean-up controls) or an audit (nothing automatic reaches its
+    /// clean-up row). A changed key is committed as an automatic change (`adjusted_gen`).
+    fn rekey_pinned(&self, photo_id: i64, queue: bool) -> Result<PhotoDevelop> {
+        let queue = Queue {
+            shadow: queue && self.shadow_previews(),
+            native: queue,
+        };
+        let at = self.clock.now_ms();
+        self.store.transaction(&mut |tx| {
+            let photo = tx.photo(photo_id)?;
+            let Some(before) = tx.photo_develop(photo_id)? else {
+                return Ok(());
+            };
+            let Some(hash) = before.resolved_hash.as_deref() else {
+                return Ok(());
+            };
+            let key = render_key(
+                hash,
+                &effective_cleanup_in(tx, &before)?,
+                RenderPurpose::Preview,
+            );
+            if before.render_key.as_deref() == Some(key.as_str()) {
+                return Ok(());
+            }
+            let mut after = before.state();
+            after.render_key = Some(key);
+            commit_in(tx, &photo, &before, &after, Origin::Automatic, queue, at)?;
+            Ok(())
+        })?;
+        self.get(photo_id)
+    }
+
+    // --- SC6: which photos are cleaned (book `10M` MC-SR11 §1–§3, §6) ---
+
+    /// MC-SR11 §2 (projection L2): after a step that changed these photos' classification
+    /// committed, each native photo's render key follows its effective clean-up (previews
+    /// re-render), and a photo clean-up applies to again gets a `studio_cleanup` job
+    /// (`reclassified`; the job reuses the decision file its key already has). A photo it does
+    /// not apply to is logged `cleanup.skipped`. Never fails the step.
+    pub fn follow_classification(&self, photo_ids: &[i64]) {
+        for &photo_id in photo_ids {
+            if let Err(error) = self.follow_one(photo_id, "reclassified") {
+                tracing::warn!(target: "psm::studio", photo_id, %error, "cleanup.follow_failed");
+            }
+        }
+    }
+
+    /// SC6 Task 3 (MC-SR11 §3, projection L3): an arrival placed by the template (or not): a
+    /// native photo clean-up applies to gets its job (`arrival`); one placed as Condition is
+    /// logged `cleanup.skipped why=condition`. Other photos the placement reclassified follow
+    /// [`Self::follow_classification`].
+    pub fn cleanup_after_arrival(&self, photo_id: i64, reclassified: &[i64]) {
+        if let Err(error) = self.follow_one(photo_id, "arrival") {
+            tracing::warn!(target: "psm::studio", photo_id, %error, "cleanup.follow_failed");
+        }
+        self.follow_classification(reclassified);
+    }
+
+    fn follow_one(&self, photo_id: i64, cause: &str) -> Result<()> {
+        let Some(row) = self.develop.photo_develop(photo_id)? else {
+            return Ok(());
+        };
+        if row.source != DevelopSource::Native {
+            return Ok(());
+        }
+        if cause != "arrival" {
+            match self.resolve(photo_id) {
+                Ok(_) => {}
+                Err(error) if not_resolvable(&error) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        let photo = self.store.photo(photo_id)?;
+        let at = self.clock.now_ms();
+        let mut queued = None;
+        self.store.transaction(&mut |tx| {
+            queued = None;
+            let Some(cleanup) = tx.photo_cleanup(photo_id)? else {
+                return Ok(());
+            };
+            let parts = applies_to(
+                row.source,
+                photo.classification,
+                cleanup.enabled,
+                &CleanupPreset::default(),
+            );
+            if parts.applies {
+                tx.queue_studio_cleanup(photo_id, cause, at)?;
+                queued = Some(None);
+            } else {
+                queued = Some(Some(skip_reason(photo.classification, cleanup.enabled)));
+            }
+            Ok(())
+        })?;
+        if let Some(Some(why)) = queued {
+            tracing::info!(target: "psm::studio", "cleanup.skipped photo={photo_id} why={why}");
+        }
+        Ok(())
+    }
+
+    /// SC6 Task 6 (MC-SR11 §6, MC-ND9 §2 and §4; projection L6, L7, L24): a person's clean-up
+    /// action on one photo — its switch, a mark, an unmark, its evening override — is "the person
+    /// writes the photo layer": `write` changes the photo's inputs, a `following` photo becomes
+    /// `look_pinned` by hand, and, when clean-up applies to the photo (before or after) and the
+    /// inputs changed, `retouch_gen` and its own session's `change_seq` move in this transaction
+    /// (a render key the action changes moves them through MC-ND9 §4 as any person's action);
+    /// the later automatic refresh moves `adjusted_gen` only. A native photo gets a
+    /// `studio_cleanup` job (`manual`; it reaches a pinned photo, L8). One undo step
+    /// (`StepKind::Cleanup`) when the inputs changed; `false` when nothing changed.
+    pub fn cleanup_action(
+        &self,
+        photo_id: i64,
+        label: &str,
+        write: &dyn Fn(&mut CleanupInputs) -> Result<()>,
+    ) -> Result<bool> {
+        crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), photo_id)?;
+        let row = self.get(photo_id)?;
+        if let Err(error) = self.cache_raw_info(&row)
+            && !not_resolvable(&error)
+        {
+            return Err(error);
+        }
+        let queue = Queue::of(self.shadow_previews());
+        let at = self.clock.now_ms();
+        let op = self.history.lock();
+        let mut done: Option<(i64, CleanupStepState, CleanupStepState, bool)> = None;
+        self.store.transaction(&mut |tx| {
+            done = None;
+            let photo = tx.photo(photo_id)?;
+            let before = tx
+                .photo_cleanup(photo_id)?
+                .map(|r| r.inputs())
+                .unwrap_or_default();
+            let mut after = before.clone();
+            write(&mut after)?;
+            if after == before {
+                return Ok(());
+            }
+            let develop_before = tx.photo_develop(photo_id)?;
+            tx.put_cleanup_inputs(photo_id, &after, at)?;
+            let (develop_after, retouched) = cleanup_commit_in(
+                tx,
+                self.engine.as_ref(),
+                &photo,
+                develop_before.as_ref(),
+                [before.enabled, after.enabled],
+                None,
+                queue,
+                at,
+            )?;
+            done = Some((
+                photo.session_id,
+                CleanupStepState {
+                    inputs: before,
+                    develop: develop_before.map(|r| r.state()),
+                },
+                CleanupStepState {
+                    inputs: after,
+                    develop: develop_after,
+                },
+                retouched,
+            ));
+            Ok(())
+        })?;
+        let Some((session_id, before, after, retouched)) = done else {
+            drop(op);
+            return Ok(false);
+        };
+        self.history.record_held(
+            op,
+            session_id,
+            Step {
+                label: label.into(),
+                kind: StepKind::Cleanup {
+                    photo_id,
+                    before: Box::new(before),
+                    after: Box::new(after),
+                },
+            },
+            false,
+            true,
+        );
+        self.events.emit(AppEvent::DevelopChanged { photo_id });
+        if retouched {
+            self.history
+                .announce(&[(photo_id, session_id)], &[session_id]);
+        }
+        Ok(true)
     }
 
     /// Caches the RAW's facts on the row before a transaction needs them (one engine call per
@@ -1454,6 +1663,11 @@ impl DevelopService {
         let Some(row) = tx.photo_develop(photo_id)? else {
             return Ok(());
         };
+        // SC6 (MC-SR11 §6, projection L22, L23): the photo's decision key, decision file, plate
+        // ids and effective evening are pinned with its recipe, in this same transaction.
+        if row.source == DevelopSource::Native {
+            tx.pin_photo_cleanup(photo_id, row.updated_at)?;
+        }
         let t = next_pin_state(row.pin_state, PinEvent::Confirmation);
         if row.pin_state == t.state {
             return Ok(());
@@ -2281,6 +2495,105 @@ fn not_resolvable(error: &Error) -> bool {
         || matches!(error, Error::NotFound(text) if text.starts_with(HASH_PENDING))
 }
 
+/// SC6 (projection L20): why clean-up does not apply to a native photo with a row.
+fn skip_reason(classification: Classification, enabled: bool) -> &'static str {
+    match classification {
+        Classification::Condition => "condition",
+        Classification::Deleted => "deleted",
+        _ if !enabled => "disabled",
+        _ => "condition",
+    }
+}
+
+/// SC6 Task 6 (MC-ND9 §2, §4; projection L6, L7, L24) inside the action's (or its undo's)
+/// transaction, after the photo's clean-up inputs were written: the develop row takes `target`
+/// (undo / redo: the step's state, its render key following the effective clean-up now) or the
+/// person's transition (a native photo: "the person writes the photo layer", re-resolved when it
+/// can be; MC-ND9 §2's state otherwise), committed as a person's action; then, when clean-up
+/// applies to the photo before or after (`enabled` = the switch before and after) and the render
+/// key did not already move them, `retouch_gen` and the session's `change_seq` move. A native
+/// photo gets its `manual` job. Returns the develop state after and whether the photo was
+/// retouched.
+#[allow(clippy::too_many_arguments)]
+fn cleanup_commit_in(
+    tx: &mut dyn StoreTx,
+    engine: &dyn DevelopEngine,
+    photo: &Photo,
+    before: Option<&PhotoDevelop>,
+    enabled: [bool; 2],
+    target: Option<&DevelopState>,
+    queue: Queue,
+    at: i64,
+) -> Result<(Option<DevelopState>, bool)> {
+    let Some(before) = before else {
+        return Ok((None, false));
+    };
+    let native = before.source == DevelopSource::Native;
+    let applies = enabled.iter().any(|&on| {
+        applies_to(
+            before.source,
+            photo.classification,
+            on,
+            &CleanupPreset::default(),
+        )
+        .applies
+    });
+    if !applies {
+        // L24: stored, one undo step, no counter moves and no develop transition.
+        return Ok((Some(before.state()), false));
+    }
+    let after = match target {
+        Some(target) => {
+            let mut state = target.clone();
+            if let Some(hash) = state.resolved_hash.as_deref() {
+                state.render_key = Some(render_key(
+                    hash,
+                    &effective_cleanup_in(tx, before)?,
+                    RenderPurpose::Preview,
+                ));
+            }
+            state
+        }
+        None if native => match person_state_in(
+            tx,
+            engine,
+            photo,
+            before,
+            PinEvent::PersonWrites,
+            None,
+            &|_| {},
+        ) {
+            Ok(state) => state,
+            Err(error) if not_resolvable(&error) => {
+                let t = next_pin_state(before.pin_state, PinEvent::PersonWrites);
+                let mut state = before.state();
+                state.pin_state = t.state;
+                state.by_hand = t.by_hand.unwrap_or(state.by_hand);
+                state
+            }
+            Err(error) => return Err(error),
+        },
+        None => before.state(),
+    };
+    let moved = commit_in(tx, photo, before, &after, Origin::Person, queue, at)?;
+    if !moved {
+        tx.bump_photo_develop(
+            photo.id,
+            crate::mechanisms::develop::Bumps {
+                adjusted: false,
+                retouch: true,
+            },
+            false,
+            at,
+        )?;
+        tx.touch_session(photo.session_id, at)?;
+    }
+    if native {
+        tx.queue_studio_cleanup(photo.id, "manual", at)?;
+    }
+    Ok((Some(after), true))
+}
+
 /// NE6 (projection L4, L10): what the undo history and Back to template need of the develop row.
 impl DevelopHook for DevelopService {
     fn looks(&self) -> (Option<LookId>, Option<LookId>) {
@@ -2350,6 +2663,53 @@ impl DevelopHook for DevelopService {
             at,
         )?;
         Ok(())
+    }
+
+    fn classification_changed(&self, photo_ids: &[i64]) {
+        self.follow_classification(photo_ids);
+    }
+
+    /// SC6 (projection L7): undo / redo of a clean-up action. While the photo's clean-up inputs
+    /// and its develop row's person fields are as the step left them (else `false`), the inputs
+    /// and the develop state are restored (its render key following the effective clean-up
+    /// now), counted as a person's action, and the photo's `manual` job queued.
+    fn apply_cleanup_step_in(
+        &self,
+        tx: &mut dyn StoreTx,
+        photo_id: i64,
+        expected: &CleanupStepState,
+        target: &CleanupStepState,
+        at: i64,
+    ) -> Result<bool> {
+        let photo = tx.photo(photo_id)?;
+        let current = tx
+            .photo_cleanup(photo_id)?
+            .map(|r| r.inputs())
+            .unwrap_or_default();
+        if current != expected.inputs {
+            return Ok(false);
+        }
+        let develop = tx.photo_develop(photo_id)?;
+        let same_develop = match (&develop, &expected.develop) {
+            (Some(row), Some(state)) => row.state().person_fields() == state.person_fields(),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same_develop {
+            return Ok(false);
+        }
+        tx.put_cleanup_inputs(photo_id, &target.inputs, at)?;
+        cleanup_commit_in(
+            tx,
+            self.engine.as_ref(),
+            &photo,
+            develop.as_ref(),
+            [expected.inputs.enabled, target.inputs.enabled],
+            target.develop.as_ref(),
+            Queue::of(self.shadow_previews()),
+            at,
+        )?;
+        Ok(true)
     }
 
     /// MC-ND9 §2's undo / redo row: while the photo's look, layer, mark and state are as the

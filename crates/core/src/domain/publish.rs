@@ -195,6 +195,10 @@ pub struct PublishPreviewItem {
     /// UCo CP.6: drawings this publish sends whose card lists a line without a place (preview
     /// only; 0 elsewhere).
     pub drawings_lines_missing: usize,
+    /// SC6 (MC-SR12 §3, projection L18): the photos this publish sends whose clean-up status is
+    /// `check`, as `(photo_id, RAW file name, reasons in stored order)`. Never blocks.
+    #[serde(default)]
+    pub cleanup_check: Vec<crate::domain::studio::CleanupCheck>,
 }
 
 /// One dimension drawing frozen at confirmation (ID4, PB.3): the illustration and the WebP

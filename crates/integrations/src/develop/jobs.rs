@@ -21,6 +21,9 @@ pub struct Payload {
     pub lane_purpose: LanePurpose,
     #[serde(rename = "gen")]
     pub generation: i64,
+    /// SC6 (projection L20): a `studio_cleanup` job's cause (older rows have none: `unknown`).
+    #[serde(default)]
+    pub cause: Option<String>,
 }
 
 /// `develop_native`: what the row does, read from the photo's state when it starts (MC-ND15 §3):

@@ -75,6 +75,9 @@ export async function studioSetOutline(points: [number, number][]): Promise<Stud
 /** Override the set's evening switch for one photo; null follows the set again. */
 export async function cleanupSetEvening(photoId: number, on: boolean | null): Promise<CleanupView> { return unwrap(await commands.cleanupSetEvening(photoId, on)); }
 
+/** Turn one photo's studio clean-up on or off (a person's action: one undo step). */
+export async function cleanupSetEnabled(photoId: number, on: boolean): Promise<CleanupView> { return unwrap(await commands.cleanupSetEnabled(photoId, on)); }
+
 /** `studio_changed`: a set, the wide plate or the arm changed. */
 export async function onStudioChanged(handler: () => void): Promise<UnlistenFn> {
   return listen('studio_changed', () => handler());

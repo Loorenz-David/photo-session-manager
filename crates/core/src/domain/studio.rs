@@ -871,16 +871,90 @@ pub struct PhotoCleanup {
     pub engine: Option<String>,
     pub rev: i64,
     pub updated_at: Option<i64>,
+    /// SC6 (MC-SR11 §6): pinned at a publish confirmation; nothing automatic reaches the row.
+    #[serde(default)]
+    pub pinned: bool,
+    /// SC6 (MC-SR11 §5): the effective evening pinned at confirmation.
+    #[serde(default)]
+    pub pinned_evening: Option<bool>,
 }
 
 impl PhotoCleanup {
+    /// The person's inputs on the row (SC6 Task 6: what a clean-up action writes and its undo
+    /// step restores).
+    pub fn inputs(&self) -> CleanupInputs {
+        CleanupInputs {
+            set_id: self.set_id,
+            enabled: self.enabled,
+            marks: self.marks.clone(),
+            even_override: self.even_override,
+        }
+    }
+
     /// The decisions' result when clean-up applies to the photo and the audit did not drop it
     /// (MC-ND10 §1, MC-SR10 §6; SC4 projection L4: the photo is native and its row enabled).
+    /// SC6 (assumption, MC-ND10 §1 "effective"): decisions that found nothing (`none_found`)
+    /// take no effect, so the key stays the 10K one (`"off"`) and an arrival with nothing to clean
+    /// is not rendered twice.
     pub fn effective(&self) -> Option<&str> {
-        if !self.enabled || self.reasons.contains(&CheckReason::OutsideZone) {
+        if !self.enabled
+            || self.reasons.contains(&CheckReason::OutsideZone)
+            || self.status == Some(CleanupStatus::NoneFound)
+        {
             return None;
         }
         self.result_hash.as_deref()
+    }
+}
+
+/// SC6 (MC-SR11 §6, MC-ND9 §2; projection L7): the person's clean-up inputs on one photo — its
+/// set, its switch, its marks and its evening override. A photo without a row reads as
+/// `CleanupInputs::default()` (no set, on, no marks, no override).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CleanupInputs {
+    pub set_id: Option<i64>,
+    pub enabled: bool,
+    pub marks: Vec<CleanupMark>,
+    pub even_override: Option<bool>,
+}
+
+impl Default for CleanupInputs {
+    fn default() -> Self {
+        Self {
+            set_id: None,
+            enabled: true,
+            marks: Vec::new(),
+            even_override: None,
+        }
+    }
+}
+
+/// SC6 (MC-SR12 §3): one photo marked Check clean-up as the publish confirmation lists it: its
+/// id, the RAW's file name and its reasons in stored order (projection L18).
+pub type CleanupCheck = (i64, String, Vec<CheckReason>);
+
+impl CheckReason {
+    /// The stored name (`snake_case`, as serde writes it).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CameraMoved => "camera_moved",
+            Self::SimilarColour => "similar_colour",
+            Self::OutsideZone => "outside_zone",
+            Self::NoMethod => "no_method",
+            Self::SetRegionUnknown => "set_region_unknown",
+            Self::MaskUntrusted => "mask_untrusted",
+        }
+    }
+    /// SC6 (MC-SR12 §3, delegated wording): the reason as the confirmation line names it.
+    pub fn wording(self) -> &'static str {
+        match self {
+            Self::CameraMoved => "camera moved",
+            Self::SimilarColour => "roller near a part of similar colour",
+            Self::OutsideZone => "change outside the zone",
+            Self::NoMethod => "no method available",
+            Self::SetRegionUnknown => "set outline unknown",
+            Self::MaskUntrusted => "piece outline unsure",
+        }
     }
 }
 

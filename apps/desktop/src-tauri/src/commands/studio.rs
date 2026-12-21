@@ -522,6 +522,20 @@ pub async fn cleanup_set_evening(
     .map(Into::into)
 }
 
+/// SC6 `cleanup_set_enabled(photo_id, on)` (ACTION; MC-SR11 §1, §6): the photo's clean-up
+/// switch, a person's action (one undo step).
+#[tauri::command]
+#[specta::specta]
+pub async fn cleanup_set_enabled(
+    state: State<'_, AppState>,
+    photo_id: CommandId,
+    on: bool,
+) -> Result<CleanupViewDto, CommandError> {
+    run(&state, move |service| service.set_enabled(photo_id.0, on))
+        .await
+        .map(Into::into)
+}
+
 /// `cleanup_unmark(photo_id, index)` (ACTION): removes the photo's mark at `index`.
 #[tauri::command]
 #[specta::specta]

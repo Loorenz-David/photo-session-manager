@@ -89,6 +89,19 @@ pub fn publish_summary(preview: &PublishPreview) -> String {
             " · Products will be created on Shopify"
         });
     }
+    // SC6 (MC-SR12 §3, projection L18): the Check clean-up photos, last; never blocking.
+    let checks: Vec<String> = preview
+        .items
+        .iter()
+        .flat_map(|item| &item.cleanup_check)
+        .map(|(_, file, reasons)| {
+            let words: Vec<_> = reasons.iter().map(|r| r.wording()).collect();
+            format!("{file} ({})", words.join("; "))
+        })
+        .collect();
+    if !checks.is_empty() {
+        text.push_str(&format!(" · Check clean-up: {}", checks.join(", ")));
+    }
     text
 }
 

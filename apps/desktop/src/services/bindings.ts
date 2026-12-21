@@ -870,6 +870,11 @@ export const commands = {
 	/**  SC3: the clean-up of a set's added shot (`null` = all on, no margins). */
 	templateRuleAddedShotCleanupSet: (shotId: CommandId, cleanup: CleanupPresetDto_Deserialize | null, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_added_shot_cleanup_set", { shotId, cleanup, requestId })),
 	/**
+	 *  SC6 `cleanup_set_enabled(photo_id, on)` (ACTION; MC-SR11 §1, §6): the photo's clean-up
+	 *  switch, a person's action (one undo step).
+	 */
+	cleanupSetEnabled: (photoId: CommandId, on: boolean) => typedError<CleanupViewDto_Serialize, CommandError>(__TAURI_INVOKE("cleanup_set_enabled", { photoId, on })),
+	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
 	 */

@@ -458,7 +458,7 @@ impl ArrivalService {
                 .as_ref()
                 .map(|develop| develop.looks())
                 .unwrap_or_default();
-            if let Err(error) = crate::services::template_placement::place_arrival(
+            let reclassified = match crate::services::template_placement::place_arrival(
                 self.store.as_ref(),
                 self.clock.as_ref(),
                 self.events.as_ref(),
@@ -466,7 +466,16 @@ impl ArrivalService {
                 photo.id,
                 looks,
             ) {
-                tracing::warn!(photo_id = photo.id, %error, "template placement failed; photo kept");
+                Ok(reclassified) => reclassified,
+                Err(error) => {
+                    tracing::warn!(photo_id = photo.id, %error, "template placement failed; photo kept");
+                    Vec::new()
+                }
+            };
+            // SC6 (MC-SR11 §3, projection L3): the clean-up job is queued from the placed
+            // classification; photos the placement reclassified follow theirs.
+            if let Some(develop) = &self.develop {
+                develop.cleanup_after_arrival(photo.id, &reclassified);
             }
             // QP4 (CR14): a photo whose exposure has a quick picture takes its frame (P58's
             // provisional camera frame) before the embedded-JPEG job runs.

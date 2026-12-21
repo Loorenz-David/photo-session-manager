@@ -1132,6 +1132,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "engine",
                 "updated_at",
                 "even_override",
+                "pinned",
+                "pinned_evening",
             ],
         ),
     ];

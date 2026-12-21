@@ -404,6 +404,12 @@ pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
         AllowKind::Report,
         "Readiness report (NE14, PC-9 M-ND2): the most recent photo's camera; it walks photo_develop's primary key newest first and stops at the first row with RAW facts (no index holds raw_info)",
     ),
+    (
+        "crates/infra/src/sqlite/studio.rs",
+        "SELECT p.raw_path,c.decision_key FROM photo_cleanup c JOIN photos p ON p.id=c.photo_id WHERE c.decision_key IS NOT NULL",
+        AllowKind::Housekeeping,
+        "Storage budget (SC6 L10): the decision files of every row's current decision key are kept; read in the housekeeping thread only when the budget lists derived candidates under pressure",
+    ),
 ];
 
 /// DB1 (d): statements the check cannot plan (file, text the statement contains, reason).

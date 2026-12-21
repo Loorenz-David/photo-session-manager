@@ -14,18 +14,18 @@ use psm_core::{
         editing::Job,
         photo::Photo,
         studio::{
-            CheckReason, CleanupDecided, CleanupFound, CleanupMark, CleanupPreset, CleanupStatus,
-            ContactShadow, DecidedRegion, DecidedRegistration, Decisions, Foot, Region, RollerKind,
-            StudioCandidate,
+            CheckReason, CleanupDecided, CleanupFound, CleanupMark, CleanupPreset, ContactShadow,
+            DecidedRegion, DecidedRegistration, Decisions, FINDER_COLOUR, FINDER_MARK,
+            FINDER_SHAPE, Foot, PhotoCleanup, Region, RollerKind, StudioCandidate, StudioSet,
         },
     },
     mechanisms::{
         develop::{analysis_key, camera_key, engine_requests, hash12},
         engine_lane::{admits, estimate_peak_bytes},
         studio_cleanup::{
-            DecisionKeyInputs, ZoneBand, accepted, choose_method, column_shift, contact_points,
-            current_plate, decision_key, gap_per_foot, mark_candidate, mask_untrusted,
-            merge_candidates, zone,
+            CleanupResults, DecisionKeyInputs, ZoneBand, accepted, applies_to, choose_method,
+            column_shift, contact_points, current_plate, decision_key, gap_per_foot, location_gate,
+            mark_candidate, mask_untrusted, merge_candidates, similar_colour, status_of, zone,
         },
     },
     ports::{
@@ -100,6 +100,7 @@ pub fn service(h: &AppHandles) -> StudioService {
 /// The studio service of `app` (the Mac's commands).
 pub fn service_of_app(app: &App) -> StudioService {
     service_of(app.store.clone(), app.events.clone(), app.clock.clone())
+        .with_develop(app.develop_service.clone())
 }
 
 /// One durable `studio_cleanup` job's registration step (SC2). Later phases append decisions.
@@ -117,9 +118,15 @@ pub fn register_photo(
     if develop.source != psm_core::domain::develop::DevelopSource::Native {
         return Ok(());
     }
-    let set = store.studio_active_set(now)?;
+    // SC6 (projection L5, L8): the row's stamped set; a pinned row keeps its pinned wide plate.
+    let row = StudioStore::photo_cleanup(store, photo_id)?;
+    let set = set_of(store, row.as_ref(), now)?;
     let plates = store.plates(set.id)?;
-    let Some(id) = psm_core::mechanisms::studio_cleanup::current_plate(&plates) else {
+    let wide = match row.as_ref().filter(|r| r.pinned) {
+        Some(row) => row.wide_plate_id,
+        None => current_plate(&plates),
+    };
+    let Some(id) = wide else {
         return Ok(());
     };
     let plate = plates
@@ -229,6 +236,79 @@ pub fn photo_analysis(
     Ok((image, mask))
 }
 
+/// SC6 (projection L5): the set a photo's clean-up reads — the set stamped on its row at
+/// arrival; the active set only for a row without one (or whose set is gone).
+fn set_of(store: &SqliteStore, row: Option<&PhotoCleanup>, now: i64) -> Result<StudioSet> {
+    if let Some(id) = row.and_then(|r| r.set_id)
+        && let Some(set) = store.studio_sets()?.into_iter().find(|s| s.id == id)
+    {
+        return Ok(set);
+    }
+    store.studio_active_set(now)
+}
+
+/// SC6 (MC-SR11 §1, §6; projection L20): why a `studio_cleanup` job does not run for the photo
+/// (`None`: it runs). `cause` is the job's cause: only a person's cause reaches a pinned row.
+pub fn skip_reason(
+    store: &SqliteStore,
+    photo_id: i64,
+    cause: &str,
+) -> Result<Option<&'static str>> {
+    use psm_core::domain::{develop::DevelopSource, photo::Classification};
+    let native = store
+        .photo_develop(photo_id)?
+        .is_some_and(|d| d.source == DevelopSource::Native);
+    if !native {
+        return Ok(Some("not_native"));
+    }
+    let photo = Store::photo(store, photo_id)?;
+    match photo.classification {
+        Classification::Condition => return Ok(Some("condition")),
+        Classification::Deleted => return Ok(Some("deleted")),
+        Classification::Main | Classification::Unreviewed => {}
+    }
+    let Some(row) = StudioStore::photo_cleanup(store, photo_id)? else {
+        return Ok(Some("disabled"));
+    };
+    if !row.enabled {
+        return Ok(Some("disabled"));
+    }
+    if row.pinned && !psm_infra::sqlite::studio::PERSON_CAUSES.contains(&cause) {
+        return Ok(Some("pinned"));
+    }
+    if row.set_id.is_none() && store.studio_sets()?.is_empty() {
+        return Ok(Some("no_set"));
+    }
+    Ok(None)
+}
+
+/// MC-SR12 §1 read off a decision file: what it rebuilt, shifted, evened or extended, and its
+/// reasons.
+fn results_of(decisions: &Decisions) -> CleanupResults {
+    CleanupResults {
+        rebuilt: decisions.regions.iter().any(|r| r.method.is_some()),
+        shifted: !decisions.shift.is_empty(),
+        evened: decisions.evening,
+        extended: decisions.set_region.is_some(),
+        reasons: decisions.reasons.clone(),
+    }
+}
+
+/// Adds `reason` to the decisions and re-reads their status (MC-SR12 §1).
+fn add_reason(decisions: &mut Decisions, reason: CheckReason) {
+    decisions.reasons.push(reason);
+    (decisions.status, decisions.reasons) = status_of(&results_of(decisions));
+}
+
+/// The bracketed reason list of a `cleanup.done` line.
+fn reason_list(reasons: &[CheckReason]) -> String {
+    let names: Vec<_> = reasons.iter().map(|r| r.as_str()).collect();
+    format!("[{}]", names.join(","))
+}
+
+/// SC6 (owner 2026-12-21 trace logging): at most this many `cleanup.candidate` lines per photo.
+const CANDIDATE_LINES: usize = 20;
+
 /// F8: the shot's clean-up preset — the placed slot's container `presets.cleanup`; a photo not
 /// placed in a shot (or a shot without one) takes `CleanupPreset::default()`.
 fn shot_preset(store: &SqliteStore, photo: &Photo, now: i64) -> Result<CleanupPreset> {
@@ -276,6 +356,7 @@ fn union_bitmap(regions: &[DecidedRegion], width: u32, height: u32) -> Vec<bool>
 /// and their methods, feet, `s(c)`, the strip's method, the zone and the status (F7).
 #[allow(clippy::too_many_arguments)]
 fn decisions_of(
+    photo_id: i64,
     key: &str,
     image: &AnalysisRendition,
     subject: &Mask,
@@ -296,6 +377,7 @@ fn decisions_of(
     let untrusted = mask_untrusted(subject, &studio.mask);
     let contacts = contact_points(subject);
     let mut regions: Vec<DecidedRegion> = Vec::new();
+    let mut lines = 0usize;
     for kind in kinds {
         let mut found = candidates(image, subject, kind);
         found.extend(
@@ -305,7 +387,12 @@ fn decisions_of(
                 .map(|m| mark_candidate(m, aw, ah)),
         );
         for c in merge_candidates(found) {
-            if accepted(&c, kind, &contacts, untrusted) {
+            let ok = accepted(&c, kind, &contacts, untrusted);
+            if lines < CANDIDATE_LINES {
+                log_candidate(photo_id, kind, &c, ok, untrusted, &contacts);
+            }
+            lines += 1;
+            if ok {
                 regions.push(DecidedRegion {
                     kind_id: kind.id,
                     role: kind.role,
@@ -331,8 +418,25 @@ fn decisions_of(
         seed: seed_of(key),
         max_texture: studio.surround.max_texture,
     };
-    for region in &mut regions {
+    if lines > CANDIDATE_LINES {
+        tracing::info!(
+            target: "psm::studio",
+            "cleanup.candidates_truncated photo={photo_id} more={}",
+            lines - CANDIDATE_LINES
+        );
+    }
+    let mask = if untrusted { "untrusted" } else { "trusted" };
+    for (index, region) in regions.iter_mut().enumerate() {
         region.method = choose_method(order, &refs, &context, &region.region);
+        tracing::info!(
+            target: "psm::studio",
+            "cleanup.method photo={photo_id} region={index} method={} mask={mask}",
+            region
+                .method
+                .as_deref()
+                .map(|m| m.split('@').next().unwrap_or(m))
+                .unwrap_or("none")
+        );
     }
     let mut reasons = Vec::new();
     if untrusted {
@@ -347,6 +451,13 @@ fn decisions_of(
         let i = (y * aw + x) as usize;
         subject.pixels.get(i).is_some_and(|&p| p != 0) && !taken[i]
     });
+    // SC6 (MC-SR12 §2, projection L12): a roller next to a piece part of its colour.
+    if regions
+        .iter()
+        .any(|r| similar_colour(image, &r.region, &piece))
+    {
+        reasons.push(CheckReason::SimilarColour);
+    }
     // MC-SR9 §8: with an untrusted mask, no feet (no shift, no contact shadow, no band).
     let feet: Vec<Foot> = if untrusted {
         Vec::new()
@@ -442,20 +553,14 @@ fn decisions_of(
     } else {
         Region::default()
     };
-    reasons.sort();
-    reasons.dedup();
-    // F7 (MC-SR12 §1, first match).
-    let status = if !reasons.is_empty() {
-        CleanupStatus::Check
-    } else if regions.iter().any(|r| r.method.is_some())
-        || !shift.is_empty()
-        || evening
-        || set_region.is_some()
-    {
-        CleanupStatus::Applied
-    } else {
-        CleanupStatus::NoneFound
-    };
+    // F7, SC6 (MC-SR12 §1, first match).
+    let (status, reasons) = status_of(&CleanupResults {
+        rebuilt: regions.iter().any(|r| r.method.is_some()),
+        shifted: !shift.is_empty(),
+        evened: evening,
+        extended: set_region.is_some(),
+        reasons,
+    });
     Decisions {
         decision_key: key.to_owned(),
         analysis_size: [aw, ah],
@@ -489,12 +594,63 @@ fn region_list(regions: &[DecidedRegion]) -> Vec<Region> {
     regions.iter().map(|r| r.region.clone()).collect()
 }
 
+/// SC6 (owner 2026-12-21 trace logging): one `cleanup.candidate` line — the merged candidate's
+/// box (fractions of the analysis rendition), its colour and shape scores (its confidence when
+/// that finder found it, `-` otherwise), its height in pixels, the verdict and the rule that
+/// decided it (`mark`, `mask_untrusted` or `location` for an accepted one; `location` or
+/// `threshold` for a rejected one).
+fn log_candidate(
+    photo_id: i64,
+    kind: &RollerKind,
+    c: &StudioCandidate,
+    ok: bool,
+    untrusted: bool,
+    contacts: &[[f64; 2]],
+) {
+    let (w, h) = (
+        f64::from(c.region.width.max(1)),
+        f64::from(c.region.height.max(1)),
+    );
+    let (x0, y0, x1, y1) = c.region.bounds().unwrap_or((0, 0, 0, 0));
+    let score = |finder: &str| {
+        if c.finders.iter().any(|f| f == finder) {
+            format!("{:.3}", c.confidence)
+        } else {
+            "-".to_owned()
+        }
+    };
+    let mark = c.finders.iter().any(|f| f == FINDER_MARK);
+    let why = if mark {
+        "mark"
+    } else if untrusted {
+        "mask_untrusted"
+    } else if ok || !location_gate(c.foot_point, kind, contacts) {
+        "location"
+    } else {
+        "threshold"
+    };
+    tracing::info!(
+        target: "psm::studio",
+        "cleanup.candidate photo={photo_id} kind={} box={:.3},{:.3},{:.3},{:.3} hue_share={} shape={} height_px={} verdict={} why={why}",
+        kind.id,
+        f64::from(x0) / w,
+        f64::from(y0) / h,
+        f64::from(x1 - x0) / w,
+        f64::from(y1 - y0) / h,
+        score(FINDER_COLOUR),
+        score(FINDER_SHAPE),
+        y1 - y0,
+        if ok { "accepted" } else { "rejected" },
+    );
+}
+
 /// MC-SR10 §6 on one frame: a copy of the uncleaned frame, the decisions applied, both checks.
 /// `Ok(true)` when the audit passed (`frame` then holds the cleaned pixels), `Ok(false)` when it
 /// failed (`frame` then holds the uncleaned pixels again). Only one of the two frames outlives
 /// the call (L15).
 #[allow(clippy::too_many_arguments)] // The render boundary keeps the decided inputs distinct from render inputs.
 pub fn apply_and_audit(
+    photo_id: i64,
     frame: &mut LinearFrame,
     decisions: &Decisions,
     methods: &[Arc<dyn StudioMethod>],
@@ -518,7 +674,7 @@ pub fn apply_and_audit(
     match audit(frame, &source, &plan) {
         Ok(()) => Ok(true),
         Err(failure) => {
-            tracing::warn!(%failure, "studio clean-up audit failed: the clean-up is dropped");
+            tracing::warn!(target: "psm::studio", "cleanup.audit_failed photo={photo_id} {failure}");
             *frame = source;
             Ok(false)
         }
@@ -549,34 +705,34 @@ fn found_of(region: &DecidedRegion) -> CleanupFound {
 /// current render spec. The decision key is computed; a decision file that exists for it is
 /// reused, never recomputed. Otherwise: decide → the full-resolution pixel run and its audit (on
 /// the lane thread, the engine's `develop` directly) → the decision file with its final status →
-/// the row. `true` when the row changed (the caller re-resolves the photo).
+/// the row. SC6: the gate is the caller's ([`skip_reason`]); the row's stamped set is read
+/// (L5); a pinned row (a person's cause, L8) keeps its pinned wide plate and pinned evening;
+/// the finders run only when the shot's preset has `rollers` (L15); `cleanup.started` and
+/// `cleanup.done` are logged.
 pub fn decide_photo(
     store: &SqliteStore,
     inputs: &DecideInputs<'_>,
     spec: &RenderSpec,
     photo_id: i64,
+    cause: &str,
     now: i64,
-) -> Result<bool> {
+) -> Result<DecideOutcome> {
+    let started = std::time::Instant::now();
     let Some(row) = StudioStore::photo_cleanup(store, photo_id)? else {
-        return Ok(false);
+        return Ok(DecideOutcome::default());
     };
-    let native = store
-        .photo_develop(photo_id)?
-        .is_some_and(|d| d.source == psm_core::domain::develop::DevelopSource::Native);
-    if !row.enabled || !native {
-        return Ok(false);
-    }
-    let sets = store.studio_sets()?;
-    let set = match row
-        .set_id
-        .and_then(|id| sets.into_iter().find(|s| s.id == id))
-    {
-        Some(set) => set,
-        None => store.studio_active_set(now)?,
+    let develop_source = store.photo_develop(photo_id)?.map(|d| d.source);
+    let Some(source) = develop_source else {
+        return Ok(DecideOutcome::default());
     };
+    let set = set_of(store, Some(&row), now)?;
     let kinds = store.roller_kinds(set.id)?;
     let plates = store.plates(set.id)?;
-    let wide = current_plate(&plates);
+    let wide = if row.pinned {
+        row.wide_plate_id
+    } else {
+        current_plate(&plates)
+    };
     let wide_plate = match wide {
         Some(id) => Some(DecidedRegistration {
             plate_id: id,
@@ -610,28 +766,62 @@ pub fn decide_photo(
         marks: row.marks.clone(),
         evening: psm_core::mechanisms::studio_cleanup::effective_evening(
             row.even_override,
-            None,
+            row.pinned_evening.filter(|_| row.pinned),
             set.even_background,
         ),
         preset: shot_preset(store, &photo, now)?,
     };
+    let parts = applies_to(
+        source,
+        photo.classification,
+        row.enabled,
+        &key_inputs.preset,
+    );
+    if !parts.applies {
+        return Ok(DecideOutcome::default());
+    }
     let key = decision_key(&key_inputs);
+    tracing::info!(
+        target: "psm::studio",
+        "cleanup.started photo={photo_id} set={} key={key} cause={cause}",
+        set.id
+    );
+    let done = |decisions: &Decisions, hash: &str| {
+        tracing::info!(
+            target: "psm::studio",
+            "cleanup.done photo={photo_id} status={} reasons={} found={} ms={} result={}",
+            decisions.status.as_str(),
+            reason_list(&decisions.reasons),
+            decisions.regions.len(),
+            started.elapsed().as_millis(),
+            hash12(hash)
+        );
+    };
     let files = DerivedFiles(inputs.paths.clone());
     let raw = spec.raw.to_string_lossy().into_owned();
     if let Some(bytes) = files.read_decisions(&raw, hash12(&key))? {
         let hash = sha256_hex(&bytes);
-        if row.decision_key.as_deref() == Some(key.as_str())
-            && row.result_hash.as_deref() == Some(hash.as_str())
-        {
-            return Ok(false);
-        }
         let decisions: Decisions = serde_json::from_slice(&bytes)
             .map_err(|error| Error::InvalidData(error.to_string()))?;
         if decisions.decision_key == key {
-            write_decided(store, inputs, photo_id, &decisions, hash, now)?;
-            return Ok(true);
+            let changed = row.decision_key.as_deref() != Some(key.as_str())
+                || row.result_hash.as_deref() != Some(hash.as_str());
+            if changed {
+                write_decided(store, inputs, photo_id, &decisions, hash.clone(), now)?;
+            }
+            done(&decisions, &hash);
+            return Ok(DecideOutcome {
+                changed,
+                ran: false,
+            });
         }
     }
+    // L15: the finders and marks only when the shot's preset has `rollers`.
+    let (kinds, marks) = if parts.rollers {
+        (kinds, row.marks.clone())
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let (image, subject) = photo_analysis(
         &files,
         inputs.analysis,
@@ -639,7 +829,7 @@ pub fn decide_photo(
         &spec.recipe.analysis_key,
     )?;
     let info = inputs.engine.raw_info(&spec.raw)?;
-    let set_region = if key_inputs.preset.set_extension {
+    let set_region = if parts.set_extension {
         if let (Some(points), Some(reg)) = (set.set_region.as_deref(), wide_plate.as_ref()) {
             if let Some(psm_core::domain::studio::RegistrationOutcome::Registered { h, .. }) =
                 &reg.outcome
@@ -680,12 +870,13 @@ pub fn decide_photo(
         &shadow.ratios,
     )?;
     let mut decisions = decisions_of(
+        photo_id,
         &key,
         &image,
         &subject,
         [info.width, info.height],
         &kinds,
-        &row.marks,
+        &marks,
         &set.methods,
         inputs.methods,
         studio,
@@ -696,11 +887,8 @@ pub fn decide_photo(
         shadow.surface,
         sha256_hex(&shadow_bytes),
     );
-    if key_inputs.preset.set_extension && wide.is_some() && decisions.set_region.is_none() {
-        decisions.reasons.push(CheckReason::SetRegionUnknown);
-        decisions.reasons.sort();
-        decisions.reasons.dedup();
-        decisions.status = CleanupStatus::Check;
+    if parts.set_extension && wide.is_some() && decisions.set_region.is_none() {
+        add_reason(&mut decisions, CheckReason::SetRegionUnknown);
     }
     if decisions.writes_pixels() {
         // F9 (L6, L15): the after-arrival run at full resolution, admitted as an output is.
@@ -717,6 +905,7 @@ pub fn decide_photo(
         let (develop, _) = engine_requests(&full);
         let mut frame = inputs.engine.develop(&develop)?;
         let passed = apply_and_audit(
+            photo_id,
             &mut frame,
             &decisions,
             inputs.methods,
@@ -728,25 +917,28 @@ pub fn decide_photo(
         )?;
         drop(frame);
         if !passed {
-            decisions.reasons.push(CheckReason::OutsideZone);
-            decisions.reasons.sort();
-            decisions.reasons.dedup();
-            decisions.status = CleanupStatus::Check;
+            add_reason(&mut decisions, CheckReason::OutsideZone);
         }
     }
     let bytes =
         serde_json::to_vec(&decisions).map_err(|error| Error::InvalidData(error.to_string()))?;
     let hash = sha256_hex(&bytes);
     files.write_decisions(&raw, hash12(&key), &bytes)?;
-    write_decided(store, inputs, photo_id, &decisions, hash, now)?;
-    tracing::info!(
-        target: "psm::studio",
-        photo_id,
-        status = decisions.status.as_str(),
-        regions = decisions.regions.len(),
-        "studio clean-up decided"
-    );
-    Ok(true)
+    write_decided(store, inputs, photo_id, &decisions, hash.clone(), now)?;
+    done(&decisions, &hash);
+    Ok(DecideOutcome {
+        changed: true,
+        ran: true,
+    })
+}
+
+/// What one decision step did: whether the photo's row changed (the caller re-resolves it) and
+/// whether a decision ran (not a reuse of the decision file its key already has; L21: only a
+/// run is measured).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DecideOutcome {
+    pub changed: bool,
+    pub ran: bool,
 }
 
 fn write_decided(

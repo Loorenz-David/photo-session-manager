@@ -5,6 +5,7 @@ use crate::domain::{
     photo::Classification,
     research::{Feedback, FeedbackAction},
     session::SessionDto,
+    studio::CleanupInputs,
     template::{FramePosition, PlaceRow},
 };
 use crate::events::AppEvent;
@@ -48,6 +49,27 @@ pub trait DevelopHook: Send + Sync {
         target: &DevelopState,
         at: i64,
     ) -> Result<bool>;
+    /// SC6 (MC-SR11, plan L2): the one reclassification seam. Called after the commit with the
+    /// photos whose classification a committed step, undo or redo changed.
+    fn classification_changed(&self, photo_ids: &[i64]);
+    /// SC6 (plan L7): undo / redo of a person's clean-up action inside the caller's transaction:
+    /// `false` when the photo's clean-up inputs or develop state are no longer `expected`.
+    fn apply_cleanup_step_in(
+        &self,
+        tx: &mut dyn StoreTx,
+        photo_id: i64,
+        expected: &CleanupStepState,
+        target: &CleanupStepState,
+        at: i64,
+    ) -> Result<bool>;
+}
+
+/// SC6 (plan L7): one photo's clean-up inputs (enabled, marks, evening override) and its develop
+/// state, before or after a person's clean-up action.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CleanupStepState {
+    pub inputs: CleanupInputs,
+    pub develop: Option<DevelopState>,
 }
 
 pub const HISTORY_LIMIT: usize = 25;
@@ -149,6 +171,13 @@ pub enum StepKind {
     /// NE8 (10K §What the photographer gets 2): one person's action on several photos (Copy to
     /// selected, Back to look or the look picker on a selection), undone and redone as a whole.
     DevelopBatch { changes: Vec<DevelopChange> },
+    /// SC6 (MC-SR11 "a person's clean-up actions are retouch", plan L7): a person's clean-up
+    /// action on one photo (roller mark, unmark, evening, clean-up on/off).
+    Cleanup {
+        photo_id: i64,
+        before: Box<CleanupStepState>,
+        after: Box<CleanupStepState>,
+    },
 }
 
 /// One photo's develop state before and after a [`StepKind::DevelopBatch`].
@@ -172,6 +201,25 @@ impl Step {
             StepKind::Attribute { .. } => Vec::new(),
             StepKind::Develop { photo_id, .. } => vec![*photo_id],
             StepKind::DevelopBatch { changes } => changes.iter().map(|c| c.photo_id).collect(),
+            StepKind::Cleanup { photo_id, .. } => vec![*photo_id],
+        }
+    }
+    /// SC6 (plan L2): the photos whose classification this step changes (either direction).
+    fn reclassified(&self) -> Vec<i64> {
+        match &self.kind {
+            StepKind::Classify { photos, .. }
+            | StepKind::Move { photos, .. }
+            | StepKind::KeepPublished { photos, .. } => photos
+                .iter()
+                .filter(|p| p.before.classification != p.after.classification)
+                .map(|p| p.photo_id)
+                .collect(),
+            StepKind::Template { photos, .. } => photos
+                .iter()
+                .filter(|p| p.before.classification != p.after.classification)
+                .map(|p| p.photo_id)
+                .collect(),
+            _ => Vec::new(),
         }
     }
     /// Whether undoing or redoing this step would change the photo `photo_id`.
@@ -191,6 +239,7 @@ impl Step {
             StepKind::Attribute { .. } => false,
             StepKind::Develop { photo_id: id, .. } => *id == photo_id,
             StepKind::DevelopBatch { changes } => changes.iter().any(|c| c.photo_id == photo_id),
+            StepKind::Cleanup { photo_id: id, .. } => *id == photo_id,
         }
     }
     /// Whether this step reads or writes the session `session_id` (A17).
@@ -206,7 +255,9 @@ impl Step {
                 *source == session_id || *target == session_id
             }
             // Recorded in its photo's own session's list only.
-            StepKind::Develop { .. } | StepKind::DevelopBatch { .. } => false,
+            StepKind::Develop { .. } | StepKind::DevelopBatch { .. } | StepKind::Cleanup { .. } => {
+                false
+            }
         }
     }
 }
@@ -389,6 +440,7 @@ impl History {
         merge: bool,
         edit: bool,
     ) {
+        let reclassified = step.reclassified();
         {
             let mut all = self.store.lock().unwrap();
             let list = all.entry(session_id).or_default();
@@ -409,6 +461,17 @@ impl History {
         self.emit(session_id);
         if edit {
             self.signal_edit(session_id);
+        }
+        self.classification_changed(&reclassified);
+    }
+    /// SC6 (plan L2): tells the develop hook which photos changed classification (after the
+    /// commit and with the operation lock dropped).
+    pub(crate) fn classification_changed(&self, photo_ids: &[i64]) {
+        if photo_ids.is_empty() {
+            return;
+        }
+        if let Some(hook) = self.develop_hook() {
+            hook.classification_changed(photo_ids);
         }
     }
     /// P66 (changelog 46 (2)): runs `act` while no undo or redo can run; when it returns `true`
@@ -671,6 +734,7 @@ impl<'a> HistoryService<'a> {
         if let Some(released) = released {
             self.history.emit_released(released);
         }
+        self.history.classification_changed(&step.reclassified());
         let mut sessions = touched.clone();
         sessions.sort_unstable();
         sessions.dedup();
@@ -1142,6 +1206,44 @@ fn apply(
                 touched.push(photo.session_id);
                 changed_photos.push(change.photo_id);
             }
+        }
+        StepKind::Cleanup {
+            photo_id,
+            before,
+            after,
+        } => {
+            let photo = tx.photo(photo_id).map_err(|e| {
+                if matches!(e, Error::NotFound(_)) {
+                    cannot(step, direction, "that photo is gone")
+                } else {
+                    e
+                }
+            })?;
+            let (expected, target) = if direction == Direction::Undone {
+                (&after, &before)
+            } else {
+                (&before, &after)
+            };
+            let applied = match develop {
+                Some(hook) => hook.apply_cleanup_step_in(tx, photo_id, expected, target, at)?,
+                None => {
+                    let now = tx
+                        .photo_cleanup(photo_id)?
+                        .map(|row| row.inputs())
+                        .unwrap_or_default();
+                    if now != expected.inputs {
+                        false
+                    } else {
+                        tx.put_cleanup_inputs(photo_id, &target.inputs, at)?;
+                        true
+                    }
+                }
+            };
+            if !applied {
+                return Err(cannot(step, direction, "that photo already changed"));
+            }
+            touched.push(photo.session_id);
+            *active = Some(photo_id);
         }
         StepKind::Template { session_id, photos } => {
             apply_template(

@@ -102,6 +102,7 @@ pub fn summarise(
         nd2,
         nd3,
         nd4,
+        cleanup_p95_ms: p95(&sample("studio_cleanup")),
     }
 }
 

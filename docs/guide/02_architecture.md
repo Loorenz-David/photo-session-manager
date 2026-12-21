@@ -380,7 +380,8 @@ delivery row is a plate iff its outcome is `plate`; else an open arm makes it th
 
 **Wide-plate registration (SC2).** `plate_copy` also writes the plate's neutral analysis PNG and Subject-mask PNG
 beside its RAW copy (`<plate_id>-analysis-<key12>.png`, `<plate_id>-mask-<key12>.png`). A native photo's durable
-`studio_cleanup` job runs after `analyse_native`; it registers the active set's current wide plate to the photo's
+`studio_cleanup` job runs after `analyse_native`; it registers its stamped set's current wide plate (SC6 L5; a pinned
+row keeps its pinned one) to the photo's
 neutral analysis rendition, outside both Subject masks dilated by 2% of the long edge. `LooseFeatures` is the first
 entry in the ordered `FeatureSource` list. Descriptor matches feed a seeded 2000-iteration RANSAC homography and a
 least-squares fit. `mechanisms::studio_cleanup::registration_outcome` applies the configured thresholds in order:
@@ -416,9 +417,8 @@ with the kind's set); `mark_candidate` turns one into an accepted candidate (con
 `template_*_cleanup_set` commands (a presets edit keeps it, as the look) and a margin above 0.5 is `invalid_data`.
 
 **Decisions vs pixels; the zone; the audit (SC4; book `10M` MC-SR10 §1–§6, MC-SR9 §8; master plan PC-3, PC-5).**
-Clean-up *applies* to a photo while it is native and its `photo_cleanup` row has `enabled = 1` (SC4's interim rule,
-switched by `StudioStore::cleanup_enable`, which queues the photo's `studio_cleanup` job; SC6 adds classification and
-the preset). The **decisions** are made once per `decision_key` (`mechanisms::studio_cleanup::decision_key`: SHA-256
+Clean-up *applies* to a photo by SC6's rule (`applies_to`, §Which photos are cleaned below; SC4's interim rule was
+the row's `enabled` alone). The **decisions** are made once per `decision_key` (`mechanisms::studio_cleanup::decision_key`: SHA-256
 of `DecisionKeyInputs` — analysis key, plate ids, the set's kinds and revisions, set revision, finder and method
 versions, thresholds, mask trust, marks, evening, the shot's preset; never the look) by
 `integrations/studio::decide_photo`, run by the lane's `studio_cleanup` step after registration: the analysis
@@ -472,6 +472,49 @@ in-set floor, with render-key-seeded grain and the boundary's dark shadow ratio.
 the roller rebuild, shift and contact shadow and before `finish`. Their `background_zone` is
 separate from the roller `zone`, empty when both operations are off, and joins the audit's allowed
 pixels only for these operations; the Subject's 0.5% ring stays protected.
+
+**Which photos are cleaned; jobs; pinning; Check clean-up (SC6; book `10M` MC-SR11, MC-SR12, MC-SR7 §6).**
+*Applies* = `mechanisms::studio_cleanup::applies_to(source, classification, enabled, preset)` → `Parts { applies,
+rollers, set_extension }`: native ∧ `main`/`unreviewed` ∧ `photo_cleanup.enabled` (∧ the shot preset's part). Otherwise
+the render key's `cleanup` is `"off"` (`effective_cleanup_in` in `services/develop.rs` reads the rule in every
+resolve); decisions that found nothing (`none_found`) also read as `"off"` (`PhotoCleanup::effective`), so an arrival
+with nothing to clean renders once. With `rollers` off the finders and marks do not run.
+*The row and the set:* a native arrival writes `photo_cleanup` in its transaction, stamped with the active set
+(`sqlite/studio.rs::cleanup_row_for_native`); a copy takes the original's set, switch, marks and override but not its
+pins (`copy_cleanup_row`, job `copied`); a photo that becomes native later gets a row and a `became_native` job. The
+stamped set is the one registration and decisions read (`integrations/studio::set_of`); the active set only for a row
+without one.
+*Jobs* (`studio_cleanup`, payload `cause`): `arrival` (queued by `ArrivalService` after `place_arrival`, from the
+placed classification: `DevelopService::cleanup_after_arrival`), `reclassified` (the one seam: `History::record_held`
+and `reverse` call `DevelopHook::classification_changed` after the commit for each photo whose classification the
+step changed; `place_arrival` returns the photos its placement reclassified), `set_changed` (`StudioService::follow_set`
+on a roller kind create/save/remove, the method order, reference white, the outline, the evening switch — only rows
+without an override — and `queue_following_registrations` on a new wide plate), `manual` (a person's action),
+`copied`, `became_native` (`calibration` is SC7's). A waiting job takes a person's cause over an automatic one. The
+lane's step first asks `integrations/studio::skip_reason` (`not_native`, `condition`, `deleted`, `disabled`, `pinned`
+unless the cause is `manual`/`reclassified`, `no_set`); a decision file that exists for the key is reused (no measure);
+a decision that ran records a `studio_cleanup` measure (`Readiness.cleanup_p95_ms`, last 200, not part of `ready`).
+*Pinning:* `DevelopService::pin_for_confirmation` (publish confirmation's transaction) also sets `photo_cleanup.pinned
+= 1` and `pinned_evening` (override, else the stamped set's switch); the row's decision key, file, plate ids then stay.
+A person's job on a pinned row re-decides it on its pinned wide plate and pinned evening with the current kinds (L8);
+a pinned row is only re-keyed (`rekey_pinned`), never re-resolved. The storage budget never clears the decision file
+of a pinned row or of any row's current `decision_key` (`StorageService::pinned_derived`); plates are never candidates.
+*A person's clean-up action* (`cleanup_set_enabled`, `cleanup_mark_roller`, `cleanup_unmark`, `cleanup_set_evening`)
+goes through `DevelopService::cleanup_action`: one `StepKind::Cleanup` undo step (inputs and develop state before and
+after), "the person writes the photo layer" (a following photo becomes `look_pinned` by hand), `retouch_gen` + the
+session's `change_seq` in the same transaction when clean-up applies before or after (the later automatic re-key moves
+`adjusted_gen` only), and a `manual` job. Where clean-up does not apply the action is stored, one step, no counters.
+*Status* (`status_of`, first match): any reason → `check`; something rebuilt, shifted, evened or extended → `applied`;
+else `none_found`. Reasons: `similar_colour` (`similar_colour`: a roller region within 1 % of the long edge of piece
+pixels whose circular mean hue is within 15° of its own, both saturations ≥ 0.2), `outside_zone`, `no_method`,
+`set_region_unknown`, `mask_untrusted`; `camera_moved` is reserved. *Publish* is never blocked: `PublishPreviewItem
+.cleanup_check` lists `(photo_id, RAW file name, reasons)` of the sent photos clean-up applies to whose status is
+`check`, and `publish_summary` appends " · Check clean-up: <file> (<reason>; …), …" last, so the frozen confirmation
+text carries it (`CheckReason::wording`).
+**Tracing clean-up: grep the log for `psm::studio` and the photo id.** Each job writes `cleanup.started photo= set=
+key= cause=`, `cleanup.skipped photo= why=`, up to 20 `cleanup.candidate photo= kind= box= hue_share= shape= height_px=
+verdict= why=` (then `cleanup.candidates_truncated`), `cleanup.method photo= region= method= mask=`, `cleanup.done
+photo= status= reasons=[…] found= ms= result=`; warnings `cleanup.audit_failed photo=` and `cleanup.failed photo=`.
 
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 

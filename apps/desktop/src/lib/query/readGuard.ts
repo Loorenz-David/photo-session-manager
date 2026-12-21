@@ -145,6 +145,7 @@ export const CLASSES: ClassTable = {
     'studioSetMethods', 'rollerKindCreate', 'rollerKindSave', 'rollerKindRemove', 'cleanupMarkRoller', 'cleanupUnmark', // SC3: methods, kinds, marks
     'studioSetEvenBackground', 'studioSetReferenceWhite', 'studioSetOutline', 'cleanupSetEvening', // SC5
     'setShotCleanup', 'setRuleShotCleanup', 'setAddedShotCleanup', // SC3: a template shot's clean-up
+    'cleanupSetEnabled', // SC6: the photo's clean-up switch (a person's action)
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',

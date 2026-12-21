@@ -38,6 +38,8 @@ use std::collections::{HashMap, HashSet};
 /// NE6 (MC-ND9 §1, projection L9): the arrived photo, and only it, is stamped with the look of
 /// the shot it was placed in (a rule's change wins), else `looks.0` (Settings' main look); placed
 /// as Condition, with `looks.1` (Settings' condition look).
+/// SC6 (MC-SR11 §2, projection L2, L3): returns the other photos whose classification the
+/// placement changed (the caller's clean-up follows them).
 pub fn place_arrival(
     store: &dyn Store,
     clock: &dyn Clock,
@@ -45,19 +47,26 @@ pub fn place_arrival(
     shots: &CurrentShots,
     photo_id: i64,
     looks: (Option<LookId>, Option<LookId>),
-) -> Result<()> {
+) -> Result<Vec<i64>> {
     let now = clock.now_ms();
     let mut changed = Vec::new();
+    let mut reclassified = Vec::new();
     let mut session_id = 0;
     let mut templated = false;
     store.transaction(&mut |tx| {
         changed.clear();
+        reclassified.clear();
         let arrived = tx.photo(photo_id)?;
         session_id = arrived.session_id;
         let Some(template) = template_of(tx, session_id)? else {
             return Ok(());
         };
         templated = true;
+        let classes: HashMap<i64, Classification> = tx
+            .photos(session_id)?
+            .into_iter()
+            .map(|p| (p.id, p.classification))
+            .collect();
         if tx.photo_place_row(photo_id)?.is_none() {
             tx.photo_place_put(&PlaceRow {
                 photo_id,
@@ -76,6 +85,15 @@ pub fn place_arrival(
         stamp_arrival(tx, session_id, &template, now, photo_id, looks)?;
         // A10: part of the arrival, not an edit in the app.
         tx.touch_session_on_arrival(session_id, now)?;
+        for photo in tx.photos(session_id)? {
+            if photo.id != photo_id
+                && classes
+                    .get(&photo.id)
+                    .is_some_and(|class| *class != photo.classification)
+            {
+                reclassified.push(photo.id);
+            }
+        }
         Ok(())
     })?;
     if templated {
@@ -87,7 +105,7 @@ pub fn place_arrival(
         }
         events.emit(AppEvent::SessionChanged { session_id });
     }
-    Ok(())
+    Ok(reclassified)
 }
 
 /// MC-ND9 §1 (R-N13): the look a photo placed by the template at `place` gets: Main in a

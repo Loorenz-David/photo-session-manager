@@ -2,7 +2,8 @@
 //! storage clearing of `mechanisms/cleanup.rs`). SC1: MC-SR7 §1 (`arm_state`) and §5
 //! (`current_plate`); SC2: MC-SR8 §2 (`registration_outcome`); SC3: MC-SR9 §2–§6, §8
 //! (`merge_candidates`, `location_gate`, `accepted`, `choose_method`, `mask_untrusted`); SC4:
-//! MC-SR10 §1, §3, §4 (`decision_key`, `zone`, `gap_per_foot`, `column_shift`).
+//! MC-SR10 §1, §3, §4 (`decision_key`, `zone`, `gap_per_foot`, `column_shift`); SC6: MC-SR11 §1
+//! (`applies_to`), MC-SR12 §1–§2 (`status_of`, `similar_colour`).
 
 /// MC-SR11 §5: a photo's choice wins, then its confirmed value, then the current set switch.
 pub fn effective_evening(
@@ -12,11 +13,12 @@ pub fn effective_evening(
 ) -> bool {
     override_value.or(pinned).unwrap_or(set_switch)
 }
-use crate::domain::develop::Mask;
+use crate::domain::develop::{AnalysisRendition, DevelopSource, Mask};
+use crate::domain::photo::Classification;
 use crate::domain::studio::{
-    ArmEnd, CleanupMark, CleanupPreset, FINDER_LOCATION, FINDER_MARK, Foot, MaskTrust, Plate,
-    PlateArm, PlateId, PlateKind, Region, RegistrationOutcome, RegistrationThresholds,
-    RemovableRole, RollerKind, StudioCandidate,
+    ArmEnd, CheckReason, CleanupMark, CleanupPreset, CleanupStatus, FINDER_LOCATION, FINDER_MARK,
+    Foot, MaskTrust, Plate, PlateArm, PlateId, PlateKind, Region, RegistrationOutcome,
+    RegistrationThresholds, RemovableRole, RollerKind, StudioCandidate,
 };
 use crate::ports::studio::{MethodContext, StudioMethod};
 use serde::Serialize;
@@ -464,6 +466,185 @@ pub fn current_plate(plates: &[Plate]) -> Option<PlateId> {
         .filter(|p| p.kind == PlateKind::Wide && p.superseded_by.is_none())
         .max_by_key(|p| (p.captured_at, p.id))
         .map(|p| p.id)
+}
+
+// ---- SC6 (book `10M` MC-SR11 §1, MC-SR12 §1–§2; projection L12, L13, L15)
+
+/// MC-SR11 §1 (SC6 projection L15): which parts of clean-up run for a photo. `applies` = the
+/// photo gets clean-up at all (its render key's `cleanup` is the decisions' result, else
+/// `"off"`); `rollers` and `set_extension` = the shot preset's parts on top of it. Evening is the
+/// set's switch, not a preset part, so it follows `applies` alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Parts {
+    pub applies: bool,
+    pub rollers: bool,
+    pub set_extension: bool,
+}
+
+/// MC-SR11 §1: clean-up applies exactly when the photo is native, its classification is `main`
+/// or `unreviewed` (changelog 44: unreviewed photos publish as main photos), its
+/// `photo_cleanup.enabled` is true; each part then also needs the shot preset's part. Condition
+/// and Deleted photos never get clean-up.
+pub fn applies_to(
+    source: DevelopSource,
+    classification: Classification,
+    enabled: bool,
+    preset: &CleanupPreset,
+) -> Parts {
+    let applies = source == DevelopSource::Native
+        && matches!(
+            classification,
+            Classification::Main | Classification::Unreviewed
+        )
+        && enabled;
+    Parts {
+        applies,
+        rollers: applies && preset.rollers,
+        set_extension: applies && preset.set_extension,
+    }
+}
+
+/// What a decision run did, as MC-SR12 §1 reads it: whether a region was rebuilt, the piece
+/// shifted, the background evened or the set extended, and the reasons it recorded.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CleanupResults {
+    pub rebuilt: bool,
+    pub shifted: bool,
+    pub evened: bool,
+    pub extended: bool,
+    pub reasons: Vec<CheckReason>,
+}
+
+/// MC-SR12 §1, first match: `check` when any reason is recorded; `applied` when a region was
+/// rebuilt, the piece shifted, the background evened or the set extended; else `none_found`. The
+/// reasons come back in their stored order (`CheckReason`'s order), each once.
+pub fn status_of(results: &CleanupResults) -> (CleanupStatus, Vec<CheckReason>) {
+    let mut reasons = results.reasons.clone();
+    reasons.sort();
+    reasons.dedup();
+    let status = if !reasons.is_empty() {
+        CleanupStatus::Check
+    } else if results.rebuilt || results.shifted || results.evened || results.extended {
+        CleanupStatus::Applied
+    } else {
+        CleanupStatus::NoneFound
+    };
+    (status, reasons)
+}
+
+/// MC-SR12 §2 (`similar_colour`): the largest circular hue difference, in degrees, at which a
+/// piece part counts as the roller's colour.
+pub const SIMILAR_HUE_DEG: f64 = 15.0;
+/// MC-SR12 §2: the least saturation both the roller and the piece part need.
+pub const SIMILAR_MIN_SATURATION: f64 = 0.2;
+/// MC-SR12 §2: how near a piece part must be, as a share of the long edge.
+pub const SIMILAR_NEAR: f64 = 0.01;
+
+/// HSV hue (degrees) and saturation (0…1) of an 8-bit sRGB pixel (the colour finder's HSV).
+fn hsv_hue_saturation(p: &[u8]) -> (f64, f64) {
+    let [r, g, b] = [p[0], p[1], p[2]].map(f64::from);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    if max <= 0.0 || max == min {
+        return (0.0, 0.0);
+    }
+    let d = max - min;
+    let hue = if max == r {
+        60.0 * ((g - b) / d)
+    } else if max == g {
+        60.0 * ((b - r) / d) + 120.0
+    } else {
+        60.0 * ((r - g) / d) + 240.0
+    };
+    (hue.rem_euclid(360.0), d / max)
+}
+
+/// The circular mean hue (degrees) and the mean saturation of `pixels` (indexes into `image`);
+/// `None` for no pixel.
+fn mean_colour(
+    image: &AnalysisRendition,
+    pixels: impl Iterator<Item = usize>,
+) -> Option<(f64, f64)> {
+    let (mut sx, mut sy, mut ss, mut n) = (0.0, 0.0, 0.0, 0usize);
+    for i in pixels {
+        let Some(p) = image.pixels.get(i * 4..i * 4 + 3) else {
+            continue;
+        };
+        let (hue, saturation) = hsv_hue_saturation(p);
+        sx += hue.to_radians().cos();
+        sy += hue.to_radians().sin();
+        ss += saturation;
+        n += 1;
+    }
+    (n > 0).then(|| (sy.atan2(sx).to_degrees().rem_euclid(360.0), ss / n as f64))
+}
+
+/// MC-SR12 §2 with SC6 projection L12: an accepted roller `region` is near a piece part of
+/// similar colour. The roller's colour is the circular mean hue and the mean saturation of its
+/// pixels on the analysis rendition; the piece part is the pixels of `piece` (the Subject mask
+/// minus the roller regions) within 1 % of the long edge of the region (Chebyshev distance),
+/// taken as one part with its circular mean hue and mean saturation. A reason when both
+/// saturations are at least 0.2 and the circular hue difference is at most 15°.
+pub fn similar_colour(image: &AnalysisRendition, region: &Region, piece: &Region) -> bool {
+    let (w, h) = (image.width, image.height);
+    if w == 0 || h == 0 || region.width != w || region.height != h || piece.width != w {
+        return false;
+    }
+    let Some((x0, y0, x1, y1)) = region.bounds() else {
+        return false;
+    };
+    let near = (f64::from(w.max(h)) * SIMILAR_NEAR).ceil() as u32;
+    let roller = region
+        .runs
+        .iter()
+        .flat_map(|run| (run[1]..run[2].min(w)).map(move |x| (run[0] * w + x) as usize));
+    let Some((roller_hue, roller_saturation)) = mean_colour(image, roller) else {
+        return false;
+    };
+    // The window around the region where a near piece pixel can be.
+    let (wx0, wy0) = (x0.saturating_sub(near), y0.saturating_sub(near));
+    let (wx1, wy1) = ((x1 + near).min(w), (y1 + near).min(h));
+    let (ww, wh) = ((wx1 - wx0) as usize, (wy1 - wy0) as usize);
+    // The region dilated by `near` (Chebyshev): rows, then columns, of a running maximum.
+    let mut inside = vec![false; ww * wh];
+    for run in &region.runs {
+        if run[0] < wy0 || run[0] >= wy1 {
+            continue;
+        }
+        for x in run[1].max(wx0)..run[2].min(wx1) {
+            inside[(run[0] - wy0) as usize * ww + (x - wx0) as usize] = true;
+        }
+    }
+    let n = near as usize;
+    let mut rows = vec![false; ww * wh];
+    for y in 0..wh {
+        for x in 0..ww {
+            let from = x.saturating_sub(n);
+            let to = (x + n + 1).min(ww);
+            rows[y * ww + x] = (from..to).any(|i| inside[y * ww + i]);
+        }
+    }
+    let mut dilated = vec![false; ww * wh];
+    for y in 0..wh {
+        for x in 0..ww {
+            let from = y.saturating_sub(n);
+            let to = (y + n + 1).min(wh);
+            dilated[y * ww + x] = (from..to).any(|j| rows[j * ww + x]);
+        }
+    }
+    let part = (0..wh)
+        .flat_map(|y| (0..ww).map(move |x| (x, y)))
+        .filter_map(|(x, y)| {
+            let (px, py) = (x as u32 + wx0, y as u32 + wy0);
+            (dilated[y * ww + x] && piece.contains(px, py) && !region.contains(px, py))
+                .then_some((py * w + px) as usize)
+        });
+    let Some((part_hue, part_saturation)) = mean_colour(image, part) else {
+        return false;
+    };
+    let d = (roller_hue - part_hue).rem_euclid(360.0);
+    roller_saturation >= SIMILAR_MIN_SATURATION
+        && part_saturation >= SIMILAR_MIN_SATURATION
+        && d.min(360.0 - d) <= SIMILAR_HUE_DEG
 }
 
 #[cfg(test)]
@@ -960,5 +1141,228 @@ mod tests {
         assert_eq!(current_plate(&plates), Some(5));
         assert_eq!(current_plate(&plates[..1]), None);
         assert_eq!(current_plate(&[]), None);
+    }
+
+    // ---- SC6·C1 (MC-SR11 §1, M-SR12; projection L15): the 32 rows of source × classification ×
+    // enabled × preset rollers. In each row the preset's `set_extension` is the opposite of
+    // `rollers`; P = native ∧ (unreviewed ∨ main) ∧ enabled; outcome `applies = P`,
+    // `rollers = P ∧ r`, `set_extension = P ∧ ¬r`.
+
+    macro_rules! c1_rows {
+        ($($name:ident: $source:ident, $class:ident, $enabled:expr, $rollers:expr => $p:expr;)*) => {$(
+            #[test]
+            fn $name() {
+                let preset = CleanupPreset {
+                    rollers: $rollers,
+                    set_extension: !$rollers,
+                    margins: None,
+                };
+                assert_eq!(
+                    applies_to(DevelopSource::$source, Classification::$class, $enabled, &preset),
+                    Parts {
+                        applies: $p,
+                        rollers: $p && $rollers,
+                        set_extension: $p && !$rollers,
+                    }
+                );
+            }
+        )*};
+    }
+
+    c1_rows! {
+        sc6_c1_native_unreviewed_enabled_rollers_on: Native, Unreviewed, true, true => true;
+        sc6_c1_native_unreviewed_enabled_rollers_off: Native, Unreviewed, true, false => true;
+        sc6_c1_native_unreviewed_disabled_rollers_on: Native, Unreviewed, false, true => false;
+        sc6_c1_native_unreviewed_disabled_rollers_off: Native, Unreviewed, false, false => false;
+        sc6_c1_native_main_enabled_rollers_on: Native, Main, true, true => true;
+        sc6_c1_native_main_enabled_rollers_off: Native, Main, true, false => true;
+        sc6_c1_native_main_disabled_rollers_on: Native, Main, false, true => false;
+        sc6_c1_native_main_disabled_rollers_off: Native, Main, false, false => false;
+        sc6_c1_native_condition_enabled_rollers_on: Native, Condition, true, true => false;
+        sc6_c1_native_condition_enabled_rollers_off: Native, Condition, true, false => false;
+        sc6_c1_native_condition_disabled_rollers_on: Native, Condition, false, true => false;
+        sc6_c1_native_condition_disabled_rollers_off: Native, Condition, false, false => false;
+        sc6_c1_native_deleted_enabled_rollers_on: Native, Deleted, true, true => false;
+        sc6_c1_native_deleted_enabled_rollers_off: Native, Deleted, true, false => false;
+        sc6_c1_native_deleted_disabled_rollers_on: Native, Deleted, false, true => false;
+        sc6_c1_native_deleted_disabled_rollers_off: Native, Deleted, false, false => false;
+        sc6_c1_capture_one_unreviewed_enabled_rollers_on: CaptureOne, Unreviewed, true, true => false;
+        sc6_c1_capture_one_unreviewed_enabled_rollers_off: CaptureOne, Unreviewed, true, false => false;
+        sc6_c1_capture_one_unreviewed_disabled_rollers_on: CaptureOne, Unreviewed, false, true => false;
+        sc6_c1_capture_one_unreviewed_disabled_rollers_off: CaptureOne, Unreviewed, false, false => false;
+        sc6_c1_capture_one_main_enabled_rollers_on: CaptureOne, Main, true, true => false;
+        sc6_c1_capture_one_main_enabled_rollers_off: CaptureOne, Main, true, false => false;
+        sc6_c1_capture_one_main_disabled_rollers_on: CaptureOne, Main, false, true => false;
+        sc6_c1_capture_one_main_disabled_rollers_off: CaptureOne, Main, false, false => false;
+        sc6_c1_capture_one_condition_enabled_rollers_on: CaptureOne, Condition, true, true => false;
+        sc6_c1_capture_one_condition_enabled_rollers_off: CaptureOne, Condition, true, false => false;
+        sc6_c1_capture_one_condition_disabled_rollers_on: CaptureOne, Condition, false, true => false;
+        sc6_c1_capture_one_condition_disabled_rollers_off: CaptureOne, Condition, false, false => false;
+        sc6_c1_capture_one_deleted_enabled_rollers_on: CaptureOne, Deleted, true, true => false;
+        sc6_c1_capture_one_deleted_enabled_rollers_off: CaptureOne, Deleted, true, false => false;
+        sc6_c1_capture_one_deleted_disabled_rollers_on: CaptureOne, Deleted, false, true => false;
+        sc6_c1_capture_one_deleted_disabled_rollers_off: CaptureOne, Deleted, false, false => false;
+    }
+
+    // ---- SC6·C6 (MC-SR12 §1, M-SR13; projection L13): one `status_of` test per row.
+
+    fn status(results: CleanupResults) -> (CleanupStatus, Vec<CheckReason>) {
+        status_of(&results)
+    }
+
+    #[test]
+    fn sc6_c6_nothing_found_nothing_evened_is_none_found() {
+        assert_eq!(
+            status(CleanupResults::default()),
+            (CleanupStatus::NoneFound, vec![])
+        );
+    }
+
+    #[test]
+    fn sc6_c6_a_region_rebuilt_is_applied() {
+        assert_eq!(
+            status(CleanupResults {
+                rebuilt: true,
+                ..CleanupResults::default()
+            }),
+            (CleanupStatus::Applied, vec![])
+        );
+    }
+
+    #[test]
+    fn sc6_c6_evened_only_is_applied() {
+        assert_eq!(
+            status(CleanupResults {
+                evened: true,
+                ..CleanupResults::default()
+            }),
+            (CleanupStatus::Applied, vec![])
+        );
+    }
+
+    #[test]
+    fn sc6_c6_rebuilt_with_similar_colour_is_check() {
+        assert_eq!(
+            status(CleanupResults {
+                rebuilt: true,
+                reasons: vec![CheckReason::SimilarColour],
+                ..CleanupResults::default()
+            }),
+            (CleanupStatus::Check, vec![CheckReason::SimilarColour])
+        );
+    }
+
+    #[test]
+    fn sc6_c6_no_method_only_is_check() {
+        assert_eq!(
+            status(CleanupResults {
+                reasons: vec![CheckReason::NoMethod],
+                ..CleanupResults::default()
+            }),
+            (CleanupStatus::Check, vec![CheckReason::NoMethod])
+        );
+    }
+
+    #[test]
+    fn sc6_c6_no_method_and_set_region_unknown_is_check_with_both() {
+        assert_eq!(
+            status(CleanupResults {
+                reasons: vec![CheckReason::SetRegionUnknown, CheckReason::NoMethod],
+                ..CleanupResults::default()
+            }),
+            (
+                CleanupStatus::Check,
+                vec![CheckReason::NoMethod, CheckReason::SetRegionUnknown]
+            )
+        );
+    }
+
+    #[test]
+    fn sc6_c6_rebuilt_with_mask_untrusted_is_check() {
+        assert_eq!(
+            status(CleanupResults {
+                rebuilt: true,
+                reasons: vec![CheckReason::MaskUntrusted],
+                ..CleanupResults::default()
+            }),
+            (CleanupStatus::Check, vec![CheckReason::MaskUntrusted])
+        );
+    }
+
+    // ---- SC6·C6(g) (MC-SR12 §2, projection L12): `similar_colour`'s four cases on a 200 × 100
+    // rendition (long edge 200: "near" is 2 px). The violet roller (hue 280°, saturation 0.6) is
+    // 90…110 × 60…80; the piece part sits on it, or 2 % of the long edge (4 px) above it.
+
+    /// An 8-bit sRGB pixel of HSV `hue`, `saturation` at value 1.
+    fn hsv(hue: f64, saturation: f64) -> [u8; 3] {
+        let c = saturation;
+        let h = hue / 60.0;
+        let x = c * (1.0 - ((h % 2.0) - 1.0).abs());
+        let (r, g, b) = match h as u32 {
+            0 => (c, x, 0.0),
+            1 => (x, c, 0.0),
+            2 => (0.0, c, x),
+            3 => (0.0, x, c),
+            4 => (x, 0.0, c),
+            _ => (c, 0.0, x),
+        };
+        let m = 1.0 - c;
+        [r, g, b].map(|v| ((v + m) * 255.0).round() as u8)
+    }
+
+    /// The rendition, the roller region and the piece region of one case.
+    fn similar_case(hue: f64, saturation: f64, gap: u32) -> (AnalysisRendition, Region, Region) {
+        let (w, h) = (200u32, 100u32);
+        let roller = Region::rect(w, h, 90, 60, 110, 80);
+        let piece = Region::rect(w, h, 60, 20, 140, 60 - gap);
+        let mut pixels = vec![128u8; (w * h * 4) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let colour = if roller.contains(x, y) {
+                    Some(hsv(280.0, 0.6))
+                } else if piece.contains(x, y) {
+                    Some(hsv(hue, saturation))
+                } else {
+                    None
+                };
+                if let Some(c) = colour {
+                    let i = ((y * w + x) * 4) as usize;
+                    pixels[i..i + 3].copy_from_slice(&c);
+                }
+            }
+        }
+        (
+            AnalysisRendition {
+                width: w,
+                height: h,
+                pixels,
+            },
+            roller,
+            piece,
+        )
+    }
+
+    #[test]
+    fn sc6_c6g_touching_part_of_hue_290_is_similar() {
+        let (image, roller, piece) = similar_case(290.0, 0.5, 0);
+        assert!(similar_colour(&image, &roller, &piece));
+    }
+
+    #[test]
+    fn sc6_c6g_touching_part_of_hue_300_is_not_similar() {
+        let (image, roller, piece) = similar_case(300.0, 0.5, 0);
+        assert!(!similar_colour(&image, &roller, &piece));
+    }
+
+    #[test]
+    fn sc6_c6g_part_of_saturation_0_1_is_not_similar() {
+        let (image, roller, piece) = similar_case(290.0, 0.1, 0);
+        assert!(!similar_colour(&image, &roller, &piece));
+    }
+
+    #[test]
+    fn sc6_c6g_part_two_percent_of_the_long_edge_away_is_not_similar() {
+        let (image, roller, piece) = similar_case(290.0, 0.5, 4);
+        assert!(!similar_colour(&image, &roller, &piece));
     }
 }

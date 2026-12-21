@@ -265,6 +265,14 @@ fn sc2_c7a_new_plate_registers_following_photos_only() {
             [ids[2]],
         )
         .unwrap();
+    // SC6 (projection L4): "following" is `photo_cleanup.pinned = 0`; a confirmed photo has both.
+    rusqlite::Connection::open(a.app.paths.db())
+        .unwrap()
+        .execute(
+            "UPDATE photo_cleanup SET pinned=1 WHERE photo_id=?1",
+            [ids[2]],
+        )
+        .unwrap();
     let pinned_before = studio(&a).registration(ids[2], old_plate).unwrap();
     studio(&a).arm(s).unwrap();
     add(&a, "SC2-S", "PLATE2", &SyntheticScene::new(640, 400));

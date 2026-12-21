@@ -863,6 +863,49 @@ impl PublishService {
         self.preview_with(session_ids, &self.trusted())
     }
 
+    /// SC6 (MC-SR12 §3, projection L18): of the photos a publish sends, those clean-up applies
+    /// to whose status is `check`: `(photo_id, RAW file name, reasons in stored order)`.
+    fn cleanup_check<'i>(
+        &self,
+        photo_ids: impl Iterator<Item = &'i i64>,
+    ) -> Result<Vec<crate::domain::studio::CleanupCheck>> {
+        let ids: Vec<i64> = photo_ids.copied().collect();
+        let mut out = Vec::new();
+        self.store.transaction(&mut |tx| {
+            out.clear();
+            for &id in &ids {
+                let Some(cleanup) = tx.photo_cleanup(id)? else {
+                    continue;
+                };
+                if cleanup.status != Some(crate::domain::studio::CleanupStatus::Check)
+                    || cleanup.decision_key.is_none()
+                {
+                    continue;
+                }
+                let Some(develop) = tx.photo_develop(id)? else {
+                    continue;
+                };
+                let photo = tx.photo(id)?;
+                let parts = crate::mechanisms::studio_cleanup::applies_to(
+                    develop.source,
+                    photo.classification,
+                    cleanup.enabled,
+                    &crate::domain::studio::CleanupPreset::default(),
+                );
+                if !parts.applies {
+                    continue;
+                }
+                let file = std::path::Path::new(&photo.raw_path)
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                out.push((id, file, cleanup.reasons.clone()));
+            }
+            Ok(())
+        })?;
+        Ok(out)
+    }
+
     /// The preview under `trusted` (PT: one read of the trust per preview or confirmation).
     fn preview_with(&self, session_ids: &[i64], trusted: &TrustedKeys) -> Result<PublishPreview> {
         let mut items = Vec::new();
@@ -934,6 +977,7 @@ impl PublishService {
             let (drawings, drawings_approved_now, drawings_flagged_now, drawings_not_ready) =
                 self.drawing_partition(session_id)?;
             let drawings_lines_missing = self.lines_missing_of(session_id, &drawings);
+            let cleanup_check = self.cleanup_check(main.iter().chain(&condition))?;
             let item = self.store.item(item_id)?;
             items.push(PublishPreviewItem {
                 session_id,
@@ -960,6 +1004,7 @@ impl PublishService {
                 drawings_flagged_now,
                 drawings_not_ready,
                 drawings_lines_missing,
+                cleanup_check,
             });
         }
         let mut preview = PublishPreview {

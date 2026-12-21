@@ -5,7 +5,9 @@
 //! `10L` §Domain model): the roller kinds, the set's method order and the person's marks. SC4
 //! (book `10M` MC-SR10, MC-SR12 §1; `10L` §What the photographer gets 4): `cleanup_get`. The
 //! decisions themselves are made by the durable `studio_cleanup` job on the engine lane
-//! (`integrations/studio`).
+//! (`integrations/studio`). SC6 (book `10M` MC-SR11 §3, §5, §6): a person's clean-up action
+//! (mark, unmark, evening, the switch) goes through `DevelopService::cleanup_action` (one undo
+//! step, retouch); a studio change queues the following photos of the set.
 use std::sync::Arc;
 
 use crate::{
@@ -17,6 +19,7 @@ use crate::{
     events::AppEvent,
     mechanisms::studio_cleanup::{ArmState, arm_state, current_plate, effective_evening},
     ports::{clock::Clock, events::EventSink, store::Store, studio::StudioStore},
+    services::develop::DevelopService,
 };
 
 /// The `plate_copy` job kind (projection L4): target = the plate id.
@@ -27,6 +30,9 @@ pub struct StudioService {
     pub store: Arc<dyn Store>,
     pub events: Arc<dyn EventSink>,
     pub clock: Arc<dyn Clock>,
+    /// SC6: the develop service a person's clean-up action goes through (absent in a service
+    /// without one: the store is written directly, no undo step).
+    pub develop: Option<Arc<DevelopService>>,
 }
 
 impl StudioService {
@@ -44,6 +50,48 @@ impl StudioService {
             store,
             events,
             clock,
+            develop: None,
+        }
+    }
+
+    /// SC6: the develop service a person's clean-up action goes through.
+    pub fn with_develop(mut self, develop: Arc<DevelopService>) -> Self {
+        self.develop = Some(develop);
+        self
+    }
+
+    /// SC6 (MC-SR11 §3, §5; projection L4, L20): after a change of set `set_id`'s studio inputs,
+    /// a `studio_cleanup` job (`set_changed`) for each following photo of the set
+    /// (`without_override`: only those without an evening override).
+    fn follow_set(&self, set_id: i64, without_override: bool) {
+        match self.studio.queue_following_cleanup(
+            set_id,
+            "set_changed",
+            without_override,
+            self.clock.now_ms(),
+        ) {
+            Ok(n) => tracing::info!(
+                target: "psm::studio",
+                "cleanup.set_changed set={set_id} queued={n}"
+            ),
+            Err(error) => {
+                tracing::warn!(target: "psm::studio", set_id, %error, "cleanup.follow_failed")
+            }
+        }
+    }
+
+    /// SC6 (MC-SR11 §6, projection L6, L7, L24): a person's clean-up action on one photo through
+    /// the develop service (one undo step); without one, `store` writes it directly.
+    fn person_action(
+        &self,
+        photo_id: i64,
+        label: &str,
+        write: &dyn Fn(&mut crate::domain::studio::CleanupInputs) -> Result<()>,
+        store: &dyn Fn() -> Result<()>,
+    ) -> Result<()> {
+        match &self.develop {
+            Some(develop) => develop.cleanup_action(photo_id, label, write).map(|_| ()),
+            None => store(),
         }
     }
 
@@ -86,6 +134,7 @@ impl StudioService {
         let set = self.active_set()?;
         let kind = self.studio.roller_kind_insert(set.id, &draft)?;
         tracing::info!(target: "psm::studio", "roller_kind.created kind={} set={}", kind.id, set.id);
+        self.follow_set(set.id, false);
         self.events.emit(AppEvent::StudioChanged);
         self.get()
     }
@@ -95,14 +144,19 @@ impl StudioService {
         let draft = draft.checked()?;
         let kind = self.studio.roller_kind_update(id, &draft)?;
         tracing::info!(target: "psm::studio", "roller_kind.saved kind={} rev={}", kind.id, kind.rev);
+        self.follow_set(kind.set_id, false);
         self.events.emit(AppEvent::StudioChanged);
         self.get()
     }
 
     /// `roller_kind_remove` (SC3).
     pub fn roller_kind_remove(&self, id: i64) -> Result<StudioView> {
+        let set_id = self.studio.roller_kind(id)?.map(|kind| kind.set_id);
         self.studio.roller_kind_delete(id)?;
         tracing::info!(target: "psm::studio", "roller_kind.removed kind={id}");
+        if let Some(set_id) = set_id {
+            self.follow_set(set_id, false);
+        }
         self.events.emit(AppEvent::StudioChanged);
         self.get()
     }
@@ -126,6 +180,7 @@ impl StudioService {
         }
         let set = self.active_set()?;
         self.studio.studio_set_methods(set.id, order)?;
+        self.follow_set(set.id, false);
         self.events.emit(AppEvent::StudioChanged);
         self.get()
     }
@@ -158,21 +213,65 @@ impl StudioService {
                 "this roller kind belongs to another studio set".into(),
             ));
         }
-        let marks = self.studio.cleanup_mark_add(
+        let mark = CleanupMark { kind_id, bounds };
+        self.person_action(
             photo_id,
-            kind.set_id,
-            &CleanupMark { kind_id, bounds },
+            "Mark roller",
+            &|inputs| {
+                inputs.set_id = inputs.set_id.or(Some(kind.set_id));
+                inputs.marks.push(mark);
+                Ok(())
+            },
+            &|| {
+                self.studio
+                    .cleanup_mark_add(photo_id, kind.set_id, &mark)
+                    .map(|_| ())
+            },
         )?;
         tracing::info!(target: "psm::studio", "cleanup.marked photo={photo_id} kind={kind_id}");
-        Ok(marks)
+        self.marks(photo_id)
     }
 
     /// `cleanup_unmark(photo_id, index)`: removes the photo's mark at `index` (`NotFound` when
     /// there is none).
     pub fn unmark(&self, photo_id: i64, index: usize) -> Result<Vec<CleanupMark>> {
-        let marks = self.studio.cleanup_mark_remove(photo_id, index)?;
+        self.person_action(
+            photo_id,
+            "Unmark roller",
+            &|inputs| {
+                if index >= inputs.marks.len() {
+                    return Err(Error::NotFound(format!("mark {index} of photo {photo_id}")));
+                }
+                inputs.marks.remove(index);
+                Ok(())
+            },
+            &|| self.studio.cleanup_mark_remove(photo_id, index).map(|_| ()),
+        )?;
         tracing::info!(target: "psm::studio", "cleanup.unmarked photo={photo_id} index={index}");
-        Ok(marks)
+        self.marks(photo_id)
+    }
+
+    /// SC6 `cleanup_set_enabled(photo_id, on)` (MC-SR11 §1, §6): the photo's clean-up switch, a
+    /// person's action (one undo step). `NotFound` for a missing photo.
+    pub fn set_enabled(&self, photo_id: i64, on: bool) -> Result<CleanupView> {
+        self.store.photo(photo_id)?;
+        let now = self.clock.now_ms();
+        let set_id = match self.studio.cleanup_set_of(photo_id)? {
+            Some(id) => id,
+            None => self.active_set()?.id,
+        };
+        self.person_action(
+            photo_id,
+            if on { "Clean-up on" } else { "Clean-up off" },
+            &|inputs| {
+                inputs.set_id = inputs.set_id.or(Some(set_id));
+                inputs.enabled = on;
+                Ok(())
+            },
+            &|| self.studio.cleanup_enable(photo_id, set_id, on, now),
+        )?;
+        tracing::info!(target: "psm::studio", "cleanup.enabled photo={photo_id} on={on}");
+        self.cleanup_get(photo_id)
     }
 
     /// `cleanup_get(photo_id)` (SC4; F3): the photo's clean-up as decided — status, reasons and
@@ -204,8 +303,10 @@ impl StudioService {
         } else {
             None
         };
-        let evening =
-            set.is_some_and(|set| effective_evening(row.even_override, None, set.even_background));
+        // SC6 (MC-SR11 §5): a pinned row keeps the evening pinned at confirmation.
+        let pinned = row.pinned_evening.filter(|_| row.pinned);
+        let evening = set
+            .is_some_and(|set| effective_evening(row.even_override, pinned, set.even_background));
         Ok(CleanupView {
             photo_id,
             enabled: row.enabled,
@@ -225,6 +326,10 @@ impl StudioService {
     pub fn set_even_background(&self, on: bool) -> Result<StudioView> {
         let set = self.active_set()?;
         self.studio.studio_set_even_background(set.id, on)?;
+        // SC6 (MC-SR11 §5): only following photos without an override follow the switch.
+        if set.even_background != on {
+            self.follow_set(set.id, true);
+        }
         self.events.emit(AppEvent::StudioChanged);
         self.get()
     }
@@ -237,6 +342,7 @@ impl StudioService {
         }
         let set = self.active_set()?;
         self.studio.studio_set_reference_white(set.id, value)?;
+        self.follow_set(set.id, false);
         self.events.emit(AppEvent::StudioChanged);
         self.get()
     }
@@ -259,14 +365,26 @@ impl StudioService {
             ));
         }
         self.studio.studio_set_outline(set.id, Some(&points))?;
+        self.follow_set(set.id, false);
         self.events.emit(AppEvent::StudioChanged);
         self.get()
     }
 
     pub fn cleanup_set_evening(&self, photo_id: i64, on: Option<bool>) -> Result<CleanupView> {
         self.store.photo(photo_id)?;
-        self.studio
-            .cleanup_set_evening(photo_id, on, self.clock.now_ms())?;
+        if self.studio.photo_cleanup(photo_id)?.is_none() {
+            return Err(Error::NotFound(format!("clean-up row of photo {photo_id}")));
+        }
+        let now = self.clock.now_ms();
+        self.person_action(
+            photo_id,
+            "Even background",
+            &|inputs| {
+                inputs.even_override = on;
+                Ok(())
+            },
+            &|| self.studio.cleanup_set_evening(photo_id, on, now),
+        )?;
         self.cleanup_get(photo_id)
     }
 

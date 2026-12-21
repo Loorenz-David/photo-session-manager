@@ -23,6 +23,10 @@ pub struct Readiness {
     pub nd2: CalibrationReadiness,
     pub nd3: LookApproval,
     pub nd4: TimingReadiness,
+    /// SC6 (projection L21): the p95 of the last 200 `studio_cleanup` decision runs (ms);
+    /// `None` before the first run. Informational, not part of `ready`.
+    #[serde(default)]
+    pub cleanup_p95_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,6 +1,6 @@
 //! SC1 (master plan §4.2): the studio's storage port; SC2 added `FeatureSource`, SC3 the
 //! `StudioFinder` and `StudioMethod` ports (book `10M` MC-SR9, `10L` MC-SR3). Later phases extend
-//! `StudioStore` only with methods their plans name. The plate decision at arrival is not here: it runs inside the arrival's own transaction
+//! `StudioStore` only with methods their plans name (SC6: `queue_following_cleanup`). The plate decision at arrival is not here: it runs inside the arrival's own transaction
 //! (`Store::arrival_accept`, MC-SR7 §4), and the ledger's inside the exposure's (`StoreTx`).
 use crate::{
     Result,
@@ -145,4 +145,16 @@ pub trait StudioStore: Send + Sync {
     /// MC-SR10 §6 at an output render (projection L6): the audit failed, so the row becomes
     /// `check` with `outside_zone` (the decision file is left as it is).
     fn cleanup_audit_failed(&self, photo_id: i64, at: i64) -> Result<()>;
+
+    // ---- SC6 (MC-SR11 §3, §5; projection L4, L20)
+    /// A `studio_cleanup` job (`cause`) for every following row of set `set_id` (not pinned,
+    /// clean-up on, native, `main` or `unreviewed`); `without_override`: only the rows whose
+    /// evening follows the set's switch. How many rows were reached.
+    fn queue_following_cleanup(
+        &self,
+        set_id: i64,
+        cause: &str,
+        without_override: bool,
+        at: i64,
+    ) -> Result<usize>;
 }

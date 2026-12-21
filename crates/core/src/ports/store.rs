@@ -456,6 +456,23 @@ pub trait StoreTx {
     /// NE12 Task 4 ("one switched to Capture One follows today's path"): one `render_preview`
     /// row for the RAW unless one waits already.
     fn enqueue_render_preview(&mut self, raw: &str, at: i64) -> Result<()>;
+    // --- SC6 (book `10M` MC-SR11 §3–§6; projection L6, L7, L10, L20, L22) ---
+    /// The person's clean-up inputs written on the photo's `photo_cleanup` row (created when
+    /// absent; its decisions and pins are left as they are).
+    fn put_cleanup_inputs(
+        &mut self,
+        photo_id: i64,
+        inputs: &crate::domain::studio::CleanupInputs,
+        at: i64,
+    ) -> Result<()>;
+    /// One durable `studio_cleanup` row for the photo with its `cause` (L20), unless one is
+    /// already queued (a person's cause then replaces the waiting row's). `true` when written.
+    fn queue_studio_cleanup(&mut self, photo_id: i64, cause: &str, at: i64) -> Result<bool>;
+    /// MC-SR11 §6 (L22), in the confirmation's transaction: a native photo's row is pinned with
+    /// its effective evening now (created, pinned, when absent); a pinned row is unchanged.
+    fn pin_photo_cleanup(&mut self, photo_id: i64, at: i64) -> Result<()>;
+    /// L10: `(RAW path, decision key)` of every `photo_cleanup` row with decisions.
+    fn cleanup_decision_keys(&self) -> Result<Vec<(String, String)>>;
 }
 
 pub trait Store: Send + Sync {

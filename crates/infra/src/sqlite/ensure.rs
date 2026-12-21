@@ -1015,5 +1015,22 @@ pub fn ensure_studio_tables(conn: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    // SC6 (master plan §4.4; book `10M` MC-SR11 §5–§6): pinned at a publish confirmation with the
+    // effective evening then; the following rows of a set are found by `(set_id, pinned)`.
+    for (column, definition) in [
+        ("pinned", "INTEGER NOT NULL DEFAULT 0"),
+        ("pinned_evening", "INTEGER"),
+    ] {
+        if !has_column(conn, "photo_cleanup", column)? {
+            conn.execute(
+                &format!("ALTER TABLE photo_cleanup ADD COLUMN {column} {definition}"),
+                [],
+            )?;
+        }
+    }
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS photo_cleanup_following ON photo_cleanup(set_id, pinned)",
+        [],
+    )?;
     Ok(())
 }

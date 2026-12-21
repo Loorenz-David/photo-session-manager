@@ -2512,6 +2512,8 @@ impl StoreTx for SqliteTx<'_> {
         if super::develop::is_native(&self.tx, id)? {
             super::develop::queue_native_develop(&self.tx, id, photo.created_at)?;
         }
+        // SC6 (L19): the copy's clean-up row from the original's inputs, not its pins.
+        super::studio::copy_cleanup_row(&self.tx, photo.id, id, photo.created_at)?;
         Ok(id)
     }
     fn delete_photo_row(&mut self, id: i64) -> Result<()> {
@@ -3165,6 +3167,23 @@ impl StoreTx for SqliteTx<'_> {
     ) -> Result<Option<psm_core::domain::studio::PhotoCleanup>> {
         super::studio::photo_cleanup_of(&self.tx, photo_id)
     }
+    fn put_cleanup_inputs(
+        &mut self,
+        photo_id: i64,
+        inputs: &psm_core::domain::studio::CleanupInputs,
+        at: i64,
+    ) -> Result<()> {
+        super::studio::put_cleanup_inputs(&self.tx, photo_id, inputs, at)
+    }
+    fn queue_studio_cleanup(&mut self, photo_id: i64, cause: &str, at: i64) -> Result<bool> {
+        super::studio::queue_cleanup_job(&self.tx, photo_id, cause, at)
+    }
+    fn pin_photo_cleanup(&mut self, photo_id: i64, at: i64) -> Result<()> {
+        super::studio::pin_cleanup(&self.tx, photo_id, at)
+    }
+    fn cleanup_decision_keys(&self) -> Result<Vec<(String, String)>> {
+        super::studio::decision_keys(&self.tx)
+    }
     fn bump_photo_develop(
         &mut self,
         photo_id: i64,
@@ -3208,7 +3227,14 @@ impl StoreTx for SqliteTx<'_> {
         source: DevelopSource,
         at: i64,
     ) -> Result<()> {
-        super::develop::set_source(&self.tx, photo_id, source, at)
+        super::develop::set_source(&self.tx, photo_id, source, at)?;
+        // SC6 (projection L19): a photo that becomes native later gets its clean-up row (the
+        // active set) and a job; one that already has a row keeps it.
+        if source == DevelopSource::Native {
+            super::studio::cleanup_row_for_native(&self.tx, photo_id, at)?;
+            super::studio::queue_cleanup_job(&self.tx, photo_id, "became_native", at)?;
+        }
+        Ok(())
     }
     fn set_session_development_source(
         &mut self,
@@ -4690,6 +4716,9 @@ impl Store for SqliteStore {
             // NE12 (MC-ND14 §3, projection L3): a native photo's develop, at `arrival_develop`,
             // whatever the shadow switch says; no Capture One work.
             super::develop::queue_native_develop(&tx, id, new.created_at)?;
+            // SC6 (MC-SR11 §4, projection L3): its clean-up row, stamped with the active set, in
+            // the arrival's transaction (the job follows the placement, `ArrivalService`).
+            super::studio::cleanup_row_for_native(&tx, id, new.created_at)?;
         } else if shadow_job {
             super::develop::insert_develop_job(
                 &tx,

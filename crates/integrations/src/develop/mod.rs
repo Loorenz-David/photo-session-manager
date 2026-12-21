@@ -417,9 +417,23 @@ impl DevelopRuntime {
             else {
                 break;
             };
+            let mut photo = None;
             let result = (|| -> Result<()> {
                 let payload: Payload = serde_json::from_str(&job.payload)
                     .map_err(|error| Error::InvalidData(error.to_string()))?;
+                photo = Some(payload.photo_id);
+                let cause = payload.cause.as_deref().unwrap_or("unknown");
+                // SC6 (MC-SR11 §1, §6; L20): the job's gate.
+                if let Some(why) =
+                    crate::studio::skip_reason(&binding.store, payload.photo_id, cause)?
+                {
+                    tracing::info!(
+                        target: "psm::studio",
+                        "cleanup.skipped photo={} why={why}",
+                        payload.photo_id
+                    );
+                    return Ok(());
+                }
                 let engine = lock(&self.engines).develop.clone();
                 let analysis = self.analysis();
                 crate::studio::register_photo(
@@ -430,21 +444,14 @@ impl DevelopRuntime {
                     payload.photo_id,
                     now,
                 )?;
-                // SC4 (projection L4, L6): decisions for a photo whose clean-up is on.
-                let enabled = binding
-                    .store
-                    .photo_cleanup(payload.photo_id)?
-                    .is_some_and(|row| row.enabled);
-                if !enabled {
-                    return Ok(());
-                }
                 let spec = match (hooks.source)(payload.photo_id)? {
                     ShadowStart::Render { spec, .. } => spec,
                     ShadowStart::Nothing => return Ok(()),
                     ShadowStart::Wait(code) => return Err(Error::InvalidData(code.into())),
                 };
                 let methods = self.studio_methods();
-                let changed = crate::studio::decide_photo(
+                let started = std::time::Instant::now();
+                let outcome = crate::studio::decide_photo(
                     &binding.store,
                     &crate::studio::DecideInputs {
                         paths: &binding.paths,
@@ -454,9 +461,18 @@ impl DevelopRuntime {
                     },
                     &spec,
                     payload.photo_id,
+                    cause,
                     now,
                 )?;
-                if changed {
+                // SC6 (L21): only a decision that ran is measured.
+                if outcome.ran
+                    && let Some(readiness) = lock(&self.readiness).clone()
+                    && let Err(error) =
+                        readiness.record("studio_cleanup", started.elapsed().as_millis() as i64)
+                {
+                    tracing::warn!(%error, "studio_cleanup measure not recorded");
+                }
+                if outcome.changed {
                     (hooks.refresh)(payload.photo_id)?;
                 }
                 Ok(())
@@ -464,6 +480,11 @@ impl DevelopRuntime {
             match result {
                 Ok(()) => binding.store.job_done(job.id, now)?,
                 Err(error) => {
+                    tracing::warn!(
+                        target: "psm::studio",
+                        "cleanup.failed photo={} error={error}",
+                        photo.map_or_else(|| "unknown".to_owned(), |id| id.to_string())
+                    );
                     let wait = backoff(job.attempts + 1).as_millis() as i64;
                     binding
                         .store
@@ -714,6 +735,7 @@ impl DevelopRuntime {
         let seed = crate::studio::seed_of(render_key);
         if spec.purpose == RenderPurpose::Output {
             let passed = crate::studio::apply_and_audit(
+                photo_id,
                 &mut frame,
                 &cleanup.decisions,
                 &methods,
