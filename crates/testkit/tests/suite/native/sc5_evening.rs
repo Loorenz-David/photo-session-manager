@@ -92,6 +92,17 @@ fn y(words: &[u16], w: u32, x: u32, yy: u32) -> f64 {
     let p = pixel(words, w, x, yy);
     0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
 }
+/// The fake engine adds every integer control outside its colour set to the output as an offset
+/// (16/65535 per step); the default sharpening radius (100) would lift a measured white by 0.024.
+/// The radius at its minimum (10) keeps that offset at 0.0024 for the exact-white checks.
+fn minimum_sharpening(a: &TestApp, id: i64) {
+    let radius: Layer = [("sharpening_radius".into(), json!(10))].into();
+    a.app
+        .develop_service
+        .adjust(id, LayerName::Global, &radius, None)
+        .unwrap();
+    a.tick(0).unwrap();
+}
 fn floor_scene() -> SyntheticScene {
     SyntheticScene::lit_floor(640, 400, 0.9, 0.6, Some((80, 280, 60, 35, 0.7)), false)
         .with_piece(220, 110, 180, 180)
@@ -138,6 +149,7 @@ fn sc5_c2a_evened_floor_and_shadow_follow_exposure() {
     studio(&a).set_even_background(true).unwrap();
     let (id, _) = shoot(&a, "SC5-EVEN", "PHOTO", &floor_scene());
     enable(&a, id);
+    minimum_sharpening(&a, id);
     let (_, pixels) = output(&a, id);
     let decision = a
         .app
@@ -180,6 +192,7 @@ fn sc5_c2a_evened_floor_and_shadow_follow_exposure() {
         SyntheticScene::lit_floor(640, 400, 0.3, 0.2, None, false).with_piece(220, 110, 180, 180);
     let (other, _) = shoot(&b, "SC5-EV", "PHOTO", &darker);
     enable(&b, other);
+    minimum_sharpening(&b, other);
     let (_, base) = output(&b, other);
     let before = y(&base, 640, 20, 350);
     let changes: Layer = [("exposure".into(), json!(100))].into();
@@ -194,6 +207,81 @@ fn sc5_c2a_evened_floor_and_shadow_follow_exposure() {
         .unwrap();
     let (_, later) = output(&b, other);
     assert!((y(&later, 640, 20, 350) / before - 2.0).abs() < 0.06);
+}
+
+/// SC5·C2(a), L30 (N17): rollers removed on a floor darker than the reference white (linear
+/// 0.7); with the set's Even background on, the rebuilt roller regions are evened with the open
+/// floor (linear Y within 3 % of it), and the clean-up applies.
+#[test]
+fn sc5_c2a_rebuilt_rollers_are_evened_with_the_floor() {
+    use psm_core::domain::studio::{ColourParams, LocationParams, RollerKindDraft, RollerParams};
+    const RED: [u8; 3] = [250, 20, 20];
+    const VIOLET: [u8; 3] = [137, 54, 179];
+    // SC4's table and rollers: top 400…880 × 300…560, legs to y 640, rollers 640…664.
+    let rollers = [(412u32, 452u32), (828, 868)];
+    let mut scene = SyntheticScene::lit_floor(1280, 800, 0.7, 0.7, None, false)
+        .with_field(400, 300, 480, 260, RED)
+        .with_field(420, 560, 24, 80, RED)
+        .with_field(836, 560, 24, 80, RED);
+    for (x0, x1) in rollers {
+        scene = scene.with_field(x0, 640, x1 - x0, 24, VIOLET);
+    }
+    let a = app();
+    let set = a.app.store.studio_active_set(a.clock.now_ms()).unwrap();
+    a.app
+        .store
+        .roller_kind_insert(
+            set.id,
+            &RollerKindDraft {
+                name: "Violet roller".into(),
+                height_mm: 60.0,
+                finders: vec!["colour".into(), "location".into()],
+                params: RollerParams {
+                    colour: Some(ColourParams {
+                        hue_from: 270.0,
+                        hue_to: 290.0,
+                        min_saturation: 0.3,
+                    }),
+                    location: Some(LocationParams { radius_px: 60.0 }),
+                    ..RollerParams::default()
+                },
+                threshold: None,
+            },
+        )
+        .unwrap();
+    session(&a, "SC5-ROLL");
+    studio(&a).set_even_background(true).unwrap();
+    let (id, _) = shoot(&a, "SC5-ROLL", "PHOTO", &scene);
+    enable(&a, id);
+    let view = studio(&a).cleanup_get(id).unwrap();
+    assert_eq!(view.status, Some(CleanupStatus::Applied), "{view:?}");
+    minimum_sharpening(&a, id);
+    let (_, pixels) = output(&a, id);
+    let w = 1280;
+    let mut open = 0.0;
+    for yy in 640..664 {
+        for x in 1000..1100 {
+            open += y(&pixels, w, x, yy);
+        }
+    }
+    let open = open / (24.0 * 100.0);
+    assert!((open - 0.9).abs() <= 0.027, "open floor {open}");
+    // The roller regions on the outer side of each leg (the legs now reach down to y 664; the
+    // floor between the feet is the shift's strip, rebuilt from the analysis rendition).
+    for (x0, x1) in [
+        (rollers[0].0, rollers[0].0 + 6),
+        (rollers[1].1 - 6, rollers[1].1),
+    ] {
+        for yy in 640..664 {
+            for x in x0..x1 {
+                let v = y(&pixels, w, x, yy);
+                assert!(
+                    (v - open).abs() <= 0.03 * open,
+                    "roller region {x},{yy}: {v} vs open floor {open}"
+                );
+            }
+        }
+    }
 }
 
 /// SC5·C2(b): no roller, switch off, no plate: the same bytes as clean-up off.

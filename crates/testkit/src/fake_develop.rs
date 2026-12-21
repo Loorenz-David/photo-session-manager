@@ -819,15 +819,7 @@ impl DevelopEngine for FakeDevelopEngine {
                     "exposure" | "temperature" | "tint" | "brightness" | "saturation"
                 )
             })
-            .filter_map(|(id, value)| {
-                value.as_i64().map(|v| {
-                    if id == "sharpening_radius" {
-                        v - 100
-                    } else {
-                        v
-                    }
-                })
-            })
+            .filter_map(|(_, value)| value.as_i64())
             .map(|value| value as f64 * 16.0 / 65535.0)
             .sum();
         let mut out8 = Vec::new();

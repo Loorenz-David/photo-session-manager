@@ -1131,6 +1131,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "calibration_rev",
                 "engine",
                 "updated_at",
+                "even_override",
             ],
         ),
     ];
