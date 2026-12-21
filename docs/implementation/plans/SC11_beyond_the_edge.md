@@ -132,6 +132,15 @@ The r1 report is accepted: the gaps are in the plan's Files list, not the design
    Apple-engine tests run when `PSM_APPLE_TESTS=1` is set. If the sandbox cannot create a CIContext, say so in the stamp and the
    orchestrator runs them.
 
+## Orchestrator note 2 (2026-12-21; binds this plan; continue from checkpoint b09a0932)
+C6(a) only: the response types join the perimeter. `crates/core/src/services/phone_view.rs` (`PhoneComposition` gains
+`allowance`), `apps/desktop/src-tauri/src/commands/compositions.rs` (`CompositionDto` gains `allowance`), the regenerated
+`apps/desktop/src/services/bindings.ts`, and `apps/desktop/src/phone/api.ts` (the phone type, optional, read nowhere yet: SC12
+uses it). The prediction fixture may be regenerated if its views change. Test seam: the Rust row goes in `native/sc11_beyond_edge.rs`
+and reads the phone feed's JSON and the command's DTO (call the command function directly, as the existing command-level suites do,
+or build `CompositionDto::from` the core view if that is how the command maps it). Both must carry
+`{left: 0.3, right: 0, top: 0, bottom: 0}`. Then run the note-1 closing gate in full and mark IMPLEMENTED.
+
 ## Review log
 
 - 2026-12-21 implement r1 (codex), BLOCKED before service/render integration. Built the per-side
