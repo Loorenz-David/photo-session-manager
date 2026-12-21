@@ -3912,6 +3912,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::studio::roller_kind_remove,
         commands::studio::cleanup_mark_roller,
         commands::studio::cleanup_unmark,
+        commands::studio::cleanup_get,
         commands::templates::template_container_cleanup_set,
         commands::templates::template_rule_shot_cleanup_set,
         commands::templates::template_rule_added_shot_cleanup_set,

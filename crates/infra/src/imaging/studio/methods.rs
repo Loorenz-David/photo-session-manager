@@ -170,7 +170,7 @@ pub fn floor_texture(analysis: &AnalysisRendition, subject: &Mask, region: &Regi
     (values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / values.len() as f64).sqrt()
 }
 
-fn half_to_f64(bits: u16) -> f64 {
+pub(super) fn half_to_f64(bits: u16) -> f64 {
     let sign = if bits & 0x8000 != 0 { -1.0 } else { 1.0 };
     let exponent = i32::from((bits >> 10) & 0x1f);
     let mantissa = f64::from(bits & 0x3ff);
@@ -182,7 +182,7 @@ fn half_to_f64(bits: u16) -> f64 {
 }
 
 /// A value ≥ 0 as an IEEE half (rounded to nearest; above the largest half → the largest).
-fn f64_to_half(value: f64) -> u16 {
+pub(super) fn f64_to_half(value: f64) -> u16 {
     if value.is_nan() || value <= 0.0 {
         return 0;
     }

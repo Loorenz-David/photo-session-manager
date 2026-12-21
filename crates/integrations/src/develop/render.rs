@@ -26,7 +26,7 @@ use psm_core::{
         store::Store,
     },
     services::{
-        develop::DevelopService,
+        develop::{CLEANUP_OFF, DevelopService},
         export::{ExportService, NativeMade},
         readiness::ReadinessService,
     },
@@ -67,17 +67,20 @@ impl NativeOutputs {
     ) -> Result<(std::path::PathBuf, i64, NativeMade)> {
         let photo = self.store.photo(photo_id)?;
         let composition = self.store.composition(photo_id)?;
-        let start = self.develop.output_start(photo_id)?;
+        let mut start = self.develop.output_start(photo_id)?;
         let format = self.export.format();
         let uid = uid12(&photo.uid);
-        let dest = self.outputs.native_path(
-            &photo.raw_path,
-            &uid,
-            slot,
-            hash12(&start.render_key),
-            composition.revision,
-            &format.format_key(),
-        );
+        let path_of = |render_key: &str| {
+            self.outputs.native_path(
+                &photo.raw_path,
+                &uid,
+                slot,
+                hash12(render_key),
+                composition.revision,
+                &format.format_key(),
+            )
+        };
+        let mut dest = path_of(&start.render_key);
         if !dest.is_file() {
             let started = Instant::now();
             let started_at = self.clock.now_ms();
@@ -97,6 +100,15 @@ impl NativeOutputs {
                     .lane
                     .render_now(photo_id, LanePurpose::Output, start.spec.clone())?,
             };
+            // SC4 (projection L6): an audit that failed during this render dropped the clean-up;
+            // the pixels are the uncleaned frame, so the file is named with the "off" key.
+            if start.spec.studio_cleanup != CLEANUP_OFF {
+                let after = self.develop.output_start(photo_id)?;
+                if after.spec.studio_cleanup == CLEANUP_OFF {
+                    dest = path_of(&after.render_key);
+                    start = after;
+                }
+            }
             // Projection L11: a photo without stored framing takes the default framing of the
             // finished frame (the RAW's oriented size).
             let values = composition.values().unwrap_or_else(|| {

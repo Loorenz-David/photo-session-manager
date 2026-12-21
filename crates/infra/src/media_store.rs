@@ -218,6 +218,67 @@ impl DerivedStore for DerivedFiles {
     }
 }
 
+/// SC4 (master plan §4.5; MC-SR10 §1, MC-ND12 §1): the photo's analysis rendition
+/// (`analysis-<key12>.png`, RGBA8) and its decision files (`cleanup-<key12>.json`, named by the
+/// decision key) beside its mask. Written temp + rename (PC-6).
+impl DerivedFiles {
+    pub fn analysis_path(&self, raw: &str, key12: &str) -> PathBuf {
+        folder(&self.0, "derived", raw).join(format!("analysis-{key12}.png"))
+    }
+
+    pub fn read_analysis(&self, raw: &str, key12: &str) -> Result<Option<AnalysisRendition>> {
+        let path = self.analysis_path(raw, key12);
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let image = image::open(&path)
+            .map_err(|error| Error::InvalidData(format!("{}: {error}", path.display())))?
+            .into_rgba8();
+        Ok(Some(AnalysisRendition {
+            width: image.width(),
+            height: image.height(),
+            pixels: image.into_raw(),
+        }))
+    }
+
+    pub fn write_analysis(&self, raw: &str, key12: &str, image: &AnalysisRendition) -> Result<()> {
+        let path = self.analysis_path(raw, key12);
+        let rgba = image::RgbaImage::from_raw(image.width, image.height, image.pixels.clone())
+            .ok_or_else(|| Error::InvalidData("analysis pixels do not match their size".into()))?;
+        let dir = path.parent().expect("analysis path has a folder");
+        fs::create_dir_all(dir)?;
+        let temp = dir.join(format!(".analysis-{key12}-{}.png", std::process::id()));
+        rgba.save_with_format(&temp, image::ImageFormat::Png)
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        fs::rename(&temp, &path)?;
+        Ok(())
+    }
+
+    /// The decision file of a decision key (`cleanup-<key12>.json`).
+    pub fn decisions_path(&self, raw: &str, key12: &str) -> PathBuf {
+        folder(&self.0, "derived", raw).join(format!("cleanup-{key12}.json"))
+    }
+
+    /// The decision file's bytes, `None` when it is not there.
+    pub fn read_decisions(&self, raw: &str, key12: &str) -> Result<Option<Vec<u8>>> {
+        match fs::read(self.decisions_path(raw, key12)) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    pub fn write_decisions(&self, raw: &str, key12: &str, bytes: &[u8]) -> Result<PathBuf> {
+        let path = self.decisions_path(raw, key12);
+        let dir = path.parent().expect("decision path has a folder");
+        fs::create_dir_all(dir)?;
+        let temp = dir.join(format!(".cleanup-{key12}-{}.json", std::process::id()));
+        fs::write(&temp, bytes)?;
+        fs::rename(&temp, &path)?;
+        Ok(path)
+    }
+}
+
 impl NativePreviewFiles {
     pub fn preview_path(&self, raw: &str, uid12: &str, render12: &str) -> PathBuf {
         folder(&self.0, "previews", raw).join(format!("native-{uid12}-{render12}.jpg"))

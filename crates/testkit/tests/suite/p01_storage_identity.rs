@@ -1114,7 +1114,24 @@ fn c1a_open_creates_all_domain_columns() {
         ),
         (
             "photo_cleanup",
-            &["photo_id", "set_id", "enabled", "marks", "rev"],
+            &[
+                "photo_id",
+                "set_id",
+                "enabled",
+                "marks",
+                "rev",
+                "decision_key",
+                "result_hash",
+                "status",
+                "reasons",
+                "found",
+                "methods",
+                "plate_id",
+                "wide_plate_id",
+                "calibration_rev",
+                "engine",
+                "updated_at",
+            ],
         ),
     ];
     let actual_tables: BTreeSet<String> = conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__rusqlite_%'").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();

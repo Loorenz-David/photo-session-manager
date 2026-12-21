@@ -3159,6 +3159,12 @@ impl StoreTx for SqliteTx<'_> {
     ) -> Result<()> {
         super::develop::restore(&self.tx, photo_id, state)
     }
+    fn photo_cleanup(
+        &self,
+        photo_id: i64,
+    ) -> Result<Option<psm_core::domain::studio::PhotoCleanup>> {
+        super::studio::photo_cleanup_of(&self.tx, photo_id)
+    }
     fn bump_photo_develop(
         &mut self,
         photo_id: i64,

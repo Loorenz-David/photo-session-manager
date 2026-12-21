@@ -21,11 +21,18 @@ use psm_core::{
         clock::Clock,
         develop::{Analysis, DerivedStore, DevelopEngine, DevelopLane, DevelopStore, NoEngine},
         store::Store,
+        studio::{StudioMethod, StudioStore},
     },
     services::readiness::ReadinessService,
-    services::{develop::ShadowStart, health::HealthService},
+    services::{
+        develop::{CLEANUP_OFF, ShadowStart},
+        health::HealthService,
+    },
 };
-use psm_infra::{jobs::backoff, paths::AppPaths, sqlite::store::SqliteStore};
+use psm_infra::{
+    imaging::studio::pixels::apply_decisions, jobs::backoff, paths::AppPaths,
+    sqlite::store::SqliteStore,
+};
 use std::{
     sync::{
         Arc, Mutex, MutexGuard, Weak,
@@ -99,6 +106,9 @@ pub struct DevelopRuntime {
     /// NE8: the in-memory interactive images behind `psm-img://` (one per process, as the lane).
     image_cache: Arc<interactive::ImageCache>,
     readiness: Mutex<Option<Arc<ReadinessService>>>,
+    /// SC4 (projection L12): the build's studio methods (`crate::studio::methods()`); a test may
+    /// replace the list.
+    studio_methods: Mutex<Vec<Arc<dyn StudioMethod>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -158,7 +168,23 @@ impl DevelopRuntime {
             stop: AtomicBool::new(false),
             image_cache: Arc::new(interactive::ImageCache::default()),
             readiness: Mutex::new(None),
+            studio_methods: Mutex::new(
+                crate::studio::methods()
+                    .into_iter()
+                    .map(Arc::from)
+                    .collect(),
+            ),
         })
+    }
+
+    /// SC4 (projection L12): the studio methods the lane's decisions and renders use.
+    pub fn studio_methods(&self) -> Vec<Arc<dyn StudioMethod>> {
+        lock(&self.studio_methods).clone()
+    }
+
+    /// Replaces the build's studio methods (tests: a method that writes outside its region).
+    pub fn set_studio_methods(&self, methods: Vec<Arc<dyn StudioMethod>>) {
+        *lock(&self.studio_methods) = methods;
     }
 
     /// NE8: the interactive images the `psm-img` scheme answers from.
@@ -399,11 +425,41 @@ impl DevelopRuntime {
                 crate::studio::register_photo(
                     &binding.store,
                     &binding.paths,
-                    engine,
-                    analysis,
+                    engine.clone(),
+                    analysis.clone(),
                     payload.photo_id,
                     now,
-                )
+                )?;
+                // SC4 (projection L4, L6): decisions for a photo whose clean-up is on.
+                let enabled = binding
+                    .store
+                    .photo_cleanup(payload.photo_id)?
+                    .is_some_and(|row| row.enabled);
+                if !enabled {
+                    return Ok(());
+                }
+                let spec = match (hooks.source)(payload.photo_id)? {
+                    ShadowStart::Render { spec, .. } => spec,
+                    ShadowStart::Nothing => return Ok(()),
+                    ShadowStart::Wait(code) => return Err(Error::InvalidData(code.into())),
+                };
+                let methods = self.studio_methods();
+                let changed = crate::studio::decide_photo(
+                    &binding.store,
+                    &crate::studio::DecideInputs {
+                        paths: &binding.paths,
+                        engine: engine.as_ref(),
+                        analysis: analysis.as_ref(),
+                        methods: &methods,
+                    },
+                    &spec,
+                    payload.photo_id,
+                    now,
+                )?;
+                if changed {
+                    (hooks.refresh)(payload.photo_id)?;
+                }
+                Ok(())
             })();
             match result {
                 Ok(()) => binding.store.job_done(job.id, now)?,
@@ -569,14 +625,13 @@ impl DevelopRuntime {
         };
         let engine = lock(&self.engines).develop.clone();
         let started = lock(&self.binding).as_ref().map(|b| b.clock.now_ms());
-        let result = (|| -> Result<Finished> {
-            let mask = if needs_mask(&spec.recipe) {
-                Some(self.ensure_mask(&spec)?)
-            } else {
-                None
-            };
-            render(engine.as_ref(), &spec, mask, request.warp.clone())
-        })();
+        let result = self.render_with_cleanup(
+            engine.as_ref(),
+            request.photo_id,
+            &spec,
+            &request.render_key,
+            request.warp.clone(),
+        );
         if result.is_ok()
             && request.purpose == LanePurpose::Interactive
             && let (Some(started), Some(binding), Some(readiness)) = (
@@ -599,6 +654,94 @@ impl DevelopRuntime {
             tracing::debug!(photo = request.photo_id, "superseded render discarded");
         }
         Ok(true)
+    }
+
+    /// One render with the studio clean-up between the engine's two calls (SC4, PC-5; book `10M`
+    /// MC-SR10 §2, §6). A spec whose clean-up is `"off"`, or whose decisions write no pixel,
+    /// renders as before (PC-3: the same engine calls and buffers). Otherwise the photo's
+    /// decision file (L7) is applied to the developed frame at its size; an output render is
+    /// audited (L15: the uncleaned copy lives only until `finish`), and a failed audit drops the
+    /// clean-up: the photo becomes `check` + `outside_zone`, it is re-resolved (its key's
+    /// `cleanup` becomes `"off"`) and this render finishes the uncleaned frame (L6). Decisions
+    /// that say the Subject mask is untrusted withhold the mask input (L19).
+    fn render_with_cleanup(
+        &self,
+        engine: &dyn DevelopEngine,
+        photo_id: i64,
+        spec: &RenderSpec,
+        render_key: &str,
+        warp: Option<psm_core::domain::develop::Warp>,
+    ) -> Result<Finished> {
+        let binding = lock(&self.binding).clone();
+        let cleanup = match &binding {
+            Some(binding) => crate::studio::cleanup_render(
+                &binding.store,
+                &binding.paths,
+                self.analysis().as_ref(),
+                photo_id,
+                spec,
+            )?,
+            None if spec.studio_cleanup != CLEANUP_OFF => {
+                return Err(Error::InvalidData(
+                    "a cleaned render needs a bound store".into(),
+                ));
+            }
+            None => None,
+        };
+        let untrusted = cleanup.as_ref().is_some_and(|c| c.decisions.mask_untrusted);
+        let mask = if needs_mask(&spec.recipe) && !untrusted {
+            Some(self.ensure_mask(spec)?)
+        } else {
+            None
+        };
+        let (Some(cleanup), Some(binding)) =
+            (cleanup.filter(|c| c.decisions.writes_pixels()), binding)
+        else {
+            return render(engine, spec, mask, warp);
+        };
+        let info = engine.raw_info(&spec.raw)?;
+        let (width, height) = render_size(&info, spec.purpose);
+        if !admits(0, estimate_peak_bytes(width, height)) {
+            return Err(Error::InvalidData(format!(
+                "a {width} × {height} render exceeds the engine's memory budget"
+            )));
+        }
+        let (develop, mut finish) = engine_requests(spec);
+        finish.mask = mask;
+        finish.warp = warp;
+        let mut frame = engine.develop(&develop)?;
+        let methods = self.studio_methods();
+        let seed = crate::studio::seed_of(render_key);
+        if spec.purpose == RenderPurpose::Output {
+            let passed = crate::studio::apply_and_audit(
+                &mut frame,
+                &cleanup.decisions,
+                &methods,
+                &cleanup.image,
+                &cleanup.subject,
+                seed,
+                cleanup.max_texture,
+            )?;
+            if !passed {
+                binding
+                    .store
+                    .cleanup_audit_failed(photo_id, binding.clock.now_ms())?;
+                if let Some(hooks) = lock(&self.hooks).clone() {
+                    (hooks.refresh)(photo_id)?;
+                }
+            }
+        } else {
+            apply_decisions(
+                &mut frame,
+                &cleanup.decisions,
+                &methods,
+                &cleanup.image,
+                &cleanup.subject,
+                seed,
+                cleanup.max_texture,
+            )?;
+        }
+        engine.finish(frame, &finish)
     }
 
     /// MC-ND15 §5: the lane's own thread, started once at launch; it warms the engine first
@@ -797,12 +940,14 @@ impl DevelopRuntime {
 /// NE4 (projection L8): the real `develop_native` hooks of one App build, over its
 /// `DevelopService`: the shadow preview's source and sink, and the missing-file check.
 pub fn shadow_hooks(service: Arc<psm_core::services::develop::DevelopService>) -> DevelopJobHooks {
-    let (source, sink, check) = (service.clone(), service.clone(), service);
+    let (source, sink, check, refresh) =
+        (service.clone(), service.clone(), service.clone(), service);
     DevelopJobHooks {
         source: Arc::new(move |photo_id| source.shadow_start(photo_id)),
         sink: Arc::new(move |photo_id, render_key, generation, finished| {
             sink.shadow_finished(photo_id, render_key, generation, finished)
         }),
         check: Arc::new(move || check.check_missing_previews()),
+        refresh: Arc::new(move |photo_id| refresh.resolve(photo_id).map(|_| ())),
     }
 }

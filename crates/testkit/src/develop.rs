@@ -65,6 +65,7 @@ impl TestDevelop {
                 Ok(())
             }),
             check: Arc::new(|| Ok(0)),
+            refresh: Arc::new(|_| Ok(())),
         });
     }
 

@@ -52,6 +52,7 @@ export const CLASSES: ClassTable = {
     'readinessGet', // NE14: the native development readiness report
     'looksList', 'lookGet', 'baselinesList', // NE10: Settings › Looks (keys `qk.looks()`, `qk.look(id)`, `qk.baselines()`)
     'studioGet', // SC1: the studio: the active set, its wide plate, the arm (key `qk.studio()`)
+    'cleanupGet', // SC4: a photo's clean-up as decided (key `qk.cleanup(photoId)`)
   ],
   ON_DEMAND: [
     'viewExampleRender',

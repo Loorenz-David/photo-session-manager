@@ -38,7 +38,7 @@ App's general runner excludes all three); each due `develop_native` row becomes 
 request whose spec is read when it starts, and the row is `done`/`retry` from its result. The
 `analyse_native` prefetches the one Subject mask on the lane before the render. A render needing
 Subject or Background reads that stored mask and makes it on the lane if absent. `studio_cleanup`
-waits for its phase's handler. At `set_engine` and each `bind` the runtime
+registers the photo to the wide plate (SC2) and makes its clean-up decisions (SC4, §Studio clean-up). At `set_engine` and each `bind` the runtime
 compares the engine's `os_build` with `settings`' `engine.os_build` (Health `macos_update`
 when it changed) and sets Health `engine` while no engine is bound. In tests `TestApp` binds
 `FakeDevelopEngine`/`FakeAnalysis` (`testkit/src/fake_develop.rs`, scenes from
@@ -414,7 +414,44 @@ with the kind's set); `mark_candidate` turns one into an accepted candidate (con
 `CleanupPreset { rollers, set_extension, margins }` sits on `Presets.cleanup` (JSON column `cleanup` on
 `template_containers`, `template_rule_changes`, `template_rule_shots`; absent = all on); it is set only by the
 `template_*_cleanup_set` commands (a presets edit keeps it, as the look) and a margin above 0.5 is `invalid_data`.
-Nothing here touches a rendering yet: SC4 runs them in the clean-up job.
+
+**Decisions vs pixels; the zone; the audit (SC4; book `10M` MC-SR10 §1–§6, MC-SR9 §8; master plan PC-3, PC-5).**
+Clean-up *applies* to a photo while it is native and its `photo_cleanup` row has `enabled = 1` (SC4's interim rule,
+switched by `StudioStore::cleanup_enable`, which queues the photo's `studio_cleanup` job; SC6 adds classification and
+the preset). The **decisions** are made once per `decision_key` (`mechanisms::studio_cleanup::decision_key`: SHA-256
+of `DecisionKeyInputs` — analysis key, plate ids, the set's kinds and revisions, set revision, finder and method
+versions, thresholds, mask trust, marks, evening, the shot's preset; never the look) by
+`integrations/studio::decide_photo`, run by the lane's `studio_cleanup` step after registration: the analysis
+rendition and Subject mask (`derived/…/analysis-<key12>.png`, `mask-subject-<key12>.png`, made once), finders,
+merge, gate, acceptance, `choose_method` per region, `gap_per_foot` (the region's height at the foot, analysis px;
+only a `roller`, never a `SetMark`), `column_shift` (full-resolution, rounded), the band and the zone
+(`zone`: regions dilated by 1 % of the long edge, square, ∪ the band under the piece, rows `lowest ..= lowest + gap
++ 1 %` over the feet's columns; with an untrusted mask the regions only, no shift), contact shadow parameters
+(density 0 until a calibration) and the status (first match: any reason → `check`; something rebuilt or shifted →
+`applied`; else `none_found`). The shift runs only when every roller region and the strip it leaves have a method;
+otherwise `no_method`. Then the **after-arrival run**: one full-resolution `develop` on the lane thread, the pixels and
+the audit (a failure adds `outside_zone`), and only then the decision file `derived/…/cleanup-<key12>.json` (JSON
+`Decisions`) and the row (`cleanup_decided`: `decision_key`, `result_hash` = the file's SHA-256, `found`, `methods`,
+`status`, `reasons`, plate ids, `engine`). A file that exists for the key is reused, never recomputed. The photo is
+then re-resolved (`DevelopJobHooks::refresh`): the render key's `cleanup` is `PhotoCleanup::effective` (the result
+hash, `"off"` when not applying or dropped by an audit), read inside every resolve, `output_start`, `shadow_start`
+and `interactive_spec` (Match to reference stays `"off"`).
+The **pixels** are made at every render by the lane (`DevelopRuntime::render_with_cleanup`) between `develop` and
+`finish`: the decision file is used only when its SHA-256 equals the spec's `studio_cleanup` (else the render fails);
+`infra/imaging/studio/pixels.rs` `apply_decisions` rebuilds the regions with their methods, `shift_piece` moves each
+column of the piece and its near band down by `s(c)` (values copied, never resampled; the strip left behind is rebuilt
+by `strip_method`), `contact_shadow` (skipped at density 0); regions map to the frame as the methods map them
+(frame `(x, y)` → analysis `(x·aw/fw, y·ah/fh)`); the seed is the render key's first 8 bytes. Decisions whose
+`writes_pixels()` is false (nothing rebuilt or shifted) render through the clean-up-off path, byte-identical (PC-3).
+An untrusted mask withholds the mask input (Subject and Background layers are not applied). **The audit**
+(`audit.rs` `audit`, checks (i) every pixel outside the zone and the piece's old and shifted area unchanged, (ii)
+the shifted piece an exact copy) runs on the job's run and on every output render: the uncleaned copy lives only
+until `finish`; a failure finishes the uncleaned frame, marks the row `check` + `outside_zone`
+(`cleanup_audit_failed`), re-resolves the photo (key `cleanup` → `"off"`) and `NativeOutputs` names the file with
+the `"off"` key. `cleanup_get(photo_id)` (`StudioService::cleanup_get`, READ `qk.cleanup(id)`, invalidated by
+`develop_changed`) shows the status, reasons, found regions (boxes in fractions, finders, confidence, method) and the
+summary `{rollers, rebuilt, unresolved}`. A test replaces the lane's methods with
+`DevelopRuntime::set_studio_methods`.
 
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 

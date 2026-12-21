@@ -410,7 +410,7 @@ pub fn camera_key(make: Option<&str>, model: Option<&str>) -> String {
 // --- NE2: render key, analysis key, engine identity (book 10M MC-ND10 §1, MC-ND12 §2, MC-ND11 §1) ---
 
 /// Lowercase hex SHA-256 of a value's canonical JSON (NE1's canonical rules).
-fn canonical_sha256(value: Value) -> String {
+pub(crate) fn canonical_sha256(value: Value) -> String {
     let bytes = serde_json::to_vec(&canonical_value(value)).expect("a JSON value serializes");
     Sha256::digest(bytes)
         .iter()

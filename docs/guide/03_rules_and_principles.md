@@ -28,6 +28,20 @@ previews and thumbnails are files on the asset protocol; an interactive image is
 address contains its render key** (MC-ND10 §2): the same recipe gives the same address and a different recipe a
 different one, so an old image is never shown under an unchanged URL (and the scheme may answer `immutable`).
 
+**Studio clean-up writes only through the zone, proven by the audit (10L SR4, SRS2; book `10M` MC-SR10 §2–§6; SC4).**
+A clean-up changes content only inside its zone (the accepted roller regions dilated by 1 % of the long edge and the
+band under the piece) and moves the piece only by whole-pixel copies (`s(c)` per column, never resampled). Every
+pixel the clean-up writes goes through `infra/imaging/studio/pixels.rs` (`apply_decisions`), on the developed linear
+frame between the engine's `develop` and `finish`, never inside the engine. Every output render (and the job's
+after-arrival run) is audited by `audit.rs` `audit` against the same render's uncleaned frame: a pixel changed outside
+the zone, or a shifted piece pixel that is not an exact copy, drops the clean-up for that photo (`check` +
+`outside_zone`, render key `cleanup` = `"off"`) and the uncleaned frame is used. A new clean-up step (evening, set
+extension, beyond-the-frame fill) widens the zone in `mechanisms::studio_cleanup::zone` and the audit's exemptions
+(`FramePlan::exempt`) together, or its output is dropped. **Decisions are made once, pixels at every render:** a render
+never runs a finder, a registration or the analysis (it reads the decision file whose SHA-256 is the render key's
+`cleanup`); a look change never changes `decision_key`. With nothing to apply the render is byte-identical to
+clean-up off (PC-3).
+
 **Manager (book `09D` MC-MG16, H7; MG1):** Manager's key is sent only as `X-API-KEY`, only to the configured server address (never to the wake address, never with a redirect: the transport uses `Policy::none()`), and never appears in `settings.json`, a log, an event, an error text or the window. Contract words (`itemId`, `articleNumber`, `photography_task`, the refusal codes, `X-Beyo-Activity`) live only in `crates/integrations/src/work/manager/` (`wire.rs`; headers in `mod.rs`); core holds none (`mg1_c4c`). Tests run on `FakeManager` and never call production Manager or its wake service; live checks go to the local Manager (`tools/manager_local/`). **The item supplier (MG6, MC-MG14 §4, MC-MG6):** a hit carries a preview only, no swatch or upholstery; its preview never reaches the disk or the webview as a URL (the backend fetches the bytes and hands out a `data:` URL from memory; no DTO field holds a supplier address), and only the item reference (`itemId` as the `manager` link, `articleNumber` as the barcode, `sku`) crosses from the supplier into the tracker: no other hit field is stored on a session or an item.
 
 **The photographer's time (book `09D` §6, MC-MG8–MC-MG11; M-MG1, M-MG3, M-MG5, M-MG9, M-MG10; MG3):**

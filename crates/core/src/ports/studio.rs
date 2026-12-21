@@ -6,8 +6,8 @@ use crate::{
     Result,
     domain::develop::{AnalysisRendition, LinearFrame, Mask},
     domain::studio::{
-        ArmEnd, CleanupMark, Plate, PlateArm, PlateId, PlateRegistration, Region, RollerKind,
-        RollerKindDraft, StudioCandidate, StudioSet,
+        ArmEnd, CleanupDecided, CleanupMark, PhotoCleanup, Plate, PlateArm, PlateId,
+        PlateRegistration, Region, RollerKind, RollerKindDraft, StudioCandidate, StudioSet,
     },
 };
 
@@ -127,4 +127,18 @@ pub trait StudioStore: Send + Sync {
     fn cleanup_mark_remove(&self, photo_id: i64, index: usize) -> Result<Vec<CleanupMark>>;
     /// The set the photo's `photo_cleanup` row names, if it has one.
     fn cleanup_set_of(&self, photo_id: i64) -> Result<Option<i64>>;
+
+    // ---- SC4 (MC-SR10; projection L4, L6)
+    /// The photo's `photo_cleanup` row, if any.
+    fn photo_cleanup(&self, photo_id: i64) -> Result<Option<PhotoCleanup>>;
+    /// SC4's interim switch (projection L4; SC6's `cleanup_set_enabled` calls it later): the
+    /// photo's row is created (`set_id`, no marks) when absent and its `enabled` set to `on`; the
+    /// row's `rev` moves on. Turning it on queues the photo's durable `studio_cleanup` job (at
+    /// `at`) unless one is already waiting.
+    fn cleanup_enable(&self, photo_id: i64, set_id: i64, on: bool, at: i64) -> Result<()>;
+    /// Writes a job's decisions on the photo's row (MC-SR10 §1); `rev` moves on.
+    fn cleanup_decided(&self, photo_id: i64, decided: &CleanupDecided, at: i64) -> Result<()>;
+    /// MC-SR10 §6 at an output render (projection L6): the audit failed, so the row becomes
+    /// `check` with `outside_zone` (the decision file is left as it is).
+    fn cleanup_audit_failed(&self, photo_id: i64, at: i64) -> Result<()>;
 }

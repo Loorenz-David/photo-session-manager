@@ -10,32 +10,48 @@ use std::sync::Arc;
 use psm_core::{
     Error, Result,
     domain::{
-        develop::{AnalysisRendition, Mask},
+        develop::{AnalysisRendition, LinearFrame, Mask, RenderPurpose, RenderSpec},
         editing::Job,
-        studio::{RollerKind, StudioCandidate},
+        photo::Photo,
+        studio::{
+            CheckReason, CleanupDecided, CleanupFound, CleanupMark, CleanupPreset, CleanupStatus,
+            ContactShadow, DecidedRegion, DecidedRegistration, Decisions, Foot, Region, RollerKind,
+            StudioCandidate,
+        },
     },
     mechanisms::{
-        develop::{analysis_key, camera_key, hash12},
-        studio_cleanup::merge_candidates,
+        develop::{analysis_key, camera_key, engine_requests, hash12},
+        engine_lane::{admits, estimate_peak_bytes},
+        studio_cleanup::{
+            DecisionKeyInputs, ZoneBand, accepted, choose_method, column_shift, contact_points,
+            current_plate, decision_key, gap_per_foot, mark_candidate, mask_untrusted,
+            merge_candidates, zone,
+        },
     },
     ports::{
-        develop::{Analysis, DevelopEngine, DevelopStore},
+        develop::{Analysis, DerivedStore, DevelopEngine, DevelopStore},
         store::Store,
-        studio::{FeatureSource, StudioFinder, StudioMethod, StudioStore},
+        studio::{FeatureSource, MethodContext, StudioFinder, StudioMethod, StudioStore},
     },
     services::studio::StudioService,
 };
 use psm_infra::{
     imaging::studio::{
+        audit::audit,
         features::LooseFeatures,
         finders::{ColourFinder, ShapeFinder},
         methods::SurroundMethod,
+        pixels::{FramePlan, apply_decisions, frame_shifts, strip_of},
         register::register,
     },
     paths::AppPaths,
     settings_file::Settings,
 };
-use psm_infra::{jobs::JobHandler, media_store::PlateFiles, sqlite::store::SqliteStore};
+use psm_infra::{
+    jobs::JobHandler,
+    media_store::{DerivedFiles, PlateFiles},
+    sqlite::store::SqliteStore,
+};
 
 use crate::{App, AppHandles};
 
@@ -163,6 +179,556 @@ pub fn register_photo(
         matches: fit.matches,
         at: now,
     })
+}
+
+// ---- SC4 (book `10M` MC-SR10 §1–§6; projection L4–L7, L15, L19, F5, F7–F9)
+
+/// The SHA-256 (lowercase hex) of `bytes`: a decision file's `result_hash`.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// F5: a seed from a hex key (a render key, or the decision key for the job's own run): its
+/// first 8 bytes.
+pub fn seed_of(key: &str) -> u64 {
+    key.get(..16)
+        .and_then(|hex| u64::from_str_radix(hex, 16).ok())
+        .unwrap_or(0)
+}
+
+/// The photo's analysis rendition and Subject mask (MC-ND12): read from `derived/…`
+/// (`analysis-<key12>.png`, `mask-subject-<key12>.png`), or made once by the analysis and stored.
+pub fn photo_analysis(
+    files: &DerivedFiles,
+    analysis: &dyn Analysis,
+    raw: &std::path::Path,
+    analysis_key: &str,
+) -> Result<(AnalysisRendition, Mask)> {
+    if analysis_key.len() < 12 {
+        return Err(Error::InvalidData("analysis key is missing".into()));
+    }
+    let name = raw.to_string_lossy();
+    let key12 = hash12(analysis_key);
+    if let (Some(image), Some(mask)) = (
+        files.read_analysis(&name, key12)?,
+        files.mask(&name, key12)?,
+    ) && image.width == mask.width
+        && image.height == mask.height
+    {
+        return Ok((image, mask));
+    }
+    let image = analysis.rendition(raw)?;
+    let mask = analysis.subject_mask(&image)?;
+    files.write_analysis(&name, key12, &image)?;
+    files.write_mask(&name, key12, &mask)?;
+    Ok((image, mask))
+}
+
+/// F8: the shot's clean-up preset — the placed slot's container `presets.cleanup`; a photo not
+/// placed in a shot (or a shot without one) takes `CleanupPreset::default()`.
+fn shot_preset(store: &SqliteStore, photo: &Photo, now: i64) -> Result<CleanupPreset> {
+    let slot = Store::photo_place_row(store, photo.id)?
+        .filter(|row| !row.released)
+        .and_then(|row| row.slot);
+    let Some(slot) = slot else {
+        return Ok(CleanupPreset::default());
+    };
+    let view =
+        psm_core::services::template_placement::session_view_at(store, now, photo.session_id)?;
+    Ok(CleanupPreset::effective(
+        view.containers
+            .iter()
+            .find(|c| c.final_no == slot)
+            .and_then(|c| c.presets.cleanup.as_ref()),
+    ))
+}
+
+/// What a decision run reads besides the store.
+pub struct DecideInputs<'a> {
+    pub paths: &'a AppPaths,
+    pub engine: &'a dyn DevelopEngine,
+    pub analysis: &'a dyn Analysis,
+    pub methods: &'a [Arc<dyn StudioMethod>],
+}
+
+/// The pixel bitmap of the union of `regions` at `width` × `height`.
+fn union_bitmap(regions: &[DecidedRegion], width: u32, height: u32) -> Vec<bool> {
+    let mut out = vec![false; width as usize * height as usize];
+    for region in regions {
+        for run in &region.region.runs {
+            if run[0] >= height {
+                continue;
+            }
+            for x in run[1]..run[2].min(width) {
+                out[(run[0] * width + x) as usize] = true;
+            }
+        }
+    }
+    out
+}
+
+/// The decisions of MC-SR10 §1 from the photo's analysis (no pixel run yet): accepted regions
+/// and their methods, feet, `s(c)`, the strip's method, the zone and the status (F7).
+#[allow(clippy::too_many_arguments)]
+fn decisions_of(
+    key: &str,
+    image: &AnalysisRendition,
+    subject: &Mask,
+    full_size: [u32; 2],
+    kinds: &[RollerKind],
+    marks: &[CleanupMark],
+    order: &[String],
+    methods: &[Arc<dyn StudioMethod>],
+    studio: &psm_core::domain::studio::StudioSettings,
+    wide_plate: Option<DecidedRegistration>,
+) -> Decisions {
+    let (aw, ah) = (image.width, image.height);
+    let untrusted = mask_untrusted(subject, &studio.mask);
+    let contacts = contact_points(subject);
+    let mut regions: Vec<DecidedRegion> = Vec::new();
+    for kind in kinds {
+        let mut found = candidates(image, subject, kind);
+        found.extend(
+            marks
+                .iter()
+                .filter(|m| m.kind_id == kind.id)
+                .map(|m| mark_candidate(m, aw, ah)),
+        );
+        for c in merge_candidates(found) {
+            if accepted(&c, kind, &contacts, untrusted) {
+                regions.push(DecidedRegion {
+                    kind_id: kind.id,
+                    role: kind.role,
+                    region: c.region,
+                    foot_point: c.foot_point,
+                    confidence: c.confidence,
+                    finders: c.finders,
+                    method: None,
+                });
+            }
+        }
+    }
+    regions.sort_by(|a, b| {
+        a.foot_point[0]
+            .total_cmp(&b.foot_point[0])
+            .then(a.foot_point[1].total_cmp(&b.foot_point[1]))
+    });
+    let refs: Vec<&dyn StudioMethod> = methods.iter().map(|m| m.as_ref()).collect();
+    let context = MethodContext {
+        analysis: image,
+        subject,
+        plate: None,
+        seed: seed_of(key),
+        max_texture: studio.surround.max_texture,
+    };
+    for region in &mut regions {
+        region.method = choose_method(order, &refs, &context, &region.region);
+    }
+    let mut reasons = Vec::new();
+    if untrusted {
+        reasons.push(CheckReason::MaskUntrusted);
+    }
+    if regions.iter().any(|r| r.method.is_none()) {
+        reasons.push(CheckReason::NoMethod);
+    }
+    // The piece: the Subject mask minus the roller regions.
+    let taken = union_bitmap(&regions, aw, ah);
+    let piece = Region::from_fn(aw, ah, |x, y| {
+        let i = (y * aw + x) as usize;
+        subject.pixels.get(i).is_some_and(|&p| p != 0) && !taken[i]
+    });
+    // MC-SR9 §8: with an untrusted mask, no feet (no shift, no contact shadow, no band).
+    let feet: Vec<Foot> = if untrusted {
+        Vec::new()
+    } else {
+        regions
+            .iter()
+            .filter_map(|r| gap_per_foot(r.role, &r.region, r.foot_point))
+            .collect()
+    };
+    let (full_w, full_h) = (full_size[0], full_size[1]);
+    let mut band = Region::default();
+    let mut zone_band = None;
+    let mut shift = Vec::new();
+    let mut strip_method = None;
+    let mut points = Vec::new();
+    if let (false, Some((_, _, _, bottom))) = (feet.is_empty(), piece.bounds()) {
+        let lowest = bottom - 1;
+        let gap = feet.iter().map(|f| f.gap).max().unwrap_or(0);
+        let x0 = feet.iter().map(|f| f.x.floor() as u32).min().unwrap_or(0);
+        let x1 = feet.iter().map(|f| f.x.floor() as u32).max().unwrap_or(0);
+        band = Region::from_rows(aw, ah, lowest + 1..lowest + gap + 1, x0..x1 + 1, |x, y| {
+            !piece.contains(x, y)
+        });
+        zone_band = Some(ZoneBand {
+            lowest_row: lowest,
+            largest_gap: gap,
+            x0,
+            x1,
+        });
+        // L10: full-resolution foot columns and gaps.
+        let scale = f64::from(full_w) / f64::from(aw.max(1));
+        let full_feet: Vec<[f64; 2]> = feet
+            .iter()
+            .map(|f| [f.x * scale, f64::from(f.gap) * scale])
+            .collect();
+        let wanted = column_shift(&full_feet, full_w);
+        let every_roller_rebuilt = regions
+            .iter()
+            .filter(|r| r.role.shifts_and_shadows())
+            .all(|r| r.method.is_some());
+        if every_roller_rebuilt && wanted.iter().any(|&s| s > 0) {
+            // Which strip the shift would leave, judged at analysis size.
+            let zone_now = zone(aw, ah, &region_list(&regions), zone_band);
+            let plan = FramePlan::new(
+                aw,
+                ah,
+                [aw, ah],
+                &piece,
+                &band,
+                &zone_now,
+                frame_shifts(&wanted, full_w, aw),
+            );
+            let strip = strip_of(&plan);
+            let method = if strip.is_empty() {
+                None
+            } else {
+                choose_method(order, &refs, &context, &strip)
+            };
+            if strip.is_empty() || method.is_some() {
+                shift = wanted;
+                strip_method = method;
+                points = feet.iter().map(|f| [f.x, f.y]).collect();
+            } else if !reasons.contains(&CheckReason::NoMethod) {
+                reasons.push(CheckReason::NoMethod);
+            }
+        }
+    }
+    let _ = full_h;
+    let zone = zone(aw, ah, &region_list(&regions), zone_band);
+    reasons.sort();
+    reasons.dedup();
+    // F7 (MC-SR12 §1, first match).
+    let status = if !reasons.is_empty() {
+        CleanupStatus::Check
+    } else if regions.iter().any(|r| r.method.is_some()) || !shift.is_empty() {
+        CleanupStatus::Applied
+    } else {
+        CleanupStatus::NoneFound
+    };
+    Decisions {
+        decision_key: key.to_owned(),
+        analysis_size: [aw, ah],
+        full_size,
+        mask_untrusted: untrusted,
+        regions,
+        wide_plate,
+        feet,
+        shift,
+        strip_method,
+        contact_shadow: ContactShadow {
+            density: 0.0,
+            radius_px: 0.0,
+            points,
+        },
+        piece,
+        band,
+        zone,
+        status,
+        reasons,
+    }
+}
+
+fn region_list(regions: &[DecidedRegion]) -> Vec<Region> {
+    regions.iter().map(|r| r.region.clone()).collect()
+}
+
+/// MC-SR10 §6 on one frame: a copy of the uncleaned frame, the decisions applied, both checks.
+/// `Ok(true)` when the audit passed (`frame` then holds the cleaned pixels), `Ok(false)` when it
+/// failed (`frame` then holds the uncleaned pixels again). Only one of the two frames outlives
+/// the call (L15).
+pub fn apply_and_audit(
+    frame: &mut LinearFrame,
+    decisions: &Decisions,
+    methods: &[Arc<dyn StudioMethod>],
+    image: &AnalysisRendition,
+    subject: &Mask,
+    seed: u64,
+    max_texture: f64,
+) -> Result<bool> {
+    let source = frame.clone();
+    let plan = apply_decisions(frame, decisions, methods, image, subject, seed, max_texture)?;
+    match audit(frame, &source, &plan) {
+        Ok(()) => Ok(true),
+        Err(failure) => {
+            tracing::warn!(%failure, "studio clean-up audit failed: the clean-up is dropped");
+            *frame = source;
+            Ok(false)
+        }
+    }
+}
+
+/// The CleanupFound of one accepted region (F3): its bounding box in fractions of the frame.
+fn found_of(region: &DecidedRegion) -> CleanupFound {
+    let (w, h) = (
+        f64::from(region.region.width.max(1)),
+        f64::from(region.region.height.max(1)),
+    );
+    let (x0, y0, x1, y1) = region.region.bounds().unwrap_or((0, 0, 0, 0));
+    CleanupFound {
+        kind_id: region.kind_id,
+        x: f64::from(x0) / w,
+        y: f64::from(y0) / h,
+        w: f64::from(x1 - x0) / w,
+        h: f64::from(y1 - y0) / h,
+        finders: region.finders.clone(),
+        confidence: region.confidence,
+        method: region.method.clone(),
+    }
+}
+
+/// SC4 Task 2 (MC-SR10 §1, projection L4, L6): one `studio_cleanup` job's decision step, after
+/// registration, for a native photo whose `photo_cleanup` row is enabled. `spec` is the photo's
+/// current render spec. The decision key is computed; a decision file that exists for it is
+/// reused, never recomputed. Otherwise: decide → the full-resolution pixel run and its audit (on
+/// the lane thread, the engine's `develop` directly) → the decision file with its final status →
+/// the row. `true` when the row changed (the caller re-resolves the photo).
+pub fn decide_photo(
+    store: &SqliteStore,
+    inputs: &DecideInputs<'_>,
+    spec: &RenderSpec,
+    photo_id: i64,
+    now: i64,
+) -> Result<bool> {
+    let Some(row) = StudioStore::photo_cleanup(store, photo_id)? else {
+        return Ok(false);
+    };
+    let native = store
+        .photo_develop(photo_id)?
+        .is_some_and(|d| d.source == psm_core::domain::develop::DevelopSource::Native);
+    if !row.enabled || !native {
+        return Ok(false);
+    }
+    let sets = store.studio_sets()?;
+    let set = match row
+        .set_id
+        .and_then(|id| sets.into_iter().find(|s| s.id == id))
+    {
+        Some(set) => set,
+        None => store.studio_active_set(now)?,
+    };
+    let kinds = store.roller_kinds(set.id)?;
+    let plates = store.plates(set.id)?;
+    let wide = current_plate(&plates);
+    let wide_plate = match wide {
+        Some(id) => Some(DecidedRegistration {
+            plate_id: id,
+            outcome: store.registration(photo_id, id)?.map(|r| r.outcome),
+        }),
+        None => None,
+    };
+    let settings = Settings::open(inputs.paths)?;
+    let studio = &settings.studio;
+    let photo = Store::photo(store, photo_id)?;
+    let key_inputs = DecisionKeyInputs {
+        analysis_key: spec.recipe.analysis_key.clone(),
+        plate_id: None,
+        plate_analysis_key: None,
+        wide_plate_id: wide,
+        roller_kinds: kinds.iter().map(|k| (k.id, k.rev)).collect(),
+        calibration_rev: None,
+        set_rev: set.rev,
+        finders: finders()
+            .iter()
+            .map(|f| (f.id().to_owned(), f.version()))
+            .collect(),
+        methods: inputs
+            .methods
+            .iter()
+            .map(|m| (m.name().to_owned(), m.version()))
+            .collect(),
+        registration: studio.registration.clone(),
+        max_texture: studio.surround.max_texture,
+        mask_trust: studio.mask.clone(),
+        marks: row.marks.clone(),
+        evening: false,
+        preset: shot_preset(store, &photo, now)?,
+    };
+    let key = decision_key(&key_inputs);
+    let files = DerivedFiles(inputs.paths.clone());
+    let raw = spec.raw.to_string_lossy().into_owned();
+    if let Some(bytes) = files.read_decisions(&raw, hash12(&key))? {
+        let hash = sha256_hex(&bytes);
+        if row.decision_key.as_deref() == Some(key.as_str())
+            && row.result_hash.as_deref() == Some(hash.as_str())
+        {
+            return Ok(false);
+        }
+        let decisions: Decisions = serde_json::from_slice(&bytes)
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        if decisions.decision_key == key {
+            write_decided(store, inputs, photo_id, &decisions, hash, now)?;
+            return Ok(true);
+        }
+    }
+    let (image, subject) = photo_analysis(
+        &files,
+        inputs.analysis,
+        &spec.raw,
+        &spec.recipe.analysis_key,
+    )?;
+    let info = inputs.engine.raw_info(&spec.raw)?;
+    let mut decisions = decisions_of(
+        &key,
+        &image,
+        &subject,
+        [info.width, info.height],
+        &kinds,
+        &row.marks,
+        &set.methods,
+        inputs.methods,
+        studio,
+        wide_plate,
+    );
+    if decisions.writes_pixels() {
+        // F9 (L6, L15): the after-arrival run at full resolution, admitted as an output is.
+        if !admits(0, estimate_peak_bytes(info.width, info.height)) {
+            return Err(Error::InvalidData(format!(
+                "a {} × {} develop exceeds the engine's memory budget",
+                info.width, info.height
+            )));
+        }
+        let full = RenderSpec {
+            purpose: RenderPurpose::Output,
+            ..spec.clone()
+        };
+        let (develop, _) = engine_requests(&full);
+        let mut frame = inputs.engine.develop(&develop)?;
+        let passed = apply_and_audit(
+            &mut frame,
+            &decisions,
+            inputs.methods,
+            &image,
+            &subject,
+            seed_of(&key),
+            studio.surround.max_texture,
+        )?;
+        drop(frame);
+        if !passed {
+            decisions.reasons.push(CheckReason::OutsideZone);
+            decisions.reasons.sort();
+            decisions.reasons.dedup();
+            decisions.status = CleanupStatus::Check;
+        }
+    }
+    let bytes =
+        serde_json::to_vec(&decisions).map_err(|error| Error::InvalidData(error.to_string()))?;
+    let hash = sha256_hex(&bytes);
+    files.write_decisions(&raw, hash12(&key), &bytes)?;
+    write_decided(store, inputs, photo_id, &decisions, hash, now)?;
+    tracing::info!(
+        target: "psm::studio",
+        photo_id,
+        status = decisions.status.as_str(),
+        regions = decisions.regions.len(),
+        "studio clean-up decided"
+    );
+    Ok(true)
+}
+
+fn write_decided(
+    store: &SqliteStore,
+    inputs: &DecideInputs<'_>,
+    photo_id: i64,
+    decisions: &Decisions,
+    result_hash: String,
+    now: i64,
+) -> Result<()> {
+    let engine = serde_json::to_string(&inputs.engine.identity()?)
+        .map_err(|error| Error::InvalidData(error.to_string()))?;
+    store.cleanup_decided(
+        photo_id,
+        &CleanupDecided {
+            decision_key: decisions.decision_key.clone(),
+            result_hash,
+            status: decisions.status,
+            reasons: decisions.reasons.clone(),
+            found: decisions.regions.iter().map(found_of).collect(),
+            methods: decisions.regions.iter().map(|r| r.method.clone()).collect(),
+            plate_id: None,
+            wide_plate_id: decisions.wide_plate.as_ref().map(|w| w.plate_id),
+            calibration_rev: None,
+            engine,
+        },
+        now,
+    )
+}
+
+/// What a cleaned render needs besides the frame (L7): the decisions whose file hash is the
+/// spec's `studio_cleanup`, and the photo's analysis rendition and Subject mask.
+pub struct CleanupRender {
+    pub decisions: Decisions,
+    pub image: AnalysisRendition,
+    pub subject: Mask,
+    pub max_texture: f64,
+}
+
+/// L7: `None` for a spec whose clean-up is `"off"`. Otherwise the photo's decision file, used
+/// only when its SHA-256 equals the spec's `studio_cleanup`; a mismatch or a missing file fails
+/// the render (a durable request retries). The analysis files are read, not recomputed (made
+/// once if they went missing).
+pub fn cleanup_render(
+    store: &SqliteStore,
+    paths: &AppPaths,
+    analysis: &dyn Analysis,
+    photo_id: i64,
+    spec: &RenderSpec,
+) -> Result<Option<CleanupRender>> {
+    if spec.studio_cleanup == psm_core::services::develop::CLEANUP_OFF {
+        return Ok(None);
+    }
+    let key = StudioStore::photo_cleanup(store, photo_id)?
+        .and_then(|row| row.decision_key)
+        .ok_or_else(|| Error::InvalidData(format!("photo {photo_id} has no decisions")))?;
+    let files = DerivedFiles(paths.clone());
+    let raw = spec.raw.to_string_lossy().into_owned();
+    let bytes = files
+        .read_decisions(&raw, hash12(&key))?
+        .ok_or_else(|| Error::InvalidData(format!("photo {photo_id}: decision file missing")))?;
+    if sha256_hex(&bytes) != spec.studio_cleanup {
+        return Err(Error::InvalidData(format!(
+            "photo {photo_id}: the decision file does not match the render's clean-up"
+        )));
+    }
+    let decisions: Decisions =
+        serde_json::from_slice(&bytes).map_err(|error| Error::InvalidData(error.to_string()))?;
+    let (image, subject) = if decisions.writes_pixels() {
+        photo_analysis(&files, analysis, &spec.raw, &spec.recipe.analysis_key)?
+    } else {
+        (
+            AnalysisRendition {
+                width: 0,
+                height: 0,
+                pixels: Vec::new(),
+            },
+            Mask {
+                width: 0,
+                height: 0,
+                pixels: Vec::new(),
+            },
+        )
+    };
+    let max_texture = Settings::open(paths)?.studio.surround.max_texture;
+    Ok(Some(CleanupRender {
+        decisions,
+        image,
+        subject,
+        max_texture,
+    }))
 }
 
 /// `plate_copy` (target = the plate id).

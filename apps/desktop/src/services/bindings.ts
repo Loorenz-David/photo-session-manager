@@ -849,6 +849,11 @@ export const commands = {
 	/**  `cleanup_unmark(photo_id, index)` (ACTION): removes the photo's mark at `index`. */
 	cleanupUnmark: (photoId: CommandId, index: number) => typedError<CleanupMarkDto[], CommandError>(__TAURI_INVOKE("cleanup_unmark", { photoId, index })),
 	/**
+	 *  `cleanup_get(photo_id)` (READ, `qk.cleanup(photo_id)`; `develop_changed {photo_id}`
+	 *  invalidates it, L18): the photo's clean-up status, reasons and found regions with the summary.
+	 */
+	cleanupGet: (photoId: CommandId) => typedError<CleanupViewDto_Serialize, CommandError>(__TAURI_INVOKE("cleanup_get", { photoId })),
+	/**
 	 *  SC3 (10L §Domain model, SR12): the type shot's clean-up (`null` = all on, no margins); its
 	 *  other presets stay; later arrivals only. A margin above 0.5 is refused (`invalid_data`).
 	 */
@@ -1306,6 +1311,45 @@ export type CheckSummaryDto = {
 	no_price: number,
 };
 
+/**
+ *  SC4 (F3): one accepted region as `cleanup_get` shows it: its box in fractions 0…1 of the
+ *  photo's frame, the finders that found it (`mark` for a person's mark), its confidence and its
+ *  method (`name@version`; `null` = no method, the region stays).
+ */
+export type CleanupFoundDto = CleanupFoundDto_Serialize | CleanupFoundDto_Deserialize;
+
+/**
+ *  SC4 (F3): one accepted region as `cleanup_get` shows it: its box in fractions 0…1 of the
+ *  photo's frame, the finders that found it (`mark` for a person's mark), its confidence and its
+ *  method (`name@version`; `null` = no method, the region stays).
+ */
+export type CleanupFoundDto_Deserialize = {
+	kind_id: number,
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+	finders: string[],
+	confidence: number | null,
+	method?: string | null,
+};
+
+/**
+ *  SC4 (F3): one accepted region as `cleanup_get` shows it: its box in fractions 0…1 of the
+ *  photo's frame, the finders that found it (`mark` for a person's mark), its confidence and its
+ *  method (`name@version`; `null` = no method, the region stays).
+ */
+export type CleanupFoundDto_Serialize = {
+	kind_id: number,
+	x: number | null,
+	y: number | null,
+	w: number | null,
+	h: number | null,
+	finders: string[],
+	confidence: number | null,
+	method: string | null,
+};
+
 /**  SC3: one of a photo's marks: the kind chosen and its box. */
 export type CleanupMarkDto = {
 	kind_id: number,
@@ -1327,6 +1371,45 @@ export type CleanupPresetDto_Serialize = {
 	rollers: boolean,
 	set_extension: boolean,
 	margins: MarginsDto_Serialize | null,
+};
+
+/**  SC4 (F3): accepted roller regions, those rebuilt, those left. */
+export type CleanupSummaryDto = {
+	rollers: number,
+	rebuilt: number,
+	unresolved: number,
+};
+
+/**
+ *  SC4 `cleanup_get`: the photo's clean-up as decided. `status` = `none_found` | `applied` |
+ *  `check` (`null` while nothing is decided); `reasons` from MC-SR12 §2's list.
+ */
+export type CleanupViewDto = CleanupViewDto_Serialize | CleanupViewDto_Deserialize;
+
+/**
+ *  SC4 `cleanup_get`: the photo's clean-up as decided. `status` = `none_found` | `applied` |
+ *  `check` (`null` while nothing is decided); `reasons` from MC-SR12 §2's list.
+ */
+export type CleanupViewDto_Deserialize = {
+	photo_id: number,
+	enabled: boolean,
+	status?: string | null,
+	reasons: string[],
+	found: CleanupFoundDto_Deserialize[],
+	summary: CleanupSummaryDto,
+};
+
+/**
+ *  SC4 `cleanup_get`: the photo's clean-up as decided. `status` = `none_found` | `applied` |
+ *  `check` (`null` while nothing is decided); `reasons` from MC-SR12 §2's list.
+ */
+export type CleanupViewDto_Serialize = {
+	photo_id: number,
+	enabled: boolean,
+	status: string | null,
+	reasons: string[],
+	found: CleanupFoundDto_Serialize[],
+	summary: CleanupSummaryDto,
 };
 
 /**

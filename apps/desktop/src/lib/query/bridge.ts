@@ -27,7 +27,7 @@
  * | (MT1) `tape_changed` / `tape_candidates_changed` | `tape()` / `tapeCandidates()` | written (the whole state / the whole list) |
  * | (MT1) `session_changed {s}` | `measuringProperties(s)` when kept | read now while shown, else marked stale |
  * | (MG2) `work_changed` | every kept key under `['work']` (`workSettings()`, MG3 `workState()`) | marked changed; read again now where shown, else when shown |
- * | (NE5) `develop_changed {photo_id}` | `develop(photo_id)` | marked changed; read again now where shown, else when shown |
+ * | (NE5, SC4) `develop_changed {photo_id}` | `develop(photo_id)`, `cleanup(photo_id)` | marked changed; read again now where shown, else when shown |
  * | (NE8, NE9) `develop_rendered {photo_id, render12, url}` | none | an interactive image: written to the editor's picture store (`features/compose/editorPicture.ts` `pictureRendered`, kept only for the photo the editor has open), which shows `url` (`psm-img://`) until the saved preview of that render key is current; never a query (pixels never cross the bridge) |
  * | (NE8, NE10) `looks_changed` | `looks()` and every kept `look(id)` | marked changed; read again now where shown, else when shown |
  * | (SC1) `studio_changed` | `studio()` | marked changed; read again now where shown, else when shown |
@@ -370,7 +370,11 @@ export function ensureWindowBridge(): void {
     }
   }));
   // NE5 (E14 rule 7): a photo's native rendering changed: its develop view, and nothing else.
-  subscribe(() => onDevelopChanged(photoId => { void windowClient().invalidateQueries({ queryKey: qk.develop(photoId), exact: true }); }));
+  subscribe(() => onDevelopChanged(photoId => {
+    void windowClient().invalidateQueries({ queryKey: qk.develop(photoId), exact: true });
+    // SC4 (projection L18): a re-resolve after the clean-up was decided or dropped announces the photo here.
+    void windowClient().invalidateQueries({ queryKey: qk.cleanup(photoId), exact: true });
+  }));
   subscribe(() => onReadinessChanged(() => { void windowClient().invalidateQueries({ queryKey: qk.readiness(), exact: true }); }));
   // NE9 (10K NS7): an interactive image of the photo open in the editor: its picture, never a query.
   subscribe(() => onDevelopRendered(pictureRendered));

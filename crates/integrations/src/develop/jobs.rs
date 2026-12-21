@@ -32,6 +32,10 @@ pub type DevelopSinkFn = Arc<dyn Fn(i64, &str, i64, Finished) -> Result<()> + Se
 /// Run when an engine is bound (at `set_engine`, and when a build installs its hooks): queues
 /// the rows whose files went missing (NE4 Task 4, projection L12). Returns how many it queued.
 pub type DevelopCheckFn = Arc<dyn Fn() -> Result<usize> + Send + Sync>;
+/// SC4 (projection L5): re-resolves a photo after its clean-up decisions were written or dropped
+/// by an audit, so its stored render key carries the effective clean-up (a changed key moves
+/// `adjusted_gen` and queues `develop_native`).
+pub type DevelopRefreshFn = Arc<dyn Fn(i64) -> Result<()> + Send + Sync>;
 
 /// The `develop_native` handler's ends. Each App build installs its own (projection L8).
 #[derive(Clone)]
@@ -39,4 +43,5 @@ pub struct DevelopJobHooks {
     pub source: DevelopSourceFn,
     pub sink: DevelopSinkFn,
     pub check: DevelopCheckFn,
+    pub refresh: DevelopRefreshFn,
 }

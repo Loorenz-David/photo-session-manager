@@ -13,3 +13,4 @@ pub mod ne8_actions;
 pub mod sc1_plates;
 pub mod sc2_registration;
 pub mod sc3_finders;
+pub mod sc4_decisions;

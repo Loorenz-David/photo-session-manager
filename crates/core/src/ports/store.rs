@@ -377,6 +377,9 @@ pub trait StoreTx {
     // transaction (placement, Back to template, publish confirmation, undo / redo). ---
     /// The photo's develop row, `None` when it has none.
     fn photo_develop(&self, photo_id: i64) -> Result<Option<crate::domain::develop::PhotoDevelop>>;
+    /// SC4 (MC-ND10 §1, projection L4, L5): the photo's `photo_cleanup` row when it has one (the
+    /// develop resolve reads the effective clean-up from it inside its transaction).
+    fn photo_cleanup(&self, photo_id: i64) -> Result<Option<crate::domain::studio::PhotoCleanup>>;
     /// Save a perspective and its new frame as one composition revision (MC-ND13 §7).
     fn save_perspective_composition(
         &mut self,

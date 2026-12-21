@@ -983,5 +983,31 @@ pub fn ensure_studio_tables(conn: &Connection) -> rusqlite::Result<()> {
             conn.execute(&format!("ALTER TABLE {table} ADD COLUMN cleanup TEXT"), [])?;
         }
     }
+    // SC4 (master plan §4.4; book `10M` MC-SR10 §1): the photo's decisions — their key, the
+    // decision file's SHA-256, status and reasons (MC-SR12), the accepted regions as shown, the
+    // methods chosen, the plates and calibration used, the engine, and when they were written.
+    for (column, definition) in [
+        ("decision_key", "TEXT"),
+        ("result_hash", "TEXT"),
+        (
+            "status",
+            "TEXT CHECK (status IN ('none_found','applied','check'))",
+        ),
+        ("reasons", "TEXT NOT NULL DEFAULT '[]'"),
+        ("found", "TEXT NOT NULL DEFAULT '[]'"),
+        ("methods", "TEXT NOT NULL DEFAULT '[]'"),
+        ("plate_id", "INTEGER"),
+        ("wide_plate_id", "INTEGER"),
+        ("calibration_rev", "INTEGER"),
+        ("engine", "TEXT"),
+        ("updated_at", "INTEGER"),
+    ] {
+        if !has_column(conn, "photo_cleanup", column)? {
+            conn.execute(
+                &format!("ALTER TABLE photo_cleanup ADD COLUMN {column} {definition}"),
+                [],
+            )?;
+        }
+    }
     Ok(())
 }

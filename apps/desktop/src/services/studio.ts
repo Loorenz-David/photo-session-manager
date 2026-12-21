@@ -4,7 +4,7 @@
  * the active set. Each write answers the studio as `studioGet` shows it and is announced by `studio_changed`.
  */
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { commands, type CleanupMarkDto, type MarkBoxDto, type RollerKindInput_Deserialize, type StudioViewDto_Serialize } from './bindings';
+import { commands, type CleanupMarkDto, type CleanupViewDto_Serialize, type MarkBoxDto, type RollerKindInput_Deserialize, type StudioViewDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 
 /**
@@ -53,6 +53,15 @@ export async function cleanupMarkRoller(photoId: number, kindId: number, box: Ma
 
 /** SC3 `cleanup_unmark` (ACTION): removes the photo's mark at `index`; the photo's marks. */
 export async function cleanupUnmark(photoId: number, index: number): Promise<CleanupMark[]> { return unwrap(await commands.cleanupUnmark(photoId, index)); }
+
+/**
+ * SC4: a photo's clean-up as decided: `status` `none_found` | `applied` | `check` (`null` while nothing is decided), the
+ * Check clean-up `reasons`, the `found` regions (box in fractions of the frame, finders, confidence, method) and the summary.
+ */
+export type CleanupView = CleanupViewDto_Serialize;
+
+/** SC4 `cleanup_get` (READ, `qk.cleanup(photoId)`; `develop_changed` invalidates it). */
+export async function cleanupGet(photoId: number): Promise<CleanupView> { return unwrap(await commands.cleanupGet(photoId)); }
 
 /** `studio_changed`: a set, the wide plate or the arm changed. */
 export async function onStudioChanged(handler: () => void): Promise<UnlistenFn> {

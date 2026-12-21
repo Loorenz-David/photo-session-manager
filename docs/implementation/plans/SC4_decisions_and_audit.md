@@ -8,7 +8,7 @@ depends_on: [SC3_finders_and_methods]
 ---
 # SC4 — Decisions and the audit (book `10M` MC-SR10 §1–§6; R-N6; `10L` SRS2–SRS4, SRS6, SR17, MC-SR4; M-SR3, M-SR4, M-SR11; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus — implement r1; handoff `handoffs/implementer/handoff_SC4_decisions_and_audit_implement_r1.md`)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC3_finders_and_methods.md` reads APPROVED.)
@@ -191,3 +191,29 @@ Every proposed routing is accepted; the binding wording:
   `studio_cleanup`), admitted by `estimate_peak_bytes`.
 
 ## Review log
+
+### 2026-12-21 — implement r1 (opus)
+**Built.** The decision key (`mechanisms::studio_cleanup::decision_key` over `DecisionKeyInputs`, 16 members with
+L3's mask trust and kind set) and the decisions in the `studio_cleanup` job (`integrations/studio::decide_photo`,
+after SC2's registration, only for a native photo whose `photo_cleanup` row is enabled, L4): analysis rendition and
+Subject mask stored once (`analysis-<key12>.png` beside `mask-subject-<key12>.png`), finders → merge → gate →
+acceptance (marks included) → `choose_method` per region → `gap_per_foot` → `column_shift` (full resolution, L10) →
+the strip's method → the zone → status (F7) → the after-arrival full-resolution run with the audit (L6, F9) → the
+decision file `cleanup-<key12>.json` (one JSON `Decisions`) → the row (`cleanup_decided`: eleven new `photo_cleanup`
+columns). A file that exists for the key is reused. The render key's `cleanup` is `PhotoCleanup::effective`, read in
+every resolve, `shadow_start`, `output_start` and `interactive_spec` (L5, F1); the job re-resolves the photo through a
+new `DevelopJobHooks::refresh`. The pixels at every render (`DevelopRuntime::render_with_cleanup`, L7: decision file
+checked against the spec's hash; L19: mask withheld when untrusted): `pixels.rs` `apply_decisions` (regions, then
+`shift_piece` with the strip rebuilt, then `contact_shadow`, density 0 skipped), seeded by the render key (F5); PC-3
+when nothing writes pixels. The audit (`audit.rs`, checks (i) and (ii), F4) on every output; a failure finishes the
+uncleaned frame, marks the row `check` + `outside_zone`, re-resolves (key `cleanup` → `"off"`) and `NativeOutputs`
+names the file with the `"off"` key (L6, L15). `cleanup_get` (Tauri, F3) with `qk.cleanup`, invalidated by
+`develop_changed` (L18). Guide 02 §Studio clean-up, 03 rule, 04 row.
+**Assumptions.** See the handoff (decision-file layout, band and strip definitions, shift-only-when-every-roller-and-
+strip-has-a-method, strip availability judged at analysis size, the job run's seed = the decision key, C2(c)'s gate
+radius 60 on the textured floor, C1(b)'s exposure +50).
+**Deviations.** Outside the Files list: `core/mechanisms/develop.rs` (`canonical_sha256` crate-visible),
+`core/ports/store.rs` + `infra/sqlite/store.rs` (`StoreTx::photo_cleanup`, read inside the resolve), 
+`infra/imaging/studio/methods.rs` (half conversions shared with `pixels.rs`); `CLEANUP_OFF` made public;
+`cleanup_enable` takes `at` (it queues the job); `DevelopJobHooks` gains `refresh`. No red baseline captured (tests
+written with the code).

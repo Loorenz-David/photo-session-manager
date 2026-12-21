@@ -1,14 +1,16 @@
 //! SC1 (master plan §4.4; book `10M` MC-SR7): the studio's SQL — sets, plates, plate sources and
-//! arms; SC3: the set's method order, roller kinds and the photo's marks (`photo_cleanup`). The functions over a `Connection` are shared by `StudioStore` and by the store's own
+//! arms; SC3: the set's method order, roller kinds and the photo's marks (`photo_cleanup`); SC4:
+//! the photo's switch and decisions (`photo_cleanup`'s decision columns). The functions over a
+//! `Connection` are shared by `StudioStore` and by the store's own
 //! transactions (the arrival's plate decision, the ledger's exposure, the active-session switch).
 use super::store::SqliteStore;
 use psm_core::{
     Error, Result,
     domain::develop::LanePurpose,
     domain::studio::{
-        ArmEnd, CleanupMark, DEFAULT_SET_NAME, DEFAULT_THRESHOLD, Plate, PlateArm, PlateId,
-        PlateKind, PlateRegistration, RegistrationOutcome, RemovableRole, RollerKind,
-        RollerKindDraft, StudioSet,
+        ArmEnd, CheckReason, CleanupDecided, CleanupMark, CleanupStatus, DEFAULT_SET_NAME,
+        DEFAULT_THRESHOLD, PhotoCleanup, Plate, PlateArm, PlateId, PlateKind, PlateRegistration,
+        RegistrationOutcome, RemovableRole, RollerKind, RollerKindDraft, StudioSet,
     },
     mechanisms::studio_cleanup::current_plate,
     ports::studio::StudioStore,
@@ -85,6 +87,44 @@ fn cleanup_row(
         "SELECT set_id,marks FROM photo_cleanup WHERE photo_id=?1",
         [photo_id],
         |r| Ok((r.get(0)?, json_column(r, 1)?)),
+    )
+    .optional()
+    .map_err(db)
+}
+
+const CLEANUP_COLUMNS: &str = "photo_id,set_id,enabled,marks,decision_key,result_hash,status,reasons,found,methods,plate_id,wide_plate_id,calibration_rev,engine,rev,updated_at";
+
+fn photo_cleanup_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PhotoCleanup> {
+    let status: Option<String> = r.get(6)?;
+    Ok(PhotoCleanup {
+        photo_id: r.get(0)?,
+        set_id: r.get(1)?,
+        enabled: r.get::<_, i64>(2)? != 0,
+        marks: json_column(r, 3)?,
+        decision_key: r.get(4)?,
+        result_hash: r.get(5)?,
+        status: status
+            .map(|text| CleanupStatus::parse(&text).ok_or_else(|| bad(6, &text)))
+            .transpose()?,
+        reasons: json_column(r, 7)?,
+        found: json_column(r, 8)?,
+        methods: json_column(r, 9)?,
+        plate_id: r.get(10)?,
+        wide_plate_id: r.get(11)?,
+        calibration_rev: r.get(12)?,
+        engine: r.get(13)?,
+        rev: r.get(14)?,
+        updated_at: r.get(15)?,
+    })
+}
+
+/// SC4: the photo's whole `photo_cleanup` row, if any (shared with the store's transactions: the
+/// develop resolve reads the effective clean-up from it).
+pub(super) fn photo_cleanup_of(conn: &Connection, photo_id: i64) -> Result<Option<PhotoCleanup>> {
+    conn.query_row(
+        &format!("SELECT {CLEANUP_COLUMNS} FROM photo_cleanup WHERE photo_id=?1"),
+        [photo_id],
+        photo_cleanup_row,
     )
     .optional()
     .map_err(db)
@@ -624,6 +664,95 @@ impl StudioStore for SqliteStore {
     fn cleanup_set_of(&self, photo_id: i64) -> Result<Option<i64>> {
         self.research_transaction(|tx| {
             Ok(cleanup_row(tx.conn(), photo_id)?.and_then(|(set, _)| set))
+        })
+    }
+
+    fn photo_cleanup(&self, photo_id: i64) -> Result<Option<PhotoCleanup>> {
+        self.research_transaction(|tx| photo_cleanup_of(tx.conn(), photo_id))
+    }
+
+    fn cleanup_enable(&self, photo_id: i64, set_id: i64, on: bool, at: i64) -> Result<()> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            conn.execute(
+                "INSERT INTO photo_cleanup(photo_id,set_id,enabled,marks,rev) VALUES (?1,?2,?3,'[]',1) ON CONFLICT(photo_id) DO UPDATE SET enabled=excluded.enabled,rev=rev+1",
+                params![photo_id, set_id, i64::from(on)],
+            )
+            .map_err(db)?;
+            if on
+                && conn
+                    .query_row(
+                        "SELECT 1 FROM jobs WHERE kind='studio_cleanup' AND target=?1 AND status IN ('queued','running') LIMIT 1",
+                        [photo_id.to_string()],
+                        |_| Ok(()),
+                    )
+                    .optional()
+                    .map_err(db)?
+                    .is_none()
+            {
+                super::develop::insert_develop_job(
+                    conn,
+                    "studio_cleanup",
+                    photo_id,
+                    LanePurpose::StudioCleanup,
+                    0,
+                    at,
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    fn cleanup_decided(&self, photo_id: i64, decided: &CleanupDecided, at: i64) -> Result<()> {
+        let (reasons, found, methods) = (
+            json_text(&decided.reasons)?,
+            json_text(&decided.found)?,
+            json_text(&decided.methods)?,
+        );
+        self.research_transaction(|tx| {
+            let changed = tx
+                .conn()
+                .execute(
+                    "UPDATE photo_cleanup SET decision_key=?2,result_hash=?3,status=?4,reasons=?5,found=?6,methods=?7,plate_id=?8,wide_plate_id=?9,calibration_rev=?10,engine=?11,updated_at=?12,rev=rev+1 WHERE photo_id=?1",
+                    params![
+                        photo_id,
+                        decided.decision_key,
+                        decided.result_hash,
+                        decided.status.as_str(),
+                        reasons,
+                        found,
+                        methods,
+                        decided.plate_id,
+                        decided.wide_plate_id,
+                        decided.calibration_rev,
+                        decided.engine,
+                        at
+                    ],
+                )
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("clean-up row of photo {photo_id}")));
+            }
+            Ok(())
+        })
+    }
+
+    fn cleanup_audit_failed(&self, photo_id: i64, at: i64) -> Result<()> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let row = photo_cleanup_of(conn, photo_id)?
+                .ok_or_else(|| Error::NotFound(format!("clean-up row of photo {photo_id}")))?;
+            let mut reasons = row.reasons;
+            if !reasons.contains(&CheckReason::OutsideZone) {
+                reasons.push(CheckReason::OutsideZone);
+                reasons.sort();
+            }
+            conn.execute(
+                "UPDATE photo_cleanup SET status='check',reasons=?2,updated_at=?3,rev=rev+1 WHERE photo_id=?1",
+                params![photo_id, json_text(&reasons)?, at],
+            )
+            .map_err(db)?;
+            Ok(())
         })
     }
 

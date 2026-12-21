@@ -5,7 +5,7 @@
 //! call into `StudioService`, run off the async runtime. SC3 (book `10M` MC-SR9 §5–§6): the set's
 //! method order (`studio_set_methods`), the roller kinds (`roller_kind_create`, `roller_kind_save`,
 //! `roller_kind_remove`) and the person's marks on a photo (`cleanup_mark_roller`,
-//! `cleanup_unmark`).
+//! `cleanup_unmark`). SC4 (MC-SR10, 10L §What the photographer gets 4): `cleanup_get`.
 use crate::{
     commands::items::{CommandError, CommandId},
     state::AppState,
@@ -13,8 +13,8 @@ use crate::{
 use psm_core::{
     Error,
     domain::studio::{
-        CleanupMark, ColourParams, LocationParams, MarkBox, RollerKind, RollerKindDraft,
-        RollerParams, ShapeParams, StudioSet, StudioView, WidePlateState,
+        CleanupMark, CleanupView, ColourParams, LocationParams, MarkBox, RollerKind,
+        RollerKindDraft, RollerParams, ShapeParams, StudioSet, StudioView, WidePlateState,
     },
     services::studio::StudioService,
 };
@@ -378,6 +378,91 @@ pub async fn cleanup_mark_roller(
     })
     .await
     .map(marks)
+}
+
+/// SC4 (F3): one accepted region as `cleanup_get` shows it: its box in fractions 0…1 of the
+/// photo's frame, the finders that found it (`mark` for a person's mark), its confidence and its
+/// method (`name@version`; `null` = no method, the region stays).
+#[derive(Serialize, Type)]
+pub struct CleanupFoundDto {
+    #[specta(type = specta_typescript::Number)]
+    pub kind_id: i64,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub finders: Vec<String>,
+    pub confidence: f64,
+    pub method: Option<String>,
+}
+
+/// SC4 (F3): accepted roller regions, those rebuilt, those left.
+#[derive(Serialize, Type)]
+pub struct CleanupSummaryDto {
+    pub rollers: u32,
+    pub rebuilt: u32,
+    pub unresolved: u32,
+}
+
+/// SC4 `cleanup_get`: the photo's clean-up as decided. `status` = `none_found` | `applied` |
+/// `check` (`null` while nothing is decided); `reasons` from MC-SR12 §2's list.
+#[derive(Serialize, Type)]
+pub struct CleanupViewDto {
+    #[specta(type = specta_typescript::Number)]
+    pub photo_id: i64,
+    pub enabled: bool,
+    pub status: Option<String>,
+    pub reasons: Vec<String>,
+    pub found: Vec<CleanupFoundDto>,
+    pub summary: CleanupSummaryDto,
+}
+
+impl From<CleanupView> for CleanupViewDto {
+    fn from(view: CleanupView) -> Self {
+        Self {
+            photo_id: view.photo_id,
+            enabled: view.enabled,
+            status: view.status.map(|s| s.as_str().to_owned()),
+            reasons: view
+                .reasons
+                .iter()
+                .filter_map(|r| serde_json::to_value(r).ok())
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect(),
+            found: view
+                .found
+                .into_iter()
+                .map(|f| CleanupFoundDto {
+                    kind_id: f.kind_id,
+                    x: f.x,
+                    y: f.y,
+                    w: f.w,
+                    h: f.h,
+                    finders: f.finders,
+                    confidence: f.confidence,
+                    method: f.method,
+                })
+                .collect(),
+            summary: CleanupSummaryDto {
+                rollers: view.summary.rollers,
+                rebuilt: view.summary.rebuilt,
+                unresolved: view.summary.unresolved,
+            },
+        }
+    }
+}
+
+/// `cleanup_get(photo_id)` (READ, `qk.cleanup(photo_id)`; `develop_changed {photo_id}`
+/// invalidates it, L18): the photo's clean-up status, reasons and found regions with the summary.
+#[tauri::command]
+#[specta::specta]
+pub async fn cleanup_get(
+    state: State<'_, AppState>,
+    photo_id: CommandId,
+) -> Result<CleanupViewDto, CommandError> {
+    run(&state, move |service| service.cleanup_get(photo_id.0))
+        .await
+        .map(Into::into)
 }
 
 /// `cleanup_unmark(photo_id, index)` (ACTION): removes the photo's mark at `index`.

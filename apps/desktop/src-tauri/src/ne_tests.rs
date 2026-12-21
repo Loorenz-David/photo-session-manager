@@ -1652,3 +1652,148 @@ mod sc3 {
         assert_eq!(read["set"]["methods"], json!(["surround"]));
     }
 }
+
+// --- SC4·C8(a): `cleanup_get` through Tauri's IPC ---
+mod sc4 {
+    use crate::{commands, state::AppState};
+    use psm_core::{
+        domain::studio::{ColourParams, LocationParams, RollerKindDraft, RollerParams},
+        mechanisms::canon::canon,
+        ports::{clock::Clock, studio::StudioStore},
+    };
+    use psm_testkit::{TestApp, fake_develop::SyntheticScene};
+    use serde_json::{Value, json};
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{
+        ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+        webview::InvokeRequest,
+    };
+
+    type Window = tauri::WebviewWindow<tauri::test::MockRuntime>;
+
+    fn call(w: &Window, cmd: &str, args: Value) -> Result<Value, Value> {
+        get_ipc_response(
+            w,
+            InvokeRequest {
+                cmd: cmd.into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: InvokeBody::Json(args),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|body| match body {
+            InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+            InvokeResponseBody::Raw(_) => panic!("raw"),
+        })
+    }
+
+    /// SC3's two-roller scene (a table on two violet rollers, 1280 × 800) shot natively, a violet
+    /// kind in the active set, clean-up switched on (SC4 interim rule) and decided.
+    fn two_roller_photo() -> (TestApp, i64) {
+        let mut a = TestApp::with_fake_document().unwrap();
+        a.settings_set(&json!({"development": {"source": "native", "shadow_previews": false}}))
+            .unwrap();
+        let s = a
+            .items()
+            .create_local("SC4-IPC", "SC4-IPC", "Table", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        a.sessions().activate(s).unwrap();
+        let set = a.app.store.studio_active_set(a.clock.now_ms()).unwrap();
+        a.app
+            .store
+            .roller_kind_insert(
+                set.id,
+                &RollerKindDraft {
+                    name: "Violet roller".into(),
+                    height_mm: 60.0,
+                    finders: vec!["colour".into(), "location".into()],
+                    params: RollerParams {
+                        colour: Some(ColourParams {
+                            hue_from: 270.0,
+                            hue_to: 290.0,
+                            min_saturation: 0.3,
+                        }),
+                        location: Some(LocationParams { radius_px: 30.0 }),
+                        ..RollerParams::default()
+                    },
+                    threshold: None,
+                },
+            )
+            .unwrap();
+        let red = [250, 20, 20];
+        let violet = [137, 54, 179];
+        let path = SyntheticScene::new(1280, 800)
+            .with_field(400, 300, 480, 260, red)
+            .with_field(420, 560, 24, 80, red)
+            .with_field(836, 560, 24, 80, red)
+            .with_field(412, 640, 40, 24, violet)
+            .with_field(828, 640, 40, 24, violet)
+            .write(&a.capture_root().join("SC4-IPC"), "PHOTO")
+            .unwrap();
+        let raw = canon(&path).unwrap();
+        a.fake.add_image(&raw, &["PHOTO"], true);
+        a.watcher_event(&path).unwrap();
+        a.tick(1000).unwrap();
+        let id: i64 = rusqlite::Connection::open(a.app.paths.db())
+            .unwrap()
+            .query_row("SELECT id FROM photos WHERE raw_path=?1", [raw], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        a.app
+            .store
+            .cleanup_enable(id, set.id, true, a.clock.now_ms())
+            .unwrap();
+        a.tick(0).unwrap();
+        (a, id)
+    }
+
+    /// SC4·C8(a): `cleanup_get` on the two-roller scene → `status = applied`; two found regions,
+    /// each with its finders, confidence and method, as fractions of the frame; the summary counts
+    /// 2 rollers, both rebuilt.
+    #[test]
+    fn sc4_c8a_cleanup_get_shows_the_two_rollers() {
+        let (a, id) = two_roller_photo();
+        let TestApp { dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![commands::studio::cleanup_get])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let view = call(&w, "cleanup_get", json!({"photoId": id})).unwrap();
+        assert_eq!(view["photo_id"], json!(id));
+        assert_eq!(view["enabled"], true);
+        assert_eq!(view["status"], "applied", "{view}");
+        assert_eq!(view["reasons"], json!([]));
+        let found = view["found"].as_array().unwrap();
+        assert_eq!(found.len(), 2, "{view}");
+        for (region, x) in found.iter().zip([412.0 / 1280.0, 828.0 / 1280.0]) {
+            assert_eq!(region["finders"], json!(["colour"]));
+            assert!(region["confidence"].as_f64().unwrap() >= 0.8, "{region}");
+            assert_eq!(region["method"], "surround@1");
+            let fx = region["x"].as_f64().unwrap();
+            assert!((fx - x).abs() < 0.01, "{region}");
+            assert!(
+                (region["y"].as_f64().unwrap() - 0.8).abs() < 0.01,
+                "{region}"
+            );
+            assert!(region["w"].as_f64().unwrap() > 0.02, "{region}");
+        }
+        assert_eq!(
+            view["summary"],
+            json!({"rollers": 2, "rebuilt": 2, "unresolved": 0})
+        );
+        let missing = call(&w, "cleanup_get", json!({"photoId": 999_999})).unwrap_err();
+        assert_eq!(missing["code"], "not_found", "{missing}");
+        drop(dir);
+    }
+}

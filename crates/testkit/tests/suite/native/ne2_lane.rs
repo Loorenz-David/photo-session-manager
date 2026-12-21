@@ -1,11 +1,14 @@
 //! NE2 (book `10M` MC-ND15, MC-ND11, MC-ND10 §1, MC-ND12 §2; `10K` NS1): the engine lane, the
 //! render and analysis keys and the engine identity, on `TestApp` with the fake engine.
 use psm_core::{
-    domain::develop::{
-        LanePurpose as Lane, LaneRequest, RecipeLayers, RenderPurpose as Render, RenderSpec,
+    domain::{
+        develop::{
+            LanePurpose as Lane, LaneRequest, RecipeLayers, RenderPurpose as Render, RenderSpec,
+        },
+        studio::{CleanupStatus, ContactShadow, Decisions, Region},
     },
     mechanisms::{
-        develop::{analysis_key, engine_identity_canonical, resolve, spec_render_key},
+        develop::{analysis_key, engine_identity_canonical, hash12, resolve, spec_render_key},
         engine_lane::{ENGINE_MEMORY_BUDGET, admits, estimate_peak_bytes},
     },
     ports::{
@@ -13,6 +16,7 @@ use psm_core::{
         store::Store,
     },
 };
+use psm_infra::media_store::DerivedFiles;
 use psm_integrations::develop::MACOS_UPDATED;
 use psm_testkit::{TestApp, fake_develop::SyntheticScene};
 use serde_json::json;
@@ -47,6 +51,42 @@ fn spec(raw: &Path, exposure: i64, purpose: Render) -> RenderSpec {
         studio_cleanup: "off".into(),
         purpose,
     }
+}
+
+/// SC4 (projection L7): a cleaned render reads the photo's decision file and is refused unless
+/// the file's SHA-256 is the spec's `studio_cleanup`. Plants, for `photo`, decisions that write
+/// no pixel and answers their hash (the clean-up ref a spec carries).
+fn plant_decisions(app: &TestApp, photo: i64, raw: &Path) -> String {
+    let key = "d".repeat(64);
+    let decisions = Decisions {
+        decision_key: key.clone(),
+        analysis_size: [64, 48],
+        full_size: [64, 48],
+        mask_untrusted: false,
+        regions: Vec::new(),
+        wide_plate: None,
+        feet: Vec::new(),
+        shift: Vec::new(),
+        strip_method: None,
+        contact_shadow: ContactShadow::default(),
+        piece: Region::default(),
+        band: Region::default(),
+        zone: Region::default(),
+        status: CleanupStatus::NoneFound,
+        reasons: Vec::new(),
+    };
+    let bytes = serde_json::to_vec(&decisions).unwrap();
+    DerivedFiles(app.app.paths.clone())
+        .write_decisions(&raw.to_string_lossy(), hash12(&key), &bytes)
+        .unwrap();
+    rusqlite::Connection::open(app.app.paths.db())
+        .unwrap()
+        .execute(
+            "INSERT INTO photo_cleanup(photo_id, enabled, decision_key) VALUES (?1, 1, ?2)",
+            rusqlite::params![photo, key],
+        )
+        .unwrap();
+    psm_integrations::studio::sha256_hex(&bytes)
 }
 
 type Results = Arc<Mutex<Vec<(i64, Result<(), String>)>>>;
@@ -340,7 +380,7 @@ fn ne2_c5b_each_render_input_changes_key_and_request() {
     let base = spec(&raw, 1, Render::Preview);
     let recipe = spec(&raw, 2, Render::Preview);
     let mut cleaned = base.clone();
-    cleaned.studio_cleanup = "c0ffee".repeat(10) + "c0ffee12";
+    cleaned.studio_cleanup = plant_decisions(&app, 2, &raw);
     let mut output = base.clone();
     output.purpose = Render::Output;
     let specs = [base, recipe, cleaned, output];

@@ -1,13 +1,187 @@
 //! Book `10L`'s studio clean-up in code (`studio_cleanup`; master plan §3 "Two words": never the
 //! storage clearing of `mechanisms/cleanup.rs`). SC1: MC-SR7 §1 (`arm_state`) and §5
 //! (`current_plate`); SC2: MC-SR8 §2 (`registration_outcome`); SC3: MC-SR9 §2–§6, §8
-//! (`merge_candidates`, `location_gate`, `accepted`, `choose_method`, `mask_untrusted`).
+//! (`merge_candidates`, `location_gate`, `accepted`, `choose_method`, `mask_untrusted`); SC4:
+//! MC-SR10 §1, §3, §4 (`decision_key`, `zone`, `gap_per_foot`, `column_shift`).
 use crate::domain::develop::Mask;
 use crate::domain::studio::{
-    ArmEnd, CleanupMark, FINDER_LOCATION, FINDER_MARK, MaskTrust, Plate, PlateArm, PlateId,
-    PlateKind, Region, RegistrationOutcome, RegistrationThresholds, RollerKind, StudioCandidate,
+    ArmEnd, CleanupMark, CleanupPreset, FINDER_LOCATION, FINDER_MARK, Foot, MaskTrust, Plate,
+    PlateArm, PlateId, PlateKind, Region, RegistrationOutcome, RegistrationThresholds,
+    RemovableRole, RollerKind, StudioCandidate,
 };
 use crate::ports::studio::{MethodContext, StudioMethod};
+use serde::Serialize;
+use std::collections::BTreeMap;
+
+// ---- SC4 (book `10M` MC-SR10 §1, §3, §4; projection L3, L8–L10)
+
+/// MC-SR10 §1 (with SC4 projection L3): every member of a photo's decision key. Kept as one value
+/// so a member can never be left out of the hash; the canonical JSON of this value is hashed.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DecisionKeyInputs {
+    /// The photo's `analysis_key` (MC-ND12 §2).
+    pub analysis_key: String,
+    /// The per-shot plate and its analysis key: always `None` in the first build (N14).
+    pub plate_id: Option<PlateId>,
+    pub plate_analysis_key: Option<String>,
+    pub wide_plate_id: Option<PlateId>,
+    /// The set's roller kinds as `(id, rev)`, by id (a kind added or removed changes the key).
+    pub roller_kinds: Vec<(i64, i64)>,
+    pub calibration_rev: Option<i64>,
+    /// The set's revision (outline, reference white, method order).
+    pub set_rev: i64,
+    /// `(finder id, version)` of the build's finders.
+    pub finders: Vec<(String, u32)>,
+    /// `(method name, version)` of the build's methods.
+    pub methods: Vec<(String, u32)>,
+    pub registration: RegistrationThresholds,
+    /// `studio.surround.max_texture`.
+    pub max_texture: f64,
+    /// `studio.mask.*` (projection L3).
+    pub mask_trust: MaskTrust,
+    pub marks: Vec<CleanupMark>,
+    /// The effective evening (MC-SR11 §5; off until SC5).
+    pub evening: bool,
+    /// The shot's `CleanupPreset` (absent = `CleanupPreset::default()`).
+    pub preset: CleanupPreset,
+}
+
+/// MC-SR10 §1: `decision_key` = SHA-256 (lowercase hex) of the canonical JSON of every member.
+/// A look change touches none of them, so it never changes the key.
+pub fn decision_key(inputs: &DecisionKeyInputs) -> String {
+    let value = serde_json::to_value(inputs).expect("decision key members serialize");
+    crate::mechanisms::develop::canonical_sha256(value)
+}
+
+/// MC-SR10 §1, 10L SRS3 (projection L8, L10): the foot of an accepted region — the region's pixel
+/// count in the foot point's column, in analysis pixels (the roller is its own ruler). Only a
+/// `roller` has a foot: a set mark has no gap, so it gives none (no shift, no contact point).
+pub fn gap_per_foot(role: RemovableRole, region: &Region, foot_point: [f64; 2]) -> Option<Foot> {
+    if !role.shifts_and_shadows() || !foot_point[0].is_finite() || foot_point[0] < 0.0 {
+        return None;
+    }
+    let column = foot_point[0].floor() as u32;
+    let gap = region
+        .runs
+        .iter()
+        .filter(|r| r[1] <= column && column < r[2])
+        .count() as u32;
+    (gap > 0).then_some(Foot {
+        x: foot_point[0],
+        y: foot_point[1],
+        gap,
+    })
+}
+
+/// MC-SR10 §4 (projection L10): `s(c)` for each column `0..width` of a full-resolution frame from
+/// the feet `[column, gap]` (full-resolution pixels): the gap interpolated linearly between the
+/// feet, the nearest foot's gap beyond the outer feet, rounded half away from zero to a whole
+/// pixel. No feet → `s ≡ 0`.
+pub fn column_shift(feet: &[[f64; 2]], width: u32) -> Vec<u32> {
+    let mut feet: Vec<[f64; 2]> = feet
+        .iter()
+        .copied()
+        .filter(|f| f[0].is_finite() && f[1].is_finite())
+        .collect();
+    feet.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    (0..width)
+        .map(|c| {
+            let c = f64::from(c);
+            let gap = match (feet.first(), feet.last()) {
+                (None, _) | (_, None) => 0.0,
+                (Some(first), _) if c <= first[0] => first[1],
+                (_, Some(last)) if c >= last[0] => last[1],
+                _ => {
+                    let i = feet.partition_point(|f| f[0] <= c) - 1;
+                    let (a, b) = (feet[i], feet[i + 1]);
+                    if b[0] == a[0] {
+                        a[1]
+                    } else {
+                        a[1] + (c - a[0]) / (b[0] - a[0]) * (b[1] - a[1])
+                    }
+                }
+            };
+            gap.round().max(0.0) as u32
+        })
+        .collect()
+}
+
+/// MC-SR10 §3: 1 % of the long edge, rounded up (projection L9: 26 at 2560).
+pub fn zone_margin(width: u32, height: u32) -> u32 {
+    (f64::from(width.max(height)) * 0.01).ceil() as u32
+}
+
+/// The band under the piece (MC-SR10 §3): from the piece's lowest Subject row down by the largest
+/// gap + 1 %, across the feet's span (columns `x0 ..= x1`), at analysis size.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ZoneBand {
+    pub lowest_row: u32,
+    pub largest_gap: u32,
+    pub x0: u32,
+    pub x1: u32,
+}
+
+/// Collects per-row spans `[a, b)` into a region of `width` × `height` (spans merged, clipped).
+fn region_of_spans(width: u32, height: u32, rows: BTreeMap<u32, Vec<(u32, u32)>>) -> Region {
+    let mut runs = Vec::new();
+    for (y, mut spans) in rows {
+        if y >= height {
+            continue;
+        }
+        spans.sort_unstable();
+        let mut current: Option<(u32, u32)> = None;
+        for (a, b) in spans {
+            let b = b.min(width);
+            if a >= b {
+                continue;
+            }
+            current = match current {
+                Some((c0, c1)) if a <= c1 => Some((c0, c1.max(b))),
+                Some((c0, c1)) => {
+                    runs.push([y, c0, c1]);
+                    Some((a, b))
+                }
+                None => Some((a, b)),
+            };
+        }
+        if let Some((c0, c1)) = current {
+            runs.push([y, c0, c1]);
+        }
+    }
+    Region {
+        width,
+        height,
+        runs,
+    }
+}
+
+/// MC-SR10 §3 (projection L1, L9): the zone at analysis size `width` × `height` = the accepted
+/// regions dilated by 1 % of the long edge (square, rounded up) ∪ the band under the piece (rows
+/// `lowest ..= lowest + largest gap + 1 %`, columns `x0 ..= x1`). `band` is `None` when the piece
+/// is not shifted for want of feet or with an untrusted mask (then the zone is the dilated regions
+/// only). Evening, set extension and the outside of the frame join in later phases.
+pub fn zone(width: u32, height: u32, regions: &[Region], band: Option<ZoneBand>) -> Region {
+    let m = zone_margin(width, height);
+    let mut rows: BTreeMap<u32, Vec<(u32, u32)>> = BTreeMap::new();
+    for region in regions {
+        for run in &region.runs {
+            let (y0, y1) = (run[0].saturating_sub(m), (run[0] + m).min(height - 1));
+            let span = (run[1].saturating_sub(m), (run[2] + m).min(width));
+            for y in y0..=y1 {
+                rows.entry(y).or_default().push(span);
+            }
+        }
+    }
+    if let Some(b) = band {
+        let last = (b.lowest_row + b.largest_gap + m).min(height.saturating_sub(1));
+        for y in b.lowest_row..=last {
+            rows.entry(y)
+                .or_default()
+                .push((b.x0, (b.x1 + 1).min(width)));
+        }
+    }
+    region_of_spans(width, height, rows)
+}
 
 /// MC-SR9 §2: candidates of one kind overlapping with at least this IoU become one.
 pub const MERGE_IOU: f64 = 0.3;
@@ -288,6 +462,173 @@ mod tests {
     use super::*;
     use crate::domain::develop::{AnalysisRendition, LinearFrame};
     use crate::domain::studio::{LocationParams, MarkBox, RemovableRole, RollerParams};
+
+    // ---- SC4 (MC-SR10 §1, §3, §4; MC-SR9 §7)
+
+    fn key_inputs() -> DecisionKeyInputs {
+        DecisionKeyInputs {
+            analysis_key: "a".repeat(64),
+            plate_id: None,
+            plate_analysis_key: None,
+            wide_plate_id: Some(3),
+            roller_kinds: vec![(1, 1), (2, 4)],
+            calibration_rev: None,
+            set_rev: 2,
+            finders: vec![("colour".into(), 1), ("shape".into(), 1)],
+            methods: vec![("surround".into(), 1)],
+            registration: RegistrationThresholds::default(),
+            max_texture: 0.015,
+            mask_trust: MaskTrust::default(),
+            marks: Vec::new(),
+            evening: false,
+            preset: CleanupPreset::default(),
+        }
+    }
+
+    /// SC4·C1(a) (with projection L3): each of the 16 members changed in turn gives a key
+    /// different from the base and from each other.
+    #[test]
+    fn mc_sr10_decision_key_changes_with_each_member() {
+        type Change = fn(&mut DecisionKeyInputs);
+        let changes: [(&str, Change); 16] = [
+            ("analysis key", |i| i.analysis_key = "b".repeat(64)),
+            ("plate id", |i| i.plate_id = Some(9)),
+            ("plate analysis key", |i| {
+                i.plate_analysis_key = Some("c".repeat(64))
+            }),
+            ("wide plate id", |i| i.wide_plate_id = Some(4)),
+            ("a roller kind's revision", |i| i.roller_kinds[1].1 = 5),
+            ("calibration revision", |i| i.calibration_rev = Some(1)),
+            ("set revision", |i| i.set_rev = 3),
+            ("a finder version", |i| i.finders[0].1 = 2),
+            ("a method version", |i| i.methods[0].1 = 2),
+            ("a registration threshold", |i| {
+                i.registration.max_rms_px = 0.5
+            }),
+            ("the texture threshold", |i| i.max_texture = 0.02),
+            ("a mark", |i| {
+                i.marks.push(CleanupMark {
+                    kind_id: 1,
+                    bounds: crate::domain::studio::MarkBox {
+                        x: 0.1,
+                        y: 0.2,
+                        w: 0.1,
+                        h: 0.1,
+                    },
+                })
+            }),
+            ("effective evening", |i| i.evening = true),
+            ("the shot's preset", |i| i.preset.rollers = false),
+            ("a mask-trust threshold", |i| {
+                i.mask_trust.untrusted_sides = 3
+            }),
+            ("a roller kind added", |i| i.roller_kinds.push((3, 1))),
+        ];
+        let base = decision_key(&key_inputs());
+        assert_eq!(base.len(), 64);
+        assert_eq!(base, decision_key(&key_inputs()), "a pure function");
+        let mut keys = std::collections::BTreeMap::new();
+        keys.insert(base.clone(), "base");
+        for (name, change) in changes {
+            let mut inputs = key_inputs();
+            change(&mut inputs);
+            let key = decision_key(&inputs);
+            assert_ne!(key, base, "{name}");
+            if let Some(other) = keys.insert(key, name) {
+                panic!("{name} gives the key of {other}");
+            }
+        }
+        assert_eq!(keys.len(), 17);
+    }
+
+    /// SC4·C3(a): feet at columns 100 and 300 with gaps 20 and 30 px → s(100) = 20, s(200) =
+    /// 25, s(300) = 30, s(50) = 20, s(400) = 30; whole numbers (full-resolution units).
+    #[test]
+    fn mc_sr10_column_shift_interpolates_between_the_feet() {
+        let s = column_shift(&[[300.0, 30.0], [100.0, 20.0]], 500);
+        assert_eq!(s.len(), 500);
+        assert_eq!(
+            (s[100], s[200], s[300], s[50], s[400]),
+            (20, 25, 30, 20, 30)
+        );
+        // Rounded half away from zero: 20 + 10 · 50/200 = 22.5 → 23 at column 150.
+        assert_eq!(s[150], 23);
+        assert!(s[..100].iter().all(|&v| v == 20));
+        assert!(s[300..].iter().all(|&v| v == 30));
+    }
+
+    /// SC4·C3(c) (projection L8): a removable kind whose role is not `roller` (the reserved
+    /// `SetMark`) gives no foot, so `column_shift` gives s ≡ 0 and there is no contact point;
+    /// the same region as a roller gives its height.
+    #[test]
+    fn mc_sr9_a_set_mark_gives_no_foot_so_no_shift_and_no_contact_point() {
+        let region = Region::rect(400, 300, 100, 200, 140, 230);
+        let foot = region.foot_point().unwrap();
+        assert_eq!(gap_per_foot(RemovableRole::SetMark, &region, foot), None);
+        let feet: Vec<[f64; 2]> = [RemovableRole::SetMark]
+            .into_iter()
+            .filter_map(|role| gap_per_foot(role, &region, foot))
+            .map(|f| [f.x, f64::from(f.gap)])
+            .collect();
+        assert!(feet.is_empty(), "no contact point");
+        assert!(column_shift(&feet, 400).iter().all(|&s| s == 0));
+        assert_eq!(
+            gap_per_foot(RemovableRole::Roller, &region, foot),
+            Some(Foot {
+                x: 119.5,
+                y: 229.0,
+                gap: 30
+            })
+        );
+    }
+
+    /// SC4·C6(a) (projection L9): a 2560-wide analysis frame, two roller regions with foot
+    /// points at x 800 and x 1700, the piece's lowest row 1500, largest gap 30 px → the zone is
+    /// the regions dilated by 26 px (square) ∪ rows 1500 ..= 1556 over columns 800 ..= 1700, and
+    /// nothing else.
+    #[test]
+    fn mc_sr10_zone_is_the_dilated_regions_and_the_band() {
+        let (w, h) = (2560, 1707);
+        let a = Region::rect(w, h, 780, 1501, 821, 1531);
+        let b = Region::rect(w, h, 1680, 1501, 1721, 1531);
+        assert_eq!(a.foot_point().unwrap(), [800.0, 1530.0]);
+        assert_eq!(b.foot_point().unwrap(), [1700.0, 1530.0]);
+        assert_eq!(zone_margin(w, h), 26);
+        let z = zone(
+            w,
+            h,
+            &[a.clone(), b.clone()],
+            Some(ZoneBand {
+                lowest_row: 1500,
+                largest_gap: 30,
+                x0: 800,
+                x1: 1700,
+            }),
+        );
+        let near = |r: &Region, x: u32, y: u32| {
+            let (x0, y0, x1, y1) = r.bounds().unwrap();
+            x + 26 >= x0 && x < x1 + 26 && y + 26 >= y0 && y < y1 + 26
+        };
+        let expected = |x: u32, y: u32| {
+            near(&a, x, y)
+                || near(&b, x, y)
+                || ((1500..=1556).contains(&y) && (800..=1700).contains(&x))
+        };
+        let (zx0, zy0, zx1, zy1) = z.bounds().unwrap();
+        assert!(zx0 >= 700 && zx1 <= 1800 && zy0 >= 1400 && zy1 <= 1650);
+        let mut count = 0;
+        for y in 1400..1650 {
+            for x in 700..1800 {
+                assert_eq!(z.contains(x, y), expected(x, y), "({x}, {y})");
+                count += u64::from(expected(x, y));
+            }
+        }
+        assert_eq!(z.area(), count);
+        // Untrusted mask (projection L1): the dilated regions only.
+        let regions_only = zone(w, h, &[a, b], None);
+        assert!(!regions_only.contains(1200, 1520));
+        assert!(regions_only.contains(800, 1556) && !regions_only.contains(800, 1557));
+    }
 
     // ---- SC3 (MC-SR9 §2–§6; M-SR10)
 

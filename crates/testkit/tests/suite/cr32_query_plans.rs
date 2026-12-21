@@ -862,6 +862,8 @@ fn column_value(table: &str, name: &str, ty: &str) -> String {
         ("plate_arms", "ended_by") => "CASE WHEN n%500=0 THEN NULL ELSE 'exposure' END".into(),
         ("plate_arms", "ended_at") => "CASE WHEN n%500=0 THEN NULL ELSE n+1 END".into(),
         ("plate_registrations", "outcome") => "'stale'".into(),
+        // SC4: a decided photo (the column's CHECK lists the statuses).
+        ("photo_cleanup", "status") => "'applied'".into(),
         ("camera_deliveries", "via") => "'cable'".into(),
         ("camera_deliveries", "association") => "'filename'".into(),
         ("camera_deliveries", "outcome") => "'photo'".into(),

@@ -179,4 +179,6 @@ export const qk = {
   baselines: () => ['looks', 'baselines'] as const,
   /** SC1 (master plan §4.8): the studio: the active set, its wide plate and the arm (`studio_changed` invalidates it). */
   studio: () => ['studio'] as const,
+  /** SC4: a photo's clean-up as decided (`develop_changed {photo_id}` invalidates it, projection L18). */
+  cleanup: (photoId: number) => ['cleanup', photoId] as const,
 };

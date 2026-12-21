@@ -2,14 +2,17 @@
 //! studio's sets, the set's wide plate and arming Retake wide plate. The plate itself is made at
 //! arrival (`ArrivalService`, `Store::arrival_insert`) and by the capture ledger; the copy into app
 //! storage is the durable `plate_copy` job (`integrations/studio`). SC3 (book `10M` MC-SR9 §5–§6,
-//! `10L` §Domain model): the roller kinds, the set's method order and the person's marks.
+//! `10L` §Domain model): the roller kinds, the set's method order and the person's marks. SC4
+//! (book `10M` MC-SR10, MC-SR12 §1; `10L` §What the photographer gets 4): `cleanup_get`. The
+//! decisions themselves are made by the durable `studio_cleanup` job on the engine lane
+//! (`integrations/studio`).
 use std::sync::Arc;
 
 use crate::{
     Error, Result,
     domain::studio::{
-        ArmEnd, CleanupMark, METHOD_PLATE, MarkBox, PlateArm, PlateRegistration, RollerKindDraft,
-        STUDIO_METHODS, StudioSet, StudioView, WidePlate,
+        ArmEnd, CleanupMark, CleanupSummary, CleanupView, METHOD_PLATE, MarkBox, PlateArm,
+        PlateRegistration, RollerKindDraft, STUDIO_METHODS, StudioSet, StudioView, WidePlate,
     },
     events::AppEvent,
     mechanisms::studio_cleanup::{ArmState, arm_state, current_plate},
@@ -170,6 +173,39 @@ impl StudioService {
         let marks = self.studio.cleanup_mark_remove(photo_id, index)?;
         tracing::info!(target: "psm::studio", "cleanup.unmarked photo={photo_id} index={index}");
         Ok(marks)
+    }
+
+    /// `cleanup_get(photo_id)` (SC4; F3): the photo's clean-up as decided — status, reasons and
+    /// the accepted regions (bounding boxes in fractions of the source frame, with finders,
+    /// confidence and method) and the summary counts. A photo without decisions, or whose
+    /// clean-up is switched off, carries no status (MC-SR12 §1). `NotFound` for a missing photo.
+    pub fn cleanup_get(&self, photo_id: i64) -> Result<CleanupView> {
+        self.store.photo(photo_id)?;
+        let Some(row) = self.studio.photo_cleanup(photo_id)? else {
+            return Ok(CleanupView {
+                photo_id,
+                enabled: false,
+                status: None,
+                reasons: Vec::new(),
+                found: Vec::new(),
+                summary: CleanupSummary::default(),
+            });
+        };
+        let decided = row.enabled && row.decision_key.is_some();
+        let found = if decided { row.found } else { Vec::new() };
+        let rebuilt = found.iter().filter(|f| f.method.is_some()).count() as u32;
+        Ok(CleanupView {
+            photo_id,
+            enabled: row.enabled,
+            status: row.status.filter(|_| decided),
+            reasons: if decided { row.reasons } else { Vec::new() },
+            summary: CleanupSummary {
+                rollers: found.len() as u32,
+                rebuilt,
+                unresolved: found.len() as u32 - rebuilt,
+            },
+            found,
+        })
     }
 
     /// `studio_set_name`: renames set `id`.

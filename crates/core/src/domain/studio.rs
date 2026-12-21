@@ -269,20 +269,24 @@ pub const DEFAULT_METHODS: [&str; 1] = [METHOD_SURROUND];
 /// A kind's threshold when none is given (MC-SR9 §4).
 pub const DEFAULT_THRESHOLD: f64 = 0.8;
 
-/// MC-SR9 §7: what a removable kind is for. The first build has one role; a later `SetMark`
-/// joins the list (10L SR16).
+/// MC-SR9 §7: what a removable kind is for. The first build stores one role, `roller`;
+/// `SetMark` is reserved and never stored (10L SR16; SC4 projection L8): a mark has no gap, so it
+/// never causes the shift or a contact shadow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RemovableRole {
     Roller,
+    SetMark,
 }
 
 impl RemovableRole {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Roller => "roller",
+            Self::SetMark => "set_mark",
         }
     }
+    /// The stored role (`roller`); `set_mark` is never stored.
     pub fn parse(text: &str) -> Option<Self> {
         match text {
             "roller" => Some(Self::Roller),
@@ -701,4 +705,203 @@ impl MarkBox {
 pub struct CleanupMark {
     pub kind_id: i64,
     pub bounds: MarkBox,
+}
+
+// ---- SC4 (book `10M` MC-SR10, MC-SR12 §1–§2; `10L` SRS2–SRS4, SRS6): decisions, status and the
+// photo's clean-up row.
+
+/// MC-SR12 §1: a photo's clean-up status (stored `none_found` / `applied` / `check`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CleanupStatus {
+    NoneFound,
+    Applied,
+    Check,
+}
+
+impl CleanupStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NoneFound => "none_found",
+            Self::Applied => "applied",
+            Self::Check => "check",
+        }
+    }
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "none_found" => Some(Self::NoneFound),
+            "applied" => Some(Self::Applied),
+            "check" => Some(Self::Check),
+            _ => None,
+        }
+    }
+}
+
+/// MC-SR12 §2's closed list of reasons for "Check clean-up". `CameraMoved` is reserved and never
+/// recorded (N14); `MaskUntrusted` is MC-SR9 §8 (owner N16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckReason {
+    CameraMoved,
+    SimilarColour,
+    OutsideZone,
+    NoMethod,
+    SetRegionUnknown,
+    MaskUntrusted,
+}
+
+/// One accepted region of the decisions (MC-SR10 §1), at analysis size: its kind and role, the
+/// finders that found it (or `mark`), its confidence, its foot point and the method chosen for it
+/// (`name@version`; `None` = no method, the region stays).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DecidedRegion {
+    pub kind_id: i64,
+    pub role: RemovableRole,
+    pub region: Region,
+    pub foot_point: [f64; 2],
+    pub confidence: f64,
+    pub finders: Vec<String>,
+    pub method: Option<String>,
+}
+
+/// One foot (MC-SR10 §1, 10L SRS3): the roller under it is its own ruler. `x`, `y` and `gap` are
+/// analysis pixels (`gap` = the roller region's height at the foot's column); `contact` is the
+/// contact point of the contact shadow.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Foot {
+    pub x: f64,
+    pub y: f64,
+    pub gap: u32,
+}
+
+/// MC-SR10 §5: the contact shadow's parameters (from the set's calibration; none stored yet →
+/// density 0, no pixel operation). `radius_px` in full-resolution pixels; points at analysis size.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ContactShadow {
+    pub density: f64,
+    pub radius_px: f64,
+    pub points: Vec<[f64; 2]>,
+}
+
+/// The wide plate's registration as the decisions used it (MC-SR10 §1 "registrations").
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DecidedRegistration {
+    pub plate_id: PlateId,
+    pub outcome: Option<RegistrationOutcome>,
+}
+
+/// The decision file `derived/<pk2>/<pk>/cleanup-<key12>.json` (MC-SR10 §1): everything a render
+/// needs to make the clean-up's pixels without a finder, registration or analysis. Regions are at
+/// analysis size (`analysis_size`); `shift` holds `s(c)` per full-resolution column (empty = no
+/// shift). `piece` = the Subject mask minus the roller regions; `band` = the near shadow that
+/// moves with it (MC-SR10 §4); `zone` = MC-SR10 §3.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Decisions {
+    pub decision_key: String,
+    pub analysis_size: [u32; 2],
+    pub full_size: [u32; 2],
+    pub mask_untrusted: bool,
+    pub regions: Vec<DecidedRegion>,
+    pub wide_plate: Option<DecidedRegistration>,
+    pub feet: Vec<Foot>,
+    pub shift: Vec<u32>,
+    pub strip_method: Option<String>,
+    pub contact_shadow: ContactShadow,
+    pub piece: Region,
+    pub band: Region,
+    pub zone: Region,
+    pub status: CleanupStatus,
+    pub reasons: Vec<CheckReason>,
+}
+
+impl Decisions {
+    /// Whether a render with these decisions changes any pixel (PC-3: none → the clean-up-off
+    /// path, the same engine calls and buffers).
+    pub fn writes_pixels(&self) -> bool {
+        self.regions.iter().any(|r| r.method.is_some()) || !self.shift.is_empty()
+    }
+}
+
+/// One accepted region as `cleanup_get` shows it (F3): its bounding box in fractions of the
+/// source frame, the finders, the confidence and the method (`None` = unresolved).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CleanupFound {
+    pub kind_id: i64,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub finders: Vec<String>,
+    pub confidence: f64,
+    pub method: Option<String>,
+}
+
+/// A `photo_cleanup` row (master plan §4.4): the photo's set, switch and marks (SC3) and its
+/// decisions (SC4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PhotoCleanup {
+    pub photo_id: i64,
+    pub set_id: Option<i64>,
+    pub enabled: bool,
+    pub marks: Vec<CleanupMark>,
+    pub decision_key: Option<String>,
+    /// SHA-256 of the decision file's bytes (the render key's `cleanup`, MC-ND10 §1).
+    pub result_hash: Option<String>,
+    pub status: Option<CleanupStatus>,
+    pub reasons: Vec<CheckReason>,
+    pub found: Vec<CleanupFound>,
+    /// Per accepted region, the method chosen (`name@version`) or `None`.
+    pub methods: Vec<Option<String>>,
+    pub plate_id: Option<PlateId>,
+    pub wide_plate_id: Option<PlateId>,
+    pub calibration_rev: Option<i64>,
+    pub engine: Option<String>,
+    pub rev: i64,
+    pub updated_at: Option<i64>,
+}
+
+impl PhotoCleanup {
+    /// The decisions' result when clean-up applies to the photo and the audit did not drop it
+    /// (MC-ND10 §1, MC-SR10 §6; SC4 projection L4: the photo is native and its row enabled).
+    pub fn effective(&self) -> Option<&str> {
+        if !self.enabled || self.reasons.contains(&CheckReason::OutsideZone) {
+            return None;
+        }
+        self.result_hash.as_deref()
+    }
+}
+
+/// What a job writes on the row after deciding (MC-SR10 §1).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CleanupDecided {
+    pub decision_key: String,
+    pub result_hash: String,
+    pub status: CleanupStatus,
+    pub reasons: Vec<CheckReason>,
+    pub found: Vec<CleanupFound>,
+    pub methods: Vec<Option<String>>,
+    pub plate_id: Option<PlateId>,
+    pub wide_plate_id: Option<PlateId>,
+    pub calibration_rev: Option<i64>,
+    pub engine: String,
+}
+
+/// `cleanup_get`'s summary (F3): accepted roller regions, those rebuilt, those left.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CleanupSummary {
+    pub rollers: u32,
+    pub rebuilt: u32,
+    pub unresolved: u32,
+}
+
+/// `cleanup_get(photo_id)` (10L §What the photographer gets 4): the photo's clean-up as decided.
+/// `status` is `None` while nothing is decided (or clean-up does not apply).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CleanupView {
+    pub photo_id: i64,
+    pub enabled: bool,
+    pub status: Option<CleanupStatus>,
+    pub reasons: Vec<CheckReason>,
+    pub found: Vec<CleanupFound>,
+    pub summary: CleanupSummary,
 }

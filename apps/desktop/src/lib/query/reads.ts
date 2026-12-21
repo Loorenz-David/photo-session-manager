@@ -40,7 +40,7 @@ import { lensResults, researchMatches, savedPages, sourceField } from '@/service
 import { workItem, workSettingsGet, workState } from '@/services/work';
 import { developControls, developGet, readinessGet } from '@/services/develop';
 import { baselinesList, lookGet, looksList } from '@/services/looks';
-import { studioGet } from '@/services/studio';
+import { cleanupGet, studioGet } from '@/services/studio';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -239,6 +239,8 @@ export const reads = {
   baselines: () => queryOptions({ queryKey: qk.baselines(), queryFn: baselinesList }),
   /** SC1: the studio (the active set, its wide plate, whether Retake wide plate is armed). */
   studio: () => queryOptions({ queryKey: qk.studio(), queryFn: studioGet }),
+  /** SC4: a photo's clean-up status, reasons and found regions. */
+  cleanup: (photoId: number) => queryOptions({ queryKey: qk.cleanup(photoId), queryFn: () => cleanupGet(photoId) }),
 };
 
 /**

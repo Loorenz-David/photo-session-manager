@@ -68,8 +68,22 @@ use std::{
 /// The `develop_native` row's retry code while the photo's RAW hash is not computed yet (NE4
 /// projection L5): the analysis key needs it, so the row waits for the hash job.
 pub const HASH_PENDING: &str = "hash_pending";
-/// A shadow preview is never cleaned up in NE4 (MC-ND10 §1: the clean-up part of the key).
-const CLEANUP_OFF: &str = "off";
+/// MC-ND10 §1: the clean-up part of a render key when clean-up does not apply (a Capture One
+/// photo's shadow preview, Match to reference, a photo without decisions).
+pub const CLEANUP_OFF: &str = "off";
+
+/// SC4 (MC-ND10 §1, MC-SR11 §1 with projection L4, L5): the effective clean-up of a photo — the
+/// decisions' result hash when the photo is native, its `photo_cleanup` row is enabled and the
+/// audit did not drop it; else `"off"`.
+fn effective_cleanup_in(tx: &dyn StoreTx, row: &PhotoDevelop) -> Result<String> {
+    if row.source != DevelopSource::Native {
+        return Ok(CLEANUP_OFF.into());
+    }
+    Ok(tx
+        .photo_cleanup(row.photo_id)?
+        .and_then(|c| c.effective().map(str::to_owned))
+        .unwrap_or_else(|| CLEANUP_OFF.into()))
+}
 
 /// What a `develop_native` row does when it starts (MC-ND15 §3: it reads the photo's current
 /// state then).
@@ -97,7 +111,7 @@ pub struct Generations {
 }
 
 /// NE13 (MC-ND10 §1, §3; MC-ND15 §3): what a native output render starts from, read when it
-/// starts: the spec at purpose `output` (clean-up `"off"` until the studio phases), its output
+/// starts: the spec at purpose `output` (SC4: with the effective clean-up), its output
 /// render key (the file name's `h<render12>`) and the photo's `adjusted` generation then.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutputStart {
@@ -704,10 +718,12 @@ impl DevelopService {
                 None,
                 &|layers| apply_changes(layer_mut(layers, layer), changes),
             )?;
-            planned = Some((photo.raw_path, after));
+            let cleanup = effective_cleanup_in(tx, &before)?;
+            planned = Some((photo.raw_path, after, cleanup));
             Ok(())
         })?;
-        let (raw, after) = planned.ok_or_else(|| Error::InvalidData("no recipe".into()))?;
+        let (raw, after, cleanup) =
+            planned.ok_or_else(|| Error::InvalidData("no recipe".into()))?;
         let json = after
             .resolved_json
             .ok_or_else(|| Error::InvalidData("photo is not resolved".into()))?;
@@ -716,7 +732,7 @@ impl DevelopService {
         let spec = RenderSpec {
             raw: PathBuf::from(raw),
             recipe,
-            studio_cleanup: CLEANUP_OFF.into(),
+            studio_cleanup: cleanup,
             purpose: RenderPurpose::Preview,
         };
         let render12 = hash12(&spec_render_key(&spec)?).to_owned();
@@ -1522,7 +1538,7 @@ impl DevelopService {
             spec: Box::new(RenderSpec {
                 raw: PathBuf::from(&photo.raw_path),
                 recipe,
-                studio_cleanup: CLEANUP_OFF.into(),
+                studio_cleanup: self.effective_cleanup(&row)?,
                 purpose: RenderPurpose::Preview,
             }),
             generation: row.adjusted_gen,
@@ -1815,10 +1831,22 @@ impl DevelopService {
             }))
     }
 
+    /// SC4 (MC-ND10 §1, projection L4): the photo's effective clean-up as the render key's
+    /// `cleanup` (its decisions' result hash, or `"off"`).
+    pub fn effective_cleanup(&self, row: &PhotoDevelop) -> Result<String> {
+        let mut out = CLEANUP_OFF.to_owned();
+        self.store.transaction(&mut |tx| {
+            out = effective_cleanup_in(tx, row)?;
+            Ok(())
+        })?;
+        Ok(out)
+    }
+
     /// MC-ND10 §1, §3 (MC-ND9 §6, MC-ND15 §3): a native photo's output as it stands now. The
     /// photo is resolved as any automatic resolve does (a `pinned` photo keeps its stored
     /// `resolved_json`; nothing is queued), then its spec at purpose `output` and its output
-    /// render key `render_key(resolved_hash, "off", output)` (projection L10). Refused for a
+    /// render key `render_key(resolved_hash, cleanup, output)` (projection L10; SC4: `cleanup` is
+    /// the effective clean-up). Refused for a
     /// Capture One photo.
     pub fn output_start(&self, photo_id: i64) -> Result<OutputStart> {
         let row = self.resolve_with(photo_id, false)?;
@@ -1836,14 +1864,15 @@ impl DevelopService {
         let recipe: ResolvedRecipe =
             serde_json::from_str(json).map_err(|e| Error::InvalidData(e.to_string()))?;
         let photo = self.store.photo(photo_id)?;
+        let cleanup = self.effective_cleanup(&row)?;
         Ok(OutputStart {
+            render_key: render_key(hash, &cleanup, RenderPurpose::Output),
             spec: RenderSpec {
                 raw: PathBuf::from(&photo.raw_path),
                 recipe,
-                studio_cleanup: CLEANUP_OFF.into(),
+                studio_cleanup: cleanup,
                 purpose: RenderPurpose::Output,
             },
-            render_key: render_key(hash, CLEANUP_OFF, RenderPurpose::Output),
             adjusted: row.adjusted_gen,
         })
     }
@@ -2034,7 +2063,12 @@ fn resolve_in(
         analysis.clone(),
     );
     let hash = resolved_hash(&recipe)?;
-    let key = render_key(&hash, CLEANUP_OFF, RenderPurpose::Preview);
+    // SC4 (projection L5): the stored render key carries the effective clean-up.
+    let key = render_key(
+        &hash,
+        &effective_cleanup_in(tx, row)?,
+        RenderPurpose::Preview,
+    );
     Ok(DevelopState {
         pins: Pins {
             baseline_rev: baseline.map(|b| b.rev),
