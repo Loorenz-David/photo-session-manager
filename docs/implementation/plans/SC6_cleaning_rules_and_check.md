@@ -8,7 +8,7 @@ depends_on: [SC5_evening_and_set_extension]
 ---
 # SC6 — Cleaning rules and Check clean-up (book `10M` MC-SR11, MC-SR12, MC-SR7 §6; R-N7; `10L` SR7, SR10, SR12, SR17, SRS7; M-SR5, M-SR7, M-SR12, M-SR13; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, claude opus as implementer (prompt actor codex) — sc6_rules 22/22, studio_cleanup sc6_ units 43/43, workspace 5 387 tests: 5 310 green in one run + the 77 camera-process load-flake tests green alone; clippy, fmt, typecheck, npm 2 544/2 544 green)
+**Tracker:** APPROVED (2026-12-21, opus — review r1 APPROVED_WITH_NOTES: sc6_rules + sc2/cr32/p01 73/73, psm-core lib 439/439, clippy, fmt, typecheck, cr30_read_guard 15/15 green; implementer's full-suite stamp stands)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC5_evening_and_set_extension.md` reads APPROVED.)
@@ -242,3 +242,21 @@ Ledger: `handoffs/reviewer/handoff_SC6_cleaning_rules_and_check_projection_r0.md
   fixture also sets `photo_cleanup.pinned` (L4); P01's schema list and CR32's allowed list gained the new columns and
   the storage read; `bridge.ts` needed no change (`develop_changed` already invalidates `cleanup`). C7(a)'s two reasons
   are written onto a really decided row by SQL (the boundary is the publish).
+- **2026-12-21, opus (reviewer), review r1 — APPROVED_WITH_NOTES.** Gate passed (IMPLEMENTED; checkpoint 31866f2f in
+  the log). Committed paths equal the declared perimeter (35 files; `review.rs` and `bridge.ts` unchanged as declared).
+  Ran: `native::sc6_rules::` + `native::sc2_registration::` + `cr32_query_plans::` + `p01_storage_identity::` 73/73,
+  `cargo test -p psm-core --lib` 439/439, clippy `-D warnings`, fmt, `npm run typecheck`, vitest `cr30_read_guard`
+  15/15; the implementer's full-suite stamp (load flakes green alone, as recorded in backlog) stands. Verified by
+  reading: `applies_to` is read in every resolve (`effective_cleanup_in`, `rekey_pinned`), in the job's gate
+  (`skip_reason`), in `decide_photo` and in the publish's `cleanup_check`; the reclassification seam fires from
+  `History::record_held` and `HistoryService::reverse` after the commit; arrival queues after `place_arrival`;
+  `queue_following` selects `pinned = 0` rows of the stamped set only; a pinned row keeps its wide plate and pinned
+  evening, and only person causes reach it; `cleanup_commit_in` bumps `retouch_gen`/`change_seq` in the action's
+  transaction and nothing where clean-up does not apply (L24); the decision keys of every row are excluded from the
+  budget; the Check line is appended last to the summary, which is the frozen confirmation text. Every row C1–C8 and
+  the added C2(f)–(i), C5(d), C6(g)–(i) has a test at its boundary that fails on a wrong outcome. H1–H8: the Tauri
+  command is thin (H8); no platform terms in core (H7); no RAW written (H2); `ensure` step idempotent. Assumptions:
+  none contradicts the book (none_found → `"off"` key is consistent with MC-ND10 "effective" and renders identical).
+  Notes (backlog): the publish/readiness DTOs do not yet carry the Check list or `cleanup_p95_ms`; C2(b)'s test
+  drives `ReviewService::classify`, not `template_placement::classify` (both reach the seam); a roller kind *created*
+  also queues following photos.

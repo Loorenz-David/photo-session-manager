@@ -605,3 +605,11 @@
   outline, finders and methods (MC-ND9 §6 analogy); MC-ND9 §4 — a person's clean-up action bumps `retouch_gen` in its
   own transaction although the render key changes later; 10F — clean plates are never cleared by the budget, referenced
   or not. Note: a set rename moves `studio_sets.rev` and re-decides following photos (SC4 behaviour).
+- SC6 review r1 (2026-12-21, opus; notes, none blocking):
+  1. **The Tauri publish preview DTO and `ReadinessDto` do not carry `cleanup_check` / `cleanup_p95_ms` yet.** The Check
+     clean-up line reaches the screen only inside the summary text. Why: SC8–SC10's screens need the structured list
+     (to link a photo) and Readiness needs the number; add them to the DTOs there.
+  2. **C2(b) drives `ReviewService::classify`, not `template_placement::classify` (L2's named boundary).** Both reach the
+     one History seam, so the behaviour is covered; a template-classify test would pin the Mac/phone path explicitly.
+  3. **Creating (not only saving) a roller kind queues every following photo of the set (`set_changed`).** Consistent
+     with MC-SR11 §3 ("roller kinds"), but L20 names only "saved"; on a busy set the first kind re-decides every photo.
