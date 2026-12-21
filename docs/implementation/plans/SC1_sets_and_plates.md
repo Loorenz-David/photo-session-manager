@@ -220,3 +220,15 @@ reads `…, "measuring", "plates"`), and `apps/desktop/src/phone/__tests__/fixtu
 `PSM_WRITE_CASES=1`: every view gains `wide_plate {state: missing, taken_at: null, armed: false}`, nothing else; the
 phone's `predict.ts` passes it unchanged). `ArrivalInserted::Photo` boxes its photo (clippy's large-variant rule). The Tauri rows C1(a)/C1(b) are in `ne_tests.rs` `mod sc1` (marked `#[cfg(test)]` so CR32's collector skips
 its SQL).
+
+**Closing verification (codex continuation, 2026-12-21).** The interrupted implementation commit
+`b13cb465` was resumed without production edits. SC1's 20 behaviour tests, the four Tauri command
+tests, four `studio_cleanup` mechanism tests, `p01_storage_identity::` (20), `cr32_query_plans::`
+(22), and the read guard (15) pass. Build, clippy, fmt, typecheck and all 2,544 UI tests pass.
+The one full Rust workspace gate reached all SC1 tests green but was red from sandbox/environment
+failures: `/bin/ps` refused the `cr18_` process tests; `psm-illustrate` could not load Vision's ANE
+model; the inherited `PSM_APPLE_TESTS=1` activated optional framework tests, whose `CIContext`
+returned null; camera and isolated-process timing failures passed when their affected test modules
+were rerun individually. The Apple test file passed 30/30 with the optional flag unset. The
+orchestrator's unsandboxed gate remains the authoritative full-suite check (flow §4A and launch
+wrapper).
