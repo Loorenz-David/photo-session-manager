@@ -225,8 +225,11 @@ fn inside_polygon(points: &[[f64; 2]], x: f64, y: f64) -> bool {
     inside
 }
 
-/// The kind's outline as a bitmap: `(width, height, cells inside as (column, row))`.
-fn template(outline: &[[f64; 2]]) -> Option<(usize, usize, Vec<(usize, usize)>)> {
+/// An outline's bitmap: `(width, height, cells inside as (column, row))`.
+type Template = (usize, usize, Vec<(usize, usize)>);
+
+/// The kind's outline as a bitmap.
+fn template(outline: &[[f64; 2]]) -> Option<Template> {
     let fold =
         |f: fn(f64, f64) -> f64, i: usize, start: f64| outline.iter().map(|p| p[i]).fold(start, f);
     let (min_x, max_x) = (

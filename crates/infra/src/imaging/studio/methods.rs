@@ -240,11 +240,12 @@ fn fit(samples: &[(f64, f64, [f64; 3])], terms: usize) -> Option<[Vec<f64>; 3]> 
                 return None;
             }
             a.swap(col, pivot);
-            for row in 0..terms {
+            let pivot_row = a[col].clone();
+            for (row, values) in a.iter_mut().enumerate() {
                 if row != col {
-                    let factor = a[row][col] / a[col][col];
-                    for k in col..=terms {
-                        a[row][k] -= factor * a[col][k];
+                    let factor = values[col] / pivot_row[col];
+                    for (value, p) in values.iter_mut().zip(&pivot_row).skip(col) {
+                        *value -= factor * p;
                     }
                 }
             }
@@ -414,7 +415,11 @@ mod tests {
     /// wood grain (stripes ± 0.05, 6 px period).
     fn floor_value(wood: bool, x: u32, y: u32) -> f64 {
         if wood {
-            if (x / 3) % 2 == 0 { 0.65 } else { 0.55 }
+            if (x / 3).is_multiple_of(2) {
+                0.65
+            } else {
+                0.55
+            }
         } else {
             0.6 + 0.005 * noise(99, u64::from(y * AW + x))
         }
@@ -503,8 +508,8 @@ mod tests {
             for x in 0..frame.width {
                 if pick(x / 2, y / 2) {
                     let at = ((y * frame.width + x) * 4) as usize;
-                    for c in 0..3 {
-                        sum[c] += f64::from(words(frame)[at + c]) / 65535.0;
+                    for (c, s) in sum.iter_mut().enumerate() {
+                        *s += f64::from(words(frame)[at + c]) / 65535.0;
                     }
                     n += 1.0;
                 }

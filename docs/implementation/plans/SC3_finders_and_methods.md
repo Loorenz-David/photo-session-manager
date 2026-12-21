@@ -8,7 +8,7 @@ depends_on: [SC2_registration]
 ---
 # SC3 — Finders and methods (book `10M` MC-SR9; `10L` SR8, SR11, SR17, SRS8, MC-SR3; M-SR10; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus — implement r1: 22 SC3 tests green (7 suite, 2 Tauri IPC, 9 core + 4 infra unit), every row plus the N16 untrusted-mask row (C4(d)); full workspace 5,237 passed, the 46 failures being the known camera-module load flake + `ucn_settings_log` (all 118 pass alone in the foreground); clippy, fmt, typecheck, `npm test` 2,544/2,544 green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC2_registration.md` reads APPROVED.)
@@ -127,3 +127,44 @@ synthetic frame whose mask touches two sides → `mask_untrusted = true`, a viol
 Evidence: backlog "NE3 — orchestrator check on real RAWs".
 
 ## Review log
+
+### 2026-12-21 — implement r1 (opus)
+**Built.** Roller kinds per set (`roller_kinds` from `ensure_studio_tables`: `role` = `roller`, `height_mm`, ordered
+`finders`, `params`, `threshold` 0.8, `rev` + 1 per save) with `roller_kind_create` / `_save` / `_remove`, listed by
+`studio_get`, each announced by `studio_changed`. The `StudioFinder` and `StudioMethod` ports (`MethodContext`: analysis,
+Subject mask, optional plate always `None`, seed, `max_texture`); `ColourFinder`, `ShapeFinder`, `SurroundMethod` and
+`floor_texture` as neutral Rust in `infra/imaging/studio/`; `merge_candidates`, `location_gate` (contact points from
+`bottom_segments`), `accepted`, `choose_method`, `mark_candidate` and **`mask_untrusted`** (orchestrator note, N16) in
+`mechanisms/studio_cleanup.rs`. `studio_set_methods(order)` refuses an unknown or repeated name and the reserved
+`plate`. Mark roller: `cleanup_mark_roller` / `cleanup_unmark` on `photo_cleanup.marks` (row created with `photo_id`,
+`set_id`, `enabled`, `marks`, `rev`). `CleanupPreset` on `Presets`, `ShotChange` (`Option<Option<…>>`) and `AddedShot`,
+stored as JSON `cleanup` columns, set by three template commands; a margin above 0.5 is `invalid_data`. The role
+branch for the shift and contact shadow is `RemovableRole::shifts_and_shadows()` (SC4 uses it). Guide 02 and 04 rows.
+
+**How the session ran.** The first r1 session wrote all of the above and passed the full suite, then lost its login
+before closing (WIP `542b9c25`). This session re-checked every row against the plan, ran the closing gate once and
+fixed four clippy lints in `finders.rs` / `methods.rs` (a type alias; two iterator loops; `is_multiple_of`); no
+behaviour changed (the elimination loop reads a copy of the pivot row it never modifies).
+
+**Choices (delegated).** Colour finder: 8-connected regions grown through pixels within 10° of the hue band at half
+the least saturation, inside the lower 35 % of the Subject mask's box (padded 2 % of the long edge); confidence = the
+share of the region's pixels inside the band itself; regions under 0.002 % of the rendition dropped. Shape finder: the
+outline (a polygon at analysis size, relative to its bottom-centre) slid under each bottom segment; score = overlap
+over union of outline and mask in a window widened by half the outline; best placement per segment, reported from
+0.7. Contact points: the mask's lower outline cut where it jumps by more than 0.5 % of the long edge (≥ 2 px); a
+stretch lower than its neighbours is a segment; its contact point is its lowest row at the mean column. `location`
+listed without a radius passes nothing. `floor_texture`: luminance minus the mean of the floor pixels in a
+(2k + 1)² box, k = max(2, long edge / 640), standard deviation over the ring; under 16 ring pixels = infinite
+(unavailable). Surround fill: a second-order surface per channel fitted to the ring in the linear frame (falling back
+to a plane, then the mean) plus Gaussian noise of the ring's residual spread, per-pixel hashed from (seed, index,
+channel) so visiting order never matters. `Region`: run-length rows `[y, x0, x1)` at analysis size. Mark box: fractions
+0…1 of the photo `{x, y, w, h}`. Untrusted mask: touches ≥ 2 frame sides or covers < 2 % (`studio.mask.untrusted_sides`
+2, `studio.mask.min_coverage` 0.02). `roller_kind_save` without `threshold` keeps it. The untrusted-mask row is named
+`SC3·C4(d)`.
+
+**Deviations (perimeter rule).** Outside the Files list: `crates/core/src/{mechanisms/template.rs,
+services/template_rules.rs, services/phone_view.rs, ports/store.rs}` (the `cleanup` field on `Presets` / `ShotChange`
+and the store method its commands need), 18 suite files given `cleanup: None` by construction, `p01_storage_identity`
+and `cr32_query_plans` (the new tables and columns, master plan §3), `apps/desktop/src-tauri/src/ne_tests.rs` (Tauri
+rows C1(a), C6(a), master plan §4.9). `crates/infra/src/settings_file.rs` is unchanged: `StudioSettings` in core
+already carries `studio.surround.max_texture` and the new `studio.mask.*`.
