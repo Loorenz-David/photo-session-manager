@@ -2,7 +2,7 @@
 phase: NE13_native_outputs
 title: Native outputs — each output rendered once from the RAW in memory, no master file, export and publish for native sessions, 07B replacement fed per photo, and the storage kinds
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED, no owner cards; L1–L17 folded in Amendments v2 by the orchestrator; no new round)
 implementer: default
 depends_on: [NE12_native_source]
 ---
@@ -105,5 +105,53 @@ the output name function of `OutputFiles` for a native photo.
 - Projection: PC-4's single reader against every staleness call site (`grep -rn "adjusted_gen\|retouch_gen" crates/core/src`);
   MC-28's eight steps against `render_frame`'s input.
 - M-ND5's "within 1 LSB" on the real engine is NE3·C6 and NE7·C8 (class C); here the fake proves the keys and the path.
+
+## Amendments v2 (projection r0, 2026-12-21; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE13_native_outputs_projection_r0.md` (L1–L17, findings F1–F9; no owner cards).
+Every proposed routing is accepted; the binding wording:
+
+- **L1 (F1).** Strike Task 6's "native previews count as kind `PreviewExport`". Native previews are app cache
+  (`previews/`), never a clean-up candidate; the storage report already counts them in `preview_cache_bytes`.
+- **L2 (F2).** `CleanupKind::Derived` is inserted **between `PreviewExport` and `Master`** (the enum's declaration order
+  is the removal order, so it is exempt from the append-only rule; say so in a comment). Derived files are cleared by
+  the budget only, never by a routine rule; a pinned photo's mask (`DevelopStore::pinned_mask_rows`) is kept until its
+  item is cleared. `StorageLocations` gains `derived`; item clearing (`item_files`), denied-photo deletion and
+  `allowed_item_file` also walk `derived/`. The logged rule name for a derived deletion is the implementer's choice
+  (e.g. `budget_derived`).
+- **L3 (F3).** PC-4's generation reader feeds exactly these sites: (a) the export run payload's `retouch_gens` snapshot
+  (`export.rs` ~600–607), which feeds both `replacement_candidates` and the link's recorded `retouch_gen` in
+  `publish.rs`; (b) the `manifest.json` entry's generation (`export.rs` ~608/967) and `staging_current`
+  (`publish.rs` ~776), which for a native photo record and compare the output's render key (or the reader's
+  `adjusted`) so a stale staged native output is never judged current; (c) `prepare_masters::next` skips native photos.
+  The Capture One preview `is_stale` callers (`previews.rs`, `missing.rs`, `prepare_masters.rs:156`) stay on
+  `raw_state`. The output cache needs no generation: the name carries the render key.
+- **L4.** C4(a) adds: photo 2's new upload is the new render (its bytes differ from the first upload's and equal the
+  current output file); photos 1 and 3 get no new upload. Its fixture gives photos 1 and 3 `retouch_gen > 0` before the
+  first publish (one Develop-natively or adjustment each), so a link recording 0 would be caught.
+- **L5 (F5).** C4(b) and C4(c)'s outcome: the session's `change_seq` is unchanged (not dirty); after a confirmed run every
+  link's `revision` is unchanged and the fake shop received no upload. C4(c) keeps "`raw_state` unchanged".
+- **L6 (F6, route A).** Native output metadata is read from the RAW file with `metadata::read_master(raw)`.
+  `SyntheticScene` writes an `eXIf` chunk before `IEND` holding Make, Model, LensModel, DateTimeOriginal and a GPS IFD
+  (add `crates/testkit/src/fake_develop.rs` to Files). C1(c)'s exact outcome: Make and Model equal the scene's; no GPS
+  field; no LensModel; every tag is in P29 C5(a)'s `allowed` list; Orientation = 1. Whether `kamadak-exif` reads the
+  A7R V ARW is the orchestrator's check on `PSM_TEST_RAW` (never a committed file).
+- **L7 (F7).** The engine identity (MC-ND11 §2) is recorded as an `engine` member of the output's `manifest.json` entry;
+  C1(a) adds: the manifest entry's `engine` equals the fake engine's identity.
+- **L8 (F8).** Delegated choice 2 is restated: `render_frame` takes the engine's `Finished` (`Rgba16`, sRGB-encoded) by
+  value and converts to linear in place; no second full-resolution copy (MC-ND15 §4). C2(a) feeds the master's decoded
+  samples in that same form.
+- **L9 (F9).** C1(a)'s last clause reads: the engine's develop request had `RenderPurpose::Output` at the scene's full
+  size (`FakeDevelopEngine::calls()`). The scene's long edge exceeds the format's `long_edge`.
+- **L10.** The name's `h<render12>` is `render_key(resolved_hash, "off", RenderPurpose::Output)` (MC-ND10 §1), not
+  `photo_develop.render_key`.
+- **L11–L14, L17 (delegated).** L11: default framing of a native photo with no stored values comes from the finished
+  frame's size (`RawInfo`'s oriented size). L12: `develop/render.rs` calls `psm_infra::imaging::render::render_frame`
+  directly (recommended). L13: a new `OutputStore` method for the native name (e.g. `native_path(...)`), unit-tested as
+  a core mechanism. L14: `DevelopService::generations` returns e.g. `Generations { adjusted, rendered, retouch }`.
+  L17: write the three guide rows named across Task 7 and §Guide files.
+- **L15.** Files adds `crates/integrations/src/lib.rs` and `crates/testkit/src/fake_develop.rs`; optionally
+  `crates/core/src/domain/storage.rs` if the report gains derived bytes (10F §4).
+- **L16.** Task 5's "the 'needs Capture One' precondition" reads: native targets never enter `begin_target`'s master
+  branch or its editor wait (`capture_one_needed`).
 
 ## Review log
