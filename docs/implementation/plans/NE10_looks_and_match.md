@@ -8,7 +8,7 @@ depends_on: [NE8_adjust_actions]
 ---
 # NE10 — Looks and Match to reference (book `10K` §What the photographer gets 4, MC-ND7; `10M` MC-ND17, MC-ND8 §1)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex; looks commands with where-used, template/settings look slots, Match to reference fit through the lane, C1–C7 green)
+**Tracker:** APPROVED (2026-12-21, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 26 declared paths of `7cd35551`; all 15 rows proven at their boundary by a test that fails on a wrong outcome; ne10 suite + cr32 26/26, core match_look 4/4, desktop ne10 7/7, read guard 15/15, clippy, fmt, typecheck green; five notes to backlog)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE8_adjust_actions.md` reads APPROVED.)
@@ -106,3 +106,43 @@ including the flat-neighbourhood selection.
 **Deviations.** `infra/imaging/mod.rs::read_approved` (the image decode lives in infra; the desktop crate has `image` only as a dev-dependency). `commands/mod.rs` registers the module. `cr32_query_plans.rs` has two ALLOWED list scans. The gate's workspace test run was split into the testkit run plus the rest because of the 10-minute command limit.
 
 **Notes.** serde_json without `float_roundtrip` reads stored f64 values back up to 1 ULP off. This is pre-existing and affects every stored float, including the baseline matrix; suggested for the backlog. Seven testkit tests (lv2_c28b, p60 c4b, p63 c1a/c3a, ucn_settings_log ×3) failed under full-suite load and passed when their files were re-run alone (25/25).
+
+### 2026-12-21 · review r1 (opus) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoint `7cd35551` in `git log`. `git show --stat 7cd35551` = the handoff's Files
+changed exactly (26 paths; `infra/imaging/mod.rs`, `commands/mod.rs`, `cr32_query_plans.rs` disclosed deviations, all
+needed).
+**Checks (Review mode: default; implementer full-suite stamp stands, tree unchanged since the checkpoint):**
+`cargo test -p psm-testkit --test suite -- native::ne10_looks:: cr32_query_plans::` 26/26; `cargo test -p psm-core --lib
+match_look` 4/4; `cargo test -p psm-desktop --lib ne_tests::ne10` 7/7 (and `ne` 59/59); `cargo clippy --workspace
+--all-targets -- -D warnings` clean; `cargo fmt --all -- --check` clean; `npm run typecheck` clean; vitest `src/lib/query`
+29/29 incl. `cr30_read_guard` 15/15.
+**Verified correct.** C1(a): `look_usage` (template containers, rule changes, rule added shots, `photo_develop` count)
++ Settings main/condition; the test asserts the whole `where_used` JSON through IPC. C1(b): `look_save_changes` →
+`save_look_fitted` emits `LooksChanged` once after `propagate`; test asserts rev 2, +1 event, follower's `look_rev` 2,
+`adjusted_gen` +1 and the recipe's contrast. C1(c): rename touches `looks.name` only (rev stays 1); duplicate copies
+layers, `matched` and the fit record ("<name> copy", rev 1). C2(a): `where_used(..).in_use()` gate before
+`remove_look` (soft `removed_at`); both refusals and the kept revision asserted. C3(a): `template_container_look_set`
+through IPC on a second app over the same data folder, then a real arrival stamped B while the main look is another
+look (discriminates). The presets edit does not touch `look_id` (store `UPDATE` names only split/shape/zoom/frame).
+C3(b): `settings_set` refuses an unknown id with `invalid_data` and `settings_get` still reads the earlier look.
+C4(a)–(c): ten-term normal equations, symmetric fill, Gaussian elimination with partial pivoting, flat rule on both
+pictures; the 2-px edge case leaves every inconsistent pixel out (re-derived by hand), the checkerboard gives 0 usable.
+C5(a): frame check before any resize/fit, nothing stored; C5(b): `X` rendered by `look_match` itself (last engine call)
+without `matched`; the stored fit record equals `{rev, raw_hash, sha256(file)}`; C5(c): `matched_state` compares the
+fitted-on revision's layers with the newest; C6(a): engine request and render key equal across `kill_and_restart`.
+C7(a): two durable `visible_preview` requests served before a background render queued earlier, Before = default
+contrast and no `matched`, After = rev's layers and `matched`; both `develop_rendered` URLs end with their render keys.
+C8(a): `looks.ts` 3 READ + 8 ACTION + 3 template setters classified; read guard unchanged and green. Single reader of
+the `matched` column (`look_read`) decodes both the plain array and the `{coefficients, fit}` form, so recipes still get
+30 numbers. Assumptions checked against 10K §Design 4, MC-ND8 §4, MC-ND9 §1, MC-ND17: none contradicts the book.
+H1–H8: no external write; no RAW write; decoding of the approved file in `psm-infra` (H3); nothing device-specific in
+core (H7); commands are service calls plus the reference renders on the lane (H8, same pattern as NE8's interactive
+command). Guide §Native development updated.
+**Notes (backlog, non-blocking).** (1) Settings' look check lives in the `settings_set` command, not in the settings
+service (Task 5 named the service); other callers can store an unknown look id. (2) `look_get` fails as a whole when the
+reference photo cannot be rendered (no engine, hash pending, RAW cleared after publish), so the look itself cannot be
+read: NE11 should degrade. (3) `look_get` is a READ that queues two renders on every read, and every `looks_changed`
+re-reads each kept look. (4) `look_remove`'s in-use check and the removal are two transactions. (5) Still open from
+earlier phases: the editor's look picker (NE9 note 1) → NE11; synchronous unbounded propagation on `look_save` (NE6
+note 2) → NE14/NE18.
+**Probes.** None; no file touched outside the review's own outputs.
