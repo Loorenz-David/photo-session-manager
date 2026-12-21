@@ -2,7 +2,7 @@
 phase: SC5_evening_and_set_extension
 title: Evening and set extension — the shadow ratio, the remembered Even background switch with a photo's override, the set's outline on the wide plate carried to each photo, and what lies outside the set replaced by its continuation
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED; L1–L29 folded in Amendments v2 by the orchestrator; L30 owner card 1; no new round)
 implementer: default
 depends_on: [SC4_decisions_and_audit]
 ---
@@ -104,5 +104,69 @@ audit.rs}`, `crates/infra/src/sqlite/studio.rs`, `crates/integrations/src/develo
   they are marked Check clean-up; the day-1 try-out shows how often.
 - N14 (2026-12-20): the shadow ratio's plate branch is anticipated with per-shot plates; C1(a) is now the fitted-surface
   row and C1(b) shows the wide plate is not used for it. The criteria count is unchanged.
+
+## Amendments v2 (projection r0, 2026-12-21; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_SC5_evening_and_set_extension_projection_r0.md` (L1–L30, owner card 1). Every
+proposed routing is accepted; the binding wording:
+
+- **L1.** Files adds `crates/integrations/src/studio/mod.rs` (`decide_photo`, F7 status, `cleanup_render`, `plate_copy`),
+  `crates/integrations/src/develop/mod.rs` (`render_with_cleanup`), `crates/core/src/ports/studio.rs`,
+  `crates/testkit/tests/suite/native/sc4_decisions.rs` (L5), `crates/infra/src/media_store.rs` (L10),
+  `crates/integrations/src/lib.rs` if needed, and `crates/testkit/src/fake_develop.rs` (L16).
+- **L2.** `Decisions` gains a separate `background_zone` (analysis size) used only by evening and `extend_set`. Rebuild,
+  shift and contact shadow keep `zone`. `FramePlan::exempt` = `zone` ∪ `background_zone` ∪ (when shifting, the piece's
+  old and shifted area). C5(b)'s "roller zone" names `zone`.
+- **L3.** `background_zone` is non-empty only when effective evening is on or set extension runs for the photo;
+  otherwise empty and the audit is exactly SC4's.
+- **L4.** `studio_set_outline`, `studio_set_reference_white` and the automatic outline (L13) bump `studio_sets.rev`;
+  `studio_set_even_background` does **not** (it reaches keys only through `effective_evening`).
+- **L5.** SC4·C7(a)'s fixture places the photo in a shot whose preset has `set_extension: false`
+  (`TemplatesService::container_cleanup_set`), keeping its `Applied` assertion. Declared change to an approved test.
+- **L6.** Luminance = Rec. 709 Y of the rendition **decoded to linear**. C1(a)/C2(a) state gradient levels and shadow
+  factors in linear light.
+- **L7.** One robust step: fit, drop pixels whose ratio < 0.9, refit once. C1(a)/C2(a)'s cast shadow covers ≤ 5 % of the
+  floor. The order of the σ = 4 px blur (on Y or on the ratio) is delegated.
+- **L8 (book SRS5 reading, "a flat-field division, not a replacement"; R-N6).** Evened pixel = frame pixel ×
+  (reference-white Y ÷ F), F the fitted surface evaluated at the frame's size; the floor's grain and the photo's own
+  exposure and white balance are kept. C2(a) adds: after exposure +1 EV the evened background's linear luminance doubles
+  (± 3 %). A narrative "choice made for you".
+- **L9.** The decision file holds `evening: bool` and `reference_white: [f64; 3]` as decided; `cleanup_render` reads
+  nothing else from the set.
+- **L10.** `S` is stored as a 16-bit PNG `cleanup-<key12>-shadow.png` (`S / 1.2 · 65535`); the JSON records its SHA-256, so
+  `result_hash` covers it. C1(b) compares the two PNGs' decoded words.
+- **L11.** `S` is computed always, at decision time, for every decided photo.
+- **L12.** Outline points are fractions 0…1 of the wide plate's frame, at least 3, finite, within [0, 1], else
+  `InvalidData`; refused without a current wide plate. Self-crossing is delegated.
+- **L13.** `find_set_region` runs in `plate_copy` after the copy, on the plate's analysis rendition (made and stored
+  there); it writes `set_region` and bumps `rev`. A new wide plate replaces any earlier outline (the old coordinates
+  belong to the old plate); a narrative "choice made for you".
+- **L14.** A registered wide plate with no outline (none found, or still copying) = set region unknown: no extension,
+  and `set_region_unknown` under the same preset-and-plate condition.
+- **L15.** The fit's domain is the floor outside the masks **and inside the carried set region** when there is one. In
+  the replaced area `S` is never the pixel's own; it is carried from the set region's boundary (e.g. the nearest
+  set-region pixel's `S` along the continuation) and applied only where it is < 1. The exact rule is delegated.
+- **L16.** New fake builders, e.g. `SyntheticScene::lit_floor(gradient, shadow)` (linear gradient × shadow factor,
+  optional neutral texture: tiles alternating 225/250, 28 px) and `set_with_surroundings`; for these scenes the fake
+  mask is the piece colour only. C1(b)'s scene = C1(a)'s gradient and shadow over that neutral texture.
+- **L17.** C2(a) measures linear Y after decoding the 16-bit output (as SC4's `output()`); thresholds relative to the
+  reference white's Y (0.9).
+- **L18.** C2(b): no roller → byte-identical to clean-up off (PC-3); with rollers → every pixel outside `zone` and the
+  piece's areas is bit-equal to clean-up off.
+- **L19.** `CleanupView` gains `even_override: Option<bool>` and `evening: bool` (effective). `cleanup_set_evening`
+  writes the override and queues the photo's `studio_cleanup` job; a missing row → `NotFound`. C3's cases become
+  C3(a)–(e), each asserting `effective_evening` and `cleanup_get().evening`.
+- **L20.** C1(a) adds a bright patch outside the masks (ratio ≥ 1.4) and asserts `S = 1.2` there.
+- **L21.** C4(a): the stand touches the frame's left edge; the grey wall is linear ≤ 0.35; the polygon has no holes.
+- **L22.** C5(a): the fixture keeps stands and walls ≥ 1 % from the piece; the assertion reads "outside the dilated
+  Subject mask"; "adjacent" = set-region pixels within 2 % of the long edge of the replaced area.
+- **L23.** C5(c) asserts only render key ≠ and decision key = ("rendered twice" = two `render_now` calls).
+- **L24.** C7(a): `audit` returns `Err(OutsideZone{x,y})` at the planted pixel (in the 0.5 % band, outside `zone`).
+- **L25.** A task extends F7 and `Decisions::writes_pixels` so evening and set extension count as `applied`.
+- **L26.** SC4's interim rule still enables clean-up per photo through the store (`cleanup_enable`) in SC5.
+- **L27–L29 (delegated).** L27: `studio_set_reference_white` takes linear RGB, each finite and in (0, 1], else
+  `InvalidData`; `rev + 1`; `studio_changed`; add it as a C4(b) case. L28: `effective_evening(over: Option<bool>,
+  pinned: Option<bool>, switch: bool)`, `None` for pinned in SC5. L29: command rows tested in the suite through the
+  service; `ne_tests.rs` only if a command adds logic.
+- **L30 (owner card 1, evening under the feet):** see the decision line below.
 
 ## Review log
