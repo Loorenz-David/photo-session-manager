@@ -10,7 +10,11 @@ import { LabelDialog } from '@/features/labels/LabelDialog';
 import { LabelMenuItem } from '@/features/labels/LabelMenuItem';
 import { CorrectionDialog } from '@/features/manager/CorrectionDialog';
 import { CORRECTION } from '@/features/manager/texts';
-import { freshRead, reads } from '@/lib/query';
+import { freshRead, reads, useWindowQuery } from '@/lib/query';
+import { useDevelopViews } from '@/features/workspace/PhotoMenu';
+import { sessionSourceOf } from '@/features/workspace/SourceSwitchDialog';
+import { STUDIO_TEXTS, studioAnswered } from '@/features/settings/studio/useStudio';
+import { plateArm } from '@/services/studio';
 import type { LabelRunResult, LabelsAccess, SessionLabel } from '@/services/labels';
 import { deleteSession, fixSessionFiles, sessionDeletePreview, sessionFilesMisplaced, type FilesFixed, type SessionDeletePreview } from '@/services/sessions';
 
@@ -95,6 +99,7 @@ export function SessionActionsMenu({ sessionId, onDeleted, className = 'row-menu
                 <span>Refresh from Shopify</span>
               </DropdownMenu.Item>
             )}
+            <WidePlateItem sessionId={sessionId} />
             <LabelMenuItem label={label} access={labelsAccess} onGenerate={productId => setLabelProducts([productId])} />
             {correctable && (
               <DropdownMenu.Item className="photo-menu-item" onSelect={() => setCorrecting(true)}>
@@ -119,6 +124,38 @@ export function SessionActionsMenu({ sessionId, onDeleted, className = 'row-menu
         />
       )}
     </>
+  );
+}
+
+/**
+ * Whether the session develops natively (clean-up exists only then, 10L): as its photos say it (`sessionSourceOf`), or,
+ * for a session without photos yet, the Mac's development source for new sessions. `null` while it is read.
+ */
+function useNativeSession(sessionId: number): boolean | null {
+  const view = useWindowQuery(reads.sessionView(sessionId)).data;
+  const views = useDevelopViews(view?.photos.map(photo => photo.id) ?? []);
+  const empty = view !== undefined && view.photos.length === 0;
+  const settings = useWindowQuery({ ...reads.settings(), enabled: empty }).data;
+  if (!view) return null;
+  if (empty) return settings ? settings.development?.source === 'native' : null;
+  return views.length === view.photos.length ? sessionSourceOf(views) === 'native' : null;
+}
+
+/**
+ * SC9 Task 6 (book `10L` SR17, N14; `10M` MC-SR7 §1): Take wide plate (the active set has none) or Retake wide plate, for
+ * a natively developed session only: the next exposure in this session becomes the active set's wide plate. Mounted only
+ * while the menu is open, so a closed menu reads nothing.
+ */
+function WidePlateItem({ sessionId }: { sessionId: number }) {
+  const native = useNativeSession(sessionId);
+  const studio = useWindowQuery({ ...reads.studio(), enabled: native === true }).data;
+  if (native !== true || !studio) return null;
+  return (
+    <DropdownMenu.Item className="photo-menu-item" onSelect={() => {
+      plateArm(sessionId).then(studioAnswered, e => toast.error(`Wide plate not armed: ${(e as Error)?.message ?? String(e)}`));
+    }}>
+      <span>{studio.wide_plate.state === 'present' ? STUDIO_TEXTS.retake : STUDIO_TEXTS.take}</span>
+    </DropdownMenu.Item>
   );
 }
 

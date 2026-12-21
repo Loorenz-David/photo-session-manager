@@ -14,7 +14,8 @@ const icon = (element: Element) => { expect(element.textContent?.trim()).toBe(''
 
 it('C1(a) shows exactly five icon tools and no retired buttons', async () => {
   await start(); const toolbar = document.querySelector('.stage-bar .editor-toolbar')!;
-  expect(names(toolbar)).toEqual(['Revert','Loupe','Snapping','Copy framing','Paste framing']);
+  // SC9 adds Show clean-up (H) after the framing tools.
+  expect(names(toolbar)).toEqual(['Revert','Loupe','Snapping','Copy framing','Paste framing','Show clean-up']);
   toolbar.querySelectorAll('button').forEach(icon);
   expect(btn('Loupe')).toHaveAttribute('aria-pressed','false'); expect(btn('Snapping')).toHaveAttribute('aria-pressed','true');
   expect(btn('Paste framing')).toHaveAttribute('aria-disabled','true');

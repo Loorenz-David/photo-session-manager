@@ -12,6 +12,7 @@ import { PhotoGrid, type TileHandlers } from './PhotoGrid';
 import { TemplateDiffersContext } from './PhotoTile';
 import { TemplateInfoDialog } from './TemplateInfoDialog';
 import { TemplateWarning } from './TemplateWarning';
+import { WidePlateLine } from './WidePlateLine';
 
 type PhotoPanelProps = TileHandlers & {
   photos: readonly Photo[];
@@ -70,6 +71,7 @@ export function PhotoPanel({ photos, photoChoice = 0, templateView, sessionId, o
       <TemplateDiffersContext.Provider value={differing}>
       <div className="panel-scroll">
         {templateView?.templated && <TemplateWarning count={templateView.differs} onBack={back} canShiftBack={templateView.can_shift_back} onShiftBack={shiftBack} />}
+        {session !== undefined && <WidePlateLine sessionId={session} />}
         <section className="panel-section" aria-label="Main images">
           <h3 className="section-caps">
             Main images <span>{order.main.length}</span>

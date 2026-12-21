@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { developBackToLook, developCopyTo, developSaveAsLook, developSetLook, type DevelopView } from '@/services/develop';
 import type { SourceTag } from '@/features/workspace/useWorkspaceState';
@@ -19,6 +19,8 @@ type Props = {
   tag: SourceTag | null;
   /** The other photos of the selection (Copy to selected's targets). */
   others: readonly number[];
+  /** SC9 (10L §Design): the clean-up block, between the look picker and "Adjust this photo…". */
+  cleanup?: ReactNode;
 };
 
 /** NE9 Task 2 (10K §Design 2): where the photo's look came from, in the design's words. */
@@ -50,7 +52,7 @@ const failed = (what: string) => (error: unknown) => toast.error(`${what}: ${(er
  * came from, then the disclosure with the adjustments and the photo's actions. A Capture One photo is worked on through
  * its native shadow recipe only while the editor shows Native (PC-2, 10K §Design 3).
  */
-export function LookSection({ view, looks, nativeShown, tag, others }: Props) {
+export function LookSection({ view, looks, nativeShown, tag, others, cleanup }: Props) {
   const [open, setOpen] = useState(adjustOpen);
   const toggle = () => { adjustOpen = !open; setOpen(adjustOpen); };
   const workable = nativeShown || view.source === 'native';
@@ -61,6 +63,7 @@ export function LookSection({ view, looks, nativeShown, tag, others }: Props) {
       <div className="look-section">
         <p className="look-note">Adjustments apply to the native rendering</p>
         <button type="button" className="compose-tool" disabled={!tag?.onSwitch} onClick={() => tag?.onSwitch?.()}>Show Native</button>
+        {cleanup}
       </div>
     );
   }
@@ -79,6 +82,7 @@ export function LookSection({ view, looks, nativeShown, tag, others }: Props) {
         </select>
       </div>
       {view.look && <span className="look-origin">{lookOrigin(view.look)}</span>}
+      {cleanup}
       <button type="button" className="compose-tool look-disclosure" aria-expanded={open} onClick={toggle}>Adjust this photo…</button>
       {open && controls && (
         <AdjustPanel

@@ -8,7 +8,7 @@ depends_on: [SC8_studio_set_page]
 ---
 # SC9 — Clean-up in the editor and the shooting view (book `10L` §What the photographer gets 1, 3, 4, §Design, SR17; `10K` §Design 2–3; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus: clean-up block, Show clean-up (H), Mark roller, Check clean-up mark and publish line, Take / Retake wide plate + the armed line; UI only, no Rust; build, typecheck, `npm test` 381 files / 2588 tests green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC8_studio_set_page.md` reads APPROVED.)
@@ -116,3 +116,14 @@ sc9_check_mark.test.tsx}`, `apps/desktop/src/features/publish/__tests__/sc9_publ
   ⋯ menu; C1 and C3(a) use the surround method and a first-build reason. The criteria count is unchanged.
 
 ## Review log
+- **2026-12-21 implement r1 (opus).** Built: `useCleanup.ts` (`summaryText`, reason/method words, the clean-up read and
+  its answers, the marks as the last mark/unmark answer gave them), `CleanupBlock` in the Look section (also for a
+  Capture One photo, disabled), `CleanupOverlay` + `CleanupReasons` on the stage (toolbar Show clean-up, key H),
+  `MarkRollerLayer` (the un-turned source picture over the stage; Escape through the editor's placing key path), the
+  tile's Check clean-up mark, the publish popover's Check clean-up line, Take / Retake wide plate in
+  `SessionActionsMenu` and `WidePlateLine` (in `PhotoPanel`). Assumptions: the outside-the-set count is not in
+  `cleanup_get`, so the block passes none (the sentence supports it); marks made before the window started show no
+  remove button (no read carries marks); a session is native by its photos' sources, or the Mac's development source
+  when it has none; "Not cleaned yet" while nothing is decided. Deviations: `PhotoPanel.tsx` (one mount line, so the
+  line shows for templated and plain sessions) and `p37_editor_chrome.test.tsx` (the toolbar gains Show clean-up)
+  outside the Files list; `machine.ts` unchanged. Handoff `handoffs/implementer/handoff_SC9_cleanup_in_editor_and_shooting_implement_r1.md`.

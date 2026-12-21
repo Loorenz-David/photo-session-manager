@@ -561,6 +561,22 @@ time with `saveSettings({studio: {registration | surround: {field: value}}})`, a
 `integrations::studio::service_of_app`'s plate-preview hook; drawn under the outline with `convertFileSrc`) and
 `contact_shadow` (`{radius_px, density, rev}` of the newest `studio_calibration`, or `null`).
 
+**Clean-up in the editor and the shooting view (SC9; book `10L` §Design, SR17).** No new command or read; the screens
+use `qk.cleanup(photoId)` and `qk.studio()`. `features/compose/useCleanup.ts`: `summaryText` (the summary's one
+sentence; the only unit-tested function), `useCleanupView`, `cleanupAnswered` (a clean-up write's answer written to
+`qk.cleanup`), and the photo's marks as the last `cleanupMarkRoller` / `cleanupUnmark` answer gave them (window memory;
+no read carries the marks). `CleanupBlock` sits in `LookSection` (prop `cleanup`) between the picker and "Adjust this
+photo…": the Clean-up switch (`cleanupSetEnabled`), Show changes, Mark roller, Even background (`cleanupSetEvening(id,
+on | null)`); disabled for a Condition or Capture One photo. Show clean-up (toolbar, key H in `useComposeKeys`):
+`ComposeStage` draws `CleanupOverlay` beside the `img` with the picture's own box and transform (inside the perspective
+layer when there is one), regions in source-frame fractions; `CleanupReasons` for a `check` photo. Mark roller:
+`MarkRollerLayer` covers the stage with the un-turned source picture (like NE17's placing), a dragged box is sent as
+source-frame fractions; while it is open the editor's keys go to it (Escape leaves). `PhotoTile` reads each photo's
+`qk.cleanup` for the Check clean-up mark. `PublishPopover` splits the summary's " · Check clean-up: …" part onto its own
+line. The session's ⋯ menu (`SessionActionsMenu`) has Take / Retake wide plate for a native session (its photos'
+sources, or `settings.development.source` for an empty session) → `plateArm`; `workspace/WidePlateLine` (in
+`PhotoPanel`, above Main images) shows "Next shot is the wide plate…" with Cancel while the arm is this session's.
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

@@ -15,6 +15,7 @@ import { PhotoUploadBadge } from '@/features/publish/PhotoUploadBadge';
 import { developNatively } from '@/services/develop';
 import { onExportProgress } from '@/services/export';
 import { useDevelopViews } from './PhotoMenu';
+import { reasonLabel, useCleanupView } from '@/features/compose/useCleanup';
 
 export const photoDragId = (photoId: number) => `photo:${photoId}`;
 export const PublishFailedContext = createContext(false);
@@ -61,6 +62,16 @@ function CaptureOneNeeded({ photoId }: { photoId: number }) {
       Develop natively
     </button>
   </span>;
+}
+
+/**
+ * SC9 Task 4 (book `10L` §What the photographer gets 3, MC-SR12): a photo marked Check clean-up carries a small mark with
+ * its reasons as the title. It never blocks anything (SR10).
+ */
+function CheckCleanupMark({ photoId }: { photoId: number }) {
+  const cleanup = useCleanupView(photoId);
+  if (cleanup?.status !== 'check') return null;
+  return <span className="tile-cleanup-check" role="note" title={cleanup.reasons.map(reasonLabel).join(' · ')}>Check clean-up</span>;
 }
 
 /** The photos that differ from the session's template (10G §6.2); their tiles carry a small mark. */
@@ -149,6 +160,7 @@ export function PhotoTileFace({ photo, number, last = number, variant }: Pick<Ph
       {photo.composition.state === 'needs_review' && <span className="tile-review">Re-frame</span>}
       {values && photo.composition.frame && leavesFrameOut(values, photo.composition.frame) && <span className="tile-crop-mark" aria-label="Part of the frame is left out"><Crop aria-hidden /></span>}
       {renderError === CAPTURE_ONE_NEEDED && <CaptureOneNeeded photoId={photo.id} />}
+      <CheckCleanupMark photoId={photo.id} />
     </>}
     {unreviewed && <span className="tile-unreviewed" aria-hidden />}
     {pending && <span className="tile-unsaved" aria-label="Unsaved composition" />}

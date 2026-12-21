@@ -39,6 +39,28 @@ function detailsOnlyLabel(preview: PreviewDto | null | undefined): string | null
   return detailsOnly ? 'Publish details' : null;
 }
 
+/** SC6 (MC-SR12 §3): the preview's summary names the Check clean-up photos last, after this marker. */
+const CLEANUP_CHECK = ' · Check clean-up: ';
+
+/**
+ * SC9 Task 5 (MC-SR12 §3, book `10L` SR10): the summary without its Check clean-up part, and that part as its own line
+ * ("Check clean-up: IMG_0042.ARW (roller near a part of similar colour)"), or `null` when no photo is marked.
+ */
+export function splitCleanupCheck(summary: string): { summary: string; check: string | null } {
+  const at = summary.indexOf(CLEANUP_CHECK);
+  if (at < 0) return { summary, check: null };
+  return { summary: summary.slice(0, at), check: `Check clean-up: ${summary.slice(at + CLEANUP_CHECK.length)}` };
+}
+
+/** The preview's summary, and its Check clean-up line on a line of its own (publishing stays possible, SR10). */
+function SummaryLines({ summary }: { summary: string }) {
+  const lines = splitCleanupCheck(summary);
+  return <>
+    <p data-testid="publish-summary">{lines.summary}</p>
+    {lines.check && <p data-cleanup-check role="note">{lines.check}</p>}
+  </>;
+}
+
 /**
  * The publish confirmation surface (07A MC-10). `modal` renders it as a dialog of its own, for callers that sit inside
  * a selection from the Sessions page.
@@ -89,7 +111,7 @@ export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false
         {item.conflicts.length > 0 && <ConflictList sessionId={item.session_id} conflicts={item.conflicts} onResolved={() => { setChanged(null); void reload(); }} />}
       </div>)}
       {changed && <p role="alert">{changed}</p>}
-      <p data-testid="publish-summary">{preview.summary}</p>
+      <SummaryLines summary={preview.summary} />
       <div className="flex justify-end gap-2 pt-3"><Button variant="outline" disabled={confirm.busy} onClick={onClose}>Cancel</Button><Button disabled={confirm.busy} aria-busy={confirm.busy ? 'true' : undefined} onClick={() => void confirm.run()}>{publishLabel}{confirm.busy ? '…' : ''}</Button></div>
     </>;
   if (modal) return <Dialog open onOpenChange={open => !open && !confirm.busy && onClose()}>

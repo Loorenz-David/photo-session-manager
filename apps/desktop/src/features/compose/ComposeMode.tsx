@@ -9,7 +9,8 @@ import { PhotoPanel } from '@/features/workspace/PhotoPanel';
 import { pickAndImport } from '@/features/workspace/ImportDropZone';
 import { useShownRendering, type FramingEnds, type ViewMode } from '@/features/workspace/useWorkspaceState';
 import { canCompose, perspectiveClear, perspectiveSet, resetExposureComposition, setExposureComposition, type Composition, type CompositionValues, type Frame } from '@/services/compositions';
-import { keptOrRead, reads } from '@/lib/query';
+import { keptOrRead, reads, useWindowQuery } from '@/lib/query';
+import { cleanupMarkRoller, cleanupUnmark } from '@/services/studio';
 import { getTemplateView } from '@/services/templates';
 import type { Photo } from '@/services/photos';
 import { EditorToolbar } from './EditorToolbar';
@@ -32,6 +33,9 @@ import { Loupe } from './Loupe';
 import { editorPicture, useEditorPhoto } from './editorPicture';
 import { LookSection, LookSummary } from './LookSection';
 import { useDevelopView, useNativeShown } from './useDevelop';
+import { CleanupBlock } from './CleanupBlock';
+import { MarkRollerLayer, type MarkBox } from './MarkRollerLayer';
+import { marksAnswered, useCleanupView, useMarks } from './useCleanup';
 import './compose.css';
 
 /** `localStorage` key of the first-time line. */
@@ -84,6 +88,9 @@ function firstOpen(): boolean {
  * else read from the picture once it has loaded: the preview is the source frame scaled, MC-ND13 §1).
  */
 type Placing = { photoId: number; points: Point[]; aspect: number; source: Frame | null };
+
+/** SC9 (MC-SR9 §5): Mark roller on a photo — the kind chosen (`null` until chosen when the set has several) and the source frame. */
+type Marking = { photoId: number; kindId: number | null; source: Frame | null };
 
 /** NE17: the arrow keys' moves of the focused handle (pixels of the picture as drawn). */
 const PLACING_ARROWS: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
@@ -356,12 +363,47 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
     },
   };
 
+  // SC9 (book `10L` §Design, §What the photographer gets 4): the clean-up block, Show clean-up (H) and Mark roller.
+  const cleanupView = useCleanupView(active.id);
+  const condition = active.classification === 'condition';
+  const kinds = (useWindowQuery({ ...reads.studio(), enabled: native }).data?.roller_kinds ?? []).filter(kind => kind.role === 'roller');
+  const cleanupAble = native && !condition && cleanupView !== undefined;
+  const [showCleanup, setShowCleanup] = useState(false);
+  const toggleCleanup = useCallback(() => setShowCleanup(value => !value), []);
+  const [marking, setMarkingState] = useState<Marking | null>(null);
+  const markingRef = useRef(marking);
+  markingRef.current = marking;
+  const setMarking = useCallback((next: Marking | null) => { markingRef.current = next; setMarkingState(next); }, []);
+  const shownMarking = marking && marking.photoId === active.id ? marking : null;
+  const marks = useMarks(active.id);
+  const markBox = shownMarking?.source && stageBox ? frameBox({ left: 0, top: 0, width: stageBox.width, height: stageBox.height }, shownMarking.source.w / shownMarking.source.h) : null;
+  const toggleMarking = () => {
+    if (markingRef.current) return setMarking(null);
+    if (!cleanupAble || kinds.length === 0) return;
+    setPlacing(null);
+    setMarking({ photoId: active.id, kindId: kinds.length === 1 ? kinds[0].id : null, source: active.composition.perspective ? null : active.composition.frame });
+  };
+  const mark = (box: MarkBox) => {
+    const now = markingRef.current;
+    if (!now || now.kindId === null) return;
+    const photoId = now.photoId;
+    cleanupMarkRoller(photoId, now.kindId, box).then(answer => marksAnswered(photoId, answer), error => toast.error(`Not marked: ${(error as Error)?.message ?? String(error)}`));
+  };
+  const unmark = (index: number) => {
+    const photoId = active.id;
+    cleanupUnmark(photoId, index).then(answer => marksAnswered(photoId, answer), error => toast.error(`Not removed: ${(error as Error)?.message ?? String(error)}`));
+  };
+  const markingKeys = shownMarking && { key: (key: string) => { if (key === 'escape') setMarking(null); } };
+  const stageCleanup = showCleanup && cleanupAble && cleanupView.enabled && !shownPlacing && !shownMarking
+    ? { found: cleanupView.found, reasons: cleanupView.status === 'check' ? cleanupView.reasons : [] }
+    : null;
+
   const copy = () => { const current = controller.getSnapshot(); if (current) copyComposition(current.values); };
   const paste = () => { const current = controller.getSnapshot(); const clip = clipboardComposition(); if (current && clip) controller.dispatch({ type: 'SetValues', values: refitClipboard(clip, current.frame), cause: 'paste' }); };
   useComposeKeys({ controller, onToggleTools: tools.toggleHidden, onReset: reset, onStepPhoto: stepPhoto, onToggleKind: toggleKind,
     onCopy: copy, onPaste: paste, onToggleMeter: () => setMeter(value => !value), onLoupe: setLoupeHeld,
     onCycleOverlay: prefs.cycleOverlay, onToggleBrowser: () => setBrowserFolded(value => !value),
-    onTogglePerspective: togglePerspective, placing: placingKeys });
+    onTogglePerspective: togglePerspective, onToggleCleanup: toggleCleanup, placing: placingKeys || markingKeys });
 
   return (
     <>
@@ -383,7 +425,9 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
             title: 'Look',
             summary: <LookSummary view={developView} />,
             // Until NE10's looks list the picker offers the photo's own look (handoff NE9, deviation 1).
-            content: developView ? <LookSection view={developView} looks={[]} nativeShown={nativeShown} tag={sourceTag} others={copyTargets} /> : null,
+            content: developView ? <LookSection view={developView} looks={[]} nativeShown={nativeShown} tag={sourceTag} others={copyTargets}
+              cleanup={<CleanupBlock photoId={active.id} cleanup={cleanupView} native={native} condition={condition} showing={showCleanup} onShowChanges={toggleCleanup}
+                marking={shownMarking !== null} onMarkRoller={toggleMarking} canMark={kinds.length > 0} />} /> : null,
           },
         ]}
       />
@@ -399,15 +443,22 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
           onItemCard={onItemCard}
           compose={{
             onDone: done,
-            toolbar: <EditorToolbar onRevert={() => controller.dispatch({ type: 'KeyEsc' })} loupe={loupePinned} onLoupe={() => setLoupePinned(value => !value)} snap={prefs.snap} onSnap={() => prefs.setSnap(!prefs.snap)} onCopy={copy} onPaste={paste} canPaste={clipboard !== null} sourceTag={sourceTag} />,
+            toolbar: <EditorToolbar onRevert={() => controller.dispatch({ type: 'KeyEsc' })} loupe={loupePinned} onLoupe={() => setLoupePinned(value => !value)} snap={prefs.snap} onSnap={() => prefs.setSnap(!prefs.snap)} onCopy={copy} onPaste={paste} canPaste={clipboard !== null} sourceTag={sourceTag}
+              cleanup={{ on: showCleanup, onToggle: toggleCleanup, available: cleanupAble && cleanupView.enabled }} />,
             children: <>
-              <ComposeStage photo={shown} stageBox={stageBox} state={state} stageRef={stageRef} imageRef={imageRef} hint={hint} onPointer={setPointer} overlay={prefs.overlay} straightenGrid={prefs.straightenGrid && straightening} placing={shownPlacing !== null} />
+              <ComposeStage photo={shown} stageBox={stageBox} state={state} stageRef={stageRef} imageRef={imageRef} hint={hint} onPointer={setPointer} overlay={prefs.overlay} straightenGrid={prefs.straightenGrid && straightening} placing={shownPlacing !== null || shownMarking !== null} cleanup={stageCleanup} />
               {shownPlacing && stageBox && placePicture && (
                 <PerspectivePlace stage={stageBox} src={placePicture.src} source={shownPlacing.source} box={placeBox} points={shownPlacing.points} outline={ordered ?? shownPlacing.points} valid={placedValid} loupe={loupeHeld || loupePinned}
                   onSource={source => { const now = placingRef.current; if (now && !now.source) setPlacing({ ...now, source }); }}
                   onPoints={points => { const now = placingRef.current; if (now) setPlacing({ ...now, points }); }} />
               )}
-              {!shownPlacing && (loupeHeld || loupePinned) && state && loupePicture && <Loupe picture={loupePicture} pointer={pointer} state={state} perspective={shown.composition.perspective} />}
+              {shownMarking && stageBox && placePicture && (
+                <MarkRollerLayer stage={stageBox} src={placePicture.src} source={shownMarking.source} box={markBox} kinds={kinds} kindId={shownMarking.kindId} marks={marks}
+                  onSource={source => { const now = markingRef.current; if (now && !now.source) setMarking({ ...now, source }); }}
+                  onKind={kindId => { const now = markingRef.current; if (now) setMarking({ ...now, kindId }); }}
+                  onMark={mark} onUnmark={unmark} onDone={() => setMarking(null)} />
+              )}
+              {!shownPlacing && !shownMarking && (loupeHeld || loupePinned) && state && loupePicture && <Loupe picture={loupePicture} pointer={pointer} state={state} perspective={shown.composition.perspective} />}
               {meter && <FrameMeter controller={controller} />}
             </>,
           }}

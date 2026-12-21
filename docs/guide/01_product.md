@@ -72,6 +72,16 @@ Set… a colour). **Advanced** (folded): the first-day tuning values — the wid
 floor texture limit — with Reset to defaults. A template shot's **Clean-up** group (Settings › Shooting templates) switches roller removal and set
 extension and sets Frame beyond the edge (0…50 % per side).
 
+**Clean-up in daily use** (book `10L` §What the photographer gets, §Design, SR17; SC9). In a native session the
+session's **⋯** menu has **Take wide plate** (or **Retake wide plate**): the workspace reads "Next shot is the wide
+plate…" with **Cancel** until the next exposure becomes the set's wide plate. Photos are cleaned as they arrive. In the
+editor's **Look** section the clean-up block says what was done ("2 rollers removed (surrounding floor)", "Background
+evened", "Nothing to clean", "Check clean-up: …", "Condition photos are never cleaned"), with the photo's **Clean-up**
+switch, **Show changes**, **Mark roller** (drag a box over a missed roller; each mark has a remove button; Esc leaves)
+and **Even background** (the studio setting, or the photo's own with "Use the studio setting"). **H** (Show clean-up in
+the toolbar) outlines the changed regions with their method. A photo marked Check clean-up carries a small mark on its
+tile (reasons in its title); Publish lists it on its own line and still publishes.
+
 ## Research assistant (book `08A`, `08B`; the code is `crates/research`)
 
 Research source links open in the item's Search this photo window beside a reference photo. ⌘-click opens the default browser.

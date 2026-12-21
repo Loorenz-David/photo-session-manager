@@ -9,6 +9,8 @@ import type { Box } from './geometry';
 import { Handles } from './Handles';
 import type { ComposeState } from './machine';
 import type { OverlayKind } from './useComposePrefs';
+import { CleanupOverlay, CleanupReasons } from './CleanupOverlay';
+import type { CleanupView } from '@/services/studio';
 
 type ComposeStageProps = {
   photo: Photo;
@@ -24,6 +26,8 @@ type ComposeStageProps = {
   straightenGrid?: boolean;
   /** NE17: the four points are being placed (the framing's frame and handles are hidden). */
   placing?: boolean;
+  /** SC9: Show clean-up (H) is on: the photo's changed regions and, for a Check clean-up photo, its reasons. */
+  cleanup?: Pick<CleanupView, 'found' | 'reasons'> | null;
 };
 
 /** NE17 (MC-ND13 §7): the notice of a natively developed photo whose geometry changed (its perspective, its source or its decoder). */
@@ -55,7 +59,7 @@ export function drawnBox(state: ComposeState): Box {
  * never through React, so a gesture never waits for a render; the inner image carries the turn and flip; the overlay
  * carries the frame, the handles and, while composing a `needs_review` photo, the Re-frame banner.
  */
-export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint, onPointer, overlay, straightenGrid, placing = false }: ComposeStageProps) {
+export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint, onPointer, overlay, straightenGrid, placing = false, cleanup = null }: ComposeStageProps) {
   const values = state?.values ?? valuesOf(photo.composition);
   const turns = values?.quarter_turns ?? 0;
   const flipped = values?.flip === 'horizontal';
@@ -63,7 +67,7 @@ export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint,
   const picture = editorPicture(photo, { quarter_turns: turns, flip: flipped ? 'horizontal' : 'none' });
   const perspective = photo.composition.perspective ?? null;
   const frame = state?.frame ?? photo.composition.frame;
-  const image = picture && (
+  const img = picture && (
     <img
       key={picture.src}
       src={picture.src}
@@ -73,6 +77,7 @@ export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint,
       style={{ transform: picture.transform }}
     />
   );
+  const image = picture && img && cleanup ? <>{img}<CleanupOverlay found={cleanup.found} swapped={picture.swapped} transform={picture.transform} turns={turns} flipped={flipped} /></> : img;
   return (
     <div ref={stageRef} className="compose-stage" aria-label="Compose" onPointerMove={event => { const box = event.currentTarget.getBoundingClientRect(); onPointer?.({ x: event.clientX - box.left, y: event.clientY - box.top }); }}>
       <div ref={imageRef} className="compose-image" data-turned={turns % 2 === 1 || undefined}>
@@ -83,6 +88,7 @@ export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint,
           <Handles box={drawnBox(state)} />
         </ComposeFrame>
       )}
+      {cleanup && <CleanupReasons reasons={cleanup.reasons} />}
       {review && (
         <p className="compose-review" role="status">
           {reviewText(photo.composition.review_reason, photo.composition.frame_source === 'native' || perspective !== null)}

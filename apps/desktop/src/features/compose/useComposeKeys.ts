@@ -21,8 +21,10 @@ type KeysOptions = {
   onToggleBrowser?: () => void;
   /** NE17: K — the four points of the perspective (placing on / off). */
   onTogglePerspective?: () => void;
+  /** SC9: H — Show clean-up (on / off). */
+  onToggleCleanup?: () => void;
   /**
-   * NE17: while the four points are being placed every plain key is the placing's (`key` lower-cased): Escape and K
+   * NE17: while the four points are being placed (SC9: or rollers marked) every plain key is the placing's (`key` lower-cased): Escape and K
    * leave, Return applies, the arrows move the focused handle (Shift ×10); Tab still moves the focus.
    */
   placing?: { key: (key: string, shift: boolean) => void } | null;
@@ -95,6 +97,7 @@ export function useComposeKeys(options: KeysOptions): void {
       else if (key === 's') onToggleKind();
       else if (key === 'o') onCycleOverlay?.();
       else if (key === 'k') latest.current.onTogglePerspective?.();
+      else if (key === 'h') latest.current.onToggleCleanup?.();
       else if (key === 'f') onToggleBrowser?.();
       else if (key === '[') onStepPhoto(-1);
       else if (key === ']') onStepPhoto(1);
