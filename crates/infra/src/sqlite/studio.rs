@@ -8,9 +8,10 @@ use psm_core::{
     Error, Result,
     domain::develop::LanePurpose,
     domain::studio::{
-        ArmEnd, CheckReason, CleanupDecided, CleanupMark, CleanupStatus, DEFAULT_SET_NAME,
-        DEFAULT_THRESHOLD, PhotoCleanup, Plate, PlateArm, PlateId, PlateKind, PlateRegistration,
-        RegistrationOutcome, RemovableRole, RollerKind, RollerKindDraft, StudioSet,
+        ArmEnd, CheckReason, CleanupDecided, CleanupMark, CleanupStatus, ContactShadow,
+        DEFAULT_SET_NAME, DEFAULT_THRESHOLD, PhotoCleanup, Plate, PlateArm, PlateId, PlateKind,
+        PlateRegistration, RegistrationOutcome, RemovableRole, RollerKind, RollerKindDraft,
+        StudioCalibration, StudioSet,
     },
     mechanisms::studio_cleanup::current_plate,
     ports::studio::StudioStore,
@@ -1016,6 +1017,70 @@ impl StudioStore for SqliteStore {
             // develop pin state.
             queue_following(conn, plate.set_id, "set_changed", false, at)?;
             Ok(())
+        })
+    }
+
+    fn studio_calibration_add(
+        &self,
+        set_id: i64,
+        contact_shadow: &ContactShadow,
+    ) -> Result<StudioCalibration> {
+        let text = json_text(contact_shadow)?;
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            set_by_id(conn, set_id)?
+                .ok_or_else(|| Error::NotFound(format!("studio set {set_id}")))?;
+            let rev: i64 = conn
+                .query_row(
+                    "SELECT COALESCE(MAX(rev),0)+1 FROM studio_calibration WHERE set_id=?1",
+                    [set_id],
+                    |r| r.get(0),
+                )
+                .map_err(db)?;
+            conn.execute(
+                "INSERT INTO studio_calibration(set_id,rev,contact_shadow) VALUES(?1,?2,?3)",
+                params![set_id, rev, text],
+            )
+            .map_err(db)?;
+            Ok(StudioCalibration {
+                set_id,
+                rev,
+                contact_shadow: contact_shadow.clone(),
+            })
+        })
+    }
+
+    fn studio_calibration(
+        &self,
+        set_id: i64,
+        rev: Option<i64>,
+    ) -> Result<Option<StudioCalibration>> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let row = |r: &rusqlite::Row<'_>| {
+                Ok(StudioCalibration {
+                    set_id,
+                    rev: r.get(0)?,
+                    contact_shadow: json_column(r, 1)?,
+                })
+            };
+            match rev {
+                Some(rev) => conn
+                    .query_row(
+                        "SELECT rev,contact_shadow FROM studio_calibration WHERE set_id=?1 AND rev=?2",
+                        params![set_id, rev],
+                        row,
+                    )
+                    .optional(),
+                None => conn
+                    .query_row(
+                        "SELECT rev,contact_shadow FROM studio_calibration WHERE set_id=?1 ORDER BY rev DESC LIMIT 1",
+                        [set_id],
+                        row,
+                    )
+                    .optional(),
+            }
+            .map_err(db)
         })
     }
 }

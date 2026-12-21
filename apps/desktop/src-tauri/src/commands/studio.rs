@@ -550,3 +550,73 @@ pub async fn cleanup_unmark(
     .await
     .map(marks)
 }
+
+/// SC7: runs one calibration of `StudioService` with the app's `AppCalibration`, off the async
+/// runtime.
+async fn calibrate(
+    state: &AppState,
+    work: impl FnOnce(
+        &StudioService,
+        &psm_integrations::studio::AppCalibration,
+    ) -> psm_core::Result<StudioView>
+    + Send
+    + 'static,
+) -> Result<StudioViewDto, CommandError> {
+    let (service, source) = state.mutate(|app| {
+        Ok((
+            psm_integrations::studio::service_of_app(app),
+            psm_integrations::studio::AppCalibration::of(app),
+        ))
+    })?;
+    let view = tauri::async_runtime::spawn_blocking(move || work(&service, &source))
+        .await
+        .map_err(|e| Error::InvalidData(e.to_string()))??;
+    Ok(view.into())
+}
+
+/// SC7 `roller_kind_calibrate(kind_id, photo_id)` (ACTION; book `10L` MC-SR5, SRS3): on a native
+/// photo of the roller alone, the kind's hue band and outline are measured and saved (`rev` + 1;
+/// `height_mm` unchanged). `invalid_value` "Shoot the roller alone, fully in the frame" when the
+/// photo's mask is empty or touches the frame's edge.
+#[tauri::command]
+#[specta::specta]
+pub async fn roller_kind_calibrate(
+    state: State<'_, AppState>,
+    kind_id: CommandId,
+    photo_id: CommandId,
+) -> Result<StudioViewDto, CommandError> {
+    calibrate(&state, move |service, source| {
+        service.roller_kind_calibrate(kind_id.0, photo_id.0, source)
+    })
+    .await
+}
+
+/// SC7 `contact_shadow_calibrate(photo_ids)` (ACTION; MC-SR5, MC-SR10 §5): three or more native
+/// photos of pieces without rollers → a new contact-shadow calibration of the active set.
+/// `invalid_value` "Choose at least three photos of pieces without rollers" for fewer.
+#[tauri::command]
+#[specta::specta]
+pub async fn contact_shadow_calibrate(
+    state: State<'_, AppState>,
+    photo_ids: Vec<CommandId>,
+) -> Result<StudioViewDto, CommandError> {
+    let ids: Vec<i64> = photo_ids.into_iter().map(|id| id.0).collect();
+    calibrate(&state, move |service, source| {
+        service.contact_shadow_calibrate(&ids, source)
+    })
+    .await
+}
+
+/// SC7 `reference_white_measure()` (ACTION; MC-SR5, N14): the set region's median linear colour
+/// on the active set's wide plate becomes its reference white (a set revision). `invalid_value`
+/// "Take the wide plate first, or set the white by hand" without a wide plate.
+#[tauri::command]
+#[specta::specta]
+pub async fn reference_white_measure(
+    state: State<'_, AppState>,
+) -> Result<StudioViewDto, CommandError> {
+    calibrate(&state, |service, source| {
+        service.reference_white_measure(source)
+    })
+    .await
+}

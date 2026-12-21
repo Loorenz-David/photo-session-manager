@@ -146,6 +146,7 @@ export const CLASSES: ClassTable = {
     'studioSetEvenBackground', 'studioSetReferenceWhite', 'studioSetOutline', 'cleanupSetEvening', // SC5
     'setShotCleanup', 'setRuleShotCleanup', 'setAddedShotCleanup', // SC3: a template shot's clean-up
     'cleanupSetEnabled', // SC6: the photo's clean-up switch (a person's action)
+    'rollerKindCalibrate', 'contactShadowCalibrate', 'referenceWhiteMeasure', // SC7: the studio's calibrations
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',

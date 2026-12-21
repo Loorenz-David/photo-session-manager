@@ -52,8 +52,9 @@ fn mask_bounds(subject: &Mask) -> Option<(usize, usize, usize, usize)> {
     (x0 < x1).then_some((x0, y0, x1, y1))
 }
 
-/// HSV hue (degrees) and saturation (0…1) of an 8-bit sRGB pixel.
-fn hue_saturation(p: &[u8]) -> (f64, f64) {
+/// HSV hue (degrees) and saturation (0…1) of an 8-bit sRGB pixel (SC7's calibration measures a
+/// roller's band with this same reading).
+pub(crate) fn hue_saturation(p: &[u8]) -> (f64, f64) {
     let [r, g, b] = [p[0], p[1], p[2]].map(f64::from);
     let (max, min) = (r.max(g).max(b), r.min(g).min(b));
     if max <= 0.0 || max == min {

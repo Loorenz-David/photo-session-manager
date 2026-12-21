@@ -38,6 +38,7 @@ use psm_core::{
 use psm_infra::{
     imaging::studio::{
         audit::audit,
+        calibrate,
         features::LooseFeatures,
         finders::{ColourFinder, ShapeFinder},
         methods::SurroundMethod,
@@ -372,6 +373,7 @@ fn decisions_of(
     reference_white: [f64; 3],
     surface: [f64; 6],
     shadow_hash: String,
+    contact: &ContactShadow,
 ) -> Decisions {
     let (aw, ah) = (image.width, image.height);
     let untrusted = mask_untrusted(subject, &studio.mask);
@@ -572,9 +574,14 @@ fn decisions_of(
         shift,
         strip_method,
         contact_shadow: ContactShadow {
-            density: 0.0,
-            radius_px: 0.0,
+            density: if points.is_empty() {
+                0.0
+            } else {
+                contact.density
+            },
+            radius_px: contact.radius_px * f64::from(full_w) / f64::from(aw.max(1)),
             points,
+            fit: None,
         },
         piece,
         band,
@@ -740,6 +747,14 @@ pub fn decide_photo(
         }),
         None => None,
     };
+    // SC7 (MC-SR5, MC-SR11 §6): the set's newest contact-shadow calibration; a pinned row keeps
+    // the revision it was decided with (none stays none).
+    let calibration = match (row.pinned, row.calibration_rev) {
+        (true, None) => None,
+        (true, Some(rev)) => store.studio_calibration(set.id, Some(rev))?,
+        (false, _) => store.studio_calibration(set.id, None)?,
+    };
+    let calibration_rev = calibration.as_ref().map(|c| c.rev);
     let settings = Settings::open(inputs.paths)?;
     let studio = &settings.studio;
     let photo = Store::photo(store, photo_id)?;
@@ -749,7 +764,7 @@ pub fn decide_photo(
         plate_analysis_key: None,
         wide_plate_id: wide,
         roller_kinds: kinds.iter().map(|k| (k.id, k.rev)).collect(),
-        calibration_rev: None,
+        calibration_rev,
         set_rev: set.rev,
         finders: finders()
             .iter()
@@ -807,7 +822,15 @@ pub fn decide_photo(
             let changed = row.decision_key.as_deref() != Some(key.as_str())
                 || row.result_hash.as_deref() != Some(hash.as_str());
             if changed {
-                write_decided(store, inputs, photo_id, &decisions, hash.clone(), now)?;
+                write_decided(
+                    store,
+                    inputs,
+                    photo_id,
+                    &decisions,
+                    hash.clone(),
+                    calibration_rev,
+                    now,
+                )?;
             }
             done(&decisions, &hash);
             return Ok(DecideOutcome {
@@ -886,6 +909,10 @@ pub fn decide_photo(
         set.reference_white,
         shadow.surface,
         sha256_hex(&shadow_bytes),
+        &calibration
+            .as_ref()
+            .map(|c| c.contact_shadow.clone())
+            .unwrap_or_default(),
     );
     if parts.set_extension && wide.is_some() && decisions.set_region.is_none() {
         add_reason(&mut decisions, CheckReason::SetRegionUnknown);
@@ -924,7 +951,15 @@ pub fn decide_photo(
         serde_json::to_vec(&decisions).map_err(|error| Error::InvalidData(error.to_string()))?;
     let hash = sha256_hex(&bytes);
     files.write_decisions(&raw, hash12(&key), &bytes)?;
-    write_decided(store, inputs, photo_id, &decisions, hash.clone(), now)?;
+    write_decided(
+        store,
+        inputs,
+        photo_id,
+        &decisions,
+        hash.clone(),
+        calibration_rev,
+        now,
+    )?;
     done(&decisions, &hash);
     Ok(DecideOutcome {
         changed: true,
@@ -947,6 +982,7 @@ fn write_decided(
     photo_id: i64,
     decisions: &Decisions,
     result_hash: String,
+    calibration_rev: Option<i64>,
     now: i64,
 ) -> Result<()> {
     let engine = serde_json::to_string(&inputs.engine.identity()?)
@@ -962,7 +998,7 @@ fn write_decided(
             methods: decisions.regions.iter().map(|r| r.method.clone()).collect(),
             plate_id: None,
             wide_plate_id: decisions.wide_plate.as_ref().map(|w| w.plate_id),
-            calibration_rev: None,
+            calibration_rev,
             engine,
         },
         now,
@@ -1045,6 +1081,112 @@ pub fn cleanup_render(
         max_texture,
         shadow,
     }))
+}
+
+// ---- SC7 (book `10L` MC-SR5; `10M` MC-SR10 §5; N14): the calibrations' reads and pixel work
+
+/// SC7: what `StudioService`'s calibrations read and measure in this app — a native photo's
+/// analysis files (made once when missing), the wide plate's analysis rendition, and
+/// `imaging::studio::calibrate`.
+pub struct AppCalibration {
+    pub store: Arc<SqliteStore>,
+    pub paths: AppPaths,
+    pub engine: Arc<dyn DevelopEngine>,
+    pub analysis: Arc<dyn Analysis>,
+}
+
+impl AppCalibration {
+    pub fn of(app: &App) -> Self {
+        Self {
+            store: app.store.clone(),
+            paths: app.paths.clone(),
+            engine: app.develop.engine(),
+            analysis: app.develop.analysis(),
+        }
+    }
+}
+
+impl psm_core::services::studio::CalibrationSource for AppCalibration {
+    fn photo_analysis(&self, photo_id: i64) -> Result<(AnalysisRendition, Mask)> {
+        let develop = self.store.photo_develop(photo_id)?;
+        let key = develop
+            .filter(|d| d.source == psm_core::domain::develop::DevelopSource::Native)
+            .and_then(|d| d.analysis_key)
+            .ok_or_else(|| {
+                Error::InvalidValue("calibration needs a photo the app develops".into())
+            })?;
+        let photo = Store::photo(self.store.as_ref(), photo_id)?;
+        photo_analysis(
+            &DerivedFiles(self.paths.clone()),
+            self.analysis.as_ref(),
+            std::path::Path::new(&photo.raw_path),
+            &key,
+        )
+    }
+
+    fn plate_analysis(&self, plate: &psm_core::domain::studio::Plate) -> Result<AnalysisRendition> {
+        let files = PlateFiles(self.paths.clone());
+        let raw = files.path(&plate.file);
+        let (w, h) = self.engine.raw_info(&raw)?.preview_size();
+        let key = analysis_key(&plate.raw_hash, &self.engine.identity()?, [w, h]);
+        if let Some((image, _)) = files.read_analysis(plate, hash12(&key))? {
+            return Ok(image);
+        }
+        let image = self.analysis.rendition(&raw)?;
+        let mask = self.analysis.subject_mask(&image)?;
+        files.write_analysis(plate, hash12(&key), &image, &mask)?;
+        Ok(image)
+    }
+
+    fn measure_roller(
+        &self,
+        image: &AnalysisRendition,
+        mask: &Mask,
+    ) -> psm_core::domain::studio::RollerMeasure {
+        calibrate::measure_roller(image, mask)
+    }
+
+    fn fit_contact_shadow(&self, shots: &[(AnalysisRendition, Mask)]) -> ContactShadow {
+        calibrate::fit_contact_shadow(shots)
+    }
+
+    fn measure_white(
+        &self,
+        image: &AnalysisRendition,
+        outline: Option<&[[f64; 2]]>,
+    ) -> ([f64; 3], [f64; 3]) {
+        let size = [image.width, image.height];
+        let region = match outline {
+            Some(points) => carry(points, IDENTITY, size, size),
+            None => Region::rect(image.width, image.height, 0, 0, image.width, image.height),
+        };
+        let white = calibrate::measure_white(image, &region);
+        (white, calibrate::white_spread(image, &region, white))
+    }
+}
+
+const IDENTITY: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+/// `roller_kind_calibrate(kind_id, photo_id)` (the Tauri command's body).
+pub fn roller_kind_calibrate(
+    app: &App,
+    kind_id: i64,
+    photo_id: i64,
+) -> Result<psm_core::domain::studio::StudioView> {
+    service_of_app(app).roller_kind_calibrate(kind_id, photo_id, &AppCalibration::of(app))
+}
+
+/// `contact_shadow_calibrate(photo_ids)` (the Tauri command's body).
+pub fn contact_shadow_calibrate(
+    app: &App,
+    photo_ids: &[i64],
+) -> Result<psm_core::domain::studio::StudioView> {
+    service_of_app(app).contact_shadow_calibrate(photo_ids, &AppCalibration::of(app))
+}
+
+/// `reference_white_measure()` (the Tauri command's body).
+pub fn reference_white_measure(app: &App) -> Result<psm_core::domain::studio::StudioView> {
+    service_of_app(app).reference_white_measure(&AppCalibration::of(app))
 }
 
 /// `plate_copy` (target = the plate id).

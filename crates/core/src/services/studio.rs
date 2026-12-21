@@ -7,14 +7,19 @@
 //! decisions themselves are made by the durable `studio_cleanup` job on the engine lane
 //! (`integrations/studio`). SC6 (book `10M` MC-SR11 §3, §5, §6): a person's clean-up action
 //! (mark, unmark, evening, the switch) goes through `DevelopService::cleanup_action` (one undo
-//! step, retouch); a studio change queues the following photos of the set.
+//! step, retouch); a studio change queues the following photos of the set. SC7 (book `10L`
+//! MC-SR5, `10M` MC-SR10 §5, MC-SR11 §3, §6): the three calibrations — a roller kind from a shot of
+//! the roller alone, the contact shadow from roller-free shots, the reference white from the wide
+//! plate — each a new revision, so following photos are cleaned again and pinned ones keep theirs.
 use std::sync::Arc;
 
 use crate::{
     Error, Result,
+    domain::develop::{AnalysisRendition, Mask},
     domain::studio::{
-        ArmEnd, CleanupMark, CleanupSummary, CleanupView, METHOD_PLATE, MarkBox, PlateArm,
-        PlateRegistration, RollerKindDraft, STUDIO_METHODS, StudioSet, StudioView, WidePlate,
+        ArmEnd, CleanupMark, CleanupSummary, CleanupView, ContactShadow, METHOD_PLATE, MarkBox,
+        Plate, PlateArm, PlateRegistration, RollerKindDraft, RollerMeasure, STUDIO_METHODS,
+        ShapeParams, StudioSet, StudioView, WidePlate,
     },
     events::AppEvent,
     mechanisms::studio_cleanup::{ArmState, arm_state, current_plate, effective_evening},
@@ -24,6 +29,34 @@ use crate::{
 
 /// The `plate_copy` job kind (projection L4): target = the plate id.
 pub const PLATE_COPY_JOB: &str = "plate_copy";
+
+/// SC7 (MC-SR5): why a roller calibration is refused (an empty mask, or one touching the edge).
+pub const SHOOT_ROLLER_ALONE: &str = "Shoot the roller alone, fully in the frame";
+/// SC7 (MC-SR5): why a contact-shadow calibration with fewer than three photos is refused.
+pub const THREE_PHOTOS: &str = "Choose at least three photos of pieces without rollers";
+/// SC7 (MC-SR5, N14): why measuring the reference white without a wide plate is refused.
+pub const WIDE_PLATE_FIRST: &str = "Take the wide plate first, or set the white by hand";
+
+/// SC7: what a calibration reads and measures, given by the caller (the pixel work is neutral
+/// Rust in `psm-infra`'s `imaging::studio::calibrate`; the analysis files are the app's).
+pub trait CalibrationSource {
+    /// The analysis rendition and Subject mask of photo `photo_id`; `InvalidValue` for a photo the
+    /// app does not develop natively.
+    fn photo_analysis(&self, photo_id: i64) -> Result<(AnalysisRendition, Mask)>;
+    /// The analysis rendition of `plate`.
+    fn plate_analysis(&self, plate: &Plate) -> Result<AnalysisRendition>;
+    /// `calibrate::measure_roller`.
+    fn measure_roller(&self, image: &AnalysisRendition, mask: &Mask) -> RollerMeasure;
+    /// `calibrate::fit_contact_shadow`.
+    fn fit_contact_shadow(&self, shots: &[(AnalysisRendition, Mask)]) -> ContactShadow;
+    /// `calibrate::measure_white` over the set's outline (fractions of the plate; the whole plate
+    /// when `None`), with its per-channel spread.
+    fn measure_white(
+        &self,
+        image: &AnalysisRendition,
+        outline: Option<&[[f64; 2]]>,
+    ) -> ([f64; 3], [f64; 3]);
+}
 
 pub struct StudioService {
     pub studio: Arc<dyn StudioStore>,
@@ -64,15 +97,20 @@ impl StudioService {
     /// a `studio_cleanup` job (`set_changed`) for each following photo of the set
     /// (`without_override`: only those without an evening override).
     fn follow_set(&self, set_id: i64, without_override: bool) {
+        self.follow(set_id, "set_changed", without_override);
+    }
+
+    /// `follow_set` with the jobs' `cause` (SC7: `calibration`, the cause SC6 reserved for it).
+    fn follow(&self, set_id: i64, cause: &str, without_override: bool) {
         match self.studio.queue_following_cleanup(
             set_id,
-            "set_changed",
+            cause,
             without_override,
             self.clock.now_ms(),
         ) {
             Ok(n) => tracing::info!(
                 target: "psm::studio",
-                "cleanup.set_changed set={set_id} queued={n}"
+                "cleanup.{cause} set={set_id} queued={n}"
             ),
             Err(error) => {
                 tracing::warn!(target: "psm::studio", set_id, %error, "cleanup.follow_failed")
@@ -334,17 +372,189 @@ impl StudioService {
         self.get()
     }
 
+    /// `studio_set_reference_white(value)` (SC5): the white typed by the person; SC7 logs it as a
+    /// calibration (`plate=typed`).
     pub fn set_reference_white(&self, value: [f64; 3]) -> Result<StudioView> {
+        self.store_white(value, None, None)
+    }
+
+    /// The set's reference white becomes `value` (a set revision); `plate` = the wide plate it was
+    /// measured on (`None`: typed), `spread` its per-channel MAD.
+    fn store_white(
+        &self,
+        value: [f64; 3],
+        plate: Option<i64>,
+        spread: Option<[f64; 3]>,
+    ) -> Result<StudioView> {
         if !value.iter().all(|v| v.is_finite() && *v > 0.0 && *v <= 1.0) {
             return Err(Error::InvalidData(
                 "reference white must be linear RGB in (0, 1]".into(),
             ));
         }
         let set = self.active_set()?;
-        self.studio.studio_set_reference_white(set.id, value)?;
-        self.follow_set(set.id, false);
+        let saved = self.studio.studio_set_reference_white(set.id, value)?;
+        let rgb = |v: [f64; 3]| format!("{:.4},{:.4},{:.4}", v[0], v[1], v[2]);
+        tracing::info!(
+            target: "psm::studio",
+            "calibration.white set={} rev={} plate={} rgb={} spread={}",
+            set.id,
+            saved.rev,
+            plate.map_or("typed".to_owned(), |id| id.to_string()),
+            rgb(saved.reference_white),
+            spread.map_or("-".to_owned(), rgb)
+        );
+        self.follow(
+            set.id,
+            if plate.is_some() {
+                "calibration"
+            } else {
+                "set_changed"
+            },
+            false,
+        );
         self.events.emit(AppEvent::StudioChanged);
         self.get()
+    }
+
+    // ---- SC7 (book `10L` MC-SR5, SRS3, SR17; `10M` MC-SR10 §5, MC-SR11 §3, §6; N14)
+
+    /// `roller_kind_calibrate(kind_id, photo_id)` (MC-SR5 "Calibrate roller"): on a native photo
+    /// of the roller alone (its Subject mask is the roller), the kind's colour band and outline
+    /// are measured and saved as a new revision of the kind (`height_mm` stays what the person
+    /// typed; its finders are unchanged). Refused (`InvalidValue`, [`SHOOT_ROLLER_ALONE`]) when
+    /// the mask is empty or touches the frame's edge; `NotFound` for a missing kind or photo.
+    pub fn roller_kind_calibrate(
+        &self,
+        kind_id: i64,
+        photo_id: i64,
+        source: &dyn CalibrationSource,
+    ) -> Result<StudioView> {
+        let kind = self
+            .studio
+            .roller_kind(kind_id)?
+            .ok_or_else(|| Error::NotFound(format!("roller kind {kind_id}")))?;
+        self.store.photo(photo_id)?;
+        let (image, mask) = source.photo_analysis(photo_id)?;
+        let measure = source.measure_roller(&image, &mask);
+        let refused = if measure.mask_px == 0 {
+            Some("mask_px=0".to_owned())
+        } else {
+            measure
+                .touches_edge
+                .map(|side| format!("mask_px={} touches_edge={side}", measure.mask_px))
+        };
+        if let Some(detail) = refused {
+            tracing::warn!(
+                target: "psm::studio",
+                "calibration.refused what=roller reason=shoot_roller_alone kind={kind_id} photo={photo_id} {detail}"
+            );
+            return Err(Error::InvalidValue(SHOOT_ROLLER_ALONE.into()));
+        }
+        let mut params = kind.params.clone();
+        params.colour = measure.colour.clone();
+        params.shape = Some(ShapeParams {
+            outline: measure.outline.clone(),
+        });
+        let saved = self.studio.roller_kind_update(
+            kind_id,
+            &RollerKindDraft {
+                name: kind.name.clone(),
+                height_mm: kind.height_mm,
+                finders: kind.finders.clone(),
+                params,
+                threshold: Some(kind.threshold),
+            }
+            .checked()?,
+        )?;
+        let (hue, band, least) = match &measure.colour {
+            Some(c) => (
+                format!("{:.2}", measure.hue_centre),
+                format!("{:.2}..{:.2}", c.hue_from, c.hue_to),
+                format!("{:.3}", c.min_saturation),
+            ),
+            None => ("-".into(), "-".into(), "-".into()),
+        };
+        tracing::info!(
+            target: "psm::studio",
+            "calibration.roller kind={kind_id} rev={} photo={photo_id} hue={hue} band={band} min_sat={least} height_px={} mask_px={} outline_points={}",
+            saved.rev,
+            measure.height_px,
+            measure.mask_px,
+            measure.outline.len()
+        );
+        self.follow(saved.set_id, "calibration", false);
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    /// `contact_shadow_calibrate(photo_ids)` (MC-SR5 "Calibrate contact shadow", MC-SR10 §5):
+    /// three or more native photos of pieces without rollers → one `(radius at analysis size,
+    /// density)` saved as a new `studio_calibration` revision of the active set. Fewer than three
+    /// different photos → refused (`InvalidValue`, [`THREE_PHOTOS`]).
+    pub fn contact_shadow_calibrate(
+        &self,
+        photo_ids: &[i64],
+        source: &dyn CalibrationSource,
+    ) -> Result<StudioView> {
+        let mut ids: Vec<i64> = Vec::new();
+        for id in photo_ids {
+            if !ids.contains(id) {
+                ids.push(*id);
+            }
+        }
+        if ids.len() < 3 {
+            tracing::warn!(
+                target: "psm::studio",
+                "calibration.refused what=shadow reason=three_photos photos={}",
+                ids.len()
+            );
+            return Err(Error::InvalidValue(THREE_PHOTOS.into()));
+        }
+        let mut shots = Vec::with_capacity(ids.len());
+        for &id in &ids {
+            self.store.photo(id)?;
+            shots.push(source.photo_analysis(id)?);
+        }
+        let shadow = source.fit_contact_shadow(&shots);
+        let set = self.active_set()?;
+        let saved = self.studio.studio_calibration_add(set.id, &shadow)?;
+        let fit = shadow.fit.clone().unwrap_or_default();
+        let list = |values: Vec<String>| format!("[{}]", values.join(","));
+        tracing::info!(
+            target: "psm::studio",
+            "calibration.shadow rev={} photos={} contacts={} radius_px={:.3} density={:.4} rms={:.5} per_photo_rms={}",
+            saved.rev,
+            list(ids.iter().map(|id| id.to_string()).collect()),
+            fit.contacts,
+            shadow.radius_px,
+            shadow.density,
+            fit.rms,
+            list(fit.per_photo_rms.iter().map(|r| format!("{r:.5}")).collect())
+        );
+        self.follow(set.id, "calibration", false);
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    /// `reference_white_measure()` (MC-SR5 "Reference white", N14): the median linear colour of
+    /// the set region (its outline; the whole plate while it has none) on the active set's current
+    /// wide plate becomes the set's reference white (a set revision). Without a wide plate it is
+    /// refused (`InvalidValue`, [`WIDE_PLATE_FIRST`]): there is no shot plate to fall back on.
+    pub fn reference_white_measure(&self, source: &dyn CalibrationSource) -> Result<StudioView> {
+        let set = self.active_set()?;
+        let plates = self.studio.plates(set.id)?;
+        let Some(plate) = current_plate(&plates).and_then(|id| plates.iter().find(|p| p.id == id))
+        else {
+            tracing::warn!(
+                target: "psm::studio",
+                "calibration.refused what=white reason=wide_plate_first set={}",
+                set.id
+            );
+            return Err(Error::InvalidValue(WIDE_PLATE_FIRST.into()));
+        };
+        let image = source.plate_analysis(plate)?;
+        let (white, spread) = source.measure_white(&image, set.set_region.as_deref());
+        self.store_white(white, Some(plate.id), Some(spread))
     }
 
     pub fn set_outline(&self, points: Vec<[f64; 2]>) -> Result<StudioView> {

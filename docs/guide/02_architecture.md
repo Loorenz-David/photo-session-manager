@@ -427,7 +427,7 @@ merge, gate, acceptance, `choose_method` per region, `gap_per_foot` (the region'
 only a `roller`, never a `SetMark`), `column_shift` (full-resolution, rounded), the band and the zone
 (`zone`: regions dilated by 1 % of the long edge, square, ∪ the band under the piece, rows `lowest ..= lowest + gap
 + 1 %` over the feet's columns; with an untrusted mask the regions only, no shift), contact shadow parameters
-(density 0 until a calibration) and the status (first match: any reason → `check`; something rebuilt or shifted →
+(the set's newest `studio_calibration`, SC7; density 0 until one; a pinned row keeps the revision it was decided with) and the status (first match: any reason → `check`; something rebuilt or shifted →
 `applied`; else `none_found`). The shift runs only when every roller region and the strip it leaves have a method;
 otherwise `no_method`. Then the **after-arrival run**: one full-resolution `develop` on the lane thread, the pixels and
 the audit (a failure adds `outside_zone`), and only then the decision file `derived/…/cleanup-<key12>.json` (JSON
@@ -490,7 +490,7 @@ and `reverse` call `DevelopHook::classification_changed` after the commit for ea
 step changed; `place_arrival` returns the photos its placement reclassified), `set_changed` (`StudioService::follow_set`
 on a roller kind create/save/remove, the method order, reference white, the outline, the evening switch — only rows
 without an override — and `queue_following_registrations` on a new wide plate), `manual` (a person's action),
-`copied`, `became_native` (`calibration` is SC7's). A waiting job takes a person's cause over an automatic one. The
+`copied`, `became_native`, `calibration` (SC7's three calibrations; the typed white stays `set_changed`). A waiting job takes a person's cause over an automatic one. The
 lane's step first asks `integrations/studio::skip_reason` (`not_native`, `condition`, `deleted`, `disabled`, `pinned`
 unless the cause is `manual`/`reclassified`, `no_set`); a decision file that exists for the key is reused (no measure);
 a decision that ran records a `studio_cleanup` measure (`Readiness.cleanup_p95_ms`, last 200, not part of `ready`).
@@ -515,6 +515,31 @@ text carries it (`CheckReason::wording`).
 key= cause=`, `cleanup.skipped photo= why=`, up to 20 `cleanup.candidate photo= kind= box= hue_share= shape= height_px=
 verdict= why=` (then `cleanup.candidates_truncated`), `cleanup.method photo= region= method= mask=`, `cleanup.done
 photo= status= reasons=[…] found= ms= result=`; warnings `cleanup.audit_failed photo=` and `cleanup.failed photo=`.
+
+**Calibration and revisions (SC7; book `10L` MC-SR5, SRS3, SR17; `10M` MC-SR10 §5, MC-SR11 §3, §6; N14).** Three
+actions of `StudioService`, each one Tauri command whose whole body is `integrations/studio::{roller_kind_calibrate,
+contact_shadow_calibrate, reference_white_measure}` (ACTION; `services/studio.ts`). The service reads and measures through
+the `CalibrationSource` port (`services/studio.rs`), implemented by `integrations/studio::AppCalibration` (a native photo's
+stored analysis files via `photo_analysis`, the wide plate's analysis rendition, and the pixel work of
+`infra/imaging/studio/calibrate.rs`). *Calibrate roller* (`roller_kind_calibrate(kind_id, photo_id)`): on a shot of the roller
+alone (its Subject mask is the roller) `measure_roller` gives the hue band (median hue ± the spread holding 95 % of the
+pixels + 2°; least saturation 0.8 × the 5th percentile; none for a neutral roller), the outline (the mask's row-by-row
+contour from its bottom-centre, analysis px) and the pixel height; `params.colour` and `params.shape` are replaced through
+`roller_kind_update` (`rev` + 1; `height_mm`, finders, location and threshold unchanged). An empty mask or one touching an
+edge → `invalid_value` "Shoot the roller alone, fully in the frame". *Calibrate contact shadow*
+(`contact_shadow_calibrate(photo_ids)`): ≥ 3 different native photos (else "Choose at least three photos of pieces without
+rollers"); `fit_contact_shadow` fits `1 − density · g(d)` to the floor around each Subject-mask contact point (floor level
+= the median 120–160 px away; radius grid 1–40 px at analysis size, then ± 0.5 px finer; density in closed form) → a new
+`studio_calibration(set_id, rev, contact_shadow)` row (JSON `ContactShadow` with `fit {contacts, rms, per_photo_rms}`).
+`decide_photo` puts the newest revision (a pinned row: its own `calibration_rev`) into the decision key and the decisions'
+`contact_shadow` (radius scaled to full resolution; density only where there are feet) and writes `calibration_rev` on the
+row. *Reference white* (`reference_white_measure()`): the median linear colour of the set's outline (the whole plate while
+it has none) on the current wide plate → `studio_sets.reference_white` (set rev + 1); without a wide plate
+"Take the wide plate first, or set the white by hand" (the typed value stays `studio_set_reference_white`). Each is a new
+revision, so following rows get `calibration` jobs and are cleaned again; pinned rows keep theirs (MC-SR11 §6). Log
+(`psm::studio`): `calibration.roller kind= rev= photo= hue= band= min_sat= height_px= mask_px= outline_points=`,
+`calibration.shadow rev= photos=[…] contacts= radius_px= density= rms= per_photo_rms=[…]`, `calibration.white set= rev=
+plate=<id|typed> rgb= spread=`, and warnings `calibration.refused what=<roller|shadow|white> reason= …`.
 
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 

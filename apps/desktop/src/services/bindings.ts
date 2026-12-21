@@ -875,6 +875,25 @@ export const commands = {
 	 */
 	cleanupSetEnabled: (photoId: CommandId, on: boolean) => typedError<CleanupViewDto_Serialize, CommandError>(__TAURI_INVOKE("cleanup_set_enabled", { photoId, on })),
 	/**
+	 *  SC7 `roller_kind_calibrate(kind_id, photo_id)` (ACTION; book `10L` MC-SR5, SRS3): on a native
+	 *  photo of the roller alone, the kind's hue band and outline are measured and saved (`rev` + 1;
+	 *  `height_mm` unchanged). `invalid_value` "Shoot the roller alone, fully in the frame" when the
+	 *  photo's mask is empty or touches the frame's edge.
+	 */
+	rollerKindCalibrate: (kindId: CommandId, photoId: CommandId) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("roller_kind_calibrate", { kindId, photoId })),
+	/**
+	 *  SC7 `contact_shadow_calibrate(photo_ids)` (ACTION; MC-SR5, MC-SR10 §5): three or more native
+	 *  photos of pieces without rollers → a new contact-shadow calibration of the active set.
+	 *  `invalid_value` "Choose at least three photos of pieces without rollers" for fewer.
+	 */
+	contactShadowCalibrate: (photoIds: CommandId[]) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("contact_shadow_calibrate", { photoIds })),
+	/**
+	 *  SC7 `reference_white_measure()` (ACTION; MC-SR5, N14): the set region's median linear colour
+	 *  on the active set's wide plate becomes its reference white (a set revision). `invalid_value`
+	 *  "Take the wide plate first, or set the white by hand" without a wide plate.
+	 */
+	referenceWhiteMeasure: () => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("reference_white_measure")),
+	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
 	 */

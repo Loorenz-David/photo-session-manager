@@ -1032,5 +1032,13 @@ pub fn ensure_studio_tables(conn: &Connection) -> rusqlite::Result<()> {
         "CREATE INDEX IF NOT EXISTS photo_cleanup_following ON photo_cleanup(set_id, pinned)",
         [],
     )?;
+    // SC7 (master plan §4.4; book `10L` §Domain model, MC-SR5): each set's contact-shadow
+    // calibration, one row per revision (JSON `ContactShadow`, radius at analysis size).
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS studio_calibration (
+            set_id INTEGER NOT NULL, rev INTEGER NOT NULL, contact_shadow TEXT NOT NULL,
+            PRIMARY KEY(set_id, rev)
+        );",
+    )?;
     Ok(())
 }

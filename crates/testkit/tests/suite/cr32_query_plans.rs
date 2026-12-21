@@ -213,6 +213,10 @@ pub const SETTLED: &[(&str, &str)] = &[
         "session_changes",
         "deleted at publish: bounded by the open sessions",
     ),
+    (
+        "studio_calibration",
+        "a revision per contact-shadow calibration the owner runs on a set (SC7)",
+    ),
 ];
 
 /// DB1 (g): the kinds of a statement allowed to read a whole growing table.

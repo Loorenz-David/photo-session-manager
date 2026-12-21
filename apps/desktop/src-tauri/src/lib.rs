@@ -3921,6 +3921,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::templates::template_rule_shot_cleanup_set,
         commands::templates::template_rule_added_shot_cleanup_set,
         commands::studio::cleanup_set_enabled,
+        commands::studio::roller_kind_calibrate,
+        commands::studio::contact_shadow_calibrate,
+        commands::studio::reference_white_measure,
     ]))
 }
 

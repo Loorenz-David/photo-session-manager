@@ -82,3 +82,25 @@ export async function cleanupSetEnabled(photoId: number, on: boolean): Promise<C
 export async function onStudioChanged(handler: () => void): Promise<UnlistenFn> {
   return listen('studio_changed', () => handler());
 }
+
+/**
+ * SC7 `roller_kind_calibrate` (ACTION): on a native photo of the roller alone, the kind's hue band and outline are measured
+ * and saved (its `rev` moves on; `height_mm` unchanged). Refused "Shoot the roller alone, fully in the frame".
+ */
+export async function rollerKindCalibrate(kindId: number, photoId: number): Promise<StudioView> {
+  return unwrap(await commands.rollerKindCalibrate(kindId, photoId));
+}
+
+/**
+ * SC7 `contact_shadow_calibrate` (ACTION): three or more native photos of pieces without rollers → a new contact-shadow
+ * calibration of the active set. Refused "Choose at least three photos of pieces without rollers".
+ */
+export async function contactShadowCalibrate(photoIds: number[]): Promise<StudioView> {
+  return unwrap(await commands.contactShadowCalibrate(photoIds));
+}
+
+/**
+ * SC7 `reference_white_measure` (ACTION): the set region's median colour on the wide plate becomes the reference white.
+ * Refused "Take the wide plate first, or set the white by hand" (the white can always be typed: `studioSetReferenceWhite`).
+ */
+export async function referenceWhiteMeasure(): Promise<StudioView> { return unwrap(await commands.referenceWhiteMeasure()); }

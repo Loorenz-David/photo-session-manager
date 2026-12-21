@@ -778,12 +778,52 @@ pub struct Foot {
 }
 
 /// MC-SR10 §5: the contact shadow's parameters (from the set's calibration; none stored yet →
-/// density 0, no pixel operation). `radius_px` in full-resolution pixels; points at analysis size.
+/// density 0, no pixel operation). In a decision file `radius_px` is in full-resolution pixels and
+/// the points at analysis size; in a `studio_calibration` revision (SC7) `radius_px` is at
+/// analysis size, there are no points and `fit` says how well the fit went.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ContactShadow {
     pub density: f64,
     pub radius_px: f64,
     pub points: Vec<[f64; 2]>,
+    /// SC7: how the calibration's fit went (absent in a decision file).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<ShadowFit>,
+}
+
+/// SC7 (book `10L` MC-SR5, `10M` MC-SR10 §5): the residual of the contact-shadow fit — the
+/// contact points used, the RMS of `1 − density · g(d)` against the floor overall and per photo
+/// (so one odd photo shows).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ShadowFit {
+    pub contacts: u32,
+    pub rms: f64,
+    pub per_photo_rms: Vec<f64>,
+}
+
+/// SC7: one `studio_calibration` revision of a set (book `10L` §Domain model, MC-SR5).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StudioCalibration {
+    pub set_id: i64,
+    pub rev: i64,
+    pub contact_shadow: ContactShadow,
+}
+
+/// SC7 (book `10L` MC-SR5, SRS3): what `measure_roller` reads off a shot of a roller alone, its
+/// Subject mask being the roller. `colour` is `None` for a neutral roller (no hue to find it by:
+/// its shape finds it); `outline` is the mask's contour at analysis size relative to its
+/// bottom-centre (y up is negative, as `ShapeParams` holds it); `height_px` the mask's height at
+/// analysis size; `mask_px` its pixel count; `touches_edge` the first frame side the mask touches
+/// (`top`, `bottom`, `left`, `right`). The service refuses an empty mask or one that touches an
+/// edge.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RollerMeasure {
+    pub hue_centre: f64,
+    pub colour: Option<ColourParams>,
+    pub outline: Vec<[f64; 2]>,
+    pub height_px: u32,
+    pub mask_px: u64,
+    pub touches_edge: Option<&'static str>,
 }
 
 /// The wide plate's registration as the decisions used it (MC-SR10 §1 "registrations").

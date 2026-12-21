@@ -6,8 +6,9 @@ use crate::{
     Result,
     domain::develop::{AnalysisRendition, LinearFrame, Mask},
     domain::studio::{
-        ArmEnd, CleanupDecided, CleanupMark, PhotoCleanup, Plate, PlateArm, PlateId,
-        PlateRegistration, Region, RollerKind, RollerKindDraft, StudioCandidate, StudioSet,
+        ArmEnd, CleanupDecided, CleanupMark, ContactShadow, PhotoCleanup, Plate, PlateArm, PlateId,
+        PlateRegistration, Region, RollerKind, RollerKindDraft, StudioCalibration, StudioCandidate,
+        StudioSet,
     },
 };
 
@@ -157,4 +158,20 @@ pub trait StudioStore: Send + Sync {
         without_override: bool,
         at: i64,
     ) -> Result<usize>;
+
+    // ---- SC7 (book `10L` MC-SR5; `studio_calibration`)
+    /// A new `studio_calibration` revision of set `set_id` (its newest `rev` + 1, 1 for the first)
+    /// holding `contact_shadow`.
+    fn studio_calibration_add(
+        &self,
+        set_id: i64,
+        contact_shadow: &ContactShadow,
+    ) -> Result<StudioCalibration>;
+    /// Set `set_id`'s calibration revision `rev`, or its newest when `rev` is `None`; `None` when
+    /// there is none.
+    fn studio_calibration(
+        &self,
+        set_id: i64,
+        rev: Option<i64>,
+    ) -> Result<Option<StudioCalibration>>;
 }

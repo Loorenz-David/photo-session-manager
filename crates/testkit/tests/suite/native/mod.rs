@@ -16,3 +16,4 @@ pub mod sc3_finders;
 pub mod sc4_decisions;
 pub mod sc5_evening;
 pub mod sc6_rules;
+pub mod sc7_calibration;
