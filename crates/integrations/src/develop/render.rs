@@ -11,12 +11,13 @@ use super::DevelopRuntime;
 use psm_core::{
     Error, Result,
     domain::{
-        composition::{CompositionValues, Frame, OutputSlot},
-        develop::LanePurpose,
+        composition::{Composition, CompositionValues, Frame, OutputSlot},
+        develop::{LanePurpose, Warp},
     },
     mechanisms::{
         composition::{default_rect, turned_frame},
         develop::hash12,
+        perspective::perspective_frame,
     },
     ports::{
         clock::Clock,
@@ -83,9 +84,19 @@ impl NativeOutputs {
             // MC-ND11 §2: the identity of the engine the render runs on is recorded with it.
             let engine = serde_json::to_string(&self.lane.identity()?)
                 .map_err(|error| Error::InvalidData(error.to_string()))?;
-            let finished =
-                self.lane
-                    .render_now(photo_id, LanePurpose::Output, start.spec.clone())?;
+            // NE16 (MC-ND13 §5): with a perspective the engine warps the full-size develop into
+            // the perspective frame before its tonal stack; the framing below runs on that frame.
+            let finished = match self.warp_of(photo_id, &composition)? {
+                Some(warp) => self.lane.render_now_warp(
+                    photo_id,
+                    LanePurpose::Output,
+                    start.spec.clone(),
+                    warp,
+                )?,
+                None => self
+                    .lane
+                    .render_now(photo_id, LanePurpose::Output, start.spec.clone())?,
+            };
             // Projection L11: a photo without stored framing takes the default framing of the
             // finished frame (the RAW's oriented size).
             let values = composition.values().unwrap_or_else(|| {
@@ -140,5 +151,30 @@ impl NativeOutputs {
             engine: self.outputs.engine_of(&dest),
         };
         Ok((dest, composition.revision, made))
+    }
+
+    /// The output's warp (MC-ND13 §4–§5): `H` and the perspective frame's size from the stored
+    /// perspective, the RAW's oriented size and its `f35`; `None` without a perspective.
+    fn warp_of(&self, photo_id: i64, composition: &Composition) -> Result<Option<Warp>> {
+        let Some(perspective) = &composition.perspective else {
+            return Ok(None);
+        };
+        let mut info = None;
+        self.store.transaction(&mut |tx| {
+            info = tx.photo_develop(photo_id)?.and_then(|row| row.raw_info);
+            Ok(())
+        })?;
+        let info = info.ok_or(Error::FrameUnknown)?;
+        let source = Frame {
+            w: i64::from(info.width),
+            h: i64::from(info.height),
+        };
+        let pf =
+            perspective_frame(perspective, source, info.f35).ok_or(Error::PerspectiveInvalid)?;
+        Ok(Some(Warp {
+            h: pf.h,
+            width: pf.frame.w as u32,
+            height: pf.frame.h as u32,
+        }))
     }
 }

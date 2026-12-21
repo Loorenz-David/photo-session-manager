@@ -139,6 +139,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "state",
                 "review_reason",
                 "updated_at",
+                // NE16 (book `10M` MC-ND13 §2): the four-point perspective.
+                "perspective",
             ],
         ),
         (

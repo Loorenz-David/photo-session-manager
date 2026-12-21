@@ -34,6 +34,7 @@ fn render(raw: &Path, recipe: &ResolvedRecipe, purpose: RenderPurpose) -> Finish
                 studio_cleanup: "off".into(),
                 purpose,
                 mask: None,
+                warp: None,
             },
         )
         .unwrap()
@@ -195,6 +196,7 @@ fn ne7_c8a_adjusted_raw_repeats_within_one_eight_bit_level() {
             analysis_key: "real-raw-test".into(),
             mask,
         }),
+        warp: None,
     };
     let engine = AppleEngine::new().unwrap();
     let first = engine

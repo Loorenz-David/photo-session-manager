@@ -62,6 +62,8 @@ pub mod info;
 pub mod raw;
 #[cfg(target_os = "macos")]
 pub mod vision;
+#[cfg(target_os = "macos")]
+mod warp;
 
 pub use params::RAW_DECODER;
 use psm_core::{
@@ -77,7 +79,7 @@ use std::path::Path;
 
 /// Bumped by any change to a kernel, filter chain, stage order, interpolation, the neutral
 /// settings or a clean-up method (MC-ND11 §1).
-pub const DEVELOP_ENGINE_VERSION: u32 = 2;
+pub const DEVELOP_ENGINE_VERSION: u32 = 3;
 /// The Vision request and its revision, set explicitly (MC-ND11 §1).
 pub const VISION_REQUEST: &str = "VNGenerateForegroundInstanceMaskRequest@1";
 

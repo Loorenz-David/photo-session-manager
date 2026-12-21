@@ -208,6 +208,32 @@ pub struct Rect {
     pub w: f64,
     pub h: f64,
 }
+/// NE16 (book `10M` MC-ND13 §2): a native photo's four-point perspective. `points` are
+/// fractions (0…1) of the source frame before turns, ordered top-left, top-right, bottom-right,
+/// bottom-left of the rectangle as seen; `aspect` is the fine tune `t` (0.5…2.0, default 1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Perspective {
+    pub points: [[f64; 2]; 4],
+    pub aspect: f64,
+}
+impl Perspective {
+    /// The canonical form (stored in `compositions.perspective` and in the native fingerprint):
+    /// a JSON array of the eight coordinates in point order, then `aspect`; shortest round-trip
+    /// reals, `-0` written as `0` (MC-ND8 §5's rule for reals).
+    pub fn canonical(&self) -> String {
+        let [a, b, c, d] = self.points;
+        let values = [a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], self.aspect].map(|v| v + 0.0);
+        serde_json::to_string(&values).expect("a validated perspective is finite")
+    }
+    /// The inverse of [`Self::canonical`]; `None` for anything else.
+    pub fn from_canonical(text: &str) -> Option<Self> {
+        let v: [f64; 9] = serde_json::from_str(text).ok()?;
+        Some(Self {
+            points: [[v[0], v[1]], [v[2], v[3]], [v[4], v[5]], [v[6], v[7]]],
+            aspect: v[8],
+        })
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PixelRect {
     pub left: i64,
@@ -245,6 +271,8 @@ pub struct Composition {
     pub flip: Flip,
     pub straighten: f64,
     pub rect: Option<Rect>,
+    #[serde(default)]
+    pub perspective: Option<Perspective>,
     pub fingerprint: Option<Fingerprint>,
     pub origin: Origin,
     pub revision: i64,

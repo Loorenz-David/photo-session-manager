@@ -850,6 +850,19 @@ fn composition_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
                 })
             })
             .transpose()?,
+        // NE16: the canonical nine-number array (MC-ND13 §2, `Perspective::canonical`).
+        perspective: r
+            .get::<_, Option<String>>(20)?
+            .map(|text| {
+                psm_core::domain::composition::Perspective::from_canonical(&text).ok_or_else(|| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        20,
+                        rusqlite::types::Type::Text,
+                        format!("perspective {text}").into(),
+                    )
+                })
+            })
+            .transpose()?,
         fingerprint: fw
             .map(|w| -> rusqlite::Result<Fingerprint> {
                 let source: FrameSource = parse_enum(r.get(13)?)?;
@@ -888,7 +901,7 @@ fn composition_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
         updated_at: r.get(19)?,
     })
 }
-const COMPOSITION_SELECT: &str = "c.photo_id,c.kind,c.shape,c.orientation,c.quarter_turns,c.flip,c.straighten,c.x,c.y,c.w,c.h,c.frame_w,c.frame_h,c.frame_source,c.geometry,c.origin,c.revision,c.state,c.review_reason,c.updated_at FROM compositions c";
+const COMPOSITION_SELECT: &str = "c.photo_id,c.kind,c.shape,c.orientation,c.quarter_turns,c.flip,c.straighten,c.x,c.y,c.w,c.h,c.frame_w,c.frame_h,c.frame_source,c.geometry,c.origin,c.revision,c.state,c.review_reason,c.updated_at,c.perspective FROM compositions c";
 fn composition(conn: &Connection, photo_id: i64) -> Result<Composition> {
     conn.query_row(
         &format!("SELECT {COMPOSITION_SELECT} WHERE c.photo_id=?1"),
@@ -2414,7 +2427,7 @@ impl StoreTx for SqliteTx<'_> {
         // columns), never the native ones the read model serves.
         self.tx.execute("INSERT INTO photos(uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path) SELECT ?1,?2,?3,?4,?5,?6,?7,o.adjusted_preview_path,?8,?9,?10,?11,?12,?13,o.thumbnail_path FROM photos o WHERE o.id=?14", params![uid,target_session,photo.raw_path,photo.raw_hash,photo.integrity.as_str(),photo.provider_ref,photo.original_preview_path,photo.orientation,photo.classification.as_str(),position,photo.captured_at,photo.source.as_str(),photo.created_at,photo.id]).map_err(db)?;
         let id = self.tx.last_insert_rowid();
-        self.tx.execute("INSERT INTO compositions SELECT ?1,kind,shape,orientation,quarter_turns,flip,straighten,x,y,w,h,frame_w,frame_h,frame_source,geometry,origin,revision,state,review_reason,updated_at FROM compositions WHERE photo_id=?2", params![id,photo.id]).map_err(db)?;
+        self.tx.execute("INSERT INTO compositions SELECT ?1,kind,shape,orientation,quarter_turns,flip,straighten,x,y,w,h,frame_w,frame_h,frame_source,geometry,origin,revision,state,review_reason,updated_at,perspective FROM compositions WHERE photo_id=?2", params![id,photo.id]).map_err(db)?;
         // NE4 (PC-1, projection L10): the copy's develop row: the original's source, following,
         // generations 0 (NE6 copies the photo layer, look and by-hand mark, MC-ND9 §2).
         super::develop::insert_photo_develop(
@@ -3040,6 +3053,24 @@ impl StoreTx for SqliteTx<'_> {
         photo_id: i64,
     ) -> Result<Option<psm_core::domain::develop::PhotoDevelop>> {
         super::develop::photo_develop_read(&self.tx, photo_id)
+    }
+    /// NE16 (MC-ND13 §7–§8): the composition as `target` says (rect, frame, fingerprint,
+    /// perspective, origin, state), revision + 1, and its session's change counted as a framing
+    /// change is (10D MC-29: dirty when published).
+    fn save_perspective_composition(
+        &mut self,
+        target: &Composition,
+        at: i64,
+    ) -> Result<Composition> {
+        let frame = target.frame().ok_or(Error::FrameUnknown)?;
+        let rect = target.rect.ok_or(Error::FrameUnknown)?;
+        let fingerprint = target.fingerprint.as_ref().ok_or(Error::FrameUnknown)?;
+        let geometry = fingerprint_geometry_json(fingerprint)?;
+        let perspective = target.perspective.as_ref().map(|p| p.canonical());
+        self.tx.execute("UPDATE compositions SET x=?1,y=?2,w=?3,h=?4,frame_w=?5,frame_h=?6,frame_source=?7,geometry=?8,perspective=?9,origin=?10,revision=revision+1,state=?11,review_reason=?12,updated_at=?13 WHERE photo_id=?14", params![rect.x, rect.y, rect.w, rect.h, frame.w, frame.h, fingerprint.source.as_str(), geometry, perspective, target.origin.as_str(), target.state.as_str(), target.review_reason.map(|r| r.as_str()), at, target.photo_id]).map_err(db)?;
+        self.tx.execute("UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?1 WHERE id=(SELECT session_id FROM photos WHERE id=?2 AND classification!='deleted')", params![at, target.photo_id]).map_err(db)?;
+        self.tx.execute("INSERT INTO session_changes(session_id,seq,kind,raw_path,at) SELECT s.id,s.change_seq,'app',NULL,?1 FROM sessions s WHERE s.id=(SELECT session_id FROM photos WHERE id=?2 AND classification!='deleted')", params![at, target.photo_id]).map_err(db)?;
+        composition(&self.tx, target.photo_id)
     }
     fn set_photo_look(&mut self, photo_id: i64, look_id: Option<i64>) -> Result<()> {
         super::develop::set_look(&self.tx, photo_id, look_id)

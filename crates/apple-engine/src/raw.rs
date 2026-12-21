@@ -229,11 +229,26 @@ pub fn finish(frame: LinearFrame, request: &FinishRequest) -> Result<Finished> {
         let shared = context::shared()?;
         let kernels = &shared.kernels;
         let image = frame_image(&frame)?;
-        let bounds = rect(0.0, 0.0, frame.width, frame.height);
+        let source_bounds = rect(0.0, 0.0, frame.width, frame.height);
         let mask = request
             .mask
             .as_ref()
-            .map(|mask| crate::tonal::mask_image(mask, bounds));
+            .map(|mask| crate::tonal::mask_image(mask, source_bounds));
+        // NE16 (MC-ND13 §5): an output with a perspective warps the image and the mask with the
+        // same `H` before the tonal stack; everything after runs on the perspective frame.
+        let source = (frame.width, frame.height);
+        let (image, mask, bounds, width, height) = match &request.warp {
+            Some(warp) => (
+                crate::warp::apply(&image, source, warp)?,
+                mask.as_ref()
+                    .map(|mask| crate::warp::apply(mask, source, warp))
+                    .transpose()?,
+                rect(0.0, 0.0, warp.width, warp.height),
+                warp.width,
+                warp.height,
+            ),
+            None => (image, mask, source_bounds, frame.width, frame.height),
+        };
         let mut image = crate::tonal::apply_stack(
             kernels,
             &image,
@@ -263,8 +278,8 @@ pub fn finish(frame: LinearFrame, request: &FinishRequest) -> Result<Finished> {
             )?),
         };
         Ok(Finished {
-            width: frame.width,
-            height: frame.height,
+            width,
+            height,
             pixels,
         })
     })

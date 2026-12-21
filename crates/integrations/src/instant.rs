@@ -443,6 +443,43 @@ pub fn composition_reset(
     )
 }
 
+/// NE16 (book `10M` MC-ND13 §7–§8): a four-point change is one instant action (one history
+/// step in the service).
+pub fn perspective_set(
+    h: &AppHandles,
+    request_id: Option<String>,
+    photo_id: i64,
+    points: [[f64; 2]; 4],
+    aspect: f64,
+    revision: i64,
+) -> Result<Answered<Composition>, Refusal> {
+    act(
+        h,
+        "perspective_set",
+        session_of_photo(h, photo_id),
+        request_id,
+        || {
+            h.compositions
+                .set_perspective(photo_id, points, aspect, revision)
+        },
+    )
+}
+/// NE16: removing a photo's perspective, as [`perspective_set`].
+pub fn perspective_clear(
+    h: &AppHandles,
+    request_id: Option<String>,
+    photo_id: i64,
+    revision: i64,
+) -> Result<Answered<Composition>, Refusal> {
+    act(
+        h,
+        "perspective_clear",
+        session_of_photo(h, photo_id),
+        request_id,
+        || h.compositions.clear_perspective(photo_id, revision),
+    )
+}
+
 /// One photo `composition_apply` refused, with the reason.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ApplyRefused {

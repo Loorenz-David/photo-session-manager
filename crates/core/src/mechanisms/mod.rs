@@ -22,6 +22,7 @@ pub mod measuring;
 pub mod missing;
 pub mod name_key;
 pub mod naming;
+pub mod perspective;
 pub mod photo_numbers;
 pub mod position;
 pub mod property_rules;

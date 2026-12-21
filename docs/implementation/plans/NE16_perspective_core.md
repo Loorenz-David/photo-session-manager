@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # NE16 — Perspective core (book `10M` MC-ND13 §2–§8; `10K` ND5, ND10, MC-ND3; `10D` MC-27, MC-29)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, codex [run on Claude Opus: Codex out of usage]; `mechanisms/perspective.rs` + shared `perspective_cases.json`, `perspective_set`/`perspective_clear`, valid-region validation and default, outputs warped by both engines; 13 unit + 6 suite + 5 command + 1 Apple class-B tests on 20 rows; suite, clippy, fmt, typecheck, npm test green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -112,3 +112,43 @@ In `mechanisms/perspective.rs`: `validate_points` (§2), `surface_aspect` (§3),
 - A perspective is per photo and only for native photos; MC-ND13 §7's source-switch rows are NE12's.
 
 ## Review log
+
+### Implement r1 (2026-12-21, opus; the runner's Codex fallback)
+- **Start:** an interrupted Codex session (out of usage after 25 min) left an uncommitted partial tree; this session
+  reviewed it line by line and kept what held, rewrote `mechanisms/perspective.rs`, the case file, the service's
+  perspective path and every test, and fixed: angles measured in fractions (now source pixels), the frame box when the
+  horizon crosses the photo, the proposal's boxing (could exceed the frame), reset's turned/unturned region mix-up, the
+  registry order (`Error`, `collect_commands!`, `readGuard.ts`: appended at the end) and C7(b), which could not fail
+  when the mask ignored `H` (checked by breaking the fake's mask mapping on purpose, then restoring it).
+- **Built:** `Perspective {points, aspect}` on `Composition` (`compositions.perspective`, canonical nine-number array, also
+  the native fingerprint's `perspective`); `mechanisms/perspective.rs` (`validate_points`, `surface_aspect` by Zhang and
+  He with `f` from `f35`, `homography`, `perspective_frame`, `valid_region`, `rect_in_valid_region`, `default_rect_in`,
+  `map_rect_corners`, plus `turned_point`/`turned_region`); `validate_in`/`refit_rect_in`;
+  `CompositionService::set_perspective`/`clear_perspective` (one revision, one undo step `Perspective NN`, dirty via the
+  session change; default re-made or `needs_review` with the proposal); set/apply/reset validate in the valid region;
+  `FinishRequest.warp` through `DevelopLane::render_now_warp` from `NativeOutputs`; `apple-engine/src/warp.rs` (Core
+  Image's perspective transform on image and mask before the tonal stack, `DEVELOP_ENGINE_VERSION` 3); the fake warps by
+  inverse nearest-neighbour and samples the mask at the same source position; `SyntheticScene::with_surface`.
+- **Assumptions:** angles and area in source pixels; homography by the 8 × 8 direct solve (H₃₃ = 1, partial pivoting);
+  convex half-plane containment with signed distance ≥ −1e-6 × long side; when `H`'s horizon crosses the photo the frame
+  is the box of the valid region; §6 scale 1 = 10D's default size, bisection until the interval is ≤ 1e-4, straighten not
+  considered; the proposal maps the corners as seen (straighten included), boxes them clipped to the frame, refits, and
+  falls back to the region's default when nothing valid remains; a Capture One photo is refused with `invalid_value`;
+  setting the same perspective or clearing none saves nothing; Apple warp bilinear (Core Image's sampler); a copied photo
+  (05A copy) keeps its perspective with its frame.
+- **Deviations:** files beyond the list, each needed by a listed change: `domain/develop.rs` (`FinishRequest`, `Warp`,
+  `LaneRequest.warp` live there), `mechanisms/develop.rs`, `ports/store.rs`, `integrations/src/develop/mod.rs`,
+  `integrations/src/instant.rs`, `apple-engine/src/raw.rs`, `apple-engine/examples/develop_check.rs`,
+  `apple-engine/tests/engine/real_raw.rs`, `src-tauri/src/ne_tests.rs` (command rows, master plan §4.9),
+  `suite/p01_storage_identity.rs` (the declared column). C5's rows are command tests (`cargo test -p psm-desktop ne16`).
+  Task 6 says bicubic; the Apple warp is Core Image's perspective transform (task 7), which samples bilinearly (the
+  delegated interpolation choice).
+- **Notes (not fixed, outside the perimeter):** Back to template / template re-placement (`template_placement.rs`,
+  `history.rs` template restore) and Re-develop with a new decoder (`sqlite/develop.rs` `redevelop_frame`) remake a
+  default framing with plain `default_rect`, which on a photo with a perspective can reach outside the valid region.
+- **Gate:** `npm run build` ✓; `cargo test --workspace --no-fail-fast --exclude psm-testkit` 25 programs ok;
+  `cargo test -p psm-testkit --no-fail-fast` 2 968 passed, 33 failed: `p01_storage_identity::c1a` (the declared column,
+  updated, green), 29 camera tests in p50/p54/p55/p57/p60/p63 and `ucn_settings_log` ×3; those modules re-run alone pass
+  (71 + 3 tests; camera timing under full load, ucn = the baseline's descriptor issue, master plan §7.7); clippy ✓; fmt ✓; typecheck ✓; `npm test` 364
+  files / 2 514 tests ✓. Class B: `PSM_APPLE_TESTS=1 cargo test -p psm-apple-engine` 30 passed (NE16·C8(a) included).
+

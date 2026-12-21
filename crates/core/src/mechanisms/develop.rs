@@ -480,6 +480,7 @@ pub fn engine_requests(spec: &RenderSpec) -> (DevelopRequest, FinishRequest) {
             studio_cleanup: spec.studio_cleanup.clone(),
             purpose: spec.purpose,
             mask: None,
+            warp: None,
         },
     )
 }

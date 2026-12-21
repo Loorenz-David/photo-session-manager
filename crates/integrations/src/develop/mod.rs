@@ -120,6 +120,7 @@ fn render(
     engine: &dyn DevelopEngine,
     spec: &RenderSpec,
     mask: Option<MaskInput>,
+    warp: Option<psm_core::domain::develop::Warp>,
 ) -> Result<Finished> {
     let info = engine.raw_info(&spec.raw)?;
     let (width, height) = render_size(&info, spec.purpose);
@@ -130,6 +131,7 @@ fn render(
     }
     let (develop, mut finish) = engine_requests(spec);
     finish.mask = mask;
+    finish.warp = warp;
     let frame = engine.develop(&develop)?;
     engine.finish(frame, &finish)
 }
@@ -473,6 +475,7 @@ impl DevelopRuntime {
                 spec: None,
                 render_key: String::new(),
                 durable: true,
+                warp: None,
                 completion,
             });
         }
@@ -535,7 +538,7 @@ impl DevelopRuntime {
             } else {
                 None
             };
-            render(engine.as_ref(), &spec, mask)
+            render(engine.as_ref(), &spec, mask, request.warp.clone())
         })();
         if result.is_ok()
             && request.purpose == LanePurpose::Interactive
@@ -667,6 +670,34 @@ impl DevelopLane for DevelopRuntime {
         purpose: LanePurpose,
         spec: RenderSpec,
     ) -> Result<Finished> {
+        self.render_now_inner(photo_id, purpose, spec, None)
+    }
+    fn render_now_warp(
+        &self,
+        photo_id: i64,
+        purpose: LanePurpose,
+        spec: RenderSpec,
+        warp: psm_core::domain::develop::Warp,
+    ) -> Result<Finished> {
+        self.render_now_inner(photo_id, purpose, spec, Some(warp))
+    }
+    fn pump(&self) -> Result<bool> {
+        if self.started.load(Ordering::SeqCst) {
+            return Ok(false);
+        }
+        self.step()
+    }
+}
+
+impl DevelopRuntime {
+    /// `render_now` with an optional NE16 warp carried on the durable request.
+    fn render_now_inner(
+        &self,
+        photo_id: i64,
+        purpose: LanePurpose,
+        spec: RenderSpec,
+        warp: Option<psm_core::domain::develop::Warp>,
+    ) -> Result<Finished> {
         if *lock(&self.lane_thread) == Some(thread::current().id()) {
             return Err(Error::InvalidData(
                 "render_now is never called from the develop lane".into(),
@@ -682,6 +713,7 @@ impl DevelopLane for DevelopRuntime {
             }),
         );
         request.durable = true;
+        request.warp = warp;
         self.request(request);
         if !self.started.load(Ordering::SeqCst) {
             // No lane thread: serve the queue here, in order, up to and including this request.
@@ -697,13 +729,6 @@ impl DevelopLane for DevelopRuntime {
         receiver
             .recv()
             .unwrap_or_else(|_| Err(Error::InvalidData("render_now: no result".into())))
-    }
-
-    fn pump(&self) -> Result<bool> {
-        if self.started.load(Ordering::SeqCst) {
-            return Ok(false);
-        }
-        self.step()
     }
 }
 

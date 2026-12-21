@@ -3,10 +3,13 @@
 use crate::{apple, recipe};
 use psm_apple_engine::AppleEngine;
 use psm_apple_engine::{AppleAnalysis, raw::apply_linear_chain};
+use psm_core::domain::composition::{Frame, Perspective};
+use psm_core::domain::develop::Warp;
 use psm_core::domain::develop::{
     AnalysisRendition, FinishRequest, FinishedPixels, LinearFrame, LinearPixels, Mask, MaskInput,
     RenderPurpose, ResolvedBaseline, ResolvedRecipe,
 };
+use psm_core::mechanisms::perspective::perspective_frame;
 use psm_core::ports::develop::{Analysis, DevelopEngine};
 use serde_json::{Value, json};
 
@@ -154,12 +157,103 @@ fn finished(frame: LinearFrame, recipe: ResolvedRecipe, mask: Option<Mask>) -> V
         recipe,
         studio_cleanup: "off".into(),
         purpose: RenderPurpose::Preview,
+        warp: None,
     };
     let result = AppleEngine::new().unwrap().finish(frame, &request).unwrap();
     let FinishedPixels::Rgba8(bytes) = result.pixels else {
         panic!("expected rgba8")
     };
     bytes
+}
+
+/// NE16·C8(a) (class B; book `10M` MC-ND13 §4–§5): a drawn 240 × 160 frame holding a red
+/// quadrilateral; `H` from its corners. In the result the red fills the axis-aligned rectangle
+/// core computed (± 2 px at its edges), in a frame of the perspective frame's size.
+#[test]
+fn ne16_c8a_apple_warp_rectifies_a_drawn_quadrilateral() {
+    if !apple() {
+        return;
+    }
+    let (w, h) = (240u32, 160u32);
+    let perspective = Perspective {
+        points: [[0.15, 0.2], [0.85, 0.3], [0.75, 0.85], [0.3, 0.7]],
+        aspect: 1.0,
+    };
+    let source = Frame {
+        w: i64::from(w),
+        h: i64::from(h),
+    };
+    let pf = perspective_frame(&perspective, source, None).unwrap();
+    let q = perspective
+        .points
+        .map(|p| [p[0] * f64::from(w), p[1] * f64::from(h)]);
+    let inside = |x: f64, y: f64| {
+        (0..4).all(|i| {
+            let (a, b) = (q[i], q[(i + 1) % 4]);
+            (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0.0
+        })
+    };
+    let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let red = if inside(f64::from(x) + 0.5, f64::from(y) + 0.5) {
+                half(0.75)
+            } else {
+                0
+            };
+            pixels.extend([red, 0, 0, half(1.0)]);
+        }
+    }
+    let frame = LinearFrame {
+        width: w,
+        height: h,
+        pixels: LinearPixels::Rgba16Float(pixels),
+        white_balance: (5500, 0),
+    };
+    let request = FinishRequest {
+        recipe: recipe(&[]),
+        studio_cleanup: "off".into(),
+        purpose: RenderPurpose::Output,
+        mask: None,
+        warp: Some(Warp {
+            h: pf.h,
+            width: pf.frame.w as u32,
+            height: pf.frame.h as u32,
+        }),
+    };
+    let result = AppleEngine::new().unwrap().finish(frame, &request).unwrap();
+    assert_eq!(
+        (result.width, result.height),
+        (pf.frame.w as u32, pf.frame.h as u32)
+    );
+    let FinishedPixels::Rgba16(out) = result.pixels else {
+        panic!("an output is 16-bit");
+    };
+    let red = |x: u32, y: u32| {
+        let i = ((y * result.width + x) * 4) as usize;
+        out[i] > 30_000 && out[i + 1] < 5_000 && out[i + 2] < 5_000
+    };
+    let [left, top] = pf.rectangle[0];
+    let [right, bottom] = pf.rectangle[2];
+    // The rectangle is not centred vertically, so a flipped y would move it.
+    assert!((top - (f64::from(result.height) - bottom)).abs() > 5.0);
+    // Red inside the rectangle (2 px in from its edges), not red 2 px outside it.
+    for y in (top.ceil() as u32 + 2)..(bottom.floor() as u32 - 2) {
+        for x in (left.ceil() as u32 + 2)..(right.floor() as u32 - 2) {
+            assert!(red(x, y), "({x}, {y}) inside the rectangle is not red");
+        }
+    }
+    let (mid_x, mid_y) = (((left + right) / 2.0) as u32, ((top + bottom) / 2.0) as u32);
+    let row: Vec<u32> = (0..result.width).filter(|&x| red(x, mid_y)).collect();
+    let column: Vec<u32> = (0..result.height).filter(|&y| red(mid_x, y)).collect();
+    let (x0, x1) = (*row.first().unwrap(), *row.last().unwrap() + 1);
+    let (y0, y1) = (*column.first().unwrap(), *column.last().unwrap() + 1);
+    for (got, want) in [(x0, left), (x1, right), (y0, top), (y1, bottom)] {
+        assert!(
+            (f64::from(got) - want).abs() <= 2.0,
+            "edge {got} expected {want:.1}"
+        );
+    }
 }
 fn masked_recipe(layer: &str, id: &str, value: Value) -> ResolvedRecipe {
     let mut recipe = recipe(&[]);

@@ -130,6 +130,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 studio_cleanup: "off".into(),
                 purpose,
                 mask: mask_input.clone(),
+                warp: None,
             },
         )?;
         step(&format!("{label} finish"), started);

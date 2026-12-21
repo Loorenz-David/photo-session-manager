@@ -3893,6 +3893,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::develop::redevelop,
         commands::develop::readiness_get,
         commands::develop::readiness_mark_look_approved,
+        commands::compositions::perspective_set,
+        commands::compositions::perspective_clear,
     ]))
 }
 

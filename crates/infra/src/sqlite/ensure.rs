@@ -59,6 +59,11 @@ pub fn ensure_develop_tables(conn: &Connection) -> rusqlite::Result<()> {
             "ALTER TABLE sessions ADD COLUMN development_source TEXT NOT NULL DEFAULT 'capture_one';",
         )?;
     }
+    // NE16 (book `10M` MC-ND13 §2, master plan §4.4): a native photo's four-point perspective,
+    // the canonical nine-number JSON array (`Perspective::canonical`); NULL = none.
+    if !has_column(conn, "compositions", "perspective")? {
+        conn.execute_batch("ALTER TABLE compositions ADD COLUMN perspective TEXT;")?;
+    }
     Ok(())
 }
 

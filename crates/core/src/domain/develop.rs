@@ -226,6 +226,19 @@ pub struct FinishRequest {
     pub purpose: RenderPurpose,
     /// The one stored Subject mask for this analysis key, when a layer needs it.
     pub mask: Option<MaskInput>,
+    /// NE16 (MC-ND13 §5): an output's perspective, applied to the image and the mask before the
+    /// tonal stack; `None` for previews (they stay in the source frame, §1) and outputs without
+    /// one.
+    pub warp: Option<Warp>,
+}
+
+/// NE16: the perspective warp of one output (MC-ND13 §4): `h` maps full-size source pixels
+/// (top-left origin, `y` down) to perspective-frame pixels; `width × height` is that frame.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Warp {
+    pub h: [[f64; 3]; 3],
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -330,6 +343,8 @@ pub struct LaneRequest {
     pub render_key: String,
     /// Durable work (job rows, `render_now`) is never dropped and its result always delivered.
     pub durable: bool,
+    /// NE16: an output's perspective warp, handed to `finish` (never part of the render key).
+    pub warp: Option<Warp>,
     pub completion: DevelopCompletion,
 }
 
@@ -348,6 +363,7 @@ impl LaneRequest {
             spec: Some(spec),
             render_key: String::new(),
             durable: false,
+            warp: None,
             completion,
         }
     }

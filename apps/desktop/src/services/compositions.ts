@@ -1,10 +1,11 @@
-import { commands, type CompositionDto_Serialize, type CompositionValuesDto, type FrameDto } from './bindings';
+import { commands, type CompositionDto_Serialize, type CompositionValuesDto, type FrameDto, type PerspectiveDto } from './bindings';
 import type { Photo } from './photos';
 import { unwrap } from './sessions';
 
 /** A photo's composition as the backend returns it (10D MC-27; `rect`/`frame` are null until the first render). */
 export type Composition = CompositionDto_Serialize;
 export type Frame = FrameDto;
+export type Perspective = PerspectiveDto;
 /** Fractions of the turned, flipped, unstraightened frame (MC-27 §Values). */
 export type Rect = { x: number; y: number; w: number; h: number };
 /** What a save sends: the DTO with a materialised rect. */
@@ -100,3 +101,22 @@ export function composePreview(photo: Photo): { path: string; camera: boolean; q
 export const CAMERA_PREVIEW_NOTE = "Camera preview — Capture One's version is on its way";
 
 export const COMPOSE_WAITING = "Waiting for Capture One's full-frame preview";
+
+/**
+ * NE16 (book `10M` MC-ND13 §2, §7–§8): sets a native photo's four points (fractions of the source frame, top-left,
+ * top-right, bottom-right, bottom-left) and fine tune at the composition's `revision`. Refused with
+ * `perspective_invalid` for a point set the book refuses; resolves to the saved composition.
+ */
+export async function perspectiveSet(
+  photoId: number,
+  points: Perspective['points'],
+  aspect: number,
+  revision: number,
+  requestId?: string,
+): Promise<Composition> {
+  return unwrap(await commands.perspectiveSet(photoId, points, aspect, revision, requestId ?? null)).composition;
+}
+/** NE16: removes a photo's perspective at the composition's `revision`. */
+export async function perspectiveClear(photoId: number, revision: number, requestId?: string): Promise<Composition> {
+  return unwrap(await commands.perspectiveClear(photoId, revision, requestId ?? null)).composition;
+}

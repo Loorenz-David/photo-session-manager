@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE12)
+## Native development (NE1–NE16)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -267,6 +267,27 @@ it). Derived files (`derived/`, NE7's masks) are the storage kind `Derived`, cle
 (`budget_derived`, before `budget_master`); a pinned photo's mask is kept. **Health** hides the
 Capture One codes (`health.rs::CAPTURE_ONE_CODES`, `document*`) at report time while `development.source` is native and
 no unpinned Capture One photo exists (`DevelopService::capture_one_shown`, installed with `set_capture_one_shown`).
+
+**Four-point perspective (NE16; book `10M` MC-ND13).** A native photo's `Composition.perspective` holds four
+points (fractions of the source frame before turns: top-left, top-right, bottom-right, bottom-left) and an aspect fine
+tune; `compositions.perspective` stores its canonical nine-number JSON array, which is also the native fingerprint's
+`perspective`. `core/mechanisms/perspective.rs` is the arithmetic, all in source pixels: `validate_points` (convex,
+angles 20°…160°, area ≥ 5 %), `surface_aspect` (Zhang and He's whiteboard formula with `f` from the EXIF `f35`, else
+the side ratio), `homography`, `perspective_frame` (the quadrilateral mapped onto an area-preserving rectangle; the frame
+is the box of `H`(source frame) clipped to 3× the rectangle; the valid region is `H`(source frame) inside it),
+`rect_in_valid_region`, `default_rect_in` (largest default shape about the rectangle's centre) and `map_rect_corners`
+(a hand framing's proposal). **Order of maps:** source → `H` → perspective frame → turns/flip → straighten → rect; with
+a perspective the stored `frame` is the perspective frame and `validate_in` / `refit_rect_in` check against the valid
+region. `CompositionService::set_perspective` / `clear_perspective` (commands `perspective_set` / `perspective_clear`)
+save a new frame, fingerprint and rect as one revision and one undo step (`CompositionChange.before_full/after_full`;
+`StoreTx::save_perspective_composition`, which counts the session change so a published session turns dirty): a
+default framing is made again, a hand framing becomes `needs_review` (`geometry`) with the mapped, boxed, refitted
+proposal. Only native photos take one (else `invalid_value`); copy / paste / apply framing never carry it.
+**Outputs only are warped:** `NativeOutputs::warp_of` gives `FinishRequest.warp` (`H`, the frame's size) through
+`DevelopLane::render_now_warp`; the engine warps image and Subject mask with the same `H` before the tonal stack (Apple:
+Core Image's perspective transform, bilinear, `warp.rs`, `DEVELOP_ENGINE_VERSION` 3; fake: inverse nearest-neighbour)
+and `render_frame` frames the result. Previews, the analysis rendition and masks stay in the source frame, so the
+analysis key and mask files never change with a perspective (the editors draw the warp themselves, NE17).
 
 **Native readiness and Re-develop (NE14).** `develop_measures` keeps the newest 5,000 render observations of each kind (so interactive renders never push a failure or an arrival out): the
 first committed native preview of each photo (including a shadow preview) records photo creation to commit;

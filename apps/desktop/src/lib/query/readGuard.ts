@@ -137,6 +137,7 @@ export const CLASSES: ClassTable = {
     'setShotLook', 'setRuleShotLook', 'setAddedShotLook', // NE10: a template shot's look
     'sessionSourceSet', 'developNatively', // NE12: the source switches (MC-ND14 §2)
     'redevelop', 'readinessMarkLookApproved', // NE14: the person's actions
+    'perspectiveSet', 'perspectiveClear', // NE16: the four-point perspective (MC-ND13 §7–§8)
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',

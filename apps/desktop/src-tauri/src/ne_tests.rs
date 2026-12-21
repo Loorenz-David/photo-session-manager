@@ -948,3 +948,310 @@ mod ne10 {
         assert_ne!(rendered[0].1, rendered[1].1);
     }
 }
+
+// --- NE16 (book `10M` MC-ND13 §2, §6–§8, `10D` MC-29): `perspective_set` and
+// `perspective_clear` through Tauri's IPC ---
+
+mod ne16 {
+    use crate::{commands, state::AppState};
+    use psm_core::{
+        domain::{
+            composition::{Flip, Frame, Perspective, Rect, Shape},
+            photo::Classification,
+        },
+        mechanisms::{
+            canon::canon,
+            composition::refit_rect_in,
+            perspective::{
+                default_rect_in, map_rect_corners, perspective_frame, turned_point, turned_region,
+            },
+        },
+    };
+    use psm_testkit::{TestApp, fake_develop::SyntheticScene};
+    use serde_json::{Value, json};
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{
+        ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+        webview::InvokeRequest,
+    };
+
+    type Window = tauri::WebviewWindow<tauri::test::MockRuntime>;
+
+    /// The scene's size and the fake camera's 35 mm focal length.
+    const SOURCE: Frame = Frame { w: 600, h: 400 };
+    const F35: f64 = 35.0;
+    /// A convex point set §2 accepts (a sideboard front seen from the left and above).
+    const POINTS: [[f64; 2]; 4] = [[0.2, 0.25], [0.8, 0.2], [0.78, 0.75], [0.25, 0.72]];
+    /// The same set with the top-left point moved.
+    const MOVED: [[f64; 2]; 4] = [[0.15, 0.22], [0.8, 0.2], [0.78, 0.75], [0.25, 0.72]];
+
+    struct Ipc {
+        _dir: tempfile::TempDir,
+        _app: tauri::App<tauri::test::MockRuntime>,
+        window: Window,
+        photo: i64,
+        session: i64,
+    }
+
+    fn call(w: &Window, cmd: &str, args: Value) -> Result<Value, Value> {
+        get_ipc_response(
+            w,
+            InvokeRequest {
+                cmd: cmd.into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: InvokeBody::Json(args),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|body| match body {
+            InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+            InvokeResponseBody::Raw(_) => panic!("raw"),
+        })
+    }
+
+    /// One Main photo in session `K`, developed natively (`native`) or by Capture One; framed by
+    /// hand (`hand`: a free rect) or left at its default; the session published (`published`).
+    fn setup(native: bool, hand: bool, published: bool) -> Ipc {
+        let mut a = TestApp::with_fake_document().unwrap();
+        if native {
+            a.settings_set(&json!({"development": {"source": "native", "shadow_previews": false}}))
+                .unwrap();
+        }
+        let session = a
+            .items()
+            .create_local("K", "K", "Sideboard", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        let path = SyntheticScene::new(SOURCE.w as u32, SOURCE.h as u32)
+            .write(&a.capture_root().join("K"), "A")
+            .unwrap();
+        let raw = canon(&path).unwrap();
+        a.fake.add_image(&raw, &["A"], true);
+        a.watcher_event(&path).unwrap();
+        a.tick(1000).unwrap();
+        let conn = rusqlite::Connection::open(a.app.paths.db()).unwrap();
+        let photo: i64 = conn
+            .query_row("SELECT id FROM photos WHERE raw_path=?1", [raw], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        a.review().classify(photo, Classification::Main).unwrap();
+        if hand {
+            let mut values = a.composition(photo).unwrap().values().unwrap();
+            values.shape = Shape::Free;
+            values.rect = Rect {
+                x: 0.3,
+                y: 0.3,
+                w: 0.4,
+                h: 0.4,
+            };
+            a.app.compositions.set(photo, values).unwrap();
+        }
+        if published {
+            a.mark_published(session).unwrap();
+        }
+        let TestApp { dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::compositions::perspective_set,
+                commands::compositions::perspective_clear,
+                commands::history::history_undo,
+                commands::sessions::session_get,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let window = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        Ipc {
+            _dir: dir,
+            _app: tauri_app,
+            window,
+            photo,
+            session,
+        }
+    }
+    fn view(t: &Ipc) -> Value {
+        call(&t.window, "session_get", json!({"sessionId": t.session})).unwrap()
+    }
+    fn stored(t: &Ipc) -> Value {
+        view(t)["photos"][0]["composition"].clone()
+    }
+    fn revision(c: &Value) -> i64 {
+        c["revision"].as_i64().unwrap()
+    }
+    fn set(t: &Ipc, points: [[f64; 2]; 4], revision: i64) -> Result<Value, Value> {
+        call(
+            &t.window,
+            "perspective_set",
+            json!({"photoId": t.photo, "points": points, "aspect": 1.0, "revision": revision}),
+        )
+        .map(|answer| answer["composition"].clone())
+    }
+    fn clear(t: &Ipc, revision: i64) -> Value {
+        call(
+            &t.window,
+            "perspective_clear",
+            json!({"photoId": t.photo, "revision": revision}),
+        )
+        .unwrap()["composition"]
+            .clone()
+    }
+    fn rect_of(c: &Value) -> Rect {
+        serde_json::from_value(c["rect"].clone()).unwrap()
+    }
+    /// Equal to 1e-12: the IPC's JSON parse is not always the shortest round trip of an `f64`.
+    fn same(a: Rect, b: Rect) -> bool {
+        [(a.x, b.x), (a.y, b.y), (a.w, b.w), (a.h, b.h)]
+            .iter()
+            .all(|(p, q)| (p - q).abs() <= 1e-12)
+    }
+    fn frame(points: [[f64; 2]; 4]) -> psm_core::mechanisms::perspective::PerspectiveFrame {
+        perspective_frame(
+            &Perspective {
+                points,
+                aspect: 1.0,
+            },
+            SOURCE,
+            Some(F35),
+        )
+        .unwrap()
+    }
+    /// The default 1:1 framing of `points`' perspective frame (MC-ND13 §6).
+    fn default_in(points: [[f64; 2]; 4]) -> Rect {
+        let pf = frame(points);
+        default_rect_in(
+            psm_core::domain::composition::CompositionKind::Normal,
+            Shape::Square,
+            psm_core::domain::composition::Orientation::Named,
+            pf.frame,
+            &turned_region(&pf.valid, pf.frame, 0, Flip::None),
+            turned_point(pf.rectangle_centre(), pf.frame, 0, Flip::None),
+        )
+    }
+    /// §7 row 1's proposal for the hand framing `before` carried from `old` to `new`.
+    fn proposal(before: &Value, old: Option<[[f64; 2]; 4]>, new: Option<[[f64; 2]; 4]>) -> Rect {
+        let (old, new) = (old.map(frame), new.map(frame));
+        let mut values = psm_core::domain::composition::CompositionValues {
+            kind: psm_core::domain::composition::CompositionKind::Normal,
+            shape: Shape::Free,
+            orientation: psm_core::domain::composition::Orientation::Named,
+            quarter_turns: 0,
+            flip: Flip::None,
+            straighten: 0.0,
+            rect: rect_of(before),
+        };
+        values.rect = map_rect_corners(&values, old.as_ref(), new.as_ref(), SOURCE).unwrap();
+        let target = new.as_ref().map_or(SOURCE, |pf| pf.frame);
+        refit_rect_in(&values, target, new.as_ref().map(|pf| pf.valid.as_slice()))
+    }
+    /// A composition without the members every save moves (revision, time).
+    fn unversioned(c: &Value) -> Value {
+        let mut c = c.clone();
+        let o = c.as_object_mut().unwrap();
+        o.remove("revision");
+        o.remove("updated_at");
+        c
+    }
+
+    #[test]
+    fn ne16_c5a_set_on_a_default_framing_remakes_the_default_and_undoes_in_one_step() {
+        let t = setup(true, false, false);
+        let before = stored(&t);
+        let after = set(&t, POINTS, revision(&before)).unwrap();
+        assert_eq!(revision(&after), revision(&before) + 1);
+        assert_eq!(after["state"], "ok");
+        assert_eq!(after["origin"], "default");
+        assert_eq!(after["perspective"]["points"], json!(POINTS));
+        let pf = frame(POINTS);
+        assert_eq!(after["frame"], json!({"w": pf.frame.w, "h": pf.frame.h}));
+        assert!(same(rect_of(&after), default_in(POINTS)), "{after}");
+        call(&t.window, "history_undo", json!({"sessionId": t.session})).unwrap();
+        let undone = stored(&t);
+        assert_eq!(unversioned(&undone), unversioned(&before));
+        assert_eq!(revision(&undone), revision(&after) + 1);
+    }
+
+    #[test]
+    fn ne16_c5b_set_on_a_hand_framing_asks_for_review_with_the_mapped_proposal() {
+        let t = setup(true, true, false);
+        let before = stored(&t);
+        let after = set(&t, POINTS, revision(&before)).unwrap();
+        assert_eq!(after["state"], "needs_review");
+        assert_eq!(after["review_reason"], "geometry");
+        assert_eq!(after["origin"], "user");
+        assert!(
+            same(rect_of(&after), proposal(&before, None, Some(POINTS))),
+            "{after}"
+        );
+    }
+
+    #[test]
+    fn ne16_c5c_changing_and_clearing_follow_the_same_row() {
+        // origin = default: the default is made again in each new frame.
+        let t = setup(true, false, false);
+        let first = set(&t, POINTS, revision(&stored(&t))).unwrap();
+        let moved = set(&t, MOVED, revision(&first)).unwrap();
+        assert_eq!(moved["state"], "ok");
+        assert!(same(rect_of(&moved), default_in(MOVED)), "{moved}");
+        let cleared = clear(&t, revision(&moved));
+        assert!(cleared.get("perspective").is_none());
+        assert_eq!(cleared["frame"], json!({"w": SOURCE.w, "h": SOURCE.h}));
+        assert_eq!(cleared["state"], "ok");
+        let default = psm_core::mechanisms::composition::default_rect(
+            psm_core::domain::composition::CompositionKind::Normal,
+            Shape::Square,
+            psm_core::domain::composition::Orientation::Named,
+            SOURCE,
+        );
+        assert!(same(rect_of(&cleared), default), "{cleared}");
+        // origin = user: each change asks for review with its own proposal.
+        let t = setup(true, true, false);
+        let first = set(&t, POINTS, revision(&stored(&t))).unwrap();
+        let moved = set(&t, MOVED, revision(&first)).unwrap();
+        assert_eq!(moved["state"], "needs_review");
+        assert_eq!(moved["review_reason"], "geometry");
+        assert!(
+            same(rect_of(&moved), proposal(&first, Some(POINTS), Some(MOVED))),
+            "{moved}"
+        );
+        let cleared = clear(&t, revision(&moved));
+        assert_eq!(cleared["state"], "needs_review");
+        assert_eq!(cleared["review_reason"], "geometry");
+        assert!(
+            same(rect_of(&cleared), proposal(&moved, Some(MOVED), None)),
+            "{cleared}"
+        );
+    }
+
+    #[test]
+    fn ne16_c5d_refused_points_and_a_capture_one_photo_change_nothing() {
+        let t = setup(true, false, false);
+        let before = stored(&t);
+        // C1(b)'s self-crossing set: two points swapped.
+        let crossed = [[0.2, 0.25], [0.78, 0.75], [0.8, 0.2], [0.25, 0.72]];
+        let refused = set(&t, crossed, revision(&before)).unwrap_err();
+        assert_eq!(refused["code"], "perspective_invalid");
+        assert_eq!(stored(&t), before);
+
+        let c1 = setup(false, false, false);
+        let before = stored(&c1);
+        let refused = set(&c1, POINTS, revision(&before)).unwrap_err();
+        assert_eq!(refused["code"], "invalid_value");
+        assert_eq!(stored(&c1), before);
+    }
+
+    #[test]
+    fn ne16_c5e_a_perspective_change_makes_a_published_session_dirty() {
+        let t = setup(true, false, true);
+        assert_eq!(view(&t)["session"]["dirty"], false);
+        set(&t, POINTS, revision(&stored(&t))).unwrap();
+        assert_eq!(view(&t)["session"]["dirty"], true);
+    }
+}

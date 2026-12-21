@@ -269,6 +269,16 @@ pub fn inside_after_straighten(rect: Rect, turned: Frame, straighten: f64) -> bo
     true
 }
 pub fn validate(values: &CompositionValues, frame: Frame) -> std::result::Result<(), &'static str> {
+    validate_in(values, frame, None)
+}
+/// NE16 (book `10M` MC-ND13 §4): [`validate`] for a photo with a perspective: `valid_region`
+/// is the valid region in the turned and flipped frame (pixels); the rect must then lie inside
+/// it after straighten instead of inside the rotated image. `None` = [`validate`].
+pub fn validate_in(
+    values: &CompositionValues,
+    frame: Frame,
+    valid_region: Option<&[[f64; 2]]>,
+) -> std::result::Result<(), &'static str> {
     if values.quarter_turns > 3 {
         return Err("turns_range");
     }
@@ -303,7 +313,11 @@ pub fn validate(values: &CompositionValues, frame: Frame) -> std::result::Result
             return Err("split_ratio");
         }
     }
-    if values.straighten != 0.0 && !inside_after_straighten(r, t, values.straighten) {
+    if let Some(region) = valid_region {
+        if !crate::mechanisms::perspective::rect_in_valid_region(r, t, region, values.straighten) {
+            return Err("rect_outside");
+        }
+    } else if values.straighten != 0.0 && !inside_after_straighten(r, t, values.straighten) {
         return Err("rect_outside");
     }
     Ok(())
@@ -312,7 +326,15 @@ pub fn validate(values: &CompositionValues, frame: Frame) -> std::result::Result
 /// One's). Unchanged when it is still valid there; otherwise its locked ratio is re-applied in the
 /// new frame and it shrinks about its centre until it lies inside the image again.
 pub fn refit_rect(values: &CompositionValues, frame: Frame) -> Rect {
-    if validate(values, frame).is_ok() {
+    refit_rect_in(values, frame, None)
+}
+/// NE16: [`refit_rect`] inside a perspective's valid region (as [`validate_in`]).
+pub fn refit_rect_in(
+    values: &CompositionValues,
+    frame: Frame,
+    valid_region: Option<&[[f64; 2]]>,
+) -> Rect {
+    if validate_in(values, frame, valid_region).is_ok() {
         return values.rect;
     }
     let turned = turned_frame(frame, values.quarter_turns);
@@ -335,7 +357,7 @@ pub fn refit_rect(values: &CompositionValues, frame: Frame) -> Rect {
     let mut candidate = values.clone();
     for _ in 0..400 {
         candidate.rect = place(w, h);
-        if validate(&candidate, frame).is_ok() {
+        if validate_in(&candidate, frame, valid_region).is_ok() {
             return candidate.rect;
         }
         w *= 0.995;

@@ -1,0 +1,26 @@
+{
+ "about": "MC-ND13 §2-§6 cases shared by Rust (mechanisms/perspective.rs) and the editors (NE17). Points are fractions of `frame` (W x H, before turns), ordered top-left, top-right, bottom-right, bottom-left. Angles and areas are measured in source pixels. The projected set and every expected number were computed independently of this code (double precision, outside the repository) from the parameters each row states.",
+ "frame": {"w":9504,"h":6336},
+ "f35": 35.0,
+ "points": [
+  {"id":"convex_30","points":[[0.23148148148148148,0.23674242424242425],[0.7996632996632996,0.2840909090909091],[0.7680976430976431,0.8049242424242424],[0.17887205387205388,0.7417929292929293]],"accepted":true,"note":"convex, about 30 % of the frame, angles 84.7-96.0"},
+  {"id":"concave","points":[[0.23148148148148148,0.23674242424242425],[0.7996632996632996,0.2840909090909091],[0.5050505050505051,0.4734848484848485],[0.17887205387205388,0.7417929292929293]],"accepted":false,"note":"third point pushed inside"},
+  {"id":"crossed","points":[[0.23148148148148148,0.23674242424242425],[0.7680976430976431,0.8049242424242424],[0.7996632996632996,0.2840909090909091],[0.17887205387205388,0.7417929292929293]],"accepted":false,"note":"convex_30 with top-right and bottom-right swapped"},
+  {"id":"angle_19","points":[[0.6552601933918965,0.5322221003336831],[0.8627946127946128,0.4577020202020202],[0.8417508417508418,0.7891414141414141],[0.15782828282828282,0.7891414141414141]],"accepted":false,"note":"bottom-left angle 19 degrees, the others 85.8-158.3"},
+  {"id":"angle_161","points":[[0.15782828282828282,0.23674242424242425],[0.5260942760942761,0.23674242424242425],[0.8245534224324443,0.3908940125270628],[0.36826599326599324,0.8207070707070707]],"accepted":false,"note":"top-right angle 161 degrees, the others 51.1-86.3"},
+  {"id":"area_4_9","points":[[0.2,0.2],[0.69,0.2],[0.69,0.3],[0.2,0.3]],"accepted":false,"note":"4.9 % of the frame"},
+  {"id":"angle_20_160","points":[[0.10521885521885523,0.23674242424242425],[0.5260942760942761,0.23674242424242425],[0.8227144215443735,0.39868377998374466],[0.40183900066895256,0.39868377998374466]],"accepted":true,"note":"parallelogram with angles of exactly 20 and 160 degrees"},
+  {"id":"area_5","points":[[0.2,0.2],[0.7,0.2],[0.7,0.3],[0.2,0.3]],"accepted":true,"note":"exactly 5 % of the frame"}
+ ],
+ "aspect": {
+  "projected": {"points":[[0.2088506101323431,0.2321982545042775],[0.8103285628120114,0.20135596453936921],[0.7887405703902518,0.7413365277306617],[0.27437209910149385,0.7199429588251306]],"note":"a 1.5 : 1 rectangle tilted 25 degrees about the horizontal axis and 10 about the vertical, 2.6 widths from a 35 mm-equivalent lens, on the 9504 x 6336 frame"},
+  "expected": 1.5, "tolerance": 0.005, "fine_tune": 1.2,
+  "fallback_projected": 1.6125131661332008,
+  "parallel": {"points":[[0.21043771043771045,0.23674242424242425],[0.7891414141414141,0.24280269371334132],[0.7365319865319865,0.7575757575757576],[0.2735690235690236,0.7575757575757576]],"note":"top and bottom sides 0.4 degrees from parallel","fallback":1.4878903348399428}
+ },
+ "perspective_frame": {
+  "projected": {"aspect":1.5000000000000002,"rectangle":[5089.741798914936,3393.161199276624],"unclipped_box":[11231.118345252024,7606.339187205349],"expected_frame":[11232,7607]},
+  "strong_tilt": {"points":[[0.415,0.2],[0.585,0.2],[0.81,0.8],[0.19,0.8]],"frame":{"w":1000,"h":1000},"rectangle":[382.2182098359655,620.0646486772882],"unclipped_box":[19110.91049179826,7073.031814998512],"expected_frame":[1147,1286]}
+ },
+ "default_rect": {"shape":"square","grow":0.001,"note":"the largest 1:1 rect centred on the rectangle's centre inside the valid region (bisection on scale to 1e-4); growing its width and height by 0.001 of the frame leaves the region"}
+}

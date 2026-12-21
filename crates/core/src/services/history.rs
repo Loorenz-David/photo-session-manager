@@ -227,6 +227,11 @@ pub struct CompositionChange {
     pub photo_id: i64,
     pub before: (CompositionValues, Origin),
     pub after: (CompositionValues, Origin),
+    /// NE16 (MC-ND13 §8): a perspective step holds the whole composition before and after
+    /// (perspective, frame, fingerprint, rect, state); undo / redo writes it back as it was.
+    /// `None` for every other framing step.
+    pub before_full: Option<Composition>,
+    pub after_full: Option<Composition>,
 }
 /// One photo's state as a template step records it: place, `photo_places` row, composition
 /// (values with origin, or kind/shape/origin while the frame is unknown) and denial.
@@ -1052,6 +1057,20 @@ fn apply(
                         e
                     }
                 })?;
+                if let (Some(before), Some(after)) = (&change.before_full, &change.after_full) {
+                    let (expected, target) = if direction == Direction::Undone {
+                        (after, before)
+                    } else {
+                        (before, after)
+                    };
+                    if current.perspective != expected.perspective || current.rect != expected.rect
+                    {
+                        return Err(cannot(step, direction, "that photo already changed"));
+                    }
+                    tx.save_perspective_composition(target, at)?;
+                    changed_photos.push(change.photo_id);
+                    continue;
+                }
                 if current.state == CompositionState::NeedsReview {
                     return Err(cannot(
                         step,

@@ -341,6 +341,12 @@ pub trait StoreTx {
     // transaction (placement, Back to template, publish confirmation, undo / redo). ---
     /// The photo's develop row, `None` when it has none.
     fn photo_develop(&self, photo_id: i64) -> Result<Option<crate::domain::develop::PhotoDevelop>>;
+    /// Save a perspective and its new frame as one composition revision (MC-ND13 §7).
+    fn save_perspective_composition(
+        &mut self,
+        target: &Composition,
+        at: i64,
+    ) -> Result<Composition>;
     /// MC-ND9 §1: stamps the photo's look (placement); nothing else of the row changes.
     fn set_photo_look(
         &mut self,

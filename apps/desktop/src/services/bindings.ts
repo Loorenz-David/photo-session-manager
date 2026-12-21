@@ -792,6 +792,15 @@ export const commands = {
 	readinessGet: () => typedError<ReadinessDto_Serialize, CommandError>(__TAURI_INVOKE("readiness_get")),
 	readinessMarkLookApproved: (on: boolean) => typedError<ReadinessDto_Serialize, CommandError>(__TAURI_INVOKE("readiness_mark_look_approved", { on })),
 	/**
+	 *  NE16 (book `10M` MC-ND13 §2, §7–§8): sets a native photo's four points (fractions of the source
+	 *  frame, top-left, top-right, bottom-right, bottom-left) and fine tune at the composition's
+	 *  `revision`. Refused with `perspective_invalid` for a point set §2 refuses; the answer is the
+	 *  saved composition (revision + 1, one undo step).
+	 */
+	perspectiveSet: (photoId: CommandId, points: [([(number | null), (number | null)]), ([(number | null), (number | null)]), ([(number | null), (number | null)]), ([(number | null), (number | null)])], aspect: number | null, revision: CommandId, requestId: string | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("perspective_set", { photoId, points, aspect, revision, requestId })),
+	/**  NE16 (book `10M` MC-ND13 §7–§8): removes a photo's perspective at the composition's `revision`. */
+	perspectiveClear: (photoId: CommandId, revision: CommandId, requestId: string | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("perspective_clear", { photoId, revision, requestId })),
+	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
 	 */
@@ -1291,6 +1300,11 @@ export type CompositionDto_Deserialize = {
 	flip: string,
 	straighten: number | null,
 	rect?: RectDto | null,
+	/**
+	 *  NE16: the photo's perspective; absent when it has none. With one, `frame` is the
+	 *  perspective frame (MC-ND13 §4) and `rect` is measured in it.
+	 */
+	perspective?: PerspectiveDto | null,
 	frame?: FrameDto | null,
 	/**
 	 *  Where the frame came from: `camera`, `preview` or `master`. Null until a frame exists (P58: the camera preview
@@ -1313,6 +1327,11 @@ export type CompositionDto_Serialize = {
 	flip: string,
 	straighten: number | null,
 	rect: RectDto | null,
+	/**
+	 *  NE16: the photo's perspective; absent when it has none. With one, `frame` is the
+	 *  perspective frame (MC-ND13 §4) and `rect` is measured in it.
+	 */
+	perspective?: PerspectiveDto,
 	frame: FrameDto | null,
 	/**
 	 *  Where the frame came from: `camera`, `preview` or `master`. Null until a frame exists (P58: the camera preview
@@ -3729,6 +3748,15 @@ export type PeriodDto = {
 	by_source: SourceSpendDto[],
 	by_stage: StageSpendDto[],
 	earlier_micro_usd: number,
+};
+
+/**
+ *  NE16 (book `10M` MC-ND13 §2): a native photo's four points (fractions of the source frame,
+ *  top-left, top-right, bottom-right, bottom-left) and its aspect fine tune.
+ */
+export type PerspectiveDto = {
+	points: [([(number | null), (number | null)]), ([(number | null), (number | null)]), ([(number | null), (number | null)]), ([(number | null), (number | null)])],
+	aspect: number | null,
 };
 
 /**

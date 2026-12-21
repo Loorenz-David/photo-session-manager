@@ -5,7 +5,8 @@ use crate::{
 use psm_core::{
     Error,
     domain::composition::{
-        Composition, CompositionKind, CompositionValues, Flip, Frame, Orientation, Rect, Shape,
+        Composition, CompositionKind, CompositionValues, Flip, Frame, Orientation, Perspective,
+        Rect, Shape,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,21 @@ pub struct FrameDto {
     pub w: i64,
     #[specta(type = specta_typescript::Number)]
     pub h: i64,
+}
+/// NE16 (book `10M` MC-ND13 §2): a native photo's four points (fractions of the source frame,
+/// top-left, top-right, bottom-right, bottom-left) and its aspect fine tune.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct PerspectiveDto {
+    pub points: [[f64; 2]; 4],
+    pub aspect: f64,
+}
+impl From<Perspective> for PerspectiveDto {
+    fn from(value: Perspective) -> Self {
+        Self {
+            points: value.points,
+            aspect: value.aspect,
+        }
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct CompositionValuesDto {
@@ -168,6 +184,10 @@ pub struct CompositionDto {
     pub flip: String,
     pub straighten: f64,
     pub rect: Option<RectDto>,
+    /// NE16: the photo's perspective; absent when it has none. With one, `frame` is the
+    /// perspective frame (MC-ND13 §4) and `rect` is measured in it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub perspective: Option<PerspectiveDto>,
     pub frame: Option<FrameDto>,
     /// Where the frame came from: `camera`, `preview` or `master`. Null until a frame exists (P58: the camera preview
     /// is composable only while the frame came from it).
@@ -196,6 +216,7 @@ impl From<Composition> for CompositionDto {
                 w: r.w,
                 h: r.h,
             }),
+            perspective: c.perspective.clone().map(Into::into),
             frame: c.frame().map(|f| FrameDto { w: f.w, h: f.h }),
             frame_source: c.fingerprint.as_ref().map(|f| f.source.as_str().into()),
             origin: c.origin.as_str().into(),
@@ -334,6 +355,50 @@ pub async fn exposure_composition_reset(
             rev: answered.rev.unwrap_or_default(),
         })
         .map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
+}
+
+/// NE16 (book `10M` MC-ND13 §2, §7–§8): sets a native photo's four points (fractions of the source
+/// frame, top-left, top-right, bottom-right, bottom-left) and fine tune at the composition's
+/// `revision`. Refused with `perspective_invalid` for a point set §2 refuses; the answer is the
+/// saved composition (revision + 1, one undo step).
+#[tauri::command]
+#[specta::specta]
+pub async fn perspective_set(
+    state: State<'_, AppState>,
+    photo_id: CommandId,
+    points: [[f64; 2]; 4],
+    aspect: f64,
+    revision: CommandId,
+    request_id: Option<String>,
+) -> Result<CompositionAnswerDto, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        psm_integrations::instant::perspective_set(
+            &app, request_id, photo_id.0, points, aspect, revision.0,
+        )
+        .map(Into::into)
+        .map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
+}
+/// NE16 (book `10M` MC-ND13 §7–§8): removes a photo's perspective at the composition's `revision`.
+#[tauri::command]
+#[specta::specta]
+pub async fn perspective_clear(
+    state: State<'_, AppState>,
+    photo_id: CommandId,
+    revision: CommandId,
+    request_id: Option<String>,
+) -> Result<CompositionAnswerDto, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        psm_integrations::instant::perspective_clear(&app, request_id, photo_id.0, revision.0)
+            .map(Into::into)
+            .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?

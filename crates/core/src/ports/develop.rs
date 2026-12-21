@@ -35,6 +35,15 @@ pub trait DevelopLane: Send + Sync {
     /// thread, in order, up to and including its own request.
     fn render_now(&self, photo_id: i64, purpose: LanePurpose, spec: RenderSpec)
     -> Result<Finished>;
+    /// NE16 (MC-ND13 §5): [`Self::render_now`] for an output with a perspective: the engine's
+    /// `finish` warps the image and mask by `warp` before its tonal stack.
+    fn render_now_warp(
+        &self,
+        photo_id: i64,
+        purpose: LanePurpose,
+        spec: RenderSpec,
+        warp: crate::domain::develop::Warp,
+    ) -> Result<Finished>;
     /// Tests: serves one request (`false` when nothing was waiting). A no-op once the lane
     /// thread runs.
     fn pump(&self) -> Result<bool>;

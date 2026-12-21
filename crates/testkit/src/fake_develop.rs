@@ -14,6 +14,11 @@
 //!   control of the recipe's `develop` layer adds `value × 16` (of 65 535) to every channel. Then
 //!   linear to sRGB, 8-bit for a preview, 16-bit for an output.
 //!
+//! - NE16 `finish` with a `warp` (MC-ND13 §5): before the tonal arithmetic, each pixel of the
+//!   perspective frame takes the source pixel nearest to the inverse of `H` at its centre
+//!   (transparent black outside the source), and the Subject mask is sampled at that same source
+//!   position, so the mask follows `H`.
+//!
 //! So equal recipes give equal pixels and a different recipe gives different pixels.
 //!
 //! NE13 (projection L6): the PNG also carries an `eXIf` chunk before `IEND` (the EXIF a camera
@@ -26,7 +31,10 @@ use psm_core::{
         AnalysisRendition, DevelopRequest, EngineIdentity, FinishRequest, Finished, FinishedPixels,
         LinearFrame, LinearPixels, Mask, PREVIEW_LONG_EDGE, RawInfo, RenderPurpose,
     },
-    mechanisms::develop::engine_identity_canonical,
+    mechanisms::{
+        develop::engine_identity_canonical,
+        perspective::{Point, homography, inverse, map},
+    },
     ports::develop::{Analysis, DevelopEngine},
 };
 use serde_json::{Value, json};
@@ -204,6 +212,11 @@ struct SceneFacts {
     background: [u8; 3],
 }
 
+/// NE16: one painted surface of a [`SyntheticScene`]: its corners (fractions, top-left,
+/// top-right, bottom-right, bottom-left) and its quadrant colours (top-left, top-right,
+/// bottom-left, bottom-right).
+pub type Surface = ([[f64; 2]; 4], [[u8; 3]; 4]);
+
 /// A synthetic scene: a background colour with rectangular fields painted over it in order.
 #[derive(Debug, Clone)]
 pub struct SyntheticScene {
@@ -216,6 +229,9 @@ pub struct SyntheticScene {
     pub model: Option<String>,
     pub f35: Option<f64>,
     pub orientation: u32,
+    /// NE16: quadrilaterals painted after the fields, each as a 2 × 2 chequer in its own
+    /// coordinates: `(corners as fractions TL, TR, BR, BL; colours TL, TR, BL, BR quadrant)`.
+    pub surfaces: Vec<Surface>,
 }
 
 impl SyntheticScene {
@@ -230,7 +246,18 @@ impl SyntheticScene {
             model: Some("SCENE-1".into()),
             f35: Some(35.0),
             orientation: 1,
+            surfaces: Vec::new(),
         }
+    }
+
+    /// NE16: a surface seen in perspective: the quadrilateral `corners` (fractions of the scene,
+    /// top-left, top-right, bottom-right, bottom-left) painted as a 2 × 2 chequer of `colours`
+    /// (top-left, top-right, bottom-left, bottom-right quadrant of the surface itself), mapped
+    /// through the homography of the corners, so rectifying the corners gives four equal
+    /// axis-aligned quadrants.
+    pub fn with_surface(mut self, corners: [[f64; 2]; 4], colours: [[u8; 3]; 4]) -> Self {
+        self.surfaces.push((corners, colours));
+        self
     }
 
     /// A field painted over what is there.
@@ -248,6 +275,18 @@ impl SyntheticScene {
     }
 
     pub fn colour_at(&self, x: u32, y: u32) -> [u8; 3] {
+        let (w, h) = (f64::from(self.width), f64::from(self.height));
+        let centre = [f64::from(x) + 0.5, f64::from(y) + 0.5];
+        for (corners, colours) in self.surfaces.iter().rev() {
+            let unit = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+            let Some(g) = homography(corners.map(|c| [c[0] * w, c[1] * h]), unit) else {
+                continue;
+            };
+            let [u, v] = map(g, centre);
+            if (0.0..1.0).contains(&u) && (0.0..1.0).contains(&v) {
+                return colours[usize::from(v >= 0.5) * 2 + usize::from(u >= 0.5)];
+            }
+        }
         self.fields
             .iter()
             .rev()
@@ -283,6 +322,45 @@ impl SyntheticScene {
         std::fs::write(&path, bytes)?;
         Ok(path)
     }
+}
+
+/// NE16: the frame warped by `warp` (inverse nearest-neighbour mapping: each output pixel takes
+/// the source pixel nearest to `H⁻¹` of its centre; outside the source it stays transparent
+/// black) and the source position of every output pixel.
+fn warped(
+    frame: LinearFrame,
+    warp: &psm_core::domain::develop::Warp,
+) -> Result<(LinearFrame, Vec<Point>)> {
+    let inverse =
+        inverse(warp.h).ok_or_else(|| invalid("the perspective transform is singular"))?;
+    let LinearPixels::Rgba16Unorm(source) = &frame.pixels else {
+        return Err(invalid("the fake engine makes Rgba16Unorm frames"));
+    };
+    let (sw, sh) = (i64::from(frame.width), i64::from(frame.height));
+    let (w, h) = (warp.width as usize, warp.height as usize);
+    let mut pixels = vec![0u16; w * h * 4];
+    let mut sources = Vec::with_capacity(w * h);
+    for y in 0..h {
+        for x in 0..w {
+            let at = map(inverse, [x as f64 + 0.5, y as f64 + 0.5]);
+            sources.push(at);
+            let (sx, sy) = (at[0].floor() as i64, at[1].floor() as i64);
+            if (0..sw).contains(&sx) && (0..sh).contains(&sy) {
+                let from = ((sy * sw + sx) * 4) as usize;
+                let to = (y * w + x) * 4;
+                pixels[to..to + 4].copy_from_slice(&source[from..from + 4]);
+            }
+        }
+    }
+    Ok((
+        LinearFrame {
+            width: warp.width,
+            height: warp.height,
+            pixels: LinearPixels::Rgba16Unorm(pixels),
+            white_balance: frame.white_balance,
+        },
+        sources,
+    ))
 }
 
 /// A scene file's PNG bytes and its facts.
@@ -510,6 +588,15 @@ impl DevelopEngine for FakeDevelopEngine {
     }
 
     fn finish(&self, frame: LinearFrame, request: &FinishRequest) -> Result<Finished> {
+        let source_size = (frame.width, frame.height);
+        // NE16: the warp comes first; `sources` keeps each output pixel's source position.
+        let (frame, sources) = match &request.warp {
+            Some(warp) => {
+                let (frame, sources) = warped(frame, warp)?;
+                (frame, Some(sources))
+            }
+            None => (frame, None),
+        };
         let LinearPixels::Rgba16Unorm(linear) = frame.pixels else {
             return Err(invalid("the fake engine makes Rgba16Unorm frames"));
         };
@@ -537,11 +624,27 @@ impl DevelopEngine for FakeDevelopEngine {
             let mean = rgb.iter().sum::<f64>() / 3.0;
             let weight = request.mask.as_ref().map_or(0.0, |input| {
                 let mask = &input.mask;
-                let x = index as u32 % frame.width;
-                let y = index as u32 / frame.width;
-                let mx = (x as u64 * mask.width as u64 / frame.width as u64) as u32;
-                let my = (y as u64 * mask.height as u64 / frame.height as u64) as u32;
-                f64::from(mask.pixels[(my * mask.width + mx) as usize]) / 255.0
+                let (mx, my) = match &sources {
+                    None => {
+                        let x = index as u32 % frame.width;
+                        let y = index as u32 / frame.width;
+                        (
+                            (x as u64 * mask.width as u64 / frame.width as u64) as i64,
+                            (y as u64 * mask.height as u64 / frame.height as u64) as i64,
+                        )
+                    }
+                    Some(sources) => (
+                        (sources[index][0] * f64::from(mask.width) / f64::from(source_size.0))
+                            .floor() as i64,
+                        (sources[index][1] * f64::from(mask.height) / f64::from(source_size.1))
+                            .floor() as i64,
+                    ),
+                };
+                if mx < 0 || my < 0 || mx >= i64::from(mask.width) || my >= i64::from(mask.height) {
+                    0.0
+                } else {
+                    f64::from(mask.pixels[(my as u32 * mask.width + mx as u32) as usize]) / 255.0
+                }
             });
             let local = |layer: &psm_core::domain::develop::Layer, value: f64, mean: f64| {
                 let gain = 2f64.powf(number(layer, "exposure").unwrap_or(0.0) / 100.0);

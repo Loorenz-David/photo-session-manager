@@ -229,6 +229,11 @@ pub enum Error {
     /// absent; it is never developed natively without Develop natively.
     #[error("Capture One is needed to render this photo")]
     CaptureOneNeeded,
+    /// MC-ND13 §2 (NE16): the four points are not convex, have an interior angle outside
+    /// 20°…160°, cover less than 5 % of the frame, or the fine tune is outside 0.5…2.0; the
+    /// previous composition stays.
+    #[error("Those four points do not form a usable rectangle")]
+    PerspectiveInvalid,
 }
 
 impl Error {
@@ -393,6 +398,7 @@ impl Error {
             Error::NotSamePhoto => "not_same_photo",
             Error::LookInUse => "look_in_use",
             Error::CaptureOneNeeded => "capture_one_needed",
+            Error::PerspectiveInvalid => "perspective_invalid",
         };
         (code, data)
     }
