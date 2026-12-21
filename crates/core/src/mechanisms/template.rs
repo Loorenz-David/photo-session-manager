@@ -504,7 +504,7 @@ mod tests {
                 h: 0.6,
             },
         );
-        assert!(validate(&split, frame).is_ok());
+        assert!(validate(&split, frame, Default::default()).is_ok());
         let square = preset_values(
             &Presets {
                 split: false,

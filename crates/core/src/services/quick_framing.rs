@@ -167,8 +167,10 @@ impl QuickFraming<'_> {
             }
             // (b) the values validate on the quick frame (a reset's always do).
             if let (Some(frame), Some(values)) = (frame, values.as_ref()) {
-                validate(values, frame).map_err(|reason| Error::CompositionInvalid {
-                    reason: reason.into(),
+                validate(values, frame, Default::default()).map_err(|reason| {
+                    Error::CompositionInvalid {
+                        reason: reason.into(),
+                    }
                 })?;
             }
             let held_revision = row.as_ref().map_or(0, |r| r.revision);

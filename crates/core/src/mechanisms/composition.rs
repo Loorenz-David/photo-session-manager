@@ -17,7 +17,7 @@
 //! compare Capture One geometry to 1e-6 on reals, exact flip and amount, source
 //! orientation, and pixel dimensions only when both observations are masters.
 use crate::domain::composition::{
-    CompositionKind, CompositionValues, EditorGeometry, Fingerprint, Frame, FrameSource,
+    Allowance, CompositionKind, CompositionValues, EditorGeometry, Fingerprint, Frame, FrameSource,
     Orientation, Origin, PixelRect, Rect, ReviewReason, Shape,
 };
 
@@ -249,6 +249,15 @@ pub fn default_rect(
     }
 }
 pub fn inside_after_straighten(rect: Rect, turned: Frame, straighten: f64) -> bool {
+    inside_after_straighten_with_allowance(rect, turned, straighten, Allowance::default())
+}
+
+pub fn inside_after_straighten_with_allowance(
+    rect: Rect,
+    turned: Frame,
+    straighten: f64,
+    allowance: Allowance,
+) -> bool {
     let w = turned.w as f64;
     let h = turned.h as f64;
     let cx = w / 2.0;
@@ -261,15 +270,23 @@ pub fn inside_after_straighten(rect: Rect, turned: Frame, straighten: f64) -> bo
             let dy = py - cy;
             let sx = cx + cos * dx + sin * dy;
             let sy = cy - sin * dx + cos * dy;
-            if sx < -epsilon || sx > w + epsilon || sy < -epsilon || sy > h + epsilon {
+            if sx < -allowance.left * w - epsilon
+                || sx > (1.0 + allowance.right) * w + epsilon
+                || sy < -allowance.top * h - epsilon
+                || sy > (1.0 + allowance.bottom) * h + epsilon
+            {
                 return false;
             }
         }
     }
     true
 }
-pub fn validate(values: &CompositionValues, frame: Frame) -> std::result::Result<(), &'static str> {
-    validate_in(values, frame, None)
+pub fn validate(
+    values: &CompositionValues,
+    frame: Frame,
+    allowance: Allowance,
+) -> std::result::Result<(), &'static str> {
+    validate_in(values, frame, allowance, None)
 }
 /// NE16 (book `10M` MC-ND13 §4): [`validate`] for a photo with a perspective: `valid_region`
 /// is the valid region in the turned and flipped frame (pixels); the rect must then lie inside
@@ -277,6 +294,7 @@ pub fn validate(values: &CompositionValues, frame: Frame) -> std::result::Result
 pub fn validate_in(
     values: &CompositionValues,
     frame: Frame,
+    allowance: Allowance,
     valid_region: Option<&[[f64; 2]]>,
 ) -> std::result::Result<(), &'static str> {
     if values.quarter_turns > 3 {
@@ -286,15 +304,23 @@ pub fn validate_in(
         return Err("straighten_range");
     }
     let r = values.rect;
-    if [r.x, r.y, r.w, r.h]
-        .iter()
-        .any(|v| !v.is_finite() || !(0.0..=1.0).contains(v))
+    if [r.x, r.y, r.w, r.h].iter().any(|v| !v.is_finite())
+        || r.x < -allowance.left
+        || r.y < -allowance.top
+        || r.x > 1.0 + allowance.right
+        || r.y > 1.0 + allowance.bottom
+        || r.w > 1.0 + allowance.left + allowance.right
+        || r.h > 1.0 + allowance.top + allowance.bottom
         || r.w <= 0.0
         || r.h <= 0.0
     {
         return Err("fraction_range");
     }
-    if r.x + r.w > 1.0 + 1e-9 || r.y + r.h > 1.0 + 1e-9 {
+    if r.x < -allowance.left - 1e-9
+        || r.y < -allowance.top - 1e-9
+        || r.x + r.w > 1.0 + allowance.right + 1e-9
+        || r.y + r.h > 1.0 + allowance.bottom + 1e-9
+    {
         return Err("rect_outside");
     }
     let t = turned_frame(frame, values.quarter_turns);
@@ -317,7 +343,9 @@ pub fn validate_in(
         if !crate::mechanisms::perspective::rect_in_valid_region(r, t, region, values.straighten) {
             return Err("rect_outside");
         }
-    } else if values.straighten != 0.0 && !inside_after_straighten(r, t, values.straighten) {
+    } else if values.straighten != 0.0
+        && !inside_after_straighten_with_allowance(r, t, values.straighten, allowance)
+    {
         return Err("rect_outside");
     }
     Ok(())
@@ -334,7 +362,7 @@ pub fn refit_rect_in(
     frame: Frame,
     valid_region: Option<&[[f64; 2]]>,
 ) -> Rect {
-    if validate_in(values, frame, valid_region).is_ok() {
+    if validate_in(values, frame, Allowance::default(), valid_region).is_ok() {
         return values.rect;
     }
     let turned = turned_frame(frame, values.quarter_turns);
@@ -357,7 +385,7 @@ pub fn refit_rect_in(
     let mut candidate = values.clone();
     for _ in 0..400 {
         candidate.rect = place(w, h);
-        if validate_in(&candidate, frame, valid_region).is_ok() {
+        if validate_in(&candidate, frame, Allowance::default(), valid_region).is_ok() {
             return candidate.rect;
         }
         w *= 0.995;
@@ -534,13 +562,55 @@ mod tests {
     fn c1c_validate() {
         for c in cases().into_iter().filter(|c| c["op"] == "validate") {
             let i = &c["input"];
-            let result = validate(&parse(&i["values"]), parse(&i["frame"]));
+            let result = validate(
+                &parse(&i["values"]),
+                parse(&i["frame"]),
+                i["values"]["allowance"]
+                    .as_object()
+                    .map(|_| parse(&i["values"]["allowance"]))
+                    .unwrap_or_default(),
+            );
             let actual = result.err().unwrap_or("ok");
             assert_eq!(
                 actual,
                 c["expect"]["result"].as_str().unwrap(),
                 "{}",
                 c["id"]
+            );
+        }
+    }
+    #[test]
+    fn sc11_c2b_allowance_rows() {
+        for c in cases()
+            .into_iter()
+            .filter(|c| c["op"] == "allowance_validate")
+        {
+            let i = &c["input"];
+            let actual = validate(
+                &parse(&i["values"]),
+                parse(&i["frame"]),
+                parse(&i["values"]["allowance"]),
+            )
+            .err()
+            .unwrap_or("ok");
+            assert_eq!(
+                actual,
+                c["expect"]["result"].as_str().unwrap(),
+                "{}",
+                c["id"]
+            );
+        }
+    }
+    #[test]
+    fn sc11_c3_negative_pixel_origin() {
+        for c in cases()
+            .into_iter()
+            .filter(|c| c["op"] == "allowance_pixel_rect")
+        {
+            let i = &c["input"];
+            assert_eq!(
+                pixel_rect(parse(&i["rect"]), parse(&i["frame"])),
+                parse(&c["expect"])
             );
         }
     }

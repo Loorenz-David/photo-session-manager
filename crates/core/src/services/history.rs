@@ -1150,7 +1150,7 @@ fn apply(
                 } else {
                     &change.after
                 };
-                validate(&target.0, frame).map_err(|_| {
+                validate(&target.0, frame, Default::default()).map_err(|_| {
                     cannot(step, direction, "the framing no longer fits this photo")
                 })?;
                 let (_, changed) = tx.save_composition(change.photo_id, &target.0, target.1, at)?;

@@ -102,3 +102,21 @@ stays green), `apps/desktop/src/services/bindings.ts`, `crates/integrations/src/
   developed with the photo's values) came from SC4. The criteria count is unchanged.
 
 ## Review log
+
+- 2026-12-21 implement r1 (codex), BLOCKED before service/render integration. Built the per-side
+  allowance mechanism, allowance-aware validation and shared case rows, and retained the old
+  zero-allowance answers. Three plan-perimeter omissions prevent SC11·C3–C6: the studio pixel
+  stage runs in `crates/integrations/src/develop/mod.rs` (absent from Files expected to change);
+  transactional `needs_review` requires a new `StoreTx` operation in
+  `crates/core/src/ports/store.rs` and its `crates/infra/src/sqlite/store.rs` implementation
+  (neither is listed as an implementation file); and registration currently records a homography
+  but not the plate/photo analysis dimensions needed to calculate coverage, so its record and
+  SQLite persistence need a permitted change. These are semantic implementation edits, not
+  compiler-required construction edits. SC11·C7(a) is also incompatible with an unchanged
+  `apps/desktop/src/features/compose/__tests__/geometry.test.ts`: that test asserts exactly 13
+  `validate` rows and calls `validate(values, frame)` without a passed allowance. Adding a new
+  `validate` row made that test fail (expected 5 pixel cases, observed 6 on the first new pixel
+  row); the new rows are currently separate operations until the plan permits a test change.
+  Assumptions: allowance is four fractions on the turned frame; a missing margin has zero;
+  registration coverage is zero until a registered plate's extent can be measured. No full
+  closing gate was run because the phase is blocked and is not marked IMPLEMENTED.

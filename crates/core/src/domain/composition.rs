@@ -208,6 +208,15 @@ pub struct Rect {
     pub w: f64,
     pub h: f64,
 }
+/// How far a framing may extend beyond each edge of the turned frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Allowance {
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
+    pub bottom: f64,
+}
 /// NE16 (book `10M` MC-ND13 §2): a native photo's four-point perspective. `points` are
 /// fractions (0…1) of the source frame before turns, ordered top-left, top-right, bottom-right,
 /// bottom-left of the rectangle as seen; `aspect` is the fine tune `t` (0.5…2.0, default 1).

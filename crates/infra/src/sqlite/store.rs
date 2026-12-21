@@ -4136,7 +4136,9 @@ impl Store for SqliteStore {
             let (Some(values), Some(frame)) = (c.values(), c.frame()) else {
                 continue;
             };
-            if psm_core::mechanisms::composition::validate(&values, frame).is_ok() {
+            if psm_core::mechanisms::composition::validate(&values, frame, Default::default())
+                .is_ok()
+            {
                 continue;
             }
             let rect = psm_core::mechanisms::composition::refit_rect(&values, frame);

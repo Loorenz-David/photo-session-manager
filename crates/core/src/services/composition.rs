@@ -169,7 +169,7 @@ impl CompositionService {
         // MC-ND13 §4: with a perspective the rect must lie inside the valid region.
         let region = self.region_for(&current, values.quarter_turns, values.flip)?;
         let valid = region.as_ref().map(|(valid, _)| valid.as_slice());
-        if let Err(reason) = validate_in(&values, frame, valid) {
+        if let Err(reason) = validate_in(&values, frame, Default::default(), valid) {
             let made_on = made_on.map_or_else(|| "-".to_owned(), |f| format!("{}x{}", f.w, f.h));
             tracing::info!(
                 target: "psm::composition",
@@ -443,7 +443,7 @@ pub(crate) fn perspective_change(
             .filter(|rect| {
                 let mut check = values.clone();
                 check.rect = *rect;
-                validate_in(&check, frame, valid).is_ok()
+                validate_in(&check, frame, Default::default(), valid).is_ok()
             });
         target.rect = Some(proposal.unwrap_or_else(default));
         target.state = CompositionState::NeedsReview;
@@ -507,7 +507,7 @@ pub fn fitted(
     from: Option<Frame>,
     to: Frame,
 ) -> CompositionValues {
-    let Err(reason) = validate(values, to) else {
+    let Err(reason) = validate(values, to, Default::default()) else {
         return values.clone();
     };
     let rect = refit_rect(values, to);

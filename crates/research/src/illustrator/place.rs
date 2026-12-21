@@ -510,6 +510,7 @@ pub fn parse_framing(text: &str, size: (u32, u32)) -> Result<CompositionValues> 
             w: i64::from(size.0),
             h: i64::from(size.1),
         },
+        Default::default(),
     )
     .map_err(|code| Error::InvalidValue(format!("framing: {code}")))?;
     Ok(values)

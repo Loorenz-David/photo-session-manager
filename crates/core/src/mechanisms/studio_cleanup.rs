@@ -504,6 +504,99 @@ pub fn applies_to(
     }
 }
 
+/// MC-SR13 §1: a named margin is limited by the registered plate's reach, with a
+/// 15% continuation available even when no plate registers. Perspective has no
+/// outside area.
+pub fn allowance(
+    applies: bool,
+    margins: Option<&crate::domain::studio::Margins>,
+    has_perspective: bool,
+    coverage: crate::domain::composition::Allowance,
+) -> crate::domain::composition::Allowance {
+    use crate::domain::composition::Allowance;
+    if !applies || has_perspective {
+        return Allowance::default();
+    }
+    let Some(margins) = margins else {
+        return Allowance::default();
+    };
+    let side = |margin: Option<f64>, cover: f64| margin.unwrap_or(0.0).min(cover.max(0.15));
+    Allowance {
+        left: side(margins.left, coverage.left),
+        right: side(margins.right, coverage.right),
+        top: side(margins.top, coverage.top),
+        bottom: side(margins.bottom, coverage.bottom),
+    }
+}
+
+#[cfg(test)]
+mod sc11_allowance_tests {
+    use super::allowance;
+    use crate::domain::{composition::Allowance, studio::Margins};
+
+    fn margins(left: Option<f64>) -> Margins {
+        Margins {
+            left,
+            ..Margins::default()
+        }
+    }
+    fn cover(left: f64) -> Allowance {
+        Allowance {
+            left,
+            ..Allowance::default()
+        }
+    }
+    #[test]
+    fn sc11_c1a_plate_reaches_past_margin() {
+        assert_eq!(
+            allowance(true, Some(&margins(Some(0.3))), false, cover(0.4)).left,
+            0.3
+        );
+    }
+    #[test]
+    fn sc11_c1b_short_plate_uses_continuation() {
+        assert_eq!(
+            allowance(true, Some(&margins(Some(0.3))), false, cover(0.05)).left,
+            0.15
+        );
+    }
+    #[test]
+    fn sc11_c1c_no_registration_uses_continuation() {
+        assert_eq!(
+            allowance(true, Some(&margins(Some(0.3))), false, cover(0.0)).left,
+            0.15
+        );
+    }
+    #[test]
+    fn sc11_c1d_margin_caps_plate() {
+        assert_eq!(
+            allowance(true, Some(&margins(Some(0.1))), false, cover(0.4)).left,
+            0.1
+        );
+    }
+    #[test]
+    fn sc11_c1e_cleanup_off() {
+        assert_eq!(
+            allowance(false, Some(&margins(Some(0.3))), false, cover(0.4)).left,
+            0.0
+        );
+    }
+    #[test]
+    fn sc11_c1f_perspective() {
+        assert_eq!(
+            allowance(true, Some(&margins(Some(0.3))), true, cover(0.4)).left,
+            0.0
+        );
+    }
+    #[test]
+    fn sc11_c1g_unnamed_side() {
+        assert_eq!(
+            allowance(true, Some(&margins(None)), false, cover(0.4)).left,
+            0.0
+        );
+    }
+}
+
 /// What a decision run did, as MC-SR12 §1 reads it: whether a region was rebuilt, the piece
 /// shifted, the background evened or the set extended, and the reasons it recorded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

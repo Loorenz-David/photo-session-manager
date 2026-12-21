@@ -18,6 +18,8 @@ const GEOMETRY_TOLERANCE = 1e-6;
 export type Point = { x: number; y: number };
 export type Box = { left: number; top: number; width: number; height: number };
 export type PixelRect = { left: number; top: number; width: number; height: number };
+export type Allowance = { left: number; right: number; top: number; bottom: number };
+const ZERO_ALLOWANCE: Allowance = { left: 0, right: 0, top: 0, bottom: 0 };
 /** Capture One's geometry as the adapter reads it (opaque values, H7). */
 export type EditorGeometry = { rotation: number; flip: string; keystoneVertical: number; keystoneHorizontal: number; keystoneAmount: number };
 export type FrameSource = 'preview' | 'master';
@@ -76,7 +78,7 @@ export function defaultRect(kind: string, shape: string, orientation: string, tu
 }
 
 /** Every rect corner's source point `s = c + R(−θ)(p − c)` lies inside the frame (ε = 1e-6 · max(W, H)). */
-export function insideAfterStraighten(rect: Rect, turned: Frame, straighten: number): boolean {
+export function insideAfterStraighten(rect: Rect, turned: Frame, straighten: number, allowance: Allowance = ZERO_ALLOWANCE): boolean {
   const w = turned.w;
   const h = turned.h;
   const cx = w / 2;
@@ -91,20 +93,20 @@ export function insideAfterStraighten(rect: Rect, turned: Frame, straighten: num
       const dy = py - cy;
       const sx = cx + cos * dx + sin * dy;
       const sy = cy - sin * dx + cos * dy;
-      if (sx < -epsilon || sx > w + epsilon || sy < -epsilon || sy > h + epsilon) return false;
+      if (sx < -allowance.left * w - epsilon || sx > (1 + allowance.right) * w + epsilon || sy < -allowance.top * h - epsilon || sy > (1 + allowance.bottom) * h + epsilon) return false;
     }
   }
   return true;
 }
 
 /** The first failing reason in the contract's order, or null when the values are valid. */
-export function validate(values: CompositionValues, frame: Frame): string | null {
+export function validate(values: CompositionValues, frame: Frame, allowance: Allowance = (values as CompositionValues & { allowance?: Allowance }).allowance ?? ZERO_ALLOWANCE): string | null {
   if (values.quarter_turns > 3) return 'turns_range';
   const straighten = values.straighten ?? 0;
   if (!Number.isFinite(straighten) || Math.abs(straighten) > 45) return 'straighten_range';
   const r = values.rect;
-  if ([r.x, r.y, r.w, r.h].some(v => !Number.isFinite(v) || v < 0 || v > 1) || r.w <= 0 || r.h <= 0) return 'fraction_range';
-  if (r.x + r.w > 1 + 1e-9 || r.y + r.h > 1 + 1e-9) return 'rect_outside';
+  if ([r.x, r.y, r.w, r.h].some(v => !Number.isFinite(v)) || r.x < -allowance.left || r.y < -allowance.top || r.x > 1 + allowance.right || r.y > 1 + allowance.bottom || r.w <= 0 || r.h <= 0 || r.w > 1 + allowance.left + allowance.right || r.h > 1 + allowance.top + allowance.bottom) return 'fraction_range';
+  if (r.x + r.w > 1 + allowance.right + 1e-9 || r.y + r.h > 1 + allowance.bottom + 1e-9) return 'rect_outside';
   const t = turnedFrame(frame, values.quarter_turns);
   if (Math.min(r.w * t.w, r.h * t.h) < MIN_RECT_FRACTION * Math.min(t.w, t.h)) return 'rect_too_small';
   const ratio = shapeRatio(values.kind, values.shape, values.orientation, t);
@@ -112,7 +114,7 @@ export function validate(values: CompositionValues, frame: Frame): string | null
     if (values.kind === 'normal' && Math.abs(r.w * t.w - ratio * r.h * t.h) > 1) return 'off_shape';
     if (values.kind === 'split' && Math.abs(r.w * t.w - 2 * r.h * t.h) > 1) return 'split_ratio';
   }
-  if (straighten !== 0 && !insideAfterStraighten(r, t, straighten)) return 'rect_outside';
+  if (straighten !== 0 && !insideAfterStraighten(r, t, straighten, allowance)) return 'rect_outside';
   return null;
 }
 
