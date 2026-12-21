@@ -8,7 +8,7 @@ depends_on: [NE15_source_screens, NE16_perspective_core]
 ---
 # NE17 — Perspective in Compose (book `10K` §What the photographer gets 3, §Design 1, ND10; `10M` MC-ND13 §1, §4–§5)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus: fix 1 — F1 resolved: `PhoneComposition.perspective` (serialized only when present) filled from the stored composition in the photo builder, `None` for quick framing; C6(b) `TestApp` test `ne17_phone_perspective` green; phone suite modules 212 passed, clippy, fmt, typecheck green)
+**Tracker:** APPROVED (2026-12-21, opus: re-review r2 — F1 resolved: the phone feed carries the stored perspective, absent without one; C6(b) test bites; core lib 367, phone modules 212, clippy, fmt, typecheck green; no remaining findings)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE15_source_screens.md` and `plans/NE16_perspective_core.md` read APPROVED.)
@@ -197,3 +197,15 @@ case-file arithmetic).
   `… --test suite -- phone cr16_ lv10_ ne17_` 212 passed; `cargo clippy -p psm-core -p psm-testkit --all-targets
   -- -D warnings` clean; `cargo fmt --all --check` clean; `npm run typecheck` exit 0. No shared code changed, so no
   full suite.
+
+### Re-review r2 (2026-12-21, opus; APPROVED)
+- **Perimeter.** `93e1bc5c` touches 4 files, all within F1's allowed list (`phone_view.rs`, the new
+  `ne17_phone_perspective.rs` + `mod` line, this plan's Tracker/Review log); HEAD differs only by runner docs.
+- **Checks (reviewer, HEAD `0660d886`).** `ne17_phone_perspective::` 1 passed; `psm-core --lib` 367 passed; suite
+  `phone cr16_ lv10_` 212 passed; clippy `-D warnings` clean; `fmt --check` clean; `npm run typecheck` exit 0.
+- **F1 → resolved.** The photo builder sends `perspective` in the same arm as `rect` and the fingerprint `frame` (the
+  perspective frame after NE16's `set_perspective`), so the phone's rect, frame and warp share one space (MC-ND13 §5);
+  quick framing `None`; wire shape matches `api.ts`. The C6(b) test fails if the fill or the `skip_serializing_if` is
+  dropped. Only two constructors of `PhoneComposition` exist; both set the field.
+- **Backlog r1 note 1 answered** (`full_frame` admits a natively developed photo). Notes 2–4 stay with their r1
+  carry-forward. No triage needed.
