@@ -8,7 +8,7 @@ depends_on: [NE12_native_source]
 ---
 # NE13 — Native outputs (book `10M` MC-ND10 §1–§3, MC-ND9 §5–§7; `10K` NS5, NS6, §What the photographer gets 6; M-ND7)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex; native outputs rendered from the RAW through the lane and `render_frame`, no master, cached by output render key; 07B/publish on `DevelopService::generations`; derived files budget-cleared before masters; `ne13_outputs::` 15/15 + unit `mc_nd10_native_output_name`; workspace suite, clippy, fmt, build, typecheck, npm test green)
+**Tracker:** APPROVED (2026-12-21, opus; review r1 APPROVED_WITH_NOTES: perimeter = the 19 declared paths (`9a033bee`); `ne13_outputs::` 15/15, related export/publish/storage/native modules 283/283, core+infra+integrations unit tests, clippy, fmt green (reviewer run, code tree `9a033bee`); all 15 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; no assumption contradicts the book; 2 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE12_native_source.md` reads APPROVED.)
@@ -187,3 +187,29 @@ only the purpose; the fake's `Output` purpose is the full size, so C1(a) asserts
 `ports/develop.rs` and `sqlite/develop.rs` needed no change. The full suite run was detached by the tool after 10
 minutes; its 19 process-spawning failures ("Bad file descriptor": `p54`, `p55`, `p57`, `p60`, `p63`,
 `ucn_settings_log`) passed when re-run in the foreground (32/32).
+
+### 2026-12-21 · review r1 (opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat 9a033bee` = the handoff's 19 declared paths (16 code/test files, 2 guide files, the plan's
+Tracker line and Review log); no extra or missing path; tree since = pipeline docs only.
+**Checks (reviewer run, code tree `9a033bee`).** `--test suite -- native::ne13_outputs::` 15/15; `native::` + `p09`,
+`p13`, `p14`, `p29`, `p30`, `p61`, `p62`, `p69`, `a10` 283/283; `psm-core`/`psm-infra`/`psm-integrations --lib` green
+(incl. `mc_nd10_native_output_name`); clippy `-D warnings` and fmt clean. No UI file changed; the implementer's full
+stamp (workspace, npm build/test, typecheck) stands, its 19 detached-spawn failures re-run green in the foreground.
+**Verified correct.** `render_frame`/`render_output` share `render_samples` (channels 3 or 4, alpha skipped; linearised in
+place, L8); C2(a) byte-equality on the same samples. Native branch: `begin_target` short-circuits native targets before the
+master branch and the editor wait (L16); `output_start` resolves without queueing (pinned keeps its stored recipe),
+key = `render_key(hash, "off", Output)` (L10); cache hit copies by name, miss queues one `render_output` with
+`native: true`; job renders through `render_now(…, Output, …)`, default framing from the finished size (L11), metadata
+from `read_master(raw)` (L6), temp + rename commit, engine sidecar, prune of older keys incl. sidecars. PC-4:
+`DevelopService::generations` feeds the run's `retouch_gens` (→ `replacement_candidates`, link `retouch_gen`), the
+manifest `adjusted_gen` and `staging_current` (L3); a native person's change bumps `retouch_gen` + `change_seq`
+(`commit_in`), look/baseline/session-layer changes re-resolve following photos eagerly (`propagate`), so the
+`adjusted` comparison holds. NE12's refusal removed. Storage: `Derived` between `PreviewExport` and `Master` (L2),
+budget-only `budget_derived`, pinned masks excluded at scan and re-checked at deletion, `allowed` limited to `derived/`,
+three item walks extended. Tests: each row observed at its boundary and fails on a wrong outcome (C1(b) threshold
+excludes blue and the edge; C3(c) pinned photo follows the look so propagation would rename it; C4(a) p1/p3 carry
+`retouch_gen > 0`; C6(a) counts engine starts and job rows; C7(a) `fail_all` with an empty op list; C8(a) exact
+order). H1–H8 hold (derived deletion bounded to `derived/`; RAW untouched; no Tauri in core).
+**Notes (backlog).** (1) `staging_current` compares `adjusted` only for native photos though the manifest carries
+`render_key` (safe while resolves are eager) → NE16. (2) The storage report has no derived bytes → NE14.
+
