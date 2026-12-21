@@ -2,7 +2,7 @@
 phase: SC4_decisions_and_audit
 title: Decisions and pixels — the cached decision file and its key, the zone, the per-column shift, the contact shadow, the audit that drops a clean-up, and the clean-up stage inside every render
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED, no owner cards; L1–L19, F1–F9 folded in Amendments v2 by the orchestrator; no new round)
 implementer: default
 depends_on: [SC3_finders_and_methods]
 ---
@@ -119,5 +119,75 @@ regions rebuilt (`surround`), but the location gate, the shift and the contact s
 Background layers are not applied, and the status gains `mask_untrusted` (Check clean-up).
 Apply §8 in the decisions: with `mask_untrusted`, no shift and no contact shadow; the audit protects what lies
 outside the roller regions; add one row for it.
+
+## Amendments v2 (projection r0, 2026-12-21; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_SC4_decisions_and_audit_projection_r0.md` (L1–L19, F1–F9; no owner cards).
+Every proposed routing is accepted; the binding wording:
+
+- **L1 (N16 row).** New row **SC4·C3(d)**: boundary `TestApp` output; input a close-up on a plain floor whose Subject mask
+  touches two frame sides, one violet roller under it; outcome `status = check`, `reasons = [mask_untrusted]`; no
+  roller-colour pixel remains in the roller region; every output pixel outside the accepted roller regions dilated by
+  1 % equals the clean-up-off output (no shift, no contact shadow); the render key's `cleanup` = `result_hash`. Trace
+  MC-SR9 §8, R55. Task 5 gains: with `mask_untrusted`, zone = the accepted regions dilated by 1 % only (no band), and the
+  audit runs check (i) only.
+- **L2.** `mask_untrusted` is a Check clean-up reason (N16, MC-SR9 §8): `CheckReason::MaskUntrusted` is appended (master
+  plan §4.3 updated in this commit; SC6's list already carries it by its orchestrator note). MC-SR12 §2's closed list
+  gets the same line at the owner's next ratification (backlog).
+- **L3.** `decision_key` also takes the mask-trust thresholds `studio.mask.{untrusted_sides, min_coverage}`, and the
+  set of roller kinds (not only their revisions). C1(a) gains the members "a mask-trust threshold" and "a roller kind
+  added": 16 keys, each different from the base and from each other.
+- **L4 (SC4 interim rule).** Clean-up applies = the photo is native ∧ a `photo_cleanup` row exists ∧ `enabled = 1`
+  (classification and preset are SC6's). Capture One shadow previews are always `"off"`. The `studio_cleanup` job makes
+  decisions only for a photo with such a row; otherwise it runs registration only, as SC2 does. One `StudioStore`
+  method, `cleanup_enable(photo_id, set_id, on)` (SC6's `cleanup_set_enabled` calls it later); tests reach it through
+  `TestApp`'s store. "Clean-up off" in C2(b) and C5(a) = the same photo rendered after setting it off.
+- **L5.** The effective clean-up is read inside the develop resolve, so the stored render key carries it. When the job
+  commits decisions, or an audit drops them, the photo is re-resolved; a changed key moves `adjusted_gen` only (never
+  `retouch_gen`, never dirty: MC-SR11 §6) and queues `develop_native`.
+- **L6.** Job order: decide → full-resolution pixel run + audit (on the lane thread, calling the engine's `develop`
+  directly; `render_now` refuses the lane thread) → write the decision file with its **final** status → write the row.
+  An audit failure at output time: the row becomes `check` + `outside_zone` (the decision file is left as it is); the
+  stored render key becomes `"off"`; this output is made from the uncleaned frame and named with the `"off"` render
+  key; later renders use `"off"`.
+- **L7 (delegated).** The lane reads the request's `photo_id` → `photo_cleanup.decision_key` → `cleanup-<key12>.json`,
+  and uses it only when the file's SHA-256 equals the spec's `studio_cleanup`; on a mismatch the render fails (a durable
+  request retries).
+- **L8.** `RemovableRole::SetMark` is added as a reserved value, never stored (master plan §4.3). C3(c) is re-anchored on
+  `gap_per_foot` (unit): a `SetMark` region gives no foot, so `column_shift` gives s ≡ 0 and there is no contact point.
+- **L9.** C6(a): two roller regions with foot points at x 800 and x 1700; square dilation (as SC3's `Ring::of`); 1 % =
+  `ceil` (26 at 2560); ranges inclusive: rows 1500 ..= 1556, columns 800 ..= 1700.
+- **L10.** `gap_per_foot` is the region's pixel count in the foot's column, in analysis pixels. `column_shift` takes
+  full-resolution foot columns and gaps (scaled by full width ÷ analysis width before interpolation) and rounds half
+  away from zero after it. C3(a) is in full-resolution units.
+- **L11.** The floor line = the piece's lowest row at the foot column in the same scene without rollers (SC3's
+  `table(None)`).
+- **L12.** `TestApp` can replace the build's methods list. C5(a) uses a method named `surround`, `version` 99, that
+  rebuilds its region and also writes one pixel outside it. Files adds `crates/testkit/src/*`.
+- **L13.** C7(b) at observable boundaries: across both renders the `FakeAnalysis` call count, the
+  `plate_registrations` row (`at`), the decision file (bytes, mtime) and `photo_cleanup.updated_at` are unchanged, and
+  both render keys carry the same `result_hash`.
+- **L14.** C1(b): after `look_save` and the exposure change, the photo's `studio_cleanup` job is queued again and `tick`
+  runs; the key, the file (name, bytes, mtime) and the analysis call count are unchanged, and the preview follows the
+  exposure (mean over the rebuilt region vs the floor beside it, within 1 %).
+- **L15.** The audit's uncleaned copy exists only between `develop` and `finish`: before `finish` one of the two frames
+  is dropped (the copy when the audit passes, the cleaned frame when it fails), so `finish` holds the same buffers as
+  with clean-up off and `estimate_peak_bytes` stays true. With nothing to apply, no copy is made (PC-3).
+- **L16.** C7(a) also asserts `status = applied` with the wide plate present.
+- **L17.** Files adds `apps/desktop/src-tauri/src/ne_tests.rs`, `crates/infra/src/imaging/studio/mod.rs`,
+  `crates/testkit/src/{test_app.rs, fake_develop.rs}`, `crates/core/src/domain/develop.rs` (if the spec or request
+  changes), and the tests `p01_storage_identity` and `cr32_query_plans` (new `photo_cleanup` columns).
+- **L18 (delegated).** `develop_changed {photo_id}` also invalidates `qk.cleanup(id)`; no new event.
+- **L19 (assigned to SC4).** MC-SR9 §8's "Subject and Background layers are not applied" for an untrusted mask lands in
+  SC4's render path: the mask input is withheld when the photo's decisions say `mask_untrusted`. C3(d) adds: a Subject
+  layer with exposure +1 on that photo leaves the output equal to the same photo without the layer.
+- **F1–F9 (delegated as proposed).** F1: the preview (`shadow_start`), output (`output_start`), `resolve`'s stored key
+  and `interactive_spec` use the effective clean-up; Match to reference stays `"off"`. F2: no `DEVELOP_ENGINE_VERSION`
+  bump. F3: `CleanupView.found` = accepted regions, each `{x, y, w, h}` in fractions of the source frame with `finders`,
+  `confidence`, `method`; summary `{rollers, rebuilt, unresolved}`; C8(a) asserts `rollers = 2`. F4: `audit`'s result
+  names the failed check. F5: the seed = the first 8 bytes of the render key's SHA-256. F6: roller hues far from red;
+  scenes 1280 × 800; "roller colour" = inside the kind's hue window. F7: status inline by MC-SR12 §1's first-match rule
+  (SC6 extracts `status_of`). F8: the shot's preset = the placed slot's container `presets.cleanup`, absent →
+  `CleanupPreset::default()`. F9: the full-resolution run is inside the `studio_cleanup` job on the lane step (purpose
+  `studio_cleanup`), admitted by `estimate_peak_bytes`.
 
 ## Review log
