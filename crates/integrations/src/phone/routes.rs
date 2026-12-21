@@ -174,6 +174,9 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
             "/api/phone/v1/sessions/{id}/fields/{key}",
             post(session_field_set),
         )
+        // SC1 (master plan §4.8): Retake wide plate and Cancel.
+        .route("/api/phone/v1/plates/arm", post(super::studio::arm))
+        .route("/api/phone/v1/plates/cancel", post(super::studio::cancel))
         .route("/api/phone/v1/ws", get(crate::phone::ws::upgrade))
         .layer(middleware::from_fn(peers))
         .with_state(shared)

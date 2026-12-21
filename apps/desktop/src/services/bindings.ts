@@ -813,6 +813,19 @@ export const commands = {
 	 *  `invalid_data` for an unknown or already used token.
 	 */
 	chartConfirm: (token: string) => typedError<BaselineDto_Serialize, CommandError>(__TAURI_INVOKE("chart_confirm", { token })),
+	/**  `studio_get()` (READ, `qk.studio()`; `studio_changed` invalidates it). */
+	studioGet: () => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("studio_get")),
+	/**
+	 *  `plate_arm(session_id)` (ACTION): Retake wide plate — the next exposure becomes the active
+	 *  set's wide plate. `session_id` must be the active session (`invalid_value` otherwise).
+	 */
+	plateArm: (sessionId: CommandId) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("plate_arm", { sessionId })),
+	/**  `plate_arm_cancel()` (ACTION): Cancel. */
+	plateArmCancel: () => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("plate_arm_cancel")),
+	/**  `studio_set_name(set_id, name)` (ACTION). */
+	studioSetName: (setId: CommandId, name: string) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("studio_set_name", { setId, name })),
+	/**  `studio_set_active(set_id)` (ACTION): the one active set. */
+	studioSetActive: (setId: CommandId) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("studio_set_active", { setId })),
 	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
@@ -5445,6 +5458,43 @@ export type StorageDto_Serialize = {
 	warning: string | null,
 };
 
+/**  One studio set. */
+export type StudioSetDto = {
+	id: number,
+	name: string,
+	active: boolean,
+};
+
+/**
+ *  `studio_get`: the active set, every set, its wide plate, and whether Retake wide plate is armed
+ *  (with the session it was pressed in).
+ */
+export type StudioViewDto = StudioViewDto_Serialize | StudioViewDto_Deserialize;
+
+/**
+ *  `studio_get`: the active set, every set, its wide plate, and whether Retake wide plate is armed
+ *  (with the session it was pressed in).
+ */
+export type StudioViewDto_Deserialize = {
+	set: StudioSetDto,
+	sets: StudioSetDto[],
+	wide_plate: WidePlateDto_Deserialize,
+	armed: boolean,
+	armed_session_id?: number | null,
+};
+
+/**
+ *  `studio_get`: the active set, every set, its wide plate, and whether Retake wide plate is armed
+ *  (with the session it was pressed in).
+ */
+export type StudioViewDto_Serialize = {
+	set: StudioSetDto,
+	sets: StudioSetDto[],
+	wide_plate: WidePlateDto_Serialize,
+	armed: boolean,
+	armed_session_id: number | null,
+};
+
 /**  ID3 (§4.5): a house-style example: its name and the file the screen shows. */
 export type StyleExampleDto = {
 	sha: string,
@@ -5849,6 +5899,21 @@ export type VisualMatchDto_Serialize = {
 export type WhereUsedDto = {
 	places: LookPlaceDto[],
 	photos: number,
+};
+
+/**  The set's wide plate: `state` = `missing` | `present`; `taken_at` (ms) its capture time. */
+export type WidePlateDto = WidePlateDto_Serialize | WidePlateDto_Deserialize;
+
+/**  The set's wide plate: `state` = `missing` | `present`; `taken_at` (ms) its capture time. */
+export type WidePlateDto_Deserialize = {
+	state: string,
+	taken_at?: number | null,
+};
+
+/**  The set's wide plate: `state` = `missing` | `present`; `taken_at` (ms) its capture time. */
+export type WidePlateDto_Serialize = {
+	state: string,
+	taken_at: number | null,
 };
 
 export type WorkConnectionDto = WorkConnectionDto_Serialize | WorkConnectionDto_Deserialize;

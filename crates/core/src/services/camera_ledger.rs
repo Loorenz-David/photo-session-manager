@@ -3,10 +3,13 @@
 //! file, and marks the row `done` (R-I25, R-I27, R-I28); the watchdog count (R-I29).
 use crate::{
     Error, Result,
-    domain::camera::{
-        Association, Delivery, DeliveryOutcome, DeliveryRow, DeliveryState, Exposure,
-        ExposureObserved, ExposureStatus, Link, NewDelivery, NewExposure, PendingUpdate,
-        WATCHDOG_MAX_AGE_MS, WATCHDOG_MIN_AGE_MS,
+    domain::{
+        camera::{
+            Association, Delivery, DeliveryOutcome, DeliveryRow, DeliveryState, Exposure,
+            ExposureKind, ExposureObserved, ExposureStatus, Link, NewDelivery, NewExposure,
+            PendingUpdate, WATCHDOG_MAX_AGE_MS, WATCHDOG_MIN_AGE_MS,
+        },
+        studio::ArmEnd,
     },
     mechanisms::{
         capture_ledger::{
@@ -15,6 +18,7 @@ use crate::{
             stem_key, target_folder,
         },
         hash::sha256_file,
+        studio_cleanup::{ArmState, arm_state},
     },
     ports::{
         camera::{CaptureSink, CompletedNames, DeliveryFs, RenameOutcome},
@@ -250,7 +254,7 @@ impl LedgerService {
         } else {
             decision.session_id
         };
-        let (outcome, n) = match duplicate_decision(&key, &d.sha256, &prior) {
+        let (mut outcome, n) = match duplicate_decision(&key, &d.sha256, &prior) {
             DuplicateDecision::Photo => (DeliveryOutcome::Photo, 0),
             DuplicateDecision::Duplicate { .. } => (DeliveryOutcome::Duplicate, 0),
             DuplicateDecision::RenamedPhoto { n } => (DeliveryOutcome::RenamedPhoto, n),
@@ -258,6 +262,15 @@ impl LedgerService {
         let matched = decision
             .exposure_id
             .and_then(|id| exposures.iter().find(|x| x.id == id).cloned());
+        // SC1 (book `10M` MC-SR7 §2): the delivery matched to the plate exposure is the plate's RAW
+        // (a same-bytes duplicate stays a duplicate, projection L7).
+        if outcome != DeliveryOutcome::Duplicate
+            && matched
+                .as_ref()
+                .is_some_and(|e| e.kind == Some(ExposureKind::Plate))
+        {
+            outcome = DeliveryOutcome::Plate;
+        }
         let matched_status = match &matched {
             Some(e) => {
                 Some(self.status_for(e, takeover_id, outcome != DeliveryOutcome::Duplicate)?)
@@ -267,14 +280,31 @@ impl LedgerService {
         let name = base_name(&d.camera_filename);
         let mut final_path = PathBuf::new();
         let mut id = takeover_id;
+        let mut plate_arm_consumed = false;
         // The folder key is read in the same transaction that commits the pending row, so a
         // SKU edit cannot slip between the read and the freeze (R-I28, 05B MC-22).
         self.store.transaction(&mut |tx| {
+            // SC1 (projection L1, card 1 settled from M-SR8): while armed, a file no earlier
+            // exposure claims, completed at or after the arm, is the plate (its exposure report
+            // may come later, LR1); the arm is consumed in this transaction.
+            if decision.exposure_id.is_none()
+                && outcome != DeliveryOutcome::Duplicate
+                && let Some(arm) = tx.open_plate_arm()?
+                && d.completed_at >= arm.armed_at
+                && arm_state(&arm, d.completed_at, tx.active_session_id()?) == ArmState::Armed
+            {
+                outcome = DeliveryOutcome::Plate;
+                tx.end_plate_arm(arm.id, ArmEnd::Exposure, self.clock.now_ms())?;
+                plate_arm_consumed = true;
+            }
             let target = target_folder(&root, folder_key_of(tx, session_id)?.as_deref());
             final_path = match outcome {
                 DeliveryOutcome::Duplicate => root.join(".duplicates").join(&name),
                 DeliveryOutcome::Photo => target.join(&name),
                 DeliveryOutcome::RenamedPhoto => target.join(dup_name(&name, n)),
+                // Filed like a photo, left where it arrived (projection L7).
+                DeliveryOutcome::Plate if n == 0 => target.join(&name),
+                DeliveryOutcome::Plate => target.join(dup_name(&name, n)),
             };
             if takeover.is_some() {
                 tx.update_pending_delivery(
@@ -332,6 +362,14 @@ impl LedgerService {
             matched,
         };
         self.place(&mut placement)?;
+        if plate_arm_consumed {
+            tracing::info!(target: "psm::studio", "plate.delivery delivery={id} before_exposure=true");
+            self.events.emit(crate::events::AppEvent::StudioChanged);
+            if let Some(s) = session_id {
+                self.events
+                    .emit(crate::events::AppEvent::SessionChanged { session_id: s });
+            }
+        }
         if let Some(other) = decision.ambiguous_with.first() {
             self.health.set(
                 PHOTO_SESSION_UNCERTAIN,
@@ -614,8 +652,17 @@ impl CaptureSink for LedgerService {
         if let Err(error) = quick.sweep(created_at) {
             tracing::warn!(target: "psm::camera", %error, "quick.sweep_failed");
         }
-        let frame = self.live.as_ref().and_then(|hub| hub.newest());
-        if let Some(kept) = quick.keep(id, frame.as_deref(), created_at) {
+        // SC1 (projection L2): no quick picture is kept for the wide plate's exposure.
+        let plate = self
+            .store
+            .exposure(id)?
+            .is_some_and(|x| x.kind == Some(ExposureKind::Plate));
+        let frame = if plate {
+            None
+        } else {
+            self.live.as_ref().and_then(|hub| hub.newest())
+        };
+        if !plate && let Some(kept) = quick.keep(id, frame.as_deref(), created_at) {
             // QP4 for a late match (LR1): the photo already exists; it takes the frame now.
             match adopt_for_exposure(self.store.as_ref(), id, &kept) {
                 Ok(photos) => {

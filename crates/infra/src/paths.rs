@@ -41,6 +41,8 @@ impl AppPaths {
             "camera/staging",
             "quick",
             "derived",
+            // SC1 (MC-SR7 §4): the app's copies of the wide plates, `plates/<set_id>/<plate_id>.<ext>`.
+            "plates",
         ] {
             fs::create_dir_all(self.root.join(name))?;
         }
@@ -65,5 +67,9 @@ impl AppPaths {
     /// QP2 (CR14): where the quick pictures are kept (`<data root>/quick/<exposure_id>.jpg`).
     pub fn quick(&self) -> PathBuf {
         self.root.join("quick")
+    }
+    /// SC1 (master plan §4.5): where the plates are kept (`<data root>/plates`).
+    pub fn plates(&self) -> PathBuf {
+        self.root.join("plates")
     }
 }

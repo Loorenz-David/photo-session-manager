@@ -193,9 +193,11 @@ fn mt3_c3c_socket_hello_lists_measuring_last() {
         let first = ws.next().await.unwrap().unwrap().into_text().unwrap();
         let v: Value = serde_json::from_str(&first).unwrap();
         assert_eq!(v["type"], "hello");
+        // SC1 appended `plates` after `measuring` (the list only grows at its end).
+        let features = v["features"].as_array().unwrap();
         assert_eq!(
-            v["features"].as_array().unwrap().last(),
-            Some(&json!("measuring"))
+            &features[features.len() - 2..],
+            &[json!("measuring"), json!("plates")]
         );
     });
 }

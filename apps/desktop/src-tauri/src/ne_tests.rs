@@ -1255,3 +1255,220 @@ mod ne16 {
         assert_eq!(view(&t)["session"]["dirty"], true);
     }
 }
+
+// --- SC1 (master plan §4.8; book `10M` MC-SR7 §1, `10L` SR17): the studio commands through Tauri's
+// IPC: Retake wide plate (`plate_arm`), `studio_get`, the sets ---
+
+#[cfg(test)]
+mod sc1 {
+    use crate::{commands, state::AppState};
+    use psm_core::events::AppEvent;
+    use psm_testkit::{TestApp, test_app::CollectingEventSink};
+    use serde_json::{Value, json};
+    use std::{path::PathBuf, sync::Arc};
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{
+        ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+        webview::InvokeRequest,
+    };
+
+    type Window = tauri::WebviewWindow<tauri::test::MockRuntime>;
+
+    fn call(w: &Window, cmd: &str, args: Value) -> Result<Value, Value> {
+        get_ipc_response(
+            w,
+            InvokeRequest {
+                cmd: cmd.into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: InvokeBody::Json(args),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|body| match body {
+            InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+            InvokeResponseBody::Raw(_) => panic!("raw"),
+        })
+    }
+
+    struct Ipc {
+        _dir: tempfile::TempDir,
+        _app: tauri::App<tauri::test::MockRuntime>,
+        w: Window,
+        events: Arc<CollectingEventSink>,
+        db: PathBuf,
+        /// The active session and another one.
+        s: i64,
+        other: i64,
+    }
+    impl Ipc {
+        fn studio_changed(&self) -> usize {
+            self.events
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|e| matches!(e, AppEvent::StudioChanged))
+                .count()
+        }
+        /// (open arms, every arm's `ended_by` in id order).
+        fn arms(&self) -> (i64, Vec<Option<String>>) {
+            let conn = rusqlite::Connection::open(&self.db).unwrap();
+            let open = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM plate_arms WHERE ended_at IS NULL",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            let mut statement = conn
+                .prepare("SELECT ended_by FROM plate_arms ORDER BY id")
+                .unwrap();
+            let ended = statement
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            (open, ended)
+        }
+    }
+
+    fn setup() -> Ipc {
+        let a = TestApp::new().unwrap();
+        let session = |sku: &str| {
+            a.items()
+                .create_local(sku, sku, "Chair", None)
+                .unwrap()
+                .1
+                .session
+                .id
+        };
+        let other = session("SC1-OTHER");
+        let s = session("SC1-S");
+        a.sessions().activate(s).unwrap();
+        let (events, db) = (a.events.clone(), a.app.paths.db());
+        let TestApp { dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::studio::studio_get,
+                commands::studio::plate_arm,
+                commands::studio::plate_arm_cancel,
+                commands::studio::studio_set_name,
+                commands::studio::studio_set_active,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        Ipc {
+            _dir: dir,
+            _app: tauri_app,
+            w,
+            events,
+            db,
+            s,
+            other,
+        }
+    }
+
+    #[test]
+    fn sc1_c1a_retake_wide_plate_arms_the_active_set_once() {
+        let t = setup();
+        let before = call(&t.w, "studio_get", json!({})).unwrap();
+        assert_eq!(before["armed"], false);
+        assert_eq!(before["armed_session_id"], Value::Null);
+        assert_eq!(before["set"]["name"], "Studio");
+        assert_eq!(before["set"]["active"], true);
+        assert_eq!(
+            before["wide_plate"],
+            json!({"state": "missing", "taken_at": null})
+        );
+        let changed = t.studio_changed();
+        let answer = call(&t.w, "plate_arm", json!({"sessionId": t.s})).unwrap();
+        assert_eq!(t.studio_changed(), changed + 1);
+        let view = call(&t.w, "studio_get", json!({})).unwrap();
+        assert_eq!(answer, view);
+        assert_eq!(view["armed"], true);
+        assert_eq!(view["armed_session_id"], json!(t.s));
+        assert_eq!(t.arms(), (1, vec![None]));
+    }
+
+    #[test]
+    fn sc1_c1a_arming_another_session_is_refused() {
+        let t = setup();
+        let refused = call(&t.w, "plate_arm", json!({"sessionId": t.other})).unwrap_err();
+        assert_eq!(refused["code"], "invalid_value");
+        assert_eq!(t.arms(), (0, vec![]));
+        assert_eq!(call(&t.w, "studio_get", json!({})).unwrap()["armed"], false);
+    }
+
+    #[test]
+    fn sc1_c1a_a_rename_persists_and_one_set_is_active() {
+        let t = setup();
+        let first = call(&t.w, "studio_get", json!({})).unwrap()["set"]["id"]
+            .as_i64()
+            .unwrap();
+        call(
+            &t.w,
+            "studio_set_name",
+            json!({"setId": first, "name": "Wall"}),
+        )
+        .unwrap();
+        assert_eq!(
+            call(&t.w, "studio_get", json!({})).unwrap()["set"]["name"],
+            "Wall"
+        );
+        // L15: a second set, written by the test.
+        let conn = rusqlite::Connection::open(&t.db).unwrap();
+        conn.execute(
+            "INSERT INTO studio_sets(name,active,rev,created_at) VALUES ('Table',0,0,0)",
+            [],
+        )
+        .unwrap();
+        let second = conn.last_insert_rowid();
+        let view = call(&t.w, "studio_set_active", json!({"setId": second})).unwrap();
+        assert_eq!(view["set"]["id"], json!(second));
+        let active: Vec<i64> = view["sets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|set| set["active"] == true)
+            .map(|set| set["id"].as_i64().unwrap())
+            .collect();
+        assert_eq!(active, vec![second]);
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM studio_sets WHERE active=1", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(rows, 1);
+        assert_eq!(
+            view["sets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|set| set["id"] == json!(first))
+                .unwrap()["name"],
+            "Wall"
+        );
+    }
+
+    #[test]
+    fn sc1_c1b_a_second_arm_ends_the_first() {
+        let t = setup();
+        call(&t.w, "plate_arm", json!({"sessionId": t.s})).unwrap();
+        let view = call(&t.w, "plate_arm", json!({"sessionId": t.s})).unwrap();
+        assert_eq!(view["armed"], true);
+        let (open, ended) = t.arms();
+        assert_eq!(open, 1);
+        assert_eq!(ended, vec![Some("cancel".to_owned()), None]);
+        // Cancel ends it.
+        let view = call(&t.w, "plate_arm_cancel", json!({})).unwrap();
+        assert_eq!(view["armed"], false);
+        assert_eq!(t.arms().0, 0);
+    }
+}

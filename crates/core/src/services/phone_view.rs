@@ -15,9 +15,13 @@ use crate::{
             CompositionKind, CompositionState, Flip, Frame, Orientation, Perspective, Rect, Shape,
         },
         photo::{Classification, Photo},
+        studio::WidePlate,
         template::{FramePosition, HeldFraming, Presets},
     },
-    mechanisms::template::shot_ratio,
+    mechanisms::{
+        studio_cleanup::{ArmState, PLATE_ARM_MS, arm_state},
+        template::shot_ratio,
+    },
     ports::store::{Store, StoreTx},
     services::current_shot::{self, Current, CurrentShots, template_of},
 };
@@ -49,6 +53,18 @@ pub struct PhoneSession {
     /// CR8 RU7: the display name of the property rule in use; `null` for the type's template or
     /// an untemplated session.
     pub rule: Option<String>,
+    /// SC1 (master plan §4.8, N14): the active set's wide plate and whether Retake wide plate is
+    /// armed in this session.
+    pub wide_plate: PhoneWidePlate,
+}
+
+/// SC1: `wide_plate: {state, taken_at, armed}` (`state` = `missing` | `present`; `taken_at` the
+/// plate's capture time when present; `armed` = an open arm pressed in this session).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct PhoneWidePlate {
+    pub state: crate::domain::studio::WidePlateState,
+    pub taken_at: Option<i64>,
+    pub armed: bool,
 }
 
 /// QP3 (CR14): a quick picture as the phone asks for it (`/exposures/<exposure_id>/quick?v=<v>`).
@@ -460,6 +476,22 @@ pub fn phone_view_build(
                 }
             }
         }
+        // SC1: the wide plate and the open arm, read in this transaction; an arm's 10 minutes end
+        // the view's validity like a shutter's window does (SA3 (b)).
+        let plate = WidePlate::of(tx.active_wide_plate()?.as_ref());
+        let arm = tx
+            .open_plate_arm()?
+            .filter(|arm| arm.session_id == session_id)
+            .filter(|arm| arm_state(arm, now, active.then_some(session_id)) == ArmState::Armed);
+        if let Some(arm) = arm {
+            let ends = arm.armed_at + PLATE_ARM_MS;
+            holds_until = Some(holds_until.map_or(ends, |at: i64| at.min(ends)));
+        }
+        let wide_plate = PhoneWidePlate {
+            state: plate.state,
+            taken_at: plate.taken_at,
+            armed: arm.is_some(),
+        };
         rows = Some(ViewRows {
             template,
             current,
@@ -469,6 +501,7 @@ pub fn phone_view_build(
             incoming_quick,
             held,
             shot_quick,
+            wide_plate,
         });
         Ok(())
     })?;
@@ -503,6 +536,7 @@ struct ViewRows {
     held: std::collections::HashSet<i64>,
     /// QP3: per waiting shot, its quick picture file.
     shot_quick: std::collections::HashMap<i64, QuickFile>,
+    wide_plate: PhoneWidePlate,
 }
 
 /// The view from its rows; the file-system calls (one per shown picture) happen here, after the
@@ -607,6 +641,7 @@ fn assemble(
             .as_ref()
             .and_then(|t| t.rule.as_ref())
             .map(|r| r.name.clone()),
+        wide_plate: rows.wide_plate,
     }
 }
 

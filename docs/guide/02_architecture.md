@@ -350,6 +350,34 @@ it is taken from its photos (native when every unpinned photo is native; publish
 session's Capture One-sourced photos `capture_one_needed` when the session's export (`export_progress` reason) or publish
 run failed with it, and `RenderErrorsContext` feeds the tiles.
 
+## Studio clean-up: sets, plates, arming (SC1; book `10L` SR17, `10M` MC-SR7, M-SR8; amended N14)
+
+A **studio set** (`core/domain/studio.rs` `StudioSet`; table `studio_sets`, one row `active = 1` by a partial unique
+index) is the photographer's physical set-up. `StudioService::active_set` (`core/services/studio.rs`, built on demand by
+`integrations/studio::service_of`/`service_of_app`; no App field) creates "Studio" the first time one is needed. A
+**plate** (`plates`) is a RAW copy the app owns, never a photo: only `kind = wide` is written (N14); `kind = shot` and
+`shot_key` are reserved. The set's current wide plate is the newest non-superseded `wide` row by `(captured_at, id)`
+(`mechanisms::studio_cleanup::current_plate`); a new one sets `superseded_by` on the older ones of its set.
+
+**Arming.** Retake wide plate (`plate_arm(session_id)`, the phone's `POST /plates/arm`) writes one `plate_arms` row for
+the active set and the active session (another id is `invalid_value`) and ends the previous open arm (`cancel`). An arm
+ends at the first of: consumed (`exposure`), 10 minutes (`PLATE_ARM_MS`, judged lazily by `arm_state` on read; no row
+is written), Cancel (`cancel`), the active session changed (`session`, written eagerly by the store's
+`set_active_session_id`). Every change emits `StudioChanged` (`studio_changed`, `qk.studio()`) and `SessionChanged`
+for the phone's feed (`PhoneSession.wide_plate {state, taken_at, armed}`).
+
+**Which exposure, and arrival.** Direct camera: `CurrentShots::bind_exposure` gives the first exposure at or after the
+open arm `kind = plate` (`camera_exposures.kind`), no shot binding, no advance, and consumes the arm; the ledger files
+its delivery with outcome `plate` (`camera_deliveries.outcome` gained `plate` by a table rebuild in
+`ensure_studio_tables`). A delivery completed while armed that matches no exposure is the plate itself (L1); its late
+exposure takes `kind = plate`. Tether (no delivery row): the first RAW whose stability completes while armed.
+`arrival_insert` decides in one transaction: a path in `plate_sources` is a plate (nothing more); a path with a
+delivery row is a plate iff its outcome is `plate`; else an open arm makes it the plate. A plate writes `plates`,
+`plate_sources(path, raw_hash, plate_id)` and a durable `plate_copy` job, and no `photos` row. The job
+(`integrations/studio::PlateCopyJob`, the App's job runner) copies the RAW to `plates/<set_id>/<plate_id>.<ext>`
+(`PlateFiles::copy_in`: temp + rename, hash checked) and fills `camera_key`/`focal_mm` best effort from the engine's
+`raw_info`. `hold_times` skips plate exposures, so no incoming tile or quick picture shows for them.
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

@@ -37,6 +37,7 @@ pub mod revisions;
 pub mod sessions;
 pub mod settings;
 pub mod storage;
+pub mod studio;
 pub mod tape;
 pub mod template_comparisons;
 pub mod template_placement;

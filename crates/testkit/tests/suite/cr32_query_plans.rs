@@ -117,11 +117,16 @@ pub const GROWING: &[(&str, &str)] = &[
         "session_template_rules",
         "a row per session that uses a rule",
     ),
+    // SC1 (projection L10): each Retake wide plate adds an arm, and each plate a row and its source.
+    ("plates", "a row per plate taken (SC1)"),
+    ("plate_sources", "a row per plate's source RAW (SC1)"),
+    ("plate_arms", "a row per Retake wide plate pressed (SC1)"),
 ];
 
 /// DB1 (e): tables bounded by what the owner sets up, not by work (table, why).
 pub const SETTLED: &[(&str, &str)] = &[
     ("settings", "one row per setting key"),
+    ("studio_sets", "the studio sets the owner sets up (SC1)"),
     (
         "work_instance",
         "one row: the last launch's instance id (MGCb)",
@@ -839,6 +844,11 @@ fn column_value(table: &str, name: &str, ty: &str) -> String {
             "CASE WHEN n%500=0 THEN 'expecting' ELSE 'received' END".into()
         }
         ("camera_exposures", "session_id") => "n%3000+1".into(),
+        // SC1: ordinary exposures (`plate` marks the few wide plates).
+        ("camera_exposures", "kind") => "NULL".into(),
+        ("plates", "kind") => "'wide'".into(),
+        ("plate_arms", "ended_by") => "CASE WHEN n%500=0 THEN NULL ELSE 'exposure' END".into(),
+        ("plate_arms", "ended_at") => "CASE WHEN n%500=0 THEN NULL ELSE n+1 END".into(),
         ("camera_deliveries", "via") => "'cable'".into(),
         ("camera_deliveries", "association") => "'filename'".into(),
         ("camera_deliveries", "outcome") => "'photo'".into(),

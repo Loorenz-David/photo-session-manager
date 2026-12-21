@@ -2,8 +2,8 @@ use crate::Result;
 use crate::domain::{
     attribute::{AttributeGroup, Definition, Preset, Value as AttributeValue},
     camera::{
-        DeliveryRow, Exposure, ExposureStatus, HeldFramingRow, NewDelivery, NewExposure,
-        PendingUpdate, QuickPicture, QuickPictureState,
+        DeliveryOutcome, DeliveryRow, Exposure, ExposureStatus, HeldFramingRow, NewDelivery,
+        NewExposure, PendingUpdate, QuickPicture, QuickPictureState,
     },
     composition::{Composition, CompositionValues, Fingerprint, Origin},
     dimension_guide::{DimensionGuide, EligibleDimensionField, GuideEntity, GuideSetDiff},
@@ -13,6 +13,7 @@ use crate::domain::{
     publish::{DefinitionLink, Notification, PhotoLink, PublishItem},
     session::{LatestPublish, Session, SessionDto, SessionListRecord},
     storage::{ArchivedImage, DeletedRows, ItemRetention, PhotoDenial, RetentionBlock},
+    studio::{ArmEnd, Plate, PlateArm, PlateId},
     template::{
         CardRef, PlaceRow, Presets, Rule, SessionRule, ShotBinding, ShotKey, Template,
         TemplateSummary,
@@ -27,6 +28,30 @@ pub struct LateMatch {
     pub delivery_id: i64,
     pub completed_at: i64,
     pub binding: Option<ShotBinding>,
+    /// SC1 (projection L1): the delivery was filed as the wide plate (outcome `plate`); the
+    /// exposure then takes `kind = plate` and no binding.
+    pub plate: bool,
+}
+
+/// MC-2 rule 0 (SC1 projection L6): the newest delivery filed at a path: its session (if that
+/// session still exists), the matched exposure's `exposed_at` else its completion, its outcome and
+/// its SHA-256.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeliveryAt {
+    pub session_id: Option<i64>,
+    pub at: i64,
+    pub outcome: DeliveryOutcome,
+    pub sha256: String,
+}
+
+/// What one arrival transaction did (`Store::arrival_insert`; MC-SR7 §4, MC-2).
+#[derive(Debug, Clone, PartialEq)]
+pub enum ArrivalInserted {
+    /// The photo row of the RAW (`inserted`: created by this call).
+    Photo { photo: Box<Photo>, inserted: bool },
+    /// The RAW is the set's wide plate: no photo row, now or later (`inserted`: the plate was
+    /// created by this call; else the path was already in `plate_sources`).
+    Plate { plate_id: PlateId, inserted: bool },
 }
 
 #[derive(Debug, Clone)]
@@ -93,6 +118,9 @@ pub trait StoreTx {
     /// transaction has committed; it is dropped unrun when the operation or the commit fails.
     fn after_commit(&mut self, run: Box<dyn FnOnce() + Send>);
     fn shot_keys(&self, session_id: i64) -> Result<Vec<ShotKey>>;
+    /// The session's reported shutters on their way at `now_ms` (`(exposed_at, exposure id)`):
+    /// within the FIFO window and without a photo yet. SC1 (MC-SR7 §3, projection L2): never a
+    /// plate exposure.
     fn hold_times(&self, session_id: i64, now_ms: i64) -> Result<Vec<(i64, i64)>>;
     /// The binding of a `camera_exposures` row (`None` when `shot_bound = 0` or no such row).
     fn exposure_shot(&self, exposure_id: i64) -> Result<Option<ShotBinding>>;
@@ -141,6 +169,14 @@ pub trait StoreTx {
         from: i64,
         to: i64,
     ) -> Result<Option<LateMatch>>;
+    /// SC1 (MC-SR7 §1): the arm not yet ended in the table (`ended_at` NULL), if any.
+    fn open_plate_arm(&self) -> Result<Option<PlateArm>>;
+    /// SC1: ends arm `id` with `by` at `at` (an arm already ended is left as it is).
+    fn end_plate_arm(&mut self, id: i64, by: ArmEnd, at: i64) -> Result<()>;
+    /// SC1 (MC-SR7 §2–§3): the exposure made the wide plate: `kind = plate`, no shot binding.
+    fn set_exposure_plate(&mut self, exposure_id: i64) -> Result<()>;
+    /// SC1 (MC-SR7 §5): the active set's current wide plate (no set is created by this read).
+    fn active_wide_plate(&self) -> Result<Option<Plate>>;
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>>;
     fn photo_place_put(&mut self, row: &PlaceRow) -> Result<()>;
     fn photo_place_mark(
@@ -628,13 +664,23 @@ pub trait Store: Send + Sync {
     /// once the editing provider has delivered its first adjusted preview. NE4 (PC-1): the
     /// photo's `photo_develop` row is written in the same transaction and, when `shadow_job`,
     /// one `develop_native` row at `background` (PC-2, NE4 projection L4).
+    /// SC1 (MC-SR7 §4, projection L5, L6): in the same transaction, first: a path already in
+    /// `plate_sources` is that plate (nothing written); else a path whose newest delivery has
+    /// outcome `plate`, or (a captured path with no delivery row: the Capture One tether) any
+    /// path while an arm is open (`arm_state` = armed at `photo.created_at`), becomes the active
+    /// set's wide plate: `plates` (kind `wide`, `shot_key` NULL, `captured_at` =
+    /// `photo.captured_at`, superseding the set's previous wide plate), `plate_sources(path,
+    /// raw_hash, plate_id)` and a durable `plate_copy` job; the tether's arm is consumed (`ended_by
+    /// = exposure`). `plate_hash` is the RAW's SHA-256 when the caller already has it (it is
+    /// computed here otherwise). No `photos` row is written for a plate.
     fn arrival_insert(
         &self,
         photo: NewPhoto,
         path_key: &str,
         classification: Classification,
         shadow_job: bool,
-    ) -> Result<(Photo, bool)>;
+        plate_hash: Option<&str>,
+    ) -> Result<ArrivalInserted>;
     fn session_folder_candidates(&self, folder_key: &str) -> Result<Vec<(String, i64)>>;
     fn session_for_item(&self, item_id: i64) -> Result<Option<i64>>;
     fn photos_in_session(&self, session_id: i64) -> Result<Vec<Photo>>;
@@ -791,10 +837,9 @@ pub trait Store: Send + Sync {
     fn delete_held_framings_before(&self, cutoff: i64) -> Result<usize>;
     fn pending_deliveries(&self) -> Result<Vec<DeliveryRow>>;
     fn pending_delivery_for_written_path(&self, written_path: &str) -> Result<Option<DeliveryRow>>;
-    /// MC-2 rule 0: the delivery (pending or done) whose `final_path` equals `canonical` →
-    /// `(its session if that session still exists, the matched exposure's exposed_at else the
-    /// delivery's completed_at)`.
-    fn delivery_for_path(&self, canonical: &str) -> Result<Option<(Option<i64>, i64)>>;
+    /// MC-2 rule 0: the newest delivery (pending or done) whose `final_path` equals `canonical`
+    /// (SC1 L6: with its outcome and SHA-256).
+    fn delivery_for_path(&self, canonical: &str) -> Result<Option<DeliveryAt>>;
     /// DF5 (CR12): the size of the latest `done` delivery the capture ledger filed at `canonical`
     /// (its `final_path`), if any.
     fn filed_delivery_size(&self, canonical: &str) -> Result<Option<u64>>;

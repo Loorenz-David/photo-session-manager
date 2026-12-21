@@ -17,6 +17,7 @@ pub mod render_output;
 pub mod session_actions;
 pub mod session_delete;
 pub mod session_switch;
+pub mod studio;
 pub mod trust;
 pub mod views;
 pub mod work;
@@ -1221,6 +1222,15 @@ impl App {
             "render_preview",
             Arc::new(RenderPreviewJob {
                 previews: previews.clone(),
+            }),
+        );
+        // SC1 (MC-SR7 §4, projection L4): a plate's copy into app storage, durable (H4).
+        runner.register(
+            psm_core::services::studio::PLATE_COPY_JOB,
+            Arc::new(studio::PlateCopyJob {
+                studio: store.clone(),
+                files: psm_infra::media_store::PlateFiles(paths.clone()),
+                engine: lanes.develop.engine(),
             }),
         );
         runner.register("render_export", Arc::new(InterruptedExport));

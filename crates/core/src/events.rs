@@ -129,6 +129,9 @@ pub enum AppEvent {
     },
     /// NE8: a look was created or changed (Save as look; NE10's looks reads take it).
     LooksChanged,
+    /// SC1 (master plan §4.8): the studio changed (a set, its wide plate, an arm); invalidates
+    /// `studio_get`.
+    StudioChanged,
 }
 
 /// `export_progress.state` (master plan §6.7).

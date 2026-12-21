@@ -3479,6 +3479,10 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
             AppEvent::LooksChanged => {
                 let _ = self.app.emit("looks_changed", serde_json::json!({}));
             }
+            // SC1 (master plan §4.8): the studio changed; `studio_get` is read again.
+            AppEvent::StudioChanged => {
+                let _ = self.app.emit("studio_changed", serde_json::json!({}));
+            }
         }
     }
     /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.
@@ -3897,6 +3901,11 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::compositions::perspective_clear,
         commands::looks::chart_measure,
         commands::looks::chart_confirm,
+        commands::studio::studio_get,
+        commands::studio::plate_arm,
+        commands::studio::plate_arm_cancel,
+        commands::studio::studio_set_name,
+        commands::studio::studio_set_active,
     ]))
 }
 

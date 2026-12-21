@@ -9,8 +9,8 @@ use psm_core::{
         },
         camera::{
             Association, DeliveryOutcome, DeliveryRow, DeliveryState, Exposure, ExposureInitiator,
-            ExposureStatus, HeldFramingRow, Link, NewDelivery, NewExposure, PendingUpdate,
-            QuickPicture, QuickPictureState,
+            ExposureKind, ExposureStatus, HeldFramingRow, Link, NewDelivery, NewExposure,
+            PendingUpdate, QuickPicture, QuickPictureState,
         },
         composition::{
             Composition, CompositionState, CompositionValues, EditorGeometry, Fingerprint, Frame,
@@ -43,7 +43,10 @@ use psm_core::{
         },
         remote::RemoteInput,
     },
-    ports::store::{FrameCommit, LateMatch, PreviewCommit, RawPreviewState, Store, StoreTx},
+    ports::store::{
+        ArrivalInserted, DeliveryAt, FrameCommit, LateMatch, PreviewCommit, RawPreviewState, Store,
+        StoreTx,
+    },
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use rusqlite_migration::{M, Migrations};
@@ -158,6 +161,8 @@ impl SqliteStore {
         super::ensure::ensure_lines_across_and_sums(&conn)?;
         super::ensure::ensure_tape_columns(&conn)?;
         super::ensure::ensure_develop_tables(&conn)?;
+        // SC1 (master plan §4.4): sets, plates, arms; the ledger's `plate` values.
+        super::ensure::ensure_studio_tables(&conn)?;
         // DB4 (a): SQLite's advice for a connection that lives long (`0x10002` needs ≥ 3.46).
         if rusqlite::version_number() >= 3_046_000 {
             conn.execute_batch("PRAGMA analysis_limit=1000; PRAGMA optimize=0x10002;")?;
@@ -2055,7 +2060,7 @@ impl StoreTx for SqliteTx<'_> {
         .map_err(db)
     }
     fn hold_times(&self, session_id: i64, now_ms: i64) -> Result<Vec<(i64, i64)>> {
-        let mut stmt = self.tx.prepare("SELECT e.exposed_at,e.id FROM camera_exposures e WHERE e.session_id=?1 AND ?2-e.exposed_at<=?3 AND NOT EXISTS(SELECT 1 FROM camera_deliveries d JOIN photos p ON p.session_id=e.session_id AND p.raw_path=d.final_path WHERE d.exposure_id=e.id AND d.outcome!='duplicate') ORDER BY e.exposed_at,e.id").map_err(db)?;
+        let mut stmt = self.tx.prepare("SELECT e.exposed_at,e.id FROM camera_exposures e WHERE e.session_id=?1 AND ?2-e.exposed_at<=?3 AND e.kind IS NULL AND NOT EXISTS(SELECT 1 FROM camera_deliveries d JOIN photos p ON p.session_id=e.session_id AND p.raw_path=d.final_path WHERE d.exposure_id=e.id AND d.outcome!='duplicate') ORDER BY e.exposed_at,e.id").map_err(db)?;
         stmt.query_map(
             params![session_id, now_ms, psm_core::domain::camera::FIFO_WINDOW_MS],
             |r| Ok((r.get(0)?, r.get(1)?)),
@@ -2204,18 +2209,20 @@ impl StoreTx for SqliteTx<'_> {
         to: i64,
     ) -> Result<Option<LateMatch>> {
         // LR1: same session (NULL-safe), filed within `from..=to`; never writes the exposure's session.
-        let row: Option<(i64, i64, Option<i64>)> = self
+        let row: Option<(i64, i64, Option<i64>, String)> = self
             .tx
             .query_row(
-                "SELECT d.id,d.completed_at,(SELECT p.id FROM photos p WHERE p.raw_path=d.final_path ORDER BY p.id LIMIT 1) FROM camera_deliveries d WHERE d.exposure_id IS NULL AND d.state='done' AND d.outcome!='duplicate' AND d.session_id IS ?3 AND d.completed_at BETWEEN ?1 AND ?2 ORDER BY d.completed_at,d.id LIMIT 1",
+                "SELECT d.id,d.completed_at,(SELECT p.id FROM photos p WHERE p.raw_path=d.final_path ORDER BY p.id LIMIT 1),d.outcome FROM camera_deliveries d WHERE d.exposure_id IS NULL AND d.state='done' AND d.outcome!='duplicate' AND d.session_id IS ?3 AND d.completed_at BETWEEN ?1 AND ?2 ORDER BY d.completed_at,d.id LIMIT 1",
                 params![from, to, session_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()
             .map_err(db)?;
-        let Some((delivery_id, completed_at, photo_id)) = row else {
+        let Some((delivery_id, completed_at, photo_id, outcome)) = row else {
             return Ok(None);
         };
+        // SC1 (projection L1): the wide plate's file has no photo and gives no binding.
+        let plate = outcome == DeliveryOutcome::Plate.as_str();
         self.tx
             .execute(
                 "UPDATE camera_deliveries SET exposure_id=?1, association='fifo' WHERE id=?2",
@@ -2243,8 +2250,32 @@ impl StoreTx for SqliteTx<'_> {
         Ok(Some(LateMatch {
             delivery_id,
             completed_at,
-            binding,
+            binding: binding.filter(|_| !plate),
+            plate,
         }))
+    }
+    fn open_plate_arm(&self) -> Result<Option<psm_core::domain::studio::PlateArm>> {
+        super::studio::open_arm(&self.tx)
+    }
+    fn end_plate_arm(
+        &mut self,
+        id: i64,
+        by: psm_core::domain::studio::ArmEnd,
+        at: i64,
+    ) -> Result<()> {
+        super::studio::end_arm(&self.tx, id, by, at)
+    }
+    fn set_exposure_plate(&mut self, exposure_id: i64) -> Result<()> {
+        self.tx
+            .execute(
+                "UPDATE camera_exposures SET kind='plate',shot_bound=0,shot_container_id=NULL WHERE id=?1",
+                [exposure_id],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn active_wide_plate(&self) -> Result<Option<psm_core::domain::studio::Plate>> {
+        super::studio::active_wide_plate(&self.tx)
     }
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
         photo_place_read(&self.tx, photo_id)
@@ -3208,6 +3239,59 @@ fn phone_pairing_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PhonePairing> {
 }
 
 /// One `camera_exposures` row, `expecting`, with its binding (CS5; `shot_bound = 0` without one).
+/// SC1 (book `10M` MC-SR7 §2, §4; projection L6), inside the arrival's transaction: the set a
+/// captured RAW at `path` is the wide plate of, if it is one. A path with a delivery row is a plate
+/// iff its newest delivery's outcome is `plate` (the set of the arm its exposure or delivery
+/// consumed). A path with none (the Capture One tether) is the plate while an arm is armed at
+/// `now`; that arm is consumed here.
+fn plate_set_of_arrival(conn: &Connection, path: &str, now: i64) -> Result<Option<i64>> {
+    use psm_core::{
+        domain::studio::ArmEnd,
+        mechanisms::studio_cleanup::{ArmState, arm_state},
+    };
+    let outcome: Option<String> = conn
+        .query_row(
+            "SELECT outcome FROM camera_deliveries WHERE final_path=?1 ORDER BY id DESC LIMIT 1",
+            [path],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    if let Some(outcome) = outcome {
+        if outcome != DeliveryOutcome::Plate.as_str() {
+            return Ok(None);
+        }
+        let consumed: Option<i64> = conn
+            .query_row(
+                "SELECT set_id FROM plate_arms WHERE id=(SELECT MAX(id) FROM plate_arms WHERE ended_by='exposure')",
+                [],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?;
+        return Ok(Some(match consumed {
+            Some(set_id) => set_id,
+            None => super::studio::active_set_or_create(conn, now)?.id,
+        }));
+    }
+    let active: Option<i64> = conn
+        .query_row(
+            "SELECT value FROM settings WHERE key='active_session_id'",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(db)?
+        .and_then(|v| v.parse().ok());
+    match super::studio::open_arm(conn)? {
+        Some(arm) if arm_state(&arm, now, active) == ArmState::Armed => {
+            super::studio::end_arm(conn, arm.id, ArmEnd::Exposure, now)?;
+            Ok(Some(arm.set_id))
+        }
+        _ => Ok(None),
+    }
+}
+
 fn insert_exposure_row(conn: &Connection, e: &NewExposure) -> Result<i64> {
     conn.execute(
         "INSERT INTO camera_exposures(capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id) VALUES (?1,?2,?3,?4,'expecting',NULL,?5,?6,?7)",
@@ -3240,6 +3324,10 @@ fn exposure_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Exposure> {
         shot: (r.get::<_, i64>(8)? != 0).then_some(ShotBinding {
             container_id: r.get(9)?,
         }),
+        kind: r
+            .get::<_, Option<String>>(10)?
+            .map(|text| ExposureKind::parse(&text).ok_or_else(|| bad_enum(10, &text)))
+            .transpose()?,
     })
 }
 
@@ -3261,7 +3349,7 @@ fn deliveries_where(
 
 fn item_folder_key_frozen(conn: &Connection, item_id: i64) -> Result<bool> {
     conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM photos JOIN sessions ON sessions.id=photos.session_id WHERE sessions.item_id=?1) OR EXISTS(SELECT 1 FROM camera_deliveries d JOIN sessions s ON s.id=d.session_id WHERE s.item_id=?1 AND d.outcome IN ('photo','renamed_photo') AND d.state IN ('pending','done'))",
+        "SELECT EXISTS(SELECT 1 FROM photos JOIN sessions ON sessions.id=photos.session_id WHERE sessions.item_id=?1) OR EXISTS(SELECT 1 FROM camera_deliveries d JOIN sessions s ON s.id=d.session_id WHERE s.item_id=?1 AND d.outcome IN ('photo','renamed_photo','plate') AND d.state IN ('pending','done'))",
         [item_id],
         |r| r.get(0),
     )
@@ -4208,6 +4296,12 @@ impl Store for SqliteStore {
     }
     fn set_active_session_id(&self, id: Option<i64>) -> Result<()> {
         let conn = self.locked()?;
+        // SC1 (book `10M` MC-SR7 §1, projection L3): the switch ends an open arm of another
+        // session, for every caller (the arm's time is the system's: the store has no clock).
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        super::studio::end_arms_of_other_sessions(&conn, id, at)?;
         if let Some(id) = id {
             conn.execute("INSERT INTO settings(key,value) VALUES ('active_session_id',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [id.to_string()]).map_err(db)?;
         } else {
@@ -4415,10 +4509,19 @@ impl Store for SqliteStore {
         path_key: &str,
         classification: Classification,
         shadow_job: bool,
-    ) -> Result<(Photo, bool)> {
+        plate_hash: Option<&str>,
+    ) -> Result<ArrivalInserted> {
         new.raw_path = canon(std::path::Path::new(&new.raw_path))?;
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
+        // SC1 (book `10M` MC-SR7 §4, projection L5): a RAW recorded as a plate never becomes a
+        // photo, whatever announces it later (hook, watcher, scan).
+        if let Some(plate_id) = super::studio::plate_of_path(&tx, &new.raw_path)? {
+            return Ok(ArrivalInserted::Plate {
+                plate_id,
+                inserted: false,
+            });
+        }
         let existing: Option<i64> = if new.source == PhotoSource::Capture {
             tx.query_row(
                 "SELECT id FROM photos WHERE raw_path=?1 ORDER BY id LIMIT 1",
@@ -4437,7 +4540,33 @@ impl Store for SqliteStore {
             .map_err(db)?
         };
         if let Some(id) = existing {
-            return Ok((photo(&tx, id)?, false));
+            return Ok(ArrivalInserted::Photo {
+                photo: Box::new(photo(&tx, id)?),
+                inserted: false,
+            });
+        }
+        if new.source == PhotoSource::Capture
+            && let Some(set_id) = plate_set_of_arrival(&tx, &new.raw_path, new.created_at)?
+        {
+            let hash = match plate_hash {
+                Some(hash) => hash.to_owned(),
+                None => {
+                    psm_core::mechanisms::hash::sha256_file(std::path::Path::new(&new.raw_path))?
+                }
+            };
+            let plate_id = super::studio::insert_wide_plate(
+                &tx,
+                set_id,
+                &new.raw_path,
+                &hash,
+                new.captured_at.unwrap_or(new.created_at),
+                new.created_at,
+            )?;
+            tx.commit().map_err(db)?;
+            return Ok(ArrivalInserted::Plate {
+                plate_id,
+                inserted: true,
+            });
         }
         let shared_hash: Option<String> = tx.query_row("SELECT raw_hash FROM photos WHERE raw_path=?1 AND raw_hash IS NOT NULL ORDER BY id LIMIT 1", [&new.raw_path], |r| r.get(0)).optional().map_err(db)?;
         let hash_job_exists: bool = tx
@@ -4529,7 +4658,10 @@ impl Store for SqliteStore {
             new.created_at,
         )?;
         tx.commit().map_err(db)?;
-        Ok((photo(&conn, id)?, true))
+        Ok(ArrivalInserted::Photo {
+            photo: Box::new(photo(&conn, id)?),
+            inserted: true,
+        })
     }
 
     fn session_folder_candidates(&self, folder_key: &str) -> Result<Vec<(String, i64)>> {
@@ -5217,15 +5349,26 @@ impl Store for SqliteStore {
         )?
         .pop())
     }
-    fn delivery_for_path(&self, canonical: &str) -> Result<Option<(Option<i64>, i64)>> {
-        self.locked()?
+    fn delivery_for_path(&self, canonical: &str) -> Result<Option<DeliveryAt>> {
+        let row: Option<(Option<i64>, i64, String, String)> = self
+            .locked()?
             .query_row(
-                "SELECT CASE WHEN EXISTS(SELECT 1 FROM sessions s WHERE s.id=d.session_id) THEN d.session_id END, COALESCE(e.exposed_at,d.completed_at) FROM camera_deliveries d LEFT JOIN camera_exposures e ON e.id=d.exposure_id WHERE d.final_path=?1 ORDER BY d.id DESC LIMIT 1",
+                "SELECT CASE WHEN EXISTS(SELECT 1 FROM sessions s WHERE s.id=d.session_id) THEN d.session_id END, COALESCE(e.exposed_at,d.completed_at), d.outcome, d.sha256 FROM camera_deliveries d LEFT JOIN camera_exposures e ON e.id=d.exposure_id WHERE d.final_path=?1 ORDER BY d.id DESC LIMIT 1",
                 [canonical],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()
-            .map_err(db)
+            .map_err(db)?;
+        row.map(|(session_id, at, outcome, sha256)| {
+            Ok(DeliveryAt {
+                session_id,
+                at,
+                outcome: DeliveryOutcome::parse(&outcome)
+                    .ok_or_else(|| Error::InvalidData(format!("delivery outcome {outcome}")))?,
+                sha256,
+            })
+        })
+        .transpose()
     }
     fn filed_delivery_size(&self, canonical: &str) -> Result<Option<u64>> {
         self.locked()?
@@ -6000,9 +6143,9 @@ impl SqliteStore {
     fn ledger_exposures(&self, status: Option<ExposureStatus>) -> Result<Vec<Exposure>> {
         let conn = self.locked()?;
         let sql = if status.is_some() {
-            "SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id FROM camera_exposures WHERE status=?1 ORDER BY exposed_at,id"
+            "SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id,kind FROM camera_exposures WHERE status=?1 ORDER BY exposed_at,id"
         } else {
-            "SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id FROM camera_exposures ORDER BY exposed_at,id"
+            "SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id,kind FROM camera_exposures ORDER BY exposed_at,id"
         };
         let mut stmt = conn.prepare(sql).map_err(db)?;
         stmt.query_map(
@@ -6015,7 +6158,7 @@ impl SqliteStore {
     }
     fn ledger_exposure(&self, id: i64) -> Result<Option<Exposure>> {
         self.locked()?
-            .query_row("SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id FROM camera_exposures WHERE id=?1", [id], exposure_row)
+            .query_row("SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id,kind FROM camera_exposures WHERE id=?1", [id], exposure_row)
             .optional()
             .map_err(db)
     }

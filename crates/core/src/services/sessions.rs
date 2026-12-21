@@ -163,11 +163,25 @@ impl<'a> SessionsService<'a> {
 
     fn store_target(&self, id: Option<i64>, folder: &str) -> Result<()> {
         let before = self.store.active_session_id()?;
+        // SC1 (MC-SR7 §1, projection L3): the store ends an open arm of another session at the
+        // switch; the studio read hears it.
+        let mut armed = false;
+        if before != id {
+            self.store.transaction(&mut |tx| {
+                armed = tx
+                    .open_plate_arm()?
+                    .is_some_and(|arm| Some(arm.session_id) != id);
+                Ok(())
+            })?;
+        }
         self.store.set_active_session_id(id)?;
         if before != id {
             // CS7: the current shot is forgotten on every switch (10J MC-LV3).
             if let Some(events) = self.events {
                 events.emit(AppEvent::ActiveSessionChanged { session_id: id });
+                if armed {
+                    events.emit(AppEvent::StudioChanged);
+                }
             }
             tracing::info!(
                 target: "psm::arrival",

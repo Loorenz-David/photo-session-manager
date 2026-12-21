@@ -40,6 +40,7 @@ import { lensResults, researchMatches, savedPages, sourceField } from '@/service
 import { workItem, workSettingsGet, workState } from '@/services/work';
 import { developControls, developGet, readinessGet } from '@/services/develop';
 import { baselinesList, lookGet, looksList } from '@/services/looks';
+import { studioGet } from '@/services/studio';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -236,6 +237,8 @@ export const reads = {
   look: (id: number) => queryOptions({ queryKey: qk.look(id), queryFn: () => lookGet(id) }),
   /** NE10: each camera's newest baseline. */
   baselines: () => queryOptions({ queryKey: qk.baselines(), queryFn: baselinesList }),
+  /** SC1: the studio (the active set, its wide plate, whether Retake wide plate is armed). */
+  studio: () => queryOptions({ queryKey: qk.studio(), queryFn: studioGet }),
 };
 
 /**

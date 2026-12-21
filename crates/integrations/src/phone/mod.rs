@@ -11,6 +11,7 @@ pub mod pairing;
 pub mod requests;
 pub(crate) mod routes;
 pub mod server;
+pub(crate) mod studio;
 pub mod view_cache;
 pub mod web_root;
 pub mod wire;

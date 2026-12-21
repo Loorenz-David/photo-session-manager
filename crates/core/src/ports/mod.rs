@@ -12,6 +12,7 @@ pub mod raw_previews;
 pub mod secrets;
 pub mod storage;
 pub mod store;
+pub mod studio;
 pub mod system;
 pub mod tape;
 pub mod trash;

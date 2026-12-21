@@ -154,6 +154,11 @@ export type PhoneSession = {
   default_shape?: string;
   /** CR8 RU7: the property rule in use (its name); `null` = the type's template, or untemplated. */
   rule: string | null;
+  /**
+   * SC1 (MC-SR7 §5): the active set's wide plate (`missing` | `present`, `taken_at` its capture time) and whether Retake
+   * wide plate is armed in this session. Absent from an older Mac.
+   */
+  wide_plate?: { state: 'missing' | 'present'; taken_at: number | null; armed: boolean };
 };
 /** SY2: `rev` is the Mac's session revision the view holds (absent from an older Mac). */
 export type PhoneSessionView = { session: PhoneSession | null; rev?: number };
@@ -400,6 +405,12 @@ export const tapeReconnect = (token: string, requestId: string) =>
 /** MTC2 (10I §Corrections 8): Start over — every dimension of the run cleared, the run on its first step. */
 export const measuringStartOver = (token: string, run_id: number, requestId: string) =>
   request<MeasuringAnswer>('POST', '/measuring/start_over', token, { run_id }, requestId);
+/** SC1 (MC-SR7 §1): Retake wide plate in the active session — the next exposure becomes the active set's wide plate. */
+export const plateArm = (token: string, session_id: number, requestId: string) =>
+  request<{ ok: true } & ActionAnswer>('POST', '/plates/arm', token, { session_id }, requestId);
+/** SC1 (MC-SR7 §1): Cancel Retake wide plate. */
+export const plateCancel = (token: string, requestId: string) =>
+  request<{ ok: true } & ActionAnswer>('POST', '/plates/cancel', token, undefined, requestId);
 /**
  * MTC1 (10I §Corrections 1–2): the run's drawings, read once per run — every view's example drawing (its file's address,
  * sha and size) and the lines placed on it. The file address is the Mac's `view_drawing` route (cached by sha).

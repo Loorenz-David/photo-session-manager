@@ -51,6 +51,7 @@ export const CLASSES: ClassTable = {
     'developControls', // NE8: the control registry for the sliders (key `['develop','controls']`)
     'readinessGet', // NE14: the native development readiness report
     'looksList', 'lookGet', 'baselinesList', // NE10: Settings › Looks (keys `qk.looks()`, `qk.look(id)`, `qk.baselines()`)
+    'studioGet', // SC1: the studio: the active set, its wide plate, the arm (key `qk.studio()`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -139,6 +140,7 @@ export const CLASSES: ClassTable = {
     'redevelop', 'readinessMarkLookApproved', // NE14: the person's actions
     'perspectiveSet', 'perspectiveClear', // NE16: the four-point perspective (MC-ND13 §7–§8)
     'chartMeasure', 'chartConfirm', // NE18: Calibrate from chart (MC-ND16 §A)
+    'plateArm', 'plateArmCancel', 'studioSetName', 'studioSetActive', // SC1: Retake wide plate, Cancel, the sets
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',
@@ -154,6 +156,7 @@ export const CLASSES: ClassTable = {
     'onDevelopChanged', // NE5: `develop_changed` (`qk.develop(id)`)
     'onReadinessChanged', // NE14: `readiness_changed` (`qk.readiness()`)
     'onDevelopRendered', 'onLooksChanged', // NE8: `develop_rendered` (an interactive image), `looks_changed`
+    'onStudioChanged', // SC1: `studio_changed` (`qk.studio()`)
   ],
 };
 
@@ -334,6 +337,7 @@ export const PHONE_CLASSES: ClassTable = {
     'measuringOpen', 'measuringLeave', 'measuringContinue', 'measuringBack', 'measuringChoose', 'measuringType', 'measuringCount',
     'measuringDone', 'measuringField', 'measuringItemType', 'tapeReconnect',
     'measuringStartOver', // MTC3: Start over from the phone
+    'plateArm', 'plateCancel', // SC1: Retake wide plate and Cancel from the phone
   ],
   HELPER: ['takeToken', 'forgetToken', 'coverUrl', 'previewUrl', 'exampleUrl', 'quickUrl', 'waitingUrl', 'socketUrl',
     'measuringViewDrawingUrl', // MTC3: a view drawing's file address (an image source, like `previewUrl`)

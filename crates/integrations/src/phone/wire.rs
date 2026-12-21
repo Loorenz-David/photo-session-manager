@@ -238,7 +238,7 @@ pub struct PairingRef {
 /// LV-D18: what this server offers (later additions append). CR23 PS1: `sessions` (the phone's
 /// Sessions screen, its session routes, Done and the Menu's rows). CR24 PS1: `start_session`
 /// (starting a session from the phone: the item routes, start, the set fields, the scan).
-pub const FEATURES: [&str; 8] = [
+pub const FEATURES: [&str; 9] = [
     "live",
     "capture",
     "focus",
@@ -247,6 +247,8 @@ pub const FEATURES: [&str; 8] = [
     "sessions",
     "start_session",
     "measuring",
+    // SC1 (master plan §4.8): `POST /plates/arm`, `/plates/cancel` and the feed's `wide_plate`.
+    "plates",
 ];
 
 /// PH4: the web app manifest; the installed app starts with its token.

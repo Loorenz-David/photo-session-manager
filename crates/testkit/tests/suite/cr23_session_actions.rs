@@ -608,7 +608,9 @@ fn cr23_c7a_hello_offers_sessions() {
             "move",
             "sessions",
             "start_session",
-            "measuring"
+            "measuring",
+            // SC1: the wide plate (appended last).
+            "plates"
         ])
     );
 }

@@ -305,6 +305,49 @@ impl NativePreviewStore for NativePreviewFiles {
     }
 }
 
+/// SC1 (book `10M` MC-SR7 §4; master plan §4.5): the plates' copies in app storage. A plate's
+/// `file` is relative to the data folder (`plates/<set_id>/<plate_id>.<ext>`). The RAW is copied
+/// to a temporary name beside the target, its SHA-256 checked, then renamed into place; the RAW
+/// itself stays where it arrived (H2).
+pub struct PlateFiles(pub AppPaths);
+
+impl PlateFiles {
+    pub fn path(&self, file: &str) -> PathBuf {
+        self.0.root.join(file)
+    }
+
+    /// Copies `source` to the plate's `file` unless that file already holds `raw_hash` (a copy
+    /// interrupted before its rename leaves only the temporary file, which is replaced). Returns
+    /// the target and whether this call wrote it. A copy whose hash differs is removed and
+    /// refused (`InvalidData`), and nothing is renamed.
+    pub fn copy_in(&self, source: &Path, file: &str, raw_hash: &str) -> Result<(PathBuf, bool)> {
+        let target = self.path(file);
+        if target.is_file() && psm_core::mechanisms::hash::sha256_file(&target)? == raw_hash {
+            return Ok((target, false));
+        }
+        let dir = target
+            .parent()
+            .ok_or_else(|| Error::InvalidData(format!("plate file {file} has no folder")))?;
+        fs::create_dir_all(dir)?;
+        let name = target
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let temp = dir.join(format!(".{name}.part"));
+        fs::copy(source, &temp)?;
+        let copied = psm_core::mechanisms::hash::sha256_file(&temp)?;
+        if copied != raw_hash {
+            let _ = fs::remove_file(&temp);
+            return Err(Error::InvalidData(format!(
+                "plate copy of {} does not match its hash",
+                source.display()
+            )));
+        }
+        fs::rename(&temp, &target)?;
+        Ok((target, true))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

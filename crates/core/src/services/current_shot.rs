@@ -14,6 +14,7 @@ use crate::{
     domain::{
         camera::{CaptureId, LATE_REPORT_MS, NewExposure},
         photo::Classification,
+        studio::ArmEnd,
         template::{PlaceRow, ShotBinding, Template},
     },
     events::AppEvent,
@@ -21,6 +22,7 @@ use crate::{
         capture_ledger::{seq_of, stem_key},
         current_shot::next_untaken,
         shot_order::{self, Occupant, Shot},
+        studio_cleanup::{ArmState, arm_state},
     },
     ports::{
         events::EventSink,
@@ -523,9 +525,27 @@ impl CurrentShots {
         let mut id = 0;
         let mut bound = None;
         let mut late = None;
+        let mut plate = false;
         store.transaction(&mut |tx| {
             bound = None;
             late = None;
+            plate = false;
+            // SC1 (book `10M` MC-SR7 §2–§3): while an arm is open, the first exposure at or after
+            // it is the set's wide plate: no binding, no late match, no move of the current shot;
+            // the arm is consumed in this transaction.
+            if let Some(arm) = tx.open_plate_arm()?
+                && exposure.exposed_at >= arm.armed_at
+                && arm_state(&arm, exposure.exposed_at, exposure.session_id) == ArmState::Armed
+            {
+                id = tx.insert_exposure(&NewExposure {
+                    shot: None,
+                    ..exposure.clone()
+                })?;
+                tx.set_exposure_plate(id)?;
+                tx.end_plate_arm(arm.id, ArmEnd::Exposure, exposure.created_at)?;
+                plate = true;
+                return Ok(());
+            }
             let template = match exposure.session_id {
                 Some(s) => template_of(tx, s)?.map(|t| (s, t)),
                 None => None,
@@ -536,6 +556,10 @@ impl CurrentShots {
                     ..exposure.clone()
                 })?;
                 late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
+                // SC1 (projection L1): the late exposure of a file filed as the plate is the plate's.
+                if late.is_some_and(|m| m.plate) {
+                    tx.set_exposure_plate(id)?;
+                }
                 return Ok(());
             };
             let mut held = self.lock();
@@ -546,6 +570,10 @@ impl CurrentShots {
                     ..exposure.clone()
                 })?;
                 late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
+                if late.is_some_and(|m| m.plate) {
+                    tx.set_exposure_plate(id)?;
+                    return Ok(());
+                }
                 bound = Some((s, binding, false));
                 return Ok(());
             }
@@ -561,6 +589,12 @@ impl CurrentShots {
                 ..exposure.clone()
             })?;
             late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
+            // SC1 (projection L1): the late exposure of the wide plate's file takes `kind = plate`
+            // and leaves the current shot where it is.
+            if late.is_some_and(|m| m.plate) {
+                tx.set_exposure_plate(id)?;
+                return Ok(());
+            }
             match late.and_then(|m| m.binding) {
                 Some(earlier) => bound = Some((s, earlier, false)),
                 None => {
@@ -584,6 +618,15 @@ impl CurrentShots {
                 m.delivery_id,
                 exposure.exposed_at - m.completed_at
             );
+        }
+        if plate || late.is_some_and(|m| m.plate) {
+            tracing::info!(target: "psm::studio", "plate.exposure exposure={id}");
+            // SC1 (projection L9): the arm ended; the Mac's studio read and the phone's feed hear it.
+            events.emit(AppEvent::StudioChanged);
+            if let Some(s) = exposure.session_id {
+                events.emit(AppEvent::SessionChanged { session_id: s });
+            }
+            return Ok(id);
         }
         if let Some((s, binding, advanced)) = bound {
             match (&exposure.capture_id, repeat) {

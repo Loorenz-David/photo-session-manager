@@ -10,3 +10,4 @@ pub mod ne4_shadow;
 pub mod ne6_pinning;
 pub mod ne7_masks;
 pub mod ne8_actions;
+pub mod sc1_plates;

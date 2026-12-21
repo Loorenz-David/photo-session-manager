@@ -99,6 +99,7 @@ pub(crate) async fn file_completed(
                 psm_core::domain::camera::DeliveryOutcome::Photo => "photo",
                 psm_core::domain::camera::DeliveryOutcome::Duplicate => "duplicate",
                 psm_core::domain::camera::DeliveryOutcome::RenamedPhoto => "dup_renamed",
+                psm_core::domain::camera::DeliveryOutcome::Plate => "plate",
             };
             tracing::info!(target: "psm::camera", "ftp.upload filed name={name} outcome={outcome} hash_ms={hash_ms}");
         }

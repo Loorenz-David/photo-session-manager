@@ -1,0 +1,379 @@
+//! SC1 (master plan §4.4; book `10M` MC-SR7): the studio's SQL — sets, plates, plate sources and
+//! arms. The functions over a `Connection` are shared by `StudioStore` and by the store's own
+//! transactions (the arrival's plate decision, the ledger's exposure, the active-session switch).
+use super::store::SqliteStore;
+use psm_core::{
+    Error, Result,
+    domain::studio::{ArmEnd, DEFAULT_SET_NAME, Plate, PlateArm, PlateId, PlateKind, StudioSet},
+    mechanisms::studio_cleanup::current_plate,
+    ports::studio::StudioStore,
+    services::studio::PLATE_COPY_JOB,
+};
+use rusqlite::{Connection, OptionalExtension, params};
+
+fn db(e: rusqlite::Error) -> Error {
+    Error::InvalidData(e.to_string())
+}
+
+const SET_COLUMNS: &str = "id,name,active,rev,created_at";
+const PLATE_COLUMNS: &str =
+    "id,set_id,shot_key,kind,file,raw_hash,camera_key,focal_mm,captured_at,superseded_by";
+const ARM_COLUMNS: &str = "id,set_id,session_id,armed_at,ended_at,ended_by";
+
+fn set_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<StudioSet> {
+    Ok(StudioSet {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        active: r.get::<_, i64>(2)? != 0,
+        rev: r.get(3)?,
+        created_at: r.get(4)?,
+    })
+}
+
+fn bad(column: usize, text: &str) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(
+        column,
+        rusqlite::types::Type::Text,
+        format!("unknown value {text}").into(),
+    )
+}
+
+fn plate_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Plate> {
+    let kind: String = r.get(3)?;
+    Ok(Plate {
+        id: r.get(0)?,
+        set_id: r.get(1)?,
+        shot_key: r.get(2)?,
+        kind: PlateKind::parse(&kind).ok_or_else(|| bad(3, &kind))?,
+        file: r.get(4)?,
+        raw_hash: r.get(5)?,
+        camera_key: r.get(6)?,
+        focal_mm: r.get(7)?,
+        captured_at: r.get(8)?,
+        superseded_by: r.get(9)?,
+    })
+}
+
+fn arm_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlateArm> {
+    let ended_by: Option<String> = r.get(5)?;
+    Ok(PlateArm {
+        id: r.get(0)?,
+        set_id: r.get(1)?,
+        session_id: r.get(2)?,
+        armed_at: r.get(3)?,
+        ended_at: r.get(4)?,
+        ended_by: ended_by
+            .map(|text| ArmEnd::parse(&text).ok_or_else(|| bad(5, &text)))
+            .transpose()?,
+    })
+}
+
+pub(super) fn set_by_id(conn: &Connection, id: i64) -> Result<Option<StudioSet>> {
+    conn.query_row(
+        &format!("SELECT {SET_COLUMNS} FROM studio_sets WHERE id=?1"),
+        [id],
+        set_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// The active set, if one exists (nothing is created).
+pub(super) fn active_set(conn: &Connection) -> Result<Option<StudioSet>> {
+    conn.query_row(
+        &format!("SELECT {SET_COLUMNS} FROM studio_sets WHERE active=1"),
+        [],
+        set_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// The active set; "Studio" is created active the first time none exists.
+pub(super) fn active_set_or_create(conn: &Connection, now: i64) -> Result<StudioSet> {
+    if let Some(set) = active_set(conn)? {
+        return Ok(set);
+    }
+    conn.execute(
+        "INSERT INTO studio_sets(name,active,rev,created_at) VALUES (?1,1,1,?2)",
+        params![DEFAULT_SET_NAME, now],
+    )
+    .map_err(db)?;
+    set_by_id(conn, conn.last_insert_rowid())?
+        .ok_or_else(|| Error::InvalidData("studio set not written".into()))
+}
+
+pub(super) fn plates_of(conn: &Connection, set_id: i64) -> Result<Vec<Plate>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT {PLATE_COLUMNS} FROM plates WHERE set_id=?1 ORDER BY id"
+        ))
+        .map_err(db)?;
+    stmt.query_map([set_id], plate_row)
+        .map_err(db)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db)
+}
+
+fn plate_by_id(conn: &Connection, id: PlateId) -> Result<Option<Plate>> {
+    conn.query_row(
+        &format!("SELECT {PLATE_COLUMNS} FROM plates WHERE id=?1"),
+        [id],
+        plate_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// MC-SR7 §5: the active set's current wide plate (no set is created).
+pub(super) fn active_wide_plate(conn: &Connection) -> Result<Option<Plate>> {
+    let Some(set) = active_set(conn)? else {
+        return Ok(None);
+    };
+    let plates = plates_of(conn, set.id)?;
+    Ok(current_plate(&plates).and_then(|id| plates.into_iter().find(|p| p.id == id)))
+}
+
+/// The arm whose row is not ended (`ended_at` NULL), newest first.
+pub(super) fn open_arm(conn: &Connection) -> Result<Option<PlateArm>> {
+    conn.query_row(
+        &format!(
+            "SELECT {ARM_COLUMNS} FROM plate_arms WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1"
+        ),
+        [],
+        arm_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
+pub(super) fn end_arm(conn: &Connection, id: i64, by: ArmEnd, at: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE plate_arms SET ended_at=?2,ended_by=?3 WHERE id=?1 AND ended_at IS NULL",
+        params![id, at, by.as_str()],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// MC-SR7 §1 (projection L3): the active session became `session_id`: an open arm pressed in
+/// another session ends `session`.
+pub(super) fn end_arms_of_other_sessions(
+    conn: &Connection,
+    session_id: Option<i64>,
+    at: i64,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE plate_arms SET ended_at=?2,ended_by='session' WHERE ended_at IS NULL AND session_id IS NOT ?1",
+        params![session_id, at],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// The plate a canonical RAW path was recorded as (`plate_sources`), if any.
+pub(super) fn plate_of_path(conn: &Connection, path: &str) -> Result<Option<PlateId>> {
+    conn.query_row(
+        "SELECT plate_id FROM plate_sources WHERE path=?1",
+        [path],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// The app's copy of a plate, relative to the data folder: `plates/<set_id>/<plate_id>.<ext>`
+/// (`ext` lower-cased; projection L18 (b)).
+pub fn plate_file(set_id: i64, plate_id: PlateId, raw_path: &str) -> String {
+    let ext = std::path::Path::new(raw_path)
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if ext.is_empty() {
+        format!("plates/{set_id}/{plate_id}")
+    } else {
+        format!("plates/{set_id}/{plate_id}.{ext}")
+    }
+}
+
+/// MC-SR7 §4–§5, inside the arrival's transaction: the wide plate of `set_id` from the RAW at
+/// `path` (kind `wide`, `shot_key` NULL), the set's previous wide plates superseded by it, its
+/// `plate_sources` row and its durable `plate_copy` job. Returns the plate's id.
+pub(super) fn insert_wide_plate(
+    conn: &Connection,
+    set_id: i64,
+    path: &str,
+    raw_hash: &str,
+    captured_at: i64,
+    now: i64,
+) -> Result<PlateId> {
+    conn.execute(
+        "INSERT INTO plates(set_id,shot_key,kind,file,raw_hash,captured_at) VALUES (?1,NULL,'wide','',?2,?3)",
+        params![set_id, raw_hash, captured_at],
+    )
+    .map_err(db)?;
+    let id = conn.last_insert_rowid();
+    conn.execute(
+        "UPDATE plates SET file=?2 WHERE id=?1",
+        params![id, plate_file(set_id, id, path)],
+    )
+    .map_err(db)?;
+    conn.execute(
+        "UPDATE plates SET superseded_by=?1 WHERE set_id=?2 AND kind='wide' AND superseded_by IS NULL AND id<>?1",
+        params![id, set_id],
+    )
+    .map_err(db)?;
+    conn.execute(
+        "INSERT INTO plate_sources(path,raw_hash,plate_id) VALUES (?1,?2,?3)",
+        params![path, raw_hash, id],
+    )
+    .map_err(db)?;
+    conn.execute(
+        "INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES (?1,?2,'{}','queued',0,?3,?3,?3)",
+        params![PLATE_COPY_JOB, id.to_string(), now],
+    )
+    .map_err(db)?;
+    Ok(id)
+}
+
+impl StudioStore for SqliteStore {
+    fn studio_sets(&self) -> Result<Vec<StudioSet>> {
+        self.research_transaction(|tx| {
+            let mut stmt = tx
+                .conn()
+                .prepare(&format!(
+                    "SELECT {SET_COLUMNS} FROM studio_sets ORDER BY id"
+                ))
+                .map_err(db)?;
+            stmt.query_map([], set_row)
+                .map_err(db)?
+                .collect::<rusqlite::Result<_>>()
+                .map_err(db)
+        })
+    }
+
+    fn studio_active_set(&self, now: i64) -> Result<StudioSet> {
+        self.research_transaction(|tx| active_set_or_create(tx.conn(), now))
+    }
+
+    fn studio_set_name(&self, id: i64, name: &str) -> Result<StudioSet> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::InvalidValue("a set needs a name".into()));
+        }
+        self.research_transaction(|tx| {
+            let changed = tx
+                .conn()
+                .execute(
+                    "UPDATE studio_sets SET name=?2,rev=rev+1 WHERE id=?1",
+                    params![id, name],
+                )
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("studio set {id}")));
+            }
+            set_by_id(tx.conn(), id)?.ok_or_else(|| Error::NotFound(format!("studio set {id}")))
+        })
+    }
+
+    fn studio_set_active(&self, id: i64) -> Result<StudioSet> {
+        self.research_transaction(|tx| {
+            if set_by_id(tx.conn(), id)?.is_none() {
+                return Err(Error::NotFound(format!("studio set {id}")));
+            }
+            tx.conn()
+                .execute(
+                    "UPDATE studio_sets SET active=0 WHERE active=1 AND id<>?1",
+                    [id],
+                )
+                .map_err(db)?;
+            tx.conn()
+                .execute("UPDATE studio_sets SET active=1 WHERE id=?1", [id])
+                .map_err(db)?;
+            set_by_id(tx.conn(), id)?.ok_or_else(|| Error::NotFound(format!("studio set {id}")))
+        })
+    }
+
+    fn plate_arm_open(&self) -> Result<Option<PlateArm>> {
+        self.research_transaction(|tx| open_arm(tx.conn()))
+    }
+
+    fn plate_arm(&self, set_id: i64, session_id: i64, now: i64) -> Result<PlateArm> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            if let Some(previous) = open_arm(conn)? {
+                let by = if now - previous.armed_at
+                    >= psm_core::mechanisms::studio_cleanup::PLATE_ARM_MS
+                {
+                    ArmEnd::Expired
+                } else {
+                    ArmEnd::Cancel
+                };
+                conn.execute(
+                    "UPDATE plate_arms SET ended_at=?1,ended_by=?2 WHERE ended_at IS NULL",
+                    params![now, by.as_str()],
+                )
+                .map_err(db)?;
+            }
+            conn.execute(
+                "INSERT INTO plate_arms(set_id,session_id,armed_at) VALUES (?1,?2,?3)",
+                params![set_id, session_id, now],
+            )
+            .map_err(db)?;
+            open_arm(conn)?.ok_or_else(|| Error::InvalidData("arm not written".into()))
+        })
+    }
+
+    fn plate_arm_end(&self, by: ArmEnd, now: i64) -> Result<Option<PlateArm>> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let Some(arm) = open_arm(conn)? else {
+                return Ok(None);
+            };
+            end_arm(conn, arm.id, by, now)?;
+            Ok(Some(PlateArm {
+                ended_at: Some(now),
+                ended_by: Some(by),
+                ..arm
+            }))
+        })
+    }
+
+    fn plates(&self, set_id: i64) -> Result<Vec<Plate>> {
+        self.research_transaction(|tx| plates_of(tx.conn(), set_id))
+    }
+
+    fn plate(&self, id: PlateId) -> Result<Option<Plate>> {
+        self.research_transaction(|tx| plate_by_id(tx.conn(), id))
+    }
+
+    fn plate_source(&self, id: PlateId) -> Result<Option<String>> {
+        self.research_transaction(|tx| {
+            tx.conn()
+                .query_row(
+                    "SELECT path FROM plate_sources WHERE plate_id=?1 ORDER BY path LIMIT 1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(db)
+        })
+    }
+
+    fn set_plate_camera(
+        &self,
+        id: PlateId,
+        camera_key: Option<&str>,
+        focal_mm: Option<f64>,
+    ) -> Result<()> {
+        self.research_transaction(|tx| {
+            tx.conn()
+                .execute(
+                    "UPDATE plates SET camera_key=?2,focal_mm=?3 WHERE id=?1",
+                    params![id, camera_key, focal_mm],
+                )
+                .map_err(db)?;
+            Ok(())
+        })
+    }
+}

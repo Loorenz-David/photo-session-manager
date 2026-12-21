@@ -177,4 +177,6 @@ export const qk = {
   look: (id: number) => ['looks', 'look', id] as const,
   /** NE10: each camera's newest baseline. */
   baselines: () => ['looks', 'baselines'] as const,
+  /** SC1 (master plan §4.8): the studio: the active set, its wide plate and the arm (`studio_changed` invalidates it). */
+  studio: () => ['studio'] as const,
 };

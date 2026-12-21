@@ -1,17 +1,21 @@
 use crate::{
     Result,
-    domain::photo::{Classification, NewPhoto, PhotoSource},
+    domain::{
+        camera::DeliveryOutcome,
+        photo::{Classification, NewPhoto, PhotoSource},
+    },
     events::AppEvent,
     mechanisms::{
         arrival::{attribute, is_candidate, path_key},
         canon::canon,
+        hash::sha256_file,
     },
     ports::{
         camera::{ArrivalFollow, CameraProvider},
         clock::Clock,
         editing::EditingProvider,
         events::EventSink,
-        store::Store,
+        store::{ArrivalInserted, Store},
     },
 };
 use std::{
@@ -319,6 +323,15 @@ impl ArrivalService {
             .record_arrival_event("import", &canon(path)?, self.clock.now_ms(), None)?;
         self.accept(path, PhotoSource::Import)
     }
+    /// SC1: whether an arm is open in the table (the transaction re-checks it).
+    fn arm_open(&self) -> Result<bool> {
+        let mut open = false;
+        self.store.transaction(&mut |tx| {
+            open = tx.open_plate_arm()?.is_some();
+            Ok(())
+        })?;
+        Ok(open)
+    }
     fn accept(&self, path: &Path, source: PhotoSource) -> Result<()> {
         let canonical = canon(path)?;
         let root = self.capture_root()?;
@@ -333,8 +346,8 @@ impl ArrivalService {
         } else {
             None
         };
-        let session_id = if let Some((session, _)) = delivered {
-            session.unwrap_or(1)
+        let session_id = if let Some(delivery) = &delivered {
+            delivery.session_id.unwrap_or(1)
         } else if source == PhotoSource::Import {
             self.store.active_session_id()?.unwrap_or(1)
         } else {
@@ -359,8 +372,8 @@ impl ArrivalService {
         } else {
             session_id
         };
-        let captured_at = match delivered {
-            Some((_, at)) => at,
+        let captured_at = match &delivered {
+            Some(delivery) => delivery.at,
             None => fs::metadata(&canonical)?
                 .modified()?
                 .duration_since(UNIX_EPOCH)
@@ -374,19 +387,53 @@ impl ArrivalService {
             .develop
             .as_ref()
             .is_some_and(|develop| develop.queues_shadow());
-        let (photo, inserted) = self.store.arrival_insert(
+        // SC1 (book `10M` MC-SR7 §4, projection L18 (d)): a RAW that may be the wide plate is
+        // hashed before the transaction (the ledger's delivery already holds its SHA-256); the
+        // transaction itself decides (L5).
+        let plate_hash = match &delivered {
+            Some(delivery) if delivery.outcome == DeliveryOutcome::Plate => {
+                Some(delivery.sha256.clone())
+            }
+            None if source == PhotoSource::Capture && self.arm_open()? => {
+                Some(sha256_file(Path::new(&canonical))?)
+            }
+            _ => None,
+        };
+        let created_at = self.clock.now_ms();
+        let inserted = self.store.arrival_insert(
             NewPhoto {
                 session_id,
                 raw_path: canonical,
                 raw_hash: None,
                 captured_at: Some(captured_at),
                 source,
-                created_at: self.clock.now_ms(),
+                created_at,
             },
             &key,
             Classification::Main,
             shadow_job,
+            plate_hash.as_deref(),
         )?;
+        let (photo, inserted) = match inserted {
+            ArrivalInserted::Photo { photo, inserted } => (*photo, inserted),
+            ArrivalInserted::Plate { plate_id, inserted } => {
+                if inserted {
+                    // R-N8: no photo, no placement, no quick picture, no Capture One follow-up.
+                    tracing::info!(
+                        target: "psm::studio",
+                        "plate.arrived plate={plate_id} file={} folder={}",
+                        file_name(path.to_string_lossy().as_ref()),
+                        folder_name(path.to_string_lossy().as_ref()),
+                    );
+                    self.events.emit(AppEvent::StudioChanged);
+                    if let Some(active) = self.store.active_session_id()? {
+                        self.events
+                            .emit(AppEvent::SessionChanged { session_id: active });
+                    }
+                }
+                return Ok(());
+            }
+        };
         if inserted {
             // A10 (owner 2026-11-18): one line per photo, the arrival timeline's first half
             // (`filed` = the file's last write; the preview half is `arrival.preview_ready`).

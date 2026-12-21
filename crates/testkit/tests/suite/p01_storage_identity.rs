@@ -498,6 +498,8 @@ fn c1a_open_creates_all_domain_columns() {
                 // LV2 (`ensure_live_columns`): the exposure's current-shot binding.
                 "shot_bound",
                 "shot_container_id",
+                // SC1 (`ensure_studio_tables`): `plate` marks the wide plate's exposure.
+                "kind",
             ],
         ),
         (
@@ -1040,6 +1042,49 @@ fn c1a_open_creates_all_domain_columns() {
         // NE14 (`ensure_develop_tables`): render timings and failed develops for the readiness
         // report (PC-9).
         ("develop_measures", &["id", "kind", "ms", "at"]),
+        // SC1 (`ensure_studio_tables`): the studio's sets, their plates, each plate's source RAW
+        // and each Retake wide plate (book `10M` MC-SR7, master plan §4.4).
+        (
+            "studio_sets",
+            &[
+                "id",
+                "name",
+                "active",
+                "rev",
+                "set_region",
+                "reference_white",
+                "even_background",
+                "methods",
+                "created_at",
+            ],
+        ),
+        (
+            "plates",
+            &[
+                "id",
+                "set_id",
+                "shot_key",
+                "kind",
+                "file",
+                "raw_hash",
+                "camera_key",
+                "focal_mm",
+                "captured_at",
+                "superseded_by",
+            ],
+        ),
+        ("plate_sources", &["path", "raw_hash", "plate_id"]),
+        (
+            "plate_arms",
+            &[
+                "id",
+                "set_id",
+                "session_id",
+                "armed_at",
+                "ended_at",
+                "ended_by",
+            ],
+        ),
     ];
     let actual_tables: BTreeSet<String> = conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__rusqlite_%'").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
     let expected_tables: BTreeSet<String> = expected

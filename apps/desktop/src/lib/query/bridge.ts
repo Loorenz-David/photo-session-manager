@@ -30,6 +30,7 @@
  * | (NE5) `develop_changed {photo_id}` | `develop(photo_id)` | marked changed; read again now where shown, else when shown |
  * | (NE8, NE9) `develop_rendered {photo_id, render12, url}` | none | an interactive image: written to the editor's picture store (`features/compose/editorPicture.ts` `pictureRendered`, kept only for the photo the editor has open), which shows `url` (`psm-img://`) until the saved preview of that render key is current; never a query (pixels never cross the bridge) |
  * | (NE8, NE10) `looks_changed` | `looks()` and every kept `look(id)` | marked changed; read again now where shown, else when shown |
+ * | (SC1) `studio_changed` | `studio()` | marked changed; read again now where shown, else when shown |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
  */
@@ -38,6 +39,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event';
 import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, onWorkChanged, type LabelsChanged, type PictureReady } from '@/services/events';
 import { onWorkspaceEvents } from '@/services/events';
 import { onDevelopChanged, onDevelopRendered, onLooksChanged, onReadinessChanged } from '@/services/develop';
+import { onStudioChanged } from '@/services/studio';
 import { pictureRendered } from '@/features/compose/editorPicture';
 import { onMeasuringChanged, onTapeChanged, onTapeCandidatesChanged, type MeasuringSnapshot, type TapeCandidate, type TapeState } from '@/services/measuring';
 import type { CameraStatus } from '@/services/camera';
@@ -377,6 +379,8 @@ export function ensureWindowBridge(): void {
     void windowClient().invalidateQueries({ queryKey: qk.looks(), exact: true });
     void windowClient().invalidateQueries({ queryKey: ['looks', 'look'] });
   }));
+  // SC1: a set, the wide plate or the arm changed: the studio read.
+  subscribe(() => onStudioChanged(() => { void windowClient().invalidateQueries({ queryKey: qk.studio(), exact: true }); }));
 }
 
 /** Tests only (through `forgetViews()`): ends the subscriptions, so the next test's first hook starts them again. */

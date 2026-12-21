@@ -867,3 +867,85 @@ pub fn ensure_held_framings(conn: &Connection) -> rusqlite::Result<()> {
     CREATE INDEX IF NOT EXISTS held_framings_updated_at ON held_framings(updated_at);",
     )
 }
+
+/// SC1 (master plan §4.4; book `10M` MC-SR7): the studio's sets, the plates and their sources, the
+/// arms; `camera_exposures.kind` (`plate` or NULL); and `camera_deliveries.outcome` accepting
+/// `plate`. SQLite cannot widen a CHECK list in place, so the table is rebuilt once, inside one
+/// transaction: every row is copied as it is (the column order of 006 is kept) and the six indexes
+/// of 006 and 023 are made again. The rebuild runs only while the stored definition does not name
+/// `'plate'`, so a second open changes nothing.
+pub fn ensure_studio_tables(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS studio_sets (
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0,
+            rev INTEGER NOT NULL DEFAULT 1, set_region TEXT, reference_white TEXT,
+            even_background INTEGER NOT NULL DEFAULT 0,
+            methods TEXT NOT NULL DEFAULT '[\"surround\"]', created_at INTEGER NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS studio_sets_one_active ON studio_sets(active) WHERE active=1;
+        CREATE TABLE IF NOT EXISTS plates (
+            id INTEGER PRIMARY KEY, set_id INTEGER NOT NULL, shot_key TEXT,
+            kind TEXT NOT NULL CHECK (kind IN ('wide', 'shot')), file TEXT NOT NULL,
+            raw_hash TEXT NOT NULL, camera_key TEXT, focal_mm REAL, captured_at INTEGER NOT NULL,
+            superseded_by INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS plates_set ON plates(set_id, kind, superseded_by);
+        CREATE TABLE IF NOT EXISTS plate_sources (
+            path TEXT PRIMARY KEY, raw_hash TEXT NOT NULL, plate_id INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS plate_sources_plate ON plate_sources(plate_id);
+        CREATE TABLE IF NOT EXISTS plate_arms (
+            id INTEGER PRIMARY KEY, set_id INTEGER NOT NULL, session_id INTEGER NOT NULL,
+            armed_at INTEGER NOT NULL, ended_at INTEGER,
+            ended_by TEXT CHECK (ended_by IN ('exposure', 'expired', 'cancel', 'session'))
+        );
+        CREATE INDEX IF NOT EXISTS plate_arms_open ON plate_arms(ended_at, id);
+        CREATE INDEX IF NOT EXISTS plate_arms_ended_by ON plate_arms(ended_by, id);",
+    )?;
+    if !has_column(conn, "camera_exposures", "kind")? {
+        conn.execute_batch(
+            "ALTER TABLE camera_exposures ADD COLUMN kind TEXT CHECK (kind IN ('plate'));",
+        )?;
+    }
+    let deliveries: Option<String> = conn
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='camera_deliveries'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if deliveries.is_some_and(|sql| !sql.contains("'plate'")) {
+        conn.execute_batch(
+            "SAVEPOINT studio_deliveries;
+            CREATE TABLE camera_deliveries_sc1 (
+                id INTEGER PRIMARY KEY,
+                exposure_id INTEGER,
+                camera_filename TEXT NOT NULL,
+                file_key TEXT NOT NULL,
+                sha256 TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                via TEXT NOT NULL CHECK (via IN ('cable', 'wireless')),
+                completed_at INTEGER NOT NULL,
+                association TEXT NOT NULL CHECK (association IN ('filename', 'stem', 'fifo', 'none')),
+                outcome TEXT NOT NULL CHECK (outcome IN ('photo', 'duplicate', 'renamed_photo', 'plate')),
+                session_id INTEGER,
+                written_path TEXT NOT NULL,
+                final_path TEXT NOT NULL,
+                state TEXT NOT NULL CHECK (state IN ('pending', 'done')),
+                created_at INTEGER NOT NULL
+            );
+            INSERT INTO camera_deliveries_sc1(id,exposure_id,camera_filename,file_key,sha256,size,via,completed_at,association,outcome,session_id,written_path,final_path,state,created_at)
+                SELECT id,exposure_id,camera_filename,file_key,sha256,size,via,completed_at,association,outcome,session_id,written_path,final_path,state,created_at FROM camera_deliveries;
+            DROP TABLE camera_deliveries;
+            ALTER TABLE camera_deliveries_sc1 RENAME TO camera_deliveries;
+            CREATE INDEX IF NOT EXISTS camera_deliveries_file_key ON camera_deliveries(file_key);
+            CREATE INDEX IF NOT EXISTS camera_deliveries_final_path ON camera_deliveries(final_path);
+            CREATE INDEX IF NOT EXISTS camera_deliveries_written_path ON camera_deliveries(written_path);
+            CREATE INDEX IF NOT EXISTS camera_deliveries_exposure ON camera_deliveries(exposure_id);
+            CREATE INDEX IF NOT EXISTS camera_deliveries_session ON camera_deliveries(session_id);
+            CREATE INDEX IF NOT EXISTS camera_deliveries_state_completed ON camera_deliveries(state, completed_at);
+            RELEASE studio_deliveries;",
+        )?;
+    }
+    Ok(())
+}

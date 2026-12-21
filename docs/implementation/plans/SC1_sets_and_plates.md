@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # SC1 — Sets and plates (book `10M` MC-SR7; R-N8; `10L` SR17, MC-SR1; M-SR8; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, codex slot — ran on Claude Opus 5.5, sets + Retake wide plate arm + plate arrival with no photo + plate copy job + studio commands/phone routes; C1–C8 green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -180,3 +180,43 @@ is accepted unless stated otherwise; the binding wording:
 - **L19.** The plates folder's size in the storage view is a backlog line (SC8).
 
 ## Review log
+
+### 2026-12-21 · implement r1 (the prompt named actor `codex`; this session ran on Claude Opus 5.5)
+**Built.** Studio sets (`studio_sets`, one active by a partial unique index; "Studio" created on first need by
+`StudioService::active_set`), rename and activation. Retake wide plate: `plate_arm(session_id)` (the active session
+only, else `invalid_value`, L14) writes one `plate_arms` row for the active set and ends the previous open arm; Cancel;
+the store's `set_active_session_id` ends another session's open arm `session` (L3); `arm_state` judges the 10 minutes
+lazily. Which exposure: `bind_exposure` makes the first exposure at or after the open arm `kind = plate` (no binding,
+no advance, arm consumed `exposure`); the ledger files its delivery with outcome `plate`; a delivery completed while
+armed and matched to no exposure is the plate (L1) and its late exposure takes `kind = plate` (all three
+`match_late_exposure` paths); tether: the first RAW whose stability completes while armed. Arrival (L5, L6): one
+`arrival_insert` transaction looks up `plate_sources`, the delivery's outcome or the open arm and writes `plates`
+(`wide`, `shot_key` NULL, older wide plates of the set superseded), `plate_sources` and a durable `plate_copy` job, and
+no `photos` row. The job (`integrations/studio::PlateCopyJob`) copies to `plates/<set>/<plate>.<ext>` (temp + rename,
+hash checked, skipped when present with the hash) and fills `camera_key`/`focal_mm` best effort (L8). `hold_times`
+skips plate exposures and no quick picture is kept for one (L2). `camera_exposures.kind`; `camera_deliveries.outcome`
+widened by an idempotent SAVEPOINT rebuild keeping rows and the six indexes (L11). Commands `studio_get`, `plate_arm`,
+`plate_arm_cancel`, `studio_set_name`, `studio_set_active`; event `studio_changed` (+ `SessionChanged`, L9); phone
+`POST /plates/arm`, `/plates/cancel`, feed `wide_plate {state, taken_at, armed}`, `FEATURES` + `"plates"` last;
+`services/studio.ts`, `qk.studio()`, `reads.studio()`, the bridge, the read guard, `phone/api.ts` `plateArm`/`plateCancel`.
+Guide 02 (§Studio clean-up) and 04 (two rows).
+**Assumptions.** (1) Delegated: "while armed" uses `≥` at `exposed_at` (the delivery-first case at `completed_at`);
+expiry is lazy on read, so `ended_by = 'expired'` is written only when a new arm replaces one already 10 minutes old
+(a replaced younger arm ends `cancel`). (2) L18: `<ext>` lower-cased; `captured_at` = MC-2 rule 0; the hash is taken
+before the transaction (the ledger's `sha256` for a delivered file); `focal_mm` is `raw_info`'s 35 mm-equivalent
+`f35` (the engine reports no other focal length). (3) The plate of a delivered file belongs to the set of the newest
+arm consumed by an exposure (else the active set); the lookup is `MAX(id)` over a new index
+`plate_arms_ended_by(ended_by, id)` so CR32's plan check sees a search. (4) The session-end `ended_at` is the system
+time (the store has no clock). (5) A plate freezes the item folder key like a photo. (6) `studio_changed` on a session
+switch is emitted only when another session's arm was open. (7) `StudioService` is built on demand (no App field);
+`plate_copy` runs on the App's general job runner. (8) The studio writes are ACTION in the read guard.
+**Deviations.** `Error::NoActiveSet` not added (L16). `apps/desktop/src/phone/query.ts` and
+`crates/integrations/src/camera/runtime.rs` unchanged (no need). Extra files, each forced by a declared change:
+`crates/testkit/tests/suite/cr32_clearing.rs` (calls `arrival_insert`, whose signature gained the plate hash and an
+`ArrivalInserted` answer), `cr32_query_plans.rs` (classification: `studio_sets` SETTLED, `plates`, `plate_sources`,
+`plate_arms` GROWING; seed values for the new columns), `lv2_phone_http.rs`, `cr23_session_actions.rs`,
+`cr24_phone_start.rs` (the exact `features` list now ends `"plates"`), `tape/mt3_phone.rs` (its "measuring last" now
+reads `…, "measuring", "plates"`), and `apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json` (rewritten by
+`PSM_WRITE_CASES=1`: every view gains `wide_plate {state: missing, taken_at: null, armed: false}`, nothing else; the
+phone's `predict.ts` passes it unchanged). `ArrivalInserted::Photo` boxes its photo (clippy's large-variant rule). The Tauri rows C1(a)/C1(b) are in `ne_tests.rs` `mod sc1` (marked `#[cfg(test)]` so CR32's collector skips
+its SQL).

@@ -231,6 +231,9 @@ pub enum DeliveryOutcome {
     Photo,
     Duplicate,
     RenamedPhoto,
+    /// SC1 (book `10M` MC-SR7 §2, §4): the file is the active set's wide plate; it becomes a plate,
+    /// never a photo. Filed like `Photo` (`__dupN` on a name collision keeps `Plate`).
+    Plate,
 }
 
 /// Snake-case text of the ledger enums as stored in SQLite (master plan §6.5, §6.6).
@@ -246,7 +249,16 @@ macro_rules! stored_enum {
         }
     };
 }
-stored_enum!(DeliveryOutcome { Photo => "photo", Duplicate => "duplicate", RenamedPhoto => "renamed_photo" });
+stored_enum!(DeliveryOutcome { Photo => "photo", Duplicate => "duplicate", RenamedPhoto => "renamed_photo", Plate => "plate" });
+
+/// SC1 (MC-SR7 §2–§3; `camera_exposures.kind`): an exposure that made the set's wide plate. It is
+/// no shot: no binding, no hold, no quick picture, no move of the current shot. `None` = a shot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExposureKind {
+    Plate,
+}
+stored_enum!(ExposureKind { Plate => "plate" });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -312,6 +324,8 @@ pub struct Exposure {
     pub expected_files: Option<u32>,
     pub created_at: i64,
     pub shot: Option<crate::domain::template::ShotBinding>,
+    /// SC1: `Some(Plate)` for the exposure that made the wide plate.
+    pub kind: Option<ExposureKind>,
 }
 
 /// The fields of a new `camera_exposures` row; `status` is always `expecting` and

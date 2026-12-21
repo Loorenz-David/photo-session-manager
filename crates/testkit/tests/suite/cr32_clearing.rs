@@ -307,7 +307,8 @@ fn cr32_c8b_the_clearing_stops_between_batches() {
 fn arrive(d: &Db, session: i64) -> String {
     let file = d.dir.path().join("F.ARW");
     std::fs::write(&file, b"raw").unwrap();
-    let (photo, inserted) = d
+    // SC1: `arrival_insert` also takes the plate's hash (none here) and says what it wrote.
+    let psm_core::ports::store::ArrivalInserted::Photo { photo, inserted } = d
         .store
         .arrival_insert(
             NewPhoto {
@@ -321,8 +322,12 @@ fn arrive(d: &Db, session: i64) -> String {
             "F",
             Classification::Unreviewed,
             false,
+            None,
         )
-        .unwrap();
+        .unwrap()
+    else {
+        panic!("a photo");
+    };
     assert!(inserted);
     photo.raw_path
 }

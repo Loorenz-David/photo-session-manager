@@ -21,6 +21,7 @@ pub mod remote;
 pub mod research;
 pub mod session;
 pub mod storage;
+pub mod studio;
 pub mod tape;
 pub mod template;
 pub mod work;
