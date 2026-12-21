@@ -37,6 +37,9 @@ vi.mock('@/services/compositions', async importOriginal => ({
   setComposition: vi.fn(),
   applyComposition: vi.fn(),
   resetComposition: vi.fn(),
+  // NE17: the perspective's two commands.
+  perspectiveSet: vi.fn(),
+  perspectiveClear: vi.fn(),
 }));
 vi.mock('@/services/sessions', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/sessions')>()),

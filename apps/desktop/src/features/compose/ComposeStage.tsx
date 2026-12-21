@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { valuesOf } from '@/services/compositions';
 import type { Photo } from '@/services/photos';
 import { ComposeFrame } from './ComposeFrame';
+import { PerspectiveLayer } from './ComposedPicture';
 import { editorPicture } from './editorPicture';
 import { CAMERA_PREVIEW_NOTE } from '@/services/compositions';
 import type { Box } from './geometry';
@@ -21,10 +22,16 @@ type ComposeStageProps = {
   onPointer?: (point: { x: number; y: number }) => void;
   overlay?: OverlayKind;
   straightenGrid?: boolean;
+  /** NE17: the four points are being placed (the framing's frame and handles are hidden). */
+  placing?: boolean;
 };
 
-/** The Re-frame notice (MC-27 §Revisions). */
-export function reviewText(reason: string | null): string {
+/** NE17 (MC-ND13 §7): the notice of a natively developed photo whose geometry changed (its perspective, its source or its decoder). */
+export const NATIVE_REVIEW_TEXT = 'The photo’s geometry changed — check the framing and press Return';
+
+/** The Re-frame notice (MC-27 §Revisions); NE17: a native photo's says what changed without naming Capture One. */
+export function reviewText(reason: string | null, native = false): string {
+  if (native && reason === 'geometry') return NATIVE_REVIEW_TEXT;
   return reason === 'geometry' ? 'Changed in Capture One: straighten here instead' : 'Capture One changed this photo’s frame — check the framing and press Return';
 }
 
@@ -48,34 +55,37 @@ export function drawnBox(state: ComposeState): Box {
  * never through React, so a gesture never waits for a render; the inner image carries the turn and flip; the overlay
  * carries the frame, the handles and, while composing a `needs_review` photo, the Re-frame banner.
  */
-export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint, onPointer, overlay, straightenGrid }: ComposeStageProps) {
+export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint, onPointer, overlay, straightenGrid, placing = false }: ComposeStageProps) {
   const values = state?.values ?? valuesOf(photo.composition);
   const turns = values?.quarter_turns ?? 0;
   const flipped = values?.flip === 'horizontal';
   const review = photo.composition.state === 'needs_review';
   const picture = editorPicture(photo, { quarter_turns: turns, flip: flipped ? 'horizontal' : 'none' });
+  const perspective = photo.composition.perspective ?? null;
+  const frame = state?.frame ?? photo.composition.frame;
+  const image = picture && (
+    <img
+      key={picture.src}
+      src={picture.src}
+      alt=""
+      draggable={false}
+      data-swapped={picture.swapped || undefined}
+      style={{ transform: picture.transform }}
+    />
+  );
   return (
     <div ref={stageRef} className="compose-stage" aria-label="Compose" onPointerMove={event => { const box = event.currentTarget.getBoundingClientRect(); onPointer?.({ x: event.clientX - box.left, y: event.clientY - box.top }); }}>
       <div ref={imageRef} className="compose-image" data-turned={turns % 2 === 1 || undefined}>
-        {picture && (
-          <img
-            key={picture.src}
-            src={picture.src}
-            alt=""
-            draggable={false}
-            data-swapped={picture.swapped || undefined}
-            style={{ transform: picture.transform }}
-          />
-        )}
+        {perspective && frame && image ? <PerspectiveLayer perspective={perspective} frame={frame} turns={turns} flip={flipped ? 'horizontal' : 'none'}>{image}</PerspectiveLayer> : image}
       </div>
-      {state && stageBox && (
+      {state && stageBox && !placing && (
         <ComposeFrame width={stageBox.width} height={stageBox.height} frameBox={drawnBox(state)} kind={state.values.kind} guides={state.guides} overlay={overlay} straightenGrid={straightenGrid}>
           <Handles box={drawnBox(state)} />
         </ComposeFrame>
       )}
       {review && (
         <p className="compose-review" role="status">
-          {reviewText(photo.composition.review_reason)}
+          {reviewText(photo.composition.review_reason, photo.composition.frame_source === 'native' || perspective !== null)}
         </p>
       )}
       {picture?.camera && <p className="compose-camera-note" role="status">{CAMERA_PREVIEW_NOTE}</p>}

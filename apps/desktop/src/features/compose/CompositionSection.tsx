@@ -10,6 +10,7 @@ import type { Photo } from '@/services/photos';
 import type { ComposeState } from './machine';
 import type { SetValuesCause } from './machine';
 import { OutputPreview } from './OutputPreview';
+import { PerspectiveRow, type PerspectiveRowProps } from './PerspectiveRow';
 import { refit, type RefitChange } from './refit';
 import { SplitPreviews } from './SplitPreviews';
 import type { ComposeController } from './useComposeGesture';
@@ -42,6 +43,8 @@ type CompositionSectionProps = {
   onStraightening: (value: boolean) => void;
   /** UCe (L9): the Reset button's words when framing a drawing ("Reset framing"); a photo's reads "Reset". */
   resetLabel?: string;
+  /** NE17: the Perspective row (a photo's editor only), after the existing rows. */
+  perspective?: PerspectiveRowProps;
 };
 
 /**
@@ -50,7 +53,7 @@ type CompositionSectionProps = {
  * machine as a `SetValues` of `refit(values, change)`; the straighten slider is live on `input` and saves on `change`;
  * while split the frame is 2:1 and the preview shows the two squares, Left and Right.
  */
-export function CompositionSection({ photo, state, controller, onReset, onDone, overlay, onOverlay, straightenGrid, onStraightenGrid, onStraightening, resetLabel = 'Reset' }: CompositionSectionProps) {
+export function CompositionSection({ photo, state, controller, onReset, onDone, overlay, onOverlay, straightenGrid, onStraightenGrid, onStraightening, resetLabel = 'Reset', perspective }: CompositionSectionProps) {
   const { values } = state;
   const [nudgeOpen, setNudgeOpen] = useState(false);
   useEffect(() => {
@@ -141,6 +144,8 @@ export function CompositionSection({ photo, state, controller, onReset, onDone, 
           Done
         </button></Hint>
       </div>
+
+      {perspective && <PerspectiveRow {...perspective} />}
     </div>
   );
 }

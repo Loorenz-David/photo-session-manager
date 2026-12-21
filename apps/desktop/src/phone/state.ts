@@ -583,12 +583,14 @@ export function previewHeader(subject: PreviewSubject, ratio: number): { kicker:
  * PH6c: an image's composition as the Mac's composition geometry takes it (its values and the full
  * frame they are measured in), or `null` for a picture that is shown as it is.
  */
-export function composedOf(image: PhoneImage): { values: CompositionValues; frame: Frame } | null {
+export function composedOf(image: PhoneImage): { values: CompositionValues; frame: Frame; perspective: PhoneComposition['perspective'] } | null {
   const c = image.composition;
   if (!c) return null;
   return {
     values: { kind: c.kind, shape: c.shape, orientation: c.orientation, quarter_turns: c.quarter_turns, flip: c.flip, straighten: c.straighten, rect: c.rect },
     frame: c.frame,
+    // NE17 (MC-ND13 §5): drawn through its perspective (the frame is then the perspective frame).
+    perspective: c.perspective ?? null,
   };
 }
 

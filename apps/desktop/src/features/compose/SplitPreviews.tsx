@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { CompositionValues, Frame, Rect } from '@/services/compositions';
 import type { Photo } from '@/services/photos';
 import { editorPicture } from './editorPicture';
+import { Perspective } from './OutputPreview';
 import { turnedFrame } from './geometry';
 
 type SplitPreviewsProps = { photo: Photo; values: CompositionValues; frame: Frame };
@@ -38,9 +39,9 @@ export function SplitPreviews({ photo, values, frame }: SplitPreviewsProps) {
           <div key={side} className="split-preview-column">
             <div className="split-preview" data-side={side} style={{ aspectRatio: '1 / 1' }} aria-label={label} title={`${label}: ${Math.round(half.w * turned.w)} px`}>
               <div className="output-preview-frame" data-half={side} data-x0={half.x} data-x1={half.x + half.w} data-turned={values.quarter_turns % 2 === 1 || undefined} style={frameStyle}>
-                {picture && (
+                {picture && <Perspective photo={photo} values={values} frame={frame}>
                   <img src={picture.src} alt="" draggable={false} data-swapped={picture.swapped || undefined} style={{ transform: picture.transform }} />
-                )}
+                </Perspective>}
               </div>
             </div>
             <span className="split-preview-label">{label}</span>

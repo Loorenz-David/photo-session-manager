@@ -1,6 +1,7 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { CompositionValues, Frame } from '@/services/compositions';
 import type { Photo } from '@/services/photos';
+import { PerspectiveLayer } from './ComposedPicture';
 import { editorPicture } from './editorPicture';
 import { turnedFrame } from './geometry';
 
@@ -8,6 +9,13 @@ type OutputPreviewProps = { photo: Photo; values: CompositionValues; frame: Fram
 
 const px = (v: number) => Number(v.toFixed(4));
 const pct = (v: number) => `${v * 100}%`;
+
+/** NE17 (MC-ND13 §5): the picture drawn through the photo's perspective when it has one (the same layer as the stage's). */
+export function Perspective({ photo, values, frame, children }: OutputPreviewProps & { children: ReactNode }) {
+  const perspective = photo.composition.perspective;
+  if (!perspective) return <>{children}</>;
+  return <PerspectiveLayer perspective={perspective} frame={frame} turns={values.quarter_turns} flip={values.flip}>{children}</PerspectiveLayer>;
+}
 
 /**
  * The composed result at its real proportions (10D §What the photographer sees: "the output previews at their real
@@ -30,9 +38,9 @@ export function OutputPreview({ photo, values, frame }: OutputPreviewProps) {
   return (
     <div className="output-preview" style={box} aria-label="Output preview">
       <div className="output-preview-frame" data-turned={values.quarter_turns % 2 === 1 || undefined} style={frameStyle}>
-        {picture && (
+        {picture && <Perspective photo={photo} values={values} frame={frame}>
           <img src={picture.src} alt="" draggable={false} data-swapped={picture.swapped || undefined} style={{ transform: picture.transform }} />
-        )}
+        </Perspective>}
       </div>
     </div>
   );

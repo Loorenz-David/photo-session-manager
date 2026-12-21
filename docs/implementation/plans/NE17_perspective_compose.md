@@ -8,7 +8,7 @@ depends_on: [NE15_source_screens, NE16_perspective_core]
 ---
 # NE17 — Perspective in Compose (book `10K` §What the photographer gets 3, §Design 1, ND10; `10M` MC-ND13 §1, §4–§5)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus: 19 tests in 5 new files, `npm test` 369 files / 2 533 tests green; one plan defect open — the phone feed does not carry the perspective, see Review log)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE15_source_screens.md` and `plans/NE16_perspective_core.md` read APPROVED.)
@@ -105,3 +105,45 @@ case-file arithmetic).
 - The preview stays in the source frame (MC-ND13 §1): no new preview file exists for a perspective.
 
 ## Review log
+
+### Implement r1 (2026-12-21, opus; `implementer: opus`)
+- **Built.** `perspective.ts` (TS twin of `perspective.rs` on `perspective_cases.json`: `validatePoints`, `surfaceAspect`,
+  `homography`, `perspectiveFrame`, `validRegion`, `rectInValidRegion`, `matrix3d`; plus `drawnPerspective`,
+  `layerTransform`, `orderAsSeen`, `holdInRegion`, `shrinkIntoRegion`); `PerspectiveLayer` in `ComposedPicture.tsx` (the
+  turned picture wrapped in a layer whose `matrix3d` = turn · warp · turn⁻¹ is written from the layer's measured size,
+  `ResizeObserver` for zooms) used by the stage, loupe, tiles, stage view, page view, output and Split previews and both
+  phone pictures; `PerspectiveRow` (last row of Composition; "4 points", K; disabled with its title on a Capture One
+  photo; while placing the note, Aspect 0.5…2.0, Clear, Apply); `FourPointHandles` (reusable: points in / out, optional
+  validity) and `PerspectivePlace` (the un-warped source picture over the stage, handles, loupe); placing state, Apply
+  (`perspectiveSet` with the points ordered as seen), Clear, Escape / K in `ComposeMode` + `useComposeKeys` (`placing`
+  route, arrows move the focused handle 1 / 10 px of the picture as drawn); `machine.ts` keeps the valid region (moves,
+  wheel, pinch, trims held at its edge; control changes and Paste shrink into it — backlog NE16 r1 note 1; an answer
+  with another perspective is adopted like a new frame); the Re-frame notice of a native photo no longer names Capture
+  One; phone `reframe.ts` / `ReframeEditor` / `PhotoImage` hold and draw the same way.
+- **Judgment calls.** (1) The editors do **not** need the focal length or the source size to draw: in fractions of the
+  frame §4's map depends only on the four points (the frame's size, which the composition carries, holds the aspect);
+  `drawnPerspective` is the Mac's map to within the frame's ceiling (≤ 1.5 px of the frame measured on the case file),
+  so framing is held 2 px inside the region (`REGION_INSET_PX`). (2) The source frame for placing: the composition's
+  frame when the photo has no perspective (it is the source frame then), else the loaded preview's natural size (the
+  source frame scaled, MC-ND13 §1). (3) "1 px of the picture" = one screen pixel of the picture as drawn (as the framing
+  nudge). (4) Validity is judged on the points ordered as seen, and the lines are drawn in that order (so handles placed
+  in any order give one quadrilateral). (5) No dimming outside the quadrilateral; round 16 px handles; the loupe shows at
+  the handle being dragged (and at the last one touched while Z is held or the loupe pinned). (6) Return applies while
+  placing. (7) The Perspective row is the section's last row (plan task 2 "after the existing rows; nothing else moves",
+  over the design board, which puts it above Centre / Reset / Done). (8) `perspectiveSet` / `perspectiveClear` are sent
+  directly (not on the framing lane), at the stored revision.
+- **Deviations (perimeter).** Edited outside the Files list because the tasks need them: `OutputPreview.tsx`,
+  `SplitPreviews.tsx`, `Loupe.tsx`, `workspace/{StageImage, PhotoTile, PageView}.tsx` (one prop or one wrapper each, so
+  the output preview, Split previews, loupe and grid show the warp — task 5), `phone/{api.ts, state.ts}` (the optional
+  `PhoneComposition.perspective` and `composedOf` carrying it — task 6), `compose/__tests__/harness.tsx` (mocks of
+  `perspectiveSet` / `perspectiveClear`). Not changed though listed: `geometry.ts`, `composed.ts`, `useCompositionSaves.ts`,
+  phone `geometry.ts` (nothing needed there).
+- **Plan defect (open, for the orchestrator).** The Mac's phone feed does not send the perspective:
+  `crates/core/src/services/phone_view.rs` `PhoneComposition` has no `perspective` field, and that file is outside this
+  plan's perimeter (and NE16's). The phone code is ready for it (`PhoneComposition.perspective`, optional) and C6(a) is
+  proven at its DOM boundary, but on a real phone a photo with a perspective is still drawn un-warped with its rect in
+  perspective-frame fractions (Manual try-out step 7 fails) until the feed adds
+  `perspective: Option<Perspective>` (serialized only when present) filled from the stored composition.
+- **Observed.** `p33_split_grid` C4(d) failed once under a parallel folder run (1 s `waitFor`) and passes alone; the
+  closing `npm test` was green.
+

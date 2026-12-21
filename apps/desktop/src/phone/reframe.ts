@@ -5,7 +5,8 @@
  * editor shows is one the Mac would save (plan point P5: the frame never shows empty corners, and
  * the photo never springs back).
  */
-import { defaultRect, panBy, type Point, turnedFrame, validate, zoomAbout } from '@/features/compose/geometry';
+import { defaultRect, MIN_RECT_FRACTION, panBy, type Point, turnedFrame, validate, zoomAbout } from '@/features/compose/geometry';
+import { holdInRegion, type Point as FramePoint, shrinkIntoRegion } from '@/features/compose/perspective';
 import { refit } from '@/features/compose/refit';
 import type { CompositionValues, Frame } from '@/services/compositions';
 
@@ -14,15 +15,27 @@ const STEPS = 16;
 /** Two fingers must have turned this many degrees before a twist straightens (plan point P4). */
 export const TWIST_DEAD_ZONE = 3;
 
+/**
+ * NE17 (MC-ND13 §4): the perspective's valid region in pixels of the frame before turns (`null` without one); a
+ * framing must also lie inside it (held there, as on the Mac).
+ */
+export type Region = readonly FramePoint[] | null | undefined;
 const valid = (values: CompositionValues, frame: Frame) => validate(values, frame) === null;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+/** NE17: a move or zoom held at the region's edge (the part of it that stays inside). */
+function held(before: CompositionValues, after: CompositionValues, frame: Frame, region: Region): CompositionValues {
+  return region ? { ...after, rect: holdInRegion(after, before.rect, after.rect, frame, region) } : after;
+}
 
 /**
  * The rect moved by `delta` (frame fractions), or as far along that move as stays valid. The
  * frame's own edges stop it exactly (how far the rect can go before a side reaches 0 or 1); below
  * that, the straightened image's edge is found by bisection (16 steps).
  */
-export function panWithin(values: CompositionValues, frame: Frame, delta: Point): CompositionValues {
+export function panWithin(values: CompositionValues, frame: Frame, delta: Point, region?: Region): CompositionValues {
+  return held(values, panInFrame(values, frame, delta), frame, region);
+}
+function panInFrame(values: CompositionValues, frame: Frame, delta: Point): CompositionValues {
   const { x, y, w, h } = values.rect;
   const moved = (t: number): CompositionValues => ({ ...values, rect: panBy(values.rect, { x: delta.x * t, y: delta.y * t }) });
   const whole = moved(1);
@@ -49,7 +62,10 @@ export function panWithin(values: CompositionValues, frame: Frame, delta: Point)
  * The composition zoomed by `factor` about `anchor` (frame-box fractions; > 1 = closer), the Mac's
  * `zoomAbout`; when that is not valid, the largest valid factor between 1 and it (bisection, 16 steps).
  */
-export function zoomWithin(values: CompositionValues, frame: Frame, anchor: Point, factor: number): CompositionValues {
+export function zoomWithin(values: CompositionValues, frame: Frame, anchor: Point, factor: number, region?: Region): CompositionValues {
+  return held(values, zoomInFrame(values, frame, anchor, factor), frame, region);
+}
+function zoomInFrame(values: CompositionValues, frame: Frame, anchor: Point, factor: number): CompositionValues {
   const turned = turnedFrame(frame, values.quarter_turns);
   const zoomed = (by: number): CompositionValues => ({ ...values, rect: zoomAbout(values.rect, anchor, by, turned) });
   const whole = zoomed(factor);
@@ -65,8 +81,15 @@ export function zoomWithin(values: CompositionValues, frame: Frame, anchor: Poin
 }
 
 /** Straightened to `degrees` as the Mac does: −45…45 in 0.1° steps, the frame shrunk about its centre just enough. */
-export function rotateWithin(values: CompositionValues, frame: Frame, degrees: number): CompositionValues {
-  return refit(values, { kind: 'straighten', degrees }, frame);
+export function rotateWithin(values: CompositionValues, frame: Frame, degrees: number, region?: Region): CompositionValues {
+  return fitRegion(refit(values, { kind: 'straighten', degrees }, frame), frame, region);
+}
+
+/** NE17: a control's framing (a re-fit, a reset) shrunk about its centre into the region when it leaves it. */
+export function fitRegion(values: CompositionValues, frame: Frame, region?: Region): CompositionValues {
+  if (!region) return values;
+  const turned = turnedFrame(frame, values.quarter_turns);
+  return shrinkIntoRegion(values, frame, region, (MIN_RECT_FRACTION * Math.min(turned.w, turned.h)) / Math.min(values.rect.w * turned.w, values.rect.h * turned.h));
 }
 
 /** What a two-finger twist adds to the straighten angle: nothing within the dead zone, then it follows without a jump. */

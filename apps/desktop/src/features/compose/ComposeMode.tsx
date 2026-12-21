@@ -8,14 +8,16 @@ import { FoldedStrip } from '@/features/workspace/FoldedStrip';
 import { PhotoPanel } from '@/features/workspace/PhotoPanel';
 import { pickAndImport } from '@/features/workspace/ImportDropZone';
 import { useShownRendering, type FramingEnds, type ViewMode } from '@/features/workspace/useWorkspaceState';
-import { canCompose, resetExposureComposition, setExposureComposition, type Composition, type CompositionValues } from '@/services/compositions';
+import { canCompose, perspectiveClear, perspectiveSet, resetExposureComposition, setExposureComposition, type Composition, type CompositionValues, type Frame } from '@/services/compositions';
 import { keptOrRead, reads } from '@/lib/query';
 import { getTemplateView } from '@/services/templates';
 import type { Photo } from '@/services/photos';
 import { EditorToolbar } from './EditorToolbar';
 import { ComposeStage } from './ComposeStage';
 import { CompositionSection } from './CompositionSection';
-import type { Box } from './geometry';
+import { frameBox, type Box } from './geometry';
+import { PerspectivePlace, movedPoint } from './FourPointHandles';
+import { DEFAULT_POINTS, orderAsSeen, perspectiveOf, validatePoints, type Point } from './perspective';
 import type { ComposeEvent } from './machine';
 import { refit } from './refit';
 import { ToolsPanel } from './ToolsPanel';
@@ -75,6 +77,16 @@ function firstOpen(): boolean {
     return false;
   }
 }
+
+/**
+ * NE17 (book `10K` §Design 1): the four points being placed — fractions of the source frame in the order the handles
+ * were placed — the fine tune, and the source frame (known from the composition when the photo has no perspective;
+ * else read from the picture once it has loaded: the preview is the source frame scaled, MC-ND13 §1).
+ */
+type Placing = { photoId: number; points: Point[]; aspect: number; source: Frame | null };
+
+/** NE17: the arrow keys' moves of the focused handle (pixels of the picture as drawn). */
+const PLACING_ARROWS: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
 
 /** CR25 FM6: what the editor last saw of a photo's stored composition (its revision and its frame). */
 const seenOf = (composition: Composition) => `${composition.revision}@${composition.frame ? `${composition.frame.w}x${composition.frame.h}` : '-'}`;
@@ -180,6 +192,8 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
   const nativeShown = useNativeShown(active.id, developView, sourceTag);
   const shown = useEditorPhoto(shownRendering, developView, nativeShown);
   const loupePicture = state ? editorPicture(shown, state.values) : null;
+  // NE17: the picture the four points are placed on — the source frame, before turns (MC-ND13 §2).
+  const placePicture = editorPicture(shown, { quarter_turns: 0, flip: 'none' });
   const copyTargets = [...tiles.selection].filter(id => id !== active.id);
   const pending = usePendingCompositions();
   // The stored composition's revision and (CR25 FM6) frame last seen per photo: a change of either reaches the machine.
@@ -285,11 +299,69 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
     [onMenu, setKind, tiles],
   );
 
+  // NE17 (book `10K` §Design 1, MC-ND13 §2, §7): the four points. Only a natively developed photo takes them.
+  const native = developView?.source === 'native' && active.id >= 0;
+  const [placing, setPlacingState] = useState<Placing | null>(null);
+  const placingRef = useRef(placing);
+  placingRef.current = placing;
+  const setPlacing = useCallback((next: Placing | null) => { placingRef.current = next; setPlacingState(next); }, []);
+  const shownPlacing = placing && placing.photoId === active.id ? placing : null;
+  const storedPerspective = perspectiveOf(active.composition.perspective);
+  const placeBox = shownPlacing?.source && stageBox ? frameBox({ left: 0, top: 0, width: stageBox.width, height: stageBox.height }, shownPlacing.source.w / shownPlacing.source.h) : null;
+  const ordered = shownPlacing?.source ? orderAsSeen(shownPlacing.points, shownPlacing.source) : null;
+  const placedValid = !!(shownPlacing?.source && ordered && validatePoints({ points: ordered, aspect: shownPlacing.aspect }, shownPlacing.source));
+  const nativeRef = useRef(native);
+  nativeRef.current = native;
+  const togglePerspective = useCallback(() => {
+    if (placingRef.current) return setPlacing(null);
+    const subject = activeRef.current;
+    if (!nativeRef.current || !controller.getSnapshot()) return;
+    const stored = perspectiveOf(subject.composition.perspective);
+    setPlacing({ photoId: subject.id, points: stored ? stored.points : DEFAULT_POINTS, aspect: stored?.aspect ?? 1, source: stored ? null : subject.composition.frame });
+  }, [controller, setPlacing]);
+  /** The answer of a perspective change: the stored row, then the editor comes to it (a `needs_review` proposal shows as 10D's). */
+  const perspectiveSaved = useCallback((photoId: number, composition: Composition) => {
+    patchPhoto(photoId, { composition });
+    dispatchRef.current({ type: 'Saved', photoId, composition });
+    if (placingRef.current?.photoId === photoId) setPlacing(null);
+  }, [patchPhoto, setPlacing]);
+  const revisionOf = useCallback((photoId: number) => (framingRef.current.stored(photoId) ?? activeRef.current.composition).revision, []);
+  const applyPerspective = useCallback(() => {
+    const now = placingRef.current;
+    if (!now?.source) return;
+    const points = orderAsSeen(now.points, now.source);
+    if (!validatePoints({ points, aspect: now.aspect }, now.source)) return;
+    perspectiveSet(now.photoId, points, now.aspect, revisionOf(now.photoId))
+      .then(composition => perspectiveSaved(now.photoId, composition))
+      .catch(error => toast.error(`Not saved: ${(error as Error)?.message ?? String(error)}`));
+  }, [perspectiveSaved, revisionOf]);
+  const clearPerspective = useCallback(() => {
+    const now = placingRef.current;
+    if (!now) return;
+    perspectiveClear(now.photoId, revisionOf(now.photoId))
+      .then(composition => perspectiveSaved(now.photoId, composition))
+      .catch(error => toast.error(`Not cleared: ${(error as Error)?.message ?? String(error)}`));
+  }, [perspectiveSaved, revisionOf]);
+  const placingKeys = shownPlacing && {
+    key: (key: string, shift: boolean) => {
+      if (key === 'escape' || key === 'k') setPlacing(null);
+      else if (key === 'enter') applyPerspective();
+      else if (key in PLACING_ARROWS && placeBox) {
+        const index = Number((document.activeElement as HTMLElement | null)?.closest?.('.perspective-handle')?.getAttribute('data-index') ?? NaN);
+        const now = placingRef.current;
+        if (!now || !Number.isInteger(index)) return;
+        const [dx, dy] = PLACING_ARROWS[key].map(v => v * (shift ? 10 : 1));
+        setPlacing({ ...now, points: movedPoint(now.points, index, dx, dy, placeBox) });
+      }
+    },
+  };
+
   const copy = () => { const current = controller.getSnapshot(); if (current) copyComposition(current.values); };
   const paste = () => { const current = controller.getSnapshot(); const clip = clipboardComposition(); if (current && clip) controller.dispatch({ type: 'SetValues', values: refitClipboard(clip, current.frame), cause: 'paste' }); };
   useComposeKeys({ controller, onToggleTools: tools.toggleHidden, onReset: reset, onStepPhoto: stepPhoto, onToggleKind: toggleKind,
     onCopy: copy, onPaste: paste, onToggleMeter: () => setMeter(value => !value), onLoupe: setLoupeHeld,
-    onCycleOverlay: prefs.cycleOverlay, onToggleBrowser: () => setBrowserFolded(value => !value) });
+    onCycleOverlay: prefs.cycleOverlay, onToggleBrowser: () => setBrowserFolded(value => !value),
+    onTogglePerspective: togglePerspective, placing: placingKeys });
 
   return (
     <>
@@ -302,7 +374,9 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
           {
             id: 'composition',
             title: 'Composition',
-            content: state ? <CompositionSection photo={active} state={state} controller={controller} onReset={reset} onDone={done} overlay={prefs.overlay} onOverlay={prefs.setOverlay} straightenGrid={prefs.straightenGrid} onStraightenGrid={prefs.setStraightenGrid} onStraightening={setStraightening} /> : null,
+            content: state ? <CompositionSection photo={active} state={state} controller={controller} onReset={reset} onDone={done} overlay={prefs.overlay} onOverlay={prefs.setOverlay} straightenGrid={prefs.straightenGrid} onStraightenGrid={prefs.setStraightenGrid} onStraightening={setStraightening}
+              perspective={{ native, placing: shownPlacing !== null, hasPerspective: storedPerspective !== null, aspect: shownPlacing?.aspect ?? storedPerspective?.aspect ?? 1, valid: placedValid,
+                onToggle: togglePerspective, onAspect: aspect => { const now = placingRef.current; if (now) setPlacing({ ...now, aspect }); }, onClear: clearPerspective, onApply: applyPerspective }} /> : null,
           },
           {
             id: 'look',
@@ -327,8 +401,13 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
             onDone: done,
             toolbar: <EditorToolbar onRevert={() => controller.dispatch({ type: 'KeyEsc' })} loupe={loupePinned} onLoupe={() => setLoupePinned(value => !value)} snap={prefs.snap} onSnap={() => prefs.setSnap(!prefs.snap)} onCopy={copy} onPaste={paste} canPaste={clipboard !== null} sourceTag={sourceTag} />,
             children: <>
-              <ComposeStage photo={shown} stageBox={stageBox} state={state} stageRef={stageRef} imageRef={imageRef} hint={hint} onPointer={setPointer} overlay={prefs.overlay} straightenGrid={prefs.straightenGrid && straightening} />
-              {(loupeHeld || loupePinned) && state && loupePicture && <Loupe picture={loupePicture} pointer={pointer} state={state} />}
+              <ComposeStage photo={shown} stageBox={stageBox} state={state} stageRef={stageRef} imageRef={imageRef} hint={hint} onPointer={setPointer} overlay={prefs.overlay} straightenGrid={prefs.straightenGrid && straightening} placing={shownPlacing !== null} />
+              {shownPlacing && stageBox && placePicture && (
+                <PerspectivePlace stage={stageBox} src={placePicture.src} source={shownPlacing.source} box={placeBox} points={shownPlacing.points} outline={ordered ?? shownPlacing.points} valid={placedValid} loupe={loupeHeld || loupePinned}
+                  onSource={source => { const now = placingRef.current; if (now && !now.source) setPlacing({ ...now, source }); }}
+                  onPoints={points => { const now = placingRef.current; if (now) setPlacing({ ...now, points }); }} />
+              )}
+              {!shownPlacing && (loupeHeld || loupePinned) && state && loupePicture && <Loupe picture={loupePicture} pointer={pointer} state={state} perspective={shown.composition.perspective} />}
               {meter && <FrameMeter controller={controller} />}
             </>,
           }}

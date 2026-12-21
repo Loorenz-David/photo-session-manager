@@ -121,7 +121,7 @@ export function StageImage({ photo, mode }: StageImageProps) {
 
   return (
     <div className="stage-frame">
-      {values && frame ? <ComposedPicture values={values} frame={frame} className="stage-composed">{pictures}</ComposedPicture> : pictures}
+      {values && frame ? <ComposedPicture values={values} frame={frame} perspective={photo.composition.perspective} className="stage-composed">{pictures}</ComposedPicture> : pictures}
       {baseQuick && !showAdjusted && <PhotoWait over />}
     </div>
   );

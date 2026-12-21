@@ -111,7 +111,7 @@ function TileComposition({ photo }: { photo: Photo }) {
   const frame = photo.composition.frame;
   if (!values || !frame) return <Thumb photo={photo} />;
   const layout = composedLayout(values, frame);
-  return <ComposedPicture className="tile-composed" values={values} frame={frame}>
+  return <ComposedPicture className="tile-composed" values={values} frame={frame} perspective={photo.composition.perspective}>
     <Thumb photo={photo} transform={layout.imageTransform} swapped={layout.swapped} />
   </ComposedPicture>;
 }

@@ -1,5 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { composedLayout } from '@/features/compose/composed';
+import { PerspectiveLayer } from '@/features/compose/ComposedPicture';
+import { drawnPerspective, perspectiveOf } from '@/features/compose/perspective';
 import { anchorIn, type Box, transformCss, viewTransform } from '@/features/compose/geometry';
 import { overlayLines } from '@/features/compose/overlays';
 import { refit, type RefitChange } from '@/features/compose/refit';
@@ -8,7 +10,7 @@ import type { CompositionValues } from '@/services/compositions';
 import { type PhoneComposition, type PhoneImage, previewUrl } from '../api';
 import { buzz, HAPTIC } from '../gestures';
 import { type Fingers, NO_FINGERS, track, twoFinger } from '../pinch';
-import { panWithin, resetValues, rotateWithin, straightenFromTwist, TWIST_DEAD_ZONE, zoomWithin } from '../reframe';
+import { fitRegion, panWithin, resetValues, rotateWithin, straightenFromTwist, TWIST_DEAD_ZONE, zoomWithin } from '../reframe';
 import { composedOf, GUIDE_KINDS, GUIDE_LABELS, readGuides, REFRAME_GUIDES_KEY, writeGuides } from '../state';
 
 type Pointer = ReactPointerEvent<HTMLDivElement>;
@@ -65,6 +67,13 @@ const same = (a: CompositionValues, b: CompositionValues) =>
  */
 export function ReframeEditor({ token, image, defaultShape, src: given, busy = false, onCancel, onDone }: Props) {
   const frame = image.composition.frame;
+  // NE17 (MC-ND13 §4, §5; 10K ND10): a photo with a perspective is drawn through it and every framing stays in its valid
+  // region; its points are placed on the Mac only (the phone has no control for them).
+  const perspective = image.composition.perspective ?? null;
+  const [region] = useState(() => {
+    const values = perspectiveOf(perspective);
+    return values ? drawnPerspective(values.points, frame)?.valid ?? null : null;
+  });
   // What the editor opened with: the stored framing, re-fitted to the frame when the Mac asks for a review (as the Mac's editor).
   const [opened] = useState<CompositionValues>(() => {
     const stored = composedOf(image)!.values;
@@ -110,7 +119,7 @@ export function ReframeEditor({ token, image, defaultShape, src: given, busy = f
   /** A control: the Mac's re-fit of what the editor shows. */
   const apply = (change: RefitChange) => {
     buzz(HAPTIC.select);
-    show(refit(live.current, change, frame));
+    show(fitRegion(refit(live.current, change, frame), frame, region));
   };
 
   /** Every way a gesture ends: the last values shown stay (they were valid at every move). */
@@ -164,17 +173,17 @@ export function ReframeEditor({ token, image, defaultShape, src: given, busy = f
     if (now.fingers.kind === 'one') {
       // The photo follows the finger: the rect moves the other way, in fractions of the turned frame.
       const { start, at } = now.fingers;
-      return show(panWithin(now.base, frame, { x: -(at.x - start.x) / view.width, y: -(at.y - start.y) / view.height }));
+      return show(panWithin(now.base, frame, { x: -(at.x - start.x) / view.width, y: -(at.y - start.y) / view.height }, region));
     }
     if (now.fingers.kind !== 'two') return;
     // Two fingers, each step bounded, from the values they started on: straighten, then zoom about
     // the point that was between them, then move with it.
     const fingers = twoFinger(now.fingers.start, now.fingers.at);
-    const turned = rotateWithin(now.base, frame, (now.base.straighten ?? 0) + straightenFromTwist(fingers.rotation));
-    const zoomed = zoomWithin(turned, frame, anchorIn(view.frameBox, fingers.anchor), fingers.scale);
+    const turned = rotateWithin(now.base, frame, (now.base.straighten ?? 0) + straightenFromTwist(fingers.rotation), region);
+    const zoomed = zoomWithin(turned, frame, anchorIn(view.frameBox, fingers.anchor), fingers.scale, region);
     const after = viewTransform(zoomed, frame, stageBox);
     setTwisting(Math.abs(fingers.rotation) > TWIST_DEAD_ZONE);
-    show(panWithin(zoomed, frame, { x: -(fingers.mid.x - fingers.anchor.x) / after.width, y: -(fingers.mid.y - fingers.anchor.y) / after.height }));
+    show(panWithin(zoomed, frame, { x: -(fingers.mid.x - fingers.anchor.x) / after.width, y: -(fingers.mid.y - fingers.anchor.y) / after.height }, region));
   };
 
   const up = (event: Pointer) => {
@@ -209,7 +218,7 @@ export function ReframeEditor({ token, image, defaultShape, src: given, busy = f
   const reset = () => {
     buzz(HAPTIC.select);
     setMenu(null);
-    show(resetValues(frame, defaultShape));
+    show(fitRegion(resetValues(frame, defaultShape), frame, region));
     setWasReset(true);
   };
   const done = () => {
@@ -239,8 +248,12 @@ export function ReframeEditor({ token, image, defaultShape, src: given, busy = f
     <div className="ph-reframe-stage" ref={stage} data-testid="reframe-stage" onContextMenu={event => event.preventDefault()}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancelled}>
       {view && <>
-        <div className="ph-reframe-picture" data-testid="reframe-picture" style={{ width: view.width, height: view.height, transform: transformCss(view) }}>
-          <img alt="" draggable={false} src={src} data-swapped={layout.swapped || undefined} style={{ transform: layout.imageTransform }} />
+        <div className="ph-reframe-picture" data-testid="reframe-picture" style={{ width: view.width, height: view.height, transform: transformCss(view), overflow: perspective ? 'hidden' : undefined }}>
+          {perspective
+            ? <PerspectiveLayer perspective={perspective} frame={frame} turns={values.quarter_turns} flip={values.flip}>
+              <img alt="" draggable={false} src={src} data-swapped={layout.swapped || undefined} style={{ transform: layout.imageTransform }} />
+            </PerspectiveLayer>
+            : <img alt="" draggable={false} src={src} data-swapped={layout.swapped || undefined} style={{ transform: layout.imageTransform }} />}
         </div>
         <div className="ph-reframe-frame" data-testid="reframe-frame" data-kind={values.kind}
           style={{ left: view.frameBox.left, top: view.frameBox.top, width: view.frameBox.width, height: view.frameBox.height }}>
@@ -261,7 +274,7 @@ export function ReframeEditor({ token, image, defaultShape, src: given, busy = f
           }}
           onPointerUp={endSlide} onPointerCancel={endSlide} onBlur={endSlide}
           // While the control is held the angle is taken from the framing the hold started on, so going back gives the frame back.
-          onChange={event => show(refit(slideBase.current ?? live.current, { kind: 'straighten', degrees: Number(event.target.value) }, frame))} />
+          onChange={event => show(fitRegion(refit(slideBase.current ?? live.current, { kind: 'straighten', degrees: Number(event.target.value) }, frame), frame, region))} />
         <output className="ph-mono" data-testid="reframe-degrees">{degrees.toFixed(1)}°</output>
       </label>
       {menu && <div className="ph-reframe-menu" role="menu" data-testid="reframe-menu">

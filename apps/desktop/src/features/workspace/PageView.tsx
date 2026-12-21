@@ -50,7 +50,7 @@ function cellsOf(ids: readonly number[], photos: readonly Photo[]): Cell[] {
 function CellPicture({ cell }: { cell: Cell }) {
   if (!cell.values || !cell.frame) return <Thumb photo={cell.photo} />;
   const layout = composedLayout(cell.values, cell.frame);
-  return <ComposedPicture className="tile-composed" values={cell.values} frame={cell.frame}>
+  return <ComposedPicture className="tile-composed" values={cell.values} frame={cell.frame} perspective={cell.photo.composition.perspective}>
     <Thumb photo={cell.photo} transform={layout.imageTransform} swapped={layout.swapped} />
   </ComposedPicture>;
 }

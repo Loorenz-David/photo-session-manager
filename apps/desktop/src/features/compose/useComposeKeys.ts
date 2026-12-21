@@ -19,6 +19,13 @@ type KeysOptions = {
   onLoupe?: (shown: boolean) => void;
   onCycleOverlay?: () => void;
   onToggleBrowser?: () => void;
+  /** NE17: K — the four points of the perspective (placing on / off). */
+  onTogglePerspective?: () => void;
+  /**
+   * NE17: while the four points are being placed every plain key is the placing's (`key` lower-cased): Escape and K
+   * leave, Return applies, the arrows move the focused handle (Shift ×10); Tab still moves the focus.
+   */
+  placing?: { key: (key: string, shift: boolean) => void } | null;
 };
 
 /** 1–6 and 0 pick Original, 1:1, 4:5, 3:2, 2:3, 16:9, Free (10D). */
@@ -65,6 +72,13 @@ export function useComposeKeys(options: KeysOptions): void {
       }
       // Esc and Return are P31's; Tab keeps moving the focus between the panel's controls.
       if (key === 'z' && !event.altKey && !event.repeat) { swallow(); latest.current.onLoupe?.(true); return; }
+      const { placing } = latest.current;
+      if (placing) {
+        if (key === 'tab') return;
+        swallow();
+        if (!event.altKey) placing.key(key, event.shiftKey);
+        return;
+      }
       if (event.altKey || key === 'escape' || key === 'enter' || key === 'tab') return;
       const state = controller.getSnapshot();
       const set = (change: RefitChange) => {
@@ -80,6 +94,7 @@ export function useComposeKeys(options: KeysOptions): void {
       else if (key === 'x' && state) set({ kind: 'orientation', orientation: state.values.orientation === 'turned' ? 'named' : 'turned' });
       else if (key === 's') onToggleKind();
       else if (key === 'o') onCycleOverlay?.();
+      else if (key === 'k') latest.current.onTogglePerspective?.();
       else if (key === 'f') onToggleBrowser?.();
       else if (key === '[') onStepPhoto(-1);
       else if (key === ']') onStepPhoto(1);

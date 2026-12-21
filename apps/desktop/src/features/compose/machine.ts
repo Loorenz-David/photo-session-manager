@@ -59,9 +59,15 @@
  * Entry (P32 Re-frame): a photo in `needs_review` enters with `entry = values = refit(stored, reframe, frame)` and
  *     `needsConfirm = true`; any `Save` clears it.
  * Extension (recorded in the P31 Review log): `Resize { stage }` recomputes the view for a new stage box → `View`.
+ * NE17 (book `10M` MC-ND13 §4, §7): with a perspective the frame is the perspective frame and the rect must lie in its
+ *     valid region (`region`, pixels of the frame before turns). A move, zoom or trim that would leave it is held at
+ *     the region's edge (bisection along the move, `REGION_INSET_PX` inside it, `perspective.ts`); a control's change (`SetValues`) that
+ *     leaves it shrinks about its centre until it is inside. `Saved` of this photo with another perspective (or none)
+ *     brings the editor to the photo as stored again (as a new frame does, rule 16).
  */
 import { type Composition, type CompositionValues, type Frame, type Rect, valuesOf } from '@/services/compositions';
-import { anchorIn, clampRect, insideAfterStraighten, panBy, shapeRatio, viewTransform, zoomAbout, type Box, type Point, type ViewTransform } from './geometry';
+import { anchorIn, clampRect, insideAfterStraighten, MIN_RECT_FRACTION, panBy, shapeRatio, turnedFrame, viewTransform, zoomAbout, type Box, type Point, type ViewTransform } from './geometry';
+import { drawnPerspective, holdInRegion, perspectiveOf, shrinkIntoRegion, type Point as FramePoint } from './perspective';
 import { refit, trim, type Handle } from './refit';
 import { snap, SNAP_PX, type SnapGuides } from './snapping';
 
@@ -92,6 +98,10 @@ export type ComposeState = {
   view: ViewGeometry;
   /** The photo came to the editor in `needs_review` and nothing has been saved since (Return must save to confirm). */
   needsConfirm: boolean;
+  /** NE17: the perspective's valid region in pixels of `frame` before turns; null without a perspective. */
+  region?: FramePoint[] | null;
+  /** NE17: the stored perspective as last adopted (its JSON), null without one. */
+  perspectiveKey?: string | null;
 };
 
 export type SetValuesCause = 'set' | 'live' | 'confirm' | 'kind' | 'paste';
@@ -162,12 +172,19 @@ function entryValues(composition: Composition): { values: CompositionValues; fra
   return { values: needsConfirm ? refit(stored, { kind: 'reframe' }, frame) : stored, frame, needsConfirm };
 }
 
+/** NE17: the stored perspective's key and valid region (pixels of the composition's frame). */
+function perspectiveOfComposition(composition: Composition): { region: FramePoint[] | null; perspectiveKey: string | null } {
+  const perspective = perspectiveOf(composition.perspective);
+  if (!perspective || !composition.frame) return { region: null, perspectiveKey: null };
+  return { region: drawnPerspective(perspective.points, composition.frame)?.valid ?? null, perspectiveKey: JSON.stringify(perspective) };
+}
+
 /** The machine's state when the editor comes to `composition`; null when the backend has not materialised a rect. */
 export function initialState(photoId: number, composition: Composition, stage: Box): ComposeState | null {
   const entry = entryValues(composition);
   if (!entry) return null;
   const { values, frame, needsConfirm } = entry;
-  return { phase: IDLE, values, entry: values, live: values.rect, photoId, frame, view: viewFor(values, values.rect, frame, stage), needsConfirm, guides: NO_GUIDES };
+  return { phase: IDLE, values, entry: values, live: values.rect, photoId, frame, view: viewFor(values, values.rect, frame, stage), needsConfirm, guides: NO_GUIDES, ...perspectiveOfComposition(composition) };
 }
 
 const noop = (state: ComposeState): Step => ({ state, effects: [] });
@@ -176,12 +193,25 @@ function withLive(state: ComposeState, rect: Rect): ComposeState {
   return { ...state, live: rect, view: viewFor(state.values, rect, state.frame, state.view.stage) };
 }
 
-/** Rule 15: clamp, then refuse a result that leaves the straightened image. */
+/** NE17: `to`, or as far along the move from `from` as stays in the perspective's valid region. */
+function held(state: ComposeState, from: Rect, to: Rect): Rect {
+  return holdInRegion(state.values, from, to, state.frame, state.region);
+}
+
+/** NE17: a control's values shrunk about the rect's centre until the rect lies in the valid region. */
+function fittedToRegion(state: ComposeState, values: CompositionValues): CompositionValues {
+  if (!state.region) return values;
+  const turned = turnedFrame(state.frame, values.quarter_turns);
+  const { rect } = values;
+  return shrinkIntoRegion(values, state.frame, state.region, (MIN_RECT_FRACTION * Math.min(turned.w, turned.h)) / Math.min(rect.w * turned.w, rect.h * turned.h));
+}
+
+/** Rule 15: clamp, then refuse a result that leaves the straightened image; NE17: hold it in the valid region. */
 function settle(state: ComposeState, candidate: Rect): Rect {
   const clamped = clampRect(candidate);
   const straighten = state.values.straighten ?? 0;
   if (straighten !== 0 && !insideAfterStraighten(clamped, state.view.turned, straighten)) return state.live;
-  return clamped;
+  return held(state, state.live, clamped);
 }
 
 /** Rule 3: back to idle; the visible rect becomes the committed values and is saved when it changed. */
@@ -218,7 +248,7 @@ function adopt(state: ComposeState, photoId: number, composition: Composition): 
   const entry = entryValues(composition);
   if (!entry) return { ...state, phase: IDLE };
   const { values, frame, needsConfirm } = entry;
-  return { phase: IDLE, values, entry: values, live: values.rect, photoId, frame, view: viewFor(values, values.rect, frame, state.view.stage), needsConfirm, guides: NO_GUIDES };
+  return { phase: IDLE, values, entry: values, live: values.rect, photoId, frame, view: viewFor(values, values.rect, frame, state.view.stage), needsConfirm, guides: NO_GUIDES, ...perspectiveOfComposition(composition) };
 }
 
 /** The trimmed rect for the pointer at `point` (rule 15 refuses one that leaves the straightened image). */
@@ -228,7 +258,7 @@ function trimmed(state: ComposeState, phase: Extract<Phase, { kind: 'trimming' }
   const candidate = trim(phase.startRect, phase.handle, delta, { turned: state.view.turned, scale: state.view.scale, ratio });
   const straighten = state.values.straighten ?? 0;
   if (straighten !== 0 && !insideAfterStraighten(candidate, state.view.turned, straighten)) return state.live;
-  return candidate;
+  return held(state, state.live, candidate);
 }
 
 export function reduce(state: ComposeState, event: ComposeEvent): Step {
@@ -355,13 +385,14 @@ function reduceEvent(state: ComposeState, event: ComposeEvent): Step {
         effects.push(...committed.effects);
       }
       const startValues = current.phase.kind === 'adjusting' ? current.phase.startValues : current.values;
-      const view = viewFor(event.values, event.values.rect, current.frame, current.view.stage);
-      effects.push({ type: 'View', rect: event.values.rect });
+      const next = fittedToRegion(current, event.values);
+      const view = viewFor(next, next.rect, current.frame, current.view.stage);
+      effects.push({ type: 'View', rect: next.rect });
       if (cause === 'live') {
-        return { state: { ...current, phase: { kind: 'adjusting', startValues }, values: event.values, live: event.values.rect, view }, effects };
+        return { state: { ...current, phase: { kind: 'adjusting', startValues }, values: next, live: next.rect, view }, effects };
       }
-      if (cause === 'confirm' || !sameValues(startValues, event.values)) effects.push({ type: 'Save', photoId: current.photoId, values: event.values });
-      return { state: { ...current, phase: IDLE, values: event.values, live: event.values.rect, view }, effects };
+      if (cause === 'confirm' || !sameValues(startValues, next)) effects.push({ type: 'Save', photoId: current.photoId, values: next });
+      return { state: { ...current, phase: IDLE, values: next, live: next.rect, view }, effects };
     }
     case 'TrimStart': {
       if (phase.kind === 'dragging' || phase.kind === 'pinching' || phase.kind === 'trimming') return noop(state);
@@ -380,7 +411,8 @@ function reduceEvent(state: ComposeState, event: ComposeEvent): Step {
     case 'Saved': {
       if (event.photoId !== state.photoId || phase.kind !== 'idle') return noop(state);
       const frame = event.composition.frame;
-      if (frame && (frame.w !== state.frame.w || frame.h !== state.frame.h)) {
+      const perspectiveChanged = perspectiveOfComposition(event.composition).perspectiveKey !== (state.perspectiveKey ?? null);
+      if ((frame && (frame.w !== state.frame.w || frame.h !== state.frame.h)) || perspectiveChanged) {
         // CR25 FM6: the photo's frame changed (Capture One's full photo): the editor takes it and the stored values.
         if (!valuesOf(event.composition)) return noop(state);
         const next = adopt(state, state.photoId, event.composition);

@@ -289,6 +289,24 @@ Core Image's perspective transform, bilinear, `warp.rs`, `DEVELOP_ENGINE_VERSION
 and `render_frame` frames the result. Previews, the analysis rendition and masks stay in the source frame, so the
 analysis key and mask files never change with a perspective (the editors draw the warp themselves, NE17).
 
+**Perspective in the editors (NE17; book `10K` §Design 1).** The editors draw the perspective themselves from the shared
+case-file arithmetic: `features/compose/perspective.ts` is the TS twin of `perspective.rs` (proven on the same
+`perspective_cases.json`) plus `drawnPerspective` — the map from source fractions onto the composition's stored
+perspective frame, which needs neither the source size nor the focal length (they set only the frame's size, which the
+composition carries; the editor's map is the Mac's to within the frame's ceiling, so framing is held
+`REGION_INSET_PX` = 2 px inside the valid region). Every picture of a photo with a perspective (stage, loupe, grid tile,
+stage view, page view, output and Split previews, the phone's composed picture and reframe editor) wraps its turned
+`<img>` in `PerspectiveLayer` (`ComposedPicture.tsx`): a layer over the turned frame's box whose `matrix3d`
+(`layerTransform` = turn · warp · turn⁻¹) is written from its measured size (a `ResizeObserver` keeps it right during
+zooms); no layer, no change in markup. Placing lives in `ComposeMode`: K or Composition's **Perspective · 4 points**
+(`PerspectiveRow`, last row; off for a Capture One photo) opens `PerspectivePlace` over the stage (the un-warped source
+picture and the reusable `FourPointHandles`; arrows move the focused handle, `useComposeKeys`' `placing` route); Apply
+sends the points ordered as seen (`orderAsSeen`) to `perspective_set`, Clear `perspective_clear`, Escape or K leaves.
+The machine (`machine.ts`) keeps the valid region: drags, wheel, pinch and trims are held at its edge
+(`holdInRegion`), control changes and Paste shrink into it; an answer with another perspective is adopted like a new
+frame (a `needs_review` proposal shows with the Re-frame notice, worded for a native photo). The phone (`reframe.ts`)
+does the same with `PhoneComposition.perspective`, and offers no way to place points (10K ND10).
+
 **Native readiness and Re-develop (NE14).** `develop_measures` keeps the newest 5,000 render observations of each kind (so interactive renders never push a failure or an arrival out): the
 first committed native preview of each photo (including a shadow preview) records photo creation to commit;
 the engine lane records interactive render time, and the output path records RAW render through file encode and commit; a native job that exhausts eight render attempts

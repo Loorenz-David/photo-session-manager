@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { composedLayout } from '@/features/compose/composed';
+import { PerspectiveLayer } from '@/features/compose/ComposedPicture';
 import { type PhoneImage, previewUrl } from '../api';
 import { composedOf } from '../state';
 
@@ -30,6 +31,8 @@ type Props = {
  * part shows (`composedLayout`, the Mac's own layout; display only, H3). The composed picture
  * covers whatever box it is given (the Preview's viewport has its ratio; a square tile is covered);
  * a split shows its middle line. A photo without one is drawn as before.
+ *
+ * NE17 (MC-ND13 §5): a photo with a perspective is drawn through it (the Mac's layer) before the turns.
  *
  * CR6 SW2: while the picture downloads (until the `load` of the `<img>` rendered for the current
  * preview and attempt) the placeholder covers it, without text. A later preview of a photo that has
@@ -78,7 +81,11 @@ export function PhotoImage({ token, image, className, style, testId, children }:
     <div className={`${className} ph-composed`} style={{ ...style, '--ph-composed-ratio': layout.ratioValue } as CSSProperties} data-testid={testId}>
       <div className="ph-composed-box">
         <div className="ph-composed-frame" data-testid="composed-frame" style={{ ...layout.frame, transform: layout.rotate }}>
-          <img alt="" draggable={false} src={src} data-swapped={layout.swapped || undefined} style={{ transform: layout.imageTransform }} onError={onError} onLoad={onLoad} />
+          {composed.perspective
+            ? <PerspectiveLayer perspective={composed.perspective} frame={composed.frame} turns={composed.values.quarter_turns} flip={composed.values.flip}>
+              <img alt="" draggable={false} src={src} data-swapped={layout.swapped || undefined} style={{ transform: layout.imageTransform }} onError={onError} onLoad={onLoad} />
+            </PerspectiveLayer>
+            : <img alt="" draggable={false} src={src} data-swapped={layout.swapped || undefined} style={{ transform: layout.imageTransform }} onError={onError} onLoad={onLoad} />}
         </div>
         {composed.values.kind === 'split' && <span className="ph-composed-split" aria-hidden />}
       </div>

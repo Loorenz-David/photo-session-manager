@@ -98,6 +98,12 @@ export type PhoneComposition = {
   rect: { x: number; y: number; w: number; h: number };
   frame: { w: number; h: number };
   state: 'ok' | 'needs_review';
+  /**
+   * NE17 (book `10M` MC-ND13 §2, §4): a natively developed photo's four points (fractions of the source frame, top-left,
+   * top-right, bottom-right, bottom-left) and fine tune; `frame` is then the perspective frame. Absent without one (and
+   * from a Mac that does not send it).
+   */
+  perspective?: { points: [[number, number], [number, number], [number, number], [number, number]]; aspect: number } | null;
 };
 export type PhoneShot = {
   container_id: number;
