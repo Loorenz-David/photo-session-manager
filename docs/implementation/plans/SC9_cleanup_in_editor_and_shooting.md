@@ -8,7 +8,7 @@ depends_on: [SC8_studio_set_page]
 ---
 # SC9 — Clean-up in the editor and the shooting view (book `10L` §What the photographer gets 1, 3, 4, §Design, SR17; `10K` §Design 2–3; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus: clean-up block, Show clean-up (H), Mark roller, Check clean-up mark and publish line, Take / Retake wide plate + the armed line; UI only, no Rust; build, typecheck, `npm test` 381 files / 2588 tests green)
+**Tracker:** APPROVED (2026-12-21, opus: review r1 APPROVED_WITH_NOTES; perimeter = declared files + 2 disclosed deviations (`64316a6d`); SC9 + touched UI tests 37 files / 205 green, typecheck clean, implementer's full stamp stands; all 14 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 4 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC8_studio_set_page.md` reads APPROVED.)
@@ -127,3 +127,22 @@ sc9_check_mark.test.tsx}`, `apps/desktop/src/features/publish/__tests__/sc9_publ
   when it has none; "Not cleaned yet" while nothing is decided. Deviations: `PhotoPanel.tsx` (one mount line, so the
   line shows for templated and plain sessions) and `p37_editor_chrome.test.tsx` (the toolbar gains Show clean-up)
   outside the Files list; `machine.ts` unchanged. Handoff `handoffs/implementer/handoff_SC9_cleanup_in_editor_and_shooting_implement_r1.md`.
+- **2026-12-21 review r1 (opus): APPROVED_WITH_NOTES.** Perimeter: `git show --stat 64316a6d` = the declared Files list
+  plus the two disclosed deviations (`PhotoPanel.tsx` mount line, `p37_editor_chrome.test.tsx` toolbar list); `machine.ts`
+  unchanged as disclosed; no Rust. Checks (Review mode = master plan §3 screen phase; implementer's full `npm test` stamp
+  stands): `vitest run` on the six SC9 files + `p37_editor_chrome` + `features/publish` + `features/sessions` → 37 files /
+  205 passed; `npm run typecheck` clean. Verified correct: C1 `summaryText` gives the six exact sentences (removed count
+  only for regions with a method, evening only on `applied`); C2(a)–(c) the switch sends one `cleanupSetEnabled(1,false)`,
+  Even background reads "studio setting" off, sends `true` then `null` with "Use the studio setting" only while
+  `even_override` is set, Condition and Capture One disable all three controls; C3(a)/(b) the overlay sits inside
+  `.compose-image` with the picture's own transform, outlines at the region fractions, labels "Surrounding floor" /
+  "Marked by you", H and Show changes share one toggle, reasons shown for `check`; C4(a) the layer draws the un-turned
+  source picture so the drag is source-frame fractions by construction (test at 0 and 1 quarter turns), C4(b) remove →
+  `cleanupUnmark(1,0)`, Escape routed through the placing key path closes the mode with no call and keeps Compose open;
+  C5(a) tile mark only for `check`, title joins both reasons; C5(b) the line split from the preview summary at SC6's exact
+  marker (`publish.rs` " · Check clean-up: "), Publish enabled; C6(a)–(d) Take/Retake from `wide_plate.state`, hidden for
+  Capture One sessions, one `plateArm(12)`, line only for `armed_session_id == sessionId`, one `plateArmCancel()`, line
+  goes on `studio_changed`, grid holds no plate text/button/class. Assumptions: none contradicts 10L/10M (outside count and
+  marks have no read; native-by-photos is NE15's rule). H1–H8: UI only, no engine symbols, no "retouch" on screen. Notes:
+  backlog (marks after restart, outside count never fed, publish line by string split, H persists across photos).
+  Handoff `handoffs/reviewer/handoff_SC9_cleanup_in_editor_and_shooting_review_r1.md`.

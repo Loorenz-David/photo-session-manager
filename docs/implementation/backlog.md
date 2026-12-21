@@ -638,3 +638,14 @@
   `null` would close it. (3) **The C2(b) test mocks `previewUrl`**, so nothing in the suite observes that a path
   `studio_get` returns is loadable by the window (that is how finding SC8-R1-B1 slipped through); the asset-scope list
   test (`cr15_c1a`) is the place that pins the readable folders.
+- **SC9_cleanup_in_editor_and_shooting reviewer r1 (APPROVED_WITH_NOTES, 2026-12-21):** four notes. (1) **Marks made in an
+  earlier app run cannot be removed** (implementer assumption 2): no read carries a photo's marks, so after a restart the
+  editor shows none and offers no remove button until the photo is marked again. Why: 10L "Mark roller" promises a
+  correctable mark; a `marks` field on `cleanup_get` (Rust) would close it. (2) **The summary never says "things outside
+  the set replaced"** (assumption 1): `cleanup_get` has no set-extension count, so `summaryText`'s `outside` part is
+  proven but never fed. Why: SC12 (outside region) should add the count to the read and pass it. (3) **The publish
+  popover finds the Check clean-up line by splitting the preview's summary text at " · Check clean-up: "**
+  (`PublishPopover.splitCleanupCheck`): a wording change in `publish.rs` silently folds the line back into the summary.
+  Why: the structured list asked for in the SC6 note would make this a field, not a string match. (4) **Show clean-up (H)
+  stays on when stepping to the next photo** in the editor (`showCleanup` is not reset per photo). Harmless, maybe
+  wanted; mention if the owner finds it surprising.
