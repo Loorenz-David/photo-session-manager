@@ -462,6 +462,7 @@ impl PreviewService {
                     frame,
                     source: FrameSource::Preview,
                     geometry: entry.geometry.clone(),
+                    native: None,
                 });
                 let commit = self.store.complete_preview(
                     &entry.raw,

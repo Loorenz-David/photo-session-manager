@@ -365,6 +365,12 @@ pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
         AllowKind::List,
         "Settings › Looks: the Camera baseline card lists every camera with a baseline (NE10 `baselines_list`)",
     ),
+    (
+        "crates/infra/src/sqlite/develop.rs",
+        "OR EXISTS(SELECT 1 FROM photos p WHERE NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id))",
+        AllowKind::Report,
+        "Health: whether any photo still needs Capture One (NE12, MC-ND14 §5), asked only when `development.source` is native and no unpinned Capture One row exists; it stops at the first photo without a develop row",
+    ),
 ];
 
 /// DB1 (d): statements the check cannot plan (file, text the statement contains, reason).

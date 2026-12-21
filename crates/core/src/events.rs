@@ -55,6 +55,8 @@ pub enum AppEvent {
         done: usize,
         total: usize,
         state: ExportState,
+        /// The recorded failure reason of a `Failed` run (e.g. `capture_one_needed`).
+        reason: Option<String>,
     },
     PublishProgress {
         session_id: i64,

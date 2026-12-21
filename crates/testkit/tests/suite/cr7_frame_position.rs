@@ -90,6 +90,7 @@ fn frame(a: &TestApp, p: &Photo) {
                 frame: Frame { w: 6000, h: 4000 },
                 source: FrameSource::Camera,
                 geometry: EditorGeometry::default(),
+                native: None,
             },
         )
         .unwrap();

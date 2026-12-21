@@ -30,6 +30,8 @@ pub fn error_code(error: &Error) -> (u16, &'static str) {
         Error::RemoteItem => (409, "remote_item"),
         // SX9 (CR24): a new item's SKU taken on this Mac or in the shop.
         Error::SkuCollision { .. } | Error::SkuInShop { .. } => (409, "sku_collision"),
+        // MC-ND14 §4 (NE12): Capture One is needed to render this photo.
+        Error::CaptureOneNeeded => (409, "capture_one_needed"),
         _ => (500, "internal"),
     }
 }

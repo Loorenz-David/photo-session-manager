@@ -5,7 +5,10 @@ use crate::{
     ports::{clock::Clock, commerce::CommerceAdapter, store::Store},
     services::attributes::AttributesService,
 };
-use std::{sync::Mutex, time::Instant};
+use std::{
+    sync::{Arc, Mutex},
+    time::Instant,
+};
 
 /// ID4 (PB.2): health codes of the dimension drawings field.
 pub const DRAWINGS_FIELD_MISSING: &str = "dimension_drawings_field_missing";
@@ -68,9 +71,35 @@ pub fn dimension_drawings_field_status(
     ))
 }
 
+/// 10M MC-ND14 §5 (NE12 L7): the Capture One codes Health hides while no photo needs Capture One.
+/// Tethering codes (`capture_folder_not_set` and the like) are not among them.
+pub const CAPTURE_ONE_CODES: &[&str] = &[
+    "hooks_compiled",
+    "hooks",
+    "hooks_not_installed",
+    "recipes",
+    "recipe_missing",
+    "editor_not_installed",
+    "editor_not_pro",
+    "automation_denied",
+    "editor_not_running",
+    "style_not_found",
+    "editor_not_following",
+    "variant_not_found",
+];
+
+/// Whether `code` is one of the Capture One entries (the `document*` codes included).
+pub fn is_capture_one_code(code: &str) -> bool {
+    CAPTURE_ONE_CODES.contains(&code) || code.starts_with("document")
+}
+
+/// Answers whether Health shows the Capture One entries (asked at report time).
+pub type CaptureOneShown = Arc<dyn Fn() -> bool + Send + Sync>;
+
 #[derive(Default)]
 pub struct HealthService {
     items: Mutex<Vec<HealthItem>>,
+    capture_one_shown: Mutex<Option<CaptureOneShown>>,
 }
 
 impl HealthService {
@@ -152,6 +181,13 @@ impl HealthService {
     pub fn new() -> Self {
         Self::default()
     }
+    /// NE12 (MC-ND14 §5): installs the question "does any photo still need Capture One?"; while
+    /// it answers no, `report` leaves the Capture One entries out.
+    pub fn set_capture_one_shown(&self, shown: CaptureOneShown) {
+        if let Ok(mut slot) = self.capture_one_shown.lock() {
+            *slot = Some(shown);
+        }
+    }
     pub fn set(&self, code: &str, detail: impl Into<String>) {
         if let Ok(mut items) = self.items.lock() {
             items.retain(|item| item.code != code || code == "recipe_missing");
@@ -219,6 +255,14 @@ impl HealthService {
         };
         if let Ok(extra) = self.items.lock() {
             report.items.extend(extra.iter().cloned());
+        }
+        let shown = self
+            .capture_one_shown
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone());
+        if shown.is_some_and(|shown| !shown()) {
+            report.items.retain(|item| !is_capture_one_code(&item.code));
         }
         report
     }

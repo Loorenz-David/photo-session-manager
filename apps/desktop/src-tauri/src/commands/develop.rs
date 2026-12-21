@@ -25,11 +25,20 @@ use std::{collections::BTreeMap, sync::Arc};
 use tauri::State;
 
 /// Where a photo's pixels come from (MC-ND14): `capture_one` or `native`.
-#[derive(Serialize, Type)]
+#[derive(Serialize, Deserialize, Type, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 pub enum DevelopSourceDto {
     CaptureOne,
     Native,
+}
+
+impl From<DevelopSourceDto> for DevelopSource {
+    fn from(value: DevelopSourceDto) -> Self {
+        match value {
+            DevelopSourceDto::CaptureOne => Self::CaptureOne,
+            DevelopSourceDto::Native => Self::Native,
+        }
+    }
 }
 
 impl From<DevelopSource> for DevelopSourceDto {
@@ -357,6 +366,39 @@ pub async fn develop_copy_to(
     })
     .await
     .map(views)
+}
+
+// --- NE12 ---
+
+/// `session_source_set(session_id, source)` (ACTION; book `10M` MC-ND14 §2): the session's source
+/// for its unpinned photos (pinned ones keep theirs); answers how many photos switched. The
+/// switched photos' develops run on the background lane; `develop_changed` follows per photo.
+#[tauri::command]
+#[specta::specta]
+pub async fn session_source_set(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+    source: DevelopSourceDto,
+) -> Result<u32, CommandError> {
+    on_service(&state, move |service| {
+        service.set_session_source(session_id.0, source.into())
+    })
+    .await
+    .map(|switched| u32::try_from(switched.len()).unwrap_or(u32::MAX))
+}
+
+/// `develop_natively(photo_ids)` (ACTION; MC-ND14 §2): Develop natively on the chosen photos,
+/// pinned ones included; answers their develop views.
+#[tauri::command]
+#[specta::specta]
+pub async fn develop_natively(
+    state: State<'_, AppState>,
+    photo_ids: Vec<CommandId>,
+) -> Result<Vec<DevelopViewDto>, CommandError> {
+    let photo_ids = ids(photo_ids);
+    on_service(&state, move |service| service.develop_natively(&photo_ids))
+        .await
+        .map(views)
 }
 
 /// `develop_save_as_look(photo_id, name)` (ACTION).

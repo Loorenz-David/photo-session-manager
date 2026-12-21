@@ -96,6 +96,7 @@ fn adopt(a: &TestApp, raw: &str, frame: Frame, source: FrameSource) {
                 frame,
                 source,
                 geometry: EditorGeometry::default(),
+                native: None,
             },
         )
         .unwrap();

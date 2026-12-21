@@ -197,6 +197,9 @@ struct State {
     prepare_failed: HashMap<String, i64>,
 }
 
+/// NE12 L18: the refusal shown when a run holds a native photo (native outputs are NE19's).
+pub const NATIVE_OUTPUTS_LATER: &str = "Native outputs arrive with the next update";
+
 pub struct ExportService {
     store: Arc<dyn Store>,
     editing: Arc<dyn EditingProvider>,
@@ -375,6 +378,7 @@ impl ExportService {
                 } else {
                     ExportState::Running
                 },
+                reason: None,
             });
         }
     }
@@ -435,13 +439,16 @@ impl ExportService {
                 let name = Path::new(&raw)
                     .file_name()
                     .map_or_else(|| raw.clone(), |n| n.to_string_lossy().into_owned());
-                let sentence = editor_wait_expired(wait.reason, &name);
                 tracing::warn!(raw, reason = ?wait.reason, "export stopped waiting for Capture One");
-                self.fail_runs(
-                    &mut state,
-                    needed,
-                    &format!("{EDITOR_WAIT_EXPIRED}{sentence}"),
-                );
+                // 10M MC-ND14 §4: Capture One absent for the whole wait → the run fails with
+                // `capture_one_needed` (never a native render instead); other waits keep their texts.
+                let reason = if wait.reason == EditorWait::Unavailable {
+                    Error::CaptureOneNeeded.code().to_string()
+                } else {
+                    let sentence = editor_wait_expired(wait.reason, &name);
+                    format!("{EDITOR_WAIT_EXPIRED}{sentence}")
+                };
+                self.fail_runs(&mut state, needed, &reason);
                 continue;
             }
             if now < wait.next_ms {
@@ -555,6 +562,13 @@ impl ExportService {
             None => self.snapshot(session_id)?,
         };
         let key = folder_key(&item.sku)?;
+        // 10M MC-ND14 §3 (NE12 L18): native outputs are not built yet; a run holding a native
+        // photo is refused here, before any provider call.
+        for &photo_id in main.iter().chain(&condition) {
+            if self.store.is_native_photo(photo_id)? {
+                return Err(Error::InvalidValue(NATIVE_OUTPUTS_LATER.into()));
+            }
+        }
         let check = IntegrityCheck::new(self.store.as_ref());
         for &photo_id in main.iter().chain(&condition) {
             match check.verify(photo_id)? {
@@ -765,18 +779,21 @@ impl ExportService {
             done,
             total,
             state,
+            reason: None,
         });
     }
 
-    /// Deletes the staging folder (the export folder is left as it was) and reports `failed`.
+    /// Deletes the staging folder (the export folder is left as it was) and reports `failed`
+    /// with the reason recorded on the run.
     fn fail(&self, run: Run, reason: &str) {
         self.abandon(&run, reason);
-        self.emit(
-            run.session_id,
-            run.done(),
-            run.targets.len(),
-            ExportState::Failed,
-        );
+        self.events.emit(AppEvent::ExportProgress {
+            session_id: run.session_id,
+            done: run.done(),
+            total: run.targets.len(),
+            state: ExportState::Failed,
+            reason: Some(reason.to_string()),
+        });
     }
 
     fn abandon(&self, run: &Run, reason: &str) {
@@ -1114,6 +1131,7 @@ impl ExportService {
                 frame,
                 source: FrameSource::Master,
                 geometry: render.geometry.clone(),
+                native: None,
             },
         ) {
             // FM5 (CR25): every photo whose frame or rect the master changed is announced.
@@ -1183,6 +1201,7 @@ impl ExportStaging for ExportService {
                 frame,
                 source: FrameSource::Master,
                 geometry: render.geometry.clone(),
+                native: None,
             },
         )?;
         // FM5 (CR25): every photo whose frame or rect the master changed is announced.

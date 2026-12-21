@@ -1603,6 +1603,10 @@ impl PublishService {
             if let Some(sentence) = reason.strip_prefix(EDITOR_WAIT_EXPIRED) {
                 return Err(Error::EditorWaitExpired(sentence.to_string()));
             }
+            // 10M MC-ND14 §4: Capture One stayed absent for the whole wait.
+            if reason == Error::CaptureOneNeeded.code() {
+                return Err(Error::CaptureOneNeeded);
+            }
             return Err(Error::Provider(format!("export failed: {reason}")));
         }
         if let Some(id) = known.or(item.export_run_id).filter(|id| {

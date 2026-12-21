@@ -396,6 +396,9 @@ mod ne8 {
     #[test]
     fn ne8_c5a_interactive_answers_its_key_then_one_develop_rendered_nothing_saved() {
         let (t, photo) = setup(64, 48);
+        // NE12 (MC-ND14 §3): the native photo's own develop, queued by its first resolve, lands
+        // first; the interactive render then saves nothing.
+        drain(&t);
         let before = t.store.photo_develop(photo).unwrap();
         let (render12, url) = interactive(&t, photo, 25);
         assert_eq!(render12.len(), 12);

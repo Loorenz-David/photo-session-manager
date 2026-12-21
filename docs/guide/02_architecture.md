@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE11)
+## Native development (NE1–NE12)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -228,6 +228,35 @@ photos), **`MatchDialog`** (file picker → `look_match`; `not_same_photo` keeps
 selected (`openLookInSettings`). `TemplatesSection` gains a **Look** select on each shot ("Settings' main look" + the
 looks → `template_container_look_set`), on a set's type shot ("Unchanged" + the same → `template_rule_shot_look_set`
 with `inherit`) and on an added shot (`template_rule_added_shot_look_set`).
+**Native development: sources per session and photo (NE12; book `10M` MC-ND14, MC-ND13 §1 and §7).** A session
+has `sessions.development_source` (`capture_one` / `native`; the column default `capture_one` is never read for the
+built-in Unassigned session). `StoreTx::insert_session` stamps it from the store's held value
+(`SqliteStore::set_new_session_source`, set by `DevelopService::set_settings` from `development.source`), so
+`SessionService::create` and `ItemsService::create_local` both stamp in the creating transaction. A photo's
+`photo_develop.source` is its session's at `insert_photo_develop` (Unassigned: the setting's at that moment; a copy
+keeps the original's). **A native photo never touches Capture One:** `arrival_insert` queues `analyse_native` +
+`develop_native` at `arrival_develop` (whatever `shadow_previews` says) and no `render_preview` when the RAW has no
+Capture One-sourced photo; `ArrivalService::accept` skips the follow (`photo_arrived`); `enqueue_mirror_tag` returns
+early for it (one guard for arrival, review, undo, keep-published); every per-RAW Capture One path in `store.rs`
+(`complete_preview`, `adopt_frame_tx`, `adjusted_event`, `raw_preview_state`, `preview_states_where`,
+`set_missing_preview_paths`, `ensure_initial_generation`) acts on Capture One-sourced rows only. The photo read model
+(`PHOTO_COLUMNS`) serves `photo_develop.preview_path` / `thumbnail_path` as a native photo's Adjusted preview and
+thumbnail; `photos.adjusted_preview_path` stays Capture One's file (`develop_get.capture_one_preview`). **The native
+frame:** `DevelopService::shadow_start` adopts the engine's `raw_info` size at the photo's develop start
+(`Store::adopt_native_frame`): `frame_source = native`, fingerprint `native: {rawDecoder, lensCorrection}`; a
+composition without a frame is completed as at arrival (pending template zoom/position), one on Capture One's frame
+follows MC-ND13 §7 through `mechanisms/composition.rs::source_switch_outcome` (`Carried` / `DefaultRemade` /
+`NeedsReview(geometry)`; the frame comparison is the one function `switch_frames_equal`, literal equality until the
+owner's Card 1 answer); native → Capture One applies the same rows on Capture One's first preview. **Switching:**
+`DevelopService::set_session_source` (`session_source_set`) switches the session's unpinned photos (Unassigned
+refused); `develop_natively` switches chosen photos, pinned ones included, as a person's action (`retouch_gen` raised to
+the RAW's then +1, `change_seq` +1); both queue the develop at `background`; to Capture One a photo gets a
+`render_preview` and its mirror tag. **Capture One absent:** an export run waiting `Unavailable` for 10 minutes fails
+with `capture_one_needed` (`ExportProgress.reason`; publish maps it to `Error::CaptureOneNeeded`); a run holding a native
+photo is refused at its start ("Native outputs arrive with the next update", until NE13). **Health** hides the
+Capture One codes (`health.rs::CAPTURE_ONE_CODES`, `document*`) at report time while `development.source` is native and
+no unpinned Capture One photo exists (`DevelopService::capture_one_shown`, installed with `set_capture_one_shown`).
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

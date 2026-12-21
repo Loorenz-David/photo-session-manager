@@ -288,6 +288,7 @@ impl S {
                 },
                 source: FrameSource::Preview,
                 geometry: EditorGeometry::default(),
+                native: None,
             }
         });
         store

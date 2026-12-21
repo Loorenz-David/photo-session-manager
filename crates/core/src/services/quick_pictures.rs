@@ -187,6 +187,7 @@ pub fn adopt_quick_frame(store: &dyn Store, raw: &str, picture: &QuickPicture) -
             },
             source: FrameSource::Camera,
             geometry: EditorGeometry::default(),
+            native: None,
         },
     )?;
     Ok(())

@@ -13,9 +13,10 @@ use psm_core::{
             QuickPicture, QuickPictureState,
         },
         composition::{
-            Composition, CompositionState, CompositionValues, Fingerprint, Frame, FrameSource,
-            Origin, OutputSlot, Rect,
+            Composition, CompositionState, CompositionValues, EditorGeometry, Fingerprint, Frame,
+            FrameSource, Origin, OutputSlot, Rect,
         },
+        develop::DevelopSource,
         editing::Job,
         item::{Item, ItemOrigin, NewItem},
         live::PhonePairing,
@@ -37,7 +38,8 @@ use psm_core::{
     mechanisms::{
         canon::canon,
         composition::{
-            default_rect, fingerprint_compatible, orientation_of, review_reason, turned_frame,
+            SwitchOutcome, default_rect, fingerprint_compatible, orientation_of, review_reason,
+            source_switch_outcome, turned_frame,
         },
         remote::RemoteInput,
     },
@@ -53,6 +55,9 @@ pub struct SqliteStore {
     /// NE6 (MC-ND9 §1, projection L6): Settings' main look, stamped on every new photo row that
     /// is not a copy (`DevelopStore::set_new_photo_look`).
     new_photo_look: Mutex<Option<i64>>,
+    /// NE12 (MC-ND14 §1): `development.source`, stamped on every new session and taken by each
+    /// arrival into Unassigned (`DevelopStore::set_new_session_source`).
+    new_session_source: Mutex<DevelopSource>,
 }
 
 /// DB2 (a): finished and failed jobs, and hook-log rows, are kept two weeks (inclusive).
@@ -112,6 +117,19 @@ impl SqliteStore {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+    /// NE12 (MC-ND14 §1): `development.source` for new sessions and Unassigned arrivals.
+    pub(super) fn set_new_session_source_value(&self, source: DevelopSource) {
+        *self
+            .new_session_source
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = source;
+    }
+    pub(super) fn new_session_source(&self) -> DevelopSource {
+        *self
+            .new_session_source
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
     pub fn open(paths: &AppPaths) -> rusqlite_migration::Result<Self> {
         Self::open_with_default_shape(paths, "1:1")
     }
@@ -148,6 +166,7 @@ impl SqliteStore {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
             new_photo_look: Mutex::new(None),
+            new_session_source: Mutex::new(DevelopSource::CaptureOne),
         })
     }
 
@@ -331,6 +350,7 @@ impl SqliteStore {
             let mut store_tx = SqliteTx {
                 tx,
                 default_shape: self.default_shape.clone(),
+                new_session_source: self.new_session_source(),
                 after_commit: Vec::new(),
             };
             let value = op(&mut store_tx)?;
@@ -832,18 +852,29 @@ fn composition_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
             .transpose()?,
         fingerprint: fw
             .map(|w| -> rusqlite::Result<Fingerprint> {
+                let source: FrameSource = parse_enum(r.get(13)?)?;
+                let invalid = |e: serde_json::Error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        14,
+                        rusqlite::types::Type::Text,
+                        Box::new(e),
+                    )
+                };
+                let text = geometry.as_deref().unwrap_or("{}");
+                // NE12 (projection L11): a native frame's `geometry` holds its native members.
+                let (geometry, native) = if source == FrameSource::Native {
+                    (
+                        EditorGeometry::default(),
+                        Some(serde_json::from_str(text).map_err(invalid)?),
+                    )
+                } else {
+                    (serde_json::from_str(text).map_err(invalid)?, None)
+                };
                 Ok(Fingerprint {
                     frame: Frame { w, h: r.get(12)? },
-                    source: parse_enum(r.get(13)?)?,
-                    geometry: serde_json::from_str(geometry.as_deref().unwrap_or("{}")).map_err(
-                        |e| {
-                            rusqlite::Error::FromSqlConversionFailure(
-                                14,
-                                rusqlite::types::Type::Text,
-                                Box::new(e),
-                            )
-                        },
-                    )?,
+                    source,
+                    geometry,
+                    native,
                 })
             })
             .transpose()?,
@@ -905,18 +936,68 @@ fn with_rect(c: &Composition, rect: Rect) -> CompositionValues {
         rect,
     }
 }
+/// The composition's `geometry` column for an observed fingerprint: Capture One's geometry, or
+/// for a native frame its native members (NE12 projection L11).
+fn fingerprint_geometry_json(observed: &Fingerprint) -> Result<String> {
+    let text = match (&observed.native, observed.source) {
+        (Some(native), FrameSource::Native) => serde_json::to_string(native),
+        _ => serde_json::to_string(&observed.geometry),
+    };
+    text.map_err(|e| Error::InvalidData(e.to_string()))
+}
+
+/// NE12 (book `10M` MC-ND13 §7 rows 2–3; projection L10, L12): a photo whose stored frame is one
+/// source's meets the other source's first frame. `capture_one` is Capture One's geometry (the
+/// stored one when switching to native, the observed one when switching back).
+#[allow(clippy::too_many_arguments)]
+fn adopt_switched_frame(
+    conn: &Connection,
+    id: i64,
+    session_id: i64,
+    current: &Composition,
+    capture_one: &EditorGeometry,
+    old_frame: Frame,
+    observed: &Fingerprint,
+    geometry: &str,
+    needs_review: &mut Vec<(i64, i64)>,
+) -> Result<()> {
+    let outcome = source_switch_outcome(current.origin, capture_one, old_frame, observed.frame);
+    match outcome {
+        SwitchOutcome::Carried => {
+            conn.execute("UPDATE compositions SET frame_w=?1,frame_h=?2,frame_source=?3,geometry=?4 WHERE photo_id=?5", params![observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,id]).map_err(db)?;
+        }
+        SwitchOutcome::DefaultRemade => {
+            let rect = default_rect(
+                current.kind,
+                current.shape,
+                current.orientation,
+                turned_frame(observed.frame, current.quarter_turns),
+            );
+            conn.execute("UPDATE compositions SET x=?1,y=?2,w=?3,h=?4,frame_w=?5,frame_h=?6,frame_source=?7,geometry=?8,state='ok',review_reason=NULL WHERE photo_id=?9", params![rect.x,rect.y,rect.w,rect.h,observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,id]).map_err(db)?;
+        }
+        SwitchOutcome::NeedsReview => {
+            conn.execute("UPDATE compositions SET frame_w=?1,frame_h=?2,frame_source=?3,geometry=?4,state='needs_review',review_reason='geometry' WHERE photo_id=?5", params![observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,id]).map_err(db)?;
+            needs_review.push((id, session_id));
+        }
+    }
+    Ok(())
+}
+
 fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Result<FrameCommit> {
+    // NE12 (projection L1): Capture One's frame is adopted by its Capture One-sourced photos
+    // only; the camera's provisional frame by every photo of the RAW.
     let mut stmt = conn
-        .prepare("SELECT id,session_id FROM photos WHERE raw_path=?1 ORDER BY id")
+        .prepare("SELECT p.id,p.session_id FROM photos p WHERE p.raw_path=?1 AND (?2 OR NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native')) ORDER BY p.id")
         .map_err(db)?;
     let rows: Vec<(i64, i64)> = stmt
-        .query_map([raw], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_map(params![raw, observed.source == FrameSource::Camera], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
         .map_err(db)?
         .collect::<rusqlite::Result<_>>()
         .map_err(db)?;
     drop(stmt);
-    let geometry =
-        serde_json::to_string(&observed.geometry).map_err(|e| Error::InvalidData(e.to_string()))?;
+    let geometry = fingerprint_geometry_json(observed)?;
     let mut needs_review = Vec::new();
     let mut changed = Vec::new();
     for &(id, session_id) in &rows {
@@ -990,6 +1071,34 @@ fn adopt_frame_one(
             if observed.source == FrameSource::Camera {
                 // P58: the camera preview only stands in until Capture One has measured the frame.
                 return Ok(());
+            }
+            // NE12 (MC-ND13 §7 rows 2–3): a source switch, Capture One → native (projection L10)
+            // or native → Capture One (L12).
+            if stored.source.is_capture_one() && observed.source == FrameSource::Native {
+                return adopt_switched_frame(
+                    conn,
+                    id,
+                    session_id,
+                    current,
+                    &stored.geometry,
+                    stored.frame,
+                    observed,
+                    geometry,
+                    needs_review,
+                );
+            }
+            if stored.source == FrameSource::Native && observed.source.is_capture_one() {
+                return adopt_switched_frame(
+                    conn,
+                    id,
+                    session_id,
+                    current,
+                    &observed.geometry,
+                    stored.frame,
+                    observed,
+                    geometry,
+                    needs_review,
+                );
             }
             let provisional = stored.source == FrameSource::Camera;
             if provisional && orientation_of(stored.frame) == orientation_of(observed.frame) {
@@ -1155,6 +1264,13 @@ fn record_change(
     Ok(())
 }
 
+/// NE12 (projection L2): the photo read model. A native photo's Adjusted preview and thumbnail
+/// are its develop row's native files; `photos.adjusted_preview_path` / `thumbnail_path` stay
+/// Capture One's files only.
+const PHOTO_COLUMNS: &str = "id,uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,CASE WHEN EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=photos.id AND d.source='native') THEN (SELECT d.preview_path FROM photo_develop d WHERE d.photo_id=photos.id) ELSE photos.adjusted_preview_path END,orientation,classification,position,captured_at,source,created_at,CASE WHEN EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=photos.id AND d.source='native') THEN (SELECT d.thumbnail_path FROM photo_develop d WHERE d.photo_id=photos.id) ELSE photos.thumbnail_path END";
+/// NE12 (projection L2): a photo's Adjusted preview as the read model serves it.
+const ADJUSTED_PREVIEW: &str = "CASE WHEN EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=photos.id AND d.source='native') THEN (SELECT d.preview_path FROM photo_develop d WHERE d.photo_id=photos.id) ELSE photos.adjusted_preview_path END";
+
 fn photo_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Photo> {
     let integrity: String = r.get(5)?;
     let classification: String = r.get(10)?;
@@ -1193,12 +1309,19 @@ fn photo_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Photo> {
 }
 
 fn photo(conn: &Connection, id: i64) -> Result<Photo> {
-    conn.query_row("SELECT id,uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path FROM photos WHERE id=?1", [id], photo_row)
-        .optional().map_err(db)?.ok_or_else(|| Error::NotFound(format!("photo {id}")))
+    conn.query_row(
+        &format!("SELECT {PHOTO_COLUMNS} FROM photos WHERE id=?1"),
+        [id],
+        photo_row,
+    )
+    .optional()
+    .map_err(db)?
+    .ok_or_else(|| Error::NotFound(format!("photo {id}")))
 }
 
 fn raw_preview_state(conn: &Connection, raw: &str) -> Result<Option<RawPreviewState>> {
-    conn.query_row("SELECT r.raw_path,r.adjusted_gen,r.rendered_gen,r.retouch_gen,r.last_own_write_at,(SELECT adjusted_preview_path FROM photos WHERE raw_path=r.raw_path ORDER BY id LIMIT 1),r.settings_fingerprint FROM raw_state r WHERE r.raw_path=?1 AND EXISTS(SELECT 1 FROM photos WHERE raw_path=r.raw_path)", [raw], |r| Ok(RawPreviewState { raw_path:r.get(0)?, adjusted_gen:r.get(1)?, rendered_gen:r.get(2)?, retouch_gen:r.get(3)?, last_own_write_at:r.get(4)?, adjusted_preview_path:r.get(5)?, settings_fingerprint:r.get(6)? })).optional().map_err(db)
+    // NE12 (projection L1): only a RAW's Capture One-sourced photos have a Capture One preview.
+    conn.query_row("SELECT r.raw_path,r.adjusted_gen,r.rendered_gen,r.retouch_gen,r.last_own_write_at,(SELECT p.adjusted_preview_path FROM photos p WHERE p.raw_path=r.raw_path AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native') ORDER BY p.id LIMIT 1),r.settings_fingerprint FROM raw_state r WHERE r.raw_path=?1 AND EXISTS(SELECT 1 FROM photos p WHERE p.raw_path=r.raw_path AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native'))", [raw], |r| Ok(RawPreviewState { raw_path:r.get(0)?, adjusted_gen:r.get(1)?, rendered_gen:r.get(2)?, retouch_gen:r.get(3)?, last_own_write_at:r.get(4)?, adjusted_preview_path:r.get(5)?, settings_fingerprint:r.get(6)? })).optional().map_err(db)
 }
 
 /// A16: which RAWs a preview-state read covers.
@@ -1228,14 +1351,19 @@ fn preview_states_where(conn: &Connection, scope: PreviewScope) -> Result<Vec<Ra
         .and_then(|v| v.parse().ok());
     let (filter, session) = match scope {
         PreviewScope::All => ("1=1", None),
+        // NE12 (projection L1): the recurring work and a session switch look only at Capture
+        // One-sourced photos.
         PreviewScope::Live => (
-            "p.classification<>'deleted' AND NOT (s.published_at IS NOT NULL AND s.change_seq<=s.published_seq) AND NOT EXISTS (SELECT 1 FROM item_retention ir WHERE ir.item_id=s.item_id AND ir.cleared_at IS NOT NULL)",
+            "p.classification<>'deleted' AND NOT (s.published_at IS NOT NULL AND s.change_seq<=s.published_seq) AND NOT EXISTS (SELECT 1 FROM item_retention ir WHERE ir.item_id=s.item_id AND ir.cleared_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native')",
             None,
         ),
-        PreviewScope::Session(id) => ("p.classification<>'deleted' AND p.session_id=?2", Some(id)),
+        PreviewScope::Session(id) => (
+            "p.classification<>'deleted' AND p.session_id=?2 AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native')",
+            Some(id),
+        ),
     };
     let sql = format!(
-        "SELECT r.raw_path,r.adjusted_gen,r.rendered_gen,r.retouch_gen,r.last_own_write_at,(SELECT adjusted_preview_path FROM photos WHERE raw_path=r.raw_path ORDER BY id LIMIT 1),r.settings_fingerprint FROM raw_state r JOIN photos p ON p.raw_path=r.raw_path JOIN sessions s ON s.id=p.session_id WHERE {filter} GROUP BY r.raw_path ORDER BY MIN(CASE WHEN p.session_id=?1 THEN 0 ELSE 1 END), MIN(CASE WHEN p.session_id=?1 THEN CASE p.classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END ELSE 4 END), MIN(CASE WHEN p.session_id=?1 THEN COALESCE(p.position,9223372036854775807) ELSE 9223372036854775807 END), MIN(p.captured_at), MIN(p.id)"
+        "SELECT r.raw_path,r.adjusted_gen,r.rendered_gen,r.retouch_gen,r.last_own_write_at,(SELECT c.adjusted_preview_path FROM photos c WHERE c.raw_path=r.raw_path AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=c.id AND d.source='native') ORDER BY c.id LIMIT 1),r.settings_fingerprint FROM raw_state r JOIN photos p ON p.raw_path=r.raw_path JOIN sessions s ON s.id=p.session_id WHERE {filter} GROUP BY r.raw_path ORDER BY MIN(CASE WHEN p.session_id=?1 THEN 0 ELSE 1 END), MIN(CASE WHEN p.session_id=?1 THEN CASE p.classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END ELSE 4 END), MIN(CASE WHEN p.session_id=?1 THEN COALESCE(p.position,9223372036854775807) ELSE 9223372036854775807 END), MIN(p.captured_at), MIN(p.id)"
     );
     let mut stmt = conn.prepare(&sql).map_err(db)?;
     let row = |r: &rusqlite::Row<'_>| {
@@ -1485,6 +1613,11 @@ fn parse_slot(text: &str) -> Result<OutputSlot> {
 }
 
 fn enqueue_mirror_tag(conn: &Connection, raw_path: &str, photo_id: i64, now_ms: i64) -> Result<()> {
+    // NE12 (MC-ND14 §3, 10K MC-ND4; projection L5): a native photo never sets a colour tag in
+    // Capture One (arrival, placement, review, undo and keep-published all queue it here).
+    if super::develop::is_native(conn, photo_id)? {
+        return Ok(());
+    }
     let payload = serde_json::json!({"photo_id": photo_id}).to_string();
     let queued: Option<i64> = conn.query_row("SELECT id FROM jobs WHERE kind='mirror_tag' AND target=?1 AND status='queued' ORDER BY id DESC LIMIT 1", [raw_path], |r| r.get(0)).optional().map_err(db)?;
     if let Some(id) = queued {
@@ -1579,6 +1712,8 @@ fn quick_of_photo(conn: &Connection, photo_id: i64) -> Result<Option<QuickPictur
 pub struct SqliteTx<'a> {
     tx: Transaction<'a>,
     default_shape: String,
+    /// NE12: the store's `development.source` when the transaction began (MC-ND14 §1).
+    new_session_source: DevelopSource,
     /// CR10 RU5: closures to run after the commit (`StoreTx::after_commit`).
     after_commit: Vec<Box<dyn FnOnce() + Send>>,
 }
@@ -2229,7 +2364,7 @@ impl StoreTx for SqliteTx<'_> {
         photo(&self.tx, id)
     }
     fn photos(&self, session_id: i64) -> Result<Vec<Photo>> {
-        let mut stmt = self.tx.prepare("SELECT id,uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path FROM photos WHERE session_id=?1 ORDER BY CASE classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,position,captured_at,id").map_err(db)?;
+        let mut stmt = self.tx.prepare(&format!("SELECT {PHOTO_COLUMNS} FROM photos WHERE session_id=?1 ORDER BY CASE classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,position,captured_at,id")).map_err(db)?;
         let rows = stmt.query_map([session_id], photo_row).map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
     }
@@ -2275,12 +2410,25 @@ impl StoreTx for SqliteTx<'_> {
         position: Option<i64>,
     ) -> Result<i64> {
         let uid = uuid::Uuid::new_v4().to_string();
-        self.tx.execute("INSERT INTO photos(uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)", params![uid,target_session,photo.raw_path,photo.raw_hash,photo.integrity.as_str(),photo.provider_ref,photo.original_preview_path,photo.adjusted_preview_path,photo.orientation,photo.classification.as_str(),position,photo.captured_at,photo.source.as_str(),photo.created_at,photo.thumbnail_path]).map_err(db)?;
+        // NE12 (projection L2): the copy takes the original's Capture One files (the stored
+        // columns), never the native ones the read model serves.
+        self.tx.execute("INSERT INTO photos(uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path) SELECT ?1,?2,?3,?4,?5,?6,?7,o.adjusted_preview_path,?8,?9,?10,?11,?12,?13,o.thumbnail_path FROM photos o WHERE o.id=?14", params![uid,target_session,photo.raw_path,photo.raw_hash,photo.integrity.as_str(),photo.provider_ref,photo.original_preview_path,photo.orientation,photo.classification.as_str(),position,photo.captured_at,photo.source.as_str(),photo.created_at,photo.id]).map_err(db)?;
         let id = self.tx.last_insert_rowid();
         self.tx.execute("INSERT INTO compositions SELECT ?1,kind,shape,orientation,quarter_turns,flip,straighten,x,y,w,h,frame_w,frame_h,frame_source,geometry,origin,revision,state,review_reason,updated_at FROM compositions WHERE photo_id=?2", params![id,photo.id]).map_err(db)?;
         // NE4 (PC-1, projection L10): the copy's develop row: the original's source, following,
         // generations 0 (NE6 copies the photo layer, look and by-hand mark, MC-ND9 §2).
-        super::develop::insert_photo_develop(&self.tx, id, Some(photo.id), None, photo.created_at)?;
+        super::develop::insert_photo_develop(
+            &self.tx,
+            id,
+            Some(photo.id),
+            None,
+            self.new_session_source,
+            photo.created_at,
+        )?;
+        // NE12 (projection L14): a copy of a native photo develops its own preview.
+        if super::develop::is_native(&self.tx, id)? {
+            super::develop::queue_native_develop(&self.tx, id, photo.created_at)?;
+        }
         Ok(id)
     }
     fn delete_photo_row(&mut self, id: i64) -> Result<()> {
@@ -2396,10 +2544,11 @@ impl StoreTx for SqliteTx<'_> {
         self.tx.query_row("SELECT EXISTS(SELECT 1 FROM photos JOIN sessions ON sessions.id=photos.session_id WHERE sessions.item_id=?1)", [item_id], |r| r.get(0)).map_err(db)
     }
     fn insert_session(&mut self, item_id: i64, at: i64) -> Result<i64> {
+        // NE12 (MC-ND14 §1, projection L4): stamped from `development.source` in this write.
         self.tx
             .execute(
-                "INSERT INTO sessions(item_id,last_activity_at,created_at) VALUES (?1,?2,?2)",
-                params![item_id, at],
+                "INSERT INTO sessions(item_id,last_activity_at,created_at,development_source) VALUES (?1,?2,?2,?3)",
+                params![item_id, at, self.new_session_source.as_str()],
             )
             .map_err(db)?;
         Ok(self.tx.last_insert_rowid())
@@ -2946,6 +3095,41 @@ impl StoreTx for SqliteTx<'_> {
     ) -> Result<Option<psm_core::domain::develop::SessionDevelop>> {
         super::develop::session_layer_read(&self.tx, session_id, rev)
     }
+    fn set_photo_develop_source(
+        &mut self,
+        photo_id: i64,
+        source: DevelopSource,
+        at: i64,
+    ) -> Result<()> {
+        super::develop::set_source(&self.tx, photo_id, source, at)
+    }
+    fn set_session_development_source(
+        &mut self,
+        session_id: i64,
+        source: DevelopSource,
+    ) -> Result<()> {
+        self.tx
+            .execute(
+                "UPDATE sessions SET development_source=?2 WHERE id=?1",
+                params![session_id, source.as_str()],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn enqueue_render_preview(&mut self, raw: &str, at: i64) -> Result<()> {
+        let waiting: bool = self
+            .tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM jobs WHERE target=?1 AND kind='render_preview' AND status IN ('queued','running'))",
+                [raw],
+                |r| r.get(0),
+            )
+            .map_err(db)?;
+        if !waiting {
+            self.tx.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('render_preview',?1,'{}','queued',0,?2,?2,?2)", params![raw, at]).map_err(db)?;
+        }
+        Ok(())
+    }
 }
 
 const DELIVERY_COLUMNS: &str = "id,exposure_id,camera_filename,file_key,sha256,size,via,completed_at,association,outcome,session_id,written_path,final_path,state,created_at";
@@ -3135,8 +3319,8 @@ fn session_list_record(
     barcode: Option<String>,
 ) -> Result<SessionListRecord> {
     let session = session(conn, id)?;
-    let non_deleted_missing_preview_count = conn.query_row("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND integrity<>'raw_missing' AND adjusted_preview_path IS NULL", [id], |r| r.get(0)).map_err(db)?;
-    let (cover_adjusted_preview_path, cover_original_preview_path) = conn.query_row("SELECT adjusted_preview_path,original_preview_path FROM photos WHERE session_id=?1 AND classification='main' AND position=1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db)?.unwrap_or((None, None));
+    let non_deleted_missing_preview_count = conn.query_row(&format!("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND integrity<>'raw_missing' AND ({ADJUSTED_PREVIEW}) IS NULL"), [id], |r| r.get(0)).map_err(db)?;
+    let (cover_adjusted_preview_path, cover_original_preview_path) = conn.query_row(&format!("SELECT {ADJUSTED_PREVIEW},original_preview_path FROM photos WHERE session_id=?1 AND classification='main' AND position=1"), [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db)?.unwrap_or((None, None));
     let publish = latest_publish(conn, id)?;
     let unresolved_conflicts = if let Some(latest) = &publish {
         if latest.step == PublishStep::Held {
@@ -3572,7 +3756,7 @@ impl Store for SqliteStore {
     }
     fn ensure_initial_generation(&self, raw: &str) -> Result<Option<i64>> {
         let conn = self.locked()?;
-        let changed = conn.execute("UPDATE raw_state SET adjusted_gen=MAX(adjusted_gen,1) WHERE raw_path=?1 AND EXISTS(SELECT 1 FROM photos WHERE raw_path=?1)", [raw]).map_err(db)?;
+        let changed = conn.execute("UPDATE raw_state SET adjusted_gen=MAX(adjusted_gen,1) WHERE raw_path=?1 AND EXISTS(SELECT 1 FROM photos p WHERE p.raw_path=?1 AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native'))", [raw]).map_err(db)?;
         if changed == 0 {
             return Ok(None);
         }
@@ -3587,9 +3771,11 @@ impl Store for SqliteStore {
     fn adjusted_event(&self, raw: &str, retouch: bool) -> Result<Option<Vec<i64>>> {
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
+        // NE12 (projection L1, L16): a RAW none of whose photos is Capture One-sourced takes no
+        // Capture One edit; only Capture One-sourced photos' sessions are dirtied.
         let exists: bool = tx
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM photos WHERE raw_path=?1)",
+                "SELECT EXISTS(SELECT 1 FROM photos p WHERE p.raw_path=?1 AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native'))",
                 [raw],
                 |r| r.get(0),
             )
@@ -3599,7 +3785,7 @@ impl Store for SqliteStore {
         }
         tx.execute("INSERT INTO raw_state(raw_path,adjusted_gen,retouch_gen) VALUES (?1,1,?2) ON CONFLICT(raw_path) DO UPDATE SET adjusted_gen=adjusted_gen+1,retouch_gen=retouch_gen+excluded.retouch_gen", params![raw, i64::from(retouch)]).map_err(db)?;
         let sessions = if retouch {
-            let mut stmt = tx.prepare("SELECT DISTINCT session_id FROM photos WHERE raw_path=?1 AND classification IN ('main','condition') ORDER BY session_id").map_err(db)?;
+            let mut stmt = tx.prepare("SELECT DISTINCT p.session_id FROM photos p WHERE p.raw_path=?1 AND p.classification IN ('main','condition') AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native') ORDER BY p.session_id").map_err(db)?;
             let ids: Vec<i64> = stmt
                 .query_map([raw], |r| r.get(0))
                 .map_err(db)?
@@ -3638,9 +3824,11 @@ impl Store for SqliteStore {
     ) -> Result<PreviewCommit> {
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
+        // NE12 (projection L1): Capture One's preview is written to, and its prior file read from,
+        // the RAW's Capture One-sourced photos only; a native photo's preview is its own.
         let prior: Option<String> = tx
             .query_row(
-                "SELECT adjusted_preview_path FROM photos WHERE raw_path=?1 ORDER BY id LIMIT 1",
+                "SELECT p.adjusted_preview_path FROM photos p WHERE p.raw_path=?1 AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native') ORDER BY p.id LIMIT 1",
                 [raw],
                 |r| r.get(0),
             )
@@ -3649,7 +3837,7 @@ impl Store for SqliteStore {
             .flatten();
         let prior_thumbnail: Option<String> = tx
             .query_row(
-                "SELECT thumbnail_path FROM photos WHERE raw_path=?1 ORDER BY id LIMIT 1",
+                "SELECT p.thumbnail_path FROM photos p WHERE p.raw_path=?1 AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native') ORDER BY p.id LIMIT 1",
                 [raw],
                 |r| r.get(0),
             )
@@ -3657,7 +3845,7 @@ impl Store for SqliteStore {
             .map_err(db)?
             .flatten();
         let mut stmt = tx
-            .prepare("SELECT id,session_id FROM photos WHERE raw_path=?1 ORDER BY id")
+            .prepare("SELECT p.id,p.session_id FROM photos p WHERE p.raw_path=?1 AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native') ORDER BY p.id")
             .map_err(db)?;
         let ids: Vec<(i64, i64)> = stmt
             .query_map([raw], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -3666,7 +3854,7 @@ impl Store for SqliteStore {
             .map_err(db)?;
         drop(stmt);
         tx.execute(
-            "UPDATE photos SET adjusted_preview_path=?1,thumbnail_path=?2 WHERE raw_path=?3",
+            "UPDATE photos SET adjusted_preview_path=?1,thumbnail_path=?2 WHERE raw_path=?3 AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=photos.id AND d.source='native')",
             params![path, thumbnail, raw],
         )
         .map_err(db)?;
@@ -3780,6 +3968,41 @@ impl Store for SqliteStore {
         tx.commit().map_err(db)?;
         Ok(commit)
     }
+    fn is_native_photo(&self, photo_id: i64) -> Result<bool> {
+        let conn = self.locked()?;
+        super::develop::is_native(&conn, photo_id)
+    }
+    fn adopt_native_frame(&self, photo_id: i64, observed: Fingerprint) -> Result<FrameCommit> {
+        let mut conn = self.locked()?;
+        let tx = conn.transaction().map_err(db)?;
+        let session_id: i64 = tx
+            .query_row(
+                "SELECT session_id FROM photos WHERE id=?1",
+                [photo_id],
+                |r| r.get(0),
+            )
+            .map_err(db)?;
+        let geometry = fingerprint_geometry_json(&observed)?;
+        let current = composition(&tx, photo_id)?;
+        let mut commit = FrameCommit::default();
+        adopt_frame_one(
+            &tx,
+            photo_id,
+            session_id,
+            &current,
+            &observed,
+            &geometry,
+            &mut commit.needs_review,
+        )?;
+        let after = composition(&tx, photo_id)?;
+        if commit.needs_review.is_empty()
+            && (after.frame() != current.frame() || after.rect != current.rect)
+        {
+            commit.changed.push((photo_id, session_id));
+        }
+        tx.commit().map_err(db)?;
+        Ok(commit)
+    }
     fn adjusted_gen(&self, raw: &str) -> Result<i64> {
         let conn = self.locked()?;
         conn.query_row(
@@ -3799,14 +4022,14 @@ impl Store for SqliteStore {
     fn set_missing_preview_paths(&self, raw: &str, path: &str) -> Result<Vec<(i64, i64)>> {
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
-        let mut stmt = tx.prepare("SELECT id,session_id FROM photos WHERE raw_path=?1 AND adjusted_preview_path IS NULL ORDER BY id").map_err(db)?;
+        let mut stmt = tx.prepare("SELECT p.id,p.session_id FROM photos p WHERE p.raw_path=?1 AND p.adjusted_preview_path IS NULL AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native') ORDER BY p.id").map_err(db)?;
         let rows = stmt
             .query_map([raw], |r| Ok((r.get(0)?, r.get(1)?)))
             .map_err(db)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)?;
         drop(stmt);
-        tx.execute("UPDATE photos SET adjusted_preview_path=?1 WHERE raw_path=?2 AND adjusted_preview_path IS NULL", params![path, raw]).map_err(db)?;
+        tx.execute("UPDATE photos SET adjusted_preview_path=?1 WHERE raw_path=?2 AND adjusted_preview_path IS NULL AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=photos.id AND d.source='native')", params![path, raw]).map_err(db)?;
         tx.commit().map_err(db)?;
         Ok(rows)
     }
@@ -4037,6 +4260,7 @@ impl Store for SqliteStore {
             let mut store_tx = SqliteTx {
                 tx,
                 default_shape: self.default_shape.clone(),
+                new_session_source: self.new_session_source(),
                 after_commit: Vec::new(),
             };
             op(&mut store_tx)?;
@@ -4130,7 +4354,14 @@ impl Store for SqliteStore {
         let id = tx.last_insert_rowid();
         insert_default_composition(&tx, id, &self.default_shape, new.created_at)?;
         // NE4 (PC-1): the photo's develop row, in the transaction that creates the photo.
-        super::develop::insert_photo_develop(&tx, id, None, self.new_photo_look(), new.created_at)?;
+        super::develop::insert_photo_develop(
+            &tx,
+            id,
+            None,
+            self.new_photo_look(),
+            self.new_session_source(),
+            new.created_at,
+        )?;
         tx.execute(
             "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?1 WHERE id=?2",
             params![new.created_at, new.session_id],
@@ -4203,16 +4434,40 @@ impl Store for SqliteStore {
         let id = tx.last_insert_rowid();
         insert_default_composition(&tx, id, &self.default_shape, new.created_at)?;
         tx.execute("INSERT INTO raw_state(raw_path,path_key) VALUES (?1,?2) ON CONFLICT(raw_path) DO UPDATE SET path_key=excluded.path_key", params![new.raw_path,path_key]).map_err(db)?;
+        // NE4 (PC-1, PC-2; projection L4): the develop row (generations 0). NE12 (MC-ND14 §1):
+        // its source is its session's, or for Unassigned the setting's now.
+        super::develop::insert_photo_develop(
+            &tx,
+            id,
+            None,
+            self.new_photo_look(),
+            self.new_session_source(),
+            new.created_at,
+        )?;
+        let native = super::develop::is_native(&tx, id)?;
+        // NE12 (projection L1): a RAW with no Capture One-sourced photo gets no Capture One
+        // preview render.
+        let capture_one_rows: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM photos p WHERE p.raw_path=?1 AND NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id AND d.source='native'))",
+                [&new.raw_path],
+                |r| r.get(0),
+            )
+            .map_err(db)?;
         for kind in ["original_preview", "hash", "render_preview"] {
             if kind == "hash" && (shared_hash.is_some() || hash_job_exists) {
                 continue;
             }
+            if kind == "render_preview" && !capture_one_rows {
+                continue;
+            }
             tx.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES (?1,?2,'{}','queued',0,?3,?3,?3)", params![kind,new.raw_path,new.created_at]).map_err(db)?;
         }
-        // NE4 (PC-1, PC-2; projection L4): the develop row (generations 0) and, when shadow
-        // previews are on and an engine is bound, the background native preview's job row.
-        super::develop::insert_photo_develop(&tx, id, None, self.new_photo_look(), new.created_at)?;
-        if shadow_job {
+        if native {
+            // NE12 (MC-ND14 §3, projection L3): a native photo's develop, at `arrival_develop`,
+            // whatever the shadow switch says; no Capture One work.
+            super::develop::queue_native_develop(&tx, id, new.created_at)?;
+        } else if shadow_job {
             super::develop::insert_develop_job(
                 &tx,
                 "analyse_native",
@@ -4266,7 +4521,7 @@ impl Store for SqliteStore {
     }
     fn photos_in_session(&self, session_id: i64) -> Result<Vec<Photo>> {
         let conn = self.locked()?;
-        let mut stmt = conn.prepare("SELECT id,uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path FROM photos WHERE session_id=?1 ORDER BY CASE classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,position,captured_at,id").map_err(db)?;
+        let mut stmt = conn.prepare(&format!("SELECT {PHOTO_COLUMNS} FROM photos WHERE session_id=?1 ORDER BY CASE classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,position,captured_at,id")).map_err(db)?;
         stmt.query_map([session_id], photo_row)
             .map_err(db)?
             .collect::<rusqlite::Result<_>>()
@@ -4322,7 +4577,11 @@ impl Store for SqliteStore {
 
     fn photos_for_raw(&self, raw_path: &str) -> Result<Vec<Photo>> {
         let conn = self.locked()?;
-        let mut stmt = conn.prepare("SELECT id,uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path FROM photos WHERE raw_path=?1 ORDER BY id").map_err(db)?;
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT {PHOTO_COLUMNS} FROM photos WHERE raw_path=?1 ORDER BY id"
+            ))
+            .map_err(db)?;
         stmt.query_map([raw_path], photo_row)
             .map_err(db)?
             .collect::<rusqlite::Result<Vec<_>>>()
@@ -5353,7 +5612,14 @@ impl Store for SqliteStore {
             .map_err(db)?;
             let id = tx.last_insert_rowid();
             // NE4 (PC-1, projection L10): the brought-back photo's develop row.
-            super::develop::insert_photo_develop(&tx, id, None, self.new_photo_look(), at)?;
+            super::develop::insert_photo_develop(
+                &tx,
+                id,
+                None,
+                self.new_photo_look(),
+                self.new_session_source(),
+                at,
+            )?;
             tx.execute(
                 "INSERT INTO compositions(photo_id,kind,shape,orientation,quarter_turns,flip,straighten,x,y,w,h,origin,revision,updated_at) VALUES (?1,'normal','original','named',0,'none',0,0,0,1,1,'default',0,?2)",
                 params![id, at],

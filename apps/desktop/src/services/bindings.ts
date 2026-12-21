@@ -776,6 +776,17 @@ export const commands = {
 	/**  NE10 Task 5 (MC-ND9 §1): the look of a set's added shot (`null` = none). */
 	templateRuleAddedShotLookSet: (shotId: CommandId, lookId: CommandId | null, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_added_shot_look_set", { shotId, lookId, requestId })),
 	/**
+	 *  `session_source_set(session_id, source)` (ACTION; book `10M` MC-ND14 §2): the session's source
+	 *  for its unpinned photos (pinned ones keep theirs); answers how many photos switched. The
+	 *  switched photos' develops run on the background lane; `develop_changed` follows per photo.
+	 */
+	sessionSourceSet: (sessionId: CommandId, source: DevelopSourceDto) => typedError<number, CommandError>(__TAURI_INVOKE("session_source_set", { sessionId, source })),
+	/**
+	 *  `develop_natively(photo_ids)` (ACTION; MC-ND14 §2): Develop natively on the chosen photos,
+	 *  pinned ones included; answers their develop views.
+	 */
+	developNatively: (photoIds: CommandId[]) => typedError<DevelopViewDto_Serialize[], CommandError>(__TAURI_INVOKE("develop_natively", { photoIds })),
+	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
 	 */

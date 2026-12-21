@@ -43,8 +43,17 @@ pub fn ensure_develop_tables(conn: &Connection) -> rusqlite::Result<()> {
             updated_at INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS photo_develop_look ON photo_develop(look_id, pin_state);
-        CREATE INDEX IF NOT EXISTS photo_develop_pin ON photo_develop(pin_state);"
-    )
+        CREATE INDEX IF NOT EXISTS photo_develop_pin ON photo_develop(pin_state);
+        CREATE INDEX IF NOT EXISTS photo_develop_source ON photo_develop(source, pin_state);"
+    )?;
+    // NE12 (book `10M` MC-ND14 §1, master plan §4.4): a session's development source, stamped at
+    // creation; every existing session (Unassigned included, never read there) reads Capture One.
+    if !has_column(conn, "sessions", "development_source")? {
+        conn.execute_batch(
+            "ALTER TABLE sessions ADD COLUMN development_source TEXT NOT NULL DEFAULT 'capture_one';",
+        )?;
+    }
+    Ok(())
 }
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {

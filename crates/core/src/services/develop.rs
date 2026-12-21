@@ -24,6 +24,7 @@
 use crate::{
     Error, Result,
     domain::{
+        composition::{EditorGeometry, Fingerprint, Frame, FrameSource, NativeFrame},
         develop::{
             CameraBaseline, DevelopControlValue, DevelopControlsView, DevelopLookView,
             DevelopSource, DevelopState, DevelopView, Finished, LanePurpose, Layer, LayerName,
@@ -122,6 +123,8 @@ pub struct DevelopService {
     looks: Mutex<(Option<LookId>, Option<LookId>)>,
     /// NE6 (projection L4): every person's action records its undo step here.
     history: Arc<History>,
+    /// NE12 (MC-ND14 §1, §5): `development.source`, set at build and on each settings save.
+    source: Mutex<DevelopSource>,
 }
 
 impl DevelopService {
@@ -146,6 +149,7 @@ impl DevelopService {
             shadow_previews: AtomicBool::new(settings.shadow_previews),
             looks: Mutex::new((None, None)),
             history,
+            source: Mutex::new(settings.source),
         };
         service.set_settings(&settings);
         service
@@ -164,6 +168,38 @@ impl DevelopService {
         *self.looks.lock().unwrap_or_else(|p| p.into_inner()) =
             (settings.main_look, settings.condition_look);
         self.develop.set_new_photo_look(settings.main_look);
+        // NE12 (MC-ND14 §1, projection L4): new sessions and Unassigned arrivals take it.
+        *self.source.lock().unwrap_or_else(|p| p.into_inner()) = settings.source;
+        self.develop.set_new_session_source(settings.source);
+    }
+
+    /// NE12: whether the photo is natively developed (a photo without a develop row is Capture
+    /// One's).
+    pub fn is_native(&self, photo_id: i64) -> bool {
+        self.develop
+            .photo_develop(photo_id)
+            .ok()
+            .flatten()
+            .is_some_and(|row| row.source == DevelopSource::Native)
+    }
+
+    /// NE12: `development.source` as last saved.
+    pub fn source(&self) -> DevelopSource {
+        *self.source.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// NE12 (MC-ND14 §5, projection L7): whether Health shows Capture One. Hidden only when the
+    /// setting is `native` and no photo that is not pinned is Capture One-sourced (so a default
+    /// install, even with an empty library, still shows it).
+    pub fn capture_one_shown(&self) -> bool {
+        self.source() != DevelopSource::Native
+            || self
+                .develop
+                .unpinned_capture_one_exists()
+                .unwrap_or_else(|error| {
+                    tracing::warn!(%error, "capture one photos not counted");
+                    true
+                })
     }
 
     /// Settings' `(main_look, condition_look)` (MC-ND9 §1).
@@ -194,12 +230,15 @@ impl DevelopService {
     /// one reads as Capture One's with no native preview.
     pub fn view(&self, photo_id: i64) -> Result<DevelopView> {
         let photo = self.store.photo(photo_id)?;
+        // NE12 (projection L2): Capture One's own file, never the native one the read model
+        // serves as a native photo's Adjusted preview.
+        let capture_one_preview = self.develop.capture_one_preview(photo_id)?;
         let Some(row) = self.develop.photo_develop(photo_id)? else {
             return Ok(DevelopView {
                 photo_id,
                 source: DevelopSource::CaptureOne,
                 native_preview: None,
-                capture_one_preview: photo.adjusted_preview_path,
+                capture_one_preview,
                 render12: None,
                 stale: false,
                 look: None,
@@ -220,7 +259,7 @@ impl DevelopService {
             photo_id,
             source: row.source,
             native_preview: current,
-            capture_one_preview: photo.adjusted_preview_path,
+            capture_one_preview,
             render12,
             stale,
             look,
@@ -293,7 +332,10 @@ impl DevelopService {
             return Ok(row);
         }
         self.cache_raw_info(&row)?;
-        let queue = queue && self.shadow_previews();
+        let queue = Queue {
+            shadow: queue && self.shadow_previews(),
+            native: queue,
+        };
         let at = self.clock.now_ms();
         // As NE4: an automatic resolve emits nothing; the window hears of the photo when its
         // native preview lands (`shadow_finished`).
@@ -604,7 +646,7 @@ impl DevelopService {
         crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), photo_id)?;
         let row = self.get(photo_id)?;
         self.cache_raw_info(&row)?;
-        let queue = self.shadow_previews();
+        let queue = Queue::of(self.shadow_previews());
         let at = self.clock.now_ms();
         let op = self.history.lock();
         let mut done = None;
@@ -700,7 +742,7 @@ impl DevelopService {
             Some(id) => id,
             None => self.store.photo(ids[0])?.session_id,
         };
-        let queue = self.shadow_previews();
+        let queue = Queue::of(self.shadow_previews());
         let at = self.clock.now_ms();
         let op = self.history.lock();
         let mut changes: Vec<DevelopChange> = Vec::new();
@@ -850,7 +892,7 @@ impl DevelopService {
             return Ok(());
         }
         self.cache_raw_info(&row)?;
-        let queue = self.shadow_previews();
+        let queue = Queue::of(self.shadow_previews());
         let at = self.clock.now_ms();
         let mut changed = false;
         self.store.transaction(&mut |tx| {
@@ -1194,8 +1236,15 @@ impl DevelopService {
 
     /// The `develop_native` row's source (projection L1, L4, L5, L16): the photo's current
     /// state when the row starts; one `raw_info` at the first resolve, then cached.
+    ///
+    /// NE12 (MC-ND14 §3, projection L3, L10): a native photo's row runs whatever the shadow
+    /// switch says, and its develop start adopts the engine's native frame (MC-ND13 §1, §7).
     pub fn shadow_start(&self, photo_id: i64) -> Result<ShadowStart> {
-        if !self.shadow_previews() {
+        let native = self
+            .develop
+            .photo_develop(photo_id)?
+            .is_some_and(|row| row.source == DevelopSource::Native);
+        if !native && !self.shadow_previews() {
             return Ok(ShadowStart::Nothing);
         }
         let photo = match self.store.photo(photo_id) {
@@ -1207,6 +1256,9 @@ impl DevelopService {
             return Ok(ShadowStart::Wait(HASH_PENDING));
         }
         let row = self.resolve_with(photo_id, false)?;
+        if row.source == DevelopSource::Native {
+            self.adopt_native_frame(&photo, &row)?;
+        }
         let Some(json) = row.resolved_json.as_deref() else {
             return Ok(ShadowStart::Nothing);
         };
@@ -1281,7 +1333,198 @@ impl DevelopService {
             }
         }
         self.events.emit(AppEvent::DevelopChanged { photo_id });
+        // NE12 (projection L2): a native photo's Adjusted preview is this file.
+        if row.source == DevelopSource::Native {
+            self.events.emit(AppEvent::PhotoChanged {
+                photo_id,
+                session_id: photo.session_id,
+            });
+        }
         Ok(())
+    }
+
+    /// NE12 (book `10M` MC-ND13 §1, §7; projection L10, L11): at a native photo's develop start,
+    /// its composition takes the engine's oriented native size as its frame with
+    /// `frame_source = native` and the fingerprint `{native, size, raw_decoder, lens_correction:
+    /// on, perspective: null}`: completed as at arrival when it has no frame yet, or by MC-ND13
+    /// §7's source rows from Capture One's frame. A frame that is native already is left alone
+    /// (a decoder change is Re-develop's, NE14).
+    fn adopt_native_frame(&self, photo: &Photo, row: &PhotoDevelop) -> Result<()> {
+        let Some(info) = row.raw_info.as_ref() else {
+            return Ok(());
+        };
+        let composition = self.store.composition(photo.id)?;
+        if composition
+            .fingerprint
+            .as_ref()
+            .is_some_and(|f| f.source == FrameSource::Native)
+        {
+            return Ok(());
+        }
+        let identity = self.engine.identity()?;
+        let raw_decoder = identity
+            .get("raw_decoder")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_owned();
+        let commit = self.store.adopt_native_frame(
+            photo.id,
+            Fingerprint {
+                frame: Frame {
+                    w: i64::from(info.width),
+                    h: i64::from(info.height),
+                },
+                source: FrameSource::Native,
+                geometry: EditorGeometry::default(),
+                native: Some(NativeFrame {
+                    raw_decoder,
+                    lens_correction: true,
+                    perspective: None,
+                }),
+            },
+        )?;
+        let mut sessions = Vec::new();
+        for (photo_id, session_id) in commit.needs_review.iter().chain(&commit.changed) {
+            self.events.emit(AppEvent::PhotoChanged {
+                photo_id: *photo_id,
+                session_id: *session_id,
+            });
+            sessions.push(*session_id);
+        }
+        if !commit.needs_review.is_empty() {
+            sessions.dedup();
+            for session_id in sessions {
+                self.events.emit(AppEvent::SessionChanged { session_id });
+            }
+        }
+        Ok(())
+    }
+
+    // --- NE12: the development source (book `10M` MC-ND14 §2) ---
+
+    /// `session_source_set` (MC-ND14 §2): the session's own source becomes `source`, and every
+    /// photo of it that is not `pinned` takes it; pinned photos keep theirs. A photo switched to
+    /// native has its develop queued (`background`, projection L14) and its framing follows
+    /// MC-ND13 §7 when that develop starts; one switched to Capture One follows today's path
+    /// (its preview render, its colour tag). Returns the photos switched.
+    pub fn set_session_source(&self, session_id: i64, source: DevelopSource) -> Result<Vec<i64>> {
+        if session_id == 1 {
+            return Err(Error::InvalidValue(
+                "Unassigned photos take the development setting".into(),
+            ));
+        }
+        crate::services::retention::ensure_session_not_cleared(self.store.as_ref(), session_id)?;
+        // PC-1: every photo's row exists before "pinned" is read.
+        for photo in self.store.photos_in_session(session_id)? {
+            self.get(photo.id)?;
+        }
+        let at = self.clock.now_ms();
+        let mut switched: Vec<i64> = Vec::new();
+        self.store.transaction(&mut |tx| {
+            switched.clear();
+            tx.set_session_development_source(session_id, source)?;
+            for photo in tx.photos(session_id)? {
+                let Some(row) = tx.photo_develop(photo.id)? else {
+                    continue;
+                };
+                if row.pin_state == PinState::Pinned || row.source == source {
+                    continue;
+                }
+                switch_source_in(tx, &photo, source, false, at)?;
+                switched.push(photo.id);
+            }
+            Ok(())
+        })?;
+        for photo_id in &switched {
+            self.events.emit(AppEvent::DevelopChanged {
+                photo_id: *photo_id,
+            });
+            self.events.emit(AppEvent::PhotoChanged {
+                photo_id: *photo_id,
+                session_id,
+            });
+        }
+        self.events.emit(AppEvent::SessionChanged { session_id });
+        Ok(switched)
+    }
+
+    /// `develop_natively(photo_ids)` (MC-ND14 §2, §4): each chosen Capture One photo, pinned ones
+    /// included, becomes native as a person's action on it (MC-ND9 §4: `retouch_gen += 1`, after
+    /// it is raised to the RAW's, and its own session's `change_seq += 1`). A pinned photo stays
+    /// pinned and is re-resolved on its pins on the current engine (MC-ND9 §6); its develop is
+    /// queued at `background`. Photos already native are left as they are.
+    pub fn develop_natively(&self, photo_ids: &[i64]) -> Result<Vec<DevelopView>> {
+        let mut ids: Vec<i64> = Vec::new();
+        for id in photo_ids {
+            if !ids.contains(id) {
+                ids.push(*id);
+            }
+        }
+        for id in &ids {
+            crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), *id)?;
+            let row = self.get(*id)?;
+            if let Err(error) = self.cache_raw_info(&row) {
+                // Not resolvable now (no engine, hash pending): the source still changes and the
+                // photo resolves when its develop starts.
+                if !not_resolvable(&error) {
+                    return Err(error);
+                }
+            }
+        }
+        let at = self.clock.now_ms();
+        let mut touched: Vec<(i64, i64)> = Vec::new();
+        self.store.transaction(&mut |tx| {
+            touched.clear();
+            for id in &ids {
+                let photo = tx.photo(*id)?;
+                let Some(before) = tx.photo_develop(*id)? else {
+                    continue;
+                };
+                if before.source == DevelopSource::Native {
+                    continue;
+                }
+                let revs = match before.pin_state {
+                    PinState::Following => [Rev::Current; 3],
+                    PinState::LookPinned => {
+                        [Rev::Current, Rev::Pinned(before.look_rev), Rev::Current]
+                    }
+                    PinState::Pinned => [
+                        Rev::Pinned(before.baseline_rev),
+                        Rev::Pinned(before.look_rev),
+                        Rev::Pinned(before.session_rev),
+                    ],
+                };
+                match resolve_in(
+                    tx,
+                    self.engine.as_ref(),
+                    &photo,
+                    &before,
+                    &before.state(),
+                    revs,
+                ) {
+                    Ok(after) => {
+                        if after != before.state() {
+                            tx.restore_photo_develop(*id, &after)?;
+                        }
+                    }
+                    Err(error) if not_resolvable(&error) => {}
+                    Err(error) => return Err(error),
+                }
+                switch_source_in(tx, &photo, DevelopSource::Native, true, at)?;
+                touched.push((*id, photo.session_id));
+            }
+            Ok(())
+        })?;
+        for (photo_id, _) in &touched {
+            self.events.emit(AppEvent::DevelopChanged {
+                photo_id: *photo_id,
+            });
+        }
+        if !touched.is_empty() {
+            let sessions: Vec<i64> = touched.iter().map(|(_, s)| *s).collect();
+            self.history.announce(&touched, &sessions);
+        }
+        self.views(&ids)
     }
 
     /// Projection L12, L14 (beside `PreviewService::check_missing_files`): with the switch on and
@@ -1568,7 +1811,7 @@ fn commit_in(
     before: &PhotoDevelop,
     after: &DevelopState,
     origin: Origin,
-    queue: bool,
+    queue: Queue,
     at: i64,
 ) -> Result<bool> {
     let changed = before.render_key != after.render_key;
@@ -1581,13 +1824,79 @@ fn commit_in(
         bumps.retouch = false;
     }
     if bumps.adjusted || bumps.retouch {
-        let queue = changed && queue && before.source == DevelopSource::CaptureOne;
+        // NE12 (projection L3): a native photo's new recipe is developed whatever the shadow
+        // switch says (its preview is its Adjusted preview).
+        let queue = changed
+            && match before.source {
+                DevelopSource::CaptureOne => queue.shadow,
+                DevelopSource::Native => queue.native,
+            };
         tx.bump_photo_develop(photo.id, bumps, queue, at)?;
     }
     if bumps.retouch {
         tx.touch_session(photo.session_id, at)?;
     }
     Ok(changed)
+}
+
+/// Which `develop_native` rows a changed render key queues (NE12): a Capture One photo's shadow
+/// preview while the switch is on, a native photo's own preview unless the caller renders it.
+#[derive(Debug, Clone, Copy)]
+struct Queue {
+    shadow: bool,
+    native: bool,
+}
+
+impl Queue {
+    /// A change whose renders follow: the shadow switch for Capture One photos, always for
+    /// native ones.
+    fn of(shadow: bool) -> Self {
+        Self {
+            shadow,
+            native: true,
+        }
+    }
+}
+
+/// NE12 (MC-ND14 §2, projection L13, L14): one photo takes `source` inside the caller's
+/// transaction. To native: its `retouch_gen` is first raised to the RAW's, `adjusted_gen += 1`
+/// (its preview is now the native one) and its develop is queued at `background`; as a person's
+/// action (Develop natively) also `retouch_gen += 1` and its session's `change_seq += 1`. To
+/// Capture One: its preview render and its colour tag follow today's path.
+fn switch_source_in(
+    tx: &mut dyn StoreTx,
+    photo: &Photo,
+    source: DevelopSource,
+    person: bool,
+    at: i64,
+) -> Result<()> {
+    tx.set_photo_develop_source(photo.id, source, at)?;
+    match source {
+        DevelopSource::Native => {
+            tx.bump_photo_develop(
+                photo.id,
+                crate::mechanisms::develop::Bumps {
+                    adjusted: true,
+                    retouch: person,
+                },
+                true,
+                at,
+            )?;
+            if person {
+                tx.touch_session(photo.session_id, at)?;
+            }
+        }
+        DevelopSource::CaptureOne => {
+            tx.enqueue_render_preview(&photo.raw_path, at)?;
+            if matches!(
+                photo.classification,
+                Classification::Main | Classification::Condition
+            ) {
+                tx.enqueue_mirror_tag(&photo.raw_path, photo.id, at)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The engine cannot resolve this photo now (none bound, or the RAW's hash is not computed).
@@ -1661,7 +1970,7 @@ impl DevelopHook for DevelopService {
             &before,
             &after,
             Origin::Person,
-            self.shadow_previews(),
+            Queue::of(self.shadow_previews()),
             at,
         )?;
         Ok(())
@@ -1691,7 +2000,7 @@ impl DevelopHook for DevelopService {
             &current,
             target,
             Origin::Person,
-            self.shadow_previews(),
+            Queue::of(self.shadow_previews()),
             at,
         )?;
         Ok(true)

@@ -225,6 +225,10 @@ pub enum Error {
     /// not removed.
     #[error("This look is still used")]
     LookInUse,
+    /// MC-ND14 §4 (NE12): a Capture One photo's render needs the editing provider while it is
+    /// absent; it is never developed natively without Develop natively.
+    #[error("Capture One is needed to render this photo")]
+    CaptureOneNeeded,
 }
 
 impl Error {
@@ -388,6 +392,7 @@ impl Error {
             Error::EngineUnavailable => "engine_unavailable",
             Error::NotSamePhoto => "not_same_photo",
             Error::LookInUse => "look_in_use",
+            Error::CaptureOneNeeded => "capture_one_needed",
         };
         (code, data)
     }

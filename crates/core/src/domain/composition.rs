@@ -139,6 +139,9 @@ pub enum FrameSource {
     Camera,
     Preview,
     Master,
+    /// NE12 (book `10M` MC-ND13 §1): the app's own develop with lens correction on and the RAW's
+    /// orientation applied; its size is the engine's oriented native size.
+    Native,
 }
 impl FrameSource {
     pub fn as_str(self) -> &'static str {
@@ -146,8 +149,24 @@ impl FrameSource {
             Self::Camera => "camera",
             Self::Preview => "preview",
             Self::Master => "master",
+            Self::Native => "native",
         }
     }
+    /// A frame Capture One measured (its preview or its master).
+    pub fn is_capture_one(self) -> bool {
+        matches!(self, Self::Preview | Self::Master)
+    }
+}
+/// NE12 (book `10M` MC-ND13 §7, projection L11): the native fingerprint's members besides the
+/// frame: `{raw_decoder, lens_correction: on, perspective (canonical) or null}`. Stored as the
+/// composition's `geometry` JSON when `frame_source = native` (perspective null until NE16).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeFrame {
+    pub raw_decoder: String,
+    pub lens_correction: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub perspective: Option<String>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -201,6 +220,10 @@ pub struct Fingerprint {
     pub frame: Frame,
     pub source: FrameSource,
     pub geometry: EditorGeometry,
+    /// NE12: the native members (`Some` exactly when `source = native`; Capture One's
+    /// `geometry` is then the defaults).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native: Option<NativeFrame>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CompositionValues {

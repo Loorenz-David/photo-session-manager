@@ -199,6 +199,20 @@ pub trait DevelopStore: Send + Sync {
     fn look_usage(&self, id: i64) -> Result<LookUsage>;
     /// The newest baseline of every camera, by camera key.
     fn baselines_newest(&self) -> Result<Vec<CameraBaseline>>;
+
+    // --- NE12: the development source (book `10M` MC-ND14) ---
+
+    /// MC-ND14 §1: `development.source`, stamped on every session created from now on and taken
+    /// by each arrival into Unassigned.
+    fn set_new_session_source(&self, source: crate::domain::develop::DevelopSource);
+    /// The session's stored source (`capture_one` for a session made before NE12).
+    fn session_source(&self, session_id: i64) -> Result<crate::domain::develop::DevelopSource>;
+    /// Projection L2: Capture One's own preview file of the photo (`photos.adjusted_preview_path`),
+    /// whatever its source.
+    fn capture_one_preview(&self, photo_id: i64) -> Result<Option<String>>;
+    /// MC-ND14 §5: whether some photo that is not `pinned` is Capture One-sourced (a photo
+    /// without a develop row counts as Capture One's).
+    fn unpinned_capture_one_exists(&self) -> Result<bool>;
 }
 
 /// MC-ND17 §2: how a look revision's `matched` was fitted.

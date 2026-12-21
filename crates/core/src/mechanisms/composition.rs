@@ -17,8 +17,8 @@
 //! compare Capture One geometry to 1e-6 on reals, exact flip and amount, source
 //! orientation, and pixel dimensions only when both observations are masters.
 use crate::domain::composition::{
-    CompositionKind, CompositionValues, Fingerprint, Frame, FrameSource, Orientation, PixelRect,
-    Rect, ReviewReason, Shape,
+    CompositionKind, CompositionValues, EditorGeometry, Fingerprint, Frame, FrameSource,
+    Orientation, Origin, PixelRect, Rect, ReviewReason, Shape,
 };
 
 pub const MIN_RECT_FRACTION: f64 = 0.05;
@@ -376,12 +376,70 @@ pub fn geometry_equal(
         && a.flip == b.flip
         && a.keystone_amount == b.keystone_amount
 }
+/// MC-ND13 §7 (NE12): two fingerprints of which one is native are compatible iff equal
+/// (`{native, frame size, raw_decoder, lens_correction, perspective}`); a native one is never
+/// compatible with a Capture One or camera one (a source switch has its own rows,
+/// [`source_switch_outcome`]).
 pub fn fingerprint_compatible(stored: &Fingerprint, observed: &Fingerprint) -> bool {
+    if stored.source == FrameSource::Native || observed.source == FrameSource::Native {
+        return stored.source == observed.source
+            && stored.frame == observed.frame
+            && stored.native.is_some()
+            && stored.native == observed.native;
+    }
     geometry_equal(&stored.geometry, &observed.geometry)
         && orientation_of(stored.frame) == orientation_of(observed.frame)
         && !(stored.source == FrameSource::Master
             && observed.source == FrameSource::Master
             && stored.frame != observed.frame)
+}
+/// NE12 (projection L20): Capture One's stored geometry "at defaults" (MC-ND13 §7): rotation 0,
+/// both keystones 0 and no flip; `keystone_amount` is not looked at.
+pub fn geometry_at_defaults(geometry: &EditorGeometry) -> bool {
+    geometry.rotation == 0.0
+        && geometry.keystone_vertical == 0.0
+        && geometry.keystone_horizontal == 0.0
+        && geometry.flip == "none"
+}
+
+/// NE12 (Amendments v2, card 1 open): whether Capture One's frame and the native frame are the
+/// "equal frame size" of MC-ND13 §7. Read literally, as ratified: the integers are equal. Every
+/// switch outcome (both directions) asks this one function.
+pub fn switch_frames_equal(c1: (u32, u32), native: (u32, u32)) -> bool {
+    c1 == native
+}
+
+/// What a source switch does to a photo's framing (MC-ND13 §7 rows 2–3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwitchOutcome {
+    /// The rect and state stay; only the frame and fingerprint become the new source's.
+    Carried,
+    /// The default framing is made again in the new frame (`origin = default`).
+    DefaultRemade,
+    /// The rect stays and the composition asks for review (`geometry`).
+    NeedsReview,
+}
+
+/// MC-ND13 §7 rows 2–3 (NE12; applied the same way native → Capture One, projection L12):
+/// `stored_geometry` is Capture One's geometry, `old_frame` and `new_frame` the two sources'
+/// frames. Capture One's geometry at defaults and equal frames → carried; anything else → the
+/// default re-made for `origin = default`, `needs_review` (`geometry`) for `origin = user`.
+pub fn source_switch_outcome(
+    origin: Origin,
+    stored_geometry: &EditorGeometry,
+    old_frame: Frame,
+    new_frame: Frame,
+) -> SwitchOutcome {
+    let size = |f: Frame| (f.w.max(0) as u32, f.h.max(0) as u32);
+    if geometry_at_defaults(stored_geometry)
+        && switch_frames_equal(size(old_frame), size(new_frame))
+    {
+        return SwitchOutcome::Carried;
+    }
+    match origin {
+        Origin::Default => SwitchOutcome::DefaultRemade,
+        Origin::User => SwitchOutcome::NeedsReview,
+    }
 }
 pub fn review_reason(stored: &Fingerprint, observed: &Fingerprint) -> ReviewReason {
     if geometry_equal(&stored.geometry, &observed.geometry) {
@@ -497,5 +555,105 @@ mod tests {
                 );
             }
         }
+    }
+}
+
+/// NE12 core mechanisms (book `10M` MC-ND13 §7): the native fingerprint and the source switch.
+#[cfg(test)]
+mod ne12_tests {
+    use super::*;
+    use crate::domain::composition::NativeFrame;
+
+    fn native(w: i64, h: i64, decoder: &str) -> Fingerprint {
+        Fingerprint {
+            frame: Frame { w, h },
+            source: FrameSource::Native,
+            geometry: EditorGeometry::default(),
+            native: Some(NativeFrame {
+                raw_decoder: decoder.into(),
+                lens_correction: true,
+                perspective: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn mc_nd13_native_fingerprints_compatible_iff_equal() {
+        let a = native(3000, 2000, "8");
+        assert!(fingerprint_compatible(&a, &native(3000, 2000, "8")));
+        assert!(!fingerprint_compatible(&a, &native(3000, 2000, "7")));
+        assert!(!fingerprint_compatible(&a, &native(3000, 2001, "8")));
+        let mut perspective = native(3000, 2000, "8");
+        perspective.native.as_mut().unwrap().perspective = Some("[0.1,0.1]".into());
+        assert!(!fingerprint_compatible(&a, &perspective));
+        let mut no_lens = native(3000, 2000, "8");
+        no_lens.native.as_mut().unwrap().lens_correction = false;
+        assert!(!fingerprint_compatible(&a, &no_lens));
+        let capture_one = Fingerprint {
+            frame: Frame { w: 3000, h: 2000 },
+            source: FrameSource::Preview,
+            geometry: EditorGeometry::default(),
+            native: None,
+        };
+        assert!(!fingerprint_compatible(&a, &capture_one));
+        assert!(!fingerprint_compatible(&capture_one, &a));
+    }
+
+    #[test]
+    fn mc_nd13_switch_frames_equal_is_the_literal_reading() {
+        assert!(switch_frames_equal((3000, 2000), (3000, 2000)));
+        assert!(!switch_frames_equal((2560, 1707), (9504, 6336)));
+        assert!(!switch_frames_equal((3000, 2000), (2000, 2000)));
+    }
+
+    #[test]
+    fn mc_nd13_source_switch_rows() {
+        let equal = (Frame { w: 3000, h: 2000 }, Frame { w: 3000, h: 2000 });
+        let other = (Frame { w: 3000, h: 2000 }, Frame { w: 2000, h: 2000 });
+        let defaults = EditorGeometry::default();
+        let rotated = EditorGeometry {
+            rotation: 1.5,
+            ..EditorGeometry::default()
+        };
+        let keystoned = EditorGeometry {
+            keystone_vertical: 4.0,
+            ..EditorGeometry::default()
+        };
+        let flipped = EditorGeometry {
+            flip: "horizontal".into(),
+            ..EditorGeometry::default()
+        };
+        let amount_only = EditorGeometry {
+            keystone_amount: 50,
+            ..EditorGeometry::default()
+        };
+        for origin in [Origin::Default, Origin::User] {
+            assert_eq!(
+                source_switch_outcome(origin, &defaults, equal.0, equal.1),
+                SwitchOutcome::Carried
+            );
+            assert_eq!(
+                source_switch_outcome(origin, &amount_only, equal.0, equal.1),
+                SwitchOutcome::Carried
+            );
+        }
+        for geometry in [&rotated, &keystoned, &flipped] {
+            assert_eq!(
+                source_switch_outcome(Origin::Default, geometry, equal.0, equal.1),
+                SwitchOutcome::DefaultRemade
+            );
+            assert_eq!(
+                source_switch_outcome(Origin::User, geometry, equal.0, equal.1),
+                SwitchOutcome::NeedsReview
+            );
+        }
+        assert_eq!(
+            source_switch_outcome(Origin::Default, &defaults, other.0, other.1),
+            SwitchOutcome::DefaultRemade
+        );
+        assert_eq!(
+            source_switch_outcome(Origin::User, &defaults, other.0, other.1),
+            SwitchOutcome::NeedsReview
+        );
     }
 }

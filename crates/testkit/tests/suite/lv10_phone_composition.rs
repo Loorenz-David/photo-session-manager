@@ -268,6 +268,7 @@ fn lv10_c1b_a_photo_without_the_full_frame_preview_has_no_composition() {
                 frame: Frame { w: 1616, h: 1080 },
                 source: FrameSource::Camera,
                 geometry: EditorGeometry::default(),
+                native: None,
             },
         )
         .unwrap();

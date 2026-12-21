@@ -523,6 +523,55 @@ impl DevelopStore for SqliteStore {
         })
     }
 
+    fn set_new_session_source(&self, source: DevelopSource) {
+        self.set_new_session_source_value(source);
+    }
+
+    fn session_source(&self, session_id: i64) -> Result<DevelopSource> {
+        self.research_transaction(|tx| {
+            let stored: Option<String> = tx
+                .conn()
+                .query_row(
+                    "SELECT development_source FROM sessions WHERE id=?1",
+                    [session_id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(db)?
+                .ok_or_else(|| Error::NotFound(format!("session {session_id}")))?;
+            Ok(stored
+                .as_deref()
+                .and_then(DevelopSource::parse)
+                .unwrap_or(DevelopSource::CaptureOne))
+        })
+    }
+
+    fn capture_one_preview(&self, photo_id: i64) -> Result<Option<String>> {
+        self.research_transaction(|tx| {
+            tx.conn()
+                .query_row(
+                    "SELECT adjusted_preview_path FROM photos WHERE id=?1",
+                    [photo_id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(db)
+                .map(Option::flatten)
+        })
+    }
+
+    fn unpinned_capture_one_exists(&self) -> Result<bool> {
+        self.research_transaction(|tx| {
+            tx.conn()
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM photo_develop d WHERE d.source='capture_one' AND d.pin_state<>'pinned') OR EXISTS(SELECT 1 FROM photos p WHERE NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id))",
+                    [],
+                    |r| r.get(0),
+                )
+                .map_err(db)
+        })
+    }
+
     fn baselines_newest(&self) -> Result<Vec<CameraBaseline>> {
         self.research_transaction(|tx| {
             let conn = tx.conn();
@@ -634,11 +683,16 @@ pub(super) fn insert_develop_job(
 /// the original's source (MC-ND14 §1), look, layer and by-hand mark; it is `look_pinned` on the
 /// original's `look_rev` when by hand, else `following`; published pins are never copied. A
 /// leftover row under a reused photo id is reset to this state.
+///
+/// NE12 (MC-ND14 §1): a photo that is not a copy takes its session's `development_source`; the
+/// built-in Unassigned session (id 1) has none, so an arrival there takes `unassigned`, the
+/// setting's value at that moment (R-N13).
 pub(super) fn insert_photo_develop(
     conn: &Connection,
     photo_id: i64,
     copy_of: Option<i64>,
     look: Option<LookId>,
+    unassigned: DevelopSource,
     at: i64,
 ) -> Result<()> {
     let original = match copy_of {
@@ -659,7 +713,7 @@ pub(super) fn insert_photo_develop(
             if row.by_hand { row.look_rev } else { None },
         ),
         None => (
-            DevelopSource::CaptureOne,
+            session_source_of_photo(conn, photo_id, unassigned)?,
             if copy_of.is_some() { None } else { look },
             None,
             false,
@@ -672,6 +726,94 @@ pub(super) fn insert_photo_develop(
         params![photo_id, source.as_str(), look_id, overrides, by_hand, pin_state.as_str(), look_rev, at],
     )
     .map_err(db)?;
+    Ok(())
+}
+
+/// NE12 (MC-ND14 §1): the source a new photo row takes: its session's, or `unassigned` in the
+/// built-in Unassigned session (whose column default is never read, projection L17).
+fn session_source_of_photo(
+    conn: &Connection,
+    photo_id: i64,
+    unassigned: DevelopSource,
+) -> Result<DevelopSource> {
+    let (session_id, stored): (i64, Option<String>) = conn
+        .query_row(
+            "SELECT p.session_id,s.development_source FROM photos p JOIN sessions s ON s.id=p.session_id WHERE p.id=?1",
+            [photo_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(db)?
+        .unwrap_or((1, None));
+    if session_id == 1 {
+        return Ok(unassigned);
+    }
+    Ok(stored
+        .as_deref()
+        .and_then(DevelopSource::parse)
+        .unwrap_or(DevelopSource::CaptureOne))
+}
+
+/// NE12: whether the photo's develop row is native.
+pub(super) fn is_native(conn: &Connection, photo_id: i64) -> Result<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT source FROM photo_develop WHERE photo_id=?1",
+            [photo_id],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(db)?
+        .is_some_and(|source| source == DevelopSource::Native.as_str()))
+}
+
+/// NE12 (MC-ND14 §3, projection L14): a native photo's develop at arrival (or as a copy):
+/// `analyse_native` and `develop_native`, both at `arrival_develop`.
+pub(super) fn queue_native_develop(conn: &Connection, photo_id: i64, at: i64) -> Result<()> {
+    insert_develop_job(
+        conn,
+        "analyse_native",
+        photo_id,
+        LanePurpose::ArrivalDevelop,
+        0,
+        at,
+    )?;
+    insert_develop_job(
+        conn,
+        "develop_native",
+        photo_id,
+        LanePurpose::ArrivalDevelop,
+        0,
+        at,
+    )?;
+    Ok(())
+}
+
+/// NE12 (MC-ND14 §2, projection L13): the row takes `source`; switched to native its
+/// `retouch_gen` is first raised to at least the RAW's.
+pub(super) fn set_source(
+    conn: &Connection,
+    photo_id: i64,
+    source: DevelopSource,
+    at: i64,
+) -> Result<()> {
+    let changed = match source {
+        DevelopSource::Native => conn
+            .execute(
+                "UPDATE photo_develop SET source='native',retouch_gen=MAX(retouch_gen,COALESCE((SELECT r.retouch_gen FROM raw_state r WHERE r.raw_path=(SELECT p.raw_path FROM photos p WHERE p.id=?1)),0)),updated_at=?2 WHERE photo_id=?1",
+                params![photo_id, at],
+            )
+            .map_err(db)?,
+        DevelopSource::CaptureOne => conn
+            .execute(
+                "UPDATE photo_develop SET source='capture_one',updated_at=?2 WHERE photo_id=?1",
+                params![photo_id, at],
+            )
+            .map_err(db)?,
+    };
+    if changed == 0 {
+        return Err(Error::NotFound(format!("develop row of photo {photo_id}")));
+    }
     Ok(())
 }
 

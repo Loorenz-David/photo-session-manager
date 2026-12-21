@@ -91,6 +91,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "created_at",
                 "undo_slot",
                 "arranged_at",
+                // NE12 (10M MC-ND14 §1): the session's development source.
+                "development_source",
             ],
         ),
         (

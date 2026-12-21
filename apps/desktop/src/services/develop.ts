@@ -67,6 +67,16 @@ export async function developSessionLayerSet(sessionId: number, changes: Session
   return unwrap(await commands.developSessionLayerSet(sessionId, changes));
 }
 
+/** NE12 `session_source_set` (ACTION, MC-ND14 §2): the session's source for its unpinned photos; answers how many switched. */
+export async function sessionSourceSet(sessionId: number, source: DevelopSource): Promise<number> {
+  return unwrap(await commands.sessionSourceSet(sessionId, source));
+}
+
+/** NE12 `develop_natively` (ACTION, MC-ND14 §2): Develop natively on the chosen photos (pinned ones included). */
+export async function developNatively(photoIds: number[]): Promise<DevelopView[]> {
+  return unwrap(await commands.developNatively(photoIds));
+}
+
 /** `develop_interactive` (ACTION): an unsaved change rendered for this window; answers at once, `develop_rendered` follows. */
 export async function developInteractive(photoId: number, layer: DevelopLayer, changes: DevelopChanges): Promise<InteractiveAddress> {
   return unwrap(await commands.developInteractive(photoId, layer, changes));

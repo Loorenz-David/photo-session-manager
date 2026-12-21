@@ -8,7 +8,7 @@ depends_on: [NE8_adjust_actions]
 ---
 # NE12 — Native as a source (book `10M` MC-ND14 §1–§5, MC-ND13 §1, §7 (source rows); `10K` ND11, ND12, MC-ND4)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus; 16 criterion rows + C1(d) reverse in `native::ne12_source`, 3 MC-ND13 unit tests; closing gate green, see the handoff's stamp)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE8_adjust_actions.md` reads APPROVED.)
@@ -194,3 +194,37 @@ is accepted unless stated otherwise; the binding wording:
   `crates/core/src/services/history.rs` (and the existing `template_placement.rs` entry covers its mirror-tag site).
 
 ## Review log
+
+### 2026-12-21 · implement r1 (opus — the prompt named actor `codex`; this session ran on Claude Opus 5.5)
+**Built.** `sessions.development_source` (added by `ensure_develop_tables`; index `photo_develop_source`), stamped in
+`StoreTx::insert_session` from the store's held value (`SqliteStore::set_new_session_source`, set by
+`DevelopService::set_settings`), so `SessionService::create` and `ItemsService::create_local` stamp alike. A photo
+row's source is its session's at `insert_photo_develop` (Unassigned: the setting's; a copy: the original's). Native
+arrival: `analyse_native` + `develop_native` at `arrival_develop` whatever `shadow_previews` says, no `render_preview`
+for a RAW without a Capture One photo, no follow (`ArrivalService::accept`), no mirror tag (guard in
+`enqueue_mirror_tag`). Every per-RAW Capture One path in `store.rs` acts on Capture One-sourced rows only (L1). Read
+model (`PHOTO_COLUMNS`) serves the develop row's preview/thumbnail for native photos (L2). Native frame: adopted at the
+develop start (`shadow_start` → `Store::adopt_native_frame`), `Fingerprint.native = {rawDecoder, lensCorrection}`;
+MC-ND13 §7's source rows in `mechanisms/composition.rs` (`switch_frames_equal`, `geometry_at_defaults`,
+`source_switch_outcome`), both directions (L10, L12). `DevelopService::set_session_source` / `develop_natively` and the
+commands `session_source_set`, `develop_natively` (bindings, TS wrappers, read guard). Export: native runs refused at
+start (L18); an `Unavailable` wait expiring fails the run with `capture_one_needed` (`ExportProgress.reason`, new
+`Error::CaptureOneNeeded`, publish maps it). Health filter (`CAPTURE_ONE_CODES`, `set_capture_one_shown`). Fake
+Capture One `fail_all` (-600). Guide 02 and 04 updated.
+**Assumptions.** (1) The native fingerprint is stored as an optional `native` member of `Fingerprint` (serde default),
+so every `Fingerprint { … }` literal gained `native: None`. (2) A session switch is not a person's action: it raises
+`retouch_gen` to the RAW's (L13) but bumps only `adjusted_gen`; Develop natively bumps both and `change_seq`. (3) To
+Capture One a switched photo gets a `render_preview` and its mirror tag (main/condition); `raw_state` is not written.
+(4) The native frame is adopted only when the composition is not native already (a decoder change is NE14's).
+(5) Health: photos without a develop row count as needing Capture One; the predicate is asked only when the setting is
+native. (6) Develop natively records no undo step (history announces the change). (7) `session_source_set` refuses
+Unassigned (`invalid_value`) and answers the number of photos switched. (8) A native photo's recipe change queues its
+develop (`background`) whatever the shadow switch says (L3), including its first automatic resolve.
+**Deviations.** Files outside the plan's list, all compiler- or gate-required: `domain/composition.rs`, `error.rs`,
+`events.rs` (`ExportProgress.reason`), `phone/wire.rs` (409 `capture_one_needed`), `services/{health,publish,previews,
+quick_pictures}.rs`, `integrations/lib.rs` (Health wiring, one `native: None`), `ports/store.rs`; test files with only a
+`native: None` added (`cr7`, `cr8`, `cr10`, `cr20`, `cr25`, `t2`, `t3`, `t4`, `lv10`, `illustrator/ic4`); `cr32` gains
+one ALLOWED row (Health's "any photo still needs Capture One"); `p01` lists the new column; desktop `ne_tests.rs`
+NE8·C5(a) drains the native photo's own queued develop before its "nothing saved" baseline (L3 makes a native photo's
+first resolve queue it). `items.rs`, `history.rs`, `follow.rs`, `template_placement.rs` needed no change (stamping is in
+`insert_session`; the mirror-tag guard and the follow skip cover their sites). C8's stems are unchanged (`git diff` empty).

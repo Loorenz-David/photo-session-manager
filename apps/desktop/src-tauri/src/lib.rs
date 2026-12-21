@@ -3185,6 +3185,7 @@ struct ExportProgressPayload {
     done: usize,
     total: usize,
     state: psm_core::events::ExportState,
+    reason: Option<String>,
 }
 #[derive(serde::Serialize, Clone)]
 struct PublishProgressPayload {
@@ -3328,6 +3329,7 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                 done,
                 total,
                 state,
+                reason,
             } => {
                 let _ = self.app.emit(
                     "export_progress",
@@ -3336,6 +3338,7 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                         done,
                         total,
                         state,
+                        reason,
                     },
                 );
             }
@@ -3882,6 +3885,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::templates::template_container_look_set,
         commands::templates::template_rule_shot_look_set,
         commands::templates::template_rule_added_shot_look_set,
+        commands::develop::session_source_set,
+        commands::develop::develop_natively,
     ]))
 }
 

@@ -392,6 +392,25 @@ pub trait StoreTx {
         session_id: i64,
         rev: Option<i64>,
     ) -> Result<Option<crate::domain::develop::SessionDevelop>>;
+    // --- NE12 (book `10M` MC-ND14 §1–§2): the development source of sessions and photos ---
+    /// MC-ND14 §2: the photo's develop row takes `source`. Switched to `native`, its
+    /// `retouch_gen` is first raised to at least the RAW's (`raw_state.retouch_gen`, projection
+    /// L13). Nothing else of the row changes.
+    fn set_photo_develop_source(
+        &mut self,
+        photo_id: i64,
+        source: crate::domain::develop::DevelopSource,
+        at: i64,
+    ) -> Result<()>;
+    /// MC-ND14 §2: the session's own source (what its later arrivals take).
+    fn set_session_development_source(
+        &mut self,
+        session_id: i64,
+        source: crate::domain::develop::DevelopSource,
+    ) -> Result<()>;
+    /// NE12 Task 4 ("one switched to Capture One follows today's path"): one `render_preview`
+    /// row for the RAW unless one waits already.
+    fn enqueue_render_preview(&mut self, raw: &str, at: i64) -> Result<()>;
 }
 
 pub trait Store: Send + Sync {
@@ -525,6 +544,13 @@ pub trait Store: Send + Sync {
     /// rect and fingerprint, an incompatible observation sets `needs_review` and replaces the
     /// fingerprint, a compatible master observation replaces it (the master size becomes the frame).
     fn adopt_frame(&self, raw: &str, observed: Fingerprint) -> Result<FrameCommit>;
+    /// NE12 (book `10M` MC-ND13 §1, §7; projection L10): the native frame of one native photo,
+    /// when its develop starts. A composition without a frame is completed as at arrival; one on
+    /// the camera's provisional frame takes it as from Capture One; one on Capture One's frame
+    /// follows MC-ND13 §7's source rows; a native one is compared by `fingerprint_compatible`.
+    fn adopt_native_frame(&self, photo_id: i64, observed: Fingerprint) -> Result<FrameCommit>;
+    /// 10M MC-ND14: whether the photo is developed by the native engine (`photo_develop.source`).
+    fn is_native_photo(&self, photo_id: i64) -> Result<bool>;
     /// The RAW's current `adjusted_gen` (0 when the RAW has no state row yet).
     fn adjusted_gen(&self, raw: &str) -> Result<i64>;
     /// Queues one `render_output` job (target = the RAW) and returns its id.

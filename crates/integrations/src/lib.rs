@@ -1100,6 +1100,13 @@ impl App {
         let develop_hook: std::sync::Weak<dyn psm_core::services::history::DevelopHook> =
             Arc::downgrade(&develop_service) as _;
         history.set_develop_hook(develop_hook);
+        // NE12 (MC-ND14 §5): Health hides the Capture One entries while no photo needs it.
+        let shown = Arc::downgrade(&develop_service);
+        health.set_capture_one_shown(Arc::new(move || {
+            shown
+                .upgrade()
+                .is_none_or(|develop| develop.capture_one_shown())
+        }));
         let arrival = ArrivalService::new(
             store.clone(),
             editing.clone(),
@@ -2182,6 +2189,7 @@ impl JobHandler for OriginalPreviewJob {
                     frame,
                     source: FrameSource::Camera,
                     geometry: EditorGeometry::default(),
+                    native: None,
                 },
             )?;
         }

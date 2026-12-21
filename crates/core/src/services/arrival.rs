@@ -449,7 +449,14 @@ impl ArrivalService {
                 Ok(None) => {}
                 Err(error) => tracing::warn!(photo_id = photo.id, %error, "quick.read_failed"),
             }
+            // NE12 (MC-ND14 §3, 10K MC-ND4; projection L5): a native photo never waits on
+            // Capture One: no style, variant wait, folder sync or collection switch.
+            let native = self
+                .develop
+                .as_ref()
+                .is_some_and(|develop| develop.is_native(photo.id));
             if let Some(follow) = &self.follow
+                && !native
                 && (source == PhotoSource::Import || self.follow_capture)
             {
                 follow.photo_arrived(session_id, &photo.raw_path, &parent);

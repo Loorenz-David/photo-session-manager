@@ -114,6 +114,19 @@ pub struct FakeState {
     /// P65: without a sync, a pending photo is listed this long after it was first seen (60 s,
     /// the dev Mac's folder check on 2026-11-11 took 17–80 s).
     pub unsynced_listing_ms: i64,
+    /// NE12 (L6): every script fails with Capture One's -600 "application isn't running" error
+    /// (the `Unavailable` wait class) and `is_running` answers no.
+    pub fail_all: bool,
+}
+/// The -600 error `fail_all` answers every script with.
+pub const NOT_RUNNING_600: &str =
+    "execution error: Capture One got an error: Application isn't running. (-600)";
+fn not_running(s: &FakeState) -> Result<()> {
+    if s.fail_all {
+        Err(Error::Provider(NOT_RUNNING_600.into()))
+    } else {
+        Ok(())
+    }
 }
 /// One look at whether Capture One runs (`editor_info` or `is_running`): advances a quit or a
 /// launch in progress, as the dev Mac's Capture One does between two looks.
@@ -244,6 +257,7 @@ impl FakeCaptureOneScripting {
                 pending_images: HashMap::new(),
                 sync_delay_ms: 3_000,
                 unsynced_listing_ms: 60_000,
+                fail_all: false,
             }),
             clock: Mutex::new(None),
         }
@@ -330,6 +344,7 @@ impl FakeCaptureOneScripting {
         }
         {
             let mut s = self.state.lock().unwrap();
+            not_running(&s)?;
             if s.apple_events_launch && !s.running {
                 s.ops.push("launch".into());
                 s.running = true;
@@ -489,11 +504,12 @@ impl CaptureOneScripting for FakeCaptureOneScripting {
     fn is_running(&self) -> Result<bool> {
         let mut s = self.state.lock().unwrap();
         poll_running(&mut s);
-        Ok(s.running)
+        Ok(s.running && !s.fail_all)
     }
     fn list_styles(&self) -> Result<StyleList> {
         let mut s = self.state.lock().unwrap();
         s.ops.push("list_styles".into());
+        not_running(&s)?;
         if s.fail_list_styles || !s.running {
             return Err(Error::Provider("styles unreadable".into()));
         }
@@ -507,6 +523,7 @@ impl CaptureOneScripting for FakeCaptureOneScripting {
     fn editor_info(&self) -> Result<EditorInfo> {
         let mut s = self.state.lock().unwrap();
         s.ops.push("editor_info".into());
+        not_running(&s)?;
         if s.automation_denied {
             return Err(Error::Provider(
                 "execution error: Not authorized to send Apple events to Capture One. (-1743)"
@@ -523,6 +540,7 @@ impl CaptureOneScripting for FakeCaptureOneScripting {
     fn launch(&self) -> Result<()> {
         let mut s = self.state.lock().unwrap();
         s.ops.push("launch".into());
+        not_running(&s)?;
         if let Some(error) = &s.launch_fails {
             return Err(Error::Provider(error.clone()));
         }
@@ -669,6 +687,7 @@ impl CaptureOneScripting for FakeCaptureOneScripting {
             s.running = true;
         }
         s.ops.push("document_info".into());
+        not_running(&s)?;
         if !s.open_documents.iter().any(|d| d == id) {
             return Err(Error::DocumentNotOpen);
         };
@@ -822,12 +841,14 @@ impl CaptureOneScripting for FakeCaptureOneScripting {
     fn set_hook(&self, name: &str, path: &str) -> Result<()> {
         let mut s = self.state.lock().unwrap();
         s.ops.push(format!("set_hook:{name}"));
+        not_running(&s)?;
         s.hooks.insert(name.into(), path.into());
         Ok(())
     }
     fn get_hook(&self, name: &str) -> Result<Option<String>> {
         let mut s = self.state.lock().unwrap();
         s.ops.push(format!("get_hook:{name}"));
+        not_running(&s)?;
         if s.hooks_readback_null {
             return Ok(None);
         };
@@ -949,8 +970,9 @@ impl CaptureOneScripting for FakeCaptureOneScripting {
         )
     }
     fn capture(&self) -> Result<()> {
-        self.state.lock().unwrap().ops.push("capture".into());
-        Ok(())
+        let mut s = self.state.lock().unwrap();
+        s.ops.push("capture".into());
+        not_running(&s)
     }
     /// Like `quit.js`: records op `quit` either way; a running editor stops after
     /// `quit_after_polls` `editor_info` calls (never with `None`).
