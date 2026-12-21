@@ -84,6 +84,25 @@ None.
   "session three-dot menu" is a planning reading of 10L SR17 (the phone has no other session menu).
 - Per-shot chips are anticipated with per-shot plates (10L SR17), not built.
 
+## Orchestrator note (2026-12-21; binds this plan; continue from checkpoint 20c7157b)
+The implementer's r1 plan defect (C4(a), Capture One half) is accepted, and so is its proposed fix. Everything else in r1 stands.
+1. **Feed change (Rust, now in the perimeter):** in `crates/core/src/services/phone_view.rs`, `PhoneSession.wide_plate` becomes
+   `Option<PhoneWidePlate>` with `#[serde(skip_serializing_if = "Option::is_none")]`. It is filled only when the session
+   develops natively: the session's stored `development_source` (`DevelopPort::session_source` semantics; a missing value
+   reads Capture One, as today). Read it in the same transaction that builds the feed rows. Do not add a new port method if
+   the stored column can be read there; if it cannot, call `session_source`. Nothing else in the feed changes.
+2. **Bindings and the phone type:** `api.ts`'s `wide_plate` becomes optional (it already reads "absent = no row"). Regenerate
+   `bindings.ts` if the type is exported. Regenerate `prediction_cases.json` only if its views change, and say so in the handoff.
+3. **New Rust row SC10·C4(b)** in `crates/testkit/tests/suite/native/sc1_plates.rs` (or a new `sc10_feed.rs` registered in
+   `native/mod.rs`): a Capture One session → the feed JSON has no `wide_plate` key; a native session → it has
+   `wide_plate` with `state`. Name the test `sc10_c4b_…`.
+4. **Perimeter widened:** `crates/core/src/services/phone_view.rs`, `crates/testkit/tests/suite/native/{mod.rs, sc1_plates.rs, sc10_feed.rs}`,
+   `apps/desktop/src/phone/api.ts`, `apps/desktop/src/bindings.ts`, the prediction fixture. Also, after the fact, the r1 deviations
+   `PhoneApp.tsx` and `predict.ts`.
+5. **Closing gate:** the npm gate (build, typecheck, test), plus `cargo test -p psm-testkit --test suite native::sc1_plates`
+   (and `native::sc10` if added), `cargo test -p psm-core --lib phone_view` if it has unit tests,
+   `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo fmt --check`.
+
 ## Review log
 
 ### Implement r1 (2026-12-21, implementer session on Opus)
