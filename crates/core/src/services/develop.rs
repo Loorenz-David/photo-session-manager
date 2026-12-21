@@ -2042,6 +2042,7 @@ fn switch_source_in(
             }
         }
         DevelopSource::CaptureOne => {
+            drop_perspective_in(tx, photo.id, at)?;
             tx.enqueue_render_preview(&photo.raw_path, at)?;
             if matches!(
                 photo.classification,
@@ -2051,6 +2052,26 @@ fn switch_source_in(
             }
         }
     }
+    Ok(())
+}
+
+/// NE16 fix 1 (MC-ND13 §2, §7; MC-ND14 §2): a photo leaving native takes its perspective with it,
+/// inside the switch's transaction, as MC-ND13 §7's "perspective removed" row: the frame is the
+/// source frame again, the native fingerprint's perspective null, the default re-made
+/// (`origin = default`) or `needs_review` (`geometry`) with the mapped proposal (`origin = user`).
+/// A saved composition change (revision + 1, dirty as 10D MC-29). From there the frame follows
+/// NE12's native → Capture One row when Capture One's first frame arrives.
+fn drop_perspective_in(tx: &mut dyn StoreTx, photo_id: i64, at: i64) -> Result<()> {
+    let current = tx.composition(photo_id)?;
+    if current.perspective.is_none() {
+        return Ok(());
+    }
+    let row = tx
+        .photo_develop(photo_id)?
+        .ok_or_else(|| Error::NotFound(format!("develop row of photo {photo_id}")))?;
+    let (source, f35) = crate::services::composition::native_source_of(&row)?;
+    let target = crate::services::composition::perspective_change(&current, None, source, f35)?;
+    tx.save_perspective_composition(&target, at)?;
     Ok(())
 }
 

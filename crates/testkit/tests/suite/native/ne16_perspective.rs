@@ -6,7 +6,7 @@ use psm_core::{
     Error,
     domain::{
         composition::{Composition, CompositionValues, Frame, Perspective, Rect, Shape},
-        develop::{Layer, LayerName},
+        develop::{DevelopSource, Layer, LayerName},
         output::OutputFormat,
         photo::Classification,
     },
@@ -547,4 +547,44 @@ fn ne16_c7c_the_perspective_leaves_the_analysis_key_and_mask_file_alone() {
         Some(key.as_str())
     );
     assert_eq!(fs::read(&mask).unwrap(), bytes);
+}
+
+/// Fix 1 (review r1 F1; MC-ND13 §2, §7, MC-ND14 §2): a photo whose session switches to Capture
+/// One leaves native with its perspective gone in the same step (no perspective, the native
+/// fingerprint's perspective null, the source frame again), and can still be framed and reset.
+#[test]
+fn ne16_fix1_a_photo_leaving_native_drops_its_perspective_and_can_be_framed() {
+    let a = native_app();
+    let (session, id) = shoot(&a, "K", &SyntheticScene::new(W, H));
+    set_perspective(&a, id);
+    a.app
+        .develop_service
+        .set_session_source(session, DevelopSource::CaptureOne)
+        .unwrap();
+    let switched = a.composition(id).unwrap();
+    assert_eq!(switched.perspective, None);
+    assert_eq!(switched.frame(), Some(source()));
+    assert_eq!(
+        switched
+            .fingerprint
+            .as_ref()
+            .and_then(|f| f.native.as_ref())
+            .map(|n| n.perspective.clone()),
+        Some(None)
+    );
+    for _ in 0..20 {
+        a.tick(0).unwrap();
+    }
+    let current = a.composition(id).unwrap();
+    let rect = Rect {
+        x: 0.1,
+        y: 0.1,
+        w: 0.5,
+        h: 0.5,
+    };
+    let set = a.app.compositions.set(id, free(&current, rect)).unwrap();
+    assert_eq!((set.rect, set.perspective), (Some(rect), None));
+    let reset = a.app.compositions.reset(id).unwrap();
+    assert_eq!(reset.perspective, None);
+    assert_eq!(a.composition(id).unwrap().perspective, None);
 }

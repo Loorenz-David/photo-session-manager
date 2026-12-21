@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # NE16 — Perspective core (book `10M` MC-ND13 §2–§8; `10K` ND5, ND10, MC-ND3; `10D` MC-27, MC-29)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-21, opus; review r1: one B1, a photo keeps its perspective after its session switches to Capture One and can then no longer be framed, reset or cleared; all 20 rows' tests sound; checks green)
+**Tracker:** IMPLEMENTED (2026-12-21, opus; fix 1: a photo leaving native drops its perspective in the switch's transaction (MC-ND13 §7 "removed" row) and framing ignores a perspective on a non-native photo; core 367, suite native + composition modules 246, ne16 commands 5; clippy, fmt, typecheck green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -187,3 +187,24 @@ In `mechanisms/perspective.rs`: `validate_points` (§2), `surface_aspect` (§3),
 - **Notes (backlog):** paste/apply across frames is refitted to the box and not the valid region, so it may be refused
   where it could be fitted. The implementer's three default-remaking paths. Task 6's "bicubic" against the delegated
   bilinear sampling.
+
+### Fix 1 (2026-12-21, opus)
+- **F1:** `DevelopService::switch_source_in` (the Capture One branch, reached by `set_session_source`) now calls
+  `drop_perspective_in` inside the switch's transaction: a photo with a perspective takes MC-ND13 §7's "perspective
+  removed" row through `services::composition::perspective_change` (the row-1 arithmetic, moved out of
+  `change_perspective` unchanged): `compositions.perspective` NULL, the native fingerprint's perspective null, the frame
+  the source frame again, the default re-made (`origin = default`) or `needs_review` (`geometry`) with the mapped
+  proposal (`origin = user`), saved by `save_perspective_composition` (revision + 1, dirty as MC-29). From there NE12's
+  native → Capture One row applies when Capture One's first frame arrives. `CompositionService::perspective_frame_of`
+  ignores a stored perspective on a photo that is not native, so no framing command fails on it because of one.
+  Suite test `ne16_fix1_a_photo_leaving_native_drops_its_perspective_and_can_be_framed` (red without the drop: the
+  perspective stayed `Some`).
+- **Judgment:** the frame goes back to the source frame (not left at the perspective frame): a native fingerprint with
+  perspective null names the source frame (MC-ND13 §7), NE12's switch-back row then compares the true native size
+  (equal size + Capture One defaults → carried, as `ne12_c4c`), and a switch back to native before Capture One's frame
+  arrives keeps a correct frame (`adopt_native_frame` skips frames already native). No undo step is recorded for the
+  drop (the session switch is not an undo step); an older Perspective step is then refused as "that photo already
+  changed".
+- **Checks:** `cargo test -p psm-core` 367 ✓; `--test suite -- native:: p28_ p34_ p39_ p40_ cr25_ cr20_` 246 ✓;
+  `cargo test -p psm-desktop ne16` 5 ✓; clippy `-D warnings` ✓; fmt ✓; `npm run typecheck` ✓. Full suite not run (no
+  store, migration or shared-port change; the composition refactor is the same arithmetic moved).

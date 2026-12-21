@@ -275,31 +275,32 @@ impl CompositionService {
     /// A native photo's source frame (the oriented native size) and its `f35` (MC-ND13 §1, §3).
     /// A photo that is not natively developed takes no perspective (10M scope; NE16 task 4).
     fn native_source(&self, photo_id: i64) -> Result<(Frame, Option<f64>)> {
+        self.native_source_if_native(photo_id)?.ok_or_else(|| {
+            Error::InvalidValue("only a natively developed photo takes a perspective".into())
+        })
+    }
+    /// [`Self::native_source`], `None` when the photo is not natively developed.
+    fn native_source_if_native(&self, photo_id: i64) -> Result<Option<(Frame, Option<f64>)>> {
         let mut found = None;
         self.store.transaction(&mut |tx| {
             found = tx.photo_develop(photo_id)?;
             Ok(())
         })?;
-        let row = found
-            .filter(|row| row.source == DevelopSource::Native)
-            .ok_or_else(|| {
-                Error::InvalidValue("only a natively developed photo takes a perspective".into())
-            })?;
-        let info = row.raw_info.ok_or(Error::FrameUnknown)?;
-        Ok((
-            Frame {
-                w: info.width.into(),
-                h: info.height.into(),
-            },
-            info.f35,
-        ))
+        let Some(row) = found.filter(|row| row.source == DevelopSource::Native) else {
+            return Ok(None);
+        };
+        native_source_of(&row).map(Some)
     }
-    /// The stored perspective's frame (MC-ND13 §4), `None` without a perspective.
+    /// The stored perspective's frame (MC-ND13 §4), `None` without a perspective. A photo that is
+    /// not natively developed has none in effect (NE16 fix 1: no framing command fails on it
+    /// because of a stored perspective).
     fn perspective_frame_of(&self, c: &Composition) -> Result<Option<PerspectiveFrame>> {
         let Some(p) = &c.perspective else {
             return Ok(None);
         };
-        let (source, f35) = self.native_source(c.photo_id)?;
+        let Some((source, f35)) = self.native_source_if_native(c.photo_id)? else {
+            return Ok(None);
+        };
         perspective_frame(p, source, f35)
             .map(Some)
             .ok_or(Error::PerspectiveInvalid)
@@ -352,57 +353,8 @@ impl CompositionService {
         if current.perspective == next {
             return Ok(current);
         }
-        let project =
-            |p: &Perspective| perspective_frame(p, source, f35).ok_or(Error::PerspectiveInvalid);
-        let old = current.perspective.as_ref().map(project).transpose()?;
-        let new = next.as_ref().map(project).transpose()?;
         let values = current.values().ok_or(Error::FrameUnknown)?;
-        let frame = new.as_ref().map_or(source, |p| p.frame);
-        let turned = turned_frame(frame, values.quarter_turns);
-        let region = new
-            .as_ref()
-            .map(|pf| turned_valid_region(pf, values.quarter_turns, values.flip));
-        let default = || match &region {
-            Some((valid, centre)) => default_rect_in(
-                values.kind,
-                values.shape,
-                values.orientation,
-                turned,
-                valid,
-                *centre,
-            ),
-            None => default_rect(values.kind, values.shape, values.orientation, turned),
-        };
-        let mut target = current.clone();
-        target.perspective = next;
-        if current.origin == Origin::Default {
-            target.rect = Some(default());
-            target.state = CompositionState::Ok;
-            target.review_reason = None;
-        } else {
-            let valid = region.as_ref().map(|(valid, _)| valid.as_slice());
-            let proposal = map_rect_corners(&values, old.as_ref(), new.as_ref(), source)
-                .map(|boxed| {
-                    let mut proposal = values.clone();
-                    proposal.rect = boxed;
-                    refit_rect_in(&proposal, frame, valid)
-                })
-                .filter(|rect| {
-                    let mut check = values.clone();
-                    check.rect = *rect;
-                    validate_in(&check, frame, valid).is_ok()
-                });
-            target.rect = Some(proposal.unwrap_or_else(default));
-            target.state = CompositionState::NeedsReview;
-            target.review_reason = Some(ReviewReason::Geometry);
-        }
-        let fingerprint = target.fingerprint.as_mut().ok_or(Error::FrameUnknown)?;
-        fingerprint.frame = frame;
-        fingerprint
-            .native
-            .as_mut()
-            .ok_or(Error::FrameUnknown)?
-            .perspective = target.perspective.as_ref().map(Perspective::canonical);
+        let target = perspective_change(&current, next, source, f35)?;
         let mut saved = None;
         self.store.transaction(&mut |tx| {
             let result = tx.save_perspective_composition(&target, self.clock.now_ms())?;
@@ -440,6 +392,86 @@ impl CompositionService {
         self.events.emit(AppEvent::SessionChanged { session_id });
         Ok(saved)
     }
+}
+
+/// MC-ND13 §7 row 1 on a native photo's composition: `current` with the perspective `next`, its
+/// frame (`H`'s perspective frame, or the source frame without one) and native fingerprint, and
+/// its framing — `origin = default`: the default made again in the new frame (§6); `origin =
+/// user`: `needs_review` (`geometry`) with the old rect's corners mapped into the new frame,
+/// boxed, then refitted. Also the photo leaving native (NE16 fix 1), with `next = None`.
+pub(crate) fn perspective_change(
+    current: &Composition,
+    next: Option<Perspective>,
+    source: Frame,
+    f35: Option<f64>,
+) -> Result<Composition> {
+    let project =
+        |p: &Perspective| perspective_frame(p, source, f35).ok_or(Error::PerspectiveInvalid);
+    let old = current.perspective.as_ref().map(project).transpose()?;
+    let new = next.as_ref().map(project).transpose()?;
+    let values = current.values().ok_or(Error::FrameUnknown)?;
+    let frame = new.as_ref().map_or(source, |p| p.frame);
+    let turned = turned_frame(frame, values.quarter_turns);
+    let region = new
+        .as_ref()
+        .map(|pf| turned_valid_region(pf, values.quarter_turns, values.flip));
+    let default = || match &region {
+        Some((valid, centre)) => default_rect_in(
+            values.kind,
+            values.shape,
+            values.orientation,
+            turned,
+            valid,
+            *centre,
+        ),
+        None => default_rect(values.kind, values.shape, values.orientation, turned),
+    };
+    let mut target = current.clone();
+    target.perspective = next;
+    if current.origin == Origin::Default {
+        target.rect = Some(default());
+        target.state = CompositionState::Ok;
+        target.review_reason = None;
+    } else {
+        let valid = region.as_ref().map(|(valid, _)| valid.as_slice());
+        let proposal = map_rect_corners(&values, old.as_ref(), new.as_ref(), source)
+            .map(|boxed| {
+                let mut proposal = values.clone();
+                proposal.rect = boxed;
+                refit_rect_in(&proposal, frame, valid)
+            })
+            .filter(|rect| {
+                let mut check = values.clone();
+                check.rect = *rect;
+                validate_in(&check, frame, valid).is_ok()
+            });
+        target.rect = Some(proposal.unwrap_or_else(default));
+        target.state = CompositionState::NeedsReview;
+        target.review_reason = Some(ReviewReason::Geometry);
+    }
+    let fingerprint = target.fingerprint.as_mut().ok_or(Error::FrameUnknown)?;
+    fingerprint.frame = frame;
+    fingerprint
+        .native
+        .as_mut()
+        .ok_or(Error::FrameUnknown)?
+        .perspective = target.perspective.as_ref().map(Perspective::canonical);
+    Ok(target)
+}
+
+/// A native photo's source frame (the oriented native size) and its `f35` from its develop row
+/// (MC-ND13 §1, §3); `FrameUnknown` before its first develop measured them.
+pub(crate) fn native_source_of(
+    row: &crate::domain::develop::PhotoDevelop,
+) -> Result<(Frame, Option<f64>)> {
+    let info = row.raw_info.as_ref().ok_or(Error::FrameUnknown)?;
+    Ok((
+        Frame {
+            w: info.width.into(),
+            h: info.height.into(),
+        },
+        info.f35,
+    ))
 }
 
 /// A perspective frame's valid region and rectangle centre in the frame turned and flipped.
