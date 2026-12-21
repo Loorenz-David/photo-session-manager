@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # NE14 — Readiness and Re-develop (book `10K` ND12, M-ND1…M-ND4, M-ND6; `10M` MC-ND9 §2 (Re-develop), MC-ND11 §2, MC-ND13 §7)
 
-**Tracker:** IMPLEMENTING (2026-12-21, codex; code and 15 criterion tests complete; full gate stopped by Apple engine `CIContext contextWithOptions` returning NULL in the sandbox)
+**Tracker:** CHANGES_REQUESTED (2026-12-21, opus; review r1: two red suites (p01 c1a, cr32), shared measure cap drops failures from M-ND1, C2(c) sample-floor case not discriminating)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -107,3 +107,16 @@ MC-ND13 §7 (row "Re-develop with a different `raw_decoder`"), MC-ND15 §1 (`bac
   returned NULL; this is outside the wrapper's enumerated sandbox exceptions, so the tracker
   stays IMPLEMENTING and the handoff is BLOCKED. Clippy, fmt, typecheck, UI suite and all 15
   NE14 tests passed.
+
+- 2026-12-21, review r1 (opus): **CHANGES_REQUESTED.** Reviewed on the orchestrator's out-of-sandbox gate (Tracker
+  still read IMPLEMENTING). Checkpoint `e4757529`: the paths equal the declared files (lib.rs and render.rs were
+  added and are justified). `native::ne14_readiness::` passes 11/11. Verified correct: C1(a)–(c), C2(a)/(b)/(d),
+  C3(a), C4(a)–(d), C5(a)/(b), C6(a) (detail in the review handoff). Findings: **F1 (B4)** `p01_storage_identity::c1a`
+  is red: `develop_measures` is missing from the expected tables (`p01_storage_identity.rs`). **F2 (B4)**
+  `cr32_query_plans` has 8 tests red: `develop_measures` is unclassified, and `newest_native_camera` scans
+  `photo_develop` (it runs twice per recorded measure); make the query index-backed and classify the table GROWING
+  (`sqlite/develop.rs`, `cr32_query_plans.rs`). **F3 (B1)** the 5,000-row cap is shared across kinds, so interactive
+  renders push old `develop_failed`/`arrival_preview` rows out and M-ND1 forgets failures (PC-9 "since the first
+  one"); cap per kind and add a boundary row (`sqlite/develop.rs`, `ne14_readiness.rs`). **F4 (B2)** C2(c)'s 19-value
+  case also drops the interactive/output samples, so it cannot fail without the floor (`readiness.rs` tests).
+  Five notes in backlog.md.
