@@ -3938,7 +3938,8 @@ pub fn open_logged(
 }
 
 /// QP4 v9 (CR15): the folders the window may read through the asset protocol, one list: the
-/// previews, the template examples and the quick pictures. The setup allows each and nothing else.
+/// previews, the template examples, the quick pictures, the illustrator's folders and (SC8) the
+/// plates. The setup allows each and nothing else.
 pub fn asset_scope_dirs(paths: &AppPaths) -> Vec<std::path::PathBuf> {
     vec![
         paths.root.join("previews"),
@@ -3947,6 +3948,8 @@ pub fn asset_scope_dirs(paths: &AppPaths) -> Vec<std::path::PathBuf> {
         // ID2 (§4.6): the illustrator's WebP drawings and the guide's kept references.
         paths.root.join("illustrations"),
         paths.root.join("dimension_guide"),
+        // SC8 (fix r2, SC8-R1-B1): the wide plate's analysis picture under the outline editor.
+        paths.plates(),
     ]
 }
 
@@ -5265,6 +5268,8 @@ mod cr15_asset_scope_tests {
                 // ID2 (§4.6), added when the illustrator track joined the corrections track.
                 PathBuf::from("/d/illustrations"),
                 PathBuf::from("/d/dimension_guide"),
+                // SC8 (SC8-R1-B1): the wide plate's picture under the outline editor.
+                PathBuf::from("/d/plates"),
             ]
         );
         assert_eq!(dirs[2], paths.quick());

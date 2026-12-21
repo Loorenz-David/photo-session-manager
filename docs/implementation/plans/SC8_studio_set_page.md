@@ -8,7 +8,7 @@ depends_on: [NE19_chart_card, SC7_studio_calibration]
 ---
 # SC8 — The Studio set page (book `10L` §Design "Settings › Studio set", §Owed 2, SR17; `08E` kit rules; amended N14)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-21, opus: review r1 — perimeter = declared paths of `be86fd56` + `ab4523e9`; sc8 UI 26/26, `native::sc8_studio_settings`, `ne_tests::sc1`, `cr15_`, clippy, fmt, typecheck green; all 16 rows have a boundary test that fails on a wrong outcome; one B1: the wide plate's picture lives in `<data>/plates`, outside the window's asset scope (`asset_scope_dirs`), so the outline editor's picture cannot load in the app; 3 backlog notes)
+**Tracker:** IMPLEMENTED (2026-12-21, opus: fix 1 — SC8-R1-B1: `paths.plates()` added to `asset_scope_dirs`, `/d/plates` to `cr15_c1a`, guide row in `02_architecture.md` lists the scoped folders; `psm-desktop` 203/203, clippy, fmt, typecheck green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE19_chart_card.md` and `plans/SC7_studio_calibration.md` read APPROVED.)
@@ -207,3 +207,11 @@ restoring `max_texture` is within Task 7). H1–H8 hold.
   row that lists the readable folders, if any). Files: `apps/desktop/src-tauri/src/lib.rs`, `docs/guide/02_architecture.md`.
 **Notes (backlog).** Contact-shadow line keeps the dialog's answer; a fresh wide plate has no picture until analysed;
 C2(b) mocks `previewUrl`.
+
+### 2026-12-21 — fix r2 (fix, Claude Opus) — fix 1
+**SC8-R1-B1.** `asset_scope_dirs` (`apps/desktop/src-tauri/src/lib.rs`) now ends with `paths.plates()`, so the window's
+asset protocol may read `<data>/plates/<set>/<plate>-analysis-<key>.png` and the outline editor's picture loads; its doc
+comment names the folders. `cr15_c1a_asset_scope_has_previews_templates_and_quick` expects `/d/plates` last.
+`docs/guide/02_architecture.md` names every scoped folder. `tauri.conf.json` keeps `scope: []` (the scope is only the
+runtime list, `cr15_c1b`). Checks: `cargo test -p psm-desktop` 203/203 (incl. `cr15_` 2/2), clippy `-D warnings`,
+`fmt --check`, typecheck green; full suite not run (no shared code changed).

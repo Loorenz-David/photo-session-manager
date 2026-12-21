@@ -621,7 +621,8 @@ constructors `new`, `with_fake_document`, `with_fake_shop`, `with_camera*`), fak
 
 ### `apps/desktop/src-tauri` (psm-desktop)
 `src/lib.rs`: `specta_builder()` (the command list), `TauriEvents` (AppEvent → Tauri event), `run()`
-(opens the App, Edit menu with ⌘Z/⌘⇧Z, asset protocol scoped to `previews/` and `templates/`, window focus → preview
+(opens the App, Edit menu with ⌘Z/⌘⇧Z, asset protocol scoped to the folders of `asset_scope_dirs`: `previews/`, `templates/`, `quick/`,
+`illustrations/`, `dimension_guide/` and `plates/` (SC8: the wide plate's picture under the outline editor), window focus → preview
 check, `camera_runtime.shutdown()` on exit), inline command tests, `export_bindings` test.
 `src/state.rs`: **AppState** (`RwLock<App>`, `handles()`, `mutate()`, `settings_set`). `src/commands/*.rs`:
 one file per area. `build.rs`: builds the stub sidecar if `binaries/camera-sidecar-aarch64-apple-darwin`
