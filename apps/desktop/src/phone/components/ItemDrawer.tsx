@@ -1,5 +1,7 @@
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
+import type { PhoneSession } from '../api';
 import { GUIDE_KINDS, GUIDE_LABELS, TEXT } from '../state';
+import { WidePlateRow } from './WidePlateRow';
 
 type Props = {
   open: boolean;
@@ -16,13 +18,18 @@ type Props = {
   onProperties: () => void;
   /** CR23 PS8: with the `sessions` feature, "Arranged — next" (`finish`) and "Sessions" (`leave`) before Guides. */
   sessions?: { onArranged: () => void; onSessions: () => void } | null;
+  /**
+   * SC10: the set's wide plate (the feed's `wide_plate`) and its two actions, after the session actions and before
+   * Guides; `null` when the Mac lacks the `plates` feature or the feed carries no wide plate.
+   */
+  widePlate?: { plate: NonNullable<PhoneSession['wide_plate']>; onArm: () => void; onCancel: () => void } | null;
 };
 
 /**
  * Design §6 and LV-D17: the item's information and its actions, in a bottom sheet behind the menu
  * button. LV-D21 (7): its Guides row chooses the composition guides shown over the live view.
  */
-export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, simpleView, onSimpleView, onClose, onProperties, sessions = null }: Props) {
+export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, simpleView, onSimpleView, onClose, onProperties, sessions = null, widePlate = null }: Props) {
   return <>
     <div className="ph-backdrop ph-backdrop-menu" style={{ opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none' }} onClick={onClose} />
     <div className="ph-sheet ph-sheet-menu" role="dialog" aria-label="Item" aria-hidden={!open} data-testid="item-drawer" style={{ transform: `translateY(${open ? 0 : 105}%)` }}>
@@ -44,6 +51,7 @@ export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, si
         <button type="button" className="ph-button ph-button-solid ph-button-wide" onClick={sessions.onArranged}>{TEXT.arrangedNext}</button>
         <button type="button" className="ph-button ph-button-wide" onClick={sessions.onSessions}>{TEXT.sessionsRow}</button>
       </div>}
+      {widePlate && <WidePlateRow plate={widePlate.plate} onArm={widePlate.onArm} onCancel={widePlate.onCancel} />}
       <div className="ph-item-actions">
         <span className="ph-mono ph-section ph-section-caps" id="ph-live-guides">Guides</span>
         <div className="ph-guides-row" role="group" aria-labelledby="ph-live-guides" data-testid="guides-row">

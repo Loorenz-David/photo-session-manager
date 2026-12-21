@@ -159,6 +159,9 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
       // CR15 PL2 v9 (SF3): a capture that names its shot binds to that shot (a container not among the shots counts as
       // none, CS3), else to the current shot. A named shot that already has a photo holds it without a waiting tile
       // (the Mac's `incoming` needs an empty shot).
+      // SC10 (book 10M MC-SR7 §3): while the wide plate is armed in this session the exposure becomes the plate, never a
+      // photo: no shot is taken, nothing waits, the current shot stays.
+      if (view.wide_plate?.armed) return { view };
       const picture: WaitingPicture | null = action.local ? { local: action.local } : null;
       const c = action.shot !== undefined ? action.shot.container_id : view.current?.kind === 'shot' ? view.current.container_id : null;
       if (c !== null && view.shots.some(shot => shot.container_id === c)) {
@@ -251,6 +254,8 @@ export function predict(view: PhoneSession, action: PhoneAction): Prediction {
  */
 export function taking(view: PhoneSession, action: Extract<PhoneAction, { kind: 'capture' }>): PhoneSession {
   if (action.session_id !== view.id) return view;
+  // SC10 (MC-SR7 §3): an exposure while the wide plate is armed becomes the plate: nothing is shown as being taken.
+  if (view.wide_plate?.armed) return view;
   const picture: WaitingPicture | null = action.local ? { local: action.local } : null;
   const c = action.shot !== undefined ? action.shot.container_id : view.current?.kind === 'shot' ? view.current.container_id : null;
   const shot = c === null ? undefined : view.shots.find(candidate => candidate.container_id === c);

@@ -577,6 +577,17 @@ line. The session's ⋯ menu (`SessionActionsMenu`) has Take / Retake wide plate
 sources, or `settings.development.source` for an empty session) → `plateArm`; `workspace/WidePlateLine` (in
 `PhotoPanel`, above Main images) shows "Next shot is the wide plate…" with Cancel while the arm is this session's.
 
+**The wide plate on the phone (SC10; book `10L` SR17, N14).** The phone's row comes from the feed only: the session
+view's `wide_plate {state, taken_at, armed}` (SC1). `phone/components/WidePlateRow.tsx` sits in the item drawer (the
+session's menu on the phone) after the session actions and before Guides, with the Mac's words (`state.ts` `TEXT`,
+`widePlateLine`, `plateTime`): "Wide plate · 09:12" + Retake wide plate, "No wide plate yet" + Take wide plate, armed
+"Next shot is the wide plate…" + Cancel. `PhoneApp` shows it only when `hello.features` has `"plates"` and the feed
+carries `wide_plate`; its buttons call `plateArm(session_id)` / `plateCancel()` through `SessionSync.act` (off the
+lane, nothing predicted): the row changes when the answer's session or the next read says so. The Mac's arm, cancel and
+plate arrival emit `SessionChanged`, so a `session` message re-reads the feed and the row follows the Mac. While the feed
+says armed, the phone's capture prediction (`predict.ts` `taking`, `capture`) binds the exposure to no shot (MC-SR7 §3).
+Open: the feed has no session source, so a Capture One session still gets the row (SC10 handoff, plan defect).
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

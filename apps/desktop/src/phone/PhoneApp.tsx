@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
   ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, type FieldView, finishSession, focus, focusClear, forgetToken, hello, leaveSession, movePhoto,
-  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, quickUrl, resetComposition, retake, saveComposition, type SessionRow, setCurrent, setField, type StartFrom,
+  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, plateArm, plateCancel, quickUrl, resetComposition, retake, saveComposition, type SessionRow, setCurrent, setField, type StartFrom,
   type Started, startSession, takeToken, Unpaired,
 } from './api';
 import { type Drop, nextPhoto, type SwipeAction } from './arrange';
@@ -843,6 +843,25 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     });
     searchBox.current?.focus();
   };
+  // ---- SC10 (book 10L SR17, N14; 10M MC-SR7 §1, §5): the set's wide plate in the item drawer ----
+  const platesOn = state.hello?.features.includes('plates') ?? false;
+  /**
+   * Take / Retake wide plate (`plateArm`) or Cancel (`plateCancel`): one request; the row changes only when the Mac's view
+   * says so (the answer's session, or the read a `session` message starts), never by guessing here.
+   */
+  const plateAction = (arm: boolean) => {
+    if (!view) return;
+    buzz(HAPTIC.select);
+    const session_id = view.id;
+    const id = nextRequestId();
+    sync.act(() => (arm ? plateArm(token, session_id, id) : plateCancel(token, id))).catch(error => {
+      if (error instanceof Unpaired) return onRemoved();
+      toast(error instanceof ApiError ? refusalNotice(error.code) : TEXT.failed);
+    });
+  };
+  const widePlate = platesOn && view?.wide_plate
+    ? { plate: view.wide_plate, onArm: () => plateAction(true), onCancel: () => plateAction(false) }
+    : null;
   /** PL1: while anything is pending nothing lifts (swipes stay allowed). */
   const busy = state.pending.length > 0;
   const shownState = away ? { ...state, view: awayView, focus: null } : state;
@@ -906,6 +925,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         dispatch({ type: 'menu', open: false });
         leave(view.id);
       } } : null}
+      widePlate={widePlate}
       onClose={() => dispatch({ type: 'menu', open: false })} onProperties={() => {
         buzz(HAPTIC.menu);
         dispatch({ type: 'props', open: true });

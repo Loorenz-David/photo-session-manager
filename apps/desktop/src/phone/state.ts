@@ -92,7 +92,26 @@ export const TEXT = {
   /** MGC5 (master_plan_manager.md §13.2): the New item sheet's empty SKU box (the Mac's placeholder). */
   skuPlaceholder: 'Required',
   type: 'Type',
+  /** SC10 (book 10L SR17, N14): the set's wide plate in the item drawer, the Mac's words (SC8, SC9). */
+  widePlate: 'Wide plate',
+  noWidePlate: 'No wide plate yet',
+  takeWidePlate: 'Take wide plate',
+  retakeWidePlate: 'Retake wide plate',
+  widePlateArmed: 'Next shot is the wide plate…',
+  cancel: 'Cancel',
 } as const;
+
+/** SC10: the wide plate's capture time as the Mac shows it, "09:12" (24 h, this phone's clock). */
+export function plateTime(ms: number): string {
+  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+}
+
+/** SC10 (MC-SR7 §5, MC-SR8 §4): the row's line: armed, "Wide plate · 09:12", or "No wide plate yet". */
+export function widePlateLine(plate: NonNullable<PhoneSession['wide_plate']>): string {
+  if (plate.armed) return TEXT.widePlateArmed;
+  if (plate.state !== 'present') return TEXT.noWidePlate;
+  return plate.taken_at === null ? TEXT.widePlate : `${TEXT.widePlate} · ${plateTime(plate.taken_at)}`;
+}
 
 /** CR24 §6 v13: the Sessions screen's New item group ("New item · <SKU>"). */
 export const newItemHeading = (sku: string) => `${TEXT.newItem} · ${sku}`;

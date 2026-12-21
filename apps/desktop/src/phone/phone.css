@@ -1684,3 +1684,13 @@ body,
 .ph-session-row:disabled {
   opacity: 0.5;
 }
+
+/* SC10 (book 10L SR17, N14): the set's wide plate in the item drawer, after the session actions. Its line is the Mac's
+   words in the drawer's ink; while armed ("Next shot is the wide plate…") it carries the live dot's colour. */
+.ph-wide-plate-line {
+  font-size: 15px;
+  color: var(--ph-ink);
+}
+.ph-wide-plate-armed {
+  color: var(--ph-live-dot);
+}

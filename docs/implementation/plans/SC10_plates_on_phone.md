@@ -8,7 +8,7 @@ depends_on: [SC9_cleanup_in_editor_and_shooting]
 ---
 # SC10 — Plates on the phone (book `10L` §What the photographer gets 1, §Design "Shooting view (Mac and phone)", SR17; `10M` MC-SR7 §1, §5, MC-SR8 §4; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, codex: phone wide-plate row in the item drawer, arm/cancel through the feed, plate exposure binds no shot on the phone; C4(a)'s Capture One half stopped as a plan defect — the feed carries no session source; see handoff r1)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC9_cleanup_in_editor_and_shooting.md` reads APPROVED.)
@@ -85,3 +85,28 @@ None.
 - Per-shot chips are anticipated with per-shot plates (10L SR17), not built.
 
 ## Review log
+
+### Implement r1 (2026-12-21, implementer session on Opus)
+**Built.** `phone/components/WidePlateRow.tsx` (new) in `ItemDrawer` after the session actions, before Guides: "Wide plate ·
+<time>" + Retake wide plate, "No wide plate yet" + Take wide plate, armed "Next shot is the wide plate…" + Cancel (the
+Mac's words, in `state.ts` `TEXT`; `widePlateLine`, `plateTime` 24 h like the Mac's). `PhoneApp` shows it when
+`hello.features` has `"plates"` and the feed carries `wide_plate`; the buttons call `plateArm(token, session_id, id)` /
+`plateCancel(token, id)` through `SessionSync.act` (off the lane, no prediction): the row changes only from the answer's
+session or the feed read that follows. A studio change on the Mac reaches the phone as a `session` message (SC1 L9) and
+re-reads the feed once (no `sync.ts` change needed). `predict.ts`: while the feed says armed, the phone's own capture
+binds no shot (`taking` and `predict` leave the view as it is; MC-SR7 §3), so the shot count and current shot do not move
+before the Mac's view arrives. CSS in `phone.css` (`.ph-wide-plate-line`, armed in `--ph-live-dot`). Guide §Studio clean-up.
+**Plan defect (C4(a), Capture One half).** The phone's session feed carries no development source (`PhoneSession` has
+no `source`; `wide_plate` is always present, `phone_view.rs`), and the phone cannot read the Mac's settings, so a Capture
+One session cannot be told from a native one on the phone. Doing it needs a Rust change to the feed (outside this plan's
+files and its no-Rust closing gate). Proposed fix: `phone_view.rs` sends `wide_plate` only for a native session
+(`DevelopPort::session_source`, the Mac's `useNativeSession` rule), `Option<PhoneWidePlate>` skipped when `None`; the phone
+already hides the row when the feed has no `wide_plate` (tested). Row stopped, everything else done.
+**Assumptions.** Row placement after the session actions, before Guides (the delegated default); its line in the drawer's
+ink, armed in the live dot's colour. A refused arm/cancel shows the phone's generic refusal notice (`refusalNotice`).
+**Deviations.** `PhoneApp.tsx` (the drawer's props are built there: wiring only) and `predict.ts` (C2(c): the plate
+exposure fired from the phone must not show as a shot; the C2(c) test fails without it) are outside the Files list.
+`api.ts`, `query.ts`, `sync.ts` unchanged (SC1 already added the type, `plateArm`, `plateCancel` and the read-guard rows).
+**Tests.** `sc10_wide_plate_row.test.tsx` (C1 ×2, C3(a) ×3 states, C4(a) ×2), `sc10_wide_plate_arm.test.tsx` (C2(a), C2(b),
+C2(c), C5(b)); C5(a) = `cr30_read_guard.test.ts` unchanged and green. Gate: `npm run build` 0, `npm run typecheck` 0,
+`npm test` 383 files / 2 599 tests passed.
