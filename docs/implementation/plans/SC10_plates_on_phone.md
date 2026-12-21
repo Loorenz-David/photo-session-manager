@@ -8,7 +8,7 @@ depends_on: [SC9_cleanup_in_editor_and_shooting]
 ---
 # SC10 — Plates on the phone (book `10L` §What the photographer gets 1, §Design "Shooting view (Mac and phone)", SR17; `10M` MC-SR7 §1, §5, MC-SR8 §4; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex: phone wide-plate row in the item drawer, arm/cancel through the feed, plate exposure binds no shot on the phone; C4(a)'s Capture One half stopped as a plan defect — the feed carries no session source; see handoff r1)
+**Tracker:** IMPLEMENTED (2026-12-21, codex: phone wide-plate row in the item drawer, arm/cancel through the feed, plate exposure binds no shot on the phone; r1 continuation per the orchestrator note: the feed sends `wide_plate` only for a native session (C4(b)); see handoff r1)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC9_cleanup_in_editor_and_shooting.md` reads APPROVED.)
@@ -129,3 +129,22 @@ exposure fired from the phone must not show as a shot; the C2(c) test fails with
 **Tests.** `sc10_wide_plate_row.test.tsx` (C1 ×2, C3(a) ×3 states, C4(a) ×2), `sc10_wide_plate_arm.test.tsx` (C2(a), C2(b),
 C2(c), C5(b)); C5(a) = `cr30_read_guard.test.ts` unchanged and green. Gate: `npm run build` 0, `npm run typecheck` 0,
 `npm test` 383 files / 2 599 tests passed.
+
+### Implement r1, continuation after the orchestrator note (2026-12-21, implementer session on Opus)
+**Built.** `phone_view.rs`: `PhoneSession.wide_plate` is `Option<PhoneWidePlate>` (`skip_serializing_if = "Option::is_none"`),
+filled only when the session's stored `development_source` is `native`, read in the view's transaction. Row SC10·C4(b):
+`native::sc1_plates` › `sc10_c4b_the_feed_carries_the_wide_plate_only_for_a_native_session` (a Capture One session's
+feed has no `wide_plate` key; the same session switched native has `{"state": "missing", "taken_at": null, "armed": false}`).
+`sc1_c7a` now switches its session to native first (its feed assertions need the key). `prediction_cases.json`
+regenerated (`PSM_WRITE_CASES=1`): its sessions are Capture One, so only the 52 `wide_plate` objects went. `api.ts`:
+doc comment only (`wide_plate` was already optional). `bindings.ts`: unchanged (`PhoneSession` is not exported). The
+phone test for a feed without `wide_plate` is renamed for the Capture One case. Guide §Studio clean-up updated.
+**Deviation.** The note asks to read the column in the view's transaction without a new port method if possible, else
+call `DevelopStore::session_source`. `StoreTx` had no reader, and `phone_view`/`phone_view_build` only get `&dyn Store`,
+so calling `session_source` meant changing their signature and all 15 call sites (13 test files, `kept.rs`, `routes.rs`).
+I added one reader instead, `StoreTx::session_development_source` (one implementation, `SqliteTx`), sharing
+`session_source_in` with `DevelopStore::session_source` (same semantics: absent reads Capture One). Files outside the
+widened perimeter: `crates/core/src/ports/store.rs`, `crates/infra/src/sqlite/{store.rs, develop.rs}`.
+**Gate.** `cargo fmt --check` 0; `cargo clippy --workspace --all-targets -- -D warnings` 0; `native::sc1_plates` 21/21;
+`cr13_prediction_cases::` 1/1; `psm-core --lib phone_view` 0 tests (none exist); `npm run build` 0; `npm run typecheck` 0;
+`npm test` 2 598/2 599: the one failure `p33_split_grid.test.tsx` C4(d) (Mac workspace, untouched) passes alone twice.

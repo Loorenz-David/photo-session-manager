@@ -3249,6 +3249,9 @@ impl StoreTx for SqliteTx<'_> {
             .map_err(db)?;
         Ok(())
     }
+    fn session_development_source(&self, session_id: i64) -> Result<DevelopSource> {
+        super::develop::session_source_in(&self.tx, session_id)
+    }
     fn enqueue_render_preview(&mut self, raw: &str, at: i64) -> Result<()> {
         let waiting: bool = self
             .tx

@@ -75,7 +75,8 @@ test('sc10_c4a_no_wide_plate_row_without_the_plates_feature', async () => {
   expect(plateCalls(env)).toEqual([]);
 });
 
-test('sc10_c4a_no_wide_plate_row_when_the_feed_carries_no_wide_plate', async () => {
+// A Capture One session: the Mac's feed has no `wide_plate` key (SC10·C4(b), `phone_view.rs`).
+test('sc10_c4a_a_capture_one_session_whose_feed_carries_no_wide_plate_shows_no_row', async () => {
   const env = await start(withPlate(undefined));
   await openMenu();
   const drawer = screen.getByTestId('item-drawer');

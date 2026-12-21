@@ -161,12 +161,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -323,12 +318,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "choose_empty_shot"
   },
@@ -497,12 +487,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "choose_filled_shot"
   },
@@ -670,12 +655,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "choose_shot_on_its_way"
   },
@@ -840,12 +820,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -1003,12 +978,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "choose_free"
   },
@@ -1085,12 +1055,7 @@
       },
       "rule": null,
       "shots": [],
-      "templated": false,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": false
     },
     "name": "choose_untemplated"
   },
@@ -1259,12 +1224,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "choose_not_in_template"
   },
@@ -1422,12 +1382,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -1585,12 +1540,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "retake_filled_shot"
   },
@@ -1759,12 +1709,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "retake_empty_shot"
   },
@@ -1934,12 +1879,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -2097,12 +2037,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "swap_two_filled_shots"
   },
@@ -2272,12 +2207,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -2435,12 +2365,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "shot_photo_onto_empty_current_shot"
   },
@@ -2610,12 +2535,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -2773,12 +2693,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "extra_onto_filled_shot"
   },
@@ -2946,12 +2861,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -3109,12 +3019,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "condition_onto_empty_current_shot"
   },
@@ -3284,12 +3189,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -3447,12 +3347,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "extra_insert"
   },
@@ -3622,12 +3517,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -3785,12 +3675,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "condition_insert"
   },
@@ -3963,12 +3848,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "insert_out_of_range"
   },
@@ -4136,12 +4016,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -4299,12 +4174,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "shot_photo_to_condition"
   },
@@ -4471,12 +4341,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -4634,12 +4499,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "condition_to_main"
   },
@@ -4806,12 +4666,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -4969,12 +4824,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "extra_to_main_nothing"
   },
@@ -5141,12 +4991,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -5304,12 +5149,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "extra_to_condition"
   },
@@ -5466,12 +5306,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -5629,12 +5464,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "delete_extra"
   },
@@ -5791,12 +5621,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -5954,12 +5779,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "delete_condition"
   },
@@ -6038,12 +5858,7 @@
       },
       "rule": null,
       "shots": [],
-      "templated": false,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": false
     },
     "before": {
       "condition": [],
@@ -6099,12 +5914,7 @@
       },
       "rule": null,
       "shots": [],
-      "templated": false,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": false
     },
     "name": "compose"
   },
@@ -6169,12 +5979,7 @@
       },
       "rule": null,
       "shots": [],
-      "templated": false,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": false
     },
     "before": {
       "condition": [],
@@ -6230,12 +6035,7 @@
       },
       "rule": null,
       "shots": [],
-      "templated": false,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": false
     },
     "name": "compose_reset"
   },
@@ -6419,12 +6219,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "compose_without_frame"
   },
@@ -6593,12 +6388,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "other_session"
   },
@@ -6762,12 +6552,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -6925,12 +6710,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "capture_on_current_shot"
   },
@@ -7097,12 +6877,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -7259,12 +7034,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "capture_in_free"
   },
@@ -7424,12 +7194,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -7579,12 +7344,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "capture_named_shot"
   },
@@ -7787,12 +7547,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -7972,12 +7727,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "compose_quick"
   },
@@ -8166,12 +7916,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "before": {
       "condition": [
@@ -8351,12 +8096,7 @@
           "zoom": 0
         }
       ],
-      "templated": true,
-      "wide_plate": {
-        "armed": false,
-        "state": "missing",
-        "taken_at": null
-      }
+      "templated": true
     },
     "name": "compose_quick_reset"
   }

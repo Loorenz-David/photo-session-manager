@@ -632,22 +632,7 @@ impl DevelopStore for SqliteStore {
     }
 
     fn session_source(&self, session_id: i64) -> Result<DevelopSource> {
-        self.research_transaction(|tx| {
-            let stored: Option<String> = tx
-                .conn()
-                .query_row(
-                    "SELECT development_source FROM sessions WHERE id=?1",
-                    [session_id],
-                    |r| r.get(0),
-                )
-                .optional()
-                .map_err(db)?
-                .ok_or_else(|| Error::NotFound(format!("session {session_id}")))?;
-            Ok(stored
-                .as_deref()
-                .and_then(DevelopSource::parse)
-                .unwrap_or(DevelopSource::CaptureOne))
-        })
+        self.research_transaction(|tx| session_source_in(tx.conn(), session_id))
     }
 
     fn capture_one_preview(&self, photo_id: i64) -> Result<Option<String>> {
@@ -831,6 +816,25 @@ pub(super) fn insert_photo_develop(
     )
     .map_err(db)?;
     Ok(())
+}
+
+/// NE12 (MC-ND14 §1): the session's stored `development_source` (`capture_one` when absent or
+/// unreadable, a session made before NE12); `DevelopStore::session_source` and the phone's feed
+/// (SC10, `StoreTx::session_development_source`) read it here.
+pub(super) fn session_source_in(conn: &Connection, session_id: i64) -> Result<DevelopSource> {
+    let stored: Option<String> = conn
+        .query_row(
+            "SELECT development_source FROM sessions WHERE id=?1",
+            [session_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?
+        .ok_or_else(|| Error::NotFound(format!("session {session_id}")))?;
+    Ok(stored
+        .as_deref()
+        .and_then(DevelopSource::parse)
+        .unwrap_or(DevelopSource::CaptureOne))
 }
 
 /// NE12 (MC-ND14 §1): the source a new photo row takes: its session's, or `unassigned` in the

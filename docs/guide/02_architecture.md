@@ -364,7 +364,7 @@ the active set and the active session (another id is `invalid_value`) and ends t
 ends at the first of: consumed (`exposure`), 10 minutes (`PLATE_ARM_MS`, judged lazily by `arm_state` on read; no row
 is written), Cancel (`cancel`), the active session changed (`session`, written eagerly by the store's
 `set_active_session_id`). Every change emits `StudioChanged` (`studio_changed`, `qk.studio()`) and `SessionChanged`
-for the phone's feed (`PhoneSession.wide_plate {state, taken_at, armed}`).
+for the phone's feed (`PhoneSession.wide_plate {state, taken_at, armed}`, sent only for a native session, SC10).
 
 **Which exposure, and arrival.** Direct camera: `CurrentShots::bind_exposure` gives the first exposure at or after the
 open arm `kind = plate` (`camera_exposures.kind`), no shot binding, no advance, and consumes the arm; the ledger files
@@ -586,7 +586,9 @@ carries `wide_plate`; its buttons call `plateArm(session_id)` / `plateCancel()` 
 lane, nothing predicted): the row changes when the answer's session or the next read says so. The Mac's arm, cancel and
 plate arrival emit `SessionChanged`, so a `session` message re-reads the feed and the row follows the Mac. While the feed
 says armed, the phone's capture prediction (`predict.ts` `taking`, `capture`) binds the exposure to no shot (MC-SR7 §3).
-Open: the feed has no session source, so a Capture One session still gets the row (SC10 handoff, plan defect).
+The feed sends `wide_plate` only for a session whose stored `development_source` is `native` (`phone_view.rs`, read in
+the view's transaction through `StoreTx::session_development_source`; absent = `capture_one`); a Capture One session's
+feed has no `wide_plate` key, so the phone shows no row (SC10·C4(b)).
 
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 

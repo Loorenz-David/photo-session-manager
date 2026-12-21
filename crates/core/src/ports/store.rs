@@ -453,6 +453,12 @@ pub trait StoreTx {
         session_id: i64,
         source: crate::domain::develop::DevelopSource,
     ) -> Result<()>;
+    /// SC10 (orchestrator note, C4(b)): the session's stored source, read in the caller's
+    /// transaction (`DevelopStore::session_source` semantics: absent reads `capture_one`).
+    fn session_development_source(
+        &self,
+        session_id: i64,
+    ) -> Result<crate::domain::develop::DevelopSource>;
     /// NE12 Task 4 ("one switched to Capture One follows today's path"): one `render_preview`
     /// row for the RAW unless one waits already.
     fn enqueue_render_preview(&mut self, raw: &str, at: i64) -> Result<()>;

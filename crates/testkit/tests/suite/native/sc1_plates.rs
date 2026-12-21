@@ -10,6 +10,7 @@ use psm_core::{
     domain::{
         camera::{CaptureId, ExposureInitiator, ExposureKind, ExposureObserved},
         composition::Shape,
+        develop::DevelopSource,
         studio::{ArmEnd, WidePlateState},
         template::Template,
     },
@@ -780,6 +781,11 @@ fn send(method: &str, url: &str, bearer: Option<&str>, body: Option<Value>) -> R
 #[test]
 fn sc1_c7a_the_phone_arms_the_same_wide_plate() {
     let (a, s) = untemplated();
+    // SC10 (C4(b)): the feed carries the wide plate only for a native session.
+    a.app
+        .develop_service
+        .set_session_source(s, DevelopSource::Native)
+        .unwrap();
     let phone = TestPhone::start(&a);
     let token = phone.pair(&a);
     let url = |path: &str| phone.url(&format!("/api/phone/v1{path}"));
@@ -819,4 +825,37 @@ fn sc1_c7a_the_phone_arms_the_same_wide_plate() {
     assert_eq!(a.app.store.plate_arm_open().unwrap(), None);
     let feed = send("GET", &url("/session"), Some(&token), None);
     assert_eq!(feed.body["session"]["wide_plate"]["armed"], json!(false));
+}
+
+// ---------------------------------------------------------------- SC10 C4(b): native only
+
+/// SC10·C4(b) (`plans/SC10_plates_on_phone.md`, orchestrator note): the phone's feed carries
+/// `wide_plate` only for a session that develops natively; a Capture One session's has no
+/// `wide_plate` key at all (the phone then shows no wide-plate row).
+#[test]
+fn sc10_c4b_the_feed_carries_the_wide_plate_only_for_a_native_session() {
+    let (a, s) = untemplated();
+    let phone = TestPhone::start(&a);
+    let token = phone.pair(&a);
+    let url = phone.url("/api/phone/v1/session");
+    let feed = send("GET", &url, Some(&token), None);
+    assert_eq!(feed.status, 200);
+    assert_eq!(feed.body["session"]["id"], json!(s));
+    let session = feed.body["session"].as_object().unwrap();
+    assert!(
+        !session.contains_key("wide_plate"),
+        "a Capture One session's feed has no wide_plate: {}",
+        feed.body
+    );
+    a.app
+        .develop_service
+        .set_session_source(s, DevelopSource::Native)
+        .unwrap();
+    let feed = send("GET", &url, Some(&token), None);
+    assert_eq!(feed.status, 200);
+    assert_eq!(feed.body["session"]["id"], json!(s));
+    assert_eq!(
+        feed.body["session"]["wide_plate"],
+        json!({"state": "missing", "taken_at": null, "armed": false})
+    );
 }

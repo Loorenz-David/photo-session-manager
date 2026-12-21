@@ -156,7 +156,8 @@ export type PhoneSession = {
   rule: string | null;
   /**
    * SC1 (MC-SR7 §5): the active set's wide plate (`missing` | `present`, `taken_at` its capture time) and whether Retake
-   * wide plate is armed in this session. Absent from an older Mac.
+   * wide plate is armed in this session. Absent from an older Mac and, since SC10 (C4(b)), for a session that does
+   * not develop natively (a Capture One session): absent = no wide-plate row.
    */
   wide_plate?: { state: 'missing' | 'present'; taken_at: number | null; armed: boolean };
 };

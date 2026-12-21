@@ -14,6 +14,7 @@ use crate::{
         composition::{
             CompositionKind, CompositionState, Flip, Frame, Orientation, Perspective, Rect, Shape,
         },
+        develop::DevelopSource,
         photo::{Classification, Photo},
         studio::WidePlate,
         template::{FramePosition, HeldFraming, Presets},
@@ -54,8 +55,10 @@ pub struct PhoneSession {
     /// an untemplated session.
     pub rule: Option<String>,
     /// SC1 (master plan §4.8, N14): the active set's wide plate and whether Retake wide plate is
-    /// armed in this session.
-    pub wide_plate: PhoneWidePlate,
+    /// armed in this session. SC10 (C4(b)): only for a session that develops natively (its stored
+    /// `development_source`); absent from the JSON for a Capture One session.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wide_plate: Option<PhoneWidePlate>,
 }
 
 /// SC1: `wide_plate: {state, taken_at, armed}` (`state` = `missing` | `present`; `taken_at` the
@@ -488,11 +491,13 @@ pub fn phone_view_build(
             let ends = arm.armed_at + PLATE_ARM_MS;
             holds_until = Some(holds_until.map_or(ends, |at: i64| at.min(ends)));
         }
-        let wide_plate = PhoneWidePlate {
+        // SC10 (C4(b)): the wide plate is shown only for a native session.
+        let native = tx.session_development_source(session_id)? == DevelopSource::Native;
+        let wide_plate = native.then_some(PhoneWidePlate {
             state: plate.state,
             taken_at: plate.taken_at,
             armed: arm.is_some(),
-        };
+        });
         rows = Some(ViewRows {
             template,
             current,
@@ -537,7 +542,7 @@ struct ViewRows {
     held: std::collections::HashSet<i64>,
     /// QP3: per waiting shot, its quick picture file.
     shot_quick: std::collections::HashMap<i64, QuickFile>,
-    wide_plate: PhoneWidePlate,
+    wide_plate: Option<PhoneWidePlate>,
 }
 
 /// The view from its rows; the file-system calls (one per shown picture) happen here, after the
