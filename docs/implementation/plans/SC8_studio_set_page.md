@@ -108,6 +108,27 @@ None.
 - N14 (2026-12-20): `PlatesCard` (per-shot states) became `WidePlateCard`; C2(a) re-scoped, C2(d) added (arming from
   this page), C4(a) and C5(b) re-scoped. The criteria count is unchanged.
 
+## Orchestrator note (2026-12-21, implement r1 BLOCKED; binds this plan; continue from checkpoint `be86fd56`)
+Only what follows remains; everything else of r1 stands (its Assumptions and Deviations accepted).
+1. **Advanced settings reach the app (fixes the plan defect).** Perimeter widened to
+   `apps/desktop/src-tauri/src/commands/settings.rs`, `crates/core/src/services/settings.rs`,
+   `apps/desktop/src/services/bindings.ts` (regenerated), `apps/desktop/src/services/settings.ts` and the existing
+   settings tests. `SettingsDto` and `SettingsPatchDto` gain `studio: Option<StudioSettingsDto>` (the six
+   `registration` fields of master plan §4.7 and `surround.max_texture`; read tolerantly with the defaults); the core
+   merge accepts `studio.surround.max_texture` (finite, > 0) and a `studio` block without `registration`. Build Task 7
+   as written. Add **C7(b)** (Rust, `TestApp`): `settings_set` with `studio.registration.max_rms_px = 0.8` and
+   `studio.surround.max_texture = 0.05`, then `settings_get` returns both; a non-finite or ≤ 0 value is refused and
+   nothing changes.
+2. **The outline is edited over the plate's picture.** `WidePlate` gains `preview_path: Option<String>` (the absolute
+   path of the plate's analysis rendition already on disk; none when absent); `OutlineDialog` draws it under the points
+   via `convertFileSrc` (as `services/sessions.ts` does). C2(b) adds: the dialog shows an image whose source is the
+   plate's preview. Perimeter: `crates/core/src/domain/studio.rs`, `crates/core/src/services/studio.rs` (and the store
+   read that fills it).
+3. **The contact shadow's values are shown.** `StudioView` gains `contact_shadow: Option<{radius_px, density, rev}>`
+   (the newest `studio_calibration`); the card reads e.g. "Contact shadow: 30 % · 12 px" or "Not calibrated". C4(b)
+   adds this line after a successful calibration.
+4. Closing gate: master plan §3's Rust gate (§7.3) plus the screen gate, since Rust changed.
+
 ## Review log
 
 ### 2026-12-21 — implement r1 (implementer, Claude Opus)
