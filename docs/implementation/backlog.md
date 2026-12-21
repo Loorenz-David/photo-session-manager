@@ -613,3 +613,17 @@
      one History seam, so the behaviour is covered; a template-classify test would pin the Mac/phone path explicitly.
   3. **Creating (not only saving) a roller kind queues every following photo of the set (`set_changed`).** Consistent
      with MC-SR11 §3 ("roller kinds"), but L20 names only "saved"; on a busy set the first kind re-decides every photo.
+- SC7_studio_calibration review r1 (2026-12-21, opus; notes, none blocking):
+  1. **A contact-shadow calibration with no usable floor is saved as density 0.** When no contact point has ≥ 16 open
+     floor pixels in its 120–160 px ring (pieces cut by the frame, a cluttered floor), `fit_contact_shadow` returns
+     density 0 and the service still stores a revision and re-cleans every following photo. Why: the person would
+     switch the contact shadow off without being told; SC8's page could refuse when `fit.contacts == 0` or say so.
+  2. **The Tauri commands do not call the `integrations/studio::{roller_kind_calibrate, …}` functions the tests drive**;
+     they rebuild the same two lines (`service_of_app` + `AppCalibration::of`) inside `calibrate`. Equivalent today;
+     the handoff says "each command's body is" those functions. Why: a later change to one copy would leave the tested
+     path and the shipped path apart; have the commands call the integration functions.
+  3. **A neutral roller (most pixels below saturation 0.1) clears `params.colour` but leaves `colour` in the kind's
+     finders list.** The colour finder then finds nothing for it (by design, assumption 1), so only shape/location
+     find it. Why: SC8's page should show that the kind has no colour band, or the person will think colour is in use.
+  4. **"Pieces without rollers" is not checked**, and a roller photo chosen by mistake would bias the shadow fit
+     (assumption 6). Why: `per_photo_rms` is logged so one odd photo shows; SC8 could surface it.

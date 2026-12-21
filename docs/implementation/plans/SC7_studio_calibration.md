@@ -8,7 +8,7 @@ depends_on: [SC6_cleaning_rules_and_check]
 ---
 # SC7 — Studio calibration (book `10L` MC-SR5, SRS3, SR17; `10M` MC-SR10 §5, MC-SR11 §3, §6; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex — implement r1 by the Claude implementer: sc7_calibration 8/8, calibrate unit 3/3, full gate green; the 80 suite failures of the detached run are §7.7's detached-terminal family and pass 161/161 in the foreground)
+**Tracker:** APPROVED (2026-12-21, opus — review r1 APPROVED_WITH_NOTES: perimeter = the 20 declared paths (`41ae1e3b`); sc7_calibration 8/8 + p01/cr32 = 50 passed, infra studio units 13/13, clippy/fmt/typecheck/read guard green; every row C1–C5 has a boundary test that fails on a wrong outcome; H1–H8 hold; 4 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC6_cleaning_rules_and_check.md` reads APPROVED.)
@@ -138,3 +138,24 @@ output render does), one row under each foot point, so the factor is in linear l
 background by the session tool's 10-minute limit; its 80 failures were the camera/sidecar/isolation family of §7.7 and
 one timing assertion (`mg7_c6a`), all 161 tests of those 13 stems pass in the foreground.
 
+
+### 2026-12-21 — review r1 (opus): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `git show --stat 41ae1e3b` = the 20 declared paths (the five outside the Files list
+are disclosed and needed). Checks: `cargo test -p psm-testkit --test suite -- native::sc7_calibration::
+p01_storage_identity:: cr32_query_plans::` 50 passed; `cargo test -p psm-infra --lib imaging::studio` 13 passed
+(the three `calibrate` units among them); clippy, fmt, `npm run typecheck`, `cr30_read_guard` 15/15 green; the
+implementer's full-suite stamp stands (its 80 detached-run failures re-ran green in the foreground, §7.7 family).
+Rows: C1(a) band holds 276°/284°, width ≤ 20°, height ±2, outline box exact; C1(b) params band/outline, `rev`+1,
+`height_mm`, finders and location kept, `studio_changed`; C1(c) empty and left-edge masks refused with the sentence,
+kind byte-equal; C1(d) calibrated kind on SC3's scene, two accepted, IoU ≥ 0.8 each; C2(a) density ±0.02, radius
+±1; C2(b) two refused with no revision, three → rev 1; C3(a) within 1 % per channel, set rev +1; C3(b) refused, white
+and rev unchanged; C4(a) following key changes and re-cleaned after each of the three, pinned key/file/output
+byte-equal and `calibration_rev` stays None; C4(b) floor under each foot ×0.7 ±0.02, audit passes; C5 each line's
+logged values equal the stored ones, refusals log `calibration.refused` and no calibration line. Read: pinned rows
+read their own `calibration_rev` (none stays none), following rows the newest; radius scaled analysis → full
+resolution in `decisions_of`; density applied only with contact points; the measured white goes through the typed
+white's validation and revision path. Assumptions 1–11 do not contradict 10L MC-SR5 / 10M MC-SR10 §5, MC-SR11 §3, §6.
+H7 grep clean; RAWs only read (H2); commands thin (H8).
+**Notes (backlog):** (1) a fit with no usable floor stores density 0 silently; (2) the commands duplicate the
+integration functions' two lines instead of calling them; (3) a neutral roller keeps `colour` in its finders list
+with no band; (4) roller-free photos are not checked.
