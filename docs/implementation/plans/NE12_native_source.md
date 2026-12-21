@@ -2,7 +2,7 @@
 phase: NE12_native_source
 title: Native as a development source — the setting, sessions and photos stamped, native arrival and previews without the editing provider, switching a session, Develop natively, and the framing rules of a source change
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED; L1–L21 folded in Amendments v2 by the orchestrator; owner card 1 open, built on the ratified literal rule; no new round)
 implementer: default
 depends_on: [NE8_adjust_actions]
 ---
@@ -112,5 +112,85 @@ develop.rs}` (`sessions.development_source`), `crates/integrations/src/develop/j
 - Projection: MC-ND14's enumerated rows against C1–C5 (a missing combination is a finding); every provider call site
   in arrival and previews (`grep -n "editing\." crates/core/src/services/{arrival,previews,editing_events}.rs`).
 - The decoder-change row of MC-ND13 §7 is NE14's (Re-develop); the perspective row is NE16's.
+
+## Amendments v2 (projection r0, 2026-12-21; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE12_native_source_projection_r0.md` (L1–L21, owner card 1). Every proposed routing
+is accepted unless stated otherwise; the binding wording:
+
+- **Card 1 (open with the owner).** Until the owner answers, "equal frame size" in MC-ND13 §7 is read **literally, as
+  ratified**: the Capture One fingerprint's `frame_w × frame_h` equals the native frame's integers exactly. This is the
+  safe reading (a mismatch asks for review; nothing is silently kept). The comparison lives in **one** named function,
+  `mechanisms::composition::switch_frames_equal(c1: (u32,u32), native: (u32,u32)) -> bool`, used by every switch
+  outcome (both directions, L12), so the owner's answer is a one-function correction. Fixtures must be unambiguous
+  under both readings: C4(a)(2) exact equal sizes; C4(a)(4) a different aspect (e.g. 3000 × 2000 against 2000 × 2000).
+- **L1 (mixed-source RAWs).** Every per-RAW Capture One path acts only on the RAW's Capture One-sourced rows. A RAW
+  with none gets no `render_preview` job, no preview request, no hook handling and no frame adoption.
+  `complete_preview` and `adopt_frame` write only Capture One-sourced rows, and the file they delete is read from a
+  Capture One-sourced row. New row **NE12·C2(c)**: boundary `PreviewService` completion; input a RAW with a native
+  photo and a Capture One copy of it in another session, the copy's preview completes; outcome the native photo's
+  Adjusted preview path, thumbnail path and composition are byte-identical before and after. Trace MC-ND14 §3, M-ND14.
+- **L2 (Option A).** The photo read model serves `photo_develop.preview_path` / `thumbnail_path` as the Adjusted
+  preview and thumbnail when the photo's source is `native`; `photos.adjusted_preview_path` / `thumbnail_path` stay
+  Capture One's files only and `develop_get`'s `capture_one_preview` reports only those. C2(a)'s outcome reads
+  `store.photo(id).adjusted_preview_path == develop row preview_path` (and thumbnail likewise) through the read model.
+- **L3.** A native photo's `develop_native` rows are queued and served whatever `development.shadow_previews` says
+  (that switch governs only Capture One photos' background previews, PC-2). C2(a)'s fixture sets
+  `development.shadow_previews = false`.
+- **L4.** Stamping happens inside the single store write: `StoreTx::insert_session` takes the source (read from the
+  live setting by its callers, or held by the store as `set_new_photo_look` does; implementer's choice). Add
+  `crates/core/src/services/items.rs` to Files. C1(a) is asserted through **both** `SessionService::create` and the
+  new-item path.
+- **L5.** A native photo skips the Capture One follow (`photo_arrived`, `arrival_noted`) and never queues a mirror tag:
+  one guard where the mirror tag is queued covers arrival, review, undo and keep-published (10K MC-ND4 "never wait on
+  Capture One"; MC-ND14 §3 "no colour tag"). Add `crates/integrations/src/editing/capture_one/follow.rs` and
+  `crates/core/src/services/history.rs` to Files. C2(a) uses an **import** arrival with `follow_capture` set; its scope:
+  no provider op naming the RAW or its variant, and no `process:`, `apply_style:`, `set_color_tag:`, `sync_folder:`,
+  `set_current_collection:` op, recorded from after the session is selected.
+- **L6.** *Absent* = `EditorWait::Unavailable` (not running, document not open, launch deferred, -600). When that wait
+  expires on an output render, the run fails with the code `capture_one_needed` (this replaces only the Unavailable
+  expiry sentence). NotLoaded and Busy keep today's texts and timings. `fail_all` makes every script fail with the
+  -600 "application isn't running" error (Unavailable class). C6(a)'s outcome: the export run's recorded failure
+  reason is `capture_one_needed` and the `ExportProgress` `Failed` event carries it, after the wait (the test drives
+  the clock); no `develop_native` job exists for the photo. It is "the run", not "that photo". Previews of Capture One
+  photos keep today's deferral in NE12.
+- **L7.** The hidden codes are `hooks_compiled`, `hooks`, `hooks_not_installed`, `recipes`, `recipe_missing`,
+  `editor_not_installed`, `editor_not_pro`, `automation_denied`, `editor_not_running`, `style_not_found`,
+  `editor_not_following`, `variant_not_found` and the `document*` codes; tethering codes (`capture_folder_not_set` and
+  the like) stay. The filter applies at report time. Orchestrator reading of MC-ND14 §5 for the empty library: the
+  entries are hidden only when **no unpinned Capture One photo exists and `development.source` is `native`**, so a
+  default install (and `p24`/`p04`'s empty-library assertions) still show Capture One. C7(a)'s fixture sets the
+  setting to `native` and checks the code `recipes`.
+- **L8.** C4(a)(1) splits into **(1a)** default origin, Capture One geometry at defaults, equal frame → carried, rect
+  unchanged, state `ok`; and **(1b)** default origin, rotation 1.5° → default re-made =
+  `default_rect(kind, shape, orientation, native frame)`, state `ok`. The first Delegated choice is deleted. "Default
+  origin" means a photo framed without presets (template shots with active presets store `origin = user`).
+- **L10.** The switch outcome is applied per photo when the switched photo's develop starts (where `raw_info` is read),
+  with the frame adoption. A composition without a fingerprint is framed as at arrival (`first_rect` / the pending
+  path). `needs_review` keeps the rect and stores the native fingerprint (as `adopt_frame_one`'s incompatible branch).
+  C4(a) asserts after `tick`.
+- **L11.** For `frame_source = native` the `geometry` JSON holds `{rawDecoder, lensCorrection}` (perspective null until
+  NE16). In NE12 two native fingerprints are compared only by `fingerprint_compatible`'s unit tests.
+- **L12 (orchestrator reading).** Native → Capture One applies MC-ND13 §7's source rows symmetrically when Capture One's
+  first preview is observed for the switched photo: Capture One's geometry at defaults and `switch_frames_equal` →
+  carried; otherwise default re-made (`origin = default`) or `needs_review` (`geometry`) (`origin = user`). C4(c) adds
+  that outcome for a user-origin photo with an equal frame and defaults (carried, state unchanged).
+- **L13.** On a source change the new source's retouch counter is first raised to at least the old one's
+  (`max(photo_develop.retouch_gen, raw_state.retouch_gen)`), then bumped. C5(a)'s fixture has
+  `raw_state.retouch_gen = 2` and asserts `photo_develop.retouch_gen = 3`.
+- **L14.** Develops queued by a switch and by Develop natively use the `background` purpose; a copy of a native photo
+  queues its own develop at `arrival_develop`. C1(d)'s outcome adds: the native copy gets its own native preview. Also
+  add the reverse: a Capture One photo copied into a native session stays `capture_one`.
+- **L15.** The lane purpose is observed on the `develop_native` job row's `lane_purpose` payload (C2(a), C8(a)). C8(a)'s
+  stems: `p06_live_previews`, `p09_local_export`, `p29_master_and_output_render`, the `p65_*` stem, and the publish
+  stems; proof: `git diff` of those test files is empty and the closing gate passes.
+- **L16.** C2(b)'s input is `HookEvent::VariantAdjusted` for the RAW; outcome `raw_state.adjusted_gen` and
+  `retouch_gen` unchanged, no `jobs` row added, no `change_seq` move.
+- **L17–L20 (delegated, with these limits).** L17: the column default `capture_one` applies to every row including
+  Unassigned, and it is never read for Unassigned. L18: a native photo's export and publish are refused at run start,
+  before any provider call. L19: a native arrival with `NoEngine` gets no preview, Health `engine` explains it, and it
+  never falls back to Capture One. L20: "geometry at defaults" = rotation 0, both keystones 0, flip `none`;
+  `keystone_amount` is ignored.
+- **L21.** Files adds `crates/core/src/services/items.rs`, `crates/integrations/src/editing/capture_one/follow.rs`,
+  `crates/core/src/services/history.rs` (and the existing `template_placement.rs` entry covers its mirror-tag site).
 
 ## Review log
