@@ -2,128 +2,132 @@
 plan: SC10_plates_on_phone
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-21
 actor: claude-opus (pipeline-implementer)
 ---
-# SC10_plates_on_phone — implement r1
+# SC10_plates_on_phone — implement r1 (continued after the orchestrator note)
 
-**State: BLOCKED.** This is a plan defect on one half of one row, not a failed gate. Everything else is built,
-tested and committed. Row SC10·C4(a) asks that **a Capture One session** shows no wide-plate row. The phone cannot
-tell a Capture One session from a native one: the feed carries no development source, and fixing that needs a change
-to the Mac's Rust code, which is outside this plan's files and its no-Rust closing gate. I stopped that half and
-report it here (doctrine: plan defect → stop the row, report it, carry on with the rest).
+**State: DONE.** The first r1 session (checkpoint `20c7157b`) built the phone side and stopped the Capture One half of
+row C4(a) as a plan defect: the phone's feed did not say whether a session develops natively. The orchestrator
+accepted the defect and its proposed fix (plan § Orchestrator note). This session continued from `20c7157b` and made
+the feed change. Every row now has a test.
 
-Gate: the intention header reads RATIFIED, `plans/SC9_cleanup_in_editor_and_shooting.md` reads APPROVED, and SC10
-was NOT_STARTED. The gate passed.
+Gate: the intention header reads RATIFIED. `plans/SC9_cleanup_in_editor_and_shooting.md` reads APPROVED. SC10 read
+IMPLEMENTED (not APPROVED) with the orchestrator's note to continue. The gate passed.
 
 ## What was built
-- **The set's wide plate in the phone's session menu (the item drawer).** For a session whose feed carries
-  `wide_plate`, on a Mac with the `plates` feature, the drawer has a "WIDE PLATE" section after the session actions
-  and before Guides. It uses the Mac's words:
+- **The set's wide plate in the phone's session menu (the item drawer)**, built in `20c7157b`. On a Mac with the
+  `plates` feature, the drawer has a "WIDE PLATE" section after the session actions and before Guides. It uses the
+  Mac's words:
   - "Wide plate · 09:12" with **Retake wide plate**
   - "No wide plate yet" with **Take wide plate**
   - while armed: "Next shot is the wide plate…" with **Cancel**
-- **Arming and cancelling.** Retake/Take sends one `POST /plates/arm {session_id}`. Cancel sends one
-  `POST /plates/cancel`. Nothing changes on the phone until the Mac's view says so (the answer's session, or the feed
-  read that follows).
-- **Following the Mac.** An arm, cancel or plate arrival on the Mac sends a `session` message (SC1 L9). The phone then
-  re-reads the feed once and the row follows.
-- **The plate exposure never counts as a shot on the phone.** While the feed says armed, a press of the phone's own
-  shutter is not shown as a shot being taken, and the current shot does not move on (`predict.ts`; the Mac's rule
-  MC-SR7 §3).
+- **Only for a native session** (this session). The Mac sends the wide plate in the phone's feed only when the session
+  develops natively, going by the session's stored development source. A Capture One session's feed has no
+  `wide_plate` key, so the phone shows no row and makes no plate call. If the owner switches a session to native, the
+  Mac's session-changed notice re-reads the feed, so the row appears.
+- **Arming and cancelling** (`20c7157b`). Retake/Take sends one `POST /plates/arm {session_id}`, and Cancel sends one
+  `POST /plates/cancel`. Nothing changes on the phone until the Mac's view says so.
+- **Following the Mac.** An arm, cancel or plate arrival on the Mac sends a `session` message, and the phone re-reads
+  the feed once.
+- **The plate exposure never counts as a shot on the phone.** While the feed says armed, the phone's own shutter does
+  not show a shot being taken and does not move the current shot on (`predict.ts`, MC-SR7 §3).
 - **Nothing per template shot and nothing in the dock** (N14).
-- Guide: `02_architecture.md` §Studio clean-up has a paragraph on the phone's wide plate.
 
 ## Tests → criterion rows
 | Row | Test (file › name) |
 |---|---|
-| SC10·C1 | `sc10_wide_plate_row.test.tsx` › `sc10_c1_present_reads_wide_plate_and_its_time_with_retake`, `sc10_c1_missing_reads_no_wide_plate_yet_with_take` |
-| SC10·C2(a) | `sc10_wide_plate_arm.test.tsx` › `sc10_c2a_retake_calls_plate_arm_once_and_changes_nothing_until_the_feed_says_armed` (Mac held: one POST `{session_id: 7}`, row unchanged; released with a feed still unarmed: still unchanged) |
+| SC10·C1 | `phone/__tests__/sc10_wide_plate_row.test.tsx` › `sc10_c1_present_reads_wide_plate_and_its_time_with_retake`, `sc10_c1_missing_reads_no_wide_plate_yet_with_take` |
+| SC10·C2(a) | `sc10_wide_plate_arm.test.tsx` › `sc10_c2a_retake_calls_plate_arm_once_and_changes_nothing_until_the_feed_says_armed` |
 | SC10·C2(b) | `sc10_c2b_the_feed_says_armed_the_row_reads_next_shot_and_cancel_calls_plate_cancel_once` |
-| SC10·C2(c) | `sc10_c2c_the_plate_arrives_with_a_new_time_and_the_shot_count_and_current_shot_are_unchanged`: the phone's shutter while armed, then `exposed`, then the feed (09:30). The drawer's Current shot and Images rows, the dock's current tile and the dock's tiles are equal before and after. I checked that it fails without the `predict.ts` change. |
+| SC10·C2(c) | `sc10_c2c_the_plate_arrives_with_a_new_time_and_the_shot_count_and_current_shot_are_unchanged` |
 | SC10·C3(a) | `sc10_wide_plate_row.test.tsx` › `sc10_c3a_no_plate_chip_line_or_button_on_any_shot_or_in_the_dock_when_{missing,present,armed}` |
-| SC10·C4(a) | `sc10_c4a_no_wide_plate_row_without_the_plates_feature` (no row, no `/plates` request); `sc10_c4a_no_wide_plate_row_when_the_feed_carries_no_wide_plate`. **The Capture One half has no test: see the defect.** |
-| SC10·C5(a) | `lib/query/__tests__/cr30_read_guard.test.ts`, unchanged and green (`plateArm`, `plateCancel` are ACTION in `PHONE_CLASSES` since SC1) |
-| SC10·C5(b) | `sc10_wide_plate_arm.test.tsx` › `sc10_c5b_a_studio_change_notice_from_the_mac_reads_the_feed_once_and_the_row_follows` (exactly one `GET /session`; the row reads armed; no plate call) |
-
-## Plan defect (row SC10·C4(a), Capture One half)
-- **What the row needs:** a Capture One session → no wide-plate row.
-- **What exists:** `PhoneSession` (both `phone_view.rs` and `api.ts`) has no development source, and `wide_plate` is
-  always serialized (`PhoneWidePlate`, not optional). The phone cannot read the Mac's settings either. So nothing the
-  phone receives tells a Capture One session from a native one.
-- **Why I did not fix it here:** it needs a Rust change to the phone feed. That is outside the plan's Files list
-  and its closing gate (the master plan §3 says a screen phase that changes no Rust uses the npm-only gate).
-  Doctrine: stop the row and do not improvise around a hole in the plan.
-- **Proposed amendment (smallest):** in `crates/core/src/services/phone_view.rs`, make `wide_plate` an
-  `Option<PhoneWidePlate>` with `skip_serializing_if = "Option::is_none"`. Fill it only when the session develops
-  natively, using the Mac's `useNativeSession` rule: its photos' sources, or the new-session source for an empty
-  session (`DevelopPort::session_source`). Add one Rust row in `native::sc1_plates` or a new `sc10` stem. **The phone
-  side is already done:** a feed without `wide_plate` shows no row and makes no plate call (tested). The
-  `prediction_cases.json` fixture would need regenerating if its views lose `wide_plate`.
-- **Effect until it is fixed:** a Capture One session on a Mac with `plates` shows the row on the phone. Arming
-  there works as on the Mac (SC1 arms in any session); only the row's visibility is wrong.
+| SC10·C4(a) | `sc10_c4a_no_wide_plate_row_without_the_plates_feature` (no row, no `/plates` request); `sc10_c4a_a_capture_one_session_whose_feed_carries_no_wide_plate_shows_no_row` (renamed this session; it is the phone half of the Capture One case) |
+| SC10·C4(b) (new, orchestrator note) | `crates/testkit/tests/suite/native/sc1_plates.rs` › `sc10_c4b_the_feed_carries_the_wide_plate_only_for_a_native_session`: through the real HTTP feed, a Capture One session's `session` object has no `wide_plate` key; after `set_session_source(Native)` the same session's feed has `wide_plate = {"state": "missing", "taken_at": null, "armed": false}`. Before the Rust change, the first assertion fails because the key was always sent. |
+| SC10·C5(a) | `lib/query/__tests__/cr30_read_guard.test.ts`, unchanged and green |
+| SC10·C5(b) | `sc10_wide_plate_arm.test.tsx` › `sc10_c5b_a_studio_change_notice_from_the_mac_reads_the_feed_once_and_the_row_follows` |
 
 ## Assumptions
-- The row sits after the session actions and before Guides (the plan's delegated default). Its line is in the
-  drawer's ink. While armed, it uses the live dot's colour (`--ph-live-dot`).
-- The time is "09:12" in 24 h on the phone's clock, the same format as the Mac's `plateTime`. The phone keeps its own
-  copy so the phone page does not import the Mac's Settings module and its Tauri services.
-- The two actions go through `SessionSync.act`, not the pending-action lane. Nothing is predicted for them, which is
-  what "no local change until the feed says armed" requires. A refusal shows the phone's usual refusal notice
-  (`refusalNotice`, generic "That did not work. Try again." for unknown codes).
+- **Native means the session's stored `development_source`,** as the orchestrator note says. A missing value reads as
+  Capture One. The Mac's ⋯ menu uses `useNativeSession` (its photos' sources, or the new-session setting for an empty
+  session). For a session whose photos were switched one by one without switching the session, the two can differ.
+  The note chose the stored column, so I followed it.
+- From r1 (unchanged): the row sits after the session actions and before Guides. The time is 24 h, like the Mac's
+  `plateTime`. Arm and cancel go through `SessionSync.act` with nothing predicted. A refusal shows the phone's usual
+  refusal notice.
+- The plate and arm are still read for a Capture One session. An open arm there still limits how long the view stays
+  valid (`holds_until`), as before. The note said that nothing else in the feed changes.
 
 ## Deviations
-- `apps/desktop/src/phone/PhoneApp.tsx` (outside the Files list): this is where the drawer's props are built
-  (feature check, the two actions). Wiring only.
-- `apps/desktop/src/phone/predict.ts` (outside the Files list): row C2(c) requires that the phone's own capture while
-  armed does not show as a shot being taken and does not move the current shot. This mirrors the Mac's rule (MC-SR7 §3)
-  and adds two guarded early returns. Unarmed behaviour is unchanged, and `cr13_predict` / the prediction cases stay green.
-- Files listed but unchanged: `api.ts`, `query.ts`, `sync.ts`. SC1 had already added the `wide_plate` type,
-  `plateArm` and `plateCancel`. The kept session (`pk.session`, `pk.shown`) carries `wide_plate` as it stands, and
-  the `session` message already re-reads the feed.
+- **A `StoreTx` reader instead of calling `DevelopStore::session_source`.** The note's order was: read the column in
+  the view's transaction without a new port method if possible, otherwise call `session_source`. `StoreTx` had no reader
+  for the column. `phone_view` and `phone_view_build` receive only `&dyn Store`, so calling `session_source` would have
+  changed their signature and all 15 call sites (13 test files, `integrations/src/kept.rs` and
+  `integrations/src/phone/routes.rs`). I added one reader instead, `StoreTx::session_development_source`. It has one
+  implementation (`SqliteTx`) and reads in the view's transaction, which the note asked for first. It shares the new
+  `session_source_in` helper with `DevelopStore::session_source`, so the semantics are the same. Files outside the
+  widened perimeter: `crates/core/src/ports/store.rs`, `crates/infra/src/sqlite/store.rs` and
+  `crates/infra/src/sqlite/develop.rs` (a refactor with no behaviour change).
+- `sc1_c7a_the_phone_arms_the_same_wide_plate` (SC1's test) now switches its session to native before reading the feed.
+  It asserts the `wide_plate` key, which now exists only for native sessions. Its assertions are otherwise unchanged.
+- No `sc10_feed.rs`. The row lives in `native::sc1_plates`, which the note allows, so `native/mod.rs` is unchanged.
+- `bindings.ts` is unchanged because `PhoneSession` is not an exported Tauri type. `api.ts`: doc comment only, because
+  `wide_plate` was already optional.
+- From r1: `PhoneApp.tsx` and `predict.ts` were outside the original Files list. The note accepted them after the fact.
 
 ## Files changed
-Code and docs (checkpoint commit):
-- `apps/desktop/src/phone/components/WidePlateRow.tsx` (new)
-- `apps/desktop/src/phone/components/ItemDrawer.tsx`
-- `apps/desktop/src/phone/PhoneApp.tsx` (deviation)
-- `apps/desktop/src/phone/predict.ts` (deviation)
-- `apps/desktop/src/phone/state.ts`
-- `apps/desktop/src/phone/phone.css`
-- `apps/desktop/src/phone/__tests__/sc10_wide_plate_row.test.tsx` (new)
-- `apps/desktop/src/phone/__tests__/sc10_wide_plate_arm.test.tsx` (new)
-- `docs/guide/02_architecture.md`
-- `docs/implementation/plans/SC10_plates_on_phone.md` (Tracker line, Review log)
+This session (checkpoint `048ba6e4`):
+- `crates/core/src/services/phone_view.rs`: `wide_plate: Option<PhoneWidePlate>`, skipped when `None`, set only for native
+- `crates/core/src/ports/store.rs`: `StoreTx::session_development_source` (deviation)
+- `crates/infra/src/sqlite/store.rs`: its `SqliteTx` implementation (deviation)
+- `crates/infra/src/sqlite/develop.rs`: shared `session_source_in` (deviation, refactor)
+- `crates/testkit/tests/suite/native/sc1_plates.rs`: row C4(b); `sc1_c7a` setup
+- `apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json`: **regenerated** with `PSM_WRITE_CASES=1`. Its
+  sessions are Capture One, so the only change is that the 52 `wide_plate` objects were removed.
+- `apps/desktop/src/phone/__tests__/sc10_wide_plate_row.test.tsx`: one test renamed
+- `apps/desktop/src/phone/api.ts`: doc comment
+- `docs/guide/02_architecture.md`: §Studio clean-up (the native-only feed; the "Open:" line is gone)
+- `docs/implementation/plans/SC10_plates_on_phone.md`: Tracker line, Review log
 
-This handoff file (committed by the runner). No Rust, no archgraph, no other role's files. No mutation probes.
+Earlier in r1 (checkpoint `20c7157b`): `phone/components/WidePlateRow.tsx` (new), `phone/components/ItemDrawer.tsx`,
+`phone/PhoneApp.tsx`, `phone/predict.ts`, `phone/state.ts`, `phone/phone.css`, `phone/__tests__/sc10_wide_plate_row.test.tsx` (new),
+`phone/__tests__/sc10_wide_plate_arm.test.tsx` (new), `docs/guide/02_architecture.md`, the plan file.
+
+This handoff is committed by the runner. No archgraph, no other role's files, no mutation probes.
 
 ## Checkpoint SHA
-`20c7157b` — CHECKPOINT (not approved): SC10_plates_on_phone implement r1
+1. `20c7157b`: CHECKPOINT (not approved): SC10_plates_on_phone implement r1 (the phone side)
+2. `048ba6e4`: CHECKPOINT (not approved): SC10_plates_on_phone implement r1 (continued), the native-only feed
 
 ## Stamp
-Closing gate for a screen phase with no Rust (master plan §3), each run once, one after the other, from `apps/desktop`:
+The closing gate from the orchestrator note. Each command ran once, one after the other:
 | Command | Result |
 |---|---|
-| `npm run build` | exit 0 (chunk-size warning only, pre-existing) |
+| `cargo fmt --check` | exit 0 |
+| `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 |
+| `cargo test -p psm-core --lib phone_view` | exit 0 (0 tests: none exist) |
+| `cargo test -p psm-testkit --test suite native::sc1_plates` | 21 passed |
+| `cargo test -p psm-testkit --test suite cr13_prediction_cases::` | 1 passed (after the regeneration) |
+| `npm run build` (apps/desktop) | exit 0 |
 | `npm run typecheck` | exit 0 |
-| `npm test` | exit 0; 383 files, 2 599 tests passed |
+| `npm test` | 382/383 files, 2 598/2 599 tests. The one failure is `features/workspace/__tests__/p33_split_grid.test.tsx` › C4(d), in the Mac workspace, which this phase did not touch. It received "Main 6 of 6…" under full-suite load. Re-run alone, it passed twice (7/7): a pre-existing timing flake. |
 
-While working, I ran only the two SC10 files: 7/7 and 4/4.
+Shared code changed (`phone_view.rs`), so I also ran the neighbouring feed modules, all green:
+`cr28_kept_views::` 15, `cr15_shutter_first::` 22, `cr21_mac_prediction_cases::` 1, `native::ne12_source::` 15. I did not
+run the full Rust suite. The note's gate does not include it, and no other module asserts on the feed's `wide_plate`.
 
 ## Manual try-out
-1. Pair the phone as usual and open a **native** session on the Mac. On the phone, tap the menu (Item) button. The
-   drawer shows "WIDE PLATE" with "Wide plate · <time>" and **Retake wide plate**, or "No wide plate yet" and
-   **Take wide plate**.
-2. Tap **Retake wide plate**. The line becomes "Next shot is the wide plate…" and the button becomes **Cancel**. The
-   Mac's workspace shows the same line.
-3. Zoom out, empty the set and shoot once (from the phone's shutter or the camera). The line becomes "Wide plate ·
-   <new time>". The drawer's Current shot and Images rows did not change, and the dock did not move on.
+1. Pair the phone as usual. On the Mac, open a session that develops **natively**. On the phone, tap the menu (Item)
+   button. The drawer shows "WIDE PLATE" with "Wide plate · <time>" and **Retake wide plate**, or "No wide plate yet"
+   and **Take wide plate**.
+2. Tap **Retake wide plate**. The line reads "Next shot is the wide plate…" and the button is **Cancel**. The Mac shows
+   the same.
+3. Zoom out, empty the set and shoot once. The line becomes "Wide plate · <new time>". The shot counter and the current
+   shot did not move.
 4. Tap **Retake wide plate**, then **Cancel**. Nothing is armed, and the next shot is a normal photo.
-5. Arm from the Mac's session ⋯ menu instead. The phone's drawer follows by itself.
+5. Open a **Capture One** session. The phone's drawer has no wide-plate section.
 6. The dock and shot list show no plate chips.
-7. (Known gap) A Capture One session still shows the row on the phone until the feed fix above is made.
 
 ## ⚠ OWNER DECISIONS REQUIRED (0)
-None. The defect above is for the orchestrator: it needs a plan amendment that allows the Rust feed change, not an
-owner decision.
+None.
