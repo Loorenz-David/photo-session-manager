@@ -8,7 +8,7 @@ depends_on: [SC6_cleaning_rules_and_check]
 ---
 # SC11 — Beyond the edge (book `10M` MC-SR13; R-N10, R-N11; `10L` MC-SR6b; M-SR14)
 
-**Tracker:** IMPLEMENTED (2026-12-22, opus (pipeline-implementer, fix) — fix 1: F1 the app-start repair and the `made_on` fit judge a framing with the photo's allowance and never refit one past the edge; F2 undo/redo validates with the allowance; suite `native::sc11_beyond_edge::` 13/13)
+**Tracker:** APPROVED (2026-12-22, opus (pipeline-reviewer) — re-review r2 APPROVED_WITH_NOTES: F1 and F2 resolved; one residual (undo across a turn of a beyond-edge framing) DROP to backlog for SC12, unreachable until the editors draw past the edge)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC6_cleaning_rules_and_check.md` reads APPROVED.)
@@ -220,3 +220,20 @@ or build `CompositionDto::from` the core view if that is how the command maps it
   "becomes needs_review" cannot apply (the values are an incoming edit, nothing is stored yet); leaving them unrefit makes
   the save refuse them visibly instead. Observation for SC12: a beyond-edge framing made on a preview of another aspect
   is no longer ratio-fitted, so one off its locked ratio by more than a pixel is refused rather than fitted.
+
+- 2026-12-22 re-review r2 (opus, pipeline-reviewer), **APPROVED_WITH_NOTES**. Perimeter: `git show --stat d854e780` =
+  `services/composition.rs`, `services/history.rs`, `infra/src/sqlite/store.rs`, `native/sc11_beyond_edge.rs`, the plan
+  and the fix handoff, all inside the findings' allowed files. Checks (reviewer run, tree `d854e780`): suite
+  `native::sc11_beyond_edge:: cr20_ cr25_ p39_ p40_ cr16_` 119/0; `psm-core --lib` 448/0; `psm-infra --lib` 34/0; clippy
+  `--workspace --all-targets -D warnings`, `fmt --check`, `npm run typecheck` clean. **F1 resolved:** `repair_compositions`
+  keeps the zero-allowance fast path, then reads `allowance_in` in its own transaction: valid with it → untouched; past
+  0…1 beyond it → `mark_frame_review` (no after-commit closure; rect untouched); else refit as before (CR20 suites green).
+  The `fit_made_on` divergence (an incoming edit past the frame is left unrefit so the save refuses it visibly) is sound:
+  MC-SR13 §4 forbids the silent clamp, and in-frame off-ratio edits are still fitted (CR25 green). **F2 resolved:**
+  `History::apply` validates with `allowance_in`; undo to x = −0.2 restores it. Both new tests assert the exact rect and
+  state. **Residual R1 (DROP):** `allowance_in` derives the turned allowance from the *stored* composition's
+  `quarter_turns`/`flip`, not from the values being validated. Reviewer probe (temporary test, reverted, shasum
+  verified): frame at −0.2 (turns 0), save turns 1 with an in-frame rect, undo → `StepCannotApply "the framing no longer
+  fits this photo"`. The `set` path has the same shape (a turn and a beyond-edge rect in one save are judged with the old
+  turns). Unreachable today (no editor draws past the edge before SC12) → backlog, carry to SC12. **R2 (DROP):** the
+  repair's `needs_review` branch has no test (correct by reading). Notes → backlog (2).

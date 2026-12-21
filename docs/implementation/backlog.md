@@ -671,3 +671,14 @@
   `mechanisms/template.rs` and `crates/research/src/illustrator/place.rs` changed (signature only) without being declared,
   and the plan's `phone/wire.rs` was the wrong file for the phone DTO. Why: planners changing a shared signature
   (`validate`) should list every caller and decide each caller's allowance, which is exactly where F1/F2 slipped.
+- **SC11_beyond_the_edge (re-review r2, 2026-12-22; carry to SC12).** (1) **The allowance is computed from the stored
+  framing's turn and flip, not from the framing being checked** (`services::composition::allowance_in`, used by `set` and
+  by undo/redo). Reviewer probe: frame at −0.2 on a photo with left allowance 0.3, turn the photo (in-frame rect), undo →
+  refused "the framing no longer fits this photo". A save that turns a beyond-edge framing in one step is judged with the
+  old turn the same way. Why: unreachable until SC12's editors can draw past the edge; SC12 should compute the allowance
+  for the target values' `quarter_turns`/`flip` (e.g. `allowance_in` taking them) in `set`, `apply` and history `apply`.
+  (2) **The app-start repair's "past the edge beyond the allowance → needs review" branch has no test** (correct by
+  reading; it also now marks a legacy zero-allowance rect past 0…1 for review instead of refitting it). Why: add one row if
+  SC12 touches the repair. (3) From the fix: a beyond-edge framing sent with `made_on` of another aspect is not
+  ratio-fitted any more, so one off its locked ratio is refused rather than fitted. Why: SC12's editors send `made_on`;
+  they should fit the ratio themselves or `refit_rect` should learn the allowance.
