@@ -627,3 +627,14 @@
      find it. Why: SC8's page should show that the kind has no colour band, or the person will think colour is in use.
   4. **"Pieces without rollers" is not checked**, and a roller photo chosen by mistake would bias the shadow fit
      (assumption 6). Why: `per_photo_rms` is logged so one odd photo shows; SC8 could surface it.
+- **SC8_studio_set_page reviewer r1 (CHANGES_REQUESTED, 2026-12-21):** three notes. (1) **The contact-shadow line keeps
+  the dialog's answer for the life of the card:** `MethodsCard` stores the calibration's answer in local state and
+  prefers it over the `contactShadow` prop from then on, so a later calibration made elsewhere (another window, the
+  phone) is not shown until Settings is reopened. Why: a stale strength/radius reads as the set's current one; drop
+  the local state once `qk.studio()` has the answer (`studioAnswered`). (2) **A brand-new wide plate has no picture under
+  the outline** (assumption 4): the analysis rendition exists only after the plate's first analysis (a registration or
+  Measure from the wide plate), so the owner's first Edit outline… right after Take wide plate shows a plain 3 : 2 area.
+  Why: the try-out's order (Measure first) hides it; rendering the analysis picture on demand when `preview_path` is
+  `null` would close it. (3) **The C2(b) test mocks `previewUrl`**, so nothing in the suite observes that a path
+  `studio_get` returns is loadable by the window (that is how finding SC8-R1-B1 slipped through); the asset-scope list
+  test (`cr15_c1a`) is the place that pins the readable folders.

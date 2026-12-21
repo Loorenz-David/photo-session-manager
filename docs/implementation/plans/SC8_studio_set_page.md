@@ -8,7 +8,7 @@ depends_on: [NE19_chart_card, SC7_studio_calibration]
 ---
 # SC8 — The Studio set page (book `10L` §Design "Settings › Studio set", §Owed 2, SR17; `08E` kit rules; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex [ran on Claude Opus]: r1 continued from `be86fd56` per the orchestrator note — Advanced fields through `settings_set`/`settings_get` (`studio` DTOs, core merge takes `surround.max_texture`), the wide plate's picture under the outline, the contact shadow's values; rows C1(a)–C7(b) each with a boundary test; §7.3 gate run once)
+**Tracker:** CHANGES_REQUESTED (2026-12-21, opus: review r1 — perimeter = declared paths of `be86fd56` + `ab4523e9`; sc8 UI 26/26, `native::sc8_studio_settings`, `ne_tests::sc1`, `cr15_`, clippy, fmt, typecheck green; all 16 rows have a boundary test that fails on a wrong outcome; one B1: the wide plate's picture lives in `<data>/plates`, outside the window's asset scope (`asset_scope_dirs`), so the outline editor's picture cannot load in the app; 3 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE19_chart_card.md` and `plans/SC7_studio_calibration.md` read APPROVED.)
@@ -176,3 +176,34 @@ plate's copy, found by a hook `StudioService::with_plate_preview` wired in `inte
 `native::sc8_studio_settings`). **Assumptions / deviations:** see the handoff (Reset also restores the texture limit;
 labels; the picture hook's wiring file; the new Rust test file).
 
+
+### 2026-12-21 — review r1 (reviewer, Claude Opus) — CHANGES_REQUESTED
+**Verified correct.** Perimeter: `be86fd56` (22 paths) + `ab4523e9` (21 paths) equal the handoff's declared files and
+disclosed deviations (`SettingsNav.tsx`, two category tests, `commands/studio.rs`, `ne_tests.rs`, `integrations/studio/mod.rs`,
+the new `native/sc8_studio_settings.rs`); tree clean. Checks (reviewer run): the four `sc8_*` UI files + `va1_shell` +
+`t1_settings_drawer` 26/26, `native::sc8_studio_settings::` 1/1, `psm-desktop` `ne_tests::sc1::` + `cr15_` 6/6, clippy
+`-D warnings`, `fmt --check`, typecheck green; the implementer's full-suite stamp stands (the 80 background-run failures
+are the known camera/isolated-process load flake, re-run green in the foreground, no SC8 file on their path). Rows:
+C1(a) nav order by index and the four card labels in order; C2(a) exact "Wide plate · 09:12", the note, no list items;
+C2(b) drag → (0.2, 0.2), edge click → (0.9, 0.5) inserted after point 2, one exact `studioSetOutline` polygon, `img`
+src = the preview path; C2(c); C2(d) `plateArm(7)` once, armed label, `plateArmCancel()` once, disabled + sentence; C3(a)–(c)
+exact chips/state, `[colour, shape, location]` + 45 + params round-trip, `rollerKindCalibrate(5, 102)` + refusal in the
+dialog; C4(a) order, `aria-disabled` + "Later", zero buttons, no `studioSetMethods`; C4(b) disabled + "Choose at least
+three", `[201, 203, 204]`, line "Not calibrated" → "Contact shadow: 30 % · 12 px"; C5(a)/(b) exact calls, linear
+conversion re-derived (0x80 → 0.2158605), Measure disabled without a plate; C6(a) exact `{rollers: false,
+set_extension: true, margins: {left: 0.2}}`; C6(b) "At most 50 %" and no save; C7(a) exact patch then literal defaults;
+C7(b) at `TestApp`: 0.8 and 0.05 read back, six bad values refused with `InvalidValue`, `studio` unchanged. Core merge
+read: unknown blocks/fields refused before anything is written, stored blocks (incl. `mask`) kept, `max_texture`
+finite > 0. `to_dto` fills every field from `StudioSettings` defaults. Assumptions: none contradicts 10L/10M (Reset also
+restoring `max_texture` is within Task 7). H1–H8 hold.
+**Findings.**
+- **SC8-R1-B1 (B1, route: production).** The outline editor cannot show the wide plate's picture in the app.
+  `studio_get` returns `preview_path` under `<data>/plates/<set>/` (`PlateFiles::analysis_path`), and `OutlineDialog`
+  loads it with `convertFileSrc`; but the window's asset protocol may read only `asset_scope_dirs` (`previews`,
+  `templates`, `quick`, `illustrations`, `dimension_guide`; `apps/desktop/src-tauri/src/lib.rs`, pinned by
+  `cr15_c1a`). The request is refused, so the person sees a broken picture instead of the plate. Authority: this plan's
+  orchestrator note 2 ("draws it under the points via `convertFileSrc`"), row C2(b). Correction: add `paths.plates()`
+  to `asset_scope_dirs` and the expected list of `cr15_c1a_asset_scope_has_previews_templates_and_quick` (and the guide
+  row that lists the readable folders, if any). Files: `apps/desktop/src-tauri/src/lib.rs`, `docs/guide/02_architecture.md`.
+**Notes (backlog).** Contact-shadow line keeps the dialog's answer; a fresh wide plate has no picture until analysed;
+C2(b) mocks `previewUrl`.
