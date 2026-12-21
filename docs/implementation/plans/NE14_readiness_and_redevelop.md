@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # NE14 — Readiness and Re-develop (book `10K` ND12, M-ND1…M-ND4, M-ND6; `10M` MC-ND9 §2 (Re-develop), MC-ND11 §2, MC-ND13 §7)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus; fix 1: F1–F4 resolved, p01/cr32/ne14 green)
+**Tracker:** APPROVED (2026-12-21, opus; re-review r2: F1–F4 resolved, APPROVED_WITH_NOTES)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -129,3 +129,13 @@ MC-ND13 §7 (row "Re-develop with a different `raw_decoder`"), MC-ND15 §1 (`bac
   `c1c_a_failure_stays_counted_after_more_than_5000_interactive_renders`. F4 the floor case keeps 20 passing
   interactive/output values and shows 20 arrivals pass, 19 fail. Gate: psm-core, psm-infra, `native::`, p01, cr32,
   clippy, fmt, typecheck green.
+
+- 2026-12-21, review r2 (opus): **APPROVED_WITH_NOTES.** Checkpoint `44e42c21`: the five finding files, plus two
+  declared divergences (two CR32 ALLOWED entries, one guide phrase), plus the Tracker and log. Re-run on the fixed
+  tree: `native::ne14_readiness::` 12/12, `p01_storage_identity::` 20/20, `cr32_query_plans::` 22/22, psm-core 354,
+  psm-infra 21, clippy, fmt and typecheck clean. F1 resolved (list entry only). F2 resolved: GROWING; the cap delete
+  is index-backed; `newest_native_camera` walks the `photo_develop` primary key and stops at the first row with RAW
+  facts. Both ALLOWED entries are sound Report reads (no index holds `raw_info`; the totals read is bounded by the
+  per-kind cap). F3 resolved: per-kind cap; the new row bites under the old shared cap (the failure is the oldest of
+  5,002 rows). F4 resolved: 20 arrivals pass and 19 fail with every p95 passing, so only the floor can fail the
+  second assert. No blocking items, so no triage. One note in backlog.md.
