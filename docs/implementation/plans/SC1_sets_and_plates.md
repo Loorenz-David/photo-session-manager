@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # SC1 — Sets and plates (book `10M` MC-SR7; R-N8; `10L` SR17, MC-SR1; M-SR8; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, codex slot — ran on Claude Opus 5.5, sets + Retake wide plate arm + plate arrival with no photo + plate copy job + studio commands/phone routes; C1–C8 green)
+**Tracker:** APPROVED (2026-12-21, opus — review r1 APPROVED_WITH_NOTES: perimeter = the declared paths (`b13cb465` + `b56473b4`, deviations disclosed); SC1 + touched suite modules 170/170, core 378, desktop 200, infra/integrations, clippy, fmt, typecheck, UI 551 green; every row's test bites; H1–H8 hold; 5 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -232,3 +232,46 @@ returned null; camera and isolated-process timing failures passed when their aff
 were rerun individually. The Apple test file passed 30/30 with the optional flag unset. The
 orchestrator's unsandboxed gate remains the authoritative full-suite check (flow §4A and launch
 wrapper).
+
+### 2026-12-21 · review r1 (opus) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `b13cb465` (code) and `b56473b4` (handoff + log) exist. Perimeter: the 53 + 2
+committed paths equal the handoff's list; the plan's Files list plus L10, with the disclosed test/fixture deviations
+(cr32_clearing, cr32_query_plans, lv2_phone_http, cr23, cr24, mt3_phone, prediction_cases.json), each forced by the
+new `arrival_insert` answer, the table classification or `FEATURES`; `error.rs`, `phone/query.ts`, `camera/runtime.rs`
+unchanged (L16 / no need).
+**Checks (reviewer, unsandboxed).** `native::sc1_plates::` + p01 + cr32_query_plans + cr32_clearing + lv2 + cr23 + cr24 +
+mt3: 170/170; `psm-core` 378/378 (4 `studio_cleanup`); `psm-desktop` 200/200 (4 `sc1`); `psm-infra`, `psm-integrations`
+green; clippy, fmt, typecheck green; vitest cr30 read guard + `src/phone`: 551/551. The implementer's full-suite stamp
+was red (sandbox), so the reviewer ran the app suite once: 2,989 passed, 39 failed, all in camera/isolated-process
+modules (p48, p50, p51b, p54, p55, p57, p60, p63, ucn_settings_log); those 9 modules re-run alone: 90/90. Not B4 (load
+flake, no SC1 path; backlog).
+**Verified correct.** C1(a)/(b) through Tauri IPC (one open arm, `studio_changed` +1, answer = `studio_get`, the earlier
+arm ended `cancel`, another session refused `invalid_value`, L14); rename persists and exactly one active set (L16).
+C1(c): `arm_state` exact `Ended(reason)` at 9:59 / 10:00 / cancel / session; `studio_get` armed false; `ended_by`
+`cancel`/`session`/`exposure` asserted; A→B→A then an exposure is a photo (L3, store ends other sessions' arms for every
+caller). C2(a): exposure `kind = plate`, one `wide` plate with NULL `shot_key`, `plate_sources(path, sha, id)`, 0 photos,
+delivery `plate`, arm `exposure`. C2(b)(i–iv): hook-first, watcher-first, scan-only after a kill, and file-before-report
+(L1: delivery-first rule in the ledger transaction; the late exposure takes `kind = plate` on all three
+`match_late_exposure` paths with no binding) — each one plate, 0 photos, later scan/hook/watcher add nothing
+(`plate_of_path` checked first in `arrival_insert`). C2(c): the RAW seen before arming but stable after is the plate,
+the next is a photo (tether rule judged at `created_at` with `arm_state`, arm consumed in the arrival transaction, L5).
+C3(a): `next_shot`, `CurrentShots::current`, `TemplateView.photos/incoming`, phone `incoming` and shot flags unchanged
+while the plate is in flight and after; the next ordinary exposure lands on slot 2 (`hold_times` filters `kind IS NULL`,
+`bind_exposure` returns before binding, L2/L12); untemplated incoming excludes it. C4(a): `plates/<set>/<id>.arw` holds the
+RAW's SHA-256, the RAW byte-identical in place (H2). C4(b): hook without tick → kill → tick: one copy, hash equal, no temp
+left, 0 photos (durable `plate_copy` job inserted in the plate transaction, L4; H4). C5(a): supersession and
+`studio_get`'s plate + capture time, set 2's own plate after `studio_set_active` (L15); `current_plate` unit tests incl.
+`shot` ignored and id tie-break. C5(b): app rows all `wide`/NULL; a test `shot` row accepted, an unknown kind refused.
+C5(c): the 006 shape with a row of each outcome survives field-for-field, six indexes present, `plate` accepted, second
+open leaves `sqlite_master` unchanged. C6(a)/(b): expired / cancelled arm → ordinary photo, no plate. C7(a): 401 without
+token and no arm; 200 with token, same arm as the Mac's service, feed `wide_plate` missing→armed→cancelled, `features`
+ends `"plates"`. C8(a): `studioGet` READ, the four writes and two phone calls ACTION, `onStudioChanged` an event helper;
+guard 15/15. Assumptions 1–8 are within the delegated choices and L18; none contradicts 10L/10M. H1–H8 hold (RAW only
+read and copied; idempotent by `plate_sources` + durable job; commands and phone routes are one service call each).
+Guide 02 §Studio clean-up and 04's two rows present.
+**Notes (backlog, SC1 heading).** (1) a late-reported ordinary shot can become the plate (accepted L1 trade-off; tell the
+owner at the MC-SR7 §2 ratification, SC8 wording); (2) direct camera: a no-delivery RAW during an arm takes the tether
+rule; (3) session-switch arm end uses the system clock; (4) no `SessionChanged` on a session switch (L9), no stale feed
+found; (5) full-suite camera/isolated-process load flakes, 39 wide.
+**Carry-forward.** Note 1 → owner ratification of MC-SR7 §2 and SC8 (the armed line); notes 2–4 → SC8 (the first reader
+of arms and `ended_at`); note 5 → orchestrator (test harness).
