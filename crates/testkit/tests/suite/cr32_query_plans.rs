@@ -39,6 +39,10 @@ pub const GROWING: &[(&str, &str)] = &[
         "a row per saved session adjustment revision",
     ),
     ("photo_develop", "a row per photo (NE4, PC-1)"),
+    (
+        "develop_measures",
+        "a row per native render and failure, the newest 5 000 of each kind (NE14, PC-9)",
+    ),
     ("jobs", "a row per background task (several per photo)"),
     ("photos", "a row per capture"),
     ("sessions", "a row per session (~60 a week)"),
@@ -370,6 +374,18 @@ pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
         "OR EXISTS(SELECT 1 FROM photos p WHERE NOT EXISTS(SELECT 1 FROM photo_develop d WHERE d.photo_id=p.id))",
         AllowKind::Report,
         "Health: whether any photo still needs Capture One (NE12, MC-ND14 §5), asked only when `development.source` is native and no unpinned Capture One row exists; it stops at the first photo without a develop row",
+    ),
+    (
+        "crates/infra/src/sqlite/develop.rs",
+        "SELECT kind,ms,at FROM develop_measures ORDER BY id",
+        AllowKind::Report,
+        "Readiness report (NE14, PC-9): M-ND1's counts and M-ND4's p95 over every kept measure; the table keeps the newest 5 000 of each kind",
+    ),
+    (
+        "crates/infra/src/sqlite/develop.rs",
+        "SELECT raw_info FROM photo_develop WHERE raw_info IS NOT NULL ORDER BY photo_id DESC LIMIT 1",
+        AllowKind::Report,
+        "Readiness report (NE14, PC-9 M-ND2): the most recent photo's camera; it walks photo_develop's primary key newest first and stops at the first row with RAW facts (no index holds raw_info)",
     ),
 ];
 

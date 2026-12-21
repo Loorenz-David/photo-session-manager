@@ -268,7 +268,7 @@ it). Derived files (`derived/`, NE7's masks) are the storage kind `Derived`, cle
 Capture One codes (`health.rs::CAPTURE_ONE_CODES`, `document*`) at report time while `development.source` is native and
 no unpinned Capture One photo exists (`DevelopService::capture_one_shown`, installed with `set_capture_one_shown`).
 
-**Native readiness and Re-develop (NE14).** `develop_measures` keeps the newest 5,000 render observations: the
+**Native readiness and Re-develop (NE14).** `develop_measures` keeps the newest 5,000 render observations of each kind (so interactive renders never push a failure or an arrival out): the
 first committed native preview of each photo (including a shadow preview) records photo creation to commit;
 the engine lane records interactive render time, and the output path records RAW render through file encode and commit; a native job that exhausts eight render attempts
 records one failure and Health names its RAW file. `ReadinessService` reads those observations, the newest

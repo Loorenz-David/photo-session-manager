@@ -223,6 +223,24 @@ fn c1c_terminal_native_failure_is_counted_once_and_health_names_file() {
 }
 
 #[test]
+fn c1c_a_failure_stays_counted_after_more_than_5000_interactive_renders() {
+    let a = app();
+    a.app.readiness.record("develop_failed", 0).unwrap();
+    for _ in 0..5001 {
+        a.clock.advance(1);
+        a.app
+            .store
+            .record_develop_measure(&DevelopMeasure {
+                kind: "interactive".into(),
+                ms: 90,
+                at: a.clock.now_ms(),
+            })
+            .unwrap();
+    }
+    assert_eq!(a.app.readiness.get().unwrap().nd1.failed, 1);
+}
+
+#[test]
 fn c4a_session_redevelop_refreshes_following_look_pinned_and_pinned() {
     let mut a = app();
     let s = session(&a, "NE14P");

@@ -301,8 +301,13 @@ mod tests {
         all[198].ms = 2001;
         all[199].ms = 2001;
         assert!(!report(&all, None).nd4.passed);
-        all.truncate(19);
-        assert!(!report(&all, None).nd4.passed);
+        // Every p95 passes; only the arrival samples fall one short of the floor.
+        let mut floor = measures("arrival_preview", 20, 1, 1000);
+        floor.extend(measures("interactive", 20, 1, 150));
+        floor.extend(measures("output", 20, 1, 3000));
+        assert!(report(&floor, None).nd4.passed);
+        floor.remove(0);
+        assert!(!report(&floor, None).nd4.passed);
     }
 
     #[test]

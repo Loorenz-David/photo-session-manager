@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # NE14 — Readiness and Re-develop (book `10K` ND12, M-ND1…M-ND4, M-ND6; `10M` MC-ND9 §2 (Re-develop), MC-ND11 §2, MC-ND13 §7)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-21, opus; review r1: two red suites (p01 c1a, cr32), shared measure cap drops failures from M-ND1, C2(c) sample-floor case not discriminating)
+**Tracker:** IMPLEMENTED (2026-12-21, opus; fix 1: F1–F4 resolved, p01/cr32/ne14 green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -120,3 +120,12 @@ MC-ND13 §7 (row "Re-develop with a different `raw_decoder`"), MC-ND15 §1 (`bac
   one"); cap per kind and add a boundary row (`sqlite/develop.rs`, `ne14_readiness.rs`). **F4 (B2)** C2(c)'s 19-value
   case also drops the interactive/output samples, so it cannot fail without the floor (`readiness.rs` tests).
   Five notes in backlog.md.
+
+- 2026-12-21, fix r2 (opus): F1 `develop_measures` added to the storage identity list. F2 table classified
+  GROWING; the per-kind cap delete is index-backed (`develop_measures_kind_at`); `newest_native_camera` now walks
+  `photo_develop` by its primary key newest first and stops at the first row with RAW facts (no sort, no join);
+  no existing index answers it without a walk, so it and the report's read of every kept measure are listed in
+  CR32's ALLOWED with reasons (Report). F3 the 5 000 cap applies per kind (newest by `at, id`); new boundary row
+  `c1c_a_failure_stays_counted_after_more_than_5000_interactive_renders`. F4 the floor case keeps 20 passing
+  interactive/output values and shows 20 arrivals pass, 19 fail. Gate: psm-core, psm-infra, `native::`, p01, cr32,
+  clippy, fmt, typecheck green.

@@ -26,7 +26,9 @@ impl DevelopStore for SqliteStore {
     fn record_develop_measure(&self, measure: &DevelopMeasure) -> Result<()> {
         self.research_transaction(|tx| {
             tx.conn().execute("INSERT INTO develop_measures(kind,ms,at) VALUES (?1,?2,?3)", params![measure.kind, measure.ms, measure.at]).map_err(db)?;
-            tx.conn().execute("DELETE FROM develop_measures WHERE id NOT IN (SELECT id FROM develop_measures ORDER BY id DESC LIMIT 5000)", []).map_err(db)?;
+            // The newest 5 000 of each kind: interactive renders never push a failure or an
+            // arrival out of M-ND1 (PC-9 "since the first one").
+            tx.conn().execute("DELETE FROM develop_measures WHERE id IN (SELECT id FROM develop_measures WHERE kind=?1 ORDER BY at DESC,id DESC LIMIT -1 OFFSET 5000)", [&measure.kind]).map_err(db)?;
             Ok(())
         })
     }
@@ -83,7 +85,9 @@ impl DevelopStore for SqliteStore {
 
     fn newest_native_camera(&self) -> Result<Option<String>> {
         self.research_transaction(|tx| {
-            let info: Option<String> = tx.conn().query_row("SELECT d.raw_info FROM photo_develop d JOIN photos p ON p.id=d.photo_id WHERE d.raw_info IS NOT NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 1", [], |r| r.get(0)).optional().map_err(db)?;
+            // Newest photo first along photo_develop's primary key (= photos.id, given in creation
+            // order); the walk stops at the first row with RAW facts.
+            let info: Option<String> = tx.conn().query_row("SELECT raw_info FROM photo_develop WHERE raw_info IS NOT NULL ORDER BY photo_id DESC LIMIT 1", [], |r| r.get(0)).optional().map_err(db)?;
             info.map(|json| { let info: RawInfo = decode(&json)?; Ok(psm_core::mechanisms::develop::camera_key(info.make.as_deref(), info.model.as_deref())) }).transpose()
         })
     }
