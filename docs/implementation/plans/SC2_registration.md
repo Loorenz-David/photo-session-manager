@@ -8,7 +8,7 @@ depends_on: [SC1_sets_and_plates]
 ---
 # SC2 — Registration (book `10M` MC-SR8 §1–§3, §6; R-N14; `10L` MC-SR2, SR17; M-SR9; amended N14)
 
-**Tracker:** IMPLEMENTED — 2026-12-21, codex; wide-plate registration, outcomes, settings, and re-registration implemented; review pending.
+**Tracker:** APPROVED (2026-12-21, opus — review r1 APPROVED_WITH_NOTES: perimeter = the 24 declared paths (`9cd41cee`, deviations disclosed); SC2 + p01 + cr32 51/51, full workspace run 2,995 + all other crates green except the known 42-test camera-module load flake (those 11 modules 118/118 alone), clippy, fmt, typecheck green; every row's test bites; H1–H8 hold; 5 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC1_sets_and_plates.md` reads APPROVED.)
@@ -100,3 +100,22 @@ helpers), `crates/testkit/src/fake_develop.rs` (`SyntheticScene`).
 ## Review log
 
 **2026-12-21 — codex, implement r1.** Added the plate analysis and mask files, deterministic `LooseFeatures` matching and homography fitting, keyed per-photo/per-plate registration rows, threshold settings, native-photo job sequencing, and re-registration of following photos on a new wide plate. The nine SC2 boundary tests and five outcome unit cases pass; C6(a) is held structurally as planned. The frontend build, targeted Clippy, formatting and typecheck pass. The one full gate run had sandbox framework failures (`psm-apple-engine` Core Image and `psm-illustrate` Vision), the known `/bin/ps` restriction in `cr18_smooth_updates`, and concurrent-suite timing failures; affected non-framework files passed in isolated reruns. The lone UI split-grid timing failure passed its isolated rerun. Assumptions: a deterministic local colour-corner descriptor and in-tree least-squares solver; photo analysis is re-rendered from the engine; the active set supplies the current wide plate because SC1 has no persisted photo-to-set association. Files beyond the plan's expected list are `integrations/src/lib.rs` and `infra/src/sqlite/develop.rs` for construction/arrival wiring, plus `cr32_query_plans.rs` and `p01_storage_identity.rs` for the inherited table-enumeration tests. No intention deviation; the set-affinity limitation is carried to review.
+
+**2026-12-21 — opus, review r1: APPROVED_WITH_NOTES.** Perimeter: `git show --stat 9cd41cee` = the handoff's 24 paths;
+the four outside the plan's list (`integrations/src/lib.rs`, `infra/src/sqlite/develop.rs` for wiring and the arrival
+queue; `cr32_query_plans.rs`, `p01_storage_identity.rs` for the new table) are disclosed deviations under the perimeter
+rule; the develop job lives in `develop/mod.rs` (disclosed). Checks (reviewer run, tree `9cd41cee` + runner commits):
+`--test suite -- native::sc2_registration:: p01_storage_identity:: cr32_query_plans::` 51/51; `cargo test --workspace
+--no-fail-fast` every crate green, the suite 2,995 passed / 42 failed, all in the known camera and isolated-process
+modules (p48, p49, p50, p51b, p53, p54, p55, p57, p60, p63, ucn_settings_log), those 11 modules 118/118 run alone;
+clippy `-D warnings`, fmt, typecheck green. Verified correct: `registration_outcome` is MC-SR8 §2's first-match order
+with the five C2 rows at their exact boundaries; registration runs on both analysis renditions with features outside
+both masks dilated by 2 % of the long edge (summed-area box), RANSAC at `reproj_px` / `iterations` with an xorshift seed
+from FNV of the two analysis keys, least-squares refinement on the inliers, `h` plate → photo; the stored `key` carries
+both analysis keys, the source ids/versions and the thresholds, so a threshold change gives a new key and a re-run
+(C4(a)); `plate_registrations` from an idempotent ensure with PK `(photo_id, plate_id)`; plate analysis and mask PNGs
+named per master plan §4.5; a new wide plate queues `following` native photos only (C7(a) asserts the pinned row is
+unchanged); `studio_get` is untouched by outcomes (C5(b)); the feature sources are a `Vec<Box<dyn FeatureSource>>`
+(C6(a) structural). Each row's test observes its outcome at the named boundary and fails on a wrong one (C1(a) checks
+all four mapped corners against the known warp). Assumptions: none contradicts the book; the active-set choice is
+reported to the owner. H1–H8 hold (H7 grep clean; no Apple framework outside `apple-engine`). Notes → backlog (5).
