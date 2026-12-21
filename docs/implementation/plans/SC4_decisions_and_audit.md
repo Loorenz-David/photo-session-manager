@@ -8,7 +8,7 @@ depends_on: [SC3_finders_and_methods]
 ---
 # SC4 — Decisions and the audit (book `10M` MC-SR10 §1–§6; R-N6; `10L` SRS2–SRS4, SRS6, SR17, MC-SR4; M-SR3, M-SR4, M-SR11; amended N14)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus — implement r1; handoff `handoffs/implementer/handoff_SC4_decisions_and_audit_implement_r1.md`)
+**Tracker:** APPROVED (2026-12-21, opus — review r1 APPROVED_WITH_NOTES; handoff `handoffs/reviewer/handoff_SC4_decisions_and_audit_review_r1.md`)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC3_finders_and_methods.md` reads APPROVED.)
@@ -217,3 +217,25 @@ radius 60 on the textured floor, C1(b)'s exposure +50).
 `infra/imaging/studio/methods.rs` (half conversions shared with `pixels.rs`); `CLEANUP_OFF` made public;
 `cleanup_enable` takes `at` (it queues the job); `DevelopJobHooks` gains `refresh`. No red baseline captured (tests
 written with the code).
+
+### 2026-12-21 — review r1 (opus): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `fb01ac86` touches exactly the 38 paths the handoff declares (the handoff itself in
+`c4a84357`). Checks (reviewer run, tree `7c0c215a`, code = `fb01ac86`): `native::sc4_decisions::` 8/8; `native::`,
+`p01_storage_identity::`, `cr32_query_plans::` and the `studio` modules 248/248; `psm-core --lib` 396, `psm-infra --lib`
+29, `psm-integrations --lib` 202, `psm-desktop --lib` 203 (C8(a) included); clippy `-D warnings`, fmt, typecheck green;
+UI `src/lib/query` + `src/services` 29/29. The implementer's full-suite stamp stands. Every row read against its code:
+`decision_key` hashes one struct holding all MC-SR10 §1 members plus L3's (C1(a) changes 16 in turn, 17 distinct keys);
+`column_shift` interpolates, clamps beyond the outer feet and rounds half away from zero (C3(a) also checks 22.5 → 23);
+`gap_per_foot` gives no foot for a non-roller role (C3(c)); `zone` = square dilation by `ceil(1 %)` ∪ the inclusive band
+(C6(a) compares every pixel of a 1,100 × 250 window and the area); the audit's checks (i)/(ii) compare bit for bit against
+the same render's uncleaned copy and name the failure (C5(a) unit, C5(b)); the render path applies regions → shift →
+strip → contact shadow (density 0 skipped) between `develop` and `finish`, audits only outputs, keeps one frame before
+`finish` (L15) and takes the plain path when the decisions write no pixel (PC-3, C2(b) byte-identical); the decision file
+is used only when its SHA-256 equals the spec's clean-up (L7); an output-time drop keeps `result_hash` and adds
+`outside_zone`, so `effective` stays `"off"` and a re-queued job for the same key returns early (the drop persists); an
+untrusted mask withholds the mask input and the fake engine weights Subject layers by the mask, so C3(d)'s layer
+assertion discriminates. H2, H4 (a crash between file and row is repaired by the next run), H7 (grep clean), H8
+(`cleanup_get` is one service call) hold. No assumption contradicts 10M/10L.
+**Notes** (backlog): the output-time rename in `NativeOutputs::output` has no test; previews are not audited, so a leaky
+method shows a cleaned preview until an output runs; `cleanup_enable(off)` does not re-resolve (SC6 must); new
+`Cleanup…` symbols outside the §4.3 registry; the job's audit seed differs from the renders'.
