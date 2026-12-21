@@ -63,6 +63,18 @@ export type CleanupView = CleanupViewDto_Serialize;
 /** SC4 `cleanup_get` (READ, `qk.cleanup(photoId)`; `develop_changed` invalidates it). */
 export async function cleanupGet(photoId: number): Promise<CleanupView> { return unwrap(await commands.cleanupGet(photoId)); }
 
+/** Remember whether this set evens its background. */
+export async function studioSetEvenBackground(on: boolean): Promise<StudioView> { return unwrap(await commands.studioSetEvenBackground(on)); }
+
+/** Set the linear RGB reference white used by evening. */
+export async function studioSetReferenceWhite(value: [number, number, number]): Promise<StudioView> { return unwrap(await commands.studioSetReferenceWhite(value)); }
+
+/** Replace the wide plate's automatic outline with the photographer's points. */
+export async function studioSetOutline(points: [number, number][]): Promise<StudioView> { return unwrap(await commands.studioSetOutline(points)); }
+
+/** Override the set's evening switch for one photo; null follows the set again. */
+export async function cleanupSetEvening(photoId: number, on: boolean | null): Promise<CleanupView> { return unwrap(await commands.cleanupSetEvening(photoId, on)); }
+
 /** `studio_changed`: a set, the wide plate or the arm changed. */
 export async function onStudioChanged(handler: () => void): Promise<UnlistenFn> {
   return listen('studio_changed', () => handler());

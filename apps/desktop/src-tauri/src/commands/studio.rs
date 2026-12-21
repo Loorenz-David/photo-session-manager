@@ -31,6 +31,9 @@ pub struct StudioSetDto {
     pub active: bool,
     /// SC3: the methods tried per region, in order (`["surround"]` by default).
     pub methods: Vec<String>,
+    pub set_region: Option<Vec<[f64; 2]>>,
+    pub reference_white: [f64; 3],
+    pub even_background: bool,
 }
 
 impl From<StudioSet> for StudioSetDto {
@@ -40,6 +43,9 @@ impl From<StudioSet> for StudioSetDto {
             name: set.name,
             active: set.active,
             methods: set.methods,
+            set_region: set.set_region,
+            reference_white: set.reference_white,
+            even_background: set.even_background,
         }
     }
 }
@@ -411,6 +417,8 @@ pub struct CleanupViewDto {
     #[specta(type = specta_typescript::Number)]
     pub photo_id: i64,
     pub enabled: bool,
+    pub even_override: Option<bool>,
+    pub evening: bool,
     pub status: Option<String>,
     pub reasons: Vec<String>,
     pub found: Vec<CleanupFoundDto>,
@@ -422,6 +430,8 @@ impl From<CleanupView> for CleanupViewDto {
         Self {
             photo_id: view.photo_id,
             enabled: view.enabled,
+            even_override: view.even_override,
+            evening: view.evening,
             status: view.status.map(|s| s.as_str().to_owned()),
             reasons: view
                 .reasons
@@ -463,6 +473,53 @@ pub async fn cleanup_get(
     run(&state, move |service| service.cleanup_get(photo_id.0))
         .await
         .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn studio_set_even_background(
+    state: State<'_, AppState>,
+    on: bool,
+) -> Result<StudioViewDto, CommandError> {
+    run(&state, move |service| service.set_even_background(on))
+        .await
+        .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn studio_set_reference_white(
+    state: State<'_, AppState>,
+    value: [f64; 3],
+) -> Result<StudioViewDto, CommandError> {
+    run(&state, move |service| service.set_reference_white(value))
+        .await
+        .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn studio_set_outline(
+    state: State<'_, AppState>,
+    points: Vec<[f64; 2]>,
+) -> Result<StudioViewDto, CommandError> {
+    run(&state, move |service| service.set_outline(points))
+        .await
+        .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn cleanup_set_evening(
+    state: State<'_, AppState>,
+    photo_id: CommandId,
+    on: Option<bool>,
+) -> Result<CleanupViewDto, CommandError> {
+    run(&state, move |service| {
+        service.cleanup_set_evening(photo_id.0, on)
+    })
+    .await
+    .map(Into::into)
 }
 
 /// `cleanup_unmark(photo_id, index)` (ACTION): removes the photo's mark at `index`.

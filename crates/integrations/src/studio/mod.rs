@@ -41,8 +41,9 @@ use psm_infra::{
         features::LooseFeatures,
         finders::{ColourFinder, ShapeFinder},
         methods::SurroundMethod,
-        pixels::{FramePlan, apply_decisions, frame_shifts, strip_of},
+        pixels::{FramePlan, apply_decisions, frame_shifts, shadow_ratio, strip_of},
         register::register,
+        set_region::{carry, find_set_region},
     },
     paths::AppPaths,
     settings_file::Settings,
@@ -285,6 +286,11 @@ fn decisions_of(
     methods: &[Arc<dyn StudioMethod>],
     studio: &psm_core::domain::studio::StudioSettings,
     wide_plate: Option<DecidedRegistration>,
+    set_region: Option<Region>,
+    evening: bool,
+    reference_white: [f64; 3],
+    surface: [f64; 6],
+    shadow_hash: String,
 ) -> Decisions {
     let (aw, ah) = (image.width, image.height);
     let untrusted = mask_untrusted(subject, &studio.mask);
@@ -410,12 +416,42 @@ fn decisions_of(
     }
     let _ = full_h;
     let zone = zone(aw, ah, &region_list(&regions), zone_band);
+    let mut summed = vec![0u32; (aw as usize + 1) * (ah as usize + 1)];
+    for y in 0..ah as usize {
+        for x in 0..aw as usize {
+            let stride = aw as usize + 1;
+            summed[(y + 1) * stride + x + 1] = u32::from(subject.pixels[y * aw as usize + x] != 0)
+                + summed[y * stride + x + 1]
+                + summed[(y + 1) * stride + x]
+                - summed[y * stride + x];
+        }
+    }
+    let radius = (f64::from(aw.max(ah)) * 0.005).ceil() as u32;
+    let background_zone = if evening || set_region.is_some() {
+        Region::from_fn(aw, ah, |x, y| {
+            let (x0, y0, x1, y1) = (
+                x.saturating_sub(radius) as usize,
+                y.saturating_sub(radius) as usize,
+                (x + radius + 1).min(aw) as usize,
+                (y + radius + 1).min(ah) as usize,
+            );
+            let stride = aw as usize + 1;
+            summed[y1 * stride + x1] + summed[y0 * stride + x0]
+                == summed[y0 * stride + x1] + summed[y1 * stride + x0]
+        })
+    } else {
+        Region::default()
+    };
     reasons.sort();
     reasons.dedup();
     // F7 (MC-SR12 §1, first match).
     let status = if !reasons.is_empty() {
         CleanupStatus::Check
-    } else if regions.iter().any(|r| r.method.is_some()) || !shift.is_empty() {
+    } else if regions.iter().any(|r| r.method.is_some())
+        || !shift.is_empty()
+        || evening
+        || set_region.is_some()
+    {
         CleanupStatus::Applied
     } else {
         CleanupStatus::NoneFound
@@ -438,6 +474,12 @@ fn decisions_of(
         piece,
         band,
         zone,
+        background_zone,
+        set_region,
+        evening,
+        reference_white,
+        shadow_hash,
+        surface,
         status,
         reasons,
     }
@@ -451,6 +493,7 @@ fn region_list(regions: &[DecidedRegion]) -> Vec<Region> {
 /// `Ok(true)` when the audit passed (`frame` then holds the cleaned pixels), `Ok(false)` when it
 /// failed (`frame` then holds the uncleaned pixels again). Only one of the two frames outlives
 /// the call (L15).
+#[allow(clippy::too_many_arguments)] // The render boundary keeps the decided inputs distinct from render inputs.
 pub fn apply_and_audit(
     frame: &mut LinearFrame,
     decisions: &Decisions,
@@ -459,9 +502,19 @@ pub fn apply_and_audit(
     subject: &Mask,
     seed: u64,
     max_texture: f64,
+    shadow: &[u16],
 ) -> Result<bool> {
     let source = frame.clone();
-    let plan = apply_decisions(frame, decisions, methods, image, subject, seed, max_texture)?;
+    let plan = apply_decisions(
+        frame,
+        decisions,
+        methods,
+        image,
+        subject,
+        seed,
+        max_texture,
+        shadow,
+    )?;
     match audit(frame, &source, &plan) {
         Ok(()) => Ok(true),
         Err(failure) => {
@@ -555,7 +608,11 @@ pub fn decide_photo(
         max_texture: studio.surround.max_texture,
         mask_trust: studio.mask.clone(),
         marks: row.marks.clone(),
-        evening: false,
+        evening: psm_core::mechanisms::studio_cleanup::effective_evening(
+            row.even_override,
+            None,
+            set.even_background,
+        ),
         preset: shot_preset(store, &photo, now)?,
     };
     let key = decision_key(&key_inputs);
@@ -582,6 +639,46 @@ pub fn decide_photo(
         &spec.recipe.analysis_key,
     )?;
     let info = inputs.engine.raw_info(&spec.raw)?;
+    let set_region = if key_inputs.preset.set_extension {
+        if let (Some(points), Some(reg)) = (set.set_region.as_deref(), wide_plate.as_ref()) {
+            if let Some(psm_core::domain::studio::RegistrationOutcome::Registered { h, .. }) =
+                &reg.outcome
+            {
+                let plate = plates
+                    .iter()
+                    .find(|p| p.id == reg.plate_id)
+                    .ok_or_else(|| Error::NotFound(format!("plate {}", reg.plate_id)))?;
+                let plate_raw = PlateFiles(inputs.paths.clone()).path(&plate.file);
+                let plate_info = inputs.engine.raw_info(&plate_raw)?;
+                let (pw, ph) = plate_info.preview_size();
+                let plate_key = analysis_key(&plate.raw_hash, &inputs.engine.identity()?, [pw, ph]);
+                let plate_image = PlateFiles(inputs.paths.clone())
+                    .read_analysis(plate, hash12(&plate_key))?
+                    .ok_or_else(|| Error::InvalidData("wide plate analysis is missing".into()))?
+                    .0;
+                Some(carry(
+                    points,
+                    *h,
+                    [plate_image.width, plate_image.height],
+                    [image.width, image.height],
+                ))
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    let shadow = shadow_ratio(&image, &subject, set_region.as_ref());
+    let shadow_bytes = files.write_shadow(
+        &raw,
+        hash12(&key),
+        image.width,
+        image.height,
+        &shadow.ratios,
+    )?;
     let mut decisions = decisions_of(
         &key,
         &image,
@@ -593,7 +690,18 @@ pub fn decide_photo(
         inputs.methods,
         studio,
         wide_plate,
+        set_region,
+        key_inputs.evening,
+        set.reference_white,
+        shadow.surface,
+        sha256_hex(&shadow_bytes),
     );
+    if key_inputs.preset.set_extension && wide.is_some() && decisions.set_region.is_none() {
+        decisions.reasons.push(CheckReason::SetRegionUnknown);
+        decisions.reasons.sort();
+        decisions.reasons.dedup();
+        decisions.status = CleanupStatus::Check;
+    }
     if decisions.writes_pixels() {
         // F9 (L6, L15): the after-arrival run at full resolution, admitted as an output is.
         if !admits(0, estimate_peak_bytes(info.width, info.height)) {
@@ -616,6 +724,7 @@ pub fn decide_photo(
             &subject,
             seed_of(&key),
             studio.surround.max_texture,
+            &shadow.ratios,
         )?;
         drop(frame);
         if !passed {
@@ -675,6 +784,7 @@ pub struct CleanupRender {
     pub image: AnalysisRendition,
     pub subject: Mask,
     pub max_texture: f64,
+    pub shadow: Vec<u16>,
 }
 
 /// L7: `None` for a spec whose clean-up is `"off"`. Otherwise the photo's decision file, used
@@ -723,11 +833,25 @@ pub fn cleanup_render(
         )
     };
     let max_texture = Settings::open(paths)?.studio.surround.max_texture;
+    let shadow = if decisions.writes_pixels() {
+        let (shadow, shadow_bytes) = files
+            .read_shadow(&raw, hash12(&key))?
+            .ok_or_else(|| Error::InvalidData(format!("photo {photo_id}: shadow field missing")))?;
+        if sha256_hex(&shadow_bytes) != decisions.shadow_hash {
+            return Err(Error::InvalidData(format!(
+                "photo {photo_id}: shadow field changed"
+            )));
+        }
+        shadow
+    } else {
+        Vec::new()
+    };
     Ok(Some(CleanupRender {
         decisions,
         image,
         subject,
         max_texture,
+        shadow,
     }))
 }
 
@@ -786,6 +910,21 @@ impl JobHandler for PlateCopyJob {
                     .write_analysis(&plate, hash12(&key), &rendition, &mask)?;
             }
         }
+        // A new plate owns new coordinates: replace the old outline, even if this one has no
+        // connected white set. The person can draw the outline later.
+        let outline = if let (Ok(info), Ok(identity)) =
+            (self.engine.raw_info(&target), self.engine.identity())
+        {
+            let (w, h) = info.preview_size();
+            let key = analysis_key(&plate.raw_hash, &identity, [w, h]);
+            self.files
+                .read_analysis(&plate, hash12(&key))?
+                .and_then(|(image, _)| find_set_region(&image))
+        } else {
+            None
+        };
+        self.studio
+            .studio_set_outline(plate.set_id, outline.as_deref())?;
         // A new wide plate causes only following native photos to be registered to it.
         self.studio.queue_following_registrations(id, now)?;
         Ok(())

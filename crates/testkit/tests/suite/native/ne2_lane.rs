@@ -72,6 +72,12 @@ fn plant_decisions(app: &TestApp, photo: i64, raw: &Path) -> String {
         piece: Region::default(),
         band: Region::default(),
         zone: Region::default(),
+        background_zone: Region::default(),
+        set_region: None,
+        evening: false,
+        reference_white: [0.9; 3],
+        shadow_hash: String::new(),
+        surface: [0.9, 0.0, 0.0, 0.0, 0.0, 0.0],
         status: CleanupStatus::NoneFound,
         reasons: Vec::new(),
     };

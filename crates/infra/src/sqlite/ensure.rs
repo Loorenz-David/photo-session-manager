@@ -1009,5 +1009,11 @@ pub fn ensure_studio_tables(conn: &Connection) -> rusqlite::Result<()> {
             )?;
         }
     }
+    if !has_column(conn, "photo_cleanup", "even_override")? {
+        conn.execute(
+            "ALTER TABLE photo_cleanup ADD COLUMN even_override INTEGER",
+            [],
+        )?;
+    }
     Ok(())
 }

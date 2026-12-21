@@ -17,8 +17,8 @@ use psm_core::{
             RenderPurpose,
         },
         studio::{
-            CheckReason, CleanupStatus, ColourParams, LocationParams, PhotoCleanup, Region,
-            RollerKindDraft, RollerParams,
+            CheckReason, CleanupPreset, CleanupStatus, ColourParams, LocationParams, PhotoCleanup,
+            Region, RollerKindDraft, RollerParams,
         },
     },
     mechanisms::{
@@ -599,6 +599,30 @@ fn sc4_c5a_a_write_outside_the_zone_drops_the_clean_up() {
 /// C2(a)'s scene in a set with a wide plate; the photo and the plate's RAW.
 fn with_plate() -> (TestApp, i64, String, String) {
     let a = app();
+    // SC5 projection L5: this SC4 roller fixture has no set extension, so its Applied outcome
+    // continues to measure only the rebuilt roller and the piece shift.
+    {
+        use psm_core::services::templates::TemplatesService;
+        use psm_infra::imaging::ImageOpsImpl;
+        let templates = TemplatesService::new(
+            a.store(),
+            a.clock.as_ref(),
+            &ImageOpsImpl,
+            a.app.paths.root.join("templates"),
+        );
+        let template = templates.create("Table").unwrap();
+        let template = templates.container_add(template.id, None).unwrap();
+        templates
+            .container_cleanup_set(
+                template.containers[0].id,
+                Some(CleanupPreset {
+                    rollers: true,
+                    set_extension: false,
+                    margins: None,
+                }),
+            )
+            .unwrap();
+    }
     add_kind(&a, "Violet roller", 280.0, 30.0);
     let s = session(&a, "SC4-PLATE");
     studio(&a).arm(s).unwrap();

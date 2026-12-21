@@ -37,9 +37,11 @@ pub struct FramePlan {
     pub width: u32,
     pub height: u32,
     aw: u32,
+    ah: u32,
     piece: Vec<bool>,
     band: Vec<bool>,
     zone: Vec<bool>,
+    background_zone: Vec<bool>,
     shifts: Vec<u32>,
     shifting: bool,
     ax: Vec<u32>,
@@ -64,9 +66,11 @@ impl FramePlan {
             width,
             height,
             aw,
+            ah,
             piece: bitmap(piece, aw, ah),
             band: bitmap(band, aw, ah),
             zone: bitmap(zone, aw, ah),
+            background_zone: vec![false; aw as usize * ah as usize],
             shifting: shifts.iter().any(|&s| s > 0),
             shifts,
             ax: (0..width)
@@ -97,6 +101,13 @@ impl FramePlan {
     }
     pub fn zone(&self, x: u32, y: u32) -> bool {
         self.at(&self.zone, x, y)
+    }
+    pub fn background_zone(&self, x: u32, y: u32) -> bool {
+        self.at(&self.background_zone, x, y)
+    }
+    pub fn with_background_zone(mut self, region: &Region) -> Self {
+        self.background_zone = bitmap(region, self.aw, self.ah);
+        self
     }
     fn band(&self, x: u32, y: u32) -> bool {
         self.at(&self.band, x, y)
@@ -132,7 +143,9 @@ impl FramePlan {
     /// MC-SR10 §6 (i): what the clean-up may change — the zone and, when the piece moved, its old
     /// and its shifted area.
     pub fn exempt(&self, x: u32, y: u32) -> bool {
-        self.zone(x, y) || (self.shifting && (self.piece(x, y) || self.shifted_piece(x, y)))
+        self.zone(x, y)
+            || self.background_zone(x, y)
+            || (self.shifting && (self.piece(x, y) || self.shifted_piece(x, y)))
     }
 }
 
@@ -319,6 +332,482 @@ pub fn frame_plan(decisions: &Decisions, width: u32, height: u32) -> FramePlan {
         &decisions.zone,
         frame_shifts(&decisions.shift, decisions.full_size[0], width),
     )
+    .with_background_zone(&decisions.background_zone)
+}
+
+/// A fitted floor surface and the blurred shadow ratio at analysis size. The surface uses
+/// `[1,x,y,x²,xy,y²]` with x and y as fractions of the frame.
+pub struct ShadowField {
+    pub width: u32,
+    pub height: u32,
+    pub surface: [f64; 6],
+    pub ratios: Vec<u16>, // 0..1.2 encoded as 0..65535
+}
+
+fn srgb_linear(byte: u8) -> f64 {
+    let c = f64::from(byte) / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn basis(x: f64, y: f64) -> [f64; 6] {
+    [1.0, x, y, x * x, x * y, y * y]
+}
+fn surface_at(coef: &[f64; 6], x: f64, y: f64) -> f64 {
+    coef.iter()
+        .zip(basis(x, y))
+        .map(|(a, b)| a * b)
+        .sum::<f64>()
+        .max(0.01)
+}
+
+fn fit_surface(samples: &[[f64; 3]]) -> [f64; 6] {
+    let mut m = [[0.0; 7]; 6];
+    for &[x, y, v] in samples {
+        let b = basis(x, y);
+        for (i, row) in m.iter_mut().enumerate() {
+            for (j, cell) in row.iter_mut().take(6).enumerate() {
+                *cell += b[i] * b[j];
+            }
+            row[6] += b[i] * v;
+        }
+    }
+    for (i, row) in m.iter_mut().enumerate() {
+        row[i] += 1e-8;
+    }
+    for i in 0..6 {
+        let pivot = (i..6)
+            .max_by(|&a, &b| m[a][i].abs().total_cmp(&m[b][i].abs()))
+            .unwrap();
+        m.swap(i, pivot);
+        let d = m[i][i];
+        if d.abs() < 1e-12 {
+            return [0.9, 0.0, 0.0, 0.0, 0.0, 0.0];
+        }
+        for cell in m[i].iter_mut().skip(i) {
+            *cell /= d;
+        }
+        let pivot_row = m[i];
+        for (k, row) in m.iter_mut().enumerate() {
+            if k == i {
+                continue;
+            }
+            let f = row[i];
+            for (cell, pivot_cell) in row.iter_mut().zip(pivot_row).skip(i) {
+                *cell -= f * pivot_cell;
+            }
+        }
+    }
+    std::array::from_fn(|i| m[i][6])
+}
+
+/// MC-SR10 §7, N14: the only first-build shadow path. A robust second-order fit rejects cast
+/// shadows once, then the ratio is Gaussian-blurred at σ=4 and clamped to 0..1.2.
+pub fn shadow_ratio(
+    image: &AnalysisRendition,
+    subject: &Mask,
+    set: Option<&Region>,
+) -> ShadowField {
+    let (w, h) = (image.width as usize, image.height as usize);
+    let n = w * h;
+    let luma: Vec<f64> = image
+        .pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| {
+            0.2126 * srgb_linear(p[0]) + 0.7152 * srgb_linear(p[1]) + 0.0722 * srgb_linear(p[2])
+        })
+        .collect();
+    let stride = (w.max(h) / 320).clamp(1, 16);
+    let mut samples = Vec::new();
+    for y in (0..h).step_by(stride) {
+        for x in (0..w).step_by(stride) {
+            let i = y * w + x;
+            if subject.pixels.get(i).copied().unwrap_or(255) == 0
+                && set.is_none_or(|r| r.contains(x as u32, y as u32))
+            {
+                samples.push([
+                    x as f64 / w.max(1) as f64,
+                    y as f64 / h.max(1) as f64,
+                    *luma.get(i).unwrap_or(&0.9),
+                ]);
+            }
+        }
+    }
+    let first = if samples.len() >= 6 {
+        fit_surface(&samples)
+    } else {
+        [0.9, 0.0, 0.0, 0.0, 0.0, 0.0]
+    };
+    let retained: Vec<_> = samples
+        .iter()
+        .copied()
+        .filter(|s| s[2] / surface_at(&first, s[0], s[1]) >= 0.9)
+        .collect();
+    let fit = if retained.len() >= 6 {
+        fit_surface(&retained)
+    } else {
+        first
+    };
+    let raw: Vec<f64> = (0..n)
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            (luma.get(i).copied().unwrap_or(0.0)
+                / surface_at(&fit, x as f64 / w.max(1) as f64, y as f64 / h.max(1) as f64))
+            .clamp(0.0, 1.2)
+        })
+        .collect();
+    let kernel: Vec<f64> = (-12i32..=12)
+        .map(|d| (-(f64::from(d * d)) / 32.0).exp())
+        .collect();
+    let total: f64 = kernel.iter().sum();
+    let mut horizontal = vec![0.0; n];
+    for y in 0..h {
+        for x in 0..w {
+            horizontal[y * w + x] = kernel
+                .iter()
+                .enumerate()
+                .map(|(k, weight)| {
+                    let xx = (x as isize + k as isize - 12).clamp(0, w.saturating_sub(1) as isize)
+                        as usize;
+                    weight * raw[y * w + xx]
+                })
+                .sum::<f64>()
+                / total;
+        }
+    }
+    let ratios = (0..n)
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let ratio = kernel
+                .iter()
+                .enumerate()
+                .map(|(k, weight)| {
+                    let yy = (y as isize + k as isize - 12).clamp(0, h.saturating_sub(1) as isize)
+                        as usize;
+                    weight * horizontal[yy * w + x]
+                })
+                .sum::<f64>()
+                / total;
+            (ratio.clamp(0.0, 1.2) / 1.2 * 65535.0).round() as u16
+        })
+        .collect();
+    ShadowField {
+        width: image.width,
+        height: image.height,
+        surface: fit,
+        ratios,
+    }
+}
+
+fn luma(rgb: [f64; 3]) -> f64 {
+    0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+}
+
+/// Even the open background and the rebuilt floor by flat-field division. The frame's own
+/// exposure, colour balance, grain and shadow remain in the numerator.
+pub fn even_background(
+    frame: &mut LinearFrame,
+    plan: &FramePlan,
+    _subject: &Mask,
+    decisions: &Decisions,
+) {
+    let (w, h) = (frame.width, frame.height);
+    let (aw, ah) = (plan.aw as usize, plan.ah as usize);
+    let mut summed = vec![0u32; (aw + 1) * (ah + 1)];
+    for y in 0..ah {
+        for x in 0..aw {
+            summed[(y + 1) * (aw + 1) + x + 1] = u32::from(plan.piece[y * aw + x])
+                + summed[y * (aw + 1) + x + 1]
+                + summed[(y + 1) * (aw + 1) + x]
+                - summed[y * (aw + 1) + x];
+        }
+    }
+    let radius = (f64::from(plan.aw.max(plan.ah)) * 0.005).ceil() as usize;
+    let mut near_piece = vec![false; aw * ah];
+    for y in 0..ah {
+        for x in 0..aw {
+            let (x0, y0, x1, y1) = (
+                x.saturating_sub(radius),
+                y.saturating_sub(radius),
+                (x + radius + 1).min(aw),
+                (y + radius + 1).min(ah),
+            );
+            near_piece[y * aw + x] = summed[y1 * (aw + 1) + x1] + summed[y0 * (aw + 1) + x0]
+                > summed[y0 * (aw + 1) + x1] + summed[y1 * (aw + 1) + x0];
+        }
+    }
+    let mut roller = vec![false; aw * ah];
+    for region in &decisions.regions {
+        for run in &region.region.runs {
+            if run[0] as usize >= ah {
+                continue;
+            }
+            for x in run[1]..run[2].min(plan.aw) {
+                roller[run[0] as usize * aw + x as usize] = true;
+            }
+        }
+    }
+    let reference = luma(decisions.reference_white);
+    let float = matches!(&frame.pixels, LinearPixels::Rgba16Float(_));
+    let (pixels, _) = words_mut(frame);
+    for y in 0..h {
+        for x in 0..w {
+            if plan.piece_now(x, y) || !(plan.background_zone(x, y) || plan.zone(x, y)) {
+                continue;
+            }
+            let i_analysis = plan.analysis_index(x, y);
+            // The 0.5% ring stays protected, while accepted roller regions and the vacated strip
+            // receive the same evening as the open floor.
+            if near_piece[i_analysis] && !roller[i_analysis] && !plan.vacated(x, y) {
+                continue;
+            }
+            let f = surface_at(
+                &decisions.surface,
+                f64::from(x) / f64::from(w.max(1)),
+                f64::from(y) / f64::from(h.max(1)),
+            );
+            let factor = reference / f;
+            let i = ((y * w + x) * 4) as usize;
+            for word in &mut pixels[i..i + 3] {
+                let value = if float {
+                    half_to_f64(*word)
+                } else {
+                    f64::from(*word) / 65535.0
+                };
+                *word = if float {
+                    f64_to_half((value * factor).max(0.0))
+                } else {
+                    (value * factor * 65535.0).round().clamp(0.0, 65535.0) as u16
+                };
+            }
+        }
+    }
+}
+
+/// Replace the off-set pixels with a rowwise continuation of the nearest in-set floor. A small
+/// deterministic grain comes from the render key; only a dark shadow ratio from the boundary is
+/// carried across the replacement.
+pub fn extend_set(
+    frame: &mut LinearFrame,
+    plan: &FramePlan,
+    set: &Region,
+    shadow: &[u16],
+    surface: &[f64; 6],
+    seed: u64,
+) {
+    let (w, h) = (frame.width, frame.height);
+    let aw = set.width.max(1);
+    let ah = set.height.max(1);
+    let inside: Vec<bool> = (0..h)
+        .flat_map(|y| {
+            (0..w).map(move |x| {
+                let ax = (u64::from(x) * u64::from(aw) / u64::from(w.max(1))) as u32;
+                let ay = (u64::from(y) * u64::from(ah) / u64::from(h.max(1))) as u32;
+                set.contains(ax, ay) && !plan.piece_now(x, y)
+            })
+        })
+        .collect();
+    let mut nearest = vec![None; w as usize * h as usize];
+    for y in 0..h as usize {
+        let mut last = None;
+        for x in 0..w as usize {
+            if inside[y * w as usize + x] {
+                last = Some(x);
+            }
+            nearest[y * w as usize + x] = last;
+        }
+        last = None;
+        for x in (0..w as usize).rev() {
+            if inside[y * w as usize + x] {
+                last = Some(x);
+            }
+            let i = y * w as usize + x;
+            if let Some(rx) = last
+                && nearest[i].is_none_or(|lx| rx - x < x - lx)
+            {
+                nearest[i] = Some(rx);
+            }
+        }
+    }
+    let float = matches!(&frame.pixels, LinearPixels::Rgba16Float(_));
+    #[derive(Clone, Copy)]
+    struct Edge {
+        rgb: [f64; 3],
+        ratio: f64,
+        x: f64,
+    }
+    let span = (f64::from(w.max(h)) * 0.02).ceil() as u32;
+    let source = words(frame).0;
+    let mut edges = vec![[None, None]; h as usize];
+    for row in 0..h {
+        for side in 0..2usize {
+            let edge_x = nearest[(row * w + if side == 0 { 0 } else { w - 1 }) as usize];
+            let Some(edge_x) = edge_x else {
+                continue;
+            };
+            let x0 = if side == 0 {
+                edge_x as u32
+            } else {
+                (edge_x as u32).saturating_sub(span)
+            };
+            let x1 = if side == 0 {
+                (edge_x as u32).saturating_add(span).min(w - 1)
+            } else {
+                edge_x as u32
+            };
+            let mut rgb = [0.0; 3];
+            let mut ratio = 0.0;
+            let mut count = 0.0;
+            let mut mean_x = 0.0;
+            for sx in x0..=x1 {
+                if !inside[(row * w + sx) as usize] {
+                    continue;
+                }
+                let i = ((row * w + sx) * 4) as usize;
+                for c in 0..3 {
+                    rgb[c] += if float {
+                        half_to_f64(source[i + c])
+                    } else {
+                        f64::from(source[i + c]) / 65535.0
+                    };
+                }
+                let bx = (u64::from(sx) * u64::from(aw) / u64::from(w.max(1))) as usize;
+                let by = (u64::from(row) * u64::from(ah) / u64::from(h.max(1))) as usize;
+                ratio +=
+                    f64::from(*shadow.get(by * aw as usize + bx).unwrap_or(&54612)) / 65535.0 * 1.2;
+                mean_x += f64::from(sx);
+                count += 1.0;
+            }
+            if count > 0.0 {
+                edges[row as usize][side] = Some(Edge {
+                    rgb: rgb.map(|v| v / count),
+                    ratio: (ratio / count).max(0.01),
+                    x: mean_x / count,
+                });
+            }
+        }
+    }
+    let (pixels, _) = words_mut(frame);
+    for y in 0..h {
+        for x in 0..w {
+            if !plan.background_zone(x, y) || plan.piece_now(x, y) {
+                continue;
+            }
+            let (ax, ay) = (
+                (u64::from(x) * u64::from(aw) / u64::from(w.max(1))) as u32,
+                (u64::from(y) * u64::from(ah) / u64::from(h.max(1))) as u32,
+            );
+            if set.contains(ax, ay) {
+                continue;
+            }
+            let sy = if nearest[(y * w + x) as usize].is_some() {
+                y
+            } else {
+                (0..h)
+                    .filter(|&yy| nearest[(yy * w + x) as usize].is_some())
+                    .min_by_key(|&yy| yy.abs_diff(y))
+                    .unwrap_or(y)
+            };
+            let Some(sx) = nearest[(sy * w + x) as usize].map(|v| v as u32) else {
+                continue;
+            };
+            let side = usize::from(x > sx);
+            let Some(edge) = edges[sy as usize][side] else {
+                continue;
+            };
+            let dst = ((y * w + x) * 4) as usize;
+            let ratio = edge.ratio;
+            // A small value above one is ordinary floor grain in this analysis rendition; reserve
+            // bright-patch suppression for a clearly over-bright S.
+            let shade = ratio.min(1.1);
+            let source_f = surface_at(
+                surface,
+                edge.x / f64::from(w.max(1)),
+                f64::from(sy) / f64::from(h.max(1)),
+            );
+            let target_f = surface_at(
+                surface,
+                f64::from(x) / f64::from(w.max(1)),
+                f64::from(y) / f64::from(h.max(1)),
+            );
+            let hash = (seed
+                ^ (u64::from(x).wrapping_mul(0x9E3779B97F4A7C15))
+                ^ u64::from(y).wrapping_mul(0xBF58476D1CE4E5B9))
+            .rotate_left(17);
+            let grain = 1.0 + ((hash & 1023) as f64 / 1023.0 - 0.5) * 0.01;
+            for c in 0..3 {
+                let value = edge.rgb[c];
+                // Divide out the boundary's shadow once, continue the fitted floor, then put that
+                // same shadow back only where S<1. A bright patch (S>1) is not propagated.
+                let v = (value / ratio * (target_f / source_f) * shade * grain).max(0.0);
+                pixels[dst + c] = if float {
+                    f64_to_half(v)
+                } else {
+                    (v * 65535.0).round().clamp(0.0, 65535.0) as u16
+                };
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod sc5_tests {
+    use super::*;
+    fn encoded(value: f64) -> u8 {
+        let s = if value <= 0.0031308 {
+            12.92 * value
+        } else {
+            1.055 * value.powf(1.0 / 2.4) - 0.055
+        };
+        (s * 255.0).round() as u8
+    }
+    #[test]
+    fn sc5_c1a_fitted_shadow_ratio_rejects_cast_shadow_and_clamps_bright_patch() {
+        let (w, h) = (256u32, 160u32);
+        let pixels = (0..h)
+            .flat_map(|y| {
+                (0..w).flat_map(move |x| {
+                    let mut value = 0.9 - 0.25 * f64::from(x) / f64::from(w);
+                    if (70..110).contains(&x) && (100..130).contains(&y) {
+                        value *= 0.6;
+                    }
+                    if (170..190).contains(&x) && (30..50).contains(&y) {
+                        value = (value * 1.5).min(1.0);
+                    }
+                    let c = encoded(value);
+                    [c, c, c, 255]
+                })
+            })
+            .collect();
+        let image = AnalysisRendition {
+            width: w,
+            height: h,
+            pixels,
+        };
+        let subject = Mask {
+            width: w,
+            height: h,
+            pixels: vec![0; (w * h) as usize],
+        };
+        let field = shadow_ratio(&image, &subject, None);
+        let at = |x: u32, y: u32| f64::from(field.ratios[(y * w + x) as usize]) / 65535.0 * 1.2;
+        assert!((at(90, 115) - 0.6).abs() <= 0.05, "shadow {}", at(90, 115));
+        assert!(
+            (at(30, 40) - 1.0).abs() <= 0.05,
+            "open floor {}",
+            at(30, 40)
+        );
+        assert!(
+            (at(180, 40) - 1.2).abs() <= 0.01,
+            "bright patch {}",
+            at(180, 40)
+        );
+    }
 }
 
 fn method_of<'a>(
@@ -336,6 +825,7 @@ fn method_of<'a>(
 /// inside the zone only: rebuild regions; shift (with the strip rebuilt); contact shadow. The
 /// regions' methods see the photo's analysis rendition and Subject mask; `seed` comes from the
 /// render key (MC-ND11 §3). Returns the plan the audit checks against.
+#[allow(clippy::too_many_arguments)] // The render boundary passes the decided files and render inputs separately.
 pub fn apply_decisions(
     frame: &mut LinearFrame,
     decisions: &Decisions,
@@ -344,6 +834,7 @@ pub fn apply_decisions(
     subject: &Mask,
     seed: u64,
     max_texture: f64,
+    shadow: &[u16],
 ) -> Result<FramePlan> {
     let [aw, ah] = decisions.analysis_size;
     if analysis.width != aw || analysis.height != ah || subject.width != aw || subject.height != ah
@@ -374,22 +865,28 @@ pub fn apply_decisions(
             rebuild_strip(frame, &plan, method_of(methods, decided)?, &context, &strip);
         }
     }
-    let shadow = &decisions.contact_shadow;
-    if shadow.density > 0.0 {
+    let contact = &decisions.contact_shadow;
+    if contact.density > 0.0 {
         let (sx, sy) = (
             f64::from(frame.width) / f64::from(aw.max(1)),
             f64::from(frame.height) / f64::from(ah.max(1)),
         );
-        let points: Vec<[f64; 2]> = shadow
+        let points: Vec<[f64; 2]> = contact
             .points
             .iter()
             .map(|p| [p[0] * sx, p[1] * sy])
             .collect();
         let radius =
-            shadow.radius_px * f64::from(frame.width) / f64::from(decisions.full_size[0].max(1));
-        contact_shadow(frame, &points, shadow.density, radius, |x, y| {
+            contact.radius_px * f64::from(frame.width) / f64::from(decisions.full_size[0].max(1));
+        contact_shadow(frame, &points, contact.density, radius, |x, y| {
             plan.zone(x, y) && !plan.piece_now(x, y)
         });
+    }
+    if decisions.evening {
+        even_background(frame, &plan, subject, decisions);
+    }
+    if let Some(set) = &decisions.set_region {
+        extend_set(frame, &plan, set, shadow, &decisions.surface, seed);
     }
     Ok(plan)
 }

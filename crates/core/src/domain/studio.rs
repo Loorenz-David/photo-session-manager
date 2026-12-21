@@ -98,7 +98,7 @@ pub struct PlateRegistration {
 pub const DEFAULT_SET_NAME: &str = "Studio";
 
 /// A physical set-up (`studio_sets`). Exactly one set is active.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StudioSet {
     pub id: i64,
     pub name: String,
@@ -107,6 +107,9 @@ pub struct StudioSet {
     pub created_at: i64,
     /// SC3 (MC-SR9 §6, N14): the methods tried per region, in order (default `["surround"]`).
     pub methods: Vec<String>,
+    pub set_region: Option<Vec<[f64; 2]>>,
+    pub reference_white: [f64; 3],
+    pub even_background: bool,
 }
 
 /// `plates.kind`: `wide` (the set's wide plate) or `shot` (reserved, never written: N14).
@@ -810,6 +813,12 @@ pub struct Decisions {
     pub piece: Region,
     pub band: Region,
     pub zone: Region,
+    pub background_zone: Region,
+    pub set_region: Option<Region>,
+    pub evening: bool,
+    pub reference_white: [f64; 3],
+    pub shadow_hash: String,
+    pub surface: [f64; 6],
     pub status: CleanupStatus,
     pub reasons: Vec<CheckReason>,
 }
@@ -818,7 +827,10 @@ impl Decisions {
     /// Whether a render with these decisions changes any pixel (PC-3: none → the clean-up-off
     /// path, the same engine calls and buffers).
     pub fn writes_pixels(&self) -> bool {
-        self.regions.iter().any(|r| r.method.is_some()) || !self.shift.is_empty()
+        self.regions.iter().any(|r| r.method.is_some())
+            || !self.shift.is_empty()
+            || self.evening
+            || self.set_region.is_some()
     }
 }
 
@@ -843,6 +855,7 @@ pub struct PhotoCleanup {
     pub photo_id: i64,
     pub set_id: Option<i64>,
     pub enabled: bool,
+    pub even_override: Option<bool>,
     pub marks: Vec<CleanupMark>,
     pub decision_key: Option<String>,
     /// SHA-256 of the decision file's bytes (the render key's `cleanup`, MC-ND10 §1).
@@ -900,6 +913,8 @@ pub struct CleanupSummary {
 pub struct CleanupView {
     pub photo_id: i64,
     pub enabled: bool,
+    pub even_override: Option<bool>,
+    pub evening: bool,
     pub status: Option<CleanupStatus>,
     pub reasons: Vec<CheckReason>,
     pub found: Vec<CleanupFound>,

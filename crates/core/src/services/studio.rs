@@ -15,7 +15,7 @@ use crate::{
         PlateRegistration, RollerKindDraft, STUDIO_METHODS, StudioSet, StudioView, WidePlate,
     },
     events::AppEvent,
-    mechanisms::studio_cleanup::{ArmState, arm_state, current_plate},
+    mechanisms::studio_cleanup::{ArmState, arm_state, current_plate, effective_evening},
     ports::{clock::Clock, events::EventSink, store::Store, studio::StudioStore},
 };
 
@@ -185,6 +185,8 @@ impl StudioService {
             return Ok(CleanupView {
                 photo_id,
                 enabled: false,
+                even_override: None,
+                evening: false,
                 status: None,
                 reasons: Vec::new(),
                 found: Vec::new(),
@@ -194,9 +196,21 @@ impl StudioService {
         let decided = row.enabled && row.decision_key.is_some();
         let found = if decided { row.found } else { Vec::new() };
         let rebuilt = found.iter().filter(|f| f.method.is_some()).count() as u32;
+        let set = if let Some(id) = row.set_id {
+            self.studio
+                .studio_sets()?
+                .into_iter()
+                .find(|set| set.id == id)
+        } else {
+            None
+        };
+        let evening =
+            set.is_some_and(|set| effective_evening(row.even_override, None, set.even_background));
         Ok(CleanupView {
             photo_id,
             enabled: row.enabled,
+            even_override: row.even_override,
+            evening,
             status: row.status.filter(|_| decided),
             reasons: if decided { row.reasons } else { Vec::new() },
             summary: CleanupSummary {
@@ -206,6 +220,54 @@ impl StudioService {
             },
             found,
         })
+    }
+
+    pub fn set_even_background(&self, on: bool) -> Result<StudioView> {
+        let set = self.active_set()?;
+        self.studio.studio_set_even_background(set.id, on)?;
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    pub fn set_reference_white(&self, value: [f64; 3]) -> Result<StudioView> {
+        if !value.iter().all(|v| v.is_finite() && *v > 0.0 && *v <= 1.0) {
+            return Err(Error::InvalidData(
+                "reference white must be linear RGB in (0, 1]".into(),
+            ));
+        }
+        let set = self.active_set()?;
+        self.studio.studio_set_reference_white(set.id, value)?;
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    pub fn set_outline(&self, points: Vec<[f64; 2]>) -> Result<StudioView> {
+        if points.len() < 3
+            || !points
+                .iter()
+                .flatten()
+                .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
+        {
+            return Err(Error::InvalidData(
+                "the set outline needs at least three in-frame points".into(),
+            ));
+        }
+        let set = self.active_set()?;
+        if !self.get()?.wide_plate.plate_id.is_some() {
+            return Err(Error::InvalidData(
+                "a wide plate is needed for the set outline".into(),
+            ));
+        }
+        self.studio.studio_set_outline(set.id, Some(&points))?;
+        self.events.emit(AppEvent::StudioChanged);
+        self.get()
+    }
+
+    pub fn cleanup_set_evening(&self, photo_id: i64, on: Option<bool>) -> Result<CleanupView> {
+        self.store.photo(photo_id)?;
+        self.studio
+            .cleanup_set_evening(photo_id, on, self.clock.now_ms())?;
+        self.cleanup_get(photo_id)
     }
 
     /// `studio_set_name`: renames set `id`.

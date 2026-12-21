@@ -453,6 +453,26 @@ the `"off"` key. `cleanup_get(photo_id)` (`StudioService::cleanup_get`, READ `qk
 summary `{rollers, rebuilt, unresolved}`. A test replaces the lane's methods with
 `DevelopRuntime::set_studio_methods`.
 
+**Evening and set extension (SC5; MC-SR10 §2–§3, §7; MC-SR8 §5).** The set stores its remembered
+`even_background` switch (off by default), linear RGB `reference_white` (initially 0.9 per
+channel) and a wide-plate outline in frame fractions. A new wide plate replaces the outline with
+the white, neutral component connected to its floor; `studio_set_outline` lets the person replace
+that polygon. Outline and reference-white writes increment the set revision. The switch does not:
+its effective value enters each decision key directly. A photo's `even_override` wins over the
+switch; `cleanup_set_evening` clears it with `null` and queues a new decision job.
+
+At decision time, `shadow_ratio` fits a second-order floor surface outside the Subject mask,
+rejects dark cast-shadow samples once and stores the σ=4 blurred, clamped field as a 16-bit PNG.
+The JSON records the PNG's hash. The wide plate is not an input to that ratio. A registered wide
+plate carries its outline into the photo; absent registration or outline keeps set extension off
+and records `set_region_unknown` when the shot requested it. Evening divides the developed floor
+by its fitted surface and multiplies by reference white, preserving the shot's shadows, colour
+balance and grain. Set extension replaces off-set background with a continuation from the nearest
+in-set floor, with render-key-seeded grain and the boundary's dark shadow ratio. Both run after
+the roller rebuild, shift and contact shadow and before `finish`. Their `background_zone` is
+separate from the roller `zone`, empty when both operations are off, and joins the audit's allowed
+pixels only for these operations; the Subject's 0.5% ring stays protected.
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

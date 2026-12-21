@@ -239,7 +239,12 @@ pub struct SyntheticScene {
     pub texture_seed: Option<u64>,
     /// Plate-to-photo warp in analysis-pixel coordinates, applied by inverse sampling.
     pub scene_warp: Option<[[f64; 3]; 3]>,
+    /// SC5: a floor in linear light, with an optional small cast-shadow box.
+    pub floor_light: Option<FloorLight>,
 }
+
+pub type CastShadow = (u32, u32, u32, u32, f64);
+pub type FloorLight = (f64, f64, Option<CastShadow>, bool);
 
 /// NE18: a ColorChecker Classic painted into a scene: its 24-patch area between `corners`
 /// (fractions; the outer corners of patch 1, 6, 24 and 19, as MC-ND16 §A.1 places them), each
@@ -256,6 +261,47 @@ pub struct ChartPaint {
 pub const CHART_DARK: [u8; 3] = [20, 20, 20];
 
 impl SyntheticScene {
+    pub fn lit_floor(
+        width: u32,
+        height: u32,
+        left: f64,
+        right: f64,
+        shadow: Option<(u32, u32, u32, u32, f64)>,
+        texture: bool,
+    ) -> Self {
+        let mut scene = Self::new(width, height);
+        scene.background = [250; 3];
+        scene.floor_light = Some((left, right, shadow, texture));
+        scene
+    }
+
+    pub fn set_with_surroundings(width: u32, height: u32, piece: bool) -> Self {
+        let mut scene = Self::lit_floor(width, height, 0.9, 0.9, None, true);
+        for row in 0..10u32 {
+            for col in 0..13u32 {
+                let x = 48 + col * 31;
+                let y = 18 + row * 36;
+                let n = col.wrapping_mul(23491) ^ row.wrapping_mul(37111);
+                let colour = [
+                    30 + (n % 170) as u8,
+                    40 + ((n / 7) % 150) as u8,
+                    50 + ((n / 31) % 140) as u8,
+                ];
+                scene = scene.with_field(x, y, 8, 8, colour);
+            }
+        }
+        scene = scene.with_field(0, 0, 30, height, [15, 15, 15]).with_field(
+            width - 180,
+            0,
+            180,
+            height,
+            [70, 110, 170],
+        );
+        if piece {
+            scene = scene.with_piece(width / 3, height / 3, width / 3, height / 3);
+        }
+        scene
+    }
     /// An empty set with a reproducible floor texture (SC2).
     pub fn textured_floor(width: u32, height: u32, seed: u64) -> Self {
         let mut scene = Self::new(width, height);
@@ -288,6 +334,7 @@ impl SyntheticScene {
             chart: None,
             texture_seed: None,
             scene_warp: None,
+            floor_light: None,
         }
     }
 
@@ -405,6 +452,30 @@ impl SyntheticScene {
                 ]
             })
             .unwrap_or(self.background);
+        let texture = if let Some((left, right, shadow, tiles)) = self.floor_light {
+            let t = f64::from(x) / f64::from(self.width.max(1));
+            let mut value = left + (right - left) * t;
+            if let Some((sx, sy, sw, sh, factor)) = shadow
+                && x >= sx
+                && x < sx + sw
+                && y >= sy
+                && y < sy + sh
+            {
+                value *= factor;
+            }
+            if tiles {
+                let mut n = u64::from(x / 28).wrapping_mul(0x9E3779B97F4A7C15)
+                    ^ u64::from(y / 28).wrapping_mul(0xBF58476D1CE4E5B9);
+                n ^= n >> 30;
+                n = n.wrapping_mul(0xBF58476D1CE4E5B9);
+                n ^= n >> 27;
+                value *= [0.76, 0.84, 0.93, 1.0][(n & 3) as usize];
+            }
+            let byte = (to_srgb(value.clamp(0.0, 1.0)) * 255.0).round() as u8;
+            [byte; 3]
+        } else {
+            texture
+        };
         self.fields
             .iter()
             .rev()
@@ -450,7 +521,7 @@ impl SyntheticScene {
             "f35": self.f35,
             "orientation": self.orientation,
             "background": self.background,
-            "textured": self.texture_seed.is_some(),
+            "textured": self.texture_seed.is_some() || self.floor_light.is_some(),
         });
         bytes.extend_from_slice(facts.to_string().as_bytes());
         std::fs::create_dir_all(dir)?;
@@ -748,7 +819,15 @@ impl DevelopEngine for FakeDevelopEngine {
                     "exposure" | "temperature" | "tint" | "brightness" | "saturation"
                 )
             })
-            .filter_map(|(_, value)| value.as_i64())
+            .filter_map(|(id, value)| {
+                value.as_i64().map(|v| {
+                    if id == "sharpening_radius" {
+                        v - 100
+                    } else {
+                        v
+                    }
+                })
+            })
             .map(|value| value as f64 * 16.0 / 65535.0)
             .sum();
         let mut out8 = Vec::new();

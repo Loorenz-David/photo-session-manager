@@ -22,7 +22,8 @@ fn db(e: rusqlite::Error) -> Error {
     Error::InvalidData(e.to_string())
 }
 
-const SET_COLUMNS: &str = "id,name,active,rev,created_at,methods";
+const SET_COLUMNS: &str =
+    "id,name,active,rev,created_at,methods,set_region,reference_white,even_background";
 const KIND_COLUMNS: &str = "id,set_id,name,role,height_mm,finders,params,threshold,rev";
 const PLATE_COLUMNS: &str =
     "id,set_id,shot_key,kind,file,raw_hash,camera_key,focal_mm,captured_at,superseded_by";
@@ -38,7 +39,7 @@ fn json_column<T: serde::de::DeserializeOwned>(
     })
 }
 
-fn json_text<T: serde::Serialize>(value: &T) -> Result<String> {
+fn json_text<T: serde::Serialize + ?Sized>(value: &T) -> Result<String> {
     serde_json::to_string(value).map_err(|e| Error::InvalidData(e.to_string()))
 }
 
@@ -50,6 +51,32 @@ fn set_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<StudioSet> {
         rev: r.get(3)?,
         created_at: r.get(4)?,
         methods: json_column(r, 5)?,
+        set_region: r
+            .get::<_, Option<String>>(6)?
+            .map(|s| {
+                serde_json::from_str(&s).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        6,
+                        rusqlite::types::Type::Text,
+                        Box::new(e),
+                    )
+                })
+            })
+            .transpose()?,
+        reference_white: r
+            .get::<_, Option<String>>(7)?
+            .map(|s| {
+                serde_json::from_str(&s).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        7,
+                        rusqlite::types::Type::Text,
+                        Box::new(e),
+                    )
+                })
+            })
+            .transpose()?
+            .unwrap_or([0.9; 3]),
+        even_background: r.get::<_, i64>(8)? != 0,
     })
 }
 
@@ -92,7 +119,7 @@ fn cleanup_row(
     .map_err(db)
 }
 
-const CLEANUP_COLUMNS: &str = "photo_id,set_id,enabled,marks,decision_key,result_hash,status,reasons,found,methods,plate_id,wide_plate_id,calibration_rev,engine,rev,updated_at";
+const CLEANUP_COLUMNS: &str = "photo_id,set_id,enabled,marks,decision_key,result_hash,status,reasons,found,methods,plate_id,wide_plate_id,calibration_rev,engine,rev,updated_at,even_override";
 
 fn photo_cleanup_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PhotoCleanup> {
     let status: Option<String> = r.get(6)?;
@@ -100,6 +127,7 @@ fn photo_cleanup_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PhotoCleanup> {
         photo_id: r.get(0)?,
         set_id: r.get(1)?,
         enabled: r.get::<_, i64>(2)? != 0,
+        even_override: r.get::<_, Option<i64>>(16)?.map(|v| v != 0),
         marks: json_column(r, 3)?,
         decision_key: r.get(4)?,
         result_hash: r.get(5)?,
@@ -400,6 +428,74 @@ impl StudioStore for SqliteStore {
                 .execute("UPDATE studio_sets SET active=1 WHERE id=?1", [id])
                 .map_err(db)?;
             set_by_id(tx.conn(), id)?.ok_or_else(|| Error::NotFound(format!("studio set {id}")))
+        })
+    }
+
+    fn studio_set_even_background(&self, id: i64, on: bool) -> Result<StudioSet> {
+        self.research_transaction(|tx| {
+            let changed = tx
+                .conn()
+                .execute(
+                    "UPDATE studio_sets SET even_background=?2 WHERE id=?1",
+                    params![id, i64::from(on)],
+                )
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("studio set {id}")));
+            }
+            set_by_id(tx.conn(), id)?.ok_or_else(|| Error::NotFound(format!("studio set {id}")))
+        })
+    }
+
+    fn studio_set_reference_white(&self, id: i64, value: [f64; 3]) -> Result<StudioSet> {
+        self.research_transaction(|tx| {
+            let changed = tx
+                .conn()
+                .execute(
+                    "UPDATE studio_sets SET reference_white=?2,rev=rev+1 WHERE id=?1",
+                    params![id, json_text(&value)?],
+                )
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("studio set {id}")));
+            }
+            set_by_id(tx.conn(), id)?.ok_or_else(|| Error::NotFound(format!("studio set {id}")))
+        })
+    }
+
+    fn studio_set_outline(&self, id: i64, points: Option<&[[f64; 2]]>) -> Result<StudioSet> {
+        self.research_transaction(|tx| {
+            let current = set_by_id(tx.conn(), id)?
+                .ok_or_else(|| Error::NotFound(format!("studio set {id}")))?;
+            if current.set_region.as_deref() == points {
+                return Ok(current);
+            }
+            let changed = tx
+                .conn()
+                .execute(
+                    "UPDATE studio_sets SET set_region=?2,rev=rev+1 WHERE id=?1",
+                    params![id, points.map(json_text).transpose()?],
+                )
+                .map_err(db)?;
+            if changed == 0 {
+                return Err(Error::NotFound(format!("studio set {id}")));
+            }
+            set_by_id(tx.conn(), id)?.ok_or_else(|| Error::NotFound(format!("studio set {id}")))
+        })
+    }
+
+    fn cleanup_set_evening(&self, photo_id: i64, on: Option<bool>, at: i64) -> Result<()> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            let changed = conn.execute(
+                "UPDATE photo_cleanup SET even_override=?2,rev=rev+1 WHERE photo_id=?1",
+                params![photo_id, on.map(i64::from)],
+            ).map_err(db)?;
+            if changed == 0 { return Err(Error::NotFound(format!("clean-up row of photo {photo_id}"))); }
+            if conn.query_row("SELECT 1 FROM jobs WHERE kind='studio_cleanup' AND target=?1 AND status IN ('queued','running') LIMIT 1", [photo_id.to_string()], |_| Ok(())).optional().map_err(db)?.is_none() {
+                super::develop::insert_develop_job(conn, "studio_cleanup", photo_id, LanePurpose::StudioCleanup, 0, at)?;
+            }
+            Ok(())
         })
     }
 

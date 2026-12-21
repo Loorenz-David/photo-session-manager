@@ -73,6 +73,10 @@ pub trait StudioStore: Send + Sync {
     fn studio_set_name(&self, id: i64, name: &str) -> Result<StudioSet>;
     /// Makes set `id` the one active set; `NotFound` when absent.
     fn studio_set_active(&self, id: i64) -> Result<StudioSet>;
+    fn studio_set_even_background(&self, id: i64, on: bool) -> Result<StudioSet>;
+    fn studio_set_reference_white(&self, id: i64, value: [f64; 3]) -> Result<StudioSet>;
+    fn studio_set_outline(&self, id: i64, points: Option<&[[f64; 2]]>) -> Result<StudioSet>;
+    fn cleanup_set_evening(&self, photo_id: i64, on: Option<bool>, at: i64) -> Result<()>;
     /// The arm not yet ended in the table (`ended_at` NULL), if any. Whether it is still armed now
     /// is `mechanisms::studio_cleanup::arm_state`'s answer.
     fn plate_arm_open(&self) -> Result<Option<PlateArm>>;

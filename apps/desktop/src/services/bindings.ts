@@ -853,6 +853,10 @@ export const commands = {
 	 *  invalidates it, L18): the photo's clean-up status, reasons and found regions with the summary.
 	 */
 	cleanupGet: (photoId: CommandId) => typedError<CleanupViewDto_Serialize, CommandError>(__TAURI_INVOKE("cleanup_get", { photoId })),
+	studioSetEvenBackground: (on: boolean) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("studio_set_even_background", { on })),
+	studioSetReferenceWhite: (value: [(number | null), (number | null), (number | null)]) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("studio_set_reference_white", { value })),
+	studioSetOutline: (points: ([(number | null), (number | null)])[]) => typedError<StudioViewDto_Serialize, CommandError>(__TAURI_INVOKE("studio_set_outline", { points })),
+	cleanupSetEvening: (photoId: CommandId, on: boolean | null) => typedError<CleanupViewDto_Serialize, CommandError>(__TAURI_INVOKE("cleanup_set_evening", { photoId, on })),
 	/**
 	 *  SC3 (10L §Domain model, SR12): the type shot's clean-up (`null` = all on, no margins); its
 	 *  other presets stay; later arrivals only. A margin above 0.5 is refused (`invalid_data`).
@@ -1393,6 +1397,8 @@ export type CleanupViewDto = CleanupViewDto_Serialize | CleanupViewDto_Deseriali
 export type CleanupViewDto_Deserialize = {
 	photo_id: number,
 	enabled: boolean,
+	even_override?: boolean | null,
+	evening: boolean,
 	status?: string | null,
 	reasons: string[],
 	found: CleanupFoundDto_Deserialize[],
@@ -1406,6 +1412,8 @@ export type CleanupViewDto_Deserialize = {
 export type CleanupViewDto_Serialize = {
 	photo_id: number,
 	enabled: boolean,
+	even_override: boolean | null,
+	evening: boolean,
 	status: string | null,
 	reasons: string[],
 	found: CleanupFoundDto_Serialize[],
@@ -5750,12 +5758,30 @@ export type StorageDto_Serialize = {
 };
 
 /**  One studio set. */
-export type StudioSetDto = {
+export type StudioSetDto = StudioSetDto_Serialize | StudioSetDto_Deserialize;
+
+/**  One studio set. */
+export type StudioSetDto_Deserialize = {
 	id: number,
 	name: string,
 	active: boolean,
 	/**  SC3: the methods tried per region, in order (`["surround"]` by default). */
 	methods: string[],
+	set_region?: ([(number | null), (number | null)])[] | null,
+	reference_white: [(number | null), (number | null), (number | null)],
+	even_background: boolean,
+};
+
+/**  One studio set. */
+export type StudioSetDto_Serialize = {
+	id: number,
+	name: string,
+	active: boolean,
+	/**  SC3: the methods tried per region, in order (`["surround"]` by default). */
+	methods: string[],
+	set_region: ([(number | null), (number | null)])[] | null,
+	reference_white: [(number | null), (number | null), (number | null)],
+	even_background: boolean,
 };
 
 /**
@@ -5769,8 +5795,8 @@ export type StudioViewDto = StudioViewDto_Serialize | StudioViewDto_Deserialize;
  *  (with the session it was pressed in).
  */
 export type StudioViewDto_Deserialize = {
-	set: StudioSetDto,
-	sets: StudioSetDto[],
+	set: StudioSetDto_Deserialize,
+	sets: StudioSetDto_Deserialize[],
 	wide_plate: WidePlateDto_Deserialize,
 	armed: boolean,
 	armed_session_id?: number | null,
@@ -5783,8 +5809,8 @@ export type StudioViewDto_Deserialize = {
  *  (with the session it was pressed in).
  */
 export type StudioViewDto_Serialize = {
-	set: StudioSetDto,
-	sets: StudioSetDto[],
+	set: StudioSetDto_Serialize,
+	sets: StudioSetDto_Serialize[],
 	wide_plate: WidePlateDto_Serialize,
 	armed: boolean,
 	armed_session_id: number | null,

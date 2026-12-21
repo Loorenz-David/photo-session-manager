@@ -222,6 +222,46 @@ impl DerivedStore for DerivedFiles {
 /// (`analysis-<key12>.png`, RGBA8) and its decision files (`cleanup-<key12>.json`, named by the
 /// decision key) beside its mask. Written temp + rename (PC-6).
 impl DerivedFiles {
+    pub fn shadow_path(&self, raw: &str, key12: &str) -> PathBuf {
+        folder(&self.0, "derived", raw).join(format!("cleanup-{key12}-shadow.png"))
+    }
+
+    pub fn write_shadow(
+        &self,
+        raw: &str,
+        key12: &str,
+        width: u32,
+        height: u32,
+        words: &[u16],
+    ) -> Result<Vec<u8>> {
+        let image = image::ImageBuffer::<image::Luma<u16>, Vec<u16>>::from_raw(
+            width,
+            height,
+            words.to_vec(),
+        )
+        .ok_or_else(|| Error::InvalidData("shadow field does not match its size".into()))?;
+        let path = self.shadow_path(raw, key12);
+        fs::create_dir_all(path.parent().expect("shadow folder"))?;
+        let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+        image
+            .save_with_format(&temp, image::ImageFormat::Png)
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        fs::rename(&temp, &path)?;
+        fs::read(&path).map_err(Into::into)
+    }
+
+    pub fn read_shadow(&self, raw: &str, key12: &str) -> Result<Option<(Vec<u16>, Vec<u8>)>> {
+        let path = self.shadow_path(raw, key12);
+        let bytes = match fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+            .map_err(|e| Error::InvalidData(e.to_string()))?
+            .into_luma16();
+        Ok(Some((image.into_raw(), bytes)))
+    }
     pub fn analysis_path(&self, raw: &str, key12: &str) -> PathBuf {
         folder(&self.0, "derived", raw).join(format!("analysis-{key12}.png"))
     }

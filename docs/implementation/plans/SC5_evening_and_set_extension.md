@@ -8,7 +8,7 @@ depends_on: [SC4_decisions_and_audit]
 ---
 # SC5 — Evening and set extension (book `10M` MC-SR10 §2–§3, §7, MC-SR8 §5, MC-SR11 §5; `10L` SR13–SR15, SR17, SRS5, MC-SR6a; M-SR6, M-SR11; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, codex — shadow ratio, Even background, carried set outline and set extension; implement r1)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC4_decisions_and_audit.md` reads APPROVED.)
@@ -173,3 +173,4 @@ proposed routing is accepted; the binding wording:
   evened open floor.
 
 ## Review log
+- **2026-12-21, codex, implement r1.** Built the fitted shadow field and its checked PNG, linear-light flat-field evening with set switch and photo override, automatic and manual set outlines, registration-based carry, deterministic set continuation, audit coverage, and desktop commands/bindings. Added one boundary test per criterion case and the two pure image-mechanism tests. Choices: a single robust refit with ratio blur, flood-connected neutral set finding, scanline polygon carry, adjacent-floor continuation with seeded grain and carried shadow, and linear RGB reference-white storage. The test fake now removes its default sharpening offset so C2(a) can compare exact linear-light white. Deviations: bumped `DEVELOP_ENGINE_VERSION` in `crates/apple-engine/src/lib.rs` as PC-5 requires, and added SQLite `even_override` migration; both sit outside the original file list. The set switch does not bump set revision; effective evening enters the decision key. Full closing-gate stamp is in the implementer handoff.

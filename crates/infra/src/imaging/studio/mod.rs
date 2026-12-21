@@ -7,3 +7,4 @@ pub mod finders;
 pub mod methods;
 pub mod pixels;
 pub mod register;
+pub mod set_region;

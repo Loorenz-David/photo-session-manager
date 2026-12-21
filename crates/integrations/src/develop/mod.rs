@@ -721,6 +721,7 @@ impl DevelopRuntime {
                 &cleanup.subject,
                 seed,
                 cleanup.max_texture,
+                &cleanup.shadow,
             )?;
             if !passed {
                 binding
@@ -739,6 +740,7 @@ impl DevelopRuntime {
                 &cleanup.subject,
                 seed,
                 cleanup.max_texture,
+                &cleanup.shadow,
             )?;
         }
         engine.finish(frame, &finish)

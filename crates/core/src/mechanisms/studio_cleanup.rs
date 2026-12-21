@@ -3,6 +3,15 @@
 //! (`current_plate`); SC2: MC-SR8 §2 (`registration_outcome`); SC3: MC-SR9 §2–§6, §8
 //! (`merge_candidates`, `location_gate`, `accepted`, `choose_method`, `mask_untrusted`); SC4:
 //! MC-SR10 §1, §3, §4 (`decision_key`, `zone`, `gap_per_foot`, `column_shift`).
+
+/// MC-SR11 §5: a photo's choice wins, then its confirmed value, then the current set switch.
+pub fn effective_evening(
+    override_value: Option<bool>,
+    pinned: Option<bool>,
+    set_switch: bool,
+) -> bool {
+    override_value.or(pinned).unwrap_or(set_switch)
+}
 use crate::domain::develop::Mask;
 use crate::domain::studio::{
     ArmEnd, CleanupMark, CleanupPreset, FINDER_LOCATION, FINDER_MARK, Foot, MaskTrust, Plate,
