@@ -8,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ChoiceSelect } from '@/components/ui/select';
+import { ChoiceSelect, type Choice } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import { ANSWERED_WITHOUT_REV, Lane, registerLane } from '@/lib/instant/lane';
@@ -16,7 +16,7 @@ import { freshRead, keptOrRead, publishShown, qk, reads, templateWritten, useWin
 import type { Pending } from '@/lib/instant/pending';
 import {
   addContainer, createTemplate, deleteTemplate, pickExampleFiles,
-  removeContainer, reorderContainers, setExample, setLabel, setPresets, setShootingOrder,
+  removeContainer, reorderContainers, setAddedShotLook, setExample, setLabel, setPresets, setRuleShotLook, setShootingOrder, setShotLook,
   type Presets, type Template, type TemplateSummary,
 } from '@/services/templates';
 import {
@@ -39,6 +39,15 @@ const SHAPES = [
   { value: '3:2', label: '3:2' }, { value: '2:3', label: '2:3' }, { value: '16:9', label: '16:9' },
 ];
 const ZOOM_SAVE_MS = SAVE_REST_MS;
+
+/**
+ * NE11 Task 7 (MC-ND9 §1, 10K ND15): a shot's Look select. `''` = Settings' main look (the shot names no look);
+ * `UNCHANGED` = a set's type shot keeps the Original's look.
+ */
+type LookField = { value: string; choices: Choice[]; onChange: (value: string) => void };
+const MAIN_LOOK = "Settings' main look";
+const UNCHANGED = 'unchanged';
+const lookOf = (value: string): number | null => (value === '' ? null : Number(value));
 
 /**
  * CR22 (book 11 "Instant actions, one standard" decision 3, "the template editor's saves"; `master_plan_corrections.md`
@@ -201,11 +210,11 @@ type OwnInSet = { name: string | null; description: string | null; example: bool
  * the set has its own photo.
  */
 function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemove, mark, typeInRule = false, onBringBack,
-  own, onUseOriginal, comparison, onCompare, onUncompare }:
+  own, onUseOriginal, comparison, onCompare, onUncompare, look }:
   { container: Container; order: Order; onPresets: (presets: Presets) => void;
     onLabel: (name: string, description: string) => void; onReplace: () => void; onRemove: () => void;
     mark?: Mark; typeInRule?: boolean; onBringBack?: () => void; own?: OwnInSet; onUseOriginal?: () => void;
-    comparison?: Comparison; onCompare?: () => void; onUncompare?: () => void }) {
+    comparison?: Comparison; onCompare?: () => void; onUncompare?: () => void; look?: LookField }) {
   const leftOut = mark === 'left_out';
   // CR10 RE6: in a set every card but a left-out one can be dragged (the service decides whether the order becomes own).
   const sortable = useSortable({ id: container.id, disabled: leftOut });
@@ -239,7 +248,7 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
     {leftOut
       ? <Button type="button" variant="outline" size="sm" aria-label={`Bring back ${title}`} onClick={onBringBack}>Bring back</Button>
       : <TemplateCardBody container={container} order={order} title={title} zoom={zoom} setZoom={setZoom} replaceable={editable}
-        onPresets={onPresets} onReplace={onReplace} onPosition={cancelZoom} comparison={comparison} onUncompare={onUncompare} />}
+        onPresets={onPresets} onReplace={onReplace} onPosition={cancelZoom} comparison={comparison} onUncompare={onUncompare} look={look} />}
     {!leftOut && own?.example && <Button type="button" variant="link" size="sm" className="template-use-original" onClick={onUseOriginal}>Use the Original's photo</Button>}
   </article>;
 }
@@ -260,10 +269,10 @@ function ComparedShot({ comparison, onUncompare, onShown }: { comparison: Compar
   </div>;
 }
 
-function TemplateCardBody({ container, order, title, zoom, setZoom, replaceable, onPresets, onReplace, onPosition, comparison, onUncompare }:
+function TemplateCardBody({ container, order, title, zoom, setZoom, replaceable, onPresets, onReplace, onPosition, comparison, onUncompare, look }:
   { container: Container; order: Order; title: string; zoom: number; setZoom: (zoom: number) => void; replaceable: boolean;
     onPresets: (presets: Presets) => void; onReplace: () => void; onPosition: () => void;
-    comparison?: Comparison; onUncompare?: () => void }) {
+    comparison?: Comparison; onUncompare?: () => void; look?: LookField }) {
   // CR12 CP5a: with a comparison, both results sit together under the two pictures, each from what its picture shows.
   const [ownShown, setOwnShown] = useState<PresetShown>({ frame: INITIAL_FRAME, position: container.presets.frame_position });
   const [otherShown, setOtherShown] = useState<PresetShown>({ frame: INITIAL_FRAME, position: comparison?.other_shot.presets.frame_position ?? container.presets.frame_position });
@@ -307,6 +316,11 @@ function TemplateCardBody({ container, order, title, zoom, setZoom, replaceable,
           onChange={event => setZoom(Number(event.target.value))} />
         <output aria-label={`Zoom of container ${container.final_no}`}>{zoom === 0 ? 'None' : `${zoom} % · ${(100 / (100 - zoom)).toFixed(2).replace(/\.?0+$/, '')}×`}</output>
       </div>
+      {look && <>
+        <span className="template-control-label" aria-hidden>Look</span>
+        <ChoiceSelect className="template-shape-select" aria-label={`Look container ${container.final_no}`} value={look.value} choices={look.choices}
+          onValueChange={look.onChange} />
+      </>}
     </div>
   </>;
 }
@@ -330,6 +344,9 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const [comparisons, setComparisons] = useState<Comparison[]>([]);
   const [comparing, setComparing] = useState<{ ruleId: number | null; containerId: number } | null>(null);
   const shopTypes = useItemTypes(active);
+  // NE11 Task 7: the looks a shot can name (Settings › Looks).
+  const looksRead = useWindowQuery({ ...reads.looks(), enabled: active });
+  const lookChoices: Choice[] = useMemo(() => (looksRead.data ?? []).map(look => ({ value: String(look.id), label: look.name })), [looksRead.data]);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -548,6 +565,26 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       if (paths[0]) await ruleChange(() => templateRuleTypeExampleSet(ruleId, containerId, paths[0]));
     } catch (cause) { await failure(cause); }
   };
+  /**
+   * NE11 Task 7 (10K ND15): a set's type shot: "Unchanged" (the Original's look) or its own look. The rules carry the
+   * shot's effective look, so a look equal to the Original's reads as Unchanged.
+   */
+  const ruleLook = (ruleId: number, container: Container, original: Container | undefined): LookField => {
+    const base = original?.presets.look ?? null;
+    const effective = container.presets.look ?? null;
+    return {
+      value: effective === base ? UNCHANGED : effective === null ? '' : String(effective),
+      choices: [{ value: UNCHANGED, label: 'Unchanged' }, { value: '', label: MAIN_LOOK }, ...lookChoices],
+      onChange: value => {
+        const inherit = value === UNCHANGED;
+        const look = inherit ? null : lookOf(value);
+        void ruleChange(id => setRuleShotLook(ruleId, container.id, inherit, look, id), {
+          key: `rule-look:${ruleId}:${container.id}`,
+          predict: stored => withShot(stored, ruleId, container.id, shot => ({ ...shot, container: { ...shot.container, presets: { ...shot.container.presets, look: (inherit ? base : look) ?? undefined } } })),
+        });
+      },
+    };
+  };
   const ruleCard = (ruleId: number, shot: RuleShot) => {
     const container = shot.container;
     if (shot.mark === 'added') {
@@ -560,7 +597,15 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
           key: `shot-label:${container.id}`,
           predict: stored => withShot(stored, null, container.id, shot => ({ ...shot, container: { ...shot.container, name: textOrNull(name), description: textOrNull(description) } })),
         })}
-        onReplace={() => void replaceRuleExample(container.id)} onRemove={() => void ruleChange(() => templateRuleShotRemove(container.id))} />;
+        onReplace={() => void replaceRuleExample(container.id)} onRemove={() => void ruleChange(() => templateRuleShotRemove(container.id))}
+        look={{
+          value: container.presets.look != null ? String(container.presets.look) : '',
+          choices: [{ value: '', label: MAIN_LOOK }, ...lookChoices],
+          onChange: value => void ruleChange(id => setAddedShotLook(container.id, lookOf(value), id), {
+            key: `shot-look:${container.id}`,
+            predict: stored => withShot(stored, null, container.id, shot => ({ ...shot, container: { ...shot.container, presets: { ...shot.container.presets, look: lookOf(value) ?? undefined } } })),
+          }),
+        }} />;
     }
     const set = (left_out: boolean, presets: Presets) => void ruleChange(id => templateRuleShotSet(ruleId, container.id, { left_out, ...presets }, id),
       { key: `shot:${ruleId}:${container.id}`, predict: predictShotSet(ruleId, container.id, left_out, presets) });
@@ -583,7 +628,8 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
           container: { ...shot.container, example_file: original?.example_file ?? shot.container.example_file, example_path: original?.example_path ?? shot.container.example_path },
         })),
       })}
-      onRemove={() => set(true, container.presets)} onBringBack={() => set(false, container.presets)} />;
+      onRemove={() => set(true, container.presets)} onBringBack={() => set(false, container.presets)}
+      look={ruleLook(ruleId, container, original)} />;
   };
   const remove = (container: Container) => { void change(() => removeContainer(container.id).then(t => { refreshList(); return t; })); };
   const deleteCurrent = async () => {
@@ -640,7 +686,15 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
                 key: `label:${container.id}`,
                 predict: stored => withContainer(stored, container.id, c => ({ ...c, name: textOrNull(name), description: textOrNull(description) })),
               })}
-              onReplace={() => void replace(container)} onRemove={() => remove(container)} />)}
+              onReplace={() => void replace(container)} onRemove={() => remove(container)}
+              look={{
+                value: container.presets.look != null ? String(container.presets.look) : '',
+                choices: [{ value: '', label: MAIN_LOOK }, ...lookChoices],
+                onChange: value => void change(id => setShotLook(container.id, lookOf(value), id), {
+                  key: `look:${container.id}`,
+                  predict: stored => withContainer(stored, container.id, c => ({ ...c, presets: { ...c.presets, look: lookOf(value) ?? undefined } })),
+                }),
+              }} />)}
             <div className="template-add-tile">
               <button type="button" className="template-add-main" onClick={() => void addPhotos()}>
                 <Plus aria-hidden /><span>Add container</span><small>Choose one or more example photos</small>

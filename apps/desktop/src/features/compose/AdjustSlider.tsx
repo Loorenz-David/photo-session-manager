@@ -16,6 +16,11 @@ type Props = {
   value: ControlValue;
   /** The photo layer holds it (its reset mark shows). */
   held: boolean;
+  /** NE11: where a released value goes instead of the photo (Settings › Looks saves the look); `null` = not held. */
+  onSave?: (layer: DevelopLayer, id: string, value: ControlValue, gestureId: string) => Promise<unknown>;
+  /** NE11: whether a drag shows the photo live (`developInteractive`); off where there is no photo (a look). */
+  live?: boolean;
+  disabled?: boolean;
 };
 
 /** Where an unset white-balance control sits on its track (its text reads "As shot"). */
@@ -59,7 +64,7 @@ const STEP_KEYS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft
  * `developAdjust` under the drag's gesture id (one undo step). Arrow keys step one unit; a key-repeat run is one gesture,
  * saved when the key is let go. A typed value saves on Enter. Double-click (or the reset mark) stops the photo holding it.
  */
-export function AdjustSlider({ photoId, layer, spec, label, value, held }: Props) {
+export function AdjustSlider({ photoId, layer, spec, label, value, held, onSave, live: liveOn = true, disabled = false }: Props) {
   const [local, setLocal] = useState<ControlValue | undefined>(undefined);
   const shown = local === undefined ? value : local;
   const [text, setText] = useState(formatValue(spec, shown));
@@ -71,8 +76,10 @@ export function AdjustSlider({ photoId, layer, spec, label, value, held }: Props
   target.current = { photoId, layer, id: spec.id };
 
   const live = useMemo(() => throttleLatest<{ photoId: number; layer: DevelopLayer; id: string; value: ControlValue }>(
-    sent => developInteractive(sent.photoId, sent.layer, { [sent.id]: sent.value }),
-  ), []);
+    sent => (liveOn ? developInteractive(sent.photoId, sent.layer, { [sent.id]: sent.value }) : Promise.resolve()),
+  ), [liveOn]);
+  const saveTo = useRef(onSave);
+  saveTo.current = onSave;
 
   // The saved value answers the gesture: the control follows the photo again.
   useEffect(() => { if (!gesture.current) setLocal(undefined); }, [value, photoId, layer]);
@@ -80,7 +87,8 @@ export function AdjustSlider({ photoId, layer, spec, label, value, held }: Props
 
   const save = (changes: ControlValue, id: string) => {
     const { photoId: photo, layer: on, id: control } = target.current;
-    developAdjust(photo, on, { [control]: changes }, id).catch(error => {
+    const saving = saveTo.current ? saveTo.current(on, control, changes, id) : developAdjust(photo, on, { [control]: changes }, id);
+    saving.catch(error => {
       setLocal(undefined);
       toast.error(`Not adjusted: ${(error as Error).message}`);
     });
@@ -143,6 +151,7 @@ export function AdjustSlider({ photoId, layer, spec, label, value, held }: Props
         min={spec.min}
         max={spec.max}
         step={1}
+        disabled={disabled}
         value={position(spec, shown)}
         onPointerDown={() => { gesture.current = { id: gestureId(), from: shown, to: shown, kind: 'drag' }; }}
         onChange={event => {
@@ -172,6 +181,7 @@ export function AdjustSlider({ photoId, layer, spec, label, value, held }: Props
         ref={fieldRef}
         className="adjust-value"
         aria-label={`${label} value`}
+        disabled={disabled}
         inputMode="decimal"
         value={text}
         onChange={event => { setEditing(true); setText(event.target.value); }}
@@ -184,7 +194,7 @@ export function AdjustSlider({ photoId, layer, spec, label, value, held }: Props
         }}
       />
       {unit && <span className="adjust-unit" aria-hidden>{unit}</span>}
-      {held
+      {held && !disabled
         ? <button type="button" className="adjust-reset" aria-label={`Reset ${label}`} title="This photo's own value; click to follow the look" onClick={notHeld} />
         : <span className="adjust-reset-space" aria-hidden />}
     </div>

@@ -8,7 +8,7 @@ depends_on: [NE9_look_section, NE10_looks_and_match]
 ---
 # NE11 — Settings › Looks (book `10K` §What the photographer gets 4, §Design 4; `08E` kit rules)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus; Settings › Looks kit page, look editor with every control, Match dialog, default looks, baseline card, template Look select; 15 rows tested; build, typecheck, npm test green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE9_look_section.md` and `plans/NE10_looks_and_match.md` read APPROVED.)
@@ -105,3 +105,16 @@ ne11_match.test.tsx, ne11_template_look.test.tsx}` (new), `docs/guide/02_archite
 - M-ND3 (the owner's blind comparison) starts being possible here; it is the owner's judgement, recorded in NE15.
 
 ## Review log
+- **2026-12-21 implement r1 (opus).** Built Settings › Looks (`features/settings/looks/`: LooksPage, LooksList,
+  LookEditor, LookPreview, CurveEditor, ColourBalance, ColourRanges, MatchDialog, BaselineCard, useLooks), the
+  category after Shooting templates, the Look select on template shots / set changes / added shots, and the editor's
+  "Colour ranges, curves, detail ›" link (opens Looks on the photo's look). Tests: `ne11_looks_list` (C1a–c, C5a, C6a),
+  `ne11_look_editor` (C2a–c, C3a–b, C8a, `movePoint` ×3), `ne11_match` (C4a–c), `ne11_template_look` (C7a).
+  Assumptions: colour balance = per zone hue + amount (converted to the registry's `[r,g,b]`); colour ranges = a list
+  of `{hue, shift, saturation, lightness}` (no width: the registry has none); every edit saves on release; the
+  reference photo picker lists the active session's photos; Vibrance shown after Saturation (it is in the registry);
+  whole-photo controls (vibrance, sharpening, noise, moiré) shown disabled on Subject / Background; a set's type shot
+  reads "Unchanged" when its effective look equals the Original's; default-look selects offer "No look" + the looks.
+  Deviations: `AdjustSlider.tsx` (optional `onSave` / `live` / `disabled` props, so the look editor re-uses it),
+  `SettingsNav.tsx` (`'looks'` in the section type), `t1_settings_drawer.test.tsx` and `va1_shell.test.tsx` (expected
+  category lists gain "Looks"). No Rust changed: gate = `npm run build`, `npm run typecheck`, `npm test` (master plan §3).

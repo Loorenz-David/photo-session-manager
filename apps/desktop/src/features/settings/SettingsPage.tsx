@@ -12,6 +12,7 @@ import { useDimensionsNav, type DimensionsMove, type DimensionsParams } from './
 import { ViewsPage } from './dimensions/ViewsPage';
 import { ManagerPage } from '@/features/manager/ManagerPage';
 import { LegacyPages } from './LegacyPages';
+import { LooksPage } from './looks/LooksPage';
 import { SETTINGS_SECTION_EVENT, takeRequestedSection, type SettingsSection } from './SettingsNav';
 
 export { DRAWINGS_KEY_REFUSED, STYLES_UNREADABLE } from './LegacyPages';
@@ -47,6 +48,8 @@ export function SettingsPage() {
   const onDimensions = section === 'dimensions';
   // MG2 (09D §4): Settings → Manager is a kit page of its own (no old section).
   const onManager = section === 'manager';
+  // NE11 (10K §Design 4): Settings → Looks is a kit page of its own.
+  const onLooks = section === 'looks';
   const dimensionsNav = useDimensionsNav({ itemType: dimensions.itemType, subPage: dimensions.subPage, viewId: dimensions.viewId, setId: dimensions.setId, go, onBack: back }, onDimensions && Boolean(page.data));
 
   const header = <AppHeader title={<h1 className="health-title">Settings</h1>} escapeGoesBack>
@@ -60,8 +63,9 @@ export function SettingsPage() {
   const itemType = dimensionsNav.itemType;
   return <SettingsShell header={header} nav={nav}>
     {/* The old pages stay mounted (their form and its leave guard); hidden while a redesigned page is shown. */}
-    <div className="sk-legacy-slot" hidden={onDimensions || onManager}><LegacyPages section={section} /></div>
+    <div className="sk-legacy-slot" hidden={onDimensions || onManager || onLooks}><LegacyPages section={section} /></div>
     {onManager && <ManagerPage />}
+    {onLooks && <LooksPage />}
     {onDimensions && dimensionsNav.ready && (dimensions.subPage === 'views' && itemType !== ''
       ? <ViewsPage itemType={itemType} viewId={dimensions.viewId} setId={dimensions.setId} newView={dimensions.newView} onNewViewOpened={newViewOpened}
         onView={viewId => go({ viewId })} onSet={openSet} onOpenTemplates={() => open('shooting-templates')} />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { developBackToLook, developCopyTo, developSaveAsLook, developSetLook, type DevelopView } from '@/services/develop';
 import type { SourceTag } from '@/features/workspace/useWorkspaceState';
+import { openLookInSettings } from '@/features/settings/looks/useLooks';
 import { AdjustPanel } from './AdjustPanel';
 import { useDevelopControls } from './useDevelop';
 
@@ -87,6 +88,7 @@ export function LookSection({ view, looks, nativeShown, tag, others }: Props) {
           onBackToLook={() => { developBackToLook([photoId]).catch(failed('Not back to the look')); }}
           onCopy={() => { developCopyTo(photoId, [...others]).catch(failed('Not copied')); }}
           onSaveAsLook={name => { developSaveAsLook(photoId, name).catch(failed('Look not saved')); }}
+          onMore={() => openLookInSettings(view.look?.id ?? null)}
         />
       )}
     </div>

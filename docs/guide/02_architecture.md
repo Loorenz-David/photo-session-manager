@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE10)
+## Native development (NE1–NE11)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -209,6 +209,25 @@ holds `{coefficients, fit: {fitted_on_look_rev, raw_hash, approved_sha256}}` (a 
 inherit, look_id)`, `template_rule_added_shot_look_set`; **`settings_set`** takes `development` (`source`,
 `shadow_previews`, `main_look`, `condition_look`) and `settings_get` shows it. A look id named by Settings or a
 template shot must exist and not be removed (`invalid_data`).
+
+**Settings › Looks and the template look field (NE11; book `10K` §Design 4, §The adjustment set; `08E` kit).** The
+category `looks` (after Shooting templates in `categories.tsx`) is a kit page of its own (`SettingsPage` hides the
+old pages' slot while it shows, as Manager). `features/settings/looks/`: **`LooksPage`** (the two default-look selects,
+`settings_set({development: {main_look | condition_look}})`; the list; the selected look's editor), **`LooksList`**
+(where-used line from `where_used`, New look / Duplicate / Rename / Remove; Remove disabled with "Still used" while a
+place or a photo names the look), **`LookEditor`** (Global | Subject | Background; Light, Colour, Detail, Lens; every
+registry control once per layer, the whole-photo controls — vibrance, sharpening, noise, moiré — shown disabled on
+Subject / Background; NE9's `AdjustSlider` re-used with its `onSave` / `live` props so a release is one `look_save`),
+**`CurveEditor`** (`movePoint`: x strictly increasing, ≤ 5 points, 0…1000), **`ColourBalance`** (per zone a hue and an
+amount → the registry's `[r, g, b]`), **`ColourRanges`** (a list of `{hue, shift, saturation, lightness}`),
+**`LookPreview`** (Before / After = `look_get`'s two addresses; Change reference photo… lists the active session's
+photos), **`MatchDialog`** (file picker → `look_match`; `not_same_photo` keeps the dialog open with its sentence),
+**`BaselineCard`** (read-only rows of `baselines_list`). A write's answer is written into `qk.looks()` at once
+(`useLooks.ts` `lookAnswered`); `looks_changed` then reads the list again. The editor's Look section shows
+"Colour ranges, curves, detail ›" (`AdjustPanel`'s `onMore`), which opens Settings on Looks with the photo's look
+selected (`openLookInSettings`). `TemplatesSection` gains a **Look** select on each shot ("Settings' main look" + the
+looks → `template_container_look_set`), on a set's type shot ("Unchanged" + the same → `template_rule_shot_look_set`
+with `inherit`) and on an added shot (`template_rule_added_shot_look_set`).
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")
