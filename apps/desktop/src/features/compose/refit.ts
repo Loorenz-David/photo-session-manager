@@ -23,9 +23,13 @@
  *   shape value is kept); `split → normal` → the ratio of the kept shape (free → keep the rect; original → the whole
  *   frame), centre and area preserved, `fit`. While split, a shape or orientation change updates the field only — the
  *   frame stays 2:1 and the new shape applies when toggling back to Normal.
+ * - SC12 (book `10M` MC-SR13 §2): with an allowance, "the frame" above is the turned frame extended by it (each side by
+ *   its fraction) and the straighten guard uses the extended rectangle; zero allowance is exactly the rule above. A turn
+ *   or a flip changes which side of the photo is which, so its result is fitted inside the photo itself (the allowance
+ *   the editor holds belongs to the stored turn and flip).
  */
 import type { CompositionValues, Frame, Rect } from '@/services/compositions';
-import { clampRect, insideAfterStraighten, MIN_RECT_FRACTION, shapeRatio, turnedFrame, type Point } from './geometry';
+import { type Allowance, clampRect, insideAfterStraighten, MIN_RECT_FRACTION, shapeRatio, turnedFrame, ZERO_ALLOWANCE, type Point } from './geometry';
 
 export type RefitChange =
   | { kind: 'shape'; shape: string }
@@ -49,14 +53,16 @@ const SHRINK_STEPS = 24;
 const centreOf = (rect: Rect): Point => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
 const minSidePx = (turned: Frame) => MIN_RECT_FRACTION * Math.min(turned.w, turned.h);
 
-/** A side within a float ulp of the whole frame is the whole frame (so `x`, `y` clamp to exactly 0). */
-const whole = (fraction: number) => (Math.abs(fraction - 1) < 1e-12 ? 1 : Math.min(1, fraction));
+/** A side within a float ulp of the whole (extended) frame is the whole frame (so `x`, `y` clamp to exactly its edge). */
+const whole = (fraction: number, span = 1) => (Math.abs(fraction - span) < 1e-12 ? span : Math.min(span, fraction));
+const spanX = (a: Allowance) => 1 + a.left + a.right;
+const spanY = (a: Allowance) => 1 + a.top + a.bottom;
 
-/** The rect of `w_px × h_px` about `centre` (fractions), shifted into `[0, 1]`. */
-function placed(centre: Point, wPx: number, hPx: number, turned: Frame): Rect {
-  const w = whole(wPx / turned.w);
-  const h = whole(hPx / turned.h);
-  return clampRect({ x: centre.x - w / 2, y: centre.y - h / 2, w, h });
+/** The rect of `w_px × h_px` about `centre` (fractions), shifted into `[0, 1]` (SC12: extended by the allowance). */
+function placed(centre: Point, wPx: number, hPx: number, turned: Frame, allowance: Allowance): Rect {
+  const w = whole(wPx / turned.w, spanX(allowance));
+  const h = whole(hPx / turned.h, spanY(allowance));
+  return clampRect({ x: centre.x - w / 2, y: centre.y - h / 2, w, h }, allowance);
 }
 
 /** The rect scaled by `k` about its centre. */
@@ -69,42 +75,43 @@ function scaled(rect: Rect, k: number): Rect {
  * The largest rect inside the straightened image, shrunk about its centre (bisection on the scale in `[MIN, 1]`); when
  * even the minimum size at that centre is outside, the centre moves to the frame's centre and the search runs again.
  */
-function shrinkInside(rect: Rect, turned: Frame, straighten: number): Rect {
-  if (straighten === 0 || insideAfterStraighten(rect, turned, straighten)) return rect;
+function shrinkInside(rect: Rect, turned: Frame, straighten: number, allowance: Allowance): Rect {
+  if (straighten === 0 || insideAfterStraighten(rect, turned, straighten, allowance)) return rect;
   const minScale = Math.min(1, minSidePx(turned) / Math.min(rect.w * turned.w, rect.h * turned.h));
-  if (!insideAfterStraighten(scaled(rect, minScale), turned, straighten)) {
+  if (!insideAfterStraighten(scaled(rect, minScale), turned, straighten, allowance)) {
     const centred = { ...rect, x: (1 - rect.w) / 2, y: (1 - rect.h) / 2 };
     if (rect.x === centred.x && rect.y === centred.y) return scaled(rect, minScale);
-    return shrinkInside(centred, turned, straighten);
+    return shrinkInside(centred, turned, straighten, allowance);
   }
   let lo = minScale;
   let hi = 1;
   for (let step = 0; step < SHRINK_STEPS; step += 1) {
     const mid = (lo + hi) / 2;
-    if (insideAfterStraighten(scaled(rect, mid), turned, straighten)) lo = mid;
+    if (insideAfterStraighten(scaled(rect, mid), turned, straighten, allowance)) lo = mid;
     else hi = mid;
   }
   return scaled(rect, lo);
 }
 
 /** `fit` of the contract: a rect of `w_px × h_px` (ratio kept) about `centre`, inside the frame and the straightened image. */
-function fit(centre: Point, wPx: number, hPx: number, turned: Frame, straighten: number): Rect {
-  let k = Math.min(1, turned.w / wPx, turned.h / hPx);
+function fit(centre: Point, wPx: number, hPx: number, turned: Frame, straighten: number, allowance: Allowance): Rect {
+  let k = Math.min(1, (turned.w * spanX(allowance)) / wPx, (turned.h * spanY(allowance)) / hPx);
   const minSide = minSidePx(turned);
   if (Math.min(wPx, hPx) * k < minSide) k = minSide / Math.min(wPx, hPx);
-  return shrinkInside(placed(centre, wPx * k, hPx * k, turned), turned, straighten);
+  return shrinkInside(placed(centre, wPx * k, hPx * k, turned, allowance), turned, straighten, allowance);
 }
 
 /** The rect of ratio `r` (null = free) with `area` pixels about `centre`, per the shape rule. */
-function reshaped(values: CompositionValues, rect: Rect, centre: Point, area: number, turned: Frame): Rect {
+function reshaped(values: CompositionValues, rect: Rect, centre: Point, area: number, turned: Frame, allowance: Allowance): Rect {
   if (values.kind !== 'split' && values.shape === 'original') return { x: 0, y: 0, w: 1, h: 1 };
   const r = shapeRatio(values.kind, values.shape, values.orientation, turned);
-  if (r === null) return shrinkInside(clampRect(rect), turned, values.straighten ?? 0);
+  if (r === null) return shrinkInside(clampRect(rect, allowance), turned, values.straighten ?? 0, allowance);
   const wPx = Math.sqrt(area * r);
-  return fit(centre, wPx, wPx / r, turned, values.straighten ?? 0);
+  return fit(centre, wPx, wPx / r, turned, values.straighten ?? 0, allowance);
 }
 
-export function refit(values: CompositionValues, change: RefitChange, frame: Frame): CompositionValues {
+/** `allowance` (SC12): the room beyond the photo's edges that applies to `values`' turn and flip; none by default. */
+export function refit(values: CompositionValues, change: RefitChange, frame: Frame, allowance: Allowance = ZERO_ALLOWANCE): CompositionValues {
   const turned = turnedFrame(frame, values.quarter_turns);
   const rect = values.rect;
   const centre = centreOf(rect);
@@ -115,14 +122,14 @@ export function refit(values: CompositionValues, change: RefitChange, frame: Fra
       const next: CompositionValues = change.kind === 'shape' ? { ...values, shape: change.shape } : { ...values, orientation: change.orientation };
       // While split the frame is 2:1 whatever the shape: the field is stored for Normal and the rect stays.
       if (values.kind === 'split') return next;
-      return { ...next, rect: reshaped(next, rect, centre, area, turned) };
+      return { ...next, rect: reshaped(next, rect, centre, area, turned, allowance) };
     }
     case 'reframe':
-      return { ...values, rect: reshaped(values, rect, centre, area, turned) };
+      return { ...values, rect: reshaped(values, rect, centre, area, turned, allowance) };
     case 'kind': {
       if (values.kind === change.to) return values;
       const next: CompositionValues = { ...values, kind: change.to };
-      return { ...next, rect: reshaped(next, rect, centre, area, turned) };
+      return { ...next, rect: reshaped(next, rect, centre, area, turned, allowance) };
     }
     case 'turn': {
       const right = change.direction === 'right';
@@ -131,19 +138,21 @@ export function refit(values: CompositionValues, change: RefitChange, frame: Fra
       const turnedNext = turnedFrame(frame, quarterTurns);
       const movedCentre = right ? { x: 1 - centre.y, y: centre.x } : { x: centre.y, y: 1 - centre.x };
       const turnedRect = right ? { x: 1 - rect.y - rect.h, y: rect.x, w: rect.h, h: rect.w } : { x: rect.y, y: 1 - rect.x - rect.w, w: rect.h, h: rect.w };
-      return { ...next, rect: reshaped(next, turnedRect, movedCentre, area, turnedNext) };
+      return { ...next, rect: reshaped(next, turnedRect, movedCentre, area, turnedNext, ZERO_ALLOWANCE) };
     }
     case 'flip': {
       const flipped = { ...rect, x: 1 - rect.x - rect.w };
-      return { ...values, flip: values.flip === 'horizontal' ? 'none' : 'horizontal', rect: shrinkInside(flipped, turned, values.straighten ?? 0) };
+      // A framing past the photo's edge comes back inside it (zero allowance: unchanged, the rect is already inside).
+      const inside = clampRect(flipped);
+      return { ...values, flip: values.flip === 'horizontal' ? 'none' : 'horizontal', rect: shrinkInside(inside, turned, values.straighten ?? 0, ZERO_ALLOWANCE) };
     }
     case 'straighten': {
       const degrees = Math.round(Math.max(-45, Math.min(45, change.degrees)) * 10) / 10;
-      return { ...values, straighten: degrees, rect: shrinkInside(rect, turned, degrees) };
+      return { ...values, straighten: degrees, rect: shrinkInside(rect, turned, degrees, allowance) };
     }
     case 'centre': {
       const centred = { ...rect, x: (1 - rect.w) / 2, y: (1 - rect.h) / 2 };
-      return { ...values, rect: shrinkInside(centred, turned, values.straighten ?? 0) };
+      return { ...values, rect: shrinkInside(centred, turned, values.straighten ?? 0, allowance) };
     }
   }
 }
@@ -155,6 +164,8 @@ export type TrimContext = {
   scale: number;
   /** The locked ratio `w_px / h_px`, or null for a free shape. */
   ratio: number | null;
+  /** SC12: room beyond each side of the turned frame (none when absent). */
+  allowance?: Allowance;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
@@ -162,8 +173,14 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), h
 /** The rect after moving `handle` by `deltaPx` (screen pixels) from `startRect` — inside the frame, at least the minimum size. */
 export function trim(startRect: Rect, handle: Handle, deltaPx: Point, context: TrimContext): Rect {
   const { turned, ratio } = context;
+  const allowance = context.allowance ?? ZERO_ALLOWANCE;
   const W = turned.w;
   const H = turned.h;
+  // The extended frame's edges in pixels (zero allowance: 0, W, 0, H).
+  const minX = (0 - allowance.left) * W;
+  const maxX = (1 + allowance.right) * W;
+  const minY = (0 - allowance.top) * H;
+  const maxY = (1 + allowance.bottom) * H;
   const dx = deltaPx.x / context.scale;
   const dy = deltaPx.y / context.scale;
   const left = startRect.x * W;
@@ -179,10 +196,10 @@ export function trim(startRect: Rect, handle: Handle, deltaPx: Point, context: T
     let r = left + width;
     let t = top;
     let b = top + height;
-    if (sx === 1) r = clamp(r + dx, l + minSide, W);
-    if (sx === -1) l = clamp(l + dx, 0, r - minSide);
-    if (sy === 1) b = clamp(b + dy, t + minSide, H);
-    if (sy === -1) t = clamp(t + dy, 0, b - minSide);
+    if (sx === 1) r = clamp(r + dx, l + minSide, maxX);
+    if (sx === -1) l = clamp(l + dx, minX, r - minSide);
+    if (sy === 1) b = clamp(b + dy, t + minSide, maxY);
+    if (sy === -1) t = clamp(t + dy, minY, b - minSide);
     return { x: l / W, y: t / H, w: (r - l) / W, h: (b - t) / H };
   }
 
@@ -205,8 +222,8 @@ export function trim(startRect: Rect, handle: Handle, deltaPx: Point, context: T
     hPx = Math.max(0, height + sy * dy);
     wPx = hPx * ratio;
   }
-  const availW = sx === 1 ? W - ax : sx === -1 ? ax : 2 * Math.min(ax, W - ax);
-  const availH = sy === 1 ? H - ay : sy === -1 ? ay : 2 * Math.min(ay, H - ay);
+  const availW = sx === 1 ? maxX - ax : sx === -1 ? ax - minX : 2 * Math.min(ax - minX, maxX - ax);
+  const availH = sy === 1 ? maxY - ay : sy === -1 ? ay - minY : 2 * Math.min(ay - minY, maxY - ay);
   let k = wPx === 0 || hPx === 0 ? 0 : Math.min(1, availW / wPx, availH / hPx);
   wPx *= k;
   hPx *= k;

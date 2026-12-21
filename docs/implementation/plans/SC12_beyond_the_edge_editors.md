@@ -8,7 +8,7 @@ depends_on: [SC10_plates_on_phone, SC11_beyond_the_edge]
 ---
 # SC12 — Beyond the edge in the editors (book `10L` §What the photographer gets 5, MC-SR6b, §Owed 2; `10M` MC-SR13 §2, §4)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-22, codex (Claude Opus 5.5, `implementer: opus`): both editors draw the band and clamp at the allowance, review proposal inside it, composed pictures show the outside part; new tests 53 (sc12 geometry 25, outside region 4, phone 24 incl. C1(b) rows) green; closing gate build, typecheck, `npm test` 386 files / 2 660 tests green; no Rust changed)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/SC10_plates_on_phone.md` and `plans/SC11_beyond_the_edge.md` read APPROVED.)
@@ -90,3 +90,32 @@ allowance — on `composition_cases.json`'s rows.
   framing is saved (it is part of the render).
 
 ## Review log
+
+- 2026-12-22 implement r1 (codex actor; Claude Opus 5.5 per `implementer: opus`), **IMPLEMENTED**. Built: the allowance in
+  every bound of both editors — Mac `geometry.ts` (`allowanceOf`, `hasAllowance`, `allowanceForValues`, `clampRect` and
+  `zoomAbout` with an optional allowance), `refit.ts` (`refit` 4th argument; `trim` via `TrimContext.allowance`),
+  `machine.ts` (`ComposeState.allowance`/`allowanceOf`, exported `allowanceFor(state)`, used by settle, trims, zooms;
+  `Saved` refreshes it; `needs_review` entry re-fits inside it); phone `reframe.ts` (`panWithin`, `zoomWithin`,
+  `rotateWithin` take it) and `ReframeEditor` (band, bounds, review entry). `OutsideRegion.tsx` draws the hatched band
+  (child of the moving picture box) with the caption "Continued from the set" on the widest band; `ComposedPicture`
+  draws the rect's outside part as `composed-outside` bands (`composed.ts` `outsideReach`); Split/output previews and
+  the phone's `.ph-composed-box` get the neutral set colour as background (CSS). Zero allowance: every function takes
+  exactly the old path (`0 − a` bounds keep +0), stage markup unchanged (C2(b)), all existing compose/phone tests green
+  unchanged. **Assumptions:** (1) the plan's "phone `geometry.ts`" is the phone's composition maths, which lives in
+  `phone/reframe.ts` (the phone's `geometry.ts` holds only viewport maths and imports nothing of the composition);
+  C1(b) is proven on `reframe.ts` `panWithin`, and `phone/geometry.ts` is unchanged. (2) The allowance the Mac sends
+  belongs to the stored turn and flip (as the backend computes it, backlog SC11 r2 note 1); in the editors a framing
+  turned or flipped away from the stored one gets zero allowance until the save's answer carries its own, and a turn or
+  flip re-fits inside the photo — never a save the backend would refuse. (3) Hatch and neutral colour: a local token
+  `--compose-set-neutral` / `--ph-set-neutral` `#f1f0ed` (the white set) and a 135° hairline hatch; band captions turn
+  vertical on left/right bands. (4) No frame-meter reach readout (the smaller delegated option). (5) "Widest band" =
+  the largest fraction (a band's area is its fraction of the picture on any side; first on a tie). (6) Snapping needed
+  no code change: the photo's edges were already snap lines and the clamp no longer stops at them, so C3(b) holds with
+  `snapping.ts` unchanged. **Deviations:** three one-argument pass-throughs outside the Files list so the slider, keys
+  and Normal/Split controls straighten/re-fit within the allowance (Task 1 "straighten"): `CompositionSection.tsx`,
+  `useComposeKeys.ts`, `ComposeMode.tsx` (`refit(…, allowanceFor(state))`). Not changed though listed: `snapping.ts`,
+  `phone/geometry.ts`. **Observations:** `refit` of row `v_i` (rect_too_small, no allowance) still yields a rect that
+  `validate` calls too small by a float hair — pre-existing, unrelated; C1(a)'s refit claim covers accepted and
+  position-refused rows. Copy/paste framing, Apply-to-selection and the grid's Normal/Split toggle (outside the
+  editor) still re-fit with zero allowance (inside the photo). Backlog SC11 r2 notes 1–3 are Rust-side and outside this
+  perimeter; the editors avoid them by assumption (2) and by sending `made_on` = the frame edited on.

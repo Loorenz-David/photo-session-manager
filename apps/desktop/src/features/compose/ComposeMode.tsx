@@ -19,7 +19,7 @@ import { CompositionSection } from './CompositionSection';
 import { frameBox, type Box } from './geometry';
 import { PerspectivePlace, movedPoint } from './FourPointHandles';
 import { DEFAULT_POINTS, orderAsSeen, perspectiveOf, validatePoints, type Point } from './perspective';
-import type { ComposeEvent } from './machine';
+import { allowanceFor, type ComposeEvent } from './machine';
 import { refit } from './refit';
 import { ToolsPanel } from './ToolsPanel';
 import { useComposeGesture } from './useComposeGesture';
@@ -281,7 +281,7 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
     (to: 'normal' | 'split') => {
       const state = controller.getSnapshot();
       if (!state || state.values.kind === to) return;
-      controller.dispatch({ type: 'SetValues', values: refit(state.values, { kind: 'kind', to }, state.frame), cause: 'kind' });
+      controller.dispatch({ type: 'SetValues', values: refit(state.values, { kind: 'kind', to }, state.frame, allowanceFor(state)), cause: 'kind' });
     },
     [controller],
   );

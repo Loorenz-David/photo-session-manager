@@ -5,9 +5,10 @@ import { ComposeFrame } from './ComposeFrame';
 import { PerspectiveLayer } from './ComposedPicture';
 import { editorPicture } from './editorPicture';
 import { CAMERA_PREVIEW_NOTE } from '@/services/compositions';
-import type { Box } from './geometry';
+import { allowanceOf, type Box } from './geometry';
 import { Handles } from './Handles';
-import type { ComposeState } from './machine';
+import { allowanceFor, type ComposeState } from './machine';
+import { OutsideRegion } from './OutsideRegion';
 import type { OverlayKind } from './useComposePrefs';
 import { CleanupOverlay, CleanupReasons } from './CleanupOverlay';
 import type { CleanupView } from '@/services/studio';
@@ -67,6 +68,8 @@ export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint,
   const picture = editorPicture(photo, { quarter_turns: turns, flip: flipped ? 'horizontal' : 'none' });
   const perspective = photo.composition.perspective ?? null;
   const frame = state?.frame ?? photo.composition.frame;
+  // SC12: the room past the photo's edge the framing on screen may use (drawn beside the picture, moving with it).
+  const allowance = state ? allowanceFor(state) : allowanceOf(photo.composition);
   const img = picture && (
     <img
       key={picture.src}
@@ -82,6 +85,7 @@ export function ComposeStage({ photo, stageBox, state, stageRef, imageRef, hint,
     <div ref={stageRef} className="compose-stage" aria-label="Compose" onPointerMove={event => { const box = event.currentTarget.getBoundingClientRect(); onPointer?.({ x: event.clientX - box.left, y: event.clientY - box.top }); }}>
       <div ref={imageRef} className="compose-image" data-turned={turns % 2 === 1 || undefined}>
         {perspective && frame && image ? <PerspectiveLayer perspective={perspective} frame={frame} turns={turns} flip={flipped ? 'horizontal' : 'none'}>{image}</PerspectiveLayer> : image}
+        {picture && <OutsideRegion allowance={allowance} />}
       </div>
       {state && stageBox && !placing && (
         <ComposeFrame width={stageBox.width} height={stageBox.height} frameBox={drawnBox(state)} kind={state.values.kind} guides={state.guides} overlay={overlay} straightenGrid={straightenGrid}>

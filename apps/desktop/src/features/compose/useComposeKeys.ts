@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isTyping } from '@/lib/keyboard';
 import { refit, type RefitChange } from './refit';
+import { allowanceFor } from './machine';
 import { LAYER_OPEN, type ComposeController } from './useComposeGesture';
 
 type KeysOptions = {
@@ -84,7 +85,7 @@ export function useComposeKeys(options: KeysOptions): void {
       if (event.altKey || key === 'escape' || key === 'enter' || key === 'tab') return;
       const state = controller.getSnapshot();
       const set = (change: RefitChange) => {
-        if (state) controller.dispatch({ type: 'SetValues', values: refit(state.values, change, state.frame) });
+        if (state) controller.dispatch({ type: 'SetValues', values: refit(state.values, change, state.frame, allowanceFor(state)) });
       };
       const arrow = ARROWS[key];
       if (arrow) {

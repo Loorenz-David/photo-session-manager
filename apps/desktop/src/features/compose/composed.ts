@@ -1,5 +1,5 @@
 import type { CompositionValues, Frame } from '@/services/compositions';
-import { turnedFrame } from './geometry';
+import { turnedFrame, type Allowance } from './geometry';
 
 const px = (value: number) => Number(value.toFixed(4));
 const percent = (value: number) => `${px(value * 100)}%`;
@@ -24,4 +24,14 @@ export function leavesFrameOut(values: CompositionValues, frame: Frame): boolean
   const turned = turnedFrame(frame, values.quarter_turns);
   return (values.straighten ?? 0) !== 0 ||
     Math.round(values.rect.w * turned.w) < turned.w || Math.round(values.rect.h * turned.h) < turned.h;
+}
+
+/**
+ * SC12 (book `10M` MC-SR13 §3): how far the rect reaches past each edge of the photo, fractions of the turned frame (0
+ * where it stays inside). A composed picture shows that part in the neutral set colour; the real continuation is in the
+ * rendered output and its preview.
+ */
+export function outsideReach(values: CompositionValues): Allowance {
+  const { x, y, w, h } = values.rect;
+  return { left: Math.max(0, -x), right: Math.max(0, x + w - 1), top: Math.max(0, -y), bottom: Math.max(0, y + h - 1) };
 }

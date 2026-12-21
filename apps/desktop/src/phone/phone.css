@@ -19,6 +19,8 @@
   --ph-ui: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --ph-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
   --ph-sheet: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* SC12: the white set's neutral colour, for what a framing reaches past the photo's edge. */
+  --ph-set-neutral: #f1f0ed;
 }
 
 html,
@@ -255,6 +257,8 @@ body,
   width: max(100cqw, calc(100cqh * var(--ph-composed-ratio)));
   height: max(100cqh, calc(100cqw / var(--ph-composed-ratio)));
   translate: -50% -50%;
+  /* SC12 (10M MC-SR13 §3): a framing past the photo's edge shows the outside part in the neutral set colour. */
+  background: var(--ph-set-neutral);
 }
 .ph-composed-frame {
   position: absolute;
@@ -1693,4 +1697,28 @@ body,
 }
 .ph-wide-plate-armed {
   color: var(--ph-live-dot);
+}
+
+/* SC12 (book 10L §Owed 2, 10M MC-SR13 §2): the region past the photo's edge a framing may reach, beside the picture
+   (the Mac's `OutsideRegion`; positions inline): a hatched light band, its caption once, on the widest band. */
+.ph-reframe-picture .outside-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, transparent 0 7px, rgba(17, 17, 17, 0.12) 7px 8px), var(--ph-set-neutral);
+}
+.ph-reframe-picture .outside-band[data-side="left"],
+.ph-reframe-picture .outside-band[data-side="right"] {
+  writing-mode: vertical-rl;
+}
+.ph-reframe-picture .outside-caption {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(241, 240, 237, 0.85);
+  color: var(--ph-secondary);
+  font-family: var(--ph-mono);
+  font-size: 10px;
+  white-space: nowrap;
 }

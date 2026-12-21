@@ -404,6 +404,20 @@ The Mac composition response (`CompositionDto.allowance`) and the phone session 
 both expose the current four-sided allowance, omitted when it is zero on every side (read as zero, the case file's
 default); the phone reads it in the same transaction as the composition.
 
+**The editors and the allowance (SC12; book `10L` §Owed 2, `10M` MC-SR13 §2–§4).** Both editors read that allowance
+(`geometry.ts` `allowanceOf`) and extend the frame by it in every bound: on the Mac `clampRect`, `zoomAbout`, `trim`
+(`TrimContext.allowance`), the straighten check and `refit` (each takes an optional allowance; none = exactly the old
+rule) through the machine (`ComposeState.allowance`, `allowanceFor(state)`); on the phone `reframe.ts` `panWithin`,
+`zoomWithin`, `rotateWithin`. A move past the photo's edge stops at the allowance's end, so a save the Mac would refuse
+is never sent; the photo's edge stays a snap line (`snapping.ts`). The allowance belongs to the stored turn and flip
+(the backend computes it that way): a framing turned or flipped in the editor gets none until the save's answer carries
+its own, and a turn or flip re-fits inside the photo. A `needs_review` (`frame`) photo opens with its rect re-fitted
+inside the current allowance; Return / Done saves it. `OutsideRegion` draws the allowed region as a hatched light band
+beside each side (child of the moving picture box, caption "Continued from the set" on the widest band), on the Mac's
+stage and the phone's reframe editor; nothing is drawn at zero allowance. Composed pictures (`ComposedPicture`, the
+Split and output previews, the phone's `.ph-composed-box`) show a rect's outside part in the neutral set colour
+(`composed.ts` `outsideReach`); the real continuation is only in the rendered output and its preview.
+
 **Kinds, finders, acceptance, methods (SC3; book `10M` MC-SR9, `10L` SR8, SR11, SR17, SR18).** A set's **roller kinds**
 (`domain/studio.rs` `RollerKind`; table `roller_kinds`, `ensure_studio_tables`) carry a `role` (`RemovableRole::Roller`,
 the only value; `shifts_and_shadows()` is the branch a later set mark takes), a height, an ordered `finders` list

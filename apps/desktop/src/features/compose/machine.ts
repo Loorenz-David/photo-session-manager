@@ -64,9 +64,15 @@
  *     the region's edge (bisection along the move, `REGION_INSET_PX` inside it, `perspective.ts`); a control's change (`SetValues`) that
  *     leaves it shrinks about its centre until it is inside. `Saved` of this photo with another perspective (or none)
  *     brings the editor to the photo as stored again (as a new frame does, rule 16).
+ * SC12 (book `10M` MC-SR13 §2, §4): the photo's allowance (its room beyond each edge, from the composition) extends the
+ *     frame in every clamp of rule 15 — move, zoom, trim and the straighten check — so a framing may reach past the
+ *     photo's edge by that much and is held at the allowance's end (a save the Mac would refuse is never sent). The
+ *     allowance belongs to the stored turn and flip; a framing turned or flipped since gets none until the Mac's answer
+ *     (`Saved`) carries its own. Zero allowance is exactly the rules above. A `needs_review` photo enters with the stored
+ *     values re-fitted inside the current allowance (a framing that lost its room comes back inside the photo).
  */
 import { type Composition, type CompositionValues, type Frame, type Rect, valuesOf } from '@/services/compositions';
-import { anchorIn, clampRect, insideAfterStraighten, MIN_RECT_FRACTION, panBy, shapeRatio, turnedFrame, viewTransform, zoomAbout, type Box, type Point, type ViewTransform } from './geometry';
+import { allowanceForValues, allowanceOf, anchorIn, clampRect, insideAfterStraighten, MIN_RECT_FRACTION, panBy, shapeRatio, turnedFrame, viewTransform, ZERO_ALLOWANCE, zoomAbout, type Allowance, type Box, type Point, type ViewTransform } from './geometry';
 import { drawnPerspective, holdInRegion, perspectiveOf, shrinkIntoRegion, type Point as FramePoint } from './perspective';
 import { refit, trim, type Handle } from './refit';
 import { snap, SNAP_PX, type SnapGuides } from './snapping';
@@ -102,6 +108,10 @@ export type ComposeState = {
   region?: FramePoint[] | null;
   /** NE17: the stored perspective as last adopted (its JSON), null without one. */
   perspectiveKey?: string | null;
+  /** SC12: the photo's allowance as the Mac last sent it (absent: none). */
+  allowance?: Allowance;
+  /** SC12: the turn and flip that allowance belongs to (the stored framing's). */
+  allowanceOf?: { quarter_turns: number; flip: string };
 };
 
 export type SetValuesCause = 'set' | 'live' | 'confirm' | 'kind' | 'paste';
@@ -163,13 +173,27 @@ function viewFor(values: CompositionValues, rect: Rect, frame: Frame, stage: Box
   return { ...viewTransform({ ...values, rect }, frame, stage), stage };
 }
 
-/** The values the editor opens with: the stored ones, re-fitted to the current frame when the photo needs review (MC-27 §Revisions). */
+/** SC12: the composition's allowance and the turn and flip it belongs to. */
+function allowanceOfComposition(composition: Composition): { allowance: Allowance; allowanceOf: { quarter_turns: number; flip: string } } {
+  return { allowance: allowanceOf(composition), allowanceOf: { quarter_turns: composition.quarter_turns, flip: composition.flip } };
+}
+
+/** SC12: the allowance that applies to the editor's current values (none once they are turned or flipped away from the stored ones). */
+export function allowanceFor(state: Pick<ComposeState, 'values' | 'allowance' | 'allowanceOf'>): Allowance {
+  if (!state.allowance || !state.allowanceOf) return ZERO_ALLOWANCE;
+  return allowanceForValues(state.values, state.allowance, state.allowanceOf);
+}
+
+/**
+ * The values the editor opens with: the stored ones, re-fitted to the current frame when the photo needs review (MC-27
+ * §Revisions); SC12 (MC-SR13 §4): inside the current allowance.
+ */
 function entryValues(composition: Composition): { values: CompositionValues; frame: Frame; needsConfirm: boolean } | null {
   const stored = valuesOf(composition);
   const frame = composition.frame;
   if (!stored || !frame) return null;
   const needsConfirm = composition.state === 'needs_review';
-  return { values: needsConfirm ? refit(stored, { kind: 'reframe' }, frame) : stored, frame, needsConfirm };
+  return { values: needsConfirm ? refit(stored, { kind: 'reframe' }, frame, allowanceOf(composition)) : stored, frame, needsConfirm };
 }
 
 /** NE17: the stored perspective's key and valid region (pixels of the composition's frame). */
@@ -184,7 +208,7 @@ export function initialState(photoId: number, composition: Composition, stage: B
   const entry = entryValues(composition);
   if (!entry) return null;
   const { values, frame, needsConfirm } = entry;
-  return { phase: IDLE, values, entry: values, live: values.rect, photoId, frame, view: viewFor(values, values.rect, frame, stage), needsConfirm, guides: NO_GUIDES, ...perspectiveOfComposition(composition) };
+  return { phase: IDLE, values, entry: values, live: values.rect, photoId, frame, view: viewFor(values, values.rect, frame, stage), needsConfirm, guides: NO_GUIDES, ...perspectiveOfComposition(composition), ...allowanceOfComposition(composition) };
 }
 
 const noop = (state: ComposeState): Step => ({ state, effects: [] });
@@ -208,9 +232,10 @@ function fittedToRegion(state: ComposeState, values: CompositionValues): Composi
 
 /** Rule 15: clamp, then refuse a result that leaves the straightened image; NE17: hold it in the valid region. */
 function settle(state: ComposeState, candidate: Rect): Rect {
-  const clamped = clampRect(candidate);
+  const allowance = allowanceFor(state);
+  const clamped = clampRect(candidate, allowance);
   const straighten = state.values.straighten ?? 0;
-  if (straighten !== 0 && !insideAfterStraighten(clamped, state.view.turned, straighten)) return state.live;
+  if (straighten !== 0 && !insideAfterStraighten(clamped, state.view.turned, straighten, allowance)) return state.live;
   return held(state, state.live, clamped);
 }
 
@@ -248,16 +273,17 @@ function adopt(state: ComposeState, photoId: number, composition: Composition): 
   const entry = entryValues(composition);
   if (!entry) return { ...state, phase: IDLE };
   const { values, frame, needsConfirm } = entry;
-  return { phase: IDLE, values, entry: values, live: values.rect, photoId, frame, view: viewFor(values, values.rect, frame, state.view.stage), needsConfirm, guides: NO_GUIDES, ...perspectiveOfComposition(composition) };
+  return { phase: IDLE, values, entry: values, live: values.rect, photoId, frame, view: viewFor(values, values.rect, frame, state.view.stage), needsConfirm, guides: NO_GUIDES, ...perspectiveOfComposition(composition), ...allowanceOfComposition(composition) };
 }
 
 /** The trimmed rect for the pointer at `point` (rule 15 refuses one that leaves the straightened image). */
 function trimmed(state: ComposeState, phase: Extract<Phase, { kind: 'trimming' }>, point: Point): Rect {
   const ratio = shapeRatio(state.values.kind, state.values.shape, state.values.orientation, state.view.turned);
   const delta = { x: point.x - phase.origin.x, y: point.y - phase.origin.y };
-  const candidate = trim(phase.startRect, phase.handle, delta, { turned: state.view.turned, scale: state.view.scale, ratio });
+  const allowance = allowanceFor(state);
+  const candidate = trim(phase.startRect, phase.handle, delta, { turned: state.view.turned, scale: state.view.scale, ratio, allowance });
   const straighten = state.values.straighten ?? 0;
-  if (straighten !== 0 && !insideAfterStraighten(candidate, state.view.turned, straighten)) return state.live;
+  if (straighten !== 0 && !insideAfterStraighten(candidate, state.view.turned, straighten, allowance)) return state.live;
   return held(state, state.live, candidate);
 }
 
@@ -267,6 +293,16 @@ export function reduce(state: ComposeState, event: ComposeEvent): Step {
     return { state: { ...step.state, needsConfirm: false }, effects: step.effects };
   }
   return step;
+}
+
+/** SC12: `state` with the allowance `composition` carries (the same object when nothing changed). */
+function withAllowanceOf(state: ComposeState, composition: Composition): ComposeState {
+  const next = allowanceOfComposition(composition);
+  const was = state.allowance ?? ZERO_ALLOWANCE;
+  const of = state.allowanceOf;
+  const same = of !== undefined && of.quarter_turns === next.allowanceOf.quarter_turns && of.flip === next.allowanceOf.flip &&
+    was.left === next.allowance.left && was.right === next.allowance.right && was.top === next.allowance.top && was.bottom === next.allowance.bottom;
+  return same ? state : { ...state, ...next };
 }
 
 function reduceEvent(state: ComposeState, event: ComposeEvent): Step {
@@ -315,7 +351,7 @@ function reduceEvent(state: ComposeState, event: ComposeEvent): Step {
       const startRect = current.phase.kind === 'wheeling' ? current.phase.startRect : current.live;
       const candidate =
         mode === 'zoom'
-          ? zoomAbout(current.live, anchorIn(current.view.frameBox, event.point), Math.exp(-event.dy * ZOOM_PER_PX), current.view.turned)
+          ? zoomAbout(current.live, anchorIn(current.view.frameBox, event.point), Math.exp(-event.dy * ZOOM_PER_PX), current.view.turned, allowanceFor(current))
           : panBy(current.live, { x: event.dx / current.view.width, y: event.dy / current.view.height });
       const live = settle(current, candidate);
       effects.push({ type: 'View', rect: live });
@@ -332,7 +368,7 @@ function reduceEvent(state: ComposeState, event: ComposeEvent): Step {
     }
     case 'GestureChange': {
       if (phase.kind !== 'pinching') return { state, effects: [PREVENT] };
-      const live = settle(state, zoomAbout(phase.startRect, phase.anchor, event.scale, state.view.turned));
+      const live = settle(state, zoomAbout(phase.startRect, phase.anchor, event.scale, state.view.turned, allowanceFor(state)));
       return { state: withLive(state, live), effects: [PREVENT, { type: 'View', rect: live }] };
     }
     case 'GestureEnd':
@@ -410,17 +446,19 @@ function reduceEvent(state: ComposeState, event: ComposeEvent): Step {
     }
     case 'Saved': {
       if (event.photoId !== state.photoId || phase.kind !== 'idle') return noop(state);
+      // SC12: the answer carries the allowance of the stored (now saved) turn and flip.
+      const current = withAllowanceOf(state, event.composition);
       const frame = event.composition.frame;
-      const perspectiveChanged = perspectiveOfComposition(event.composition).perspectiveKey !== (state.perspectiveKey ?? null);
-      if ((frame && (frame.w !== state.frame.w || frame.h !== state.frame.h)) || perspectiveChanged) {
+      const perspectiveChanged = perspectiveOfComposition(event.composition).perspectiveKey !== (current.perspectiveKey ?? null);
+      if ((frame && (frame.w !== current.frame.w || frame.h !== current.frame.h)) || perspectiveChanged) {
         // CR25 FM6: the photo's frame changed (Capture One's full photo): the editor takes it and the stored values.
-        if (!valuesOf(event.composition)) return noop(state);
-        const next = adopt(state, state.photoId, event.composition);
+        if (!valuesOf(event.composition)) return noop(current);
+        const next = adopt(current, current.photoId, event.composition);
         return { state: next, effects: [{ type: 'View', rect: next.live }] };
       }
       const stored = valuesOf(event.composition);
-      if (!stored || sameValues(stored, state.values)) return noop(state);
-      return { state: withLive({ ...state, values: stored }, stored.rect), effects: [{ type: 'View', rect: stored.rect }] };
+      if (!stored || sameValues(stored, current.values)) return noop(current);
+      return { state: withLive({ ...current, values: stored }, stored.rect), effects: [{ type: 'View', rect: stored.rect }] };
     }
     case 'Resize': {
       const view = viewFor(state.values, state.live, state.frame, event.stage);

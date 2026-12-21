@@ -1,16 +1,23 @@
 import { useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { CompositionValues, Frame, Perspective } from '@/services/compositions';
-import { composedLayout } from './composed';
+import { composedLayout, outsideReach } from './composed';
+import { bandStyle, SIDES } from './OutsideRegion';
 import { drawnPerspective, layerTransform, perspectiveOf } from './perspective';
 
 type Props = { values: CompositionValues; frame: Frame; className: string; children: ReactNode; perspective?: Perspective | null };
 
+/**
+ * A photo drawn as composed (grid tile, stage). SC12 (MC-SR13 §3): where the rect reaches past the photo's edge, that
+ * part of the picture is the neutral set colour (a band beside the frame's box, turning with it).
+ */
 export function ComposedPicture({ values, frame, className, children, perspective }: Props) {
   const layout = composedLayout(values, frame);
   const style = { aspectRatio: layout.ratio, '--composed-ratio': String(layout.ratioValue) } as CSSProperties;
+  const reach = outsideReach(values);
   return <div className={className} style={style}>
     <div className="composed-frame" style={{ ...layout.frame, transform: layout.rotate }}>
       {perspective ? <PerspectiveLayer perspective={perspective} frame={frame} turns={values.quarter_turns} flip={values.flip}>{children}</PerspectiveLayer> : children}
+      {SIDES.filter(side => reach[side] > 0).map(side => <span key={side} className="composed-outside" data-side={side} style={bandStyle(side, reach[side])} aria-hidden />)}
     </div>
     {values.kind === 'split' && <span className="composed-split" style={{ left: '50%' }} aria-hidden />}
   </div>;

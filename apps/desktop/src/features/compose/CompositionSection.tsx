@@ -8,7 +8,7 @@ import { Hint } from '@/components/ui/tooltip';
 const keepShortcuts = (event: Event) => { event.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); };
 import type { Photo } from '@/services/photos';
 import type { ComposeState } from './machine';
-import type { SetValuesCause } from './machine';
+import { allowanceFor, type SetValuesCause } from './machine';
 import { OutputPreview } from './OutputPreview';
 import { PerspectiveRow, type PerspectiveRowProps } from './PerspectiveRow';
 import { refit, type RefitChange } from './refit';
@@ -70,7 +70,7 @@ export function CompositionSection({ photo, state, controller, onReset, onDone, 
     (change: RefitChange, cause: SetValuesCause = 'set') => {
       const current = controller.getSnapshot();
       if (!current) return;
-      controller.dispatch({ type: 'SetValues', values: refit(current.values, change, current.frame), cause });
+      controller.dispatch({ type: 'SetValues', values: refit(current.values, change, current.frame, allowanceFor(current)), cause });
     },
     [controller],
   );

@@ -18,8 +18,29 @@ const GEOMETRY_TOLERANCE = 1e-6;
 export type Point = { x: number; y: number };
 export type Box = { left: number; top: number; width: number; height: number };
 export type PixelRect = { left: number; top: number; width: number; height: number };
+/** SC11/SC12 (book `10M` MC-SR13 §1–§2): how far each edge of a rect may lie outside 0…1, fractions of the turned frame. */
 export type Allowance = { left: number; right: number; top: number; bottom: number };
-const ZERO_ALLOWANCE: Allowance = { left: 0, right: 0, top: 0, bottom: 0 };
+export const ZERO_ALLOWANCE: Allowance = { left: 0, right: 0, top: 0, bottom: 0 };
+
+/** A composition's allowance as the Mac and the phone send it (absent, or a side null → 0). */
+export function allowanceOf(composition: { allowance?: { left: number | null; right: number | null; top: number | null; bottom: number | null } | null }): Allowance {
+  const a = composition.allowance;
+  if (!a) return ZERO_ALLOWANCE;
+  return { left: a.left ?? 0, right: a.right ?? 0, top: a.top ?? 0, bottom: a.bottom ?? 0 };
+}
+
+/** Some side has room beyond the photo's edge. */
+export function hasAllowance(allowance: Allowance): boolean {
+  return allowance.left > 0 || allowance.right > 0 || allowance.top > 0 || allowance.bottom > 0;
+}
+
+/**
+ * SC12: the allowance that applies to `values`. The allowance the Mac sends is the one of the stored framing's turn and
+ * flip; a framing turned or flipped since (not yet saved) gets none until the Mac's answer carries its own.
+ */
+export function allowanceForValues(values: { quarter_turns: number; flip: string }, allowance: Allowance, of: { quarter_turns: number; flip: string }): Allowance {
+  return values.quarter_turns === of.quarter_turns && values.flip === of.flip ? allowance : ZERO_ALLOWANCE;
+}
 /** Capture One's geometry as the adapter reads it (opaque values, H7). */
 export type EditorGeometry = { rotation: number; flip: string; keystoneVertical: number; keystoneHorizontal: number; keystoneAmount: number };
 export type FrameSource = 'preview' | 'master';
@@ -238,11 +259,11 @@ export function panBy(rect: Rect, delta: Point): Rect {
 
 /**
  * The composition zoomed by `factor` (> 1 zooms in: the rect shrinks) keeping the image point under `anchor`
- * (frame-box fractions) still; the factor is clamped so the rect never exceeds the frame nor shrinks below
- * `MIN_RECT_FRACTION` of the turned frame's short side.
+ * (frame-box fractions) still; the factor is clamped so the rect never exceeds the frame (SC12: extended by the
+ * allowance) nor shrinks below `MIN_RECT_FRACTION` of the turned frame's short side.
  */
-export function zoomAbout(rect: Rect, anchor: Point, factor: number, turned: Frame): Rect {
-  const minFactor = Math.max(rect.w, rect.h);
+export function zoomAbout(rect: Rect, anchor: Point, factor: number, turned: Frame, allowance: Allowance = ZERO_ALLOWANCE): Rect {
+  const minFactor = Math.max(rect.w / (1 + allowance.left + allowance.right), rect.h / (1 + allowance.top + allowance.bottom));
   const maxFactor = Math.min(rect.w * turned.w, rect.h * turned.h) / (MIN_RECT_FRACTION * Math.min(turned.w, turned.h));
   let f = Math.min(factor, maxFactor);
   if (f < minFactor) f = minFactor;
@@ -254,19 +275,27 @@ export function zoomAbout(rect: Rect, anchor: Point, factor: number, turned: Fra
   return { x: ix - anchor.x * w, y: iy - anchor.y * h, w, h };
 }
 
-/** Keeps the ratio; a rect larger than the frame shrinks about its centre; `x ∈ [0, 1 − w]`, `y ∈ [0, 1 − h]`. */
-export function clampRect(rect: Rect): Rect {
+/**
+ * Keeps the ratio; a rect larger than the frame shrinks about its centre; `x ∈ [0, 1 − w]`, `y ∈ [0, 1 − h]`. SC12
+ * (MC-SR13 §2): the frame is extended by the allowance, `x ∈ [−left, 1 + right − w]` (zero allowance: exactly as before).
+ */
+export function clampRect(rect: Rect, allowance: Allowance = ZERO_ALLOWANCE): Rect {
   let { x, y, w, h } = rect;
-  const over = Math.max(w, h);
+  const spanX = 1 + allowance.left + allowance.right;
+  const spanY = 1 + allowance.top + allowance.bottom;
+  const over = Math.max(w / spanX, h / spanY);
   if (over > 1) {
     const cx = x + w / 2;
     const cy = y + h / 2;
-    w = Math.min(1, w / over);
-    h = Math.min(1, h / over);
+    w = Math.min(spanX, w / over);
+    h = Math.min(spanY, h / over);
     x = cx - w / 2;
     y = cy - h / 2;
   }
-  x = Math.min(Math.max(x, 0), Math.max(0, 1 - w));
-  y = Math.min(Math.max(y, 0), Math.max(0, 1 - h));
+  // `0 − a`, not `−a`: zero allowance gives +0, exactly today's bounds.
+  const left = 0 - allowance.left;
+  const top = 0 - allowance.top;
+  x = Math.min(Math.max(x, left), Math.max(left, 1 + allowance.right - w));
+  y = Math.min(Math.max(y, top), Math.max(top, 1 + allowance.bottom - h));
   return { x, y, w, h };
 }
