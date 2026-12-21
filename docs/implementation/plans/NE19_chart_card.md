@@ -8,7 +8,7 @@ depends_on: [NE17_perspective_compose, NE18_chart_calibration]
 ---
 # NE19 — The chart card (book `10K` §What the photographer gets 5, §Design 4; `10M` MC-ND16 §A.1, §A.5)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, opus: card + three-step chart dialog built, C1–C5 have UI tests (11 green); two additive backend fields (baseline `created_at`, per-patch reference/measured colours) added as declared deviations; full gate green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE17_perspective_compose.md` and `plans/NE18_chart_calibration.md` read APPROVED.)
@@ -89,3 +89,33 @@ None.
   colour space than it was measured in (class-C `develop_check` may do this instead).
 
 ## Review log
+
+### 2026-12-21 — implement r1 (opus)
+- **Built.** `BaselineCard`: one row per camera ("Calibrated <date> · ΔE mean … · max …" or "Not calibrated"), one
+  **Calibrate from chart…** button for the card, and the note "The camera's colour is set here, never inside a look."
+  `ChartDialog`, three steps: (1) the open session's photos, native ones selectable, Capture One ones disabled with
+  "Develop it natively first" (from each photo's `develop_get` source); (2) the photo's preview with NE17's
+  `FourPointHandles`, the instruction text, and an overlay of the 24 sampling squares (4 × 6 grid, central 40 % of each
+  cell, bilinear in the corners, so they follow the handles); arrow keys nudge the focused handle; (3) **Measure** →
+  `chartMeasure(photoId, corners, '2014')`, the result (ΔE mean/max, "Within the target (mean ≤ 2.0, max ≤ 4.0)" /
+  "Above the target", Save enabled in both), 24 patches in chart order as reference | measured swatches with ΔE to one
+  decimal (`ChartPatches`); **Save as this camera's baseline** → `chartConfirm(token)`, the card's row updates, toast
+  "Baseline saved. Unpublished photos of this camera follow it."; **Place again** back to step 2. `perspective_invalid`
+  → "Those four points do not form a usable rectangle" (plus a hint to fill more of the frame), step 2 again.
+- **Deviations (outside the Files list; additive).** The plan needs data the NE18 boundary did not deliver: (a) the
+  baseline's date — `CameraBaseline.created_at: Option<i64>` (`#[serde(default)]`, read from the existing column; not in
+  `ResolvedBaseline`, so no recipe hash moves), `BaselineDto.created_at`; (b) the swatches' colours —
+  `ChartResult.{reference, measured}` (linear sRGB per patch; `mechanisms/chart.rs` `corrected`, the same
+  `M · (scale · sample)` `evaluate` scores), `ChartResultDto` the same; bindings regenerated. Construction sites of
+  `CameraBaseline` in five suite files and `readiness.rs`'s test helper gained `created_at: None` (compiler-required).
+  `ne11_looks_list.test.tsx`'s card assertion changed with the card's line (the revision is no longer shown). The
+  bridge's `looks_changed` does not re-read `qk.baselines()`; the dialog writes the confirmed baseline into that answer
+  instead (no bridge edit). Guide: `02_architecture.md`'s chart paragraph as well as `01_product.md`.
+- **Assumptions.** One button per card (the camera comes from the chart photo); the edition select is hidden (one
+  edition); swatches are the result's linear sRGB encoded to sRGB, clamped; "a camera without a baseline" is a
+  `baselines_list` row without ΔE (the read lists only cameras with a revision; with none the card keeps its "No camera
+  baseline yet…" line and the button); the date uses the Mac's medium date style.
+- **Stamp.** `npm run build` ok · `cargo test --workspace --no-fail-fast` 5 183 passed, 36 failed — all "Bad file
+  descriptor"/child-process tests (§7.7: the tool moved the run to the background); those 9 modules re-run in the
+  foreground: 90 passed, 0 failed · clippy `-D warnings` ok · fmt ok · typecheck ok · `npm test` 371 files, 2 544 tests
+  passed.

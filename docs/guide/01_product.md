@@ -50,6 +50,15 @@ colour from the chart, speed on this Mac, the owner's own "I compared about 30 i
 "Ready to switch" or "Not ready yet: …"; it never switches anything: native becomes the default only when the owner sets it
 (the owner's flip, ND12). NE15.
 
+**Camera baseline, once per camera** (book `10K` NS3, §Design 4; `10M` MC-ND16 §A; NE18, NE19). Settings › Looks' **Camera
+baseline** card lists each camera ("Calibrated <date> · ΔE mean … · max …" or "Not calibrated") and offers **Calibrate
+from chart…**: choose the ColorChecker Classic photo among the open session's native photos (a Capture One photo is
+listed with "Develop it natively first"), put the four handles on the outer corners of the 24 patches (from the brown
+patch, clockwise; the 24 sampling squares follow), **Measure** (mean and max ΔE2000 against the target mean ≤ 2.0, max
+≤ 4.0, and each patch as reference | measured with its ΔE), then **Save as this camera's baseline** (a new baseline
+revision; unpublished photos of that camera follow it, published ones keep their rendering) or **Place again**. Nothing
+is saved until Save. The camera's colour lives only here, never inside a look.
+
 ## Research assistant (book `08A`, `08B`; the code is `crates/research`)
 
 Research source links open in the item's Search this photo window beside a reference photo. ⌘-click opens the default browser.

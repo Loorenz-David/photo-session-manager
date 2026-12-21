@@ -49,6 +49,7 @@ fn baseline(key: &str, value: f64) -> CameraBaseline {
         chart_edition: "2014".into(),
         delta_e_mean: None,
         delta_e_max: None,
+        created_at: None,
     }
 }
 fn storage() -> (TestApp, SqliteStore) {

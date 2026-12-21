@@ -322,7 +322,11 @@ result in memory under an opaque token (one per process; a new measure replaces 
 and calls `DevelopService::put_baseline` (a new `camera_baselines` revision: matrix, edition, ΔE mean and max; the photos
 it reaches re-resolve, `readiness_changed` when a pass flips), then emits `looks_changed`. Commands `chart_measure` /
 `chart_confirm` (`commands/looks.rs`; the measure awaits the lane as `look_match` does); TS `chartMeasure` /
-`chartConfirm` in `services/looks.ts`. The card and its dialog come with NE19. The fake's `SyntheticScene::chart` paints
+`chartConfirm` in `services/looks.ts`. NE19: the result also carries, per patch, the reference and the measured colour
+after calibration (`corrected`, linear sRGB; the dialog encodes them to sRGB for its swatches), and a baseline carries
+its `created_at` (the card's "Calibrated <date>"; never part of a recipe). The card (`BaselineCard`) and its dialog
+(`ChartDialog`, `ChartPatches`, the NE17 `FourPointHandles`) live in `features/settings/looks/`; a confirmed baseline is
+written into the window's `qk.baselines()` answer (the bridge's `looks_changed` does not re-read it). The fake's `SyntheticScene::chart` paints
 the reference through a distortion as 8-bit sRGB.
 
 **Native readiness and Re-develop (NE14).** `develop_measures` keeps the newest 5,000 render observations of each kind (so interactive renders never push a failure or an arrival out): the

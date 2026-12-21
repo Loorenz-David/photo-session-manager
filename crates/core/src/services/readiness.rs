@@ -214,6 +214,7 @@ mod tests {
             chart_edition: "test".into(),
             delta_e_mean: mean,
             delta_e_max: max,
+            created_at: None,
         }
     }
     fn report(measures: &[DevelopMeasure], baseline: Option<&CameraBaseline>) -> Readiness {

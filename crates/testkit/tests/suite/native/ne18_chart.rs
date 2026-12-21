@@ -93,6 +93,7 @@ fn earlier_baseline(a: &TestApp) {
             chart_edition: "2014".into(),
             delta_e_mean: Some(3.0),
             delta_e_max: Some(6.0),
+            created_at: None,
         })
         .unwrap();
 }

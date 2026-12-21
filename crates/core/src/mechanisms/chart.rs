@@ -419,6 +419,12 @@ pub fn evaluate(
     (per_patch, mean, max)
 }
 
+/// §A.5 (NE19): each patch after calibration, `M · (scale · sample)`, in linear sRGB — the colour
+/// [`evaluate`] compares with the reference.
+pub fn corrected(samples: &[[f64; 3]; 24], scale: f64, matrix: &Matrix) -> [[f64; 3]; 24] {
+    std::array::from_fn(|n| mul(matrix, samples[n].map(|v| v * scale)))
+}
+
 /// CIEDE2000 (`kL = kC = kH = 1`) after Sharma, Wu and Dalal (2005).
 pub fn delta_e2000(lab1: [f64; 3], lab2: [f64; 3]) -> f64 {
     let [l1, a1, b1] = lab1;

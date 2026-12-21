@@ -128,6 +128,9 @@ pub struct BaselineDto {
     pub chart_edition: String,
     pub delta_e_mean: Option<f64>,
     pub delta_e_max: Option<f64>,
+    /// When this revision was saved (ms since the epoch; NE19 "Calibrated <date>").
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub created_at: Option<i64>,
 }
 
 impl From<CameraBaseline> for BaselineDto {
@@ -138,6 +141,7 @@ impl From<CameraBaseline> for BaselineDto {
             matrix: b.calibration.matrix,
             chart_edition: b.chart_edition,
             delta_e_mean: b.delta_e_mean,
+            created_at: b.created_at,
             delta_e_max: b.delta_e_max,
         }
     }
@@ -390,6 +394,10 @@ pub struct ChartResultDto {
     pub max: f64,
     /// ΔE2000 per patch, patch 1 first.
     pub per_patch: Vec<f64>,
+    /// NE19: per patch (patch 1 first), the reference colour in linear sRGB.
+    pub reference: Vec<[f64; 3]>,
+    /// NE19: per patch (patch 1 first), the measured colour after calibration in linear sRGB.
+    pub measured: Vec<[f64; 3]>,
 }
 
 impl From<ChartResult> for ChartResultDto {
@@ -400,6 +408,8 @@ impl From<ChartResult> for ChartResultDto {
             mean: r.mean,
             max: r.max,
             per_patch: r.per_patch,
+            reference: r.reference,
+            measured: r.measured,
         }
     }
 }

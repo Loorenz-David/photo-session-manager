@@ -965,7 +965,8 @@ impl DevelopService {
             },
             mechanisms::{
                 chart::{
-                    evaluate, fit_matrix, reference_lab, reference_linear_srgb, sample_patches,
+                    corrected, evaluate, fit_matrix, reference_lab, reference_linear_srgb,
+                    sample_patches,
                 },
                 perspective::validate_points,
             },
@@ -1023,6 +1024,7 @@ impl DevelopService {
         let samples = sample_patches(&frame, corners)?;
         let (scale, matrix) = fit_matrix(&samples, &reference)?;
         let (per_patch, mean, max) = evaluate(&samples, scale, &matrix, &reference_lab);
+        let measured = corrected(&samples, scale, &matrix);
         let token = uuid::Uuid::new_v4().to_string();
         *self.chart_pending.lock().unwrap_or_else(|p| p.into_inner()) = Some(PendingChart {
             token: token.clone(),
@@ -1038,6 +1040,8 @@ impl DevelopService {
             mean,
             max,
             per_patch: per_patch.to_vec(),
+            reference: reference.to_vec(),
+            measured: measured.to_vec(),
         })
     }
 
@@ -1070,6 +1074,7 @@ impl DevelopService {
             chart_edition: pending.edition.clone(),
             delta_e_mean: Some(pending.mean),
             delta_e_max: Some(pending.max),
+            created_at: None,
         };
         match self.put_baseline(&baseline) {
             Ok(saved) => {

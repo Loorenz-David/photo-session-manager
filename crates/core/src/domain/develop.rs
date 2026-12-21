@@ -134,6 +134,10 @@ pub struct CameraBaseline {
     pub chart_edition: String,
     pub delta_e_mean: Option<f64>,
     pub delta_e_max: Option<f64>,
+    /// When the revision was saved (ms since the epoch); `None` before it is stored (NE19: the
+    /// card's "Calibrated <date>"). Never part of a recipe.
+    #[serde(default)]
+    pub created_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -630,7 +634,8 @@ impl PhotoDevelop {
 
 /// NE18 (MC-ND16 §A.5): one chart measurement, held in memory under `token` until the person
 /// confirms it (nothing is stored before): the photo's camera key, ΔE2000 mean and maximum after
-/// calibration, and per patch (patch 1 first).
+/// calibration, and per patch (patch 1 first). NE19: per patch, the reference and the measured
+/// colour after calibration, both in linear sRGB (D65), so the card can show them side by side.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChartResult {
     pub token: String,
@@ -638,6 +643,8 @@ pub struct ChartResult {
     pub mean: f64,
     pub max: f64,
     pub per_patch: Vec<f64>,
+    pub reference: Vec<[f64; 3]>,
+    pub measured: Vec<[f64; 3]>,
 }
 
 /// Which part of the photo layer a write names (MC-ND8 §2: Subject and Background carry the

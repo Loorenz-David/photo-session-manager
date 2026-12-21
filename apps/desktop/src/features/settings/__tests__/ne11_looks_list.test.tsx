@@ -117,12 +117,12 @@ describe('NE11·C6 the Camera baseline card', () => {
     const { forgetViews } = await import('@/lib/instant/changes');
     forgetViews();
     vi.mocked(baselinesList).mockResolvedValue([{
-      camera_key: 'SONY|ILCE-7RM5', rev: 1, matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], chart_edition: 'classic-2014', delta_e_mean: 1.4, delta_e_max: 3.2,
+      camera_key: 'SONY|ILCE-7RM5', rev: 1, matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], chart_edition: 'classic-2014', delta_e_mean: 1.4, delta_e_max: 3.2, created_at: null,
     }]);
     render(<BaselineCard />);
     const camera = await screen.findByRole('listitem');
     expect(within(camera).getByText('SONY ILCE-7RM5')).toBeInTheDocument();
-    expect(within(camera).getByText('Revision 1 · ΔE mean 1.4 · max 3.2')).toBeInTheDocument();
+    expect(within(camera).getByText('ΔE mean 1.4 · max 3.2')).toBeInTheDocument();
     expect(screen.queryByText(/No camera baseline yet/)).not.toBeInTheDocument();
   });
 });

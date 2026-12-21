@@ -171,7 +171,7 @@ impl DevelopStore for SqliteStore {
             let rev: i64 = conn.query_row("SELECT COALESCE(MAX(rev),0)+1 FROM camera_baselines WHERE camera_key=?1", [&baseline.camera_key], |r| r.get(0)).map_err(db)?;
             conn.execute("INSERT INTO camera_baselines(camera_key,rev,calibration,tone_curve,chart_edition,delta_e_mean,delta_e_max,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
                 params![baseline.camera_key,rev,encode(&baseline.calibration)?,encode(&baseline.tone_curve)?,baseline.chart_edition,baseline.delta_e_mean,baseline.delta_e_max,at]).map_err(db)?;
-            let mut out = baseline.clone(); out.rev = rev; Ok(out)
+            let mut out = baseline.clone(); out.rev = rev; out.created_at = Some(at); Ok(out)
         })
     }
 
@@ -954,9 +954,9 @@ pub(super) fn baseline_read(
     camera_key: &str,
     rev: Option<i64>,
 ) -> Result<Option<CameraBaseline>> {
-    let row = conn.query_row("SELECT rev,calibration,tone_curve,chart_edition,delta_e_mean,delta_e_max FROM camera_baselines WHERE camera_key=?1 AND rev=COALESCE(?2,(SELECT MAX(rev) FROM camera_baselines WHERE camera_key=?1))",params![camera_key,rev],|r| Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,Option<f64>>(4)?,r.get::<_,Option<f64>>(5)?))).optional().map_err(db)?;
+    let row = conn.query_row("SELECT rev,calibration,tone_curve,chart_edition,delta_e_mean,delta_e_max,created_at FROM camera_baselines WHERE camera_key=?1 AND rev=COALESCE(?2,(SELECT MAX(rev) FROM camera_baselines WHERE camera_key=?1))",params![camera_key,rev],|r| Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,Option<f64>>(4)?,r.get::<_,Option<f64>>(5)?,r.get::<_,Option<i64>>(6)?))).optional().map_err(db)?;
     row.map(
-        |(rev, calibration, tone_curve, chart_edition, delta_e_mean, delta_e_max)| {
+        |(rev, calibration, tone_curve, chart_edition, delta_e_mean, delta_e_max, created_at)| {
             Ok(CameraBaseline {
                 camera_key: camera_key.into(),
                 rev,
@@ -965,6 +965,7 @@ pub(super) fn baseline_read(
                 chart_edition,
                 delta_e_mean,
                 delta_e_max,
+                created_at,
             })
         },
     )

@@ -286,6 +286,7 @@ fn c4a_session_redevelop_refreshes_following_look_pinned_and_pinned() {
             chart_edition: "test".into(),
             delta_e_mean: None,
             delta_e_max: None,
+            created_at: None,
         })
         .unwrap();
     a.app.develop_service.set_session_layer(s, &layers).unwrap();
@@ -346,6 +347,7 @@ fn c3a_mark_changes_report_and_event_without_switching_source() {
             chart_edition: "test".into(),
             delta_e_mean: Some(2.0),
             delta_e_max: Some(4.0),
+            created_at: None,
         })
         .unwrap();
     let r = a.app.readiness.get().unwrap();

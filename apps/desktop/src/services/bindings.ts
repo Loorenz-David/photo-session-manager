@@ -1084,6 +1084,8 @@ export type BaselineDto_Deserialize = {
 	chart_edition: string,
 	delta_e_mean?: number | null,
 	delta_e_max?: number | null,
+	/**  When this revision was saved (ms since the epoch; NE19 "Calibrated <date>"). */
+	created_at?: number | null,
 };
 
 /**  One camera's newest baseline (the Camera baseline card reads it). */
@@ -1094,6 +1096,8 @@ export type BaselineDto_Serialize = {
 	chart_edition: string,
 	delta_e_mean: number | null,
 	delta_e_max: number | null,
+	/**  When this revision was saved (ms since the epoch; NE19 "Calibrated <date>"). */
+	created_at: number | null,
 };
 
 export type BatchQueuedDto = {
@@ -1185,6 +1189,10 @@ export type ChartResultDto = {
 	max: number | null,
 	/**  ΔE2000 per patch, patch 1 first. */
 	per_patch: (number | null)[],
+	/**  NE19: per patch (patch 1 first), the reference colour in linear sRGB. */
+	reference: ([(number | null), (number | null), (number | null)])[],
+	/**  NE19: per patch (patch 1 first), the measured colour after calibration in linear sRGB. */
+	measured: ([(number | null), (number | null), (number | null)])[],
 };
 
 /**  One group of the check (`template` null = the products without a template, always last). */

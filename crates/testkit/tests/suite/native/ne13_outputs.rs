@@ -626,6 +626,7 @@ fn baseline(scale: f64) -> CameraBaseline {
         chart_edition: "test".into(),
         delta_e_mean: None,
         delta_e_max: None,
+        created_at: None,
     }
 }
 
