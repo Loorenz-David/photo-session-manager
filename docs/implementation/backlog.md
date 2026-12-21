@@ -660,3 +660,14 @@
   `phone/PhoneApp.tsx` (where the drawer's props are built) and `phone/predict.ts` (C2(c) cannot pass without it), and the
   C4(a) Capture One half needed a Rust feed change the plan did not foresee. Why: planners of phone rows should check
   what the feed actually carries and where the drawer is wired before listing files.
+- **SC11_beyond_the_edge (review r1, 2026-12-22).** (1) **Every composition read now runs a transaction of ~6 queries**
+  (`SqliteStore::composition` → `allowance_for`), also once per photo in the phone feed. Why: the session views and the
+  feed read many compositions; if they slow down, compute the allowance once per view. (2) **C2(b) rows are looser than
+  the row text:** `sc11-straighten-out` is far beyond the extended rectangle, not 0.5 % beyond it, and `sc11-turned-left`
+  has no refused counterpart on a side without allowance. Why: SC12's editors read these rows; a tight boundary row
+  catches an off-by-epsilon in the TypeScript port. (3) **C3(a) checks the outside floor against the render's own pixel**
+  (and "darker red than the photo"), not against an independently computed plate floor mean. Why: a fill from the wrong
+  part of the plate would still pass. (4) **Plan lesson / perimeter:** `services/history.rs`, `services/quick_framing.rs`,
+  `mechanisms/template.rs` and `crates/research/src/illustrator/place.rs` changed (signature only) without being declared,
+  and the plan's `phone/wire.rs` was the wrong file for the phone DTO. Why: planners changing a shared signature
+  (`validate`) should list every caller and decide each caller's allowance, which is exactly where F1/F2 slipped.

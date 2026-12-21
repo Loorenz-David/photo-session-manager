@@ -8,7 +8,7 @@ depends_on: [SC6_cleaning_rules_and_check]
 ---
 # SC11 — Beyond the edge (book `10M` MC-SR13; R-N10, R-N11; `10L` MC-SR6b; M-SR14)
 
-**Tracker:** IMPLEMENTED (2026-12-22, codex (this continuation ran on Claude Opus 5.5) — all rows C1–C7 built and tested; `cargo test --workspace` green (100 load-related camera/sidecar failures re-run green alone), clippy, fmt, typecheck, `npm test` 2607/2607 green)
+**Tracker:** CHANGES_REQUESTED (2026-12-22, opus — review r1: C1–C7 rows hold and checks are green, but two callers still judge a stored framing with zero allowance: the app-start repair silently clamps a beyond-edge framing (MC-SR13 §4, probe-confirmed) and undo of a beyond-edge framing is refused (Task 2, probe-confirmed))
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC6_cleaning_rules_and_check.md` reads APPROVED.)
@@ -183,3 +183,24 @@ or build `CompositionDto::from` the core view if that is how the command maps it
   2 allows). Closing-gate repairs to r1 code: an output render of a photo with no stored composition reads zero allowance
   instead of failing (`ne2_lane`); index `photo_places_shot_container` for the margin edit's bound-photo query (`cr32`);
   `p01` expects the four registration-extent columns; a `type_complexity` alias in `sqlite/store.rs` (clippy).
+
+- 2026-12-22 review r1 (opus), **CHANGES_REQUESTED**. Perimeter: `git diff --stat f03033f0^ acf72174` = 40 paths, the
+  declared files plus the orchestrator notes' additions; undeclared but signature-only: `mechanisms/template.rs` (test),
+  `services/history.rs`, `services/quick_framing.rs`, `crates/research/src/illustrator/place.rs` (note). Checks (reviewer
+  run, tree `acf72174`): `psm-core --lib` 448/0; suite `native::sc11_beyond_edge:: native::sc2_registration::
+  native::sc4_decisions:: p01 cr32 cr20 cr25` all green; `psm-desktop --lib sc11_` 1/0; clippy `-D warnings`, fmt,
+  typecheck, `geometry.test.ts` 57/57 green; implementer's full-suite stamp stands. Verified correct: `allowance` (C1, the
+  seven rows), `validate`/`validate_in` with per-side allowance and the extended straighten rectangle (C2(a) old rows
+  byte-identical, C2(b) new rows), negative `pixel_rect` origin, `turned_allowance`/`source_allowance` inverse pair,
+  conservative `registration_coverage`, the extended render + plate/continuation fill with the original frame bit-for-bit
+  (C3(a)–(d)), `check_allowance` in the transaction of all five causes with the rect untouched (C4, C4(f)), export/publish
+  refusal and in-frame output after re-framing (C5(a)), both views carry the allowance (C6(a)), `geometry.ts` reads the
+  shared rows with zero default (C7(a)). H1–H8 hold. Assumptions do not contradict the book.
+  **F1 (B1, route production):** `SqliteStore::repair_compositions` (run at every app start, `integrations/src/lib.rs`)
+  validates with `Default::default()` and refits any failing `ok` framing, so a framing saved at x = −0.2 under a 0.3
+  allowance comes back at x = 0.0 after a restart (reviewer probe, `restart_with_startup`: `Some(Rect { x: 0.0, … })`).
+  MC-SR13 §4 / M-SR14: "never clamped silently". Same zero-allowance refit in `services::composition::fitted` (via
+  `fit_made_on`). **F2 (B1, route production):** `History::apply` validates a composition undo/redo with zero allowance:
+  frame at −0.2, re-frame at 0.1, undo → `StepCannotApply "the framing no longer fits this photo"` (reviewer probe).
+  Plan Task 2: "Every existing caller passes the photo's allowance". Probes were appended to `native/sc11_beyond_edge.rs`
+  and reverted (`git checkout`, shasum verified). Notes → backlog (4).
