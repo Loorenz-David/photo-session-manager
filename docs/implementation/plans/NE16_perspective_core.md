@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # NE16 — Perspective core (book `10M` MC-ND13 §2–§8; `10K` ND5, ND10, MC-ND3; `10D` MC-27, MC-29)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus; fix 1: a photo leaving native drops its perspective in the switch's transaction (MC-ND13 §7 "removed" row) and framing ignores a perspective on a non-native photo; core 367, suite native + composition modules 246, ne16 commands 5; clippy, fmt, typecheck green)
+**Tracker:** APPROVED (2026-12-21, opus; re-review r2: F1 resolved — leaving native drops the perspective in the switch's transaction, framing ignores a stale one; APPROVED_WITH_NOTES, two notes to backlog)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -208,3 +208,15 @@ In `mechanisms/perspective.rs`: `validate_points` (§2), `surface_aspect` (§3),
 - **Checks:** `cargo test -p psm-core` 367 ✓; `--test suite -- native:: p28_ p34_ p39_ p40_ cr25_ cr20_` 246 ✓;
   `cargo test -p psm-desktop ne16` 5 ✓; clippy `-D warnings` ✓; fmt ✓; `npm run typecheck` ✓. Full suite not run (no
   store, migration or shared-port change; the composition refactor is the same arithmetic moved).
+
+### Review r2 (2026-12-21, opus): APPROVED_WITH_NOTES
+- **Perimeter:** `83aa3465` changes `services/composition.rs`, `services/develop.rs`, `suite/native/ne16_perspective.rs`
+  and this plan; all inside F1's allowed list. No code change after it.
+- **Checks:** `--test suite native::ne16_perspective::` 7/7; `cargo test -p psm-core` 367/367; clippy `-D warnings` 0;
+  fmt 0; `npm run typecheck` 0. The fix's 246-test module run and `psm-desktop ne16` 5 stand (same tree).
+- **F1 resolved:** the only path out of native (`switch_source_in`, Capture One branch) drops the perspective in the
+  switch's transaction by MC-ND13 §7's "removed" row; `perspective_frame_of` ignores a perspective on a non-native photo.
+  Declared divergence (frame back to the source frame) is sound: §7 has no native → Capture One row and a null-perspective
+  native fingerprint names the source frame. Refactor is a verbatim move. The test fails without the drop.
+- **Notes (backlog):** N1 undo of an earlier clear can restore a perspective onto a photo that has left native (framing
+  ignores it; would reapply on a switch back to native) → NE17. N2 guide `04_change_impact.md` lacks the rule.
