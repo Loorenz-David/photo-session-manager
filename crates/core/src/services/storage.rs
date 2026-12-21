@@ -26,6 +26,12 @@
 //! is read again (still denied, window closed) and every other photo on the same RAW must be
 //! denied with its window closed too, so a RAW a photo still uses is never touched.
 //!
+//! NE13 (book `10M` MC-ND12 §5, 10F rule 3): the develop engine's derived files (`derived/`:
+//! analysis renditions, masks) are a fourth candidate kind, cleared by the budget only, after the
+//! preview exports and before any master; a file a pinned photo references (its analysis key)
+//! is kept until its item is cleared. Item clearing and a denied photo's deletion walk
+//! `derived/` with the other app folders.
+//!
 //! Nothing else is ever deleted here: no RAW outside those paths, nothing in Capture One's own
 //! folders not named after a cleared RAW. Every deletion is permanent and logged
 //! (`storage.cleared rule=… path=… bytes=…`).
@@ -51,6 +57,7 @@ use crate::{
     ports::{
         clock::Clock,
         commerce::CommerceAdapter,
+        develop::DevelopStore,
         events::EventSink,
         storage::{FileEntry, StorageFs},
         store::Store,
@@ -137,6 +144,8 @@ pub struct StorageLocations {
     pub outputs: PathBuf,
     /// ID2: `<data>/illustrations` (the delivered WebPs and drawing layers, KG.3).
     pub illustrations: PathBuf,
+    /// NE13: `<data>/derived` (analysis renditions and masks per RAW, MC-ND12).
+    pub derived: PathBuf,
 }
 
 /// Why clean-up waits now (`None` = it may run): a capture, an upload, a render, a take-back,
@@ -317,6 +326,9 @@ pub struct StorageService {
     history: Option<Arc<History>>,
     /// A17: where "Delete session" sends the session's files (the macOS Trash).
     trash: Option<Arc<dyn Trash>>,
+    /// NE13 (MC-ND12 §5): which derived files a pinned photo references; without it no derived
+    /// file is ever a candidate.
+    develop: Option<Arc<dyn DevelopStore>>,
     /// Set by [`StorageService::request_scan`] without waiting for a running scan.
     requested: AtomicBool,
     work: Mutex<Work>,
@@ -370,6 +382,7 @@ impl StorageService {
             retention: None,
             history: None,
             trash: None,
+            develop: None,
             requested: AtomicBool::new(false),
             work: Mutex::new(Work::default()),
             report: Mutex::new(None),
@@ -393,6 +406,11 @@ impl StorageService {
     /// A17: the Trash "Delete session" moves the session's files to.
     pub fn with_trash(mut self, trash: Arc<dyn Trash>) -> Self {
         self.trash = Some(trash);
+        self
+    }
+    /// NE13: the develop rows a pinned photo's derived files are read from (MC-ND12 §5).
+    pub fn with_develop(mut self, develop: Arc<dyn DevelopStore>) -> Self {
+        self.develop = Some(develop);
         self
     }
     pub fn retention_days(&self) -> u32 {
@@ -528,6 +546,7 @@ impl StorageService {
         let mut candidates: Vec<(Candidate, i64)> = Vec::new();
         self.duplicate_candidates(work, &mut candidates)?;
         self.export_candidates(work, &mut candidates)?;
+        self.derived_candidates(&mut candidates)?;
         self.master_candidates(&mut candidates)?;
         let (free, _) = self.free().unwrap_or((u64::MAX, String::new()));
         let modified: HashMap<PathBuf, i64> = candidates
@@ -656,6 +675,7 @@ impl StorageService {
                 &self.locations.preview_cache,
                 &self.locations.masters,
                 &self.locations.outputs,
+                &self.locations.derived,
             ] {
                 for file in self.fs.files_deep(&root.join(&key[..2]).join(&key), &[])? {
                     match self.fs.remove(&file.path) {
@@ -1088,6 +1108,7 @@ impl StorageService {
                 &self.locations.preview_cache,
                 &self.locations.masters,
                 &self.locations.outputs,
+                &self.locations.derived,
             ] {
                 out.extend(self.fs.files_deep(&root.join(&key[..2]).join(&key), &[])?);
             }
@@ -1343,6 +1364,67 @@ impl StorageService {
         Ok(())
     }
 
+    /// NE13 (MC-ND12 §5): `(RAW path key, key12)` of every analysis key a pinned photo
+    /// references; its derived files are not candidates.
+    fn pinned_derived(&self) -> Result<HashSet<(String, String)>> {
+        let Some(develop) = &self.develop else {
+            return Ok(HashSet::new());
+        };
+        Ok(develop
+            .pinned_mask_rows()?
+            .into_iter()
+            .filter(|(_, _, key, _)| key.len() >= 12)
+            .map(|(_, raw, key, _)| (path_key(&raw), key[..12].to_string()))
+            .collect())
+    }
+
+    /// Whether the derived file `path` (`derived/<pk2>/<pk>/<name>`) carries a pinned key.
+    fn derived_pinned(pinned: &HashSet<(String, String)>, path: &Path) -> bool {
+        let (Some(key), Some(name)) = (
+            Self::master_key(path),
+            path.file_name().map(|n| n.to_string_lossy().into_owned()),
+        ) else {
+            return false;
+        };
+        pinned
+            .iter()
+            .any(|(raw, key12)| *raw == key && name.contains(key12.as_str()))
+    }
+
+    fn under_derived(&self, path: &Path) -> bool {
+        path.starts_with(&self.locations.derived)
+            || std::fs::canonicalize(&self.locations.derived)
+                .is_ok_and(|root| path.starts_with(root))
+    }
+
+    /// NE13 (MC-ND12 §5, 10F rule 3): the derived files no pinned photo references (cleared
+    /// only under pressure, before masters). Nothing is a candidate without the develop rows.
+    fn derived_candidates(&self, out: &mut Vec<(Candidate, i64)>) -> Result<()> {
+        if self.develop.is_none() {
+            return Ok(());
+        }
+        let files = self.fs.files_deep(&self.locations.derived, &[])?;
+        if files.is_empty() {
+            return Ok(());
+        }
+        let pinned = self.pinned_derived()?;
+        for file in files {
+            if Self::derived_pinned(&pinned, &file.path) {
+                continue;
+            }
+            out.push((
+                Candidate {
+                    kind: CleanupKind::Derived,
+                    path: file.path,
+                    bytes: file.bytes,
+                    since_ms: file.modified_ms,
+                },
+                file.modified_ms,
+            ));
+        }
+        Ok(())
+    }
+
     /// Whether `path` is in the one folder its kind may be cleared from (a guard: nothing
     /// outside these places is ever deleted).
     fn allowed(&self, kind: QueuedKind, path: &Path) -> Result<bool> {
@@ -1353,6 +1435,7 @@ impl StorageService {
         Ok(match kind {
             CleanupKind::Duplicate => path.parent() == Some(self.duplicates_dir().as_path()),
             CleanupKind::PreviewExport => is_preview_export(path),
+            CleanupKind::Derived => self.develop.is_some() && self.under_derived(path),
             CleanupKind::Master => {
                 is_master_file(path)
                     && (path.starts_with(&self.locations.masters)
@@ -1398,6 +1481,7 @@ impl StorageService {
                 &self.locations.preview_cache,
                 &self.locations.masters,
                 &self.locations.outputs,
+                &self.locations.derived,
             ] {
                 if under(&root.join(&key[..2]).join(&key)) {
                     return Ok(true);
@@ -1416,6 +1500,15 @@ impl StorageService {
         } else {
             HashSet::new()
         };
+        // NE13: a photo pinned since the scan keeps its derived files.
+        let pinned = if batch
+            .iter()
+            .any(|q| q.kind == QueuedKind::Cleanup(CleanupKind::Derived))
+        {
+            self.pinned_derived()?
+        } else {
+            HashSet::new()
+        };
         let mut cleared = Vec::new();
         for queued in batch {
             // The file must still be the one decided on (same size and time).
@@ -1427,6 +1520,11 @@ impl StorageService {
             }
             if queued.kind == QueuedKind::Cleanup(CleanupKind::Master)
                 && Self::master_key(&queued.path).is_some_and(|key| needed.contains(&key))
+            {
+                continue;
+            }
+            if queued.kind == QueuedKind::Cleanup(CleanupKind::Derived)
+                && Self::derived_pinned(&pinned, &queued.path)
             {
                 continue;
             }

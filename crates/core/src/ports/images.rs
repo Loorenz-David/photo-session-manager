@@ -70,7 +70,9 @@ pub trait MasterStore: Send + Sync {
 }
 
 /// The output cache (`outputs/<pk[0..2]>/<pk>/<uid12>-<slot>-g<g>-r<rev>-<format_key>.jpg`): the
-/// file name is the cache key (MC-28 §Cache key).
+/// file name is the cache key (MC-28 §Cache key). NE13 (book `10M` MC-ND10 §2): a native photo's
+/// output is `<uid12>-<slot>-h<render12>-r<rev>-<format_key>.jpg` (its output render key in place
+/// of the master generation).
 pub trait OutputStore: Send + Sync {
     fn path(
         &self,
@@ -81,10 +83,27 @@ pub trait OutputStore: Send + Sync {
         revision: i64,
         format_key: &str,
     ) -> PathBuf;
+    /// NE13 (MC-ND10 §2): the native output's name; `render12` = the first 12 characters of
+    /// `render_key(resolved_hash, "off", output)`.
+    fn native_path(
+        &self,
+        raw: &str,
+        uid12: &str,
+        slot: OutputSlot,
+        render12: &str,
+        revision: i64,
+        format_key: &str,
+    ) -> PathBuf;
+    /// NE13 (MC-ND11 §2): records, beside the output `dest`, the engine identity it was rendered
+    /// with (canonical JSON), so the record goes and stays with the file.
+    fn record_engine(&self, dest: &Path, engine: &str) -> Result<()>;
+    /// The engine identity recorded for the output `dest`, if any.
+    fn engine_of(&self, dest: &Path) -> Option<String>;
     /// Renames the rendered `temp` file to `dest`.
     fn commit(&self, dest: &Path, temp: &Path) -> Result<()>;
     /// Deletes the photo's other cached outputs: every `<uid12>-*.jpg` whose key
-    /// (`-g…-r…-<format_key>`) differs from `keep`'s (the other slot of the same key stays).
+    /// (`-g…-r…-<format_key>` or `-h…-r…-<format_key>`) differs from `keep`'s (the other slot of
+    /// the same key stays), with its engine record.
     fn prune(&self, raw: &str, uid12: &str, keep: &Path) -> Result<()>;
 }
 

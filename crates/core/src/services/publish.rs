@@ -745,7 +745,9 @@ impl PublishService {
     }
     /// MC-28 §Cache key: a staging folder is reused only when its `manifest.json` holds exactly
     /// the current outputs, each rendered from the RAW's current `adjusted_gen` and the photo's
-    /// current composition revision with the current output format.
+    /// current composition revision with the current output format. NE13 (PC-4, projection L3 b):
+    /// the generation is the one reader's (`ExportService::generations`): a native photo's own
+    /// `adjusted_gen`, so a staged native output is never judged current after its photo changed.
     fn staging_current(
         &self,
         staging: &Path,
@@ -770,10 +772,9 @@ impl PublishService {
             let Some(entry) = entries.get(&output.name) else {
                 return Ok(false);
             };
-            let raw = self.store.photo(output.photo_id)?.raw_path;
             if entry.photo_id != output.photo_id
                 || entry.slot != slot_name(output.slot)
-                || entry.adjusted_gen != self.store.adjusted_gen(&raw)?
+                || entry.adjusted_gen != self.export.generations(output.photo_id)?.adjusted
                 || entry.composition_rev != self.store.composition(output.photo_id)?.revision
                 || !staging.join(&output.name).is_file()
             {

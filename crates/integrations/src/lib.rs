@@ -1096,6 +1096,8 @@ impl App {
             .set_derived_store(Arc::new(psm_infra::media_store::DerivedFiles(
                 paths.clone(),
             )));
+        // NE13 (PC-4): the export reads generations and native output keys through it.
+        export.set_develop(develop_service.clone());
         // NE6 (projection L4): undo / redo of develop steps and Back to template's re-stamp.
         let develop_hook: std::sync::Weak<dyn psm_core::services::history::DevelopHook> =
             Arc::downgrade(&develop_service) as _;
@@ -1173,6 +1175,14 @@ impl App {
                 masters: masters.clone(),
                 outputs: outputs.clone(),
                 export: export.clone(),
+                // NE13: natively developed photos render from the RAW through the lane.
+                native: Some(Arc::new(develop::render::NativeOutputs {
+                    store: store.clone(),
+                    develop: develop_service.clone(),
+                    lane: lanes.develop.clone(),
+                    outputs: outputs.clone(),
+                    export: export.clone(),
+                })),
             }),
         );
         runner.register(
@@ -1435,6 +1445,7 @@ impl App {
                         masters: paths.root.join("masters"),
                         outputs: paths.root.join("outputs"),
                         illustrations: paths.root.join("illustrations"),
+                        derived: paths.root.join("derived"),
                     },
                     // 10F §6: never while a capture, an upload, a render, a take-back, an export
                     // or a publish is running.
@@ -1472,7 +1483,9 @@ impl App {
                 // P66: a denied photo's undo steps are dropped when its files go.
                 .with_history(history.clone())
                 // A17: "Delete session" moves the session's files to the macOS Trash.
-                .with_trash(trash_for(&paths)),
+                .with_trash(trash_for(&paths))
+                // NE13 (MC-ND12 §5): derived files a pinned photo references are kept.
+                .with_develop(store.clone()),
             )
         };
         // Changelog 47 (2), P69: masters prepared once a session is Ready, one at a time, only

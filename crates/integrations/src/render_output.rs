@@ -1,6 +1,9 @@
 //! The `render_output` job (10D MC-28 §Output render): one output of one photo rendered from the
 //! RAW's master by the app's renderer, committed to the output cache under its key, then handed to
 //! the export run that asked for it. Runs on its own runner, one job at a time.
+//!
+//! NE13 (book `10M` MC-ND10 §3): a row for a natively developed photo takes the native branch
+//! (`develop::render`): rendered from the RAW through the engine lane, no master.
 
 use psm_core::{
     Result,
@@ -23,6 +26,9 @@ struct Payload {
     photo_id: i64,
     slot: OutputSlot,
     adjusted_gen: i64,
+    /// NE13: the run's target is natively developed.
+    #[serde(default)]
+    native: bool,
 }
 
 pub struct RenderOutputJob {
@@ -31,6 +37,9 @@ pub struct RenderOutputJob {
     pub masters: Arc<dyn MasterStore>,
     pub outputs: Arc<dyn OutputStore>,
     pub export: Arc<ExportService>,
+    /// NE13: the native branch; `None` where the build has no develop lane (a native row then
+    /// fails its run).
+    pub native: Option<Arc<crate::develop::render::NativeOutputs>>,
 }
 
 impl JobHandler for RenderOutputJob {
@@ -44,6 +53,12 @@ impl JobHandler for RenderOutputJob {
                 "render_output for no running export closed"
             );
             return Ok(());
+        }
+        if payload.native {
+            return match &self.native {
+                Some(native) => native.run(job.id, payload.run_id, payload.photo_id, payload.slot),
+                None => self.export.output_failed(payload.run_id, "render"),
+            };
         }
         let photo = self.store.photo(payload.photo_id)?;
         let composition = self.store.composition(payload.photo_id)?;

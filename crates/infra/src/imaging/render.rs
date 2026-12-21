@@ -28,6 +28,11 @@
 //!    tags (an allowlist, not a denylist).
 //!
 //! The master and the RAW are opened read-only; the output is the only file written.
+//!
+//! NE13 (book `10M` MC-ND10 §3): steps 2–8 also run on pixels held in memory, the develop
+//! engine's full-resolution result of a native photo ([`render_frame`]). Both entries share one
+//! body (`render_samples`), so a master file and the same samples in memory give the same bytes;
+//! the samples are converted to linear light in place (MC-ND15 §4: no second full-size copy).
 
 use super::{linear, metadata};
 use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer, images::Image};
@@ -36,6 +41,7 @@ use psm_core::{
     Error, Result,
     domain::{
         composition::{CompositionKind, CompositionValues, Flip, Frame, OutputSlot, PixelRect},
+        develop::{Finished, FinishedPixels},
         output::{OutputFormat, OutputInfo},
     },
     mechanisms::composition::{pixel_rect, split_halves, turned_frame},
@@ -79,6 +85,8 @@ fn decode(master: &Path) -> Result<(u32, u32, Vec<u16>)> {
 /// Steps 3: the turned, flipped frame as an index remap over the source samples.
 struct Turned<'a> {
     data: &'a [u16],
+    /// Samples per pixel: 3 (a decoded master, RGB) or 4 (the engine's RGBA; alpha unused).
+    channels: usize,
     w0: usize,
     h0: usize,
     wt: usize,
@@ -97,7 +105,7 @@ impl Turned<'_> {
             2 => (self.w0 - 1 - x1, self.h0 - 1 - y1),
             _ => (self.w0 - 1 - y1, x1),
         };
-        (y * self.w0 + x) * 3
+        (y * self.w0 + x) * self.channels
     }
     fn pixel(&self, u: isize, v: isize) -> [f32; 3] {
         let u = u.clamp(0, self.wt as isize - 1) as usize;
@@ -178,8 +186,53 @@ pub fn render_output(
 ) -> Result<OutputInfo> {
     // Step 8 (read first, so the EXIF buffer is released before the pixels are decoded).
     let meta = metadata::read_master(master);
-    // Steps 1–2.
-    let (w0, h0, mut data) = decode(master)?;
+    // Step 1.
+    let (w0, h0, data) = decode(master)?;
+    render_samples(data, 3, w0, h0, values, slot, format, &meta, dest)
+}
+
+/// NE13 (MC-ND10 §3): MC-28 steps 2–8 on the engine's finished pixels held in memory (sRGB-encoded
+/// RGBA, 16-bit for an output; an 8-bit result is widened as the master path widens RGB8), with
+/// the metadata read from the RAW. Takes the pixels by value and converts them in place.
+pub fn render_frame(
+    pixels: Finished,
+    values: &CompositionValues,
+    slot: OutputSlot,
+    format: &OutputFormat,
+    metadata: &metadata::MasterMeta,
+    dest: &Path,
+) -> Result<OutputInfo> {
+    let Finished {
+        width,
+        height,
+        pixels,
+    } = pixels;
+    let data = match pixels {
+        FinishedPixels::Rgba16(data) => data,
+        FinishedPixels::Rgba8(data) => data.into_iter().map(|v| u16::from(v) * 257).collect(),
+    };
+    if data.len() != width as usize * height as usize * 4 {
+        return Err(Error::InvalidData(
+            "finished pixels do not match their size".into(),
+        ));
+    }
+    render_samples(data, 4, width, height, values, slot, format, metadata, dest)
+}
+
+/// Steps 2–8 on `channels` sRGB-encoded 16-bit samples per pixel (the first three are RGB).
+#[allow(clippy::too_many_arguments)]
+fn render_samples(
+    mut data: Vec<u16>,
+    channels: usize,
+    w0: u32,
+    h0: u32,
+    values: &CompositionValues,
+    slot: OutputSlot,
+    format: &OutputFormat,
+    meta: &metadata::MasterMeta,
+    dest: &Path,
+) -> Result<OutputInfo> {
+    // Step 2.
     let to_linear = linear::srgb16_to_linear16();
     for v in &mut data {
         *v = to_linear[usize::from(*v)];
@@ -192,6 +245,7 @@ pub fn render_output(
     let turned_size = turned_frame(frame, values.quarter_turns);
     let turned = Turned {
         data: &data,
+        channels,
         w0: w0 as usize,
         h0: h0 as usize,
         wt: turned_size.w as usize,
@@ -274,7 +328,7 @@ pub fn render_output(
         u16::try_from(ow).map_err(invalid)?,
         u16::try_from(oh).map_err(invalid)?,
     );
-    let app1 = metadata::exif_tiff(&meta, ow as u32, oh as u32)?;
+    let app1 = metadata::exif_tiff(meta, ow as u32, oh as u32)?;
     if let Some(dir) = dest.parent() {
         fs::create_dir_all(dir)?;
     }

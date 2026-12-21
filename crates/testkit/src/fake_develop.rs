@@ -15,6 +15,10 @@
 //!   linear to sRGB, 8-bit for a preview, 16-bit for an output.
 //!
 //! So equal recipes give equal pixels and a different recipe gives different pixels.
+//!
+//! NE13 (projection L6): the PNG also carries an `eXIf` chunk before `IEND` (the EXIF a camera
+//! writes, read by `kamadak-exif` as a RAW's): `Make` and `Model` (the scene's), an Exif IFD with
+//! `DateTimeOriginal` ([`SCENE_DATE_TIME`]) and `LensModel` ([`SCENE_LENS`]), and a GPS IFD.
 use image::{ImageFormat, ImageReader, Rgba, RgbaImage};
 use psm_core::{
     Error, Result,
@@ -33,6 +37,152 @@ use std::{
 };
 
 const TRAILER: &[u8] = b"\nPSM-SYNTHETIC-SCENE\n";
+/// The `DateTimeOriginal` of every scene's EXIF.
+pub const SCENE_DATE_TIME: &str = "2026:12:21 10:11:12";
+/// The `LensModel` of every scene's EXIF (an output never carries it).
+pub const SCENE_LENS: &str = "FAKE 20-70mm F4 G";
+
+/// One TIFF directory entry (little-endian).
+struct ExifEntry {
+    tag: u16,
+    kind: u16,
+    count: u32,
+    data: Vec<u8>,
+}
+
+fn exif_ascii(tag: u16, text: &str) -> ExifEntry {
+    let mut data = text.as_bytes().to_vec();
+    data.push(0);
+    ExifEntry {
+        tag,
+        kind: 2,
+        count: data.len() as u32,
+        data,
+    }
+}
+
+fn exif_long(tag: u16, value: u32) -> ExifEntry {
+    ExifEntry {
+        tag,
+        kind: 4,
+        count: 1,
+        data: value.to_le_bytes().to_vec(),
+    }
+}
+
+fn exif_ifd_size(entries: &[ExifEntry]) -> usize {
+    let extra: usize = entries
+        .iter()
+        .filter(|e| e.data.len() > 4)
+        .map(|e| e.data.len().div_ceil(2) * 2)
+        .sum();
+    2 + 12 * entries.len() + 4 + extra
+}
+
+fn write_exif_ifd(out: &mut Vec<u8>, entries: &mut [ExifEntry]) {
+    entries.sort_by_key(|e| e.tag);
+    let mut extra_at = out.len() + 2 + 12 * entries.len() + 4;
+    let mut extra = Vec::new();
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    for e in entries.iter() {
+        out.extend_from_slice(&e.tag.to_le_bytes());
+        out.extend_from_slice(&e.kind.to_le_bytes());
+        out.extend_from_slice(&e.count.to_le_bytes());
+        if e.data.len() <= 4 {
+            let mut inline = e.data.clone();
+            inline.resize(4, 0);
+            out.extend_from_slice(&inline);
+        } else {
+            out.extend_from_slice(&(extra_at as u32).to_le_bytes());
+            let mut data = e.data.clone();
+            if data.len() % 2 == 1 {
+                data.push(0);
+            }
+            extra_at += data.len();
+            extra.extend_from_slice(&data);
+        }
+    }
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&extra);
+}
+
+/// The scene's EXIF as a little-endian TIFF structure (the `eXIf` chunk's payload).
+fn scene_exif(make: Option<&str>, model: Option<&str>) -> Vec<u8> {
+    let mut ifd0 = vec![exif_long(0x8769, 0), exif_long(0x8825, 0)];
+    if let Some(make) = make {
+        ifd0.push(exif_ascii(0x010F, make));
+    }
+    if let Some(model) = model {
+        ifd0.push(exif_ascii(0x0110, model));
+    }
+    let mut exif = vec![
+        exif_ascii(0x9003, SCENE_DATE_TIME),
+        exif_ascii(0xA434, SCENE_LENS),
+    ];
+    let mut gps = vec![
+        ExifEntry {
+            tag: 0x0000,
+            kind: 1,
+            count: 4,
+            data: vec![2, 3, 0, 0],
+        },
+        exif_ascii(0x0001, "N"),
+        ExifEntry {
+            tag: 0x0002,
+            kind: 5,
+            count: 3,
+            data: [59u32, 1, 19, 1, 48, 1]
+                .iter()
+                .flat_map(|v| v.to_le_bytes())
+                .collect(),
+        },
+    ];
+    let exif_at = 8 + exif_ifd_size(&ifd0);
+    let gps_at = exif_at + exif_ifd_size(&exif);
+    for e in &mut ifd0 {
+        match e.tag {
+            0x8769 => e.data = (exif_at as u32).to_le_bytes().to_vec(),
+            0x8825 => e.data = (gps_at as u32).to_le_bytes().to_vec(),
+            _ => {}
+        }
+    }
+    let mut out = b"II".to_vec();
+    out.extend_from_slice(&42u16.to_le_bytes());
+    out.extend_from_slice(&8u32.to_le_bytes());
+    write_exif_ifd(&mut out, &mut ifd0);
+    write_exif_ifd(&mut out, &mut exif);
+    write_exif_ifd(&mut out, &mut gps);
+    out
+}
+
+/// CRC-32 of a PNG chunk's type and data (ISO 3309, as PNG specifies).
+fn png_crc(bytes: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for byte in bytes {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+/// Inserts an `eXIf` chunk holding `payload` before the PNG's `IEND` (its last 12 bytes).
+fn with_exif_chunk(mut png: Vec<u8>, payload: &[u8]) -> Vec<u8> {
+    let at = png.len() - 12;
+    let mut chunk = Vec::with_capacity(payload.len() + 12);
+    chunk.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+    let mut typed = b"eXIf".to_vec();
+    typed.extend_from_slice(payload);
+    chunk.extend_from_slice(&typed);
+    chunk.extend_from_slice(&png_crc(&typed).to_be_bytes());
+    png.splice(at..at, chunk);
+    png
+}
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
@@ -115,6 +265,10 @@ impl SyntheticScene {
         image
             .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
             .map_err(invalid)?;
+        let mut bytes = with_exif_chunk(
+            bytes,
+            &scene_exif(self.make.as_deref(), self.model.as_deref()),
+        );
         bytes.extend_from_slice(TRAILER);
         let facts = json!({
             "make": self.make,

@@ -4,6 +4,7 @@
 //! hands it its store and Health through `bind`.
 pub mod interactive;
 pub mod jobs;
+pub mod render;
 
 use jobs::{DevelopJobHooks, Payload};
 use psm_core::{

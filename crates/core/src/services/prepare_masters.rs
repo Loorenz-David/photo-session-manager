@@ -5,7 +5,7 @@
 //! while a capture is expected, a take-back holds Capture One, a render is out or a preview is
 //! waiting for one, or any export or publish runs. Masters made this way are a cache like any
 //! other: deleted after publish (MC-28), cleared by the storage budget (10F §4 level 3), and made
-//! again on demand.
+//! again on demand. NE13: natively developed photos are skipped (they have no master).
 
 use crate::{
     Result,
@@ -184,6 +184,10 @@ impl PrepareMastersService {
                 )
             });
             for photo in photos {
+                // NE13 (MC-ND14 §3, MC-ND10 §3): a natively developed photo has no master.
+                if self.store.is_native_photo(photo.id)? {
+                    continue;
+                }
                 let generation = self.store.adjusted_gen(&photo.raw_path)?;
                 if generation < 1
                     || self.export.master_on_disk(&photo.raw_path, generation)

@@ -8,7 +8,7 @@ depends_on: [NE12_native_source]
 ---
 # NE13 — Native outputs (book `10M` MC-ND10 §1–§3, MC-ND9 §5–§7; `10K` NS5, NS6, §What the photographer gets 6; M-ND7)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-21, codex; native outputs rendered from the RAW through the lane and `render_frame`, no master, cached by output render key; 07B/publish on `DevelopService::generations`; derived files budget-cleared before masters; `ne13_outputs::` 15/15 + unit `mc_nd10_native_output_name`; workspace suite, clippy, fmt, build, typecheck, npm test green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE12_native_source.md` reads APPROVED.)
@@ -155,3 +155,35 @@ Every proposed routing is accepted; the binding wording:
   branch or its editor wait (`capture_one_needed`).
 
 ## Review log
+
+### 2026-12-21 · implement r1 (opus — the prompt named actor `codex`; this session ran on Claude Opus 5.5)
+**Built.** A native photo's output comes from its RAW: at an export run's start each target is marked native
+(`store.is_native_photo`); `ExportService::begin_native_target` asks `DevelopService::output_start` for the photo's
+current resolved recipe and its output render key (`render_key(resolved_hash, "off", Output)`, L10), copies the cached
+file when `OutputStore::native_path` already exists (no engine call), else queues `render_output` with `native: true`.
+The job's native branch (`integrations/src/develop/render.rs::NativeOutputs`) renders through
+`DevelopLane::render_now(…, LanePurpose::Output, …)`, frames and encodes with the new
+`imaging::render::render_frame` (MC-28 steps 2–8, shared body `render_samples` with `render_output`), metadata from
+`metadata::read_master(raw)` (L6), and commits to `outputs/<pk2>/<pk>/<uid12>-<slot>-h<render12>-r<rev>-<format_key>.jpg`
+(`media_store.rs::native_output_name`, L13) with the engine identity in `<output>.engine.json`, copied into the
+manifest entry's `engine` (L7); `native_output_ready` records the render key and adjusted generation. The run-start
+refusal of native photos is removed; native targets never enter the master branch or the editor wait (L16).
+`DevelopService::generations` (`Generations { adjusted, rendered, retouch }`, L14) is the one reader (PC-4), used by
+the export's `retouch_gens` snapshot, the manifest's `adjusted_gen` and publish's `staging_current` (L3);
+`prepare_masters` skips native photos. Storage: `CleanupKind::Derived` between `PreviewExport` and `Master` (L2),
+`StorageLocations.derived`, budget-only rule `budget_derived`, pinned masks (`pinned_mask_rows`) never candidates; the
+three item walks include `derived/`. `SyntheticScene` writes an `eXIf` chunk (Make, Model, LensModel,
+DateTimeOriginal, GPS IFD). Guide 02 and 04 updated.
+**Assumptions.** (1) Choice 1: the engine identity is a sidecar `<output>.engine.json` beside the output, pruned with
+it, read back on a cache hit so the manifest's `engine` is always filled. (2) Choice 2 (L8): `render_frame` takes
+`Finished` by value (Rgba16 sRGB; Rgba8 is widened) and linearises in place; `render_output` calls the shared body on
+its decoded RGB samples instead of building an RGBA copy. (3) Choice 3: export progress wording is unchanged (the
+existing running/done states). (4) A split photo renders once per slot; a job whose file already exists does not
+render. (5) Default framing of a native photo without stored values comes from the finished frame's size (L11).
+(6) The storage report gains no derived bytes (L15 optional). (7) L9's "at full size": the develop request carries
+only the purpose; the fake's `Output` purpose is the full size, so C1(a) asserts the purpose on both calls.
+(8) C1(b)'s "red throughout" is r ≥ 200 and g, b ≤ 80 per pixel (the fake's look and JPEG leave g ≈ 51).
+**Deviations.** None beyond L15's added files (`integrations/src/lib.rs`, `testkit/src/fake_develop.rs`);
+`ports/develop.rs` and `sqlite/develop.rs` needed no change. The full suite run was detached by the tool after 10
+minutes; its 19 process-spawning failures ("Bad file descriptor": `p54`, `p55`, `p57`, `p60`, `p63`,
+`ucn_settings_log`) passed when re-run in the foreground (32/32).

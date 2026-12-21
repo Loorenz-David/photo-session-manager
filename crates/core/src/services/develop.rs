@@ -16,6 +16,10 @@
 //! Save as look, the session layer's changes, and the recipe of an unsaved interactive change.
 //! Nothing here waits for a render.
 //!
+//! NE13 (book `10M` MC-ND9 §5, MC-ND10 §1–§3; master plan PC-4): the one generation reader every
+//! "is this output or link stale" asks (`generations`), and what a native output render starts
+//! from (`output_start`: the photo's current state, its output render key).
+//!
 //! NE10 (book `10K` §Design 4, MC-ND7; `10M` MC-ND8 §1, §4, MC-ND17): the writes of Settings ›
 //! Looks (each a new revision or a field of the look, then `looks_changed`; a new revision
 //! reaches the photos following the look as any other), the reference photo's renderings
@@ -81,6 +85,25 @@ pub enum ShadowStart {
     Nothing,
     /// Not yet: the job row is retried by the runner's backoff with this code.
     Wait(&'static str),
+}
+
+/// PC-4 (MC-ND9 §4–§5): a photo's generations, read from its develop row for a native photo and
+/// from its RAW's `raw_state` for a Capture One photo.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Generations {
+    pub adjusted: i64,
+    pub rendered: i64,
+    pub retouch: i64,
+}
+
+/// NE13 (MC-ND10 §1, §3; MC-ND15 §3): what a native output render starts from, read when it
+/// starts: the spec at purpose `output` (clean-up `"off"` until the studio phases), its output
+/// render key (the file name's `h<render12>`) and the photo's `adjusted` generation then.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutputStart {
+    pub spec: RenderSpec,
+    pub render_key: String,
+    pub adjusted: i64,
 }
 
 /// Which revision of one layer a resolve uses.
@@ -1525,6 +1548,65 @@ impl DevelopService {
             self.history.announce(&touched, &sessions);
         }
         self.views(&ids)
+    }
+
+    // --- NE13: outputs (book `10M` MC-ND9 §5, MC-ND10; master plan PC-4) ---
+
+    /// PC-4: the one generation reader. A native photo answers from its develop row
+    /// (`adjusted_gen`, `rendered_gen`, `retouch_gen`); a Capture One photo (or one without a
+    /// row) from its RAW's `raw_state` (zeros when the RAW has none yet).
+    pub fn generations(&self, photo_id: i64) -> Result<Generations> {
+        if let Some(row) = self.develop.photo_develop(photo_id)?
+            && row.source == DevelopSource::Native
+        {
+            return Ok(Generations {
+                adjusted: row.adjusted_gen,
+                rendered: row.rendered_gen,
+                retouch: row.retouch_gen,
+            });
+        }
+        let photo = self.store.photo(photo_id)?;
+        Ok(self
+            .store
+            .preview_state(&photo.raw_path)?
+            .map_or_else(Generations::default, |state| Generations {
+                adjusted: state.adjusted_gen,
+                rendered: state.rendered_gen,
+                retouch: state.retouch_gen,
+            }))
+    }
+
+    /// MC-ND10 §1, §3 (MC-ND9 §6, MC-ND15 §3): a native photo's output as it stands now. The
+    /// photo is resolved as any automatic resolve does (a `pinned` photo keeps its stored
+    /// `resolved_json`; nothing is queued), then its spec at purpose `output` and its output
+    /// render key `render_key(resolved_hash, "off", output)` (projection L10). Refused for a
+    /// Capture One photo.
+    pub fn output_start(&self, photo_id: i64) -> Result<OutputStart> {
+        let row = self.resolve_with(photo_id, false)?;
+        if row.source != DevelopSource::Native {
+            return Err(Error::InvalidValue(format!(
+                "photo {photo_id} is not natively developed"
+            )));
+        }
+        let (Some(json), Some(hash)) = (row.resolved_json.as_deref(), row.resolved_hash.as_deref())
+        else {
+            return Err(Error::InvalidData(format!(
+                "photo {photo_id} has no resolved recipe"
+            )));
+        };
+        let recipe: ResolvedRecipe =
+            serde_json::from_str(json).map_err(|e| Error::InvalidData(e.to_string()))?;
+        let photo = self.store.photo(photo_id)?;
+        Ok(OutputStart {
+            spec: RenderSpec {
+                raw: PathBuf::from(&photo.raw_path),
+                recipe,
+                studio_cleanup: CLEANUP_OFF.into(),
+                purpose: RenderPurpose::Output,
+            },
+            render_key: render_key(hash, CLEANUP_OFF, RenderPurpose::Output),
+            adjusted: row.adjusted_gen,
+        })
     }
 
     /// Projection L12, L14 (beside `PreviewService::check_missing_files`): with the switch on and

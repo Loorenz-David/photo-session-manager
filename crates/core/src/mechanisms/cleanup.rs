@@ -1,18 +1,24 @@
 //! The clean-up decision of 10F §1, §2 and §4 levels 1–3 (P61 core mechanism): which files go,
 //! in which order, and until which limit. Pure: the storage service gathers the candidates (only
-//! verified duplicates, preview exports already copied into the cache, and masters no running
-//! publish or export needs ever become candidates) and deletes what this returns.
+//! verified duplicates, preview exports already copied into the cache, derived files no pinned
+//! photo references (NE13, book `10M` MC-ND12 §5) and masters no running publish or export needs
+//! ever become candidates) and deletes what this returns.
 
 use std::path::PathBuf;
 
 /// A verified duplicate goes 24 hours after it was diverted (10F §1).
 pub const DUPLICATE_AGE_MS: i64 = 24 * 3_600_000;
 
-/// The three kinds part 1 may clear, in the budget's removal order (10F §4 levels 1–3).
+/// The kinds part 1 may clear, in the budget's removal order (10F §4 levels 1–3).
+///
+/// The declaration order **is** the removal order (`Ord` is derived and [`plan_cleanup`] sorts by
+/// it), so this enum is exempt from the append-only rule: NE13's `Derived` (rebuildable analysis
+/// files and masks, MC-ND12 §5 "before masters") sits between `PreviewExport` and `Master`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CleanupKind {
     Duplicate,
     PreviewExport,
+    Derived,
     Master,
 }
 
@@ -38,6 +44,9 @@ pub enum Rule {
     BudgetDuplicate,
     /// 10F §4 level 3: a master no running publish or export needs, free space below the minimum.
     BudgetMaster,
+    /// NE13 (MC-ND12 §5): a derived file no pinned photo references, free space below the
+    /// minimum (before any master; never by a routine rule).
+    BudgetDerived,
 }
 impl Rule {
     pub fn as_str(self) -> &'static str {
@@ -46,6 +55,7 @@ impl Rule {
             Self::PreviewCopied => "preview_copied",
             Self::BudgetDuplicate => "budget_duplicate",
             Self::BudgetMaster => "budget_master",
+            Self::BudgetDerived => "budget_derived",
         }
     }
 }
@@ -60,7 +70,8 @@ pub struct Deletion {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CleanupPlan {
-    /// Ordered duplicates → preview exports → masters, oldest first within each kind.
+    /// Ordered duplicates → preview exports → derived files → masters, oldest first within each
+    /// kind.
     pub deletions: Vec<Deletion>,
     /// Free space once the deletions are done (the free space read plus what they free).
     pub free_after: u64,
@@ -73,10 +84,11 @@ pub struct CleanupPlan {
 /// 1. Routine rules, whatever the free space: verified duplicates diverted at least 24 h ago
 ///    (`duplicate_24h`) and every copied preview export (`preview_copied`).
 /// 2. If free space (plus what step 1 frees) is still below `min_free_bytes`: level 1 the other
-///    verified duplicates, level 2 (preview exports: all already taken by step 1), level 3
-///    masters, each level oldest first, stopping as soon as free space reaches the minimum.
+///    verified duplicates, level 2 (preview exports: all already taken by step 1), then derived
+///    files (NE13, MC-ND12 §5), level 3 masters, each level oldest first, stopping as soon as
+///    free space reaches the minimum.
 ///
-/// The result lists duplicates, then preview exports, then masters.
+/// The result lists duplicates, then preview exports, then derived files, then masters.
 pub fn plan_cleanup(
     candidates: &[Candidate],
     now_ms: i64,
@@ -112,6 +124,7 @@ pub fn plan_cleanup(
         let rule = match candidate.kind {
             CleanupKind::Duplicate => Rule::BudgetDuplicate,
             CleanupKind::PreviewExport => Rule::PreviewCopied,
+            CleanupKind::Derived => Rule::BudgetDerived,
             CleanupKind::Master => Rule::BudgetMaster,
         };
         chosen[index] = Some(rule);

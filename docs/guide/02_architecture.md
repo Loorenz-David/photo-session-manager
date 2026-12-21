@@ -252,8 +252,19 @@ owner's Card 1 answer); native → Capture One applies the same rows on Capture 
 refused); `develop_natively` switches chosen photos, pinned ones included, as a person's action (`retouch_gen` raised to
 the RAW's then +1, `change_seq` +1); both queue the develop at `background`; to Capture One a photo gets a
 `render_preview` and its mirror tag. **Capture One absent:** an export run waiting `Unavailable` for 10 minutes fails
-with `capture_one_needed` (`ExportProgress.reason`; publish maps it to `Error::CaptureOneNeeded`); a run holding a native
-photo is refused at its start ("Native outputs arrive with the next update", until NE13). **Health** hides the
+with `capture_one_needed` (`ExportProgress.reason`; publish maps it to `Error::CaptureOneNeeded`). **Native outputs
+(NE13):** a native photo's output is rendered from its RAW, never from a master: the export target is marked native
+at the run's start (`ExportService::begin_native_target` → `DevelopService::output_start`, the photo's current
+resolved recipe and its output render key `render_key(resolved_hash, "off", Output)`), the `render_output` job takes
+the `native` branch (`integrations/src/develop/render.rs::NativeOutputs`: `DevelopLane::render_now` at purpose
+`output`, then `imaging::render::render_frame`, the same MC-28 steps 2–8 as `render_output` on a master), and the file
+is cached at `outputs/<pk2>/<pk>/<uid12>-<slot>-h<render12>-r<rev>-<format_key>.jpg`
+(`media_store.rs::native_output_name`, `OutputStore::native_path`) with the engine identity in a
+`<output>.engine.json` beside it (copied into the manifest entry's `engine`). The same state is copied, never rendered
+again; a changed state has a new name, so a stale file is never exported. `prepare_masters` skips native photos; the
+one generation reader is `DevelopService::generations` (via `ExportService::generations`; publish's staleness reads
+it). Derived files (`derived/`, NE7's masks) are the storage kind `Derived`, cleared by the budget only
+(`budget_derived`, before `budget_master`); a pinned photo's mask is kept. **Health** hides the
 Capture One codes (`health.rs::CAPTURE_ONE_CODES`, `document*`) at report time while `development.source` is native and
 no unpinned Capture One photo exists (`DevelopService::capture_one_shown`, installed with `set_capture_one_shown`).
 

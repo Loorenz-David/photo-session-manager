@@ -6,6 +6,14 @@
 //! the master (once per RAW) where it does not; `manifest.json` and `item.json` are written beside
 //! the files and the staging folder is swapped in place of `<export folder>/<key>/`. The same path
 //! is step one of every publish (the swap deferred).
+//!
+//! NE13 (book `10M` MC-ND10 §1–§3, MC-ND14 §3, MC-ND9 §5, §7): a natively developed photo has no
+//! master. Its output is rendered from the RAW by the develop engine at purpose `output` and the
+//! same renderer, cached as `<uid12>-<slot>-h<render12>-r<rev>-<format_key>.jpg` (the name carries
+//! the output render key, so a changed photo misses the cache by name and a stale output is never
+//! copied); a native target never asks the editing provider for anything. The generations the run
+//! snapshots and the manifest records come from the one reader, `DevelopService::generations`
+//! (PC-4). An export never pins (MC-ND9 §7).
 
 use crate::{
     Error, Result,
@@ -33,7 +41,11 @@ use crate::{
         images::{Imaging, MasterStore, OutputStore, uid12},
         store::Store,
     },
-    services::{integrity::IntegrityCheck, previews::ExportStaging},
+    services::{
+        develop::{DevelopService, Generations},
+        integrity::IntegrityCheck,
+        previews::ExportStaging,
+    },
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
@@ -99,6 +111,23 @@ struct Target {
     adjusted_gen: i64,
     revision: i64,
     progress: Progress,
+    /// NE13: natively developed (rendered from the RAW, never a master).
+    native: bool,
+    /// NE13: the output render key the copied file was rendered from, and the engine identity
+    /// recorded with it (MC-ND11 §2); native targets only.
+    render_key: Option<String>,
+    engine: Option<String>,
+}
+
+/// NE13: what a native output render made (`RenderOutputJob`'s native branch).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NativeMade {
+    /// The output render key the file is named by.
+    pub render_key: String,
+    /// The photo's `adjusted` generation the render read.
+    pub adjusted: i64,
+    /// The engine identity the file was rendered with (canonical JSON), when recorded.
+    pub engine: Option<String>,
 }
 
 struct Run {
@@ -197,9 +226,6 @@ struct State {
     prepare_failed: HashMap<String, i64>,
 }
 
-/// NE12 L18: the refusal shown when a run holds a native photo (native outputs are NE19's).
-pub const NATIVE_OUTPUTS_LATER: &str = "Native outputs arrive with the next update";
-
 pub struct ExportService {
     store: Arc<dyn Store>,
     editing: Arc<dyn EditingProvider>,
@@ -211,6 +237,8 @@ pub struct ExportService {
     state: Mutex<State>,
     /// P69: the timing of runs that completed in this process, by run id.
     timings: Mutex<HashMap<i64, ExportTiming>>,
+    /// NE13 (PC-4): the develop service: native outputs' keys and the one generation reader.
+    develop: std::sync::OnceLock<Arc<DevelopService>>,
 }
 
 impl ExportService {
@@ -232,7 +260,30 @@ impl ExportService {
             format_override: std::sync::RwLock::new(None),
             state: Mutex::new(State::default()),
             timings: Mutex::new(HashMap::new()),
+            develop: std::sync::OnceLock::new(),
         }
+    }
+
+    /// NE13: the develop service of this build (set once, after both are made).
+    pub fn set_develop(&self, develop: Arc<DevelopService>) {
+        let _ = self.develop.set(develop);
+    }
+
+    /// PC-4: the photo's generations through `DevelopService::generations`; a bare service
+    /// without one reads the RAW's `raw_state` (every photo is Capture One's there).
+    pub fn generations(&self, photo_id: i64) -> Result<Generations> {
+        if let Some(develop) = self.develop.get() {
+            return develop.generations(photo_id);
+        }
+        let photo = self.store.photo(photo_id)?;
+        Ok(self
+            .store
+            .preview_state(&photo.raw_path)?
+            .map_or_else(Generations::default, |state| Generations {
+                adjusted: state.adjusted_gen,
+                rendered: state.rendered_gen,
+                retouch: state.retouch_gen,
+            }))
     }
 
     fn state(&self) -> Result<MutexGuard<'_, State>> {
@@ -562,13 +613,6 @@ impl ExportService {
             None => self.snapshot(session_id)?,
         };
         let key = folder_key(&item.sku)?;
-        // 10M MC-ND14 §3 (NE12 L18): native outputs are not built yet; a run holding a native
-        // photo is refused here, before any provider call.
-        for &photo_id in main.iter().chain(&condition) {
-            if self.store.is_native_photo(photo_id)? {
-                return Err(Error::InvalidValue(NATIVE_OUTPUTS_LATER.into()));
-            }
-        }
         let check = IntegrityCheck::new(self.store.as_ref());
         for &photo_id in main.iter().chain(&condition) {
             match check.verify(photo_id)? {
@@ -600,13 +644,12 @@ impl ExportService {
         let mut retouch_gens = BTreeMap::new();
         for &photo_id in main.iter().chain(&condition) {
             let photo = self.store.photo(photo_id)?;
-            let retouch = self
-                .store
-                .preview_state(&photo.raw_path)?
-                .map_or(0, |state| state.retouch_gen);
-            retouch_gens.insert(photo_id.to_string(), retouch);
-            let generation = self.store.adjusted_gen(&photo.raw_path)?;
-            photos.insert(photo_id, (photo, generation));
+            // NE13 (PC-4, projection L3 a): the run's retouch snapshot (what `replacement_candidates`
+            // and each link's recorded `retouch_gen` read) comes from the one reader.
+            let generations = self.generations(photo_id)?;
+            retouch_gens.insert(photo_id.to_string(), generations.retouch);
+            let native = self.store.is_native_photo(photo_id)?;
+            photos.insert(photo_id, (photo, generations.adjusted, native));
         }
         let now_ms = self.clock.now_ms();
         let payload = serde_json::json!({
@@ -648,7 +691,7 @@ impl ExportService {
                 .map(|id| (*id, compositions[id].kind.slots()))
                 .collect();
             for (photo_id, slot, name) in output_names(&run.key, group, &slots) {
-                let (photo, generation) = &photos[&photo_id];
+                let (photo, generation, native) = &photos[&photo_id];
                 run.targets.push(Target {
                     photo_id,
                     raw: photo.raw_path.clone(),
@@ -659,6 +702,9 @@ impl ExportService {
                     adjusted_gen: *generation,
                     revision: compositions[&photo_id].revision,
                     progress: Progress::WaitingMaster,
+                    native: *native,
+                    render_key: None,
+                    engine: None,
                 });
             }
         }
@@ -689,8 +735,13 @@ impl ExportService {
     }
 
     /// A cached output is copied; else a master on disk gets a `render_output` job; else the
-    /// master is requested from Capture One (once per RAW).
+    /// master is requested from Capture One (once per RAW). NE13: a native target never enters
+    /// the master branch nor the editor wait (projection L16): its output is copied when the
+    /// file named by its current output render key exists, else rendered from the RAW.
     fn begin_target(&self, state: &mut State, run: &mut Run, index: usize) -> Result<()> {
+        if run.targets[index].native {
+            return self.begin_native_target(run, index);
+        }
         let format_key = run.format.format_key();
         let target = &run.targets[index];
         let dest = self.render.outputs.path(
@@ -758,6 +809,37 @@ impl ExportService {
         Ok(())
     }
 
+    /// NE13 (MC-ND10 §1–§3): the photo's output render key now (a following photo resolved on
+    /// what it follows, a pinned one on its stored recipe); the cached file of that key, slot,
+    /// composition revision and format is copied, else one `render_output` row renders it.
+    fn begin_native_target(&self, run: &mut Run, index: usize) -> Result<()> {
+        let develop = self.develop.get().ok_or(Error::EngineUnavailable)?.clone();
+        let photo_id = run.targets[index].photo_id;
+        let start = develop.output_start(photo_id)?;
+        let adjusted = develop.generations(photo_id)?.adjusted;
+        let target = &mut run.targets[index];
+        target.adjusted_gen = adjusted;
+        let dest = self.render.outputs.native_path(
+            &target.raw,
+            &target.uid12,
+            target.slot,
+            crate::mechanisms::develop::hash12(&start.render_key),
+            target.revision,
+            &run.format.format_key(),
+        );
+        if dest.is_file() {
+            self.files.copy_in(&run.staging, &target.name, &dest)?;
+            let target = &mut run.targets[index];
+            target.engine = self.render.outputs.engine_of(&dest);
+            target.render_key = Some(start.render_key);
+            target.progress = Progress::Copied;
+            return Ok(());
+        }
+        self.enqueue_output(run, &run.targets[index])?;
+        run.targets[index].progress = Progress::Rendering;
+        Ok(())
+    }
+
     fn enqueue_output(&self, run: &Run, target: &Target) -> Result<()> {
         let payload = serde_json::json!({
             "run_id": run.id,
@@ -766,6 +848,7 @@ impl ExportService {
             "adjusted_gen": target.adjusted_gen,
             "revision": target.revision,
             "format_key": run.format.format_key(),
+            "native": target.native,
         })
         .to_string();
         self.store
@@ -959,15 +1042,26 @@ impl ExportService {
                 if name != target.name {
                     self.files.rename_in(&run.staging, &target.name, &name)?;
                 }
-                manifest.insert(
-                    name.clone(),
-                    serde_json::json!({
-                        "photo_id": target.photo_id,
-                        "slot": slot_name(target.slot),
-                        "adjusted_gen": target.adjusted_gen,
-                        "composition_rev": target.revision,
-                    }),
-                );
+                let mut entry = serde_json::json!({
+                    "photo_id": target.photo_id,
+                    "slot": slot_name(target.slot),
+                    "adjusted_gen": target.adjusted_gen,
+                    "composition_rev": target.revision,
+                });
+                // NE13 (projection L3 b, L7): a native output records its render key and the
+                // engine identity it was rendered with (MC-ND11 §2).
+                if target.native {
+                    entry["render_key"] = serde_json::json!(target.render_key);
+                    entry["engine"] =
+                        target
+                            .engine
+                            .as_deref()
+                            .map_or(serde_json::Value::Null, |engine| {
+                                serde_json::from_str(engine)
+                                    .unwrap_or_else(|_| serde_json::Value::String(engine.into()))
+                            });
+                }
+                manifest.insert(name.clone(), entry);
                 lists[slot].push(name);
             }
         }
@@ -1000,6 +1094,32 @@ impl ExportService {
         path: &Path,
         revision: i64,
     ) -> Result<()> {
+        self.ready(run_id, photo_id, slot, path, revision, None)
+    }
+
+    /// NE13: a native `render_output` row wrote (or found) the output of `(photo, slot)` at
+    /// `path`; as `output_ready`, with the render key, generation and engine it was made from.
+    pub fn native_output_ready(
+        &self,
+        run_id: i64,
+        photo_id: i64,
+        slot: OutputSlot,
+        path: &Path,
+        revision: i64,
+        made: NativeMade,
+    ) -> Result<()> {
+        self.ready(run_id, photo_id, slot, path, revision, Some(made))
+    }
+
+    fn ready(
+        &self,
+        run_id: i64,
+        photo_id: i64,
+        slot: OutputSlot,
+        path: &Path,
+        revision: i64,
+        made: Option<NativeMade>,
+    ) -> Result<()> {
         let mut state = self.state()?;
         let Some(mut run) = state.runs.remove(&run_id) else {
             return Ok(());
@@ -1020,6 +1140,12 @@ impl ExportService {
         }
         run.targets[index].progress = Progress::Copied;
         run.targets[index].revision = revision;
+        if let Some(made) = made {
+            let target = &mut run.targets[index];
+            target.adjusted_gen = made.adjusted;
+            target.render_key = Some(made.render_key);
+            target.engine = made.engine;
+        }
         let (done, total) = (run.done(), run.targets.len());
         if done == total {
             self.finalize(&state, run);

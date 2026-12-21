@@ -2,7 +2,9 @@
 //! master-<adjusted_gen>.tif`, one per RAW, the previous generation deleted on commit) and outputs
 //! (`outputs/<pk[0..2]>/<pk>/<uid12>-<slot>-g<g>-r<rev>-<format_key>.jpg`, the name being the cache
 //! key). Plain file helpers; core decides when they are used. NE4: the native preview files of
-//! MC-ND10 §2 (`previews/<pk[0..2]>/<pk>/native-<uid12>-<render12>.jpg` and `…-thumb.jpg`).
+//! MC-ND10 §2 (`previews/<pk[0..2]>/<pk>/native-<uid12>-<render12>.jpg` and `…-thumb.jpg`). NE13:
+//! the native output name `<uid12>-<slot>-h<render12>-r<rev>-<format_key>.jpg` and, beside each
+//! native output, `<same name>.engine.json` (the engine identity it was rendered with, MC-ND11 §2).
 
 use crate::paths::AppPaths;
 use psm_core::{
@@ -70,6 +72,27 @@ impl MasterStore for MasterFiles {
     }
 }
 
+/// The engine record kept beside a native output (`<output name without .jpg>.engine.json`).
+const ENGINE_SUFFIX: &str = ".engine.json";
+
+fn engine_record(dest: &Path) -> PathBuf {
+    dest.with_extension("engine.json")
+}
+
+/// NE13 core mechanism (MC-ND10 §2): the file name of a native photo's output.
+pub fn native_output_name(
+    uid12: &str,
+    slot: OutputSlot,
+    render12: &str,
+    revision: i64,
+    format_key: &str,
+) -> String {
+    format!(
+        "{uid12}-{}-h{render12}-r{revision}-{format_key}.jpg",
+        slot_name(slot)
+    )
+}
+
 pub struct OutputFiles(pub AppPaths);
 impl OutputStore for OutputFiles {
     fn path(
@@ -86,6 +109,29 @@ impl OutputStore for OutputFiles {
             slot_name(slot)
         ))
     }
+    fn native_path(
+        &self,
+        raw: &str,
+        uid12: &str,
+        slot: OutputSlot,
+        render12: &str,
+        revision: i64,
+        format_key: &str,
+    ) -> PathBuf {
+        folder(&self.0, "outputs", raw).join(native_output_name(
+            uid12, slot, render12, revision, format_key,
+        ))
+    }
+    fn record_engine(&self, dest: &Path, engine: &str) -> Result<()> {
+        let record = engine_record(dest);
+        let temp = record.with_extension(format!("json.{}.tmp", std::process::id()));
+        fs::write(&temp, engine)?;
+        fs::rename(&temp, &record)?;
+        Ok(())
+    }
+    fn engine_of(&self, dest: &Path) -> Option<String> {
+        fs::read_to_string(engine_record(dest)).ok()
+    }
     fn commit(&self, dest: &Path, temp: &Path) -> Result<()> {
         if let Some(dir) = dest.parent() {
             fs::create_dir_all(dir)?;
@@ -95,9 +141,10 @@ impl OutputStore for OutputFiles {
     }
     fn prune(&self, raw: &str, uid12: &str, keep: &Path) -> Result<()> {
         let key_of = |name: &str| -> Option<String> {
-            let rest = name
-                .strip_prefix(&format!("{uid12}-"))?
-                .strip_suffix(".jpg")?;
+            let rest = name.strip_prefix(&format!("{uid12}-"))?;
+            let rest = rest
+                .strip_suffix(ENGINE_SUFFIX)
+                .or_else(|| rest.strip_suffix(".jpg"))?;
             let (_, key) = rest.split_once('-')?;
             Some(key.to_string())
         };
@@ -255,5 +302,67 @@ impl NativePreviewStore for NativePreviewFiles {
     }
     fn remove(&self, path: &Path) -> Result<()> {
         remove_file(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// NE13 core mechanism (MC-ND10 §2): the native output name carries the photo row's uid12,
+    /// the slot, `h` + the output render key's 12 characters, the composition revision and the
+    /// format key; each of them changes the name.
+    #[test]
+    fn mc_nd10_native_output_name() {
+        let name = native_output_name(
+            "0a1b2c3d4e5f",
+            OutputSlot::Single,
+            "abcdef012345",
+            3,
+            "jpeg-2048-q90",
+        );
+        assert_eq!(
+            name,
+            "0a1b2c3d4e5f-single-habcdef012345-r3-jpeg-2048-q90.jpg"
+        );
+        for other in [
+            native_output_name(
+                "0a1b2c3d4e5f",
+                OutputSlot::Left,
+                "abcdef012345",
+                3,
+                "jpeg-2048-q90",
+            ),
+            native_output_name(
+                "0a1b2c3d4e5f",
+                OutputSlot::Single,
+                "abcdef012346",
+                3,
+                "jpeg-2048-q90",
+            ),
+            native_output_name(
+                "0a1b2c3d4e5f",
+                OutputSlot::Single,
+                "abcdef012345",
+                4,
+                "jpeg-2048-q90",
+            ),
+            native_output_name(
+                "0a1b2c3d4e5f",
+                OutputSlot::Single,
+                "abcdef012345",
+                3,
+                "jpeg-2048-q80",
+            ),
+            native_output_name(
+                "ffffffffffff",
+                OutputSlot::Single,
+                "abcdef012345",
+                3,
+                "jpeg-2048-q90",
+            ),
+        ] {
+            assert_ne!(other, name);
+        }
     }
 }
