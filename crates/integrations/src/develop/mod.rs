@@ -25,7 +25,7 @@ use psm_core::{
     services::readiness::ReadinessService,
     services::{develop::ShadowStart, health::HealthService},
 };
-use psm_infra::{jobs::backoff, sqlite::store::SqliteStore};
+use psm_infra::{jobs::backoff, paths::AppPaths, sqlite::store::SqliteStore};
 use std::{
     sync::{
         Arc, Mutex, MutexGuard, Weak,
@@ -46,6 +46,7 @@ struct Binding {
     store: Arc<SqliteStore>,
     health: Arc<HealthService>,
     clock: Arc<dyn Clock>,
+    paths: AppPaths,
 }
 
 /// What the `develop_native` row being served found when it started (NE4 projection L1): the
@@ -176,11 +177,13 @@ impl DevelopRuntime {
         store: Arc<SqliteStore>,
         health: Arc<HealthService>,
         clock: Arc<dyn Clock>,
+        paths: AppPaths,
     ) -> Result<()> {
         *lock(&self.binding) = Some(Binding {
             store,
             health,
             clock,
+            paths,
         });
         self.check_identity()
     }
@@ -367,6 +370,40 @@ impl DevelopRuntime {
                     ShadowStart::Nothing => Ok(()),
                     ShadowStart::Wait(code) => Err(Error::InvalidData(code.into())),
                 }
+            })();
+            match result {
+                Ok(()) => binding.store.job_done(job.id, now)?,
+                Err(error) => {
+                    let wait = backoff(job.attempts + 1).as_millis() as i64;
+                    binding
+                        .store
+                        .job_retry(job.id, error.code(), now + wait, now)?;
+                }
+            }
+        }
+        // The studio step waits until the neutral analysis exists and then records one
+        // outcome for the current wide plate. It is durable like the other lane jobs.
+        loop {
+            let now = binding.clock.now_ms();
+            let Some(job) = binding
+                .store
+                .job_due(now, Some(jobs::STUDIO_CLEANUP), &[])?
+            else {
+                break;
+            };
+            let result = (|| -> Result<()> {
+                let payload: Payload = serde_json::from_str(&job.payload)
+                    .map_err(|error| Error::InvalidData(error.to_string()))?;
+                let engine = lock(&self.engines).develop.clone();
+                let analysis = self.analysis();
+                crate::studio::register_photo(
+                    &binding.store,
+                    &binding.paths,
+                    engine,
+                    analysis,
+                    payload.photo_id,
+                    now,
+                )
             })();
             match result {
                 Ok(()) => binding.store.job_done(job.id, now)?,

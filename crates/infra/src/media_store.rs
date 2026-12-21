@@ -11,7 +11,7 @@ use psm_core::{
     Error, Result,
     domain::{
         composition::OutputSlot,
-        develop::{Finished, FinishedPixels, Mask},
+        develop::{AnalysisRendition, Finished, FinishedPixels, Mask},
         output::slot_name,
     },
     mechanisms::arrival::path_key,
@@ -314,6 +314,75 @@ pub struct PlateFiles(pub AppPaths);
 impl PlateFiles {
     pub fn path(&self, file: &str) -> PathBuf {
         self.0.root.join(file)
+    }
+
+    pub fn analysis_path(&self, plate: &psm_core::domain::studio::Plate, key12: &str) -> PathBuf {
+        self.path(&plate.file)
+            .with_file_name(format!("{}-analysis-{key12}.png", plate.id))
+    }
+    pub fn mask_path(&self, plate: &psm_core::domain::studio::Plate, key12: &str) -> PathBuf {
+        self.path(&plate.file)
+            .with_file_name(format!("{}-mask-{key12}.png", plate.id))
+    }
+    pub fn write_analysis(
+        &self,
+        plate: &psm_core::domain::studio::Plate,
+        key12: &str,
+        image: &AnalysisRendition,
+        mask: &Mask,
+    ) -> Result<()> {
+        let rgba = image::RgbaImage::from_raw(image.width, image.height, image.pixels.clone())
+            .ok_or_else(|| Error::InvalidData("plate analysis pixels do not match size".into()))?;
+        let gray = image::GrayImage::from_raw(mask.width, mask.height, mask.pixels.clone())
+            .ok_or_else(|| Error::InvalidData("plate mask pixels do not match size".into()))?;
+        for (path, data) in [
+            (
+                self.analysis_path(plate, key12),
+                image::DynamicImage::ImageRgba8(rgba),
+            ),
+            (
+                self.mask_path(plate, key12),
+                image::DynamicImage::ImageLuma8(gray),
+            ),
+        ] {
+            fs::create_dir_all(path.parent().expect("plate folder"))?;
+            let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+            data.save_with_format(&temp, image::ImageFormat::Png)
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            fs::rename(temp, path)?;
+        }
+        Ok(())
+    }
+    pub fn read_analysis(
+        &self,
+        plate: &psm_core::domain::studio::Plate,
+        key12: &str,
+    ) -> Result<Option<(AnalysisRendition, Mask)>> {
+        let (a, m) = (
+            self.analysis_path(plate, key12),
+            self.mask_path(plate, key12),
+        );
+        if !a.exists() || !m.exists() {
+            return Ok(None);
+        }
+        let a = image::open(a)
+            .map_err(|e| Error::InvalidData(e.to_string()))?
+            .into_rgba8();
+        let m = image::open(m)
+            .map_err(|e| Error::InvalidData(e.to_string()))?
+            .into_luma8();
+        Ok(Some((
+            AnalysisRendition {
+                width: a.width(),
+                height: a.height(),
+                pixels: a.into_raw(),
+            },
+            Mask {
+                width: m.width(),
+                height: m.height(),
+                pixels: m.into_raw(),
+            },
+        )))
     }
 
     /// Copies `source` to the plate's `file` unless that file already holds `raw_hash` (a copy

@@ -210,6 +210,7 @@ struct SceneFacts {
     f35: Option<f64>,
     orientation: u32,
     background: [u8; 3],
+    textured: bool,
 }
 
 /// NE16: one painted surface of a [`SyntheticScene`]: its corners (fractions, top-left,
@@ -234,6 +235,10 @@ pub struct SyntheticScene {
     pub surfaces: Vec<Surface>,
     /// NE18: a ColorChecker painted over everything else ([`SyntheticScene::chart`]).
     pub chart: Option<ChartPaint>,
+    /// SC2: deterministic coloured floor tiles; the piece is the [250,20,20] field.
+    pub texture_seed: Option<u64>,
+    /// Plate-to-photo warp in analysis-pixel coordinates, applied by inverse sampling.
+    pub scene_warp: Option<[[f64; 3]; 3]>,
 }
 
 /// NE18: a ColorChecker Classic painted into a scene: its 24-patch area between `corners`
@@ -251,6 +256,23 @@ pub struct ChartPaint {
 pub const CHART_DARK: [u8; 3] = [20, 20, 20];
 
 impl SyntheticScene {
+    /// An empty set with a reproducible floor texture (SC2).
+    pub fn textured_floor(width: u32, height: u32, seed: u64) -> Self {
+        let mut scene = Self::new(width, height);
+        scene.texture_seed = Some(seed);
+        scene
+    }
+
+    /// Paints the masked piece over the floor texture.
+    pub fn with_piece(self, x: u32, y: u32, width: u32, height: u32) -> Self {
+        self.with_field(x, y, width, height, [250, 20, 20])
+    }
+
+    /// Maps the unwarped scene into the output frame with `H`.
+    pub fn warped_by(mut self, h: [[f64; 3]; 3]) -> Self {
+        self.scene_warp = Some(h);
+        self
+    }
     /// A mid-grey scene of this size from a made-up camera ("FAKE", "SCENE-1"), 35 mm, upright.
     pub fn new(width: u32, height: u32) -> Self {
         Self {
@@ -264,6 +286,8 @@ impl SyntheticScene {
             orientation: 1,
             surfaces: Vec::new(),
             chart: None,
+            texture_seed: None,
+            scene_warp: None,
         }
     }
 
@@ -320,6 +344,22 @@ impl SyntheticScene {
     }
 
     pub fn colour_at(&self, x: u32, y: u32) -> [u8; 3] {
+        let (x, y) = if let Some(h) = self.scene_warp {
+            let Some(inverse) = inverse(h) else {
+                return self.background;
+            };
+            let point = map(inverse, [x as f64 + 0.5, y as f64 + 0.5]);
+            if point[0] < 0.0
+                || point[1] < 0.0
+                || point[0] >= self.width as f64
+                || point[1] >= self.height as f64
+            {
+                return self.background;
+            }
+            (point[0].floor() as u32, point[1].floor() as u32)
+        } else {
+            (x, y)
+        };
         let (w, h) = (f64::from(self.width), f64::from(self.height));
         let centre = [f64::from(x) + 0.5, f64::from(y) + 0.5];
         if let Some(chart) = &self.chart {
@@ -347,17 +387,52 @@ impl SyntheticScene {
                 return colours[usize::from(v >= 0.5) * 2 + usize::from(u >= 0.5)];
             }
         }
+        let texture = self
+            .texture_seed
+            .map(|seed| {
+                let mut n = seed
+                    ^ (u64::from(x / 28).wrapping_mul(0x9e3779b97f4a7c15))
+                    ^ (u64::from(y / 28).wrapping_mul(0xbf58476d1ce4e5b9));
+                n ^= n >> 30;
+                n = n.wrapping_mul(0xbf58476d1ce4e5b9);
+                n ^= n >> 27;
+                n = n.wrapping_mul(0x94d049bb133111eb);
+                n ^= n >> 31;
+                [
+                    ((n & 0x7f) as u8) + 40,
+                    (((n >> 8) & 0x7f) as u8) + 40,
+                    (((n >> 16) & 0x7f) as u8) + 40,
+                ]
+            })
+            .unwrap_or(self.background);
         self.fields
             .iter()
             .rev()
             .find(|(fx, fy, fw, fh, _)| x >= *fx && x < fx + fw && y >= *fy && y < fy + fh)
-            .map_or(self.background, |field| field.4)
+            .map_or(texture, |field| field.4)
     }
 
     /// Writes `<dir>/<name>.ARW` (a PNG and its trailer) and returns the path.
     pub fn write(&self, dir: &Path, name: &str) -> Result<PathBuf> {
+        let inverse_warp = self.scene_warp.and_then(inverse);
+        let mut unwarped = self.clone();
+        unwarped.scene_warp = None;
         let image = RgbaImage::from_fn(self.width, self.height, |x, y| {
-            let [r, g, b] = self.colour_at(x, y);
+            let colour = if let Some(h) = inverse_warp {
+                let p = map(h, [x as f64 + 0.5, y as f64 + 0.5]);
+                if p[0] < 0.0
+                    || p[1] < 0.0
+                    || p[0] >= self.width as f64
+                    || p[1] >= self.height as f64
+                {
+                    self.background
+                } else {
+                    unwarped.colour_at(p[0].floor() as u32, p[1].floor() as u32)
+                }
+            } else {
+                unwarped.colour_at(x, y)
+            };
+            let [r, g, b] = colour;
             Rgba([r, g, b, 255])
         });
         let mut bytes = Vec::new();
@@ -375,6 +450,7 @@ impl SyntheticScene {
             "f35": self.f35,
             "orientation": self.orientation,
             "background": self.background,
+            "textured": self.texture_seed.is_some(),
         });
         bytes.extend_from_slice(facts.to_string().as_bytes());
         std::fs::create_dir_all(dir)?;
@@ -439,6 +515,7 @@ fn read_scene(path: &Path) -> Result<(Vec<u8>, SceneFacts)> {
         f35: facts["f35"].as_f64(),
         orientation: facts["orientation"].as_u64().unwrap_or(1) as u32,
         background: [channel(0), channel(1), channel(2)],
+        textured: facts["textured"].as_bool().unwrap_or(false),
     };
     bytes.truncate(at);
     Ok((bytes, facts))
@@ -758,7 +835,7 @@ impl DevelopEngine for FakeDevelopEngine {
 /// edge; the Subject mask is every pixel that differs from the scene's background colour.
 #[derive(Default)]
 pub struct FakeAnalysis {
-    background: Mutex<Option<[u8; 3]>>,
+    background: Mutex<Option<([u8; 3], bool)>>,
     calls: Mutex<usize>,
     failing: Mutex<bool>,
 }
@@ -788,7 +865,7 @@ impl Analysis for FakeAnalysis {
             let sy = (u64::from(y) * u64::from(image.height()) / u64::from(height)) as u32;
             *image.get_pixel(sx, sy)
         });
-        *lock(&self.background) = Some(facts.background);
+        *lock(&self.background) = Some((facts.background, facts.textured));
         Ok(AnalysisRendition {
             width,
             height,
@@ -801,7 +878,8 @@ impl Analysis for FakeAnalysis {
         if *lock(&self.failing) {
             return Err(invalid("analysis failed"));
         }
-        let background = lock(&self.background).ok_or_else(|| invalid("no rendition yet"))?;
+        let (background, textured) =
+            lock(&self.background).ok_or_else(|| invalid("no rendition yet"))?;
         Ok(Mask {
             width: rendition.width,
             height: rendition.height,
@@ -810,7 +888,15 @@ impl Analysis for FakeAnalysis {
                 .as_chunks::<4>()
                 .0
                 .iter()
-                .map(|pixel| if pixel[..3] == background { 0 } else { 255 })
+                .map(|pixel| {
+                    if (textured && pixel[..3] != [250, 20, 20])
+                        || (!textured && pixel[..3] == background)
+                    {
+                        0
+                    } else {
+                        255
+                    }
+                })
                 .collect(),
         })
     }

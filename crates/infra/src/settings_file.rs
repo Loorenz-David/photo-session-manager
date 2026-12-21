@@ -7,6 +7,7 @@ use psm_core::{
         live::PhoneSettings,
         output::OutputFormat,
         storage::{ExportSettings, StorageSettings},
+        studio::StudioSettings,
         tape::TapeSettings,
     },
 };
@@ -62,6 +63,7 @@ pub struct Settings {
     pub tape: TapeSettings,
     /// NE4 (master plan §4.7): `{source, shadow_previews}`; missing → `capture_one`, `true`.
     pub development: DevelopSettings,
+    pub studio: StudioSettings,
 }
 
 /// Changelog 45 (P65): `{"inventory_default": null | {"location_id", "location_name", "quantity"}}`.
@@ -120,6 +122,7 @@ impl Default for Settings {
             phone: PhoneSettings::default(),
             tape: TapeSettings::default(),
             development: DevelopSettings::default(),
+            studio: StudioSettings::default(),
         }
     }
 }

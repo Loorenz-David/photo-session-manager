@@ -4,7 +4,11 @@
 use super::store::SqliteStore;
 use psm_core::{
     Error, Result,
-    domain::studio::{ArmEnd, DEFAULT_SET_NAME, Plate, PlateArm, PlateId, PlateKind, StudioSet},
+    domain::develop::LanePurpose,
+    domain::studio::{
+        ArmEnd, DEFAULT_SET_NAME, Plate, PlateArm, PlateId, PlateKind, PlateRegistration,
+        RegistrationOutcome, StudioSet,
+    },
     mechanisms::studio_cleanup::current_plate,
     ports::studio::StudioStore,
     services::studio::PLATE_COPY_JOB,
@@ -373,6 +377,70 @@ impl StudioStore for SqliteStore {
                     params![id, camera_key, focal_mm],
                 )
                 .map_err(db)?;
+            Ok(())
+        })
+    }
+
+    fn registration(&self, photo_id: i64, plate_id: PlateId) -> Result<Option<PlateRegistration>> {
+        self.research_transaction(|tx| {
+            tx.conn().query_row(
+                "SELECT key,outcome,h,rms,inliers,matches,at FROM plate_registrations WHERE photo_id=?1 AND plate_id=?2",
+                params![photo_id, plate_id], |r| {
+                    let outcome: String = r.get(1)?;
+                    let h: Option<String> = r.get(2)?;
+                    let rms: Option<f64> = r.get(3)?;
+                    let outcome = match outcome.as_str() {
+                        "registered" => RegistrationOutcome::Registered {
+                            h: serde_json::from_str(h.as_deref().unwrap_or("null")).map_err(|e| rusqlite::Error::FromSqlConversionFailure(2, rusqlite::types::Type::Text, Box::new(e)))?,
+                            rms: rms.unwrap_or(f64::INFINITY),
+                        },
+                        "stale" => RegistrationOutcome::Stale,
+                        "unregistrable" => RegistrationOutcome::Unregistrable,
+                        _ => return Err(bad(1, &outcome)),
+                    };
+                    Ok(PlateRegistration { photo_id, plate_id, key: r.get(0)?, outcome,
+                        inliers: r.get::<_, i64>(4)? as usize, matches: r.get::<_, i64>(5)? as usize, at: r.get(6)? })
+                }
+            ).optional().map_err(db)
+        })
+    }
+
+    fn put_registration(&self, row: &PlateRegistration) -> Result<()> {
+        let (outcome, h, rms) = match &row.outcome {
+            RegistrationOutcome::Registered { h, rms } => (
+                "registered",
+                Some(serde_json::to_string(h).map_err(|e| Error::InvalidData(e.to_string()))?),
+                Some(*rms),
+            ),
+            RegistrationOutcome::Stale => ("stale", None, None),
+            RegistrationOutcome::Unregistrable => ("unregistrable", None, None),
+        };
+        self.research_transaction(|tx| {
+            tx.conn().execute(
+                "INSERT INTO plate_registrations(photo_id,plate_id,key,outcome,h,rms,inliers,matches,at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9) ON CONFLICT(photo_id,plate_id) DO UPDATE SET key=excluded.key,outcome=excluded.outcome,h=excluded.h,rms=excluded.rms,inliers=excluded.inliers,matches=excluded.matches,at=excluded.at",
+                params![row.photo_id, row.plate_id, row.key, outcome, h, rms, row.inliers as i64, row.matches as i64, row.at]
+            ).map_err(db)?;
+            Ok(())
+        })
+    }
+
+    fn queue_following_registrations(&self, plate_id: PlateId, at: i64) -> Result<()> {
+        self.research_transaction(|tx| {
+            let conn = tx.conn();
+            if plate_by_id(conn, plate_id)?.is_none() {
+                return Err(Error::NotFound(format!("plate {plate_id}")));
+            }
+            let mut statement = conn.prepare(
+                "SELECT photo_id FROM photo_develop WHERE source='native' AND pin_state='following' ORDER BY photo_id"
+            ).map_err(db)?;
+            let ids: Vec<i64> = statement.query_map([], |r| r.get(0)).map_err(db)?
+                .collect::<rusqlite::Result<_>>().map_err(db)?;
+            drop(statement);
+            for id in ids {
+                if conn.query_row("SELECT 1 FROM jobs WHERE kind='studio_cleanup' AND target=?1 AND status IN ('queued','running') LIMIT 1", [id.to_string()], |_| Ok(())).optional().map_err(db)?.is_none() {
+                    super::develop::insert_develop_job(conn, "studio_cleanup", id, LanePurpose::StudioCleanup, 0, at)?;
+                }
+            }
             Ok(())
         })
     }

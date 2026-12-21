@@ -902,6 +902,15 @@ pub fn ensure_studio_tables(conn: &Connection) -> rusqlite::Result<()> {
         CREATE INDEX IF NOT EXISTS plate_arms_open ON plate_arms(ended_at, id);
         CREATE INDEX IF NOT EXISTS plate_arms_ended_by ON plate_arms(ended_by, id);",
     )?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS plate_registrations (
+            photo_id INTEGER NOT NULL, plate_id INTEGER NOT NULL, key TEXT NOT NULL,
+            outcome TEXT NOT NULL CHECK (outcome IN ('registered','stale','unregistrable')),
+            h TEXT, rms REAL, inliers INTEGER NOT NULL, matches INTEGER NOT NULL,
+            at INTEGER NOT NULL, PRIMARY KEY(photo_id,plate_id)
+        );
+        CREATE INDEX IF NOT EXISTS plate_registrations_plate ON plate_registrations(plate_id,photo_id);",
+    )?;
     if !has_column(conn, "camera_exposures", "kind")? {
         conn.execute_batch(
             "ALTER TABLE camera_exposures ADD COLUMN kind TEXT CHECK (kind IN ('plate'));",

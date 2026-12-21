@@ -8,7 +8,7 @@ depends_on: [SC1_sets_and_plates]
 ---
 # SC2 — Registration (book `10M` MC-SR8 §1–§3, §6; R-N14; `10L` MC-SR2, SR17; M-SR9; amended N14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-21, codex; wide-plate registration, outcomes, settings, and re-registration implemented; review pending.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC1_sets_and_plates.md` reads APPROVED.)
@@ -98,3 +98,5 @@ helpers), `crates/testkit/src/fake_develop.rs` (`SyntheticScene`).
 - C6(a) is the structural hold for set marks: no behaviour of a second source is built or tested.
 
 ## Review log
+
+**2026-12-21 — codex, implement r1.** Added the plate analysis and mask files, deterministic `LooseFeatures` matching and homography fitting, keyed per-photo/per-plate registration rows, threshold settings, native-photo job sequencing, and re-registration of following photos on a new wide plate. The nine SC2 boundary tests and five outcome unit cases pass; C6(a) is held structurally as planned. The frontend build, targeted Clippy, formatting and typecheck pass. The one full gate run had sandbox framework failures (`psm-apple-engine` Core Image and `psm-illustrate` Vision), the known `/bin/ps` restriction in `cr18_smooth_updates`, and concurrent-suite timing failures; affected non-framework files passed in isolated reruns. The lone UI split-grid timing failure passed its isolated rerun. Assumptions: a deterministic local colour-corner descriptor and in-tree least-squares solver; photo analysis is re-rendered from the engine; the active set supplies the current wide plate because SC1 has no persisted photo-to-set association. Files beyond the plan's expected list are `integrations/src/lib.rs` and `infra/src/sqlite/develop.rs` for construction/arrival wiring, plus `cr32_query_plans.rs` and `p01_storage_identity.rs` for the inherited table-enumeration tests. No intention deviation; the set-affinity limitation is carried to review.

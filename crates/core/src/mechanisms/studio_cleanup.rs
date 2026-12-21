@@ -1,7 +1,33 @@
 //! Book `10L`'s studio clean-up in code (`studio_cleanup`; master plan §3 "Two words": never the
 //! storage clearing of `mechanisms/cleanup.rs`). SC1: MC-SR7 §1 (`arm_state`) and §5
 //! (`current_plate`).
-use crate::domain::studio::{ArmEnd, Plate, PlateArm, PlateId, PlateKind};
+use crate::domain::studio::{
+    ArmEnd, Plate, PlateArm, PlateId, PlateKind, RegistrationOutcome, RegistrationThresholds,
+};
+
+/// MC-SR8 §2: first matching rule wins. A homography is only published for a passing fit.
+pub fn registration_outcome(
+    features_a: usize,
+    features_b: usize,
+    matches: usize,
+    inliers: usize,
+    rms: f64,
+    h: [[f64; 3]; 3],
+    thresholds: &RegistrationThresholds,
+) -> RegistrationOutcome {
+    if features_a < thresholds.min_features || features_b < thresholds.min_features {
+        RegistrationOutcome::Unregistrable
+    } else if inliers < thresholds.min_inliers
+        || matches == 0
+        || (inliers as f64) / (matches as f64) < thresholds.min_inlier_ratio
+        || !rms.is_finite()
+        || rms > thresholds.max_rms_px
+    {
+        RegistrationOutcome::Stale
+    } else {
+        RegistrationOutcome::Registered { h, rms }
+    }
+}
 
 /// MC-SR7 §1: an arm ends 10 minutes after it was written.
 pub const PLATE_ARM_MS: i64 = 600_000;
@@ -43,6 +69,44 @@ pub fn current_plate(plates: &[Plate]) -> Option<PlateId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn outcome(a: usize, b: usize, m: usize, i: usize, r: f64) -> RegistrationOutcome {
+        registration_outcome(
+            a,
+            b,
+            m,
+            i,
+            r,
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            &RegistrationThresholds::default(),
+        )
+    }
+    #[test]
+    fn mc_sr8_features_below_forty_are_unregistrable() {
+        assert_eq!(
+            outcome(39, 500, 80, 80, 0.0),
+            RegistrationOutcome::Unregistrable
+        );
+    }
+    #[test]
+    fn mc_sr8_forty_features_with_thirty_nine_inliers_are_stale() {
+        assert_eq!(outcome(40, 40, 40, 39, 0.0), RegistrationOutcome::Stale);
+    }
+    #[test]
+    fn mc_sr8_ratio_below_half_is_stale() {
+        assert_eq!(outcome(80, 80, 81, 40, 0.0), RegistrationOutcome::Stale);
+    }
+    #[test]
+    fn mc_sr8_rms_above_one_is_stale() {
+        assert_eq!(outcome(80, 80, 80, 40, 1.01), RegistrationOutcome::Stale);
+    }
+    #[test]
+    fn mc_sr8_exact_thresholds_register() {
+        assert!(matches!(
+            outcome(80, 80, 80, 40, 1.0),
+            RegistrationOutcome::Registered { rms: 1.0, .. }
+        ));
+    }
 
     fn arm(ended_by: Option<ArmEnd>) -> PlateArm {
         PlateArm {

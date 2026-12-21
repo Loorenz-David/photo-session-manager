@@ -890,6 +890,14 @@ pub(super) fn queue_native_develop(conn: &Connection, photo_id: i64, at: i64) ->
         0,
         at,
     )?;
+    insert_develop_job(
+        conn,
+        "studio_cleanup",
+        photo_id,
+        LanePurpose::StudioCleanup,
+        0,
+        at,
+    )?;
     Ok(())
 }
 

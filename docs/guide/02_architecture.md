@@ -378,6 +378,19 @@ delivery row is a plate iff its outcome is `plate`; else an open arm makes it th
 (`PlateFiles::copy_in`: temp + rename, hash checked) and fills `camera_key`/`focal_mm` best effort from the engine's
 `raw_info`. `hold_times` skips plate exposures, so no incoming tile or quick picture shows for them.
 
+**Wide-plate registration (SC2).** `plate_copy` also writes the plate's neutral analysis PNG and Subject-mask PNG
+beside its RAW copy (`<plate_id>-analysis-<key12>.png`, `<plate_id>-mask-<key12>.png`). A native photo's durable
+`studio_cleanup` job runs after `analyse_native`; it registers the active set's current wide plate to the photo's
+neutral analysis rendition, outside both Subject masks dilated by 2% of the long edge. `LooseFeatures` is the first
+entry in the ordered `FeatureSource` list. Descriptor matches feed a seeded 2000-iteration RANSAC homography and a
+least-squares fit. `mechanisms::studio_cleanup::registration_outcome` applies the configured thresholds in order:
+too few features → `unregistrable`, too few or poor inliers or high RMS → `stale`, otherwise `registered` with the
+plate-to-photo homography. The idempotent `(photo_id, plate_id)` row in `plate_registrations` includes both analysis
+keys, source versions and `studio.registration` thresholds in its key; changing a threshold requeues following
+photos. Retaking the wide plate queues following native photos for its new id, while pinned photos retain their
+prior rows. `StudioService::registration` reads a row; `studio_get` continues to report the set's wide plate as
+present regardless of an individual photo's registration outcome. SC5 and SC11 consume this alignment later.
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

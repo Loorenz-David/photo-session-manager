@@ -57,6 +57,7 @@ use psm_core::{
         raw_previews::RawPreviews,
         secrets::SecretStore,
         store::Store,
+        studio::StudioStore,
     },
     services::{
         arrival::ArrivalService,
@@ -396,6 +397,7 @@ impl SettingsSetContext {
             "work_tracker",
             // NE4 (MC-ND15 §5): the develop service reads the switch; the lane stays warm.
             "development",
+            "studio",
         ] {
             a[key] = serde_json::Value::Null;
             b[key] = serde_json::Value::Null;
@@ -700,6 +702,16 @@ impl App {
     ) -> Result<(serde_json::Value, Option<App>)> {
         let old = match prepared {
             PreparedSettings::Simple(settings) => {
+                if self.settings.studio.registration != settings.studio.registration {
+                    let set = self.store.studio_active_set(self.clock.now_ms())?;
+                    let plates = self.store.plates(set.id)?;
+                    if let Some(plate_id) =
+                        psm_core::mechanisms::studio_cleanup::current_plate(&plates)
+                    {
+                        self.store
+                            .queue_following_registrations(plate_id, self.clock.now_ms())?;
+                    }
+                }
                 let min_free = settings.storage.min_free_bytes();
                 if min_free != self.storage.min_free_bytes() {
                     self.storage.set_min_free_bytes(min_free);
@@ -933,7 +945,7 @@ impl App {
         }
         lanes
             .develop
-            .bind(store.clone(), health.clone(), clock.clone())?;
+            .bind(store.clone(), health.clone(), clock.clone(), paths.clone())?;
         if run_startup {
             lanes.develop.start_lane();
         }
@@ -1231,6 +1243,7 @@ impl App {
                 studio: store.clone(),
                 files: psm_infra::media_store::PlateFiles(paths.clone()),
                 engine: lanes.develop.engine(),
+                develop: lanes.develop.clone(),
             }),
         );
         runner.register("render_export", Arc::new(InterruptedExport));

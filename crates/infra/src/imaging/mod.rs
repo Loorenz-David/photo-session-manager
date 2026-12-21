@@ -4,6 +4,7 @@ pub mod linear;
 pub mod metadata;
 pub mod render;
 pub mod research;
+pub mod studio;
 
 use psm_core::{
     Result,

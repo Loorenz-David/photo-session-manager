@@ -9,9 +9,18 @@ use std::sync::Arc;
 use psm_core::{
     Error, Result,
     domain::editing::Job,
-    mechanisms::develop::camera_key,
-    ports::{develop::DevelopEngine, studio::StudioStore},
+    mechanisms::develop::{analysis_key, camera_key, hash12},
+    ports::{
+        develop::{Analysis, DevelopEngine, DevelopStore},
+        store::Store,
+        studio::{FeatureSource, StudioStore},
+    },
     services::studio::StudioService,
+};
+use psm_infra::{
+    imaging::studio::{features::LooseFeatures, register::register},
+    paths::AppPaths,
+    settings_file::Settings,
 };
 use psm_infra::{jobs::JobHandler, media_store::PlateFiles, sqlite::store::SqliteStore};
 
@@ -36,15 +45,96 @@ pub fn service_of_app(app: &App) -> StudioService {
     service_of(app.store.clone(), app.events.clone(), app.clock.clone())
 }
 
+/// One durable `studio_cleanup` job's registration step (SC2). Later phases append decisions.
+pub fn register_photo(
+    store: &SqliteStore,
+    paths: &AppPaths,
+    engine: Arc<dyn DevelopEngine>,
+    analysis: Arc<dyn Analysis>,
+    photo_id: i64,
+    now: i64,
+) -> Result<()> {
+    let develop = store
+        .photo_develop(photo_id)?
+        .ok_or_else(|| Error::NotFound(format!("develop row of photo {photo_id}")))?;
+    if develop.source != psm_core::domain::develop::DevelopSource::Native {
+        return Ok(());
+    }
+    let set = store.studio_active_set(now)?;
+    let plates = store.plates(set.id)?;
+    let Some(id) = psm_core::mechanisms::studio_cleanup::current_plate(&plates) else {
+        return Ok(());
+    };
+    let plate = plates
+        .into_iter()
+        .find(|plate| plate.id == id)
+        .ok_or_else(|| Error::NotFound(format!("plate {id}")))?;
+    let photo = Store::photo(store, photo_id)?;
+    let photo_key = develop
+        .analysis_key
+        .as_deref()
+        .ok_or_else(|| Error::InvalidData("analysis key is missing".into()))?;
+    let plate_raw = PlateFiles(paths.clone()).path(&plate.file);
+    let info = engine.raw_info(&plate_raw)?;
+    let identity = engine.identity()?;
+    let (w, h) = info.preview_size();
+    let plate_key = analysis_key(&plate.raw_hash, &identity, [w, h]);
+    let settings = Settings::open(paths)?;
+    let thresholds = &settings.studio.registration;
+    let sources: Vec<Box<dyn FeatureSource>> = vec![Box::new(LooseFeatures)];
+    let versions: Vec<_> = sources.iter().map(|s| (s.id(), s.version())).collect();
+    let key = format!(
+        "{plate_key}:{photo_key}:{}:{}",
+        serde_json::to_string(&versions).map_err(|e| Error::InvalidData(e.to_string()))?,
+        serde_json::to_string(thresholds).map_err(|e| Error::InvalidData(e.to_string()))?
+    );
+    if store
+        .registration(photo_id, id)?
+        .is_some_and(|row| row.key == key)
+    {
+        return Ok(());
+    }
+    let files = PlateFiles(paths.clone());
+    let (plate_image, plate_mask) = match files.read_analysis(&plate, hash12(&plate_key))? {
+        Some(pair) => pair,
+        None => {
+            let image = analysis.rendition(&plate_raw)?;
+            let mask = analysis.subject_mask(&image)?;
+            files.write_analysis(&plate, hash12(&plate_key), &image, &mask)?;
+            (image, mask)
+        }
+    };
+    let photo_image = analysis.rendition(std::path::Path::new(&photo.raw_path))?;
+    let photo_mask = analysis.subject_mask(&photo_image)?;
+    let fit = register(
+        &sources,
+        (&plate_image, &plate_mask),
+        (&photo_image, &photo_mask),
+        &plate_key,
+        photo_key,
+        thresholds,
+    );
+    store.put_registration(&psm_core::domain::studio::PlateRegistration {
+        photo_id,
+        plate_id: id,
+        key,
+        outcome: fit.outcome,
+        inliers: fit.inliers,
+        matches: fit.matches,
+        at: now,
+    })
+}
+
 /// `plate_copy` (target = the plate id).
 pub struct PlateCopyJob {
     pub studio: Arc<dyn StudioStore>,
     pub files: PlateFiles,
     pub engine: Arc<dyn DevelopEngine>,
+    pub develop: Arc<crate::develop::DevelopRuntime>,
 }
 
 impl JobHandler for PlateCopyJob {
-    fn run(&self, job: &Job, _: i64) -> Result<()> {
+    fn run(&self, job: &Job, now: i64) -> Result<()> {
         let id: i64 = job
             .target
             .parse()
@@ -77,6 +167,21 @@ impl JobHandler for PlateCopyJob {
                 }
             }
         }
+        // The plate uses the same neutral rendition and Subject-mask contract as a photo.
+        // SC1 can run with no engine; in that case registration will make these on demand.
+        if let (Ok(info), Ok(identity)) = (self.engine.raw_info(&target), self.engine.identity()) {
+            let (w, h) = info.preview_size();
+            let key = analysis_key(&plate.raw_hash, &identity, [w, h]);
+            if self.files.read_analysis(&plate, hash12(&key))?.is_none() {
+                let analysis = self.develop.analysis();
+                let rendition = analysis.rendition(&target)?;
+                let mask = analysis.subject_mask(&rendition)?;
+                self.files
+                    .write_analysis(&plate, hash12(&key), &rendition, &mask)?;
+            }
+        }
+        // A new wide plate causes only following native photos to be registered to it.
+        self.studio.queue_following_registrations(id, now)?;
         Ok(())
     }
 }

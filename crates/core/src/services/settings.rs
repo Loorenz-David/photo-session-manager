@@ -57,6 +57,7 @@ impl SettingsService {
                 "phone",
                 "tape",
                 "development",
+                "studio",
             ]
             .contains(&key.as_str())
             {
@@ -181,6 +182,48 @@ impl SettingsService {
                     development.insert(field.clone(), v.clone());
                 }
                 next[key] = Value::Object(development);
+                continue;
+            }
+            if key == "studio" {
+                let Some(registration) = value.get("registration").and_then(Value::as_object)
+                else {
+                    return Err(Error::InvalidValue("studio".into()));
+                };
+                if registration.is_empty()
+                    || registration.keys().any(|field| {
+                        !matches!(
+                            field.as_str(),
+                            "min_features"
+                                | "min_inliers"
+                                | "min_inlier_ratio"
+                                | "max_rms_px"
+                                | "reproj_px"
+                                | "iterations"
+                        )
+                    })
+                {
+                    return Err(Error::InvalidValue("studio".into()));
+                }
+                let mut studio = current
+                    .get("studio")
+                    .cloned()
+                    .unwrap_or_else(|| serde_json::json!({"registration": {}}));
+                for (field, val) in registration {
+                    let valid = match field.as_str() {
+                        "min_features" | "min_inliers" | "iterations" => {
+                            val.as_u64().is_some_and(|n| n > 0 && n <= 100_000)
+                        }
+                        "min_inlier_ratio" => val.as_f64().is_some_and(|n| n > 0.0 && n <= 1.0),
+                        _ => val
+                            .as_f64()
+                            .is_some_and(|n| n.is_finite() && n > 0.0 && n <= 100.0),
+                    };
+                    if !valid {
+                        return Err(Error::InvalidValue(format!("studio.registration.{field}")));
+                    }
+                    studio["registration"][field] = val.clone();
+                }
+                next[key] = studio;
                 continue;
             }
             if key == "camera" && !valid_camera(value) {

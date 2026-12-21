@@ -4,8 +4,24 @@
 //! (`Store::arrival_accept`, MC-SR7 §4), and the ledger's inside the exposure's (`StoreTx`).
 use crate::{
     Result,
-    domain::studio::{ArmEnd, Plate, PlateArm, PlateId, StudioSet},
+    domain::develop::{AnalysisRendition, Mask},
+    domain::studio::{ArmEnd, Plate, PlateArm, PlateId, PlateRegistration, StudioSet},
 };
+
+/// A point and a compact descriptor in analysis-pixel coordinates.
+#[derive(Debug, Clone)]
+pub struct RegistrationFeature {
+    pub x: f64,
+    pub y: f64,
+    pub descriptor: [u8; 16],
+}
+
+/// MC-SR8 §6: sources stay an ordered list so set marks can join later.
+pub trait FeatureSource: Send + Sync {
+    fn id(&self) -> &'static str;
+    fn version(&self) -> u32;
+    fn find(&self, image: &AnalysisRendition, subject: &Mask) -> Vec<RegistrationFeature>;
+}
 
 pub trait StudioStore: Send + Sync {
     /// Every set, by id.
@@ -37,4 +53,8 @@ pub trait StudioStore: Send + Sync {
         camera_key: Option<&str>,
         focal_mm: Option<f64>,
     ) -> Result<()>;
+    fn registration(&self, photo_id: i64, plate_id: PlateId) -> Result<Option<PlateRegistration>>;
+    fn put_registration(&self, row: &PlateRegistration) -> Result<()>;
+    /// A newly copied wide plate causes following native photos to register to it.
+    fn queue_following_registrations(&self, plate_id: PlateId, at: i64) -> Result<()>;
 }

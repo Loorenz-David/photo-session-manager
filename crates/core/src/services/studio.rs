@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::{
     Error, Result,
-    domain::studio::{ArmEnd, PlateArm, StudioSet, StudioView, WidePlate},
+    domain::studio::{ArmEnd, PlateArm, PlateRegistration, StudioSet, StudioView, WidePlate},
     events::AppEvent,
     mechanisms::studio_cleanup::{ArmState, arm_state, current_plate},
     ports::{clock::Clock, events::EventSink, store::Store, studio::StudioStore},
@@ -23,6 +23,9 @@ pub struct StudioService {
 }
 
 impl StudioService {
+    pub fn registration(&self, photo_id: i64, plate_id: i64) -> Result<Option<PlateRegistration>> {
+        self.studio.registration(photo_id, plate_id)
+    }
     pub fn new(
         studio: Arc<dyn StudioStore>,
         store: Arc<dyn Store>,

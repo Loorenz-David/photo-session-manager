@@ -6,6 +6,57 @@ use serde::{Deserialize, Serialize};
 
 pub type PlateId = i64;
 
+/// A plate-to-photo alignment. The homography maps plate analysis pixels to photo pixels.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum RegistrationOutcome {
+    Registered { h: [[f64; 3]; 3], rms: f64 },
+    Stale,
+    Unregistrable,
+}
+
+/// MC-SR8 §2. These values are also included in each registration's content key.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RegistrationThresholds {
+    pub min_features: usize,
+    pub min_inliers: usize,
+    pub min_inlier_ratio: f64,
+    pub max_rms_px: f64,
+    pub reproj_px: f64,
+    pub iterations: usize,
+}
+
+impl Default for RegistrationThresholds {
+    fn default() -> Self {
+        Self {
+            min_features: 40,
+            min_inliers: 40,
+            min_inlier_ratio: 0.5,
+            max_rms_px: 1.0,
+            reproj_px: 2.0,
+            iterations: 2000,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StudioSettings {
+    pub registration: RegistrationThresholds,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlateRegistration {
+    pub photo_id: i64,
+    pub plate_id: PlateId,
+    pub key: String,
+    pub outcome: RegistrationOutcome,
+    pub inliers: usize,
+    pub matches: usize,
+    pub at: i64,
+}
+
 /// The name of the set made the first time one is needed (master plan §6).
 pub const DEFAULT_SET_NAME: &str = "Studio";
 

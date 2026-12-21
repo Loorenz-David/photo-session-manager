@@ -121,6 +121,10 @@ pub const GROWING: &[(&str, &str)] = &[
     ("plates", "a row per plate taken (SC1)"),
     ("plate_sources", "a row per plate's source RAW (SC1)"),
     ("plate_arms", "a row per Retake wide plate pressed (SC1)"),
+    (
+        "plate_registrations",
+        "a row per photo and wide plate aligned (SC2)",
+    ),
 ];
 
 /// DB1 (e): tables bounded by what the owner sets up, not by work (table, why).
@@ -849,6 +853,7 @@ fn column_value(table: &str, name: &str, ty: &str) -> String {
         ("plates", "kind") => "'wide'".into(),
         ("plate_arms", "ended_by") => "CASE WHEN n%500=0 THEN NULL ELSE 'exposure' END".into(),
         ("plate_arms", "ended_at") => "CASE WHEN n%500=0 THEN NULL ELSE n+1 END".into(),
+        ("plate_registrations", "outcome") => "'stale'".into(),
         ("camera_deliveries", "via") => "'cable'".into(),
         ("camera_deliveries", "association") => "'filename'".into(),
         ("camera_deliveries", "outcome") => "'photo'".into(),
