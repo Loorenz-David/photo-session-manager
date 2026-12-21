@@ -2,7 +2,7 @@
 plan: NE14_readiness_and_redevelop
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-21
 actor: codex
 ---
@@ -99,3 +99,20 @@ review. An engine change without the person's action leaves photos alone.
 # ⚠ OWNER DECISIONS REQUIRED (0)
 
 None.
+
+# Orchestrator note (2026-12-21, gate run outside the sandbox)
+
+The implementer's sandbox cannot create a Core Image context, so the orchestrator ran
+`PSM_APPLE_TESTS=1 cargo test --workspace` outside it on the checkpoint. The Apple engine tests pass there. State set to
+DONE so the review runs; the reviewer must treat these gate failures as findings of this phase:
+
+- `p01_storage_identity::c1a_open_creates_all_domain_columns`: the new table `develop_measures` is not in the test's
+  expected table and column lists.
+- `cr32_query_plans::cr32_c1c_every_table_classified_once`: `develop_measures` is classified neither GROWING nor SETTLED.
+- `cr32_query_plans` (c1a and the rest of the module): one finding, a full scan of `photo_develop` in
+  `crates/infra/src/sqlite/develop.rs`:
+  `SELECT d.raw_info FROM photo_develop d JOIN photos p ON p.id=d.photo_id WHERE d.raw_info IS NOT NULL ORDER BY
+  p.created_at DESC,p.id DESC LIMIT 1` (needs an index-backed plan or an allowed-list entry with its reason).
+
+The camera suites (`p50`, `p51b`, `p54`, `p55`, `p57`, `p60`, `p63`, `ucn_settings_log`) also failed in that loaded run but
+pass when re-run on their own in the foreground (58 passed); they are the known load-sensitive tests, not this phase's.
