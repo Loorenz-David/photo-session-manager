@@ -104,6 +104,16 @@ case-file arithmetic).
   outline editor use it.
 - The preview stays in the source frame (MC-ND13 §1): no new preview file exists for a perspective.
 
+## Amendments v2 (implement r1 BLOCKED, 2026-12-21; orchestrator; these win over the text above where they differ)
+- **Perimeter widened.** Files adds `crates/core/src/services/phone_view.rs`: `PhoneComposition` gains
+  `perspective: Option<Perspective>`, serialized only when present, filled from the stored composition's perspective in
+  both builders, `None` for quick framing (then regenerate the bindings if the type is exported).
+- **New row NE17·C6(b).** Boundary: the phone view service (Rust, `TestApp`). Input: a native photo with a saved
+  perspective, and one without. Outcome: the first photo's `PhoneComposition.perspective` equals the stored one; the
+  second's field is absent from the serialized JSON. Trace MC-ND13 §5, 10K ND10.
+- The front-end edits outside the Files list named in the implement handoff (one prop each, the phone types, the test
+  harness) are accepted as required by the tasks.
+
 ## Review log
 
 ### Implement r1 (2026-12-21, opus; `implementer: opus`)

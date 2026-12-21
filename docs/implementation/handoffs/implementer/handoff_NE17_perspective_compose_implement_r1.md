@@ -2,7 +2,7 @@
 plan: NE17_perspective_compose
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-21
 actor: opus
 ---
@@ -105,3 +105,8 @@ From the plan, about 6 minutes:
 
 ## ⚠ OWNER DECISIONS REQUIRED (0)
 None. The plan defect above is for the orchestrator to route; it does not need an owner decision.
+
+## Orchestrator note (2026-12-21)
+The block is a perimeter gap, not a defect of this session's work. The plan now has Amendments v2 (phone_view.rs in
+Files, row C6(b)). State set to DONE so the review runs; the reviewer routes the missing `PhoneComposition.perspective`
+field and the C6(b) test to the fix round.
