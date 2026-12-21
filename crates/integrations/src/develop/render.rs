@@ -19,6 +19,7 @@ use psm_core::{
         develop::hash12,
     },
     ports::{
+        clock::Clock,
         develop::DevelopLane,
         images::{OutputStore, uid12},
         store::Store,
@@ -26,6 +27,7 @@ use psm_core::{
     services::{
         develop::DevelopService,
         export::{ExportService, NativeMade},
+        readiness::ReadinessService,
     },
 };
 use psm_infra::imaging::{metadata, render::render_frame};
@@ -37,6 +39,8 @@ pub struct NativeOutputs {
     pub lane: Arc<DevelopRuntime>,
     pub outputs: Arc<dyn OutputStore>,
     pub export: Arc<ExportService>,
+    pub readiness: Arc<ReadinessService>,
+    pub clock: Arc<dyn Clock>,
 }
 
 impl NativeOutputs {
@@ -75,6 +79,7 @@ impl NativeOutputs {
         );
         if !dest.is_file() {
             let started = Instant::now();
+            let started_at = self.clock.now_ms();
             // MC-ND11 §2: the identity of the engine the render runs on is recorded with it.
             let engine = serde_json::to_string(&self.lane.identity()?)
                 .map_err(|error| Error::InvalidData(error.to_string()))?;
@@ -112,6 +117,12 @@ impl NativeOutputs {
             if let Err(error) = rendered {
                 let _ = std::fs::remove_file(&temp);
                 return Err(error);
+            }
+            if let Err(error) = self
+                .readiness
+                .record("output", self.clock.now_ms().saturating_sub(started_at))
+            {
+                tracing::warn!(%error, "native output timing not stored");
             }
             tracing::info!(
                 photo_id,

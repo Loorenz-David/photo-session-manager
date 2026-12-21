@@ -118,6 +118,7 @@ pub enum AppEvent {
     DevelopChanged {
         photo_id: i64,
     },
+    ReadinessChanged,
     /// NE8 (book `10K` NS7, `10M` MC-ND10 §2): an interactive image of `photo_id` is ready at
     /// `url` (`psm-img://photo/<photo_id>/<render12>`); written to the editor's picture, never a
     /// query.

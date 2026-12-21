@@ -268,6 +268,17 @@ it). Derived files (`derived/`, NE7's masks) are the storage kind `Derived`, cle
 Capture One codes (`health.rs::CAPTURE_ONE_CODES`, `document*`) at report time while `development.source` is native and
 no unpinned Capture One photo exists (`DevelopService::capture_one_shown`, installed with `set_capture_one_shown`).
 
+**Native readiness and Re-develop (NE14).** `develop_measures` keeps the newest 5,000 render observations: the
+first committed native preview of each photo (including a shadow preview) records photo creation to commit;
+the engine lane records interactive render time, and the output path records RAW render through file encode and commit; a native job that exhausts eight render attempts
+records one failure and Health names its RAW file. `ReadinessService` reads those observations, the newest
+baseline of the most recent photo's camera, and the photographer's comparison mark. Its report gives M-ND1
+through M-ND4 and `ready`; changes in a pass or in `ready` emit `readiness_changed` for `qk.readiness()`.
+It never changes `development.source`. `DevelopService::redevelop` accepts a session or selected photo ids,
+filters to native rows, applies MC-ND9's Re-develop pin and counter rule in one undo step, and queues changed
+previews at `background`. A different RAW decoder remakes default framing or marks user framing for geometry
+review; an engine change by itself leaves photo state and files alone.
+
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 
 ## Layers and the dependency rule (book `11` §Layers; master plan §6.1 "Layer rule")

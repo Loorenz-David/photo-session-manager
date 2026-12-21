@@ -1,9 +1,9 @@
 use crate::{
     Error, Result,
     domain::develop::{
-        AnalysisRendition, CameraBaseline, DevelopRequest, DevelopResolve, EngineIdentity,
-        FinishRequest, Finished, LanePurpose, LaneRequest, LinearFrame, Look, LookRevision, Mask,
-        PhotoDevelop, RawInfo, RecipeLayers, RenderSpec, SessionDevelop,
+        AnalysisRendition, CameraBaseline, DevelopMeasure, DevelopRequest, DevelopResolve,
+        EngineIdentity, FinishRequest, Finished, LanePurpose, LaneRequest, LinearFrame, Look,
+        LookRevision, Mask, PhotoDevelop, RawInfo, RecipeLayers, RenderSpec, SessionDevelop,
     },
 };
 use std::path::{Path, PathBuf};
@@ -72,6 +72,14 @@ impl Analysis for NoEngine {
 
 /// Recipe facts, the engine's stored build and native job rows. Per-photo rows join in later phases.
 pub trait DevelopStore: Send + Sync {
+    fn record_develop_measure(&self, measure: &DevelopMeasure) -> Result<()>;
+    fn develop_measures(&self) -> Result<Vec<DevelopMeasure>>;
+    fn look_approval(&self) -> Result<Option<i64>>;
+    fn set_look_approval(&self, at: Option<i64>) -> Result<()>;
+    /// Camera key from the most recently created photo with native RAW information.
+    fn newest_native_camera(&self) -> Result<Option<String>>;
+    /// MC-ND13 §7's decoder-change row, only when Re-develop explicitly chose this photo.
+    fn redevelop_frame(&self, photo_id: i64, raw_decoder: &str, at: i64) -> Result<bool>;
     fn create_look(
         &self,
         name: &str,

@@ -22,6 +22,7 @@ use psm_core::{
         develop::{Analysis, DerivedStore, DevelopEngine, DevelopLane, DevelopStore, NoEngine},
         store::Store,
     },
+    services::readiness::ReadinessService,
     services::{develop::ShadowStart, health::HealthService},
 };
 use psm_infra::{jobs::backoff, sqlite::store::SqliteStore};
@@ -96,6 +97,7 @@ pub struct DevelopRuntime {
     stop: AtomicBool,
     /// NE8: the in-memory interactive images behind `psm-img://` (one per process, as the lane).
     image_cache: Arc<interactive::ImageCache>,
+    readiness: Mutex<Option<Arc<ReadinessService>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -152,12 +154,17 @@ impl DevelopRuntime {
             lane_thread: Mutex::new(None),
             stop: AtomicBool::new(false),
             image_cache: Arc::new(interactive::ImageCache::default()),
+            readiness: Mutex::new(None),
         })
     }
 
     /// NE8: the interactive images the `psm-img` scheme answers from.
     pub fn image_cache(&self) -> Arc<interactive::ImageCache> {
         self.image_cache.clone()
+    }
+
+    pub fn set_readiness(&self, readiness: Arc<ReadinessService>) {
+        *lock(&self.readiness) = Some(readiness);
     }
 
     /// Each App build's store, Health and clock (the `camera_runtime.bind` precedent); the
@@ -397,6 +404,8 @@ impl DevelopRuntime {
                 hooks.sink.clone(),
                 self.job_step.clone(),
             );
+            let readiness = lock(&self.readiness).clone();
+            let health = binding.health.clone();
             let (job_id, attempts, photo_id) = (job.id, job.attempts + 1, payload.photo_id);
             let completion: DevelopCompletion = Box::new(move |result| {
                 let at = clock.now_ms();
@@ -423,6 +432,28 @@ impl DevelopRuntime {
                     }
                     (None, Ok(_)) => JobEnd::Retry("invalid_data"),
                 };
+                let end = match end {
+                    JobEnd::Retry(code) if attempts >= 8 && code != "hash_pending" => {
+                        JobEnd::Fail(code)
+                    }
+                    other => other,
+                };
+                if matches!(end, JobEnd::Done) {
+                    health.clear(&format!("develop_failed.{photo_id}"));
+                }
+                if matches!(end, JobEnd::Fail(_)) {
+                    if let Some(readiness) = &readiness
+                        && let Err(error) = readiness.record("develop_failed", 0)
+                    {
+                        tracing::warn!(%error, "native failure measure not stored");
+                    }
+                    if let Ok(photo) = store.photo(photo_id) {
+                        health.set(
+                            &format!("develop_failed.{photo_id}"),
+                            format!("Native development failed: {}", photo.raw_path),
+                        );
+                    }
+                }
                 let written = match end {
                     JobEnd::Done => store.job_done(job_id, at),
                     JobEnd::Retry(code) => {
@@ -497,6 +528,7 @@ impl DevelopRuntime {
             }
         };
         let engine = lock(&self.engines).develop.clone();
+        let started = lock(&self.binding).as_ref().map(|b| b.clock.now_ms());
         let result = (|| -> Result<Finished> {
             let mask = if needs_mask(&spec.recipe) {
                 Some(self.ensure_mask(&spec)?)
@@ -505,6 +537,20 @@ impl DevelopRuntime {
             };
             render(engine.as_ref(), &spec, mask)
         })();
+        if result.is_ok()
+            && request.purpose == LanePurpose::Interactive
+            && let (Some(started), Some(binding), Some(readiness)) = (
+                started,
+                lock(&self.binding).clone(),
+                lock(&self.readiness).clone(),
+            )
+            && let Err(error) = readiness.record(
+                "interactive",
+                binding.clock.now_ms().saturating_sub(started),
+            )
+        {
+            tracing::warn!(%error, "render timing not stored");
+        }
         let deliver = request.durable
             || lock(&self.queue).is_current(request.photo_id, request.purpose, &request.render_key);
         if deliver {

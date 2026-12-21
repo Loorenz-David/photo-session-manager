@@ -38,7 +38,7 @@ import { itemStockGet, stockDefaultGet, stockLocations } from '@/services/stock'
 import { getAppPaths, getHealth } from '@/services/health';
 import { lensResults, researchMatches, savedPages, sourceField } from '@/services/search';
 import { workItem, workSettingsGet, workState } from '@/services/work';
-import { developControls, developGet } from '@/services/develop';
+import { developControls, developGet, readinessGet } from '@/services/develop';
 import { baselinesList, lookGet, looksList } from '@/services/looks';
 import { windowClient } from './client';
 import { qk } from './keys';
@@ -229,6 +229,7 @@ export const reads = {
   develop: (photoId: number) => queryOptions({ queryKey: qk.develop(photoId), queryFn: () => developGet(photoId) }),
   /** NE8: the control registry for the sliders (unit, range, default; MC-ND8 §2). */
   developControls: () => queryOptions({ queryKey: qk.developControls(), queryFn: developControls }),
+  readiness: () => queryOptions({ queryKey: qk.readiness(), queryFn: readinessGet }),
   /** NE10: Settings › Looks' list (where each look is used, its `matched` state). */
   looks: () => queryOptions({ queryKey: qk.looks(), queryFn: looksList }),
   /** NE10: one look and its reference photo's Before / After addresses (the pictures arrive by `develop_rendered`). */

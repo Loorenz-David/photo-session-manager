@@ -8,7 +8,7 @@ depends_on: [NE13_native_outputs]
 ---
 # NE14 — Readiness and Re-develop (book `10K` ND12, M-ND1…M-ND4, M-ND6; `10M` MC-ND9 §2 (Re-develop), MC-ND11 §2, MC-ND13 §7)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTING (2026-12-21, codex; code and 15 criterion tests complete; full gate stopped by Apple engine `CIContext contextWithOptions` returning NULL in the sandbox)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE13_native_outputs.md` reads APPROVED.)
@@ -94,3 +94,16 @@ MC-ND13 §7 (row "Re-develop with a different `raw_decoder`"), MC-ND15 §1 (`bac
 - M-ND1 counts shadow renders, so two weeks of ordinary Capture One work with shadow previews on already fills it.
 
 ## Review log
+
+- 2026-12-21, implement r1 (codex): added durable render timings and terminal failure measures,
+  the M-ND1…M-ND4 readiness report and owner mark, a changed-pass event, and a batch Re-develop
+  action with the decoder-change framing rule; 11 boundary tests plus four core mechanism tests
+  pass. Assumptions: retain the newest 5,000 measures; count distinct local develop days through
+  today; count only terminal failures, with eight render attempts before failure (hash-pending
+  waits are exempt). `integrations/src/lib.rs` was needed to bind the new service and
+  `integrations/src/develop/render.rs` to time the complete output file render; these are
+  necessary additions to the plan's expected-file list. The one full `cargo test --workspace`
+  stopped at 19 pre-existing Apple engine tests because `+[CIContext contextWithOptions:]`
+  returned NULL; this is outside the wrapper's enumerated sandbox exceptions, so the tracker
+  stays IMPLEMENTING and the handoff is BLOCKED. Clippy, fmt, typecheck, UI suite and all 15
+  NE14 tests passed.

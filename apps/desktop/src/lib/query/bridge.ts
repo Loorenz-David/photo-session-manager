@@ -37,7 +37,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, onWorkChanged, type LabelsChanged, type PictureReady } from '@/services/events';
 import { onWorkspaceEvents } from '@/services/events';
-import { onDevelopChanged, onDevelopRendered, onLooksChanged } from '@/services/develop';
+import { onDevelopChanged, onDevelopRendered, onLooksChanged, onReadinessChanged } from '@/services/develop';
 import { pictureRendered } from '@/features/compose/editorPicture';
 import { onMeasuringChanged, onTapeChanged, onTapeCandidatesChanged, type MeasuringSnapshot, type TapeCandidate, type TapeState } from '@/services/measuring';
 import type { CameraStatus } from '@/services/camera';
@@ -369,6 +369,7 @@ export function ensureWindowBridge(): void {
   }));
   // NE5 (E14 rule 7): a photo's native rendering changed: its develop view, and nothing else.
   subscribe(() => onDevelopChanged(photoId => { void windowClient().invalidateQueries({ queryKey: qk.develop(photoId), exact: true }); }));
+  subscribe(() => onReadinessChanged(() => { void windowClient().invalidateQueries({ queryKey: qk.readiness(), exact: true }); }));
   // NE9 (10K NS7): an interactive image of the photo open in the editor: its picture, never a query.
   subscribe(() => onDevelopRendered(pictureRendered));
   // NE10: a look was created or changed: the looks list and every kept look.

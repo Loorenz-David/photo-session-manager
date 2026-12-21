@@ -128,6 +128,7 @@ pub struct App {
     pub develop: Arc<develop::DevelopRuntime>,
     /// NE4 (master plan §4.3): the photos' develop rows and the shadow native previews.
     pub develop_service: Arc<psm_core::services::develop::DevelopService>,
+    pub readiness: Arc<psm_core::services::readiness::ReadinessService>,
     pub commerce: Option<Arc<dyn CommerceAdapter>>,
     pub research: Option<Arc<dyn ResearchApi>>,
     /// W1: the writer's surface, the same engine as `research` (`None` exactly when it is).
@@ -1091,6 +1092,13 @@ impl App {
             settings.development,
             history.clone(),
         ));
+        let readiness = Arc::new(psm_core::services::readiness::ReadinessService::new(
+            store.clone(),
+            events.clone(),
+            clock.clone(),
+        ));
+        develop_service.set_readiness(readiness.clone());
+        lanes.develop.set_readiness(readiness.clone());
         lanes
             .develop
             .set_derived_store(Arc::new(psm_infra::media_store::DerivedFiles(
@@ -1182,6 +1190,8 @@ impl App {
                     lane: lanes.develop.clone(),
                     outputs: outputs.clone(),
                     export: export.clone(),
+                    readiness: readiness.clone(),
+                    clock: clock.clone(),
                 })),
             }),
         );
@@ -1707,6 +1717,7 @@ impl App {
             camera_runtime,
             develop: lanes.develop.clone(),
             develop_service,
+            readiness,
             commerce,
             research: research_wiring
                 .as_ref()

@@ -7,6 +7,7 @@ import {
   type DevelopSourceDto,
   type DevelopViewDto_Deserialize,
   type InteractiveAddressDto,
+  type ReadinessDto_Deserialize,
   type SessionChangesDto_Deserialize,
 } from './bindings';
 import { unwrap } from './sessions';
@@ -30,6 +31,20 @@ export type SessionChanges = SessionChangesDto_Deserialize;
 export type InteractiveAddress = InteractiveAddressDto;
 /** NE8: an interactive image is ready at `url` (written to the editor's picture, never a query). */
 export type DevelopRendered = { photo_id: number; render12: string; url: string };
+export type Readiness = ReadinessDto_Deserialize;
+
+/** The native development report. Reading it never changes the source setting. */
+export async function readinessGet(): Promise<Readiness> { return unwrap(await commands.readinessGet()); }
+
+/** The photographer's approval of the comparison with the old look. */
+export async function readinessMarkLookApproved(on: boolean): Promise<Readiness> { return unwrap(await commands.readinessMarkLookApproved(on)); }
+
+/** Re-develop all native photos in one session, or an explicit selection. */
+export async function redevelop(sessionId: number | null, photoIds: number[]): Promise<DevelopView[]> { return unwrap(await commands.redevelop(sessionId, photoIds)); }
+
+export async function onReadinessChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen('readiness_changed', handler);
+}
 
 /** `develop_get` (READ, `qk.develop(photoId)`). */
 export async function developGet(photoId: number): Promise<DevelopView> { return unwrap(await commands.developGet(photoId)); }

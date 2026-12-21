@@ -49,6 +49,7 @@ export const CLASSES: ClassTable = {
     'illustrationFrameGet', // UCe: a drawing's framing and unframed layer (key `['illustration',id,'frame']`)
     'developGet', // NE5: a photo's source and its two Adjusted renderings (key `['develop',photoId]`)
     'developControls', // NE8: the control registry for the sliders (key `['develop','controls']`)
+    'readinessGet', // NE14: the native development readiness report
     'looksList', 'lookGet', 'baselinesList', // NE10: Settings › Looks (keys `qk.looks()`, `qk.look(id)`, `qk.baselines()`)
   ],
   ON_DEMAND: [
@@ -135,6 +136,7 @@ export const CLASSES: ClassTable = {
     'lookCreate', 'lookRename', 'lookSave', 'lookDuplicate', 'lookRemove', 'lookSetReference', 'lookMatch', 'lookClearMatch',
     'setShotLook', 'setRuleShotLook', 'setAddedShotLook', // NE10: a template shot's look
     'sessionSourceSet', 'developNatively', // NE12: the source switches (MC-ND14 §2)
+    'redevelop', 'readinessMarkLookApproved', // NE14: the person's actions
   ],
   HELPER: [
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',
@@ -148,6 +150,7 @@ export const CLASSES: ClassTable = {
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',
     'onMeasuringChanged', 'onTapeChanged', 'onTapeCandidatesChanged',
     'onDevelopChanged', // NE5: `develop_changed` (`qk.develop(id)`)
+    'onReadinessChanged', // NE14: `readiness_changed` (`qk.readiness()`)
     'onDevelopRendered', 'onLooksChanged', // NE8: `develop_rendered` (an interactive image), `looks_changed`
   ],
 };

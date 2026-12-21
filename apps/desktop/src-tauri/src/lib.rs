@@ -3461,6 +3461,9 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     .app
                     .emit("develop_changed", serde_json::json!({"photo_id": photo_id}));
             }
+            AppEvent::ReadinessChanged => {
+                let _ = self.app.emit("readiness_changed", serde_json::json!({}));
+            }
             // NE8: an interactive result, written to the editor's picture (never a query).
             AppEvent::DevelopRendered {
                 photo_id,
@@ -3887,6 +3890,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::templates::template_rule_added_shot_look_set,
         commands::develop::session_source_set,
         commands::develop::develop_natively,
+        commands::develop::redevelop,
+        commands::develop::readiness_get,
+        commands::develop::readiness_mark_look_approved,
     ]))
 }
 

@@ -148,6 +148,7 @@ pub struct DevelopService {
     history: Arc<History>,
     /// NE12 (MC-ND14 §1, §5): `development.source`, set at build and on each settings save.
     source: Mutex<DevelopSource>,
+    readiness: Mutex<Option<Arc<crate::services::readiness::ReadinessService>>>,
 }
 
 impl DevelopService {
@@ -173,9 +174,14 @@ impl DevelopService {
             looks: Mutex::new((None, None)),
             history,
             source: Mutex::new(settings.source),
+            readiness: Mutex::new(None),
         };
         service.set_settings(&settings);
         service
+    }
+
+    pub fn set_readiness(&self, readiness: Arc<crate::services::readiness::ReadinessService>) {
+        *self.readiness.lock().unwrap() = Some(readiness);
     }
 
     /// `development.shadow_previews` saved without an App rebuild (MC-ND15 §5, projection L9).
@@ -498,6 +504,60 @@ impl DevelopService {
             None,
             &|_| {},
         )
+    }
+
+    /// One Re-develop action over the session or explicit selection. Capture One rows are left
+    /// alone; a batch is one undo step. The existing person's-action transaction applies the
+    /// pin and generation table and queues each changed preview at background priority.
+    pub fn redevelop(
+        &self,
+        session_id: Option<i64>,
+        photo_ids: &[i64],
+    ) -> Result<Vec<DevelopView>> {
+        let ids = match session_id {
+            Some(id) => self
+                .store
+                .photos_in_session(id)?
+                .into_iter()
+                .map(|p| p.id)
+                .collect::<Vec<_>>(),
+            None => photo_ids.to_vec(),
+        };
+        let mut native = Vec::new();
+        for id in ids {
+            if self.get(id)?.source == DevelopSource::Native && !native.contains(&id) {
+                native.push(id);
+            }
+        }
+        let decoder = self
+            .engine
+            .identity()?
+            .get("raw_decoder")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_owned();
+        self.person_actions(
+            &native,
+            session_id,
+            "Re-develop",
+            PinEvent::Redevelop,
+            None,
+            &|_| {},
+        )?;
+        for id in &native {
+            if self
+                .develop
+                .redevelop_frame(*id, &decoder, self.clock.now_ms())?
+            {
+                let session_id = self.store.photo(*id)?.session_id;
+                self.events.emit(AppEvent::PhotoChanged {
+                    photo_id: *id,
+                    session_id,
+                });
+                self.events.emit(AppEvent::SessionChanged { session_id });
+            }
+        }
+        self.views(&native)
     }
 
     /// NE8 Task 6, MC-ND9 §2 "Copy to selected onto it": the source photo's layer and `look_id`
@@ -850,6 +910,8 @@ impl DevelopService {
     /// Saves a new baseline revision, then re-resolves every `following` and `look_pinned` photo
     /// of that camera.
     pub fn put_baseline(&self, baseline: &CameraBaseline) -> Result<CameraBaseline> {
+        let readiness = self.readiness.lock().unwrap().clone();
+        let before = readiness.as_ref().map(|r| r.get()).transpose()?;
         let saved =
             LooksService::new(self.develop.as_ref()).put_baseline(baseline, self.clock.now_ms())?;
         self.propagate(
@@ -857,6 +919,9 @@ impl DevelopService {
             LayerChange::Baseline,
             Some(saved.camera_key.as_str()),
         );
+        if let (Some(readiness), Some(before)) = (readiness, before) {
+            readiness.announce_from(&before)?;
+        }
         Ok(saved)
     }
 
@@ -1347,6 +1412,14 @@ impl DevelopService {
             }
             return Ok(());
         };
+        if old_preview.is_none()
+            && let Some(readiness) = self.readiness.lock().unwrap().clone()
+        {
+            readiness.record(
+                "arrival_preview",
+                self.clock.now_ms().saturating_sub(photo.created_at),
+            )?;
+        }
         for old in [old_preview, old_thumbnail].into_iter().flatten() {
             if old != new_preview
                 && old != new_thumbnail

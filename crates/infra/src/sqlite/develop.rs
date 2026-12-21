@@ -2,9 +2,9 @@ use super::store::SqliteStore;
 use psm_core::{
     Error, Result,
     domain::develop::{
-        Calibration, CameraBaseline, CurvePoint, DevelopResolve, DevelopSource, DevelopState,
-        LanePurpose, Look, LookId, LookRevision, PhotoDevelop, PinState, Pins, RawInfo,
-        RecipeLayers, SessionDevelop,
+        Calibration, CameraBaseline, CurvePoint, DevelopMeasure, DevelopResolve, DevelopSource,
+        DevelopState, LanePurpose, Look, LookId, LookRevision, PhotoDevelop, PinState, Pins,
+        RawInfo, RecipeLayers, SessionDevelop,
     },
     mechanisms::develop::Bumps,
     ports::develop::{DevelopScope, DevelopStore, LookRecord, LookUsage, MatchFit},
@@ -23,6 +23,106 @@ fn decode<T: DeserializeOwned>(v: &str) -> Result<T> {
 }
 
 impl DevelopStore for SqliteStore {
+    fn record_develop_measure(&self, measure: &DevelopMeasure) -> Result<()> {
+        self.research_transaction(|tx| {
+            tx.conn().execute("INSERT INTO develop_measures(kind,ms,at) VALUES (?1,?2,?3)", params![measure.kind, measure.ms, measure.at]).map_err(db)?;
+            tx.conn().execute("DELETE FROM develop_measures WHERE id NOT IN (SELECT id FROM develop_measures ORDER BY id DESC LIMIT 5000)", []).map_err(db)?;
+            Ok(())
+        })
+    }
+
+    fn develop_measures(&self) -> Result<Vec<DevelopMeasure>> {
+        self.research_transaction(|tx| {
+            let mut query = tx
+                .conn()
+                .prepare("SELECT kind,ms,at FROM develop_measures ORDER BY id")
+                .map_err(db)?;
+            query
+                .query_map([], |r| {
+                    Ok(DevelopMeasure {
+                        kind: r.get(0)?,
+                        ms: r.get(1)?,
+                        at: r.get(2)?,
+                    })
+                })
+                .map_err(db)?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(db)
+        })
+    }
+
+    fn look_approval(&self) -> Result<Option<i64>> {
+        self.research_transaction(|tx| {
+            let value: Option<String> = tx
+                .conn()
+                .query_row(
+                    "SELECT value FROM settings WHERE key='development.look_approved_at'",
+                    [],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(db)?;
+            value
+                .map(|s| {
+                    s.parse()
+                        .map_err(|e| Error::InvalidData(format!("look approval: {e}")))
+                })
+                .transpose()
+        })
+    }
+
+    fn set_look_approval(&self, at: Option<i64>) -> Result<()> {
+        self.research_transaction(|tx| {
+            match at {
+                Some(at) => { tx.conn().execute("INSERT INTO settings(key,value) VALUES ('development.look_approved_at',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [at.to_string()]).map_err(db)?; }
+                None => { tx.conn().execute("DELETE FROM settings WHERE key='development.look_approved_at'", []).map_err(db)?; }
+            }
+            Ok(())
+        })
+    }
+
+    fn newest_native_camera(&self) -> Result<Option<String>> {
+        self.research_transaction(|tx| {
+            let info: Option<String> = tx.conn().query_row("SELECT d.raw_info FROM photo_develop d JOIN photos p ON p.id=d.photo_id WHERE d.raw_info IS NOT NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 1", [], |r| r.get(0)).optional().map_err(db)?;
+            info.map(|json| { let info: RawInfo = decode(&json)?; Ok(psm_core::mechanisms::develop::camera_key(info.make.as_deref(), info.model.as_deref())) }).transpose()
+        })
+    }
+
+    fn redevelop_frame(&self, photo_id: i64, raw_decoder: &str, at: i64) -> Result<bool> {
+        use psm_core::{
+            domain::composition::{FrameSource, Origin},
+            mechanisms::composition::{default_rect, turned_frame},
+            ports::store::Store,
+        };
+        let current = self.composition(photo_id)?;
+        let Some(fingerprint) = current.fingerprint.as_ref() else {
+            return Ok(false);
+        };
+        if fingerprint.source != FrameSource::Native
+            || fingerprint
+                .native
+                .as_ref()
+                .is_none_or(|n| n.raw_decoder == raw_decoder)
+        {
+            return Ok(false);
+        }
+        let mut native = fingerprint.native.clone().unwrap();
+        native.raw_decoder = raw_decoder.into();
+        let geometry = encode(&native)?;
+        self.research_transaction(|tx| {
+            match current.origin {
+                Origin::Default => {
+                    let rect = default_rect(current.kind, current.shape, current.orientation, turned_frame(fingerprint.frame, current.quarter_turns));
+                    tx.conn().execute("UPDATE compositions SET x=?1,y=?2,w=?3,h=?4,geometry=?5,state='ok',review_reason=NULL,updated_at=?6 WHERE photo_id=?7", params![rect.x,rect.y,rect.w,rect.h,geometry,at,photo_id]).map_err(db)?;
+                }
+                Origin::User => {
+                    tx.conn().execute("UPDATE compositions SET geometry=?1,state='needs_review',review_reason='geometry',updated_at=?2 WHERE photo_id=?3", params![geometry,at,photo_id]).map_err(db)?;
+                }
+            }
+            Ok(())
+        })?;
+        Ok(true)
+    }
     fn create_look(
         &self,
         name: &str,

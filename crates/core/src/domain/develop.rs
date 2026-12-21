@@ -8,6 +8,55 @@ pub type ControlId = String;
 pub type LookId = i64;
 pub type EngineIdentity = Value;
 
+/// A durable observation of one native render or a terminal failure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DevelopMeasure {
+    pub kind: String,
+    pub ms: i64,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Readiness {
+    pub ready: bool,
+    pub nd1: DevelopCoverage,
+    pub nd2: CalibrationReadiness,
+    pub nd3: LookApproval,
+    pub nd4: TimingReadiness,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DevelopCoverage {
+    pub developed: usize,
+    pub failed: usize,
+    pub days_covered: usize,
+    pub passed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalibrationReadiness {
+    pub camera_key: Option<String>,
+    pub delta_e_mean: Option<f64>,
+    pub delta_e_max: Option<f64>,
+    pub passed: bool,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LookApproval {
+    pub approved: bool,
+    pub approved_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimingReadiness {
+    pub arrival_p95_ms: Option<i64>,
+    pub interactive_p95_ms: Option<i64>,
+    pub output_p95_ms: Option<i64>,
+    pub samples: [usize; 3],
+    pub passed: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlKind {
     Integer,

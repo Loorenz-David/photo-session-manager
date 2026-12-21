@@ -786,6 +786,11 @@ export const commands = {
 	 *  pinned ones included; answers their develop views.
 	 */
 	developNatively: (photoIds: CommandId[]) => typedError<DevelopViewDto_Serialize[], CommandError>(__TAURI_INVOKE("develop_natively", { photoIds })),
+	/**  A session or a selection is re-resolved by the current native engine as one undo step. */
+	redevelop: (sessionId: CommandId | null, photoIds: CommandId[]) => typedError<DevelopViewDto_Serialize[], CommandError>(__TAURI_INVOKE("redevelop", { sessionId, photoIds })),
+	/**  The report is read-only: the owner switches the source separately after their checks. */
+	readinessGet: () => typedError<ReadinessDto_Serialize, CommandError>(__TAURI_INVOKE("readiness_get")),
+	readinessMarkLookApproved: (on: boolean) => typedError<ReadinessDto_Serialize, CommandError>(__TAURI_INVOKE("readiness_mark_look_approved", { on })),
 	/**
 	 *  MC-MT14: the development tape emits one item (`stored` sends a sync request first). Debug
 	 *  builds only; registered only in debug builds.
@@ -822,6 +827,18 @@ export type ApplyResultDto = {
 	refused: ApplyRefusalDto[],
 	/**  IA4 (CR22): the session's revision read after the action. */
 	rev: number,
+};
+
+export type ApprovalDto = ApprovalDto_Serialize | ApprovalDto_Deserialize;
+
+export type ApprovalDto_Deserialize = {
+	approved: boolean,
+	approved_at?: number | null,
+};
+
+export type ApprovalDto_Serialize = {
+	approved: boolean,
+	approved_at: number | null,
 };
 
 export type ArrangeNextResponse = {
@@ -1077,6 +1094,24 @@ export type BringBackOutcomeDto = {
 export type BringBackProgressDto = {
 	done: number,
 	total: number,
+};
+
+export type CalibrationDto = CalibrationDto_Serialize | CalibrationDto_Deserialize;
+
+export type CalibrationDto_Deserialize = {
+	camera_key?: string | null,
+	delta_e_mean?: number | null,
+	delta_e_max?: number | null,
+	passed: boolean,
+	message?: string | null,
+};
+
+export type CalibrationDto_Serialize = {
+	camera_key: string | null,
+	delta_e_mean: number | null,
+	delta_e_max: number | null,
+	passed: boolean,
+	message: string | null,
 };
 
 export type CameraSettingsDto = CameraSettingsDto_Serialize | CameraSettingsDto_Deserialize;
@@ -1672,6 +1707,13 @@ export type CorrectionDto_Deserialize = {
 export type CorrectionDto_Serialize = {
 	state: string,
 	phase: string | null,
+};
+
+export type CoverageDto = {
+	developed: number,
+	failed: number,
+	days_covered: number,
+	passed: boolean,
 };
 
 /**
@@ -4202,6 +4244,24 @@ export type QuoteDto_Serialize = {
 	jump_key?: string,
 };
 
+export type ReadinessDto = ReadinessDto_Serialize | ReadinessDto_Deserialize;
+
+export type ReadinessDto_Deserialize = {
+	ready: boolean,
+	nd1: CoverageDto,
+	nd2: CalibrationDto_Deserialize,
+	nd3: ApprovalDto_Deserialize,
+	nd4: TimingsDto_Deserialize,
+};
+
+export type ReadinessDto_Serialize = {
+	ready: boolean,
+	nd1: CoverageDto,
+	nd2: CalibrationDto_Serialize,
+	nd3: ApprovalDto_Serialize,
+	nd4: TimingsDto_Serialize,
+};
+
 export type ReasonDto = {
 	code: string,
 	sentence: string,
@@ -5587,6 +5647,24 @@ export type TestConnectionResponse_Serialize = {
 	holder: string | null,
 	programs: string[],
 	sentence: string | null,
+};
+
+export type TimingsDto = TimingsDto_Serialize | TimingsDto_Deserialize;
+
+export type TimingsDto_Deserialize = {
+	arrival_p95_ms?: number | null,
+	interactive_p95_ms?: number | null,
+	output_p95_ms?: number | null,
+	samples: [number, number, number],
+	passed: boolean,
+};
+
+export type TimingsDto_Serialize = {
+	arrival_p95_ms: number | null,
+	interactive_p95_ms: number | null,
+	output_p95_ms: number | null,
+	samples: [number, number, number],
+	passed: boolean,
 };
 
 /**

@@ -401,6 +401,123 @@ pub async fn develop_natively(
         .map(views)
 }
 
+/// A session or a selection is re-resolved by the current native engine as one undo step.
+#[tauri::command]
+#[specta::specta]
+pub async fn redevelop(
+    state: State<'_, AppState>,
+    session_id: Option<CommandId>,
+    photo_ids: Vec<CommandId>,
+) -> Result<Vec<DevelopViewDto>, CommandError> {
+    let photo_ids = ids(photo_ids);
+    on_service(&state, move |service| {
+        service.redevelop(session_id.map(|id| id.0), &photo_ids)
+    })
+    .await
+    .map(views)
+}
+
+#[derive(Serialize, Type)]
+pub struct ReadinessDto {
+    pub ready: bool,
+    pub nd1: CoverageDto,
+    pub nd2: CalibrationDto,
+    pub nd3: ApprovalDto,
+    pub nd4: TimingsDto,
+}
+#[derive(Serialize, Type)]
+pub struct CoverageDto {
+    #[specta(type = specta_typescript::Number)]
+    pub developed: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub failed: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub days_covered: i64,
+    pub passed: bool,
+}
+#[derive(Serialize, Type)]
+pub struct CalibrationDto {
+    pub camera_key: Option<String>,
+    pub delta_e_mean: Option<f64>,
+    pub delta_e_max: Option<f64>,
+    pub passed: bool,
+    pub message: Option<String>,
+}
+#[derive(Serialize, Type)]
+pub struct ApprovalDto {
+    pub approved: bool,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub approved_at: Option<i64>,
+}
+#[derive(Serialize, Type)]
+pub struct TimingsDto {
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub arrival_p95_ms: Option<i64>,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub interactive_p95_ms: Option<i64>,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub output_p95_ms: Option<i64>,
+    #[specta(type = [specta_typescript::Number; 3])]
+    pub samples: [i64; 3],
+    pub passed: bool,
+}
+
+impl From<psm_core::domain::develop::Readiness> for ReadinessDto {
+    fn from(value: psm_core::domain::develop::Readiness) -> Self {
+        Self {
+            ready: value.ready,
+            nd1: CoverageDto {
+                developed: value.nd1.developed as i64,
+                failed: value.nd1.failed as i64,
+                days_covered: value.nd1.days_covered as i64,
+                passed: value.nd1.passed,
+            },
+            nd2: CalibrationDto {
+                camera_key: value.nd2.camera_key,
+                delta_e_mean: value.nd2.delta_e_mean,
+                delta_e_max: value.nd2.delta_e_max,
+                passed: value.nd2.passed,
+                message: value.nd2.message,
+            },
+            nd3: ApprovalDto {
+                approved: value.nd3.approved,
+                approved_at: value.nd3.approved_at,
+            },
+            nd4: TimingsDto {
+                arrival_p95_ms: value.nd4.arrival_p95_ms,
+                interactive_p95_ms: value.nd4.interactive_p95_ms,
+                output_p95_ms: value.nd4.output_p95_ms,
+                samples: value.nd4.samples.map(|n| n as i64),
+                passed: value.nd4.passed,
+            },
+        }
+    }
+}
+
+/// The report is read-only: the owner switches the source separately after their checks.
+#[tauri::command]
+#[specta::specta]
+pub async fn readiness_get(state: State<'_, AppState>) -> Result<ReadinessDto, CommandError> {
+    let service = state.mutate(|app| Ok(app.readiness.clone()))?;
+    let report = tauri::async_runtime::spawn_blocking(move || service.get())
+        .await
+        .map_err(|e| Error::InvalidData(e.to_string()))??;
+    Ok(report.into())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn readiness_mark_look_approved(
+    state: State<'_, AppState>,
+    on: bool,
+) -> Result<ReadinessDto, CommandError> {
+    let service = state.mutate(|app| Ok(app.readiness.clone()))?;
+    let report = tauri::async_runtime::spawn_blocking(move || service.mark_look_approved(on))
+        .await
+        .map_err(|e| Error::InvalidData(e.to_string()))??;
+    Ok(report.into())
+}
+
 /// `develop_save_as_look(photo_id, name)` (ACTION).
 #[tauri::command]
 #[specta::specta]
