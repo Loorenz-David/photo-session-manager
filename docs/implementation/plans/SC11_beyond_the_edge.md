@@ -101,6 +101,37 @@ stays green), `apps/desktop/src/services/bindings.ts`, `crates/integrations/src/
 - N14 (2026-12-20): the wide plate is the only plate whose pixels are used in the first build; C3(d) (the plate
   developed with the photo's values) came from SC4. The criteria count is unchanged.
 
+## Orchestrator note (2026-12-21; binds this plan; continue from checkpoint f03033f0)
+The r1 report is accepted: the gaps are in the plan's Files list, not the design. Keep what r1 built and finish C3–C7.
+1. **Studio stage:** `crates/integrations/src/develop/mod.rs` joins the perimeter (the studio stage that enlarges the linear
+   frame by the allowance and calls `fill_outside`, and the wide plate's develop request with the photo's own controls for C3(d)).
+   `crates/integrations/src/studio/mod.rs` joins too (the registration writer, item 3).
+2. **`needs_review` in the change's transaction (§4):** add one `StoreTx` operation in `crates/core/src/ports/store.rs`, for example
+   `mark_frame_review(photo_id) -> Result<Option<(i64, i64)>>`, which sets `needs_review` with reason `frame` and leaves the rect
+   untouched. Implement it in `crates/infra/src/sqlite/store.rs` and any fake store the compiler requires. Each of the five causes
+   calls one shared helper in `services/composition.rs`, `check_allowance(tx, photo_id)`, inside its own transaction: the reclassify
+   seam (SC6 L2, `template_placement`), `cleanup_set_enabled`, the template's margins edit, the wide plate's registration change,
+   and a perspective edit. The services those causes live in join the perimeter only for that one call
+   (`services/{develop.rs, templates.rs, studio.rs, cleanup*.rs}` as they exist).
+3. **Coverage needs extents:** `PlateRegistration` (`crates/core/src/domain/studio.rs`) gains
+   `extents: Option<RegistrationExtents { plate_w, plate_h, photo_w, photo_h }>` (analysis pixels), with `#[serde(default)]`.
+   `plate_registrations` gains four nullable INTEGER columns, added with `has_column` in `crates/infra/src/sqlite/ensure.rs`;
+   read and write them in `crates/infra/src/sqlite/studio.rs`. A row without extents reads coverage 0, so the floor is 0.15.
+   Coverage per side (photo frame, then mapped to the turned frame like the margins): project the plate's four corners through
+   `h`. The side's coverage is the smallest distance the projected quad reaches past that edge along the edge's whole length,
+   as a fraction of the photo's dimension on that axis, with 0 when it does not reach. It is conservative on purpose, so the
+   fill never runs out of plate. Rows `p01_storage_identity` / `cr32_query_plans` may need their expected column lists
+   updated; that is allowed.
+4. **C7(a):** `apps/desktop/src/features/compose/__tests__/geometry.test.ts` may now change, minimally: replace its hard-coded case
+   counts with counts read from the file, and pass a row's `allowance` (missing = zero) to `validate` / `pixel_rect`. Fold the
+   `allowance_validate` / `allowance_pixel_rect` rows back into the plain `validate` / `pixel_rect` operations with an `allowance`
+   member, so both editors read one shape (SC12 relies on it). Old rows stay byte-identical.
+5. **Closing gate (full):** `cargo test -p psm-core --lib`; `cargo test -p psm-testkit --test suite -- native::sc11_beyond_edge::`
+   plus `native::sc2_registration::`, `native::sc4_decisions::`, `p01`, `cr32`, `c1c`/composition suites touched; clippy
+   `--workspace --all-targets -D warnings`; `cargo fmt --check`; `npm run typecheck` and `npm test` in `apps/desktop`. The
+   Apple-engine tests run when `PSM_APPLE_TESTS=1` is set. If the sandbox cannot create a CIContext, say so in the stamp and the
+   orchestrator runs them.
+
 ## Review log
 
 - 2026-12-21 implement r1 (codex), BLOCKED before service/render integration. Built the per-side
