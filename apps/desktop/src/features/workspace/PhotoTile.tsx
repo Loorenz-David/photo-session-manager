@@ -40,7 +40,9 @@ export function useRenderErrors(sessionId: number, photos: readonly Photo[], pub
     void onExportProgress(progress => {
       if (progress.session_id !== sessionId) return;
       setExportNeeded(progress.state === 'failed' && progress.reason === CAPTURE_ONE_NEEDED);
-    }).then(stop => { if (gone) stop(); else unlisten = stop; });
+    }).then(stop => { if (gone) stop(); else unlisten = stop; })
+      // No event bridge (outside the app window): nothing to listen to, so no export reason is learned.
+      .catch(() => undefined);
     return () => { gone = true; unlisten?.(); };
   }, [sessionId]);
   const publishNeeded = Boolean(publishError && (publishError.includes(CAPTURE_ONE_NEEDED) || publishError.includes(CAPTURE_ONE_NEEDED_TEXT)));

@@ -8,7 +8,7 @@ depends_on: [NE11_looks_settings, NE14_readiness_and_redevelop]
 ---
 # NE15 — Source screens (book `10K` ND11, ND12, §What the photographer gets 7; `10M` MC-ND14 §2, §4)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-21, opus; review r1: one B4 finding, the workspace tests exit 1 on 185 unhandled rejections from the new export listener in `useRenderErrors`; all 10 rows verified correct)
+**Tracker:** IMPLEMENTED (2026-12-21, opus; fix 1: review r1 F1 closed, `useRenderErrors` catches a missing event bridge; `npm test` 364 files / 2 514 tests, exit 0)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE11_looks_settings.md` and `plans/NE14_readiness_and_redevelop.md` read APPROVED.)
@@ -124,3 +124,10 @@ None.
   export emits `capture_one_needed`; assumptions consistent with MC-ND14 §1–§4; H1–H8 hold; guide updated.
 - **Notes (backlog):** session source inferred from photos; `capture_one_needed` inferred per session run and kept in
   memory only; cards sit under the page's sticky Save footer; NE11/NE13/NE14 carried notes still open.
+
+### Fix r2 (2026-12-21, opus): fix 1
+- **F1:** `useRenderErrors` (`PhotoTile.tsx`) now ends its `onExportProgress(...)` subscription chain with
+  `.catch(() => undefined)`, so a window without the Tauri event bridge (jsdom tests) has no unhandled rejection; no test
+  file mocked. `services/export.ts` untouched.
+- **Gate:** `npx vitest run src/features/settings src/features/workspace` 123 files / 773 tests, 0 unhandled errors, exit 0;
+  `npm test` 364 files / 2 514 tests, exit 0; `npm run typecheck` exit 0. No Rust changed (no cargo run).
