@@ -276,7 +276,27 @@ impl SyntheticScene {
     }
 
     pub fn set_with_surroundings(width: u32, height: u32, piece: bool) -> Self {
-        let mut scene = Self::lit_floor(width, height, 0.9, 0.9, None, true);
+        Self::lit_floor(width, height, 0.9, 0.9, None, true).with_surroundings(piece)
+    }
+
+    /// SC5: a dark stand at the left edge and a coloured wall at the right painted over this
+    /// floor's registration features ([`SyntheticScene::with_features`]), then the piece when
+    /// `piece`.
+    pub fn with_surroundings(self, piece: bool) -> Self {
+        let (width, height) = (self.width, self.height);
+        let mut scene = self
+            .with_features()
+            .with_field(0, 0, 30, height, [15, 15, 15])
+            .with_field(width - 180, 0, 180, height, [70, 110, 170]);
+        if piece {
+            scene = scene.with_piece(width / 3, height / 3, width / 3, height / 3);
+        }
+        scene
+    }
+
+    /// SC5: small coloured squares over the floor, so a wide plate registers to the photo.
+    pub fn with_features(self) -> Self {
+        let mut scene = self;
         for row in 0..10u32 {
             for col in 0..13u32 {
                 let x = 48 + col * 31;
@@ -290,18 +310,9 @@ impl SyntheticScene {
                 scene = scene.with_field(x, y, 8, 8, colour);
             }
         }
-        scene = scene.with_field(0, 0, 30, height, [15, 15, 15]).with_field(
-            width - 180,
-            0,
-            180,
-            height,
-            [70, 110, 170],
-        );
-        if piece {
-            scene = scene.with_piece(width / 3, height / 3, width / 3, height / 3);
-        }
         scene
     }
+
     /// An empty set with a reproducible floor texture (SC2).
     pub fn textured_floor(width: u32, height: u32, seed: u64) -> Self {
         let mut scene = Self::new(width, height);

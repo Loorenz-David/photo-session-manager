@@ -591,13 +591,15 @@ pub fn even_background(
 
 /// Replace the off-set pixels with a rowwise continuation of the nearest in-set floor. A small
 /// deterministic grain comes from the render key; only a dark shadow ratio from the boundary is
-/// carried across the replacement.
+/// carried across the replacement. `surface` is the floor's fitted fall-off the continuation
+/// follows; `None` when evening has already flattened the set (MC-SR10 §2 order), so the
+/// continuation keeps the evened level (reference white × the carried S).
 pub fn extend_set(
     frame: &mut LinearFrame,
     plan: &FramePlan,
     set: &Region,
     shadow: &[u16],
-    surface: &[f64; 6],
+    surface: Option<&[f64; 6]>,
     seed: u64,
 ) {
     let (w, h) = (frame.width, frame.height);
@@ -725,16 +727,18 @@ pub fn extend_set(
             // A small value above one is ordinary floor grain in this analysis rendition; reserve
             // bright-patch suppression for a clearly over-bright S.
             let shade = ratio.min(1.1);
-            let source_f = surface_at(
-                surface,
-                edge.x / f64::from(w.max(1)),
-                f64::from(sy) / f64::from(h.max(1)),
-            );
-            let target_f = surface_at(
-                surface,
-                f64::from(x) / f64::from(w.max(1)),
-                f64::from(y) / f64::from(h.max(1)),
-            );
+            // The evened set is flat: its continuation takes no fall-off.
+            let fall_off = surface.map_or(1.0, |surface| {
+                surface_at(
+                    surface,
+                    f64::from(x) / f64::from(w.max(1)),
+                    f64::from(y) / f64::from(h.max(1)),
+                ) / surface_at(
+                    surface,
+                    edge.x / f64::from(w.max(1)),
+                    f64::from(sy) / f64::from(h.max(1)),
+                )
+            });
             let hash = (seed
                 ^ (u64::from(x).wrapping_mul(0x9E3779B97F4A7C15))
                 ^ u64::from(y).wrapping_mul(0xBF58476D1CE4E5B9))
@@ -744,7 +748,7 @@ pub fn extend_set(
                 let value = edge.rgb[c];
                 // Divide out the boundary's shadow once, continue the fitted floor, then put that
                 // same shadow back only where S<1. A bright patch (S>1) is not propagated.
-                let v = (value / ratio * (target_f / source_f) * shade * grain).max(0.0);
+                let v = (value / ratio * fall_off * shade * grain).max(0.0);
                 pixels[dst + c] = if float {
                     f64_to_half(v)
                 } else {
@@ -886,7 +890,8 @@ pub fn apply_decisions(
         even_background(frame, &plan, subject, decisions);
     }
     if let Some(set) = &decisions.set_region {
-        extend_set(frame, &plan, set, shadow, &decisions.surface, seed);
+        let surface = (!decisions.evening).then_some(&decisions.surface);
+        extend_set(frame, &plan, set, shadow, surface, seed);
     }
     Ok(plan)
 }

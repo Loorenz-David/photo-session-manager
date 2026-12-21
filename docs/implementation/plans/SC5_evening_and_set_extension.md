@@ -8,7 +8,7 @@ depends_on: [SC4_decisions_and_audit]
 ---
 # SC5 — Evening and set extension (book `10M` MC-SR10 §2–§3, §7, MC-SR8 §5, MC-SR11 §5; `10L` SR13–SR15, SR17, SRS5, MC-SR6a; M-SR6, M-SR11; amended N14)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-21, opus — review r1: F1 extension re-applies the floor fall-off when evening is on; F2 C1(b)'s plate does not register)
+**Tracker:** IMPLEMENTED (2026-12-21, claude opus — fix 1: F1 the evened set's continuation takes no fall-off; F2 C1(b) registers with a whole-frame outline; sc5_evening 20/20, native:: 226/226)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/SC4_decisions_and_audit.md` reads APPROVED.)
@@ -188,3 +188,20 @@ proposed routing is accepted; the binding wording:
     row's input "wide plate registers" is not met and the test cannot fail. Fix: use a registering fixture whose
     outline covers the floor, assert `Registered`, then compare.
   - **Notes.** Five, written to the backlog.
+- **2026-12-21, claude opus, fix 1 (round 2).**
+  - **F1 (production).** `pixels.rs::extend_set` now takes the floor surface as `Option`. `apply_decisions` passes
+    `None` when `decisions.evening` is on. The continuation of an evened set then takes no `F(t)/F(s)` factor and
+    stays at reference white × the carried S. With evening off, it still follows the fitted floor. New test
+    `sc5_c5a_evened_set_continues_without_the_fall_off`: C5(a)'s set with surroundings on a floor falling from 0.9 to
+    0.6, with Even background on. The replaced area (460–640, and its far band 610–640) is within 3 % of the adjacent
+    evened set (447–460), `applied`. Against the old call site the same test fails: replaced 0.83, set 0.92.
+  - **F2 (test).** C1(b)'s scene is now `lit_floor(0.9 → 0.7, shadow 0.6, tiles)` plus the feature squares
+    (`SyntheticScene::with_features`, split out of `set_with_surroundings` together with `with_surroundings`; existing
+    scenes unchanged). The scene has no stand or wall. The test asserts `Registered`, a carried `set_region` that
+    covers every pixel of the photo, and bit-equal S words.
+  - **Divergence (F2).** The outline that covers the floor is set by `studio_set_outline` to the whole frame. The
+    automatically found outline cannot cover it: `find_set_region` closes its first and last rows on a slant (left
+    points at `y/h`, right points at `(y+1)/h`). The carried region therefore misses half of row 0 and half of the
+    last row, and row 0 is a fit sample, so the words differed. A photo framed 1 % closer, or 1 px lower, than the
+    plate did not register with this sparse scene (13 and 29 inliers against the 40 required). `set_region.rs` is
+    outside this fix's perimeter. The slant is an observation for the backlog.

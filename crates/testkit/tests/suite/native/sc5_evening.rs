@@ -108,11 +108,15 @@ fn floor_scene() -> SyntheticScene {
         .with_piece(220, 110, 180, 180)
 }
 
-/// SC5·C1(b): the same floor yields the exact same 16-bit S words with or without a wide plate.
+/// SC5·C1(b): the same floor yields the exact same 16-bit S words with or without a wide plate
+/// that registers. The floor carries feature squares (so the plate registers) but no stand or
+/// wall, and the set's outline is the whole frame (a person's outline), so the carried region
+/// covers the photo's whole floor and the fit's domain (L15) is the same in both sets.
 #[test]
 fn sc5_c1b_shadow_words_do_not_depend_on_wide_plate() {
-    let scene = SyntheticScene::lit_floor(640, 400, 0.9, 0.7, Some((80, 280, 60, 35, 0.6)), true)
-        .with_piece(220, 110, 180, 180);
+    let floor =
+        |shadow| SyntheticScene::lit_floor(640, 400, 0.9, 0.7, shadow, true).with_features();
+    let scene = floor(Some((80, 280, 60, 35, 0.6))).with_piece(220, 110, 180, 180);
     let a = app();
     session(&a, "SC5-S0");
     let (id, raw) = shoot(&a, "SC5-S0", "PHOTO", &scene);
@@ -125,19 +129,31 @@ fn sc5_c1b_shadow_words_do_not_depend_on_wide_plate() {
         .0;
     let b = app();
     session(&b, "SC5-S1");
-    plate(
-        &b,
-        "SC5-S1",
-        &SyntheticScene::lit_floor(640, 400, 0.9, 0.7, None, true),
-    );
+    plate(&b, "SC5-S1", &floor(None));
+    studio(&b)
+        .set_outline(vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
+        .unwrap();
     let (id, raw) = shoot(&b, "SC5-S1", "PHOTO", &scene);
     enable(&b, id);
+    let wide = studio(&b).get().unwrap().wide_plate.plate_id.unwrap();
+    let registration = studio(&b).registration(id, wide).unwrap().unwrap();
+    assert!(
+        matches!(registration.outcome, RegistrationOutcome::Registered { .. }),
+        "{registration:?}"
+    );
     let row = b.app.store.photo_cleanup(id).unwrap().unwrap();
-    let with = DerivedFiles(b.app.paths.clone())
-        .read_shadow(&raw, hash12(row.decision_key.as_deref().unwrap()))
-        .unwrap()
-        .unwrap()
-        .0;
+    let key12 = hash12(row.decision_key.as_deref().unwrap());
+    let files = DerivedFiles(b.app.paths.clone());
+    let decided: psm_core::domain::studio::Decisions =
+        serde_json::from_slice(&files.read_decisions(&raw, key12).unwrap().unwrap()).unwrap();
+    let carried = decided.set_region.expect("the outline was carried");
+    let covered: u32 = carried.runs.iter().map(|run| run[2] - run[1]).sum();
+    assert_eq!(
+        covered,
+        carried.width * carried.height,
+        "the outline covers the photo"
+    );
+    let with = files.read_shadow(&raw, key12).unwrap().unwrap().0;
     assert_eq!(none, with);
 }
 
@@ -415,19 +431,22 @@ fn sc5_c4b_reference_white_is_a_validated_set_revision() {
 }
 
 fn registered_pair(name: &str) -> (TestApp, i64) {
+    registered_on(
+        name,
+        SyntheticScene::lit_floor(640, 400, 0.9, 0.9, None, true),
+        false,
+    )
+}
+
+/// C5(a)'s set with surroundings on `floor`, the set's Even background at `even`.
+fn registered_on(name: &str, floor: SyntheticScene, even: bool) -> (TestApp, i64) {
     let a = app();
     session(&a, name);
-    plate(
-        &a,
-        name,
-        &SyntheticScene::set_with_surroundings(640, 400, false),
-    );
-    let (id, _) = shoot(
-        &a,
-        name,
-        "PHOTO",
-        &SyntheticScene::set_with_surroundings(640, 400, true),
-    );
+    if even {
+        studio(&a).set_even_background(true).unwrap();
+    }
+    plate(&a, name, &floor.clone().with_surroundings(false));
+    let (id, _) = shoot(&a, name, "PHOTO", &floor.with_surroundings(true));
     enable(&a, id);
     let wide = studio(&a).get().unwrap().wide_plate.plate_id.unwrap();
     let registration = studio(&a).registration(id, wide).unwrap().unwrap();
@@ -491,6 +510,40 @@ fn sc5_c5a_set_continues_over_stand_and_wall() {
             let i = ((yy * 640 + x) * 4) as usize;
             assert_eq!(&clean[i..i + 4], &plain[i..i + 4], "piece pixel {x},{yy}");
         }
+    }
+}
+
+/// SC5·C5(a) with Even background on (review r1 F1): on a floor falling from 0.9 to 0.6 the
+/// replaced area continues the evened set's level, not the floor's fall-off.
+#[test]
+fn sc5_c5a_evened_set_continues_without_the_fall_off() {
+    let (a, id) = registered_on(
+        "SC5-EXTEND-EVEN",
+        SyntheticScene::lit_floor(640, 400, 0.9, 0.6, None, true),
+        true,
+    );
+    let (_, clean) = output(&a, id);
+    let row = studio(&a).cleanup_get(id).unwrap();
+    assert!(row.evening);
+    assert_eq!(row.status, Some(CleanupStatus::Applied));
+    let mean = |xs: std::ops::Range<u32>| {
+        let mut sum = 0.0;
+        let mut n = 0.0;
+        for yy in 300..360 {
+            for x in xs.clone() {
+                sum += y(&clean, 640, x, yy);
+                n += 1.0;
+            }
+        }
+        sum / n
+    };
+    let adjacent = mean(447..460);
+    for replaced in [460..640, 610..640] {
+        let b = mean(replaced.clone());
+        assert!(
+            (adjacent - b).abs() <= 0.03 * adjacent,
+            "replaced {replaced:?} {b}, adjacent evened set {adjacent}"
+        );
     }
 }
 
