@@ -127,7 +127,8 @@ amends this file; a phase plan is never patched into divergence.
   `trait Analysis: Send + Sync` — `rendition(raw) -> Result<AnalysisRendition>`, `subject_mask(&AnalysisRendition) ->
   Result<Mask>`; `trait DevelopStore` (the tables of §4.4; implemented for `SqliteStore`); `trait DevelopLane` —
   `request(LaneRequest)`, `render_now(photo_id, LanePurpose, …) -> Result<Finished>` (durable callers; amended NE2
-  projection L4), `pump()`;
+  projection L4), `develop_now(photo_id, LanePurpose, DevelopRequest) -> Result<LinearFrame>` (same lock and admission;
+  the chart's neutral linear frame, NE18 projection L2), `pump()`;
   `NoEngine` (every call fails with `Error::EngineUnavailable`).
 - `studio.rs` (new): `trait StudioFinder` (`id()`, `version()`, `find(&AnalysisRendition, &Mask, &RollerKind) ->
   Vec<Candidate>`), `trait StudioMethod` (`name()`, `version()`, `available(&MethodContext, &Region) -> bool`,
@@ -148,12 +149,12 @@ amends this file; a phase plan is never patched into divergence.
 | `mechanisms/develop.rs` | `CONTROLS` (the registry of MC-ND8 §2), `merge`, `resolve`, `canonical_bytes`, `resolved_hash`, `hash12`, `camera_key`, `render_key`, `analysis_key`, `engine_identity_canonical`, `next_pin_state` (MC-ND9 §2), `reaches` (§3), `counters_for` (§4) | NE1, NE2, NE6 |
 | `mechanisms/engine_lane.rs` | `LaneQueue` (`push`, `take_next`, `is_current`): MC-ND15 §1–§4, `estimate_peak_bytes` | NE2 |
 | `mechanisms/perspective.rs` | `validate_points`, `surface_aspect`, `homography`, `perspective_frame`, `valid_region`, `rect_in_valid_region`, `default_rect_in`, `map_rect_corners` (MC-ND13 §2–§7) | NE16 |
-| `mechanisms/chart.rs` | `patch_centres`, `sample_patches`, `fit_matrix`, `delta_e2000`, `REFERENCE_LAB_D50` (from the evidence, §7.6) | NE18 |
+| `mechanisms/chart.rs` | `patch_centres`, `sample_patches`, `fit_matrix`, `delta_e2000`, `reference_linear_srgb`, `evaluate`, `REFERENCE_LAB_D50` (from the evidence, §7.6); test cases in `chart_cases.json` | NE18 |
 | `mechanisms/match_look.rs` | `fit_matched`, `apply_matched` (MC-ND17) | NE10 |
 | `mechanisms/studio_cleanup.rs` | `arm_state`, `current_plate`, `registration_outcome`, `merge_candidates`, `location_gate`, `accepted`, `choose_method`, `decision_key`, `zone`, `gap_per_foot`, `column_shift`, `status_of`, `similar_colour`, `applies_to`, `effective_evening`, `allowance` (MC-SR7…MC-SR13; the pixel audit itself is `imaging/studio/audit.rs`) | SC1–SC6, SC11 |
 | `domain/studio.rs` | `StudioSet`, `Plate`, `PlateKind { Wide, Shot }` (`Shot` reserved, never written: N14), `PlateArm`, `RegistrationOutcome { Registered { h, rms }, Stale, Unregistrable }`, `RollerKind`, `RemovableRole { Roller }` (the list a later `SetMark` joins, MC-SR9 §7), `StudioCandidate` (not `Candidate`: `mechanisms/cleanup.rs` has one), `Region`, `CleanupPreset { rollers, set_extension, margins }`, `Margins`, `PhotoCleanup`, `CleanupStatus { NoneFound, Applied, Check }`, `CheckReason { CameraMoved, SimilarColour, OutsideZone, NoMethod, SetRegionUnknown }` (`CameraMoved` reserved, never recorded: N14), `StudioSettings` | SC1–SC6 |
 | `services/looks.rs` | `LooksService`: looks, baselines and the session layer as immutable revisions (MC-ND8 §1) | NE1, NE10 |
-| `services/develop.rs` | `DevelopService`: resolve, stamp, the person's actions (adjust, Back to look, look picker, Copy to selected, Save as look, Re-develop, Develop natively), pinning at confirmation, propagation of revisions | NE4, NE6, NE8, NE12–NE14 |
+| `services/develop.rs` | `DevelopService`: resolve, stamp, the person's actions (adjust, Back to look, look picker, Copy to selected, Save as look, Re-develop, Develop natively), pinning at confirmation, propagation of revisions, chart measure and confirm (NE18 projection L1) | NE4, NE6, NE8, NE12–NE14, NE18 |
 | `services/studio.rs` | `StudioService`: sets, the wide plate, arming, roller kinds, calibration, clean-up decisions and jobs | SC1–SC7 |
 | `services/readiness.rs` | `ReadinessService`: the report of 10K ND12 (PC-9) | NE14 |
 Edits to existing modules are named in each plan (`domain/composition.rs`: `FrameSource::Native`,

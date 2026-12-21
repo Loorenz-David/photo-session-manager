@@ -2,9 +2,9 @@
 phase: NE18_chart_calibration
 title: Calibrate from chart — patch centres from four corners, median sampling on the neutral linear develop, the constrained matrix fit, ΔE2000, and a baseline revision saved only on confirmation
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-21 AMENDMENTS_REQUIRED, no owner cards; L1–L16 folded in Amendments v2 by the orchestrator; no new round)
 implementer: default
-depends_on: [NE13_native_outputs, NE16_perspective_core]
+depends_on: [NE13_native_outputs, NE14_readiness_and_redevelop, NE16_perspective_core]
 ---
 # NE18 — Chart calibration (book `10M` MC-ND16 §A; `10K` ND2, NS3, M-ND2)
 
@@ -93,5 +93,52 @@ reference) -> (scale, [[f64; 3]; 3])`, `delta_e2000(lab1, lab2)`, `evaluate(samp
 - M-ND2's real figure (mean ≤ 2.0, max ≤ 4.0 under the studio light) is measured on the chart day through NE19; here
   the arithmetic is proven on a synthetic chart.
 - C3(a) asserts a property of the table (neutrals are neutral), not its literals (rule 13).
+
+## Amendments v2 (projection r0, 2026-12-21; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE18_chart_calibration_projection_r0.md` (L1–L16, notes N1–N3; no owner cards).
+Every proposed routing is accepted; the binding wording:
+
+- **L1.** `chart_measure` and `chart_confirm` live on `DevelopService` (`crates/core/src/services/develop.rs`, added to
+  Files); `services/looks.rs` leaves Files unless a helper lands there. `chart_confirm` calls
+  `DevelopService::put_baseline` (which propagates `LayerChange::Baseline` and calls `readiness.announce_from`), then
+  emits `AppEvent::LooksChanged`. `readiness_changed` is emitted only when a readiness pass flips.
+- **L2.** A lane method is added to `ports/develop.rs`: `develop_now(photo_id, LanePurpose, DevelopRequest) ->
+  Result<LinearFrame>`, served under the same serial lock and memory admission as `render_now`, implemented in
+  `crates/integrations/src/develop/mod.rs` (added to Files), purpose `VisiblePreview`. The command awaits it as
+  `look_match` does (the same accepted exception to MC-ND15 §6; record under Assumptions).
+- **L3.** The neutral develop is `DevelopRequest { purpose: RenderPurpose::Preview, … }` (already 2560 on the long
+  edge). Delete the "Purpose preview size is not enough" sentence and the third delegated choice.
+- **L4.** The four corners are **the outer corners of the 24-patch area** (outer corners of patches 1, 6, 24 and 19),
+  never the card's edges. `SyntheticScene::chart` is built the same way.
+- **L5.** The sampling window is the cell's bilinear `(u, v) ∈ [0.3, 0.7]²`; a pixel counts when its centre is inside.
+  Per channel the median is the lower middle for an even count; alpha is ignored. Both `LinearPixels` kinds are read
+  (Unorm ÷ 65 535; Float decoded from IEEE half). A window with no pixels → `invalid_data`. C2(a) runs the same synthetic
+  chart once as `Rgba16Unorm` and once as `Rgba16Float`, with the same exact outcome.
+- **L6.** `Y = 0.2126 r + 0.7152 g + 0.0722 b` on linear sRGB; `scale = Y(ref₂₂) / Y(sample₂₂)`; `Y(sample₂₂) ≤ 0` →
+  `invalid_data`.
+- **L7.** D50 = (0.96422, 1, 0.82521), D65 = (0.95047, 1, 1.08883), the standard Bradford cone matrix, the IEC 61966-2-1
+  sRGB matrix. `evaluate` is the exact inverse of `reference_linear_srgb`: corrected = `M · (scale · sample)` → XYZ D65 →
+  Bradford → D50 → Lab, compared with `REFERENCE_LAB_D50`.
+- **L8.** C3(a)'s outcome is replaced by: (i) Lab D50 (100, 0, 0) → linear sRGB (1, 1, 1) within 1e-4; (ii) each of the
+  24 reference values converted to linear sRGB and back gives ΔE2000 ≤ 1e-6 against its row; (iii) luminance strictly
+  decreases from patch 19 to patch 24; (iv) patch 22's r, g, b are within 1 % of each other.
+- **L9.** C5(a)'s distortion is non-negative with rows summing to 1:
+  `[[0.8,0.15,0.05],[0.1,0.8,0.1],[0.05,0.15,0.8]]`; every distorted patch value lies in 0…1. `SyntheticScene::chart`
+  takes the patch-area corners, the distortion, a dark border fraction, and paints linear → 8-bit sRGB.
+- **L10.** C5(a)'s fixture: the camera already has a baseline (a non-identity matrix); the photo follows a look with
+  exposure ≠ 0 and a set `temperature`, plus a photo override. The recorded request (read from
+  `FakeDevelopEngine::started()`) still shows exposure 0, `temperature`/`tint` absent, `baseline: None`, `matched: None`,
+  every layer at the registry defaults, and `lens_correction: true`. The `camera_baselines` count stays 1 until confirm.
+- **L11.** C4(b)'s input: `[[0.9,0.15,0.05],[0.1,0.8,0.1],[0.05,0.15,0.9]]` (row sums 1.1, 1.0, 1.1); outcome the fitted
+  rows sum to 1 within 1e-9 and neutral in → neutral out on that same fit.
+- **L12.** C7(a): input after C5(b) confirms C5(a)'s token, with the chart photo's camera as the newest photo with RAW
+  facts; outcome `ReadinessService::get().nd2` reports exactly the `ChartResult`'s `mean` and `max`, and `passed` is
+  true.
+- **L13–L16 (delegated).** L13: an unknown `edition` or a camera key `UNKNOWN` → `invalid_data` at `chart_measure`, with
+  no engine request and nothing stored. L14: the token is an opaque string; one pending result per process in
+  `DevelopService` memory; a new measure replaces it; a successful confirm consumes it; an App rebuild may drop it.
+  L15: `master_plan_native.md` §4.2/§4.3 updated by the orchestrator in this commit; `depends_on` gains NE14. L16:
+  constrained least squares as the plan says (eliminate one column per row, `f64`).
+- **N3.** Patch 18 (cyan) is outside sRGB; the real engine's half-float frame keeps negative values. Never clip samples.
 
 ## Review log

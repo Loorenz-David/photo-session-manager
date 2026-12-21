@@ -79,4 +79,13 @@ None.
 - This try-out is M-ND2's measurement; it can only be done for real on the chart day (master plan §9). Any chart photo
   proves the flow before that.
 
+## Orchestrator notes from NE18's projection (2026-12-21)
+- The card's instruction text asks for the **outer corners of the 24-patch area** (patches 1, 6, 24, 19), never the
+  card's edges (NE18 Amendments v2 L4).
+- A chart shot small in a wide frame can be refused by `validate_points` (area under 5 % of the frame): the narrative
+  and instruction text say to fill a good part of the frame with the chart (NE18 projection N2).
+- Try-out step to add (NE18 projection N1): after confirming, develop the chart photo **with** the new baseline,
+  measure it again, and compare with the confirmed mean; a large gap means the baseline is applied in a different
+  colour space than it was measured in (class-C `develop_check` may do this instead).
+
 ## Review log
