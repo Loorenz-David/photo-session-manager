@@ -8,7 +8,7 @@ depends_on: [NE11_looks_settings, NE14_readiness_and_redevelop]
 ---
 # NE15 — Source screens (book `10K` ND11, ND12, §What the photographer gets 7; `10M` MC-ND14 §2, §4)
 
-**Tracker:** IMPLEMENTED (2026-12-21, opus; fix 1: review r1 F1 closed, `useRenderErrors` catches a missing event bridge; `npm test` 364 files / 2 514 tests, exit 0)
+**Tracker:** APPROVED (2026-12-21, opus; re-review r2 after fix 1: F1 resolved, `npm test` 364 files / 2 514 tests, 0 unhandled errors, exit 0)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE11_looks_settings.md` and `plans/NE14_readiness_and_redevelop.md` read APPROVED.)
@@ -131,3 +131,10 @@ None.
   file mocked. `services/export.ts` untouched.
 - **Gate:** `npx vitest run src/features/settings src/features/workspace` 123 files / 773 tests, 0 unhandled errors, exit 0;
   `npm test` 364 files / 2 514 tests, exit 0; `npm run typecheck` exit 0. No Rust changed (no cargo run).
+
+### Review r2 (2026-12-21, opus): APPROVED
+- **Perimeter:** `452eb85a` touched `PhotoTile.tsx` (the file F1 allowed) and this plan's own lines; no test file mocked.
+- **Checks:** `npm test` 364 files / 2 514 tests, 0 unhandled errors, exit 0; `npm run typecheck` exit 0 (no Rust changed).
+- **F1 resolved:** the `onExportProgress` chain ends with `.catch(() => undefined)`. In the app, subscribe and unsubscribe
+  are unchanged. With no event bridge, nothing is learned from exports and the tile falls back to the publish error.
+- **Notes:** none new; the r1 notes stay in the backlog.
