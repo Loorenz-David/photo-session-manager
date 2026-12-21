@@ -8,7 +8,7 @@ depends_on: [NE8_adjust_actions]
 ---
 # NE12 — Native as a source (book `10M` MC-ND14 §1–§5, MC-ND13 §1, §7 (source rows); `10K` ND11, ND12, MC-ND4)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-21, opus; review r1: one B2: C2(a)'s "provider operation list is empty" cannot fail under `fail_all` (probe: a Capture One-sourced arrival also records no op); production behaviour verified correct; fix touches tests/fake only)
+**Tracker:** IMPLEMENTED (2026-12-21, opus; fix 1: R1-F1 resolved by the reviewer's second route: C2(a) checks L5's op scope on a native import arrival, classified Main, with the fake Capture One running, and keeps the `fail_all` arrival for the native preview; one-off probe: the same input Capture One-sourced records `sync_folder`/`find_image`/`process`; `ne12_source::` 15/15, clippy, fmt, typecheck green; test file only)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of
 `plans/NE8_adjust_actions.md` reads APPROVED.)
@@ -264,3 +264,16 @@ once that the clause fails when the arrival is Capture One-sourced. Files: `crat
 **Notes** (backlog): four, see `backlog.md` NE12 r1.
 **Probe declaration.** One file touched and restored: `crates/testkit/tests/suite/native/ne12_source.rs` (appended probe
 test, `git checkout`, `shasum -c` OK). No production file touched; no DB or state outside test temp dirs.
+
+### 2026-12-21 · fix r2 (opus, fix 1)
+**R1-F1 resolved** by the correction's second route (test file only; the fake is unchanged, so `fail_all` and C6(a) are
+untouched). C2(a) now has two arrivals in the native session `N1`: (1) with the fake Capture One running and answering,
+an **import** arrival of `B`, classified Main and ticked five times at 15 s, recorded from after the session is selected
+(L5's scope via `capture_one_work`), asserted empty; (2) the existing `fail_all` arrival of `A`, which asserts the native
+preview as the Adjusted preview and thumbnail through the read model, `arrival_develop` on every `develop_native` row and
+`capture_one_preview = None`. The vacuous op-list assertion under `fail_all` is removed. **One-off check** (temporary probe
+test appended, run, then the file restored from a copy taken before it): the same helper on a Capture One-sourced
+session recorded `sync_folder:…/N1`, 3 × `find_image:…/B.ARW`, `find_image_in_folder:…`, `process_started:B:PSM Preview`,
+`process:B:PSM Preview` (twice), so the clause fails on the wrong outcome. Checks, one at a time: fmt clean,
+`native::ne12_source::` 15/15, clippy `-D warnings` clean, `npm run typecheck` clean. No full suite (no shared code
+changed). Backlog notes not touched (not the fix's task).

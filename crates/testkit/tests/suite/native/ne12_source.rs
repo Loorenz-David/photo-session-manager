@@ -392,22 +392,50 @@ fn capture_one_work(ops: &[String], raw: &str, variant: &str) -> Vec<String> {
         .collect()
 }
 
+/// An import arrival of RAW `name` in folder `sku` (known to the fake Capture One as variant
+/// `name`), served by one `tick`; its RAW path.
+fn import_arrival(a: &TestApp, sku: &str, name: &str) -> String {
+    let path = SyntheticScene::new(1000, 800)
+        .write(&a.capture_root().join(sku), name)
+        .unwrap();
+    let raw = canon(&path).unwrap();
+    a.fake.add_image(&raw, &[name], true);
+    a.app.arrival.import(&path).unwrap();
+    a.tick(1000).unwrap();
+    raw
+}
+
+/// The provider work (L5's scope) of an import arrival of `name` classified Main, with the fake
+/// Capture One running and answering: recorded from after the session is selected (session
+/// selection's capture-folder routing is tethering, NE20).
+fn provider_work_of_an_arrival(a: &TestApp, session_id: i64, sku: &str, name: &str) -> Vec<String> {
+    a.sessions().activate(session_id).unwrap();
+    clear_ops(a);
+    let raw = import_arrival(a, sku, name);
+    let photo = photo_of(a, &raw);
+    a.review().classify(photo.id, C::Main).unwrap();
+    for _ in 0..5 {
+        a.tick(15_000).unwrap();
+    }
+    capture_one_work(&ops(a), &raw, name)
+}
+
 #[test]
 fn ne12_c2a_a_native_arrival_is_developed_without_capture_one() {
     let mut a = app();
     a.settings_set(&json!({"development": {"source": "native", "shadow_previews": false}}))
         .unwrap();
     let s = session(&a, "N1");
-    a.sessions().activate(s).unwrap();
-    // Session selection's capture-folder routing is tethering (NE20); recorded from here on.
+    // The provider runs and answers: a native arrival, sorted Main, still calls it for nothing
+    // (no follow, no preview, no colour tag). Capture One-sourced, the same input records
+    // `sync_folder:…`, `find_image:…` and `process:B:PSM Preview` here.
+    assert_eq!(
+        provider_work_of_an_arrival(&a, s, "N1", "B"),
+        Vec::<String>::new()
+    );
+    // Capture One absent (`fail_all`): the native arrival completes with its native preview.
     a.fake.state.lock().unwrap().fail_all = true;
-    clear_ops(&a);
-    let dir = a.capture_root().join("N1");
-    let path = SyntheticScene::new(1000, 800).write(&dir, "A").unwrap();
-    let raw = canon(&path).unwrap();
-    a.fake.add_image(&raw, &["A"], true);
-    a.app.arrival.import(&path).unwrap();
-    a.tick(1000).unwrap();
+    let raw = import_arrival(&a, "N1", "A");
     let photo = photo_of(&a, &raw);
     let r = row(&a, photo.id);
     assert_eq!(r.source, DevelopSource::Native);
@@ -422,7 +450,6 @@ fn ne12_c2a_a_native_arrival_is_developed_without_capture_one() {
         jobs.iter()
             .all(|(_, _, payload)| payload["lane_purpose"] == "arrival_develop")
     );
-    assert_eq!(capture_one_work(&ops(&a), &raw, "A"), Vec::<String>::new());
     assert_eq!(
         a.app
             .develop_service
