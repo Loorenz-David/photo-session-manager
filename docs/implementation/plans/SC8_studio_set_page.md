@@ -8,7 +8,7 @@ depends_on: [NE19_chart_card, SC7_studio_calibration]
 ---
 # SC8 — The Studio set page (book `10L` §Design "Settings › Studio set", §Owed 2, SR17; `08E` kit rules; amended N14)
 
-**Tracker:** IMPLEMENTED except C7(a) — BLOCKED on a plan defect (2026-12-21, opus: Tasks 1–6 and 8 built, rows C1(a)–C6(b) each with a UI test, 14/14; build, typecheck, `npm test` 375 files green; Task 7 / C7(a) not built: the `settings_set` / `settings_get` command carries no `studio` block and core refuses `studio.surround`)
+**Tracker:** IMPLEMENTED (2026-12-21, codex [ran on Claude Opus]: r1 continued from `be86fd56` per the orchestrator note — Advanced fields through `settings_set`/`settings_get` (`studio` DTOs, core merge takes `surround.max_texture`), the wide plate's picture under the outline, the contact shadow's values; rows C1(a)–C7(b) each with a boundary test; §7.3 gate run once)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/NE19_chart_card.md` and `plans/SC7_studio_calibration.md` read APPROVED.)
@@ -159,4 +159,20 @@ DTOs (+ bindings) and accept `surround.max_texture` in the core settings merge, 
 `va1_shell.test.tsx`, `t1_settings_drawer.test.tsx` (their exact category lists gain "Studio set"; they failed only
 because of the declared category). The wide plate's picture is not under the outline (no command serves it); the
 contact shadow's current radius and strength are not shown (`StudioView` does not carry the calibration).
+
+### 2026-12-21 — implement r1, continued (implementer, Claude Opus; orchestrator note of 2026-12-21)
+**Built.** (1) **Advanced reaches the app.** `SettingsDto.studio` (the six `registration` fields and `surround.max_texture`,
+read tolerantly with the defaults) and `SettingsPatchDto.studio` (partial, both blocks optional); bindings regenerated;
+the core merge (`services/settings.rs`) takes a `studio` block with `registration` and/or `surround` (`max_texture`
+finite and > 0; registration rules unchanged; refusal = `InvalidValue`, nothing saved). Task 7 built in
+`StudioSetPage.tsx` (`StudioAdvanced`: a folded Disclosure under the four cards, seven number fields saved one at a time
+on leaving the field or Enter, a wrong value shown and not sent, **Reset to defaults** = master plan §4.7's values).
+(2) **The outline over the plate's picture.** `WidePlate.preview_path` (the newest `<plate_id>-analysis-*.png` beside the
+plate's copy, found by a hook `StudioService::with_plate_preview` wired in `integrations::studio::service_of_app`);
+`OutlineDialog` draws it under the points via `previewUrl` (`convertFileSrc`), the stage taking the picture's shape.
+(3) **The contact shadow's values.** `StudioView.contact_shadow` (`{radius_px, density, rev}` of the newest
+`studio_calibration`); the Removing rollers card reads "Contact shadow: 30 % · 12 px" or "Not calibrated".
+**Tests.** C2(b) asserts the picture's source; C4(b) the line before and after calibrating; C7(a) (UI) and C7(b) (Rust,
+`native::sc8_studio_settings`). **Assumptions / deviations:** see the handoff (Reset also restores the texture limit;
+labels; the picture hook's wiring file; the new Rust test file).
 

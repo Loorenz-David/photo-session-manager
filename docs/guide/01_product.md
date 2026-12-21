@@ -62,12 +62,14 @@ is saved until Save. The camera's colour lives only here, never inside a look.
 **The studio set, once per set** (book `10L` §Design, SR8, SR11, SR14, SR17; SC8). Settings › **Studio set** (after
 Looks) has four cards. **Wide plate**: "Wide plate · <time>" with **Retake wide plate** (or "No wide plate yet" with
 **Take wide plate**): with a session open, the next exposure becomes the set's wide plate ("Next shot is the wide
-plate…"; click again to cancel); **Edit outline…** drags the set's outline points (click an edge to add one, Backspace
-removes one). **Rollers**: each roller kind with its height, "Found by" chips and "Calibrated" / "Not calibrated";
+plate…"; click again to cancel); **Edit outline…** drags the set's outline points over the wide plate's picture (click
+an edge to add one, Backspace removes one). **Rollers**: each roller kind with its height, "Found by" chips and "Calibrated" / "Not calibrated";
 **Add roller kind (shoot it alone)…** then choose the photo of the roller alone. **Removing rollers**: Surrounding floor
-on every shot (Clean plate per shot and AI fill read "Later"), and **Calibrate (3 shots)…** for the contact shadow.
+on every shot (Clean plate per shot and AI fill read "Later"), and **Calibrate (3 shots)…** for the contact shadow
+(the card reads its strength and radius, e.g. "Contact shadow: 30 % · 12 px", or "Not calibrated").
 **Background**: the remembered **Even background** switch and the reference white (Measure from the wide plate, or
-Set… a colour). A template shot's **Clean-up** group (Settings › Shooting templates) switches roller removal and set
+Set… a colour). **Advanced** (folded): the first-day tuning values — the wide plate's registration thresholds and the
+floor texture limit — with Reset to defaults. A template shot's **Clean-up** group (Settings › Shooting templates) switches roller removal and set
 extension and sets Frame beyond the edge (0…50 % per side).
 
 ## Research assistant (book `08A`, `08B`; the code is `crates/research`)

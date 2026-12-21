@@ -31,6 +31,6 @@ export function WidePlateCard({ studio, sessionId }: { studio: StudioView; sessi
     </span>
     {disabled && <span className="sk-dialog-note">{STUDIO_TEXTS.noSession}</span>}
     <span className="sk-dialog-note">{STUDIO_TEXTS.plateNote}</span>
-    {editing && <OutlineDialog open={editing} onOpenChange={setEditing} region={studio.set.set_region} />}
+    {editing && <OutlineDialog open={editing} onOpenChange={setEditing} region={studio.set.set_region} previewPath={studio.wide_plate.preview_path} />}
   </section>;
 }

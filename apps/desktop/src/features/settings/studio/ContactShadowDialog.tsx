@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Dialog, PrimaryButton, QuietButton } from '@/components/settings-kit';
-import { contactShadowCalibrate } from '@/services/studio';
+import { contactShadowCalibrate, type StudioView } from '@/services/studio';
 import { SessionPhotos } from './RollerKindDialog';
 import { STUDIO_TEXTS, refusalText, studioAnswered } from './useStudio';
 
@@ -12,7 +12,7 @@ const LEAST = 3;
  * the floor without rollers); the confirm stays disabled with "Choose at least three" until then, and sends
  * `contactShadowCalibrate(ids)` in the order chosen. A refusal's sentence is shown here.
  */
-export function ContactShadowDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+export function ContactShadowDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: (view: StudioView) => void }) {
   const [chosen, setChosen] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,7 +20,7 @@ export function ContactShadowDialog({ open, onOpenChange, onDone }: { open: bool
   const confirm = () => {
     setBusy(true);
     setError(null);
-    contactShadowCalibrate(chosen).then(view => { studioAnswered(view); onDone(); onOpenChange(false); }, cause => { setError(refusalText(cause)); })
+    contactShadowCalibrate(chosen).then(view => { studioAnswered(view); onDone(view); onOpenChange(false); }, cause => { setError(refusalText(cause)); })
       .finally(() => setBusy(false));
   };
   return <Dialog open={open} onOpenChange={onOpenChange} title={STUDIO_TEXTS.shadowTitle}

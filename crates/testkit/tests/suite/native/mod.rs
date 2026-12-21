@@ -17,3 +17,4 @@ pub mod sc4_decisions;
 pub mod sc5_evening;
 pub mod sc6_rules;
 pub mod sc7_calibration;
+pub mod sc8_studio_settings;

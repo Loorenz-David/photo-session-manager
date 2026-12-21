@@ -26,11 +26,11 @@ import {
 import { EveningCard } from '../studio/EveningCard';
 import { MethodsCard } from '../studio/MethodsCard';
 
-function view(over: { plate?: boolean; even?: boolean } = {}): StudioView {
+function view(over: { plate?: boolean; even?: boolean; shadow?: StudioView['contact_shadow'] } = {}): StudioView {
   const set = { id: 1, name: 'Studio', active: true, methods: ['surround'], set_region: null, reference_white: [0.9, 0.9, 0.9] as [number, number, number], even_background: over.even ?? false };
   return {
-    set, sets: [set], wide_plate: over.plate === false ? { state: 'missing', taken_at: null } : { state: 'present', taken_at: 1 },
-    armed: false, armed_session_id: null, roller_kinds: [],
+    set, sets: [set], wide_plate: over.plate === false ? { state: 'missing', taken_at: null, preview_path: null } : { state: 'present', taken_at: 1, preview_path: null },
+    armed: false, armed_session_id: null, roller_kinds: [], contact_shadow: over.shadow ?? null,
   };
 }
 
@@ -60,8 +60,9 @@ it('sc8_c4a_surrounding_floor_active_later_methods_disabled_nothing_to_move', ()
 });
 
 it('sc8_c4b_contact_shadow_needs_three_photos', async () => {
-  vi.mocked(contactShadowCalibrate).mockResolvedValue(view());
-  render(<MethodsCard methods={['surround']} />);
+  vi.mocked(contactShadowCalibrate).mockResolvedValue(view({ shadow: { radius_px: 12.4, density: 0.3, rev: 1 } }));
+  render(<MethodsCard methods={['surround']} contactShadow={null} />);
+  expect(screen.getByRole('status')).toHaveTextContent(/^Not calibrated$/);
   fireEvent.click(screen.getByRole('button', { name: 'Calibrate (3 shots)…' }));
   const dialog = await screen.findByRole('dialog', { name: 'Calibrate the contact shadow' });
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Photo 1' }));
@@ -72,6 +73,8 @@ it('sc8_c4b_contact_shadow_needs_three_photos', async () => {
   expect(within(dialog).queryByText('Choose at least three')).toBeNull();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Calibrate' }));
   await waitFor(() => expect(contactShadowCalibrate).toHaveBeenCalledExactlyOnceWith([201, 203, 204]));
+  // After the calibration the card shows its strength and radius.
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^Contact shadow: 30 % · 12 px$/));
 });
 
 it('sc8_c5a_even_background_switched_on', async () => {

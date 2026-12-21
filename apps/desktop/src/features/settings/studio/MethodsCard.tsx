@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import { QuietButton } from '@/components/settings-kit';
+import type { StudioView } from '@/services/studio';
 import { ContactShadowDialog } from './ContactShadowDialog';
-import { LATER_METHODS, METHOD_NAMES, STUDIO_TEXTS } from './useStudio';
+import { LATER_METHODS, METHOD_NAMES, STUDIO_TEXTS, contactShadowLine } from './useStudio';
 
 /**
  * SC8 Task 4 (book `10L` SR11, SR17, §Design; N14): the removal methods in the set's order — Surrounding floor, the
  * only active one — then Clean plate per shot and AI fill, shown disabled with "Later". Nothing moves while one method
- * is active (`studioSetMethods` comes with a second method). Below, the contact shadow and **Calibrate (3 shots)…**.
+ * is active (`studioSetMethods` comes with a second method). Below, the contact shadow — its current strength and
+ * radius ("Contact shadow: 30 % · 12 px", or "Not calibrated") — and **Calibrate (3 shots)…**.
  */
-export function MethodsCard({ methods }: { methods: readonly string[] }) {
+export function MethodsCard({ methods, contactShadow = null }: { methods: readonly string[]; contactShadow?: StudioView['contact_shadow'] }) {
   const [calibrating, setCalibrating] = useState(false);
-  const [done, setDone] = useState(false);
+  // The calibration's answer, shown at once (the page's read catches up through `qk.studio()`).
+  const [answered, setAnswered] = useState<StudioView['contact_shadow'] | undefined>(undefined);
+  const shadow = answered !== undefined ? answered : contactShadow;
   const active = methods.filter(method => !LATER_METHODS.includes(method));
   const row = (method: string, n: number, later: boolean) => {
     const named = METHOD_NAMES[method] ?? { name: method, what: '' };
@@ -33,8 +37,8 @@ export function MethodsCard({ methods }: { methods: readonly string[] }) {
     <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       <span className="sk-item-title">{STUDIO_TEXTS.contactShadow}</span>
       <QuietButton onClick={() => setCalibrating(true)}>{STUDIO_TEXTS.calibrateShadow}</QuietButton>
-      {done && <span className="sk-item-sub" role="status">{STUDIO_TEXTS.shadowDone}</span>}
     </span>
-    {calibrating && <ContactShadowDialog open onOpenChange={setCalibrating} onDone={() => setDone(true)} />}
+    <span className="sk-item-sub" role="status">{contactShadowLine(shadow)}</span>
+    {calibrating && <ContactShadowDialog open onOpenChange={setCalibrating} onDone={view => setAnswered(view.contact_shadow)} />}
   </section>;
 }

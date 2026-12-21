@@ -210,6 +210,19 @@ pub struct WidePlateDto {
     pub state: String,
     #[specta(type = Option<specta_typescript::Number>)]
     pub taken_at: Option<i64>,
+    /// SC8: the absolute path of the plate's analysis rendition on disk (`convertFileSrc`), or
+    /// `null` when there is none.
+    pub preview_path: Option<String>,
+}
+
+/// SC8: the newest contact-shadow calibration of the active set: its radius at analysis size,
+/// its strength at contact (0…1) and its revision.
+#[derive(Serialize, Type)]
+pub struct ContactShadowDto {
+    pub radius_px: f64,
+    pub density: f64,
+    #[specta(type = specta_typescript::Number)]
+    pub rev: i64,
 }
 
 /// `studio_get`: the active set, every set, its wide plate, and whether Retake wide plate is armed
@@ -224,6 +237,8 @@ pub struct StudioViewDto {
     pub armed_session_id: Option<i64>,
     /// SC3: the active set's roller kinds, by id.
     pub roller_kinds: Vec<RollerKindDto>,
+    /// SC8: the newest contact-shadow calibration, or `null` when not calibrated.
+    pub contact_shadow: Option<ContactShadowDto>,
 }
 
 impl From<StudioView> for StudioViewDto {
@@ -238,10 +253,16 @@ impl From<StudioView> for StudioViewDto {
                 }
                 .into(),
                 taken_at: view.wide_plate.taken_at,
+                preview_path: view.wide_plate.preview_path,
             },
             armed: view.armed,
             armed_session_id: view.armed_session_id,
             roller_kinds: view.roller_kinds.into_iter().map(Into::into).collect(),
+            contact_shadow: view.contact_shadow.map(|c| ContactShadowDto {
+                radius_px: c.radius_px,
+                density: c.density,
+                rev: c.rev,
+            }),
         }
     }
 }

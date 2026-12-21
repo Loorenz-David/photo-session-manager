@@ -185,29 +185,65 @@ impl SettingsService {
                 continue;
             }
             if key == "studio" {
-                let Some(registration) = value.get("registration").and_then(Value::as_object)
-                else {
+                // SC2: `{"registration"?: {…}}`; SC8 (orchestrator note 1): `"surround"?:
+                // {"max_texture": finite > 0}`. At least one block; the fields given replace those
+                // stored.
+                let Some(blocks) = value.as_object().filter(|blocks| {
+                    !blocks.is_empty()
+                        && blocks
+                            .keys()
+                            .all(|block| matches!(block.as_str(), "registration" | "surround"))
+                }) else {
                     return Err(Error::InvalidValue("studio".into()));
                 };
-                if registration.is_empty()
-                    || registration.keys().any(|field| {
-                        !matches!(
-                            field.as_str(),
-                            "min_features"
-                                | "min_inliers"
-                                | "min_inlier_ratio"
-                                | "max_rms_px"
-                                | "reproj_px"
-                                | "iterations"
-                        )
-                    })
-                {
+                let empty = serde_json::Map::new();
+                let registration = match blocks.get("registration") {
+                    None => &empty,
+                    Some(block) => block
+                        .as_object()
+                        .filter(|fields| !fields.is_empty())
+                        .ok_or_else(|| Error::InvalidValue("studio".into()))?,
+                };
+                let surround = match blocks.get("surround") {
+                    None => &empty,
+                    Some(block) => block
+                        .as_object()
+                        .filter(|fields| {
+                            !fields.is_empty() && fields.keys().all(|f| f == "max_texture")
+                        })
+                        .ok_or_else(|| Error::InvalidValue("studio".into()))?,
+                };
+                if registration.keys().any(|field| {
+                    !matches!(
+                        field.as_str(),
+                        "min_features"
+                            | "min_inliers"
+                            | "min_inlier_ratio"
+                            | "max_rms_px"
+                            | "reproj_px"
+                            | "iterations"
+                    )
+                }) {
                     return Err(Error::InvalidValue("studio".into()));
                 }
-                let mut studio = current
-                    .get("studio")
-                    .cloned()
-                    .unwrap_or_else(|| serde_json::json!({"registration": {}}));
+                let mut studio = match current.get("studio") {
+                    Some(stored @ Value::Object(_)) => stored.clone(),
+                    _ => serde_json::json!({}),
+                };
+                if let Some(texture) = surround.get("max_texture") {
+                    if !texture.as_f64().is_some_and(|n| n.is_finite() && n > 0.0) {
+                        return Err(Error::InvalidValue("studio.surround.max_texture".into()));
+                    }
+                    if !studio.get("surround").is_some_and(Value::is_object) {
+                        studio["surround"] = serde_json::json!({});
+                    }
+                    studio["surround"]["max_texture"] = texture.clone();
+                }
+                if !registration.is_empty()
+                    && !studio.get("registration").is_some_and(Value::is_object)
+                {
+                    studio["registration"] = serde_json::json!({});
+                }
                 for (field, val) in registration {
                     let valid = match field.as_str() {
                         "min_features" | "min_inliers" | "iterations" => {

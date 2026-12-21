@@ -209,11 +209,15 @@ pub enum WidePlateState {
 }
 
 /// The current wide plate of a set: `missing`, or `present` with its id and capture time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WidePlate {
     pub state: WidePlateState,
     pub plate_id: Option<PlateId>,
     pub taken_at: Option<i64>,
+    /// SC8 (orchestrator note 2): the absolute path of the plate's analysis rendition already on
+    /// disk, the picture Settings › Studio set draws the outline over; `None` when absent.
+    #[serde(default)]
+    pub preview_path: Option<String>,
 }
 
 impl WidePlate {
@@ -223,11 +227,13 @@ impl WidePlate {
                 state: WidePlateState::Present,
                 plate_id: Some(plate.id),
                 taken_at: Some(plate.captured_at),
+                preview_path: None,
             },
             None => Self {
                 state: WidePlateState::Missing,
                 plate_id: None,
                 taken_at: None,
+                preview_path: None,
             },
         }
     }
@@ -245,6 +251,20 @@ pub struct StudioView {
     pub armed_session_id: Option<i64>,
     /// SC3: the active set's roller kinds, by id.
     pub roller_kinds: Vec<RollerKind>,
+    /// SC8 (orchestrator note 3): the active set's newest contact-shadow calibration; `None` when
+    /// it has none.
+    #[serde(default)]
+    pub contact_shadow: Option<ContactShadowSummary>,
+}
+
+/// SC8: what Settings › Studio set shows of the newest `studio_calibration` revision.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ContactShadowSummary {
+    /// The shadow's radius at analysis size.
+    pub radius_px: f64,
+    /// Its strength at contact (0…1).
+    pub density: f64,
+    pub rev: i64,
 }
 
 // ---- SC3 (book `10M` MC-SR9; `10L` SR8, SR11, SR16–SR18, §Domain model): kinds, candidates,

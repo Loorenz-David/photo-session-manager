@@ -100,8 +100,31 @@ pub fn service(h: &AppHandles) -> StudioService {
 
 /// The studio service of `app` (the Mac's commands).
 pub fn service_of_app(app: &App) -> StudioService {
+    let paths = app.paths.clone();
     service_of(app.store.clone(), app.events.clone(), app.clock.clone())
         .with_develop(app.develop_service.clone())
+        .with_plate_preview(Arc::new(move |plate| plate_preview_on_disk(&paths, plate)))
+}
+
+/// SC8 (orchestrator note 2): the newest analysis rendition of `plate` already beside its copy
+/// (`<plate_id>-analysis-<key12>.png`), as an absolute path; `None` when there is none. Nothing is
+/// rendered here: the rendition is made when the plate is first analysed.
+fn plate_preview_on_disk(
+    paths: &AppPaths,
+    plate: &psm_core::domain::studio::Plate,
+) -> Option<String> {
+    let folder = PlateFiles(paths.clone()).path(&plate.file);
+    let prefix = format!("{}-analysis-", plate.id);
+    std::fs::read_dir(folder.parent()?)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            name.starts_with(&prefix) && name.ends_with(".png")
+        })
+        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
+        .max_by_key(|(modified, _)| *modified)
+        .map(|(_, path)| path.to_string_lossy().into_owned())
 }
 
 /// One durable `studio_cleanup` job's registration step (SC2). Later phases append decisions.

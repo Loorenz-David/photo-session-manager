@@ -35,7 +35,7 @@ export const STUDIO_TEXTS = {
   shadowTitle: 'Calibrate the contact shadow',
   chooseShadowShots: 'Choose three or more photos of pieces standing on the floor without rollers.',
   atLeastThree: 'Choose at least three',
-  shadowDone: 'Contact shadow calibrated',
+  shadowLine: 'Contact shadow',
   background: 'Background',
   evenBackground: 'Even background',
   evenNote: 'Remembered for this set. A photo can override it in the editor. Published photos keep theirs.',
@@ -49,7 +49,11 @@ export const STUDIO_TEXTS = {
   noSessionPhotos: 'No session is open. Open the session with the photo to choose it.',
   noPhotos: 'This session has no photos yet.',
   advanced: 'Advanced',
+  advancedNote: "First-day tuning: how strictly a photo must line up with the wide plate, and how plain the floor must be for rollers to be removed from it.",
   resetDefaults: 'Reset to defaults',
+  numberInvalid: 'Type a number above 0',
+  ratioInvalid: 'Type a number above 0, at most 1',
+  wholeInvalid: 'Type a whole number above 0',
   save: 'Save',
   cancel: 'Cancel',
 };
@@ -82,6 +86,12 @@ export function isCalibrated(kind: RollerKind): boolean {
 export function finderLabel(kind: RollerKind, finder: string): string {
   const label = FINDERS.find(f => f.id === finder)?.label ?? finder;
   return finder === 'colour' && isCalibrated(kind) && kind.params.colour == null ? `${label} (${STUDIO_TEXTS.noColourBand})` : label;
+}
+
+/** "Contact shadow: 30 % · 12 px" (its strength at contact and its radius), or "Not calibrated". */
+export function contactShadowLine(shadow: StudioView['contact_shadow'] | null | undefined): string {
+  if (!shadow) return STUDIO_TEXTS.notCalibrated;
+  return `${STUDIO_TEXTS.shadowLine}: ${Math.round((shadow.density ?? 0) * 100)} % · ${Math.round(shadow.radius_px ?? 0)} px`;
 }
 
 /** "60 mm" (whole millimetres shown without decimals). */

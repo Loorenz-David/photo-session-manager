@@ -140,6 +140,57 @@ pub struct DevelopmentSettingsDto {
     pub condition_look: Option<i64>,
 }
 
+/// `studio.registration` (master plan §4.7, MC-SR8 §2): the wide plate's registration thresholds.
+#[derive(Serialize, Deserialize, Type, Clone)]
+pub struct StudioRegistrationDto {
+    pub min_features: u32,
+    pub min_inliers: u32,
+    pub min_inlier_ratio: f64,
+    pub max_rms_px: f64,
+    pub reproj_px: f64,
+    pub iterations: u32,
+}
+
+/// `studio.surround` (MC-SR9 §6): the surrounding floor's texture limit (of full scale).
+#[derive(Serialize, Deserialize, Type, Clone)]
+pub struct StudioSurroundDto {
+    pub max_texture: f64,
+}
+
+/// SC8 Task 7: `studio` (Settings › Studio set › Advanced), always present on read (the stored
+/// values or their defaults).
+#[derive(Serialize, Deserialize, Type, Clone)]
+pub struct StudioSettingsDto {
+    pub registration: StudioRegistrationDto,
+    pub surround: StudioSurroundDto,
+}
+
+/// A partial `studio.registration` update: absent fields stay as stored.
+#[derive(Serialize, Deserialize, Type, Clone, Default)]
+pub struct StudioRegistrationPatchDto {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_features: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_inliers: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_inlier_ratio: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_rms_px: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reproj_px: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub iterations: Option<u32>,
+}
+
+/// A partial `studio` update; the core merge refuses a value out of range (`invalid_value`).
+#[derive(Serialize, Deserialize, Type, Clone, Default)]
+pub struct StudioSettingsPatchDto {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub registration: Option<StudioRegistrationPatchDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surround: Option<StudioSurroundDto>,
+}
+
 fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     d: D,
 ) -> Result<Option<Option<T>>, D::Error> {
@@ -200,6 +251,9 @@ pub struct SettingsDto {
     /// NE10: `development`, always present on read (the stored value or its default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub development: Option<DevelopmentSettingsDto>,
+    /// SC8: `studio`, always present on read (the stored value or its defaults).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub studio: Option<StudioSettingsDto>,
 }
 
 /// A partial update: absent fields stay as stored.
@@ -237,6 +291,8 @@ pub struct SettingsPatchDto {
     pub phone: Option<PhoneSettingsPatchDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub development: Option<DevelopmentSettingsPatchDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub studio: Option<StudioSettingsPatchDto>,
 }
 
 fn to_dto(mut value: serde_json::Value) -> Result<SettingsDto, CommandError> {
@@ -255,6 +311,24 @@ fn to_dto(mut value: serde_json::Value) -> Result<SettingsDto, CommandError> {
         "shadow_previews": development.shadow_previews,
         "main_look": development.main_look,
         "condition_look": development.condition_look,
+    });
+    // SC8: the stored `studio` block read tolerantly, every field present.
+    let studio: psm_core::domain::studio::StudioSettings = value
+        .get("studio")
+        .cloned()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    let registration = &studio.registration;
+    value["studio"] = serde_json::json!({
+        "registration": {
+            "min_features": registration.min_features,
+            "min_inliers": registration.min_inliers,
+            "min_inlier_ratio": registration.min_inlier_ratio,
+            "max_rms_px": registration.max_rms_px,
+            "reproj_px": registration.reproj_px,
+            "iterations": registration.iterations,
+        },
+        "surround": { "max_texture": studio.surround.max_texture },
     });
     serde_json::from_value(value).map_err(|e| psm_core::Error::InvalidData(e.to_string()).into())
 }

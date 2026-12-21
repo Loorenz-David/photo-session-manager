@@ -4,6 +4,7 @@ import { FourPointHandles, movedPoint } from '@/features/compose/FourPointHandle
 import type { Box } from '@/features/compose/geometry';
 import type { Point } from '@/features/compose/perspective';
 import '@/features/compose/compose.css';
+import { previewUrl } from '@/services/sessions';
 import { studioSetOutline } from '@/services/studio';
 import { STUDIO_TEXTS, refusalText, studioAnswered } from './useStudio';
 
@@ -13,6 +14,8 @@ const WHOLE_FRAME: Point[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const EDGE_REACH_PX = 10;
 /** An outline keeps at least three points (the service refuses fewer). */
 const MIN_POINTS = 3;
+/** The stage's shape until the plate's picture has loaded (the camera's 3 : 2). */
+const DEFAULT_ASPECT = 3 / 2;
 
 /** The distance from `p` to the segment `a`–`b` (all in stage pixels). */
 function distanceToSegment(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }): number {
@@ -41,19 +44,23 @@ export function withPointOnEdge(points: readonly Point[], at: { x: number; y: nu
 
 /**
  * SC8 Task 2 (book `10L` MC-SR6a, §Design "Edit outline…"): the set's outline as draggable points over the wide plate's
- * frame. A point follows the pointer (NE17's handles); a click on an edge adds a point there; Backspace removes the
+ * picture (its analysis rendition, `previewPath`; the stage takes the picture's shape so fractions of the stage are
+ * fractions of the plate). A point follows the pointer (NE17's handles); a click on an edge adds a point there; Backspace removes the
  * selected point (three stay at least); the arrow keys move it by a pixel (Shift: ten). Save sends the polygon as
  * fractions of the wide plate (`studioSetOutline`).
  */
-export function OutlineDialog({ open, onOpenChange, region }: {
+export function OutlineDialog({ open, onOpenChange, region, previewPath = null }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The wide plate's picture on disk; `null` when there is none (a plain stage). */
+  previewPath?: string | null;
   /** The set's outline (fractions of the wide plate), `null` while it follows the automatic one. */
   region: readonly (readonly (number | null)[])[] | null;
 }) {
   const [points, setPoints] = useState<Point[]>(() => (region && region.length >= MIN_POINTS ? region.map(([x, y]) => [x ?? 0, y ?? 0] as Point) : WHOLE_FRAME));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [aspect, setAspect] = useState(DEFAULT_ASPECT);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const measure = useCallback(() => {
@@ -66,7 +73,7 @@ export function OutlineDialog({ open, onOpenChange, region }: {
     measure();
     window.addEventListener('resize', measure);
     return () => { window.cancelAnimationFrame(frame); window.removeEventListener('resize', measure); };
-  }, [measure, open]);
+  }, [measure, open, aspect]);
   const box: Box | null = stage && stage.width > 0 && stage.height > 0 ? { left: 0, top: 0, width: stage.width, height: stage.height } : null;
 
   const focused = () => Number((document.activeElement as HTMLElement | null)?.dataset.index);
@@ -107,7 +114,10 @@ export function OutlineDialog({ open, onOpenChange, region }: {
     <p className="sk-dialog-note">{STUDIO_TEXTS.outlineNote}</p>
     <p className="sk-dialog-note">{STUDIO_TEXTS.outlineHint}</p>
     <div ref={stageRef} className="outline-stage" aria-label="Wide plate" onKeyDown={keys} onClick={click}
-      style={{ position: 'relative', width: '100%', height: 320, overflow: 'hidden', borderRadius: 8, background: 'var(--sk-stage)', touchAction: 'none', userSelect: 'none' }}>
+      style={{ position: 'relative', width: '100%', aspectRatio: String(aspect), maxHeight: '60vh', overflow: 'hidden', borderRadius: 8, background: 'var(--sk-stage)', touchAction: 'none', userSelect: 'none' }}>
+      {previewPath && <img src={previewUrl(previewPath)} alt={STUDIO_TEXTS.widePlate} draggable={false}
+        onLoad={event => { const { naturalWidth: w, naturalHeight: h } = event.currentTarget; if (w > 0 && h > 0) setAspect(w / h); }}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill', pointerEvents: 'none' }} />}
       {box && stage && <FourPointHandles box={box} points={points} onChange={setPoints} origin={{ left: stage.left, top: stage.top }} />}
     </div>
     {error && <p className="sk-dialog-note" role="alert">{error}</p>}

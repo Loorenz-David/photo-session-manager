@@ -544,7 +544,7 @@ plate=<id|typed> rgb= spread=`, and warnings `calibration.refused what=<roller|s
 **Settings › Studio set (SC8; book `10L` §Design, SR17).** A kit page (`features/settings/studio/StudioSetPage.tsx`,
 category `studio-set` after `looks`) over the one read `qk.studio()`: `WidePlateCard` (the set's wide plate and its
 time; Take / Retake wide plate = `plateArm(open session)`, a second click while armed = `plateArmCancel`; Edit outline…
-→ `OutlineDialog`, NE17's `FourPointHandles` with any number of points over the frame, Save = `studioSetOutline`
+→ `OutlineDialog`, NE17's `FourPointHandles` with any number of points over the plate's picture, Save = `studioSetOutline`
 fractions), `RollerKindsCard` + `RollerKindDialog` (a save sends the kind's `params` back so its calibration stays;
 Calibrate = `rollerKindCalibrate` on a photo of the open session), `MethodsCard` (the set's methods, the anticipated
 ones disabled with "Later"; no reorder while one method is active) + `ContactShadowDialog`, `EveningCard` (the switch,
@@ -552,7 +552,14 @@ the reference white as a swatch, Measure, Set… as a `#RRGGBB` converted to lin
 written to `qk.studio()` (`useStudio.ts` `studioAnswered`). The template shot editor (`TemplatesSection`) has the
 **Clean-up** group: Remove rollers, Replace what is outside the set and the four margins (0…50 %, all 0 = none) through
 `setShotCleanup` / `setAddedShotCleanup` / `setRuleShotCleanup` (a set's type shot: "Unchanged" or its own values).
-The Advanced fields (registration thresholds, texture limit) are not built: the settings command does not carry `studio`.
+**Advanced** (`StudioSetPage.tsx` `StudioAdvanced`, folded, over `qk.settings()`): seven number fields saved one at a
+time with `saveSettings({studio: {registration | surround: {field: value}}})`, and Reset to defaults (master plan
+§4.7's values). `settings_get` / `settings_set` carry `studio` (`SettingsDto.studio` read tolerantly with the defaults;
+`SettingsPatchDto.studio`), and the core merge (`services/settings.rs`) takes `studio.registration.*` and
+`studio.surround.max_texture` (finite, > 0), each block optional. `studio_get` also answers the wide plate's
+`preview_path` (the newest `plates/<set>/<plate>-analysis-*.png` already on disk, found by
+`integrations::studio::service_of_app`'s plate-preview hook; drawn under the outline with `convertFileSrc`) and
+`contact_shadow` (`{radius_px, density, rev}` of the newest `studio_calibration`, or `null`).
 
 Paths below are real at P70 (§Research: after R13); names in **bold** are the registry's.
 

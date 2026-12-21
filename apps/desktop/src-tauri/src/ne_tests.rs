@@ -1385,7 +1385,7 @@ mod sc1 {
         assert_eq!(before["set"]["active"], true);
         assert_eq!(
             before["wide_plate"],
-            json!({"state": "missing", "taken_at": null})
+            json!({"state": "missing", "taken_at": null, "preview_path": null})
         );
         let changed = t.studio_changed();
         let answer = call(&t.w, "plate_arm", json!({"sessionId": t.s})).unwrap();

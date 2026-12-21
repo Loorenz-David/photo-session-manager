@@ -16,6 +16,7 @@ use std::sync::Arc;
 use crate::{
     Error, Result,
     domain::develop::{AnalysisRendition, Mask},
+    domain::studio::ContactShadowSummary,
     domain::studio::{
         ArmEnd, CleanupMark, CleanupSummary, CleanupView, ContactShadow, METHOD_PLATE, MarkBox,
         Plate, PlateArm, PlateRegistration, RollerKindDraft, RollerMeasure, STUDIO_METHODS,
@@ -66,7 +67,13 @@ pub struct StudioService {
     /// SC6: the develop service a person's clean-up action goes through (absent in a service
     /// without one: the store is written directly, no undo step).
     pub develop: Option<Arc<DevelopService>>,
+    /// SC8 (orchestrator note 2): the absolute path of a plate's analysis rendition when it is on
+    /// disk (the app's plate files; absent in a service without them: no picture).
+    pub plate_preview: Option<PlatePreview>,
 }
+
+/// SC8: finds a plate's analysis rendition on disk.
+pub type PlatePreview = Arc<dyn Fn(&Plate) -> Option<String> + Send + Sync>;
 
 impl StudioService {
     pub fn registration(&self, photo_id: i64, plate_id: i64) -> Result<Option<PlateRegistration>> {
@@ -84,7 +91,14 @@ impl StudioService {
             events,
             clock,
             develop: None,
+            plate_preview: None,
         }
+    }
+
+    /// SC8: where the wide plate's picture is read from.
+    pub fn with_plate_preview(mut self, preview: PlatePreview) -> Self {
+        self.plate_preview = Some(preview);
+        self
     }
 
     /// SC6: the develop service a person's clean-up action goes through.
@@ -155,8 +169,21 @@ impl StudioService {
         let plates = self.studio.plates(set.id)?;
         let current = current_plate(&plates).and_then(|id| plates.iter().find(|p| p.id == id));
         let armed = self.armed()?;
+        let mut wide_plate = WidePlate::of(current);
+        if let (Some(plate), Some(preview)) = (current, &self.plate_preview) {
+            wide_plate.preview_path = preview(plate);
+        }
+        let contact_shadow =
+            self.studio
+                .studio_calibration(set.id, None)?
+                .map(|c| ContactShadowSummary {
+                    radius_px: c.contact_shadow.radius_px,
+                    density: c.contact_shadow.density,
+                    rev: c.rev,
+                });
         Ok(StudioView {
-            wide_plate: WidePlate::of(current),
+            wide_plate,
+            contact_shadow,
             armed: armed.is_some(),
             armed_session_id: armed.map(|arm| arm.session_id),
             sets: self.studio.studio_sets()?,

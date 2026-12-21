@@ -1663,6 +1663,16 @@ export type ConnectionDto_Serialize = {
 	last_error_at: number | null,
 };
 
+/**
+ *  SC8: the newest contact-shadow calibration of the active set: its radius at analysis size,
+ *  its strength at contact (0…1) and its revision.
+ */
+export type ContactShadowDto = {
+	radius_px: number | null,
+	density: number | null,
+	rev: number,
+};
+
 export type ContainerDto = ContainerDto_Serialize | ContainerDto_Deserialize;
 
 export type ContainerDto_Deserialize = {
@@ -5515,6 +5525,8 @@ export type SettingsDto_Deserialize = {
 	phone?: PhoneSettingsDto | null,
 	/**  NE10: `development`, always present on read (the stored value or its default). */
 	development?: DevelopmentSettingsDto_Deserialize | null,
+	/**  SC8: `studio`, always present on read (the stored value or its defaults). */
+	studio?: StudioSettingsDto | null,
 };
 
 /**
@@ -5544,6 +5556,8 @@ export type SettingsDto_Serialize = {
 	phone?: PhoneSettingsDto,
 	/**  NE10: `development`, always present on read (the stored value or its default). */
 	development?: DevelopmentSettingsDto_Serialize,
+	/**  SC8: `studio`, always present on read (the stored value or its defaults). */
+	studio?: StudioSettingsDto,
 };
 
 /**  A partial update: absent fields stay as stored. */
@@ -5567,6 +5581,7 @@ export type SettingsPatchDto_Deserialize = {
 	research?: ResearchSettingsDto_Deserialize | null,
 	phone?: PhoneSettingsPatchDto_Deserialize | null,
 	development?: DevelopmentSettingsPatchDto_Deserialize | null,
+	studio?: StudioSettingsPatchDto_Deserialize | null,
 };
 
 /**  A partial update: absent fields stay as stored. */
@@ -5587,6 +5602,7 @@ export type SettingsPatchDto_Serialize = {
 	research?: ResearchSettingsDto_Serialize,
 	phone?: PhoneSettingsPatchDto_Serialize,
 	development?: DevelopmentSettingsPatchDto_Serialize,
+	studio?: StudioSettingsPatchDto_Serialize,
 };
 
 export type SetupAnswerDto = SetupAnswerDto_Serialize | SetupAnswerDto_Deserialize;
@@ -5781,6 +5797,39 @@ export type StorageDto_Serialize = {
 	warning: string | null,
 };
 
+/**  `studio.registration` (master plan §4.7, MC-SR8 §2): the wide plate's registration thresholds. */
+export type StudioRegistrationDto = {
+	min_features: number,
+	min_inliers: number,
+	min_inlier_ratio: number | null,
+	max_rms_px: number | null,
+	reproj_px: number | null,
+	iterations: number,
+};
+
+/**  A partial `studio.registration` update: absent fields stay as stored. */
+export type StudioRegistrationPatchDto = StudioRegistrationPatchDto_Serialize | StudioRegistrationPatchDto_Deserialize;
+
+/**  A partial `studio.registration` update: absent fields stay as stored. */
+export type StudioRegistrationPatchDto_Deserialize = {
+	min_features?: number | null,
+	min_inliers?: number | null,
+	min_inlier_ratio?: number | null,
+	max_rms_px?: number | null,
+	reproj_px?: number | null,
+	iterations?: number | null,
+};
+
+/**  A partial `studio.registration` update: absent fields stay as stored. */
+export type StudioRegistrationPatchDto_Serialize = {
+	min_features?: number,
+	min_inliers?: number,
+	min_inlier_ratio?: number | null,
+	max_rms_px?: number | null,
+	reproj_px?: number | null,
+	iterations?: number,
+};
+
 /**  One studio set. */
 export type StudioSetDto = StudioSetDto_Serialize | StudioSetDto_Deserialize;
 
@@ -5809,6 +5858,35 @@ export type StudioSetDto_Serialize = {
 };
 
 /**
+ *  SC8 Task 7: `studio` (Settings › Studio set › Advanced), always present on read (the stored
+ *  values or their defaults).
+ */
+export type StudioSettingsDto = {
+	registration: StudioRegistrationDto,
+	surround: StudioSurroundDto,
+};
+
+/**  A partial `studio` update; the core merge refuses a value out of range (`invalid_value`). */
+export type StudioSettingsPatchDto = StudioSettingsPatchDto_Serialize | StudioSettingsPatchDto_Deserialize;
+
+/**  A partial `studio` update; the core merge refuses a value out of range (`invalid_value`). */
+export type StudioSettingsPatchDto_Deserialize = {
+	registration?: StudioRegistrationPatchDto_Deserialize | null,
+	surround?: StudioSurroundDto | null,
+};
+
+/**  A partial `studio` update; the core merge refuses a value out of range (`invalid_value`). */
+export type StudioSettingsPatchDto_Serialize = {
+	registration?: StudioRegistrationPatchDto_Serialize,
+	surround?: StudioSurroundDto,
+};
+
+/**  `studio.surround` (MC-SR9 §6): the surrounding floor's texture limit (of full scale). */
+export type StudioSurroundDto = {
+	max_texture: number | null,
+};
+
+/**
  *  `studio_get`: the active set, every set, its wide plate, and whether Retake wide plate is armed
  *  (with the session it was pressed in).
  */
@@ -5826,6 +5904,8 @@ export type StudioViewDto_Deserialize = {
 	armed_session_id?: number | null,
 	/**  SC3: the active set's roller kinds, by id. */
 	roller_kinds: RollerKindDto_Deserialize[],
+	/**  SC8: the newest contact-shadow calibration, or `null` when not calibrated. */
+	contact_shadow?: ContactShadowDto | null,
 };
 
 /**
@@ -5840,6 +5920,8 @@ export type StudioViewDto_Serialize = {
 	armed_session_id: number | null,
 	/**  SC3: the active set's roller kinds, by id. */
 	roller_kinds: RollerKindDto_Serialize[],
+	/**  SC8: the newest contact-shadow calibration, or `null` when not calibrated. */
+	contact_shadow: ContactShadowDto | null,
 };
 
 /**  ID3 (§4.5): a house-style example: its name and the file the screen shows. */
@@ -6255,12 +6337,22 @@ export type WidePlateDto = WidePlateDto_Serialize | WidePlateDto_Deserialize;
 export type WidePlateDto_Deserialize = {
 	state: string,
 	taken_at?: number | null,
+	/**
+	 *  SC8: the absolute path of the plate's analysis rendition on disk (`convertFileSrc`), or
+	 *  `null` when there is none.
+	 */
+	preview_path?: string | null,
 };
 
 /**  The set's wide plate: `state` = `missing` | `present`; `taken_at` (ms) its capture time. */
 export type WidePlateDto_Serialize = {
 	state: string,
 	taken_at: number | null,
+	/**
+	 *  SC8: the absolute path of the plate's analysis rendition on disk (`convertFileSrc`), or
+	 *  `null` when there is none.
+	 */
+	preview_path: string | null,
 };
 
 export type WorkConnectionDto = WorkConnectionDto_Serialize | WorkConnectionDto_Deserialize;
