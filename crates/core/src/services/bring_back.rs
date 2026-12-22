@@ -217,6 +217,21 @@ impl RemoteItems {
         if gone > 0 {
             return Err(no_longer_in_the_shop(gone));
         }
+        // NE20 (plan A5, H2): the item's folder stays in the root that already holds it; a new
+        // item's goes under the first root (the app-owned one while Capture One is not needed).
+        let retirement = self
+            .retirement
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let root = retirement
+            .as_ref()
+            .and_then(|r| {
+                (r.roots)()
+                    .into_iter()
+                    .find(|candidate| candidate.join(&item.folder_key).is_dir())
+            })
+            .unwrap_or(root);
         let folder = root.join(&item.folder_key);
         let names = self.names(&folder, &item.folder_key, &pictures)?;
         let total = pictures.len();
@@ -350,13 +365,18 @@ impl RemoteItems {
         })?;
 
         // MC-H4.5: after the transaction nothing is undone; the editor is asked to list the folder.
-        let synced = match self.editing.sync_folder(&folder.to_string_lossy()) {
-            Ok(()) => true,
-            Err(error) => {
-                tracing::warn!(%error, "remote.bring_back folder not synced");
-                false
-            }
-        };
+        // NE20 (plan A5): only for a Capture One-sourced session while Capture One is needed.
+        let sync = retirement
+            .as_ref()
+            .is_none_or(|r| (r.sync_folder)(session_id));
+        let synced = sync
+            && match self.editing.sync_folder(&folder.to_string_lossy()) {
+                Ok(()) => true,
+                Err(error) => {
+                    tracing::warn!(%error, "remote.bring_back folder not synced");
+                    false
+                }
+            };
         self.leave_gone(item_id)?;
         tracing::info!(
             "remote.bring_back item={item_id} photos={} bytes={bytes} outcome=done",

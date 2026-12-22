@@ -319,6 +319,7 @@ impl TestApp {
                 self.app.health.as_ref(),
                 &self.app.provision,
             )
+            .with_develop(self.app.develop_service.as_ref())
             .with_camera(self.app.camera.as_ref())
             .with_follow(self.app.follow.as_ref())
             .with_events(self.app.events.as_ref())
@@ -440,6 +441,7 @@ impl TestApp {
             None,
             Some((commerce, providers)),
             None,
+            false,
         )?;
         use psm_core::ports::secrets::SecretStore;
         app.secrets
@@ -470,6 +472,24 @@ impl TestApp {
     }
     pub fn with_fake_document() -> Result<Self> {
         Self::create(true, false, "custom.damage_report", None, 0)
+    }
+    /// NE20 (plan A10, master plan §4.9): the app as a fresh native install sees it, with
+    /// Capture One absent: the camera sidecar (direct camera), the fake shop, the scripting fake
+    /// failing every call (`fail_all`; calls are recorded), no Capture One document folder, exports
+    /// in the test's folder and camera ports 0, written to a settings file without a
+    /// `development` key. It opens with `run_startup` (the start-up work runs, A3).
+    pub fn without_editing() -> Result<Self> {
+        Self::create_inner(
+            true,
+            true,
+            "custom.damage_report",
+            Some(serde_json::json!({ "run_startup": true })),
+            0,
+            None,
+            None,
+            None,
+            true,
+        )
     }
     pub fn with_fake_shop() -> Result<Self> {
         Self::create(true, true, "custom.damage_report", None, 0)
@@ -569,6 +589,7 @@ impl TestApp {
             research,
             None,
             None,
+            false,
         )
     }
     /// `custom` (R8·U3): a commerce adapter opened in place of `FakeCommerce` and the providers
@@ -586,6 +607,7 @@ impl TestApp {
             psm_research::ports::Providers,
         )>,
         pricing: Option<Arc<FakePricing>>,
+        without_editing: bool,
     ) -> Result<Self> {
         let dir = tempfile::tempdir()?;
         let mut paths = AppPaths::for_dir(dir.path());
@@ -667,19 +689,47 @@ impl TestApp {
             .join("Capture")
             .to_string_lossy()
             .into_owned();
-        std::fs::create_dir_all(&document_id)?;
-        std::fs::create_dir_all(&capture_root)?;
-        std::fs::write(
-            Path::new(&document_id).join("Capture One Session.cosessiondb"),
-            b"",
-        )?;
+        // NE20 (plan A10): `without_editing` makes no Capture One document folder at all.
+        if !without_editing {
+            std::fs::create_dir_all(&document_id)?;
+            std::fs::create_dir_all(&capture_root)?;
+            std::fs::write(
+                Path::new(&document_id).join("Capture One Session.cosessiondb"),
+                b"",
+            )?;
+        }
         let mut settings = psm_infra::settings_file::Settings::open(&paths)?;
         if with_camera {
             settings.camera.receiver_port = 0;
             settings.camera.passive_port_start = 0;
             settings.camera.passive_port_end = 0;
         }
-        if configure_document {
+        if without_editing {
+            // NE20 (plan A10): exports in the test's folder, camera ports 0, no `development` key
+            // (so the default, native, is what a fresh install reads).
+            settings.export_folder = dir.path().join("Export").to_string_lossy().into_owned();
+            let mut value = serde_json::to_value(&settings)
+                .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
+            if let Some(object) = value.as_object_mut() {
+                object.remove("development");
+            }
+            std::fs::write(
+                paths.settings(),
+                serde_json::to_vec(&value)
+                    .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?,
+            )?;
+        } else {
+            // NE20 (plan A1): the suites written before N18 run with Capture One as the source.
+            settings.development.source = psm_core::domain::develop::DevelopSource::CaptureOne;
+            if !configure_document {
+                std::fs::write(
+                    paths.settings(),
+                    serde_json::to_vec(&settings)
+                        .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?,
+                )?;
+            }
+        }
+        if configure_document && !without_editing {
             settings.document_id = Some(document_id.clone());
             // Exports stay inside the test's temporary directory, never under ~/Pictures.
             settings.export_folder = dir.path().join("Export").to_string_lossy().into_owned();
@@ -709,6 +759,10 @@ impl TestApp {
             let mut state = fake.state.lock().unwrap();
             state.call_delay_ms = fake_call_delay_ms;
             state.delay_document_info_ms = fake_document_info_delay_ms;
+        }
+        if without_editing {
+            // NE20 (master plan §4.9): every script fails (calls are still recorded).
+            fake.state.lock().unwrap().fail_all = true;
         }
         let clock = Arc::new(ManualClock::new(clock_start));
         fake.set_clock(clock.clone());
@@ -822,6 +876,7 @@ impl TestApp {
             None,
             None,
             Some(Self::fake_pricing_server()),
+            false,
         )
     }
     /// MG1 (master plan §4.8): the wired app with the fake shop (as [`Self::with_pricing`]) and
@@ -874,6 +929,7 @@ impl TestApp {
             None,
             None,
             Some(Self::fake_pricing_server()),
+            false,
         )
     }
     fn fake_pricing_server() -> Arc<FakePricing> {
@@ -1112,7 +1168,14 @@ impl TestApp {
         .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
         Ok(())
     }
+    /// The root new files are filed under: the Capture One document's `Capture` folder, or (NE20)
+    /// the app-owned capture root, created, while Capture One is not in the app's path.
     pub fn capture_root(&self) -> PathBuf {
+        if !self.app.editing_needed {
+            let root = self.app.settings.effective_capture_root(&self.app.paths);
+            std::fs::create_dir_all(&root).unwrap();
+            return std::fs::canonicalize(root).unwrap();
+        }
         std::fs::canonicalize(
             self.app
                 .settings

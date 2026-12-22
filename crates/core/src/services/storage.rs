@@ -132,8 +132,13 @@ const CAPTURE_ONE_FOLDER: &str = "CaptureOne";
 /// Where each kind of file lives.
 #[derive(Debug, Clone)]
 pub struct StorageLocations {
-    /// `<document>/Capture` (MC-33's capture root).
+    /// `<document>/Capture` (MC-33's capture root). NE20 (plan A2): the app-owned root while
+    /// Capture One is not in the app's path (`.duplicates`, free space, new folders).
     pub capture_root: PathBuf,
+    /// NE20 (MC-ND14 §6): the other capture roots still scanned (the Capture One root while a
+    /// photo that is not cleared has its RAW there); their folders and RAWs are counted and
+    /// deleted where they are.
+    pub other_capture_roots: Vec<PathBuf>,
     /// `<document>/Output/_session_manager` (the app's recipes' export folder).
     pub preview_exports: PathBuf,
     /// `<data>/previews` (camera previews, adjusted previews, thumbnails).
@@ -523,6 +528,28 @@ impl StorageService {
     fn capture_root(&self) -> PathBuf {
         std::fs::canonicalize(&self.locations.capture_root)
             .unwrap_or_else(|_| self.locations.capture_root.clone())
+    }
+
+    /// NE20: every capture root, the main one first.
+    fn capture_roots(&self) -> Vec<PathBuf> {
+        let mut roots = vec![self.capture_root()];
+        for root in &self.locations.other_capture_roots {
+            let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.clone());
+            if !roots.contains(&root) {
+                roots.push(root);
+            }
+        }
+        roots
+    }
+
+    /// NE20 (H2): the capture root that already holds `folder_key`, else the main one.
+    fn root_holding(&self, folder_key: &str) -> PathBuf {
+        let roots = self.capture_roots();
+        roots
+            .iter()
+            .find(|root| root.join(folder_key).is_dir())
+            .cloned()
+            .unwrap_or_else(|| roots[0].clone())
     }
 
     fn duplicates_dir(&self) -> PathBuf {
@@ -1572,7 +1599,13 @@ impl StorageService {
         let report = StorageReport {
             free_bytes,
             disk,
-            raws_bytes: sum(self.fs.files_deep(&self.capture_root(), &["CaptureOne"])?),
+            raws_bytes: {
+                let mut bytes = 0;
+                for root in self.capture_roots() {
+                    bytes += sum(self.fs.files_deep(&root, &["CaptureOne"])?);
+                }
+                bytes
+            },
             duplicates_bytes: sum(self.fs.files(&self.duplicates_dir())?),
             preview_exports_bytes: sum(self.fs.files(&self.locations.preview_exports)?),
             preview_cache_bytes: sum(self.fs.files_deep(&self.locations.preview_cache, &[])?),

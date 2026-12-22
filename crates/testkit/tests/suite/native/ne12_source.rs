@@ -253,7 +253,8 @@ fn ne12_c1a_a_new_session_takes_the_setting_through_both_paths() {
     let native = [by_item(&a, "K1"), by_session_service(&a, "S1")];
     set_source(&mut a, "capture_one");
     let capture_one = [by_item(&a, "K2"), by_session_service(&a, "S2")];
-    // The key missing from settings.json (after `native` was saved): Capture One.
+    // The key missing from settings.json (after `native` was saved): native. N18 (owner
+    // 2026-12-21, NE20 plan A1 (b)) superseded this case's earlier outcome (missing → Capture One).
     set_source(&mut a, "native");
     let file = a.app.paths.root.join("settings.json");
     let mut settings: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
@@ -275,7 +276,7 @@ fn ne12_c1a_a_new_session_takes_the_setting_through_both_paths() {
     );
     assert_eq!(
         missing.map(|s| session_source(&a, s)),
-        [DevelopSource::CaptureOne; 2]
+        [DevelopSource::Native; 2]
     );
 }
 
@@ -910,7 +911,9 @@ fn ne12_c7a_health_shows_capture_one_only_while_a_photo_needs_it() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// NE12·C8 — the default configuration is today's (10K ND12)
+// NE12·C8 — the Capture One configuration as it was (10K ND12). NE20 (plan A1, N18): a fresh
+// install now reads `native` (NE20·C-DEF); `TestApp`'s constructors write `capture_one`, so this
+// row still runs the configuration it was written for.
 
 #[test]
 fn ne12_c8a_default_arrival_shows_capture_ones_preview_and_develops_in_the_background() {

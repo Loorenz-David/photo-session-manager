@@ -5,6 +5,7 @@ pub mod ne14_readiness;
 pub mod ne16_perspective;
 pub mod ne18_chart;
 pub mod ne1_recipes;
+pub mod ne20_retirement;
 pub mod ne2_lane;
 pub mod ne4_shadow;
 pub mod ne6_pinning;

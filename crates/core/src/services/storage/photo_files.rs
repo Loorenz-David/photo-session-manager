@@ -64,14 +64,18 @@ impl StorageService {
             Some(item) => self.store.item(item)?.folder_key,
             None => UNASSIGNED_FOLDER.into(),
         };
-        Ok(self.capture_root().join(key))
+        // NE20 (H2): the folder stays in the capture root that already holds it.
+        Ok(self.root_holding(&key).join(key))
     }
 
     /// The photos of `session_id` whose RAW is in another folder than the session's (A21) and could
     /// be moved there: inside the capture root, still on disk, used by no other session.
     pub fn misplaced_photos(&self, session_id: i64) -> Result<Vec<MisplacedPhoto>> {
         let folder = self.session_folder(session_id)?;
-        let root = self.capture_root();
+        let root = folder
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| self.capture_root());
         let mut out = Vec::new();
         for photo in self.store.photos_in_session(session_id)? {
             let raw = resolved(Path::new(&photo.raw_path));

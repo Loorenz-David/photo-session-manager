@@ -221,6 +221,14 @@ pub struct DevelopmentSettingsPatchDto {
     pub condition_look: Option<Option<i64>>,
 }
 
+/// NE20 (MC-ND14 §6): `capture`, the app-owned capture root (`null` = the default,
+/// `~/Pictures/Session Manager/Capture`). A change applies at the next launch.
+#[derive(Serialize, Deserialize, Type, Clone, Default)]
+pub struct CaptureSettingsDto {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root: Option<String>,
+}
+
 /// `settings.json` as shown in the settings screen (ch12 §Settings). `preview_delay_s` is the
 /// stored value; `effective_preview_delay_s` is the value clamped to 10–30 s (MC-17).
 #[derive(Serialize, Deserialize, Type)]
@@ -254,6 +262,12 @@ pub struct SettingsDto {
     /// SC8: `studio`, always present on read (the stored value or its defaults).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub studio: Option<StudioSettingsDto>,
+    /// NE20: `capture` as stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture: Option<CaptureSettingsDto>,
+    /// NE20: the app-owned capture root in effect (the stored one or the default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_capture_root: Option<String>,
 }
 
 /// A partial update: absent fields stay as stored.
@@ -293,6 +307,9 @@ pub struct SettingsPatchDto {
     pub development: Option<DevelopmentSettingsPatchDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub studio: Option<StudioSettingsPatchDto>,
+    /// NE20: refused (`capture_root_refused`) inside the app's data or when not writable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capture: Option<CaptureSettingsDto>,
 }
 
 fn to_dto(mut value: serde_json::Value) -> Result<SettingsDto, CommandError> {

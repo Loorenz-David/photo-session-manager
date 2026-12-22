@@ -58,6 +58,7 @@ impl SettingsService {
                 "tape",
                 "development",
                 "studio",
+                "capture",
             ]
             .contains(&key.as_str())
             {
@@ -152,6 +153,23 @@ impl SettingsService {
                     phone.insert(field.clone(), v.clone());
                 }
                 next[key] = Value::Object(phone);
+                continue;
+            }
+            if key == "capture" {
+                // NE20 (master plan §4.7, PC-8): `{"root": <absolute path>}`. Where it may be
+                // (outside the data directory, writable) is checked by the caller, which knows it.
+                let Some(root) = value
+                    .as_object()
+                    .filter(|fields| fields.keys().all(|field| field == "root"))
+                    .and_then(|fields| fields.get("root"))
+                    .and_then(Value::as_str)
+                else {
+                    return Err(Error::InvalidValue("capture".into()));
+                };
+                if !std::path::Path::new(root).is_absolute() {
+                    return Err(Error::RelativePath);
+                }
+                next[key] = serde_json::json!({ "root": root });
                 continue;
             }
             if key == "development" {

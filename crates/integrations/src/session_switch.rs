@@ -27,6 +27,8 @@ pub fn leave(h: &AppHandles) -> Result<()> {
 fn service(h: &AppHandles, opening: bool) -> SessionsService<'_> {
     let service = SessionsService::new(h.store.as_ref(), h.clock.as_ref())
         .with_editing(h.editing.as_ref(), h.health.as_ref(), &h.provision)
+        // NE20 (plan A7): native sessions and a Capture One out of the path skip the editor.
+        .with_develop(h.develop_service.as_ref())
         .with_camera(h.camera.as_ref())
         .with_follow(h.follow.as_ref())
         .with_events(h.events.as_ref());

@@ -99,6 +99,13 @@ pub struct AppBinding {
     pub gate: Arc<LaunchGate>,
     /// The document was chosen in Settings (P63 #27: missing → reported, never recreated).
     pub document_configured: bool,
+    /// NE20 (plan A2, MC-ND14 §6): while Capture One is not in the app's path, the app-owned
+    /// capture root (`capture.root`): deliveries, staging and the receiver's root follow it, and
+    /// it is created when missing. `None`: the document formula, as before NE20.
+    pub app_capture_root: Option<std::path::PathBuf>,
+    /// NE20 (plan A3): whether Capture One is in the app's path for this build (Take the camera
+    /// back launches it only then).
+    pub editing_needed: bool,
 }
 struct RoutingSink(RwLock<Arc<dyn CaptureSink>>, Arc<UploadAddress>);
 /// The address of this Mac the camera last uploaded to (P68): the local address of the FTP
@@ -189,6 +196,8 @@ pub struct CameraRuntime {
     receiver_generation: std::sync::atomic::AtomicU64,
     receiver_bind: IpAddr,
     capture_root: Arc<RwLock<std::path::PathBuf>>,
+    /// NE20 (plan A2): the app-owned capture root of the current binding, when it is used.
+    app_capture_root: Arc<RwLock<Option<std::path::PathBuf>>>,
     sink: Arc<RoutingSink>,
     names: Arc<RoutingNames>,
     /// One per process (R-I18; P44 L3): the ledger worker lock and the watchdog's raised flag,
@@ -281,6 +290,7 @@ impl CameraRuntime {
             receiver_generation: std::sync::atomic::AtomicU64::new(0),
             receiver_bind,
             capture_root: Arc::new(RwLock::new(paths.root.clone())),
+            app_capture_root: Arc::new(RwLock::new(None)),
             sink: Arc::new(RoutingSink(
                 RwLock::new(Arc::new(Unbound)),
                 Arc::new(UploadAddress {
@@ -416,6 +426,7 @@ impl CameraRuntime {
             document_id: binding.document_id.clone(),
             clock: self.clock.clone(),
             running: self.take_back_running.clone(),
+            editing_needed: binding.editing_needed,
         })
     }
     pub fn set_auto_take_back(&self, enabled: bool) {
@@ -520,23 +531,31 @@ impl CameraRuntime {
     }
     /// The capture root formula the receiver uses: `canon(<document>/Capture)`, and none while the
     /// document is missing (P63 #27: uploads are answered 451 and nothing is filed or created).
+    /// NE20 (plan A2): while the binding names the app-owned root, that root, created when
+    /// missing ("the root exists or can be created" replaces the document's presence).
     fn capture_root_fn(&self) -> Arc<dyn Fn() -> Option<PathBuf> + Send + Sync> {
         let document = self.capture_root.clone();
+        let app_root = self.app_capture_root.clone();
         Arc::new(move || {
             let document = document.read().unwrap().clone();
-            if !document_present(&document) {
-                return None;
-            }
-            std::fs::canonicalize(document.join("Capture")).ok()
+            let app_root = app_root.read().unwrap().clone();
+            capture_folder_of(&document, app_root.as_deref())
         })
     }
-    /// The helper's Save-to-PC staging folder for the current document (R-I20).
+    /// The capture folder now (see [`capture_root_fn`]).
+    fn capture_folder(&self) -> Option<PathBuf> {
+        let document = self.capture_root.read().unwrap().clone();
+        let app_root = self.app_capture_root.read().unwrap().clone();
+        capture_folder_of(&document, app_root.as_deref())
+    }
+    /// The helper's Save-to-PC staging folder for the current document (R-I20). NE20 (plan A2):
+    /// under the app-owned root while it is used, so the ledger's rename stays on one volume.
     fn staging_for_document(&self) -> PathBuf {
-        self.capture_root
-            .read()
-            .unwrap()
-            .join("Capture/.incoming")
-            .join(format!("sdk-{}", self.run_id))
+        let incoming = match self.app_capture_root.read().unwrap().clone() {
+            Some(root) => root.join(".incoming"),
+            None => self.capture_root.read().unwrap().join("Capture/.incoming"),
+        };
+        incoming.join(format!("sdk-{}", self.run_id))
     }
     /// P63 #27/#28, once per `DOCUMENT_CHECK_EVERY`: the header and Health name a missing session
     /// chosen in Settings; a helper deferred for a missing document starts once it is there; a
@@ -551,13 +570,20 @@ impl CameraRuntime {
             *checked = Some(std::time::Instant::now());
         }
         let document = self.capture_root.read().unwrap().clone();
-        let present = document_present(&document);
+        let app_root = self.app_capture_root.read().unwrap().is_some();
+        // NE20 (plan A2): with the app-owned root, "present" is "the root exists or can be
+        // created"; the Capture One session is not looked for.
+        let present = if app_root {
+            self.capture_folder().is_some()
+        } else {
+            document_present(&document)
+        };
         let configured = self
             .binding
             .read()
             .unwrap()
             .as_ref()
-            .map(|b| (b.document_configured, b.health.clone()));
+            .map(|b| (b.document_configured && !app_root, b.health.clone()));
         if let Some((true, health)) = &configured {
             if present {
                 health.clear("document_missing");
@@ -687,6 +713,7 @@ impl CameraRuntime {
         let capture_root = binding.capture_root.clone();
         let health = binding.health.clone();
         *self.capture_root.write().unwrap() = capture_root;
+        *self.app_capture_root.write().unwrap() = binding.app_capture_root.clone();
         *self.document_checked.lock().unwrap() = None;
         // §6.11 Runtime (b): the ledger over the new store, sharing the process-wide worker lock;
         // pending rows are recovered under that lock before anything new arrives.
@@ -831,7 +858,7 @@ impl CameraRuntime {
         // reuse it, a document change moves it (P63 #28). A missing document gets no folder: the
         // helper starts once the document is there (P63 #27).
         let staging = self.staging_for_document();
-        if !document_present(&self.capture_root.read().unwrap()) {
+        if self.capture_folder().is_none() {
             tracing::warn!("camera helper waits: the Capture One session is missing");
             self.spawn_deferred.store(true, Ordering::SeqCst);
             return false;
@@ -1430,5 +1457,26 @@ impl CameraRuntime {
 impl Drop for CameraRuntime {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+/// NE20 (plan A2): the receiver's and the ledger's capture root: the app-owned root (created when
+/// missing) while one is given, else `canon(<document>/Capture)` while the Capture One session is
+/// there (P63 #27).
+fn capture_folder_of(
+    document: &std::path::Path,
+    app_root: Option<&std::path::Path>,
+) -> Option<PathBuf> {
+    match app_root {
+        Some(root) => {
+            fs::create_dir_all(root).ok()?;
+            fs::canonicalize(root).ok()
+        }
+        None => {
+            if !document_present(document) {
+                return None;
+            }
+            fs::canonicalize(document.join("Capture")).ok()
+        }
     }
 }

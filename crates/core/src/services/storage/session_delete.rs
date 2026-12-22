@@ -187,7 +187,8 @@ impl StorageService {
                 {
                     outcome.files_trashed += 1;
                 }
-                let capture = self.capture_root().join(&item.folder_key);
+                // NE20: the folder in the capture root that holds it.
+                let capture = self.root_holding(&item.folder_key).join(&item.folder_key);
                 if only_capture_one_data(&capture) {
                     match trash.trash(&capture) {
                         Ok(moved) => outcome.folder_trashed = moved,
@@ -248,7 +249,8 @@ impl StorageService {
         session_id: i64,
         photos: &[crate::domain::photo::Photo],
     ) -> Result<Vec<PathBuf>> {
-        let root = self.capture_root();
+        // NE20 (MC-ND14 §6): a RAW inside any capture root of the list.
+        let roots = self.capture_roots();
         let mut raws: Vec<String> = Vec::new();
         let mut hashes: HashSet<String> = HashSet::new();
         let mut out: Vec<PathBuf> = Vec::new();
@@ -270,7 +272,8 @@ impl StorageService {
                 continue;
             }
             let raw = Path::new(&photo.raw_path);
-            if !super::resolved(raw).starts_with(&root) {
+            let resolved = super::resolved(raw);
+            if !roots.iter().any(|root| resolved.starts_with(root)) {
                 tracing::warn!(
                     raw = photo.raw_path,
                     "session.delete RAW kept: outside the capture folder"

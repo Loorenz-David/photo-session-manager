@@ -65,7 +65,7 @@ use psm_core::{
         camera::CameraService,
         composition::CompositionService,
         conversations::{ConversationsLane, ConversationsService},
-        editing_events::EditingEventsDispatcher,
+        editing_events::{EditingEventsDispatcher, EditingNeeded},
         editing_startup::EditingStartup,
         export::{ExportRender, ExportService},
         health::HealthService,
@@ -166,6 +166,10 @@ pub struct App {
     /// H1 (10H): remote items' records and their background reads; always present (H6: without a
     /// commerce integration every item is local and nothing is read).
     pub remote: Arc<RemoteItems>,
+    /// NE20 (MC-ND14 §5, plan Task 4): whether Capture One was in the app's path when this build
+    /// opened (`DevelopService::editing_needed`); the editing start-up runs only then (A12: a flip
+    /// while the app runs takes effect at the next launch).
+    pub editing_needed: bool,
     scripting: Arc<dyn CaptureOneScripting>,
     lanes: Lanes,
     run_startup: bool,
@@ -233,6 +237,10 @@ pub struct AppHandles {
     pub nudge_running: bool,
     /// KV1 (CR28): the kept views (read only by the serve points of KV4).
     pub kept: Arc<kept::KeptViews>,
+    /// NE20: the develop service (sources, `editing_needed`).
+    pub develop_service: Arc<psm_core::services::develop::DevelopService>,
+    /// NE20: see [`App::editing_needed`].
+    pub editing_needed: bool,
 }
 
 /// The Capture One scripting lanes and what guards them, created once per app process in
@@ -334,6 +342,15 @@ impl SettingsSetContext {
         if let Some(conversations) = patch.get("conversations") {
             conversations::validate_patch(conversations)?;
         }
+        // NE20 (plan A11, PC-8): the capture folder is refused inside the data directory or when
+        // Session Manager cannot write to it; nothing is saved then.
+        if let Some(root) = patch
+            .get("capture")
+            .and_then(|capture| capture.get("root"))
+            .and_then(|root| root.as_str())
+        {
+            check_capture_root(&self.paths, std::path::Path::new(root))?;
+        }
         let mut migrated_patch = patch.clone();
         if let Some(illustrator) = patch.get("illustrator") {
             migrated_patch["illustrator"] = psm_research::illustrator::config::migrate_patch(
@@ -398,6 +415,8 @@ impl SettingsSetContext {
             // NE4 (MC-ND15 §5): the develop service reads the switch; the lane stays warm.
             "development",
             "studio",
+            // NE20 (plan A11): the capture folder takes effect at the next launch.
+            "capture",
         ] {
             a[key] = serde_json::Value::Null;
             b[key] = serde_json::Value::Null;
@@ -614,10 +633,13 @@ impl AppHandles {
         self.events.requests()
     }
     pub fn health_check(&self) -> Result<psm_core::domain::HealthReport> {
-        {
+        // NE20 (plan A3): Health re-runs the editing start-up only while Capture One is in the
+        // app's path for this build.
+        if self.editing_needed {
             // A20: the Health page checks recipes and hooks in full, even when this Capture One
             // run already verified them (switches skip that).
             self.editing.recheck_next();
+            let remember = remember_capture_one_root(&self.paths);
             if let Err(error) = (EditingStartup {
                 provider: self.editing.as_ref(),
                 store: self.store.as_ref(),
@@ -625,11 +647,14 @@ impl AppHandles {
                 provision: &self.provision,
                 camera: Some(self.camera.as_ref()),
                 follow: Some(self.follow.as_ref()),
+                remember_root: Some(&remember),
             })
             .run()
             {
                 tracing::warn!(%error, "health: editing checks failed");
             }
+        }
+        {
             if let Err(error) =
                 CameraService::new(self.camera.as_ref(), self.health.as_ref()).status()
             {
@@ -665,6 +690,14 @@ impl AppHandles {
         shown["default_document_id"] = serde_json::Value::String(
             self.settings
                 .default_document_id(&self.paths)
+                .to_string_lossy()
+                .into_owned(),
+        );
+        // NE20 (PC-8): the app-owned capture folder as saved (else the default); a change takes
+        // effect at the next launch (plan A11).
+        shown["effective_capture_root"] = serde_json::Value::String(
+            self.settings
+                .effective_capture_root(&self.paths)
                 .to_string_lossy()
                 .into_owned(),
         );
@@ -777,6 +810,8 @@ impl App {
             hooks_compiled: self.hooks_compiled,
             nudge_running: self.nudge_port() != 0,
             kept: self.kept.clone(),
+            develop_service: self.develop_service.clone(),
+            editing_needed: self.editing_needed,
         }
     }
     pub fn open(paths: AppPaths) -> Result<Self> {
@@ -1123,6 +1158,65 @@ impl App {
         let develop_hook: std::sync::Weak<dyn psm_core::services::history::DevelopHook> =
             Arc::downgrade(&develop_service) as _;
         history.set_develop_hook(develop_hook);
+        // NE20 (MC-ND14 §5, plan Task 1, A12): read once at open; the editing start-up, Take the
+        // camera back and Health's re-run follow this build's answer (a flip while the app runs
+        // takes effect at the next launch). Arrivals, colour tags, events and switches ask live.
+        let editing_needed = develop_service.editing_needed();
+        if editing_needed {
+            tracing::info!(
+                target: "psm::develop",
+                "editing.needed source={} unpinned_capture_one={}",
+                develop_service.source().as_str(),
+                develop_service.unpinned_capture_one()
+            );
+        } else {
+            tracing::info!(target: "psm::develop", "editing.skipped reason=not_needed");
+        }
+        let needed_now: EditingNeeded = {
+            let develop = Arc::downgrade(&develop_service);
+            Arc::new(move || {
+                develop
+                    .upgrade()
+                    .is_none_or(|develop| develop.editing_needed())
+            })
+        };
+        // NE20 (MC-ND14 §6, plan A2, A6): the app-owned capture root (created on first use) and
+        // the Capture One root as last inspected (else the document formula), never asked of
+        // Capture One here.
+        let app_capture_root = settings.effective_capture_root(&paths);
+        let capture_one_root = remembered_capture_one_root(&paths, &settings);
+        let capture_roots_list: psm_core::services::arrival::CaptureRootsFn = {
+            let app_root = app_capture_root.clone();
+            let capture_one_root = capture_one_root.clone();
+            let store = store.clone();
+            Arc::new(move || {
+                // Not created here: the first file filed or imported creates it.
+                let existing = std::fs::canonicalize(&app_root).ok();
+                if editing_needed {
+                    // Capture One in the path: its root is listed (as remembered, else the
+                    // document formula); the app-owned root once it exists. The filing root of
+                    // before NE20 is added by the arrival service.
+                    let capture_one_root = capture_one_root
+                        .as_ref()
+                        .map(|root| std::fs::canonicalize(root).unwrap_or_else(|_| root.clone()));
+                    return Ok(match (existing, capture_one_root) {
+                        (Some(app_root), c1) => psm_core::services::arrival::capture_roots(
+                            &app_root,
+                            c1.as_deref(),
+                            true,
+                        ),
+                        (None, c1) => c1.into_iter().collect(),
+                    });
+                }
+                let app_root = existing.unwrap_or_else(|| app_root.clone());
+                let kept = kept_capture_one_root(store.as_ref(), capture_one_root.as_deref())?;
+                Ok(psm_core::services::arrival::capture_roots(
+                    &app_root,
+                    kept.as_deref(),
+                    kept.is_some(),
+                ))
+            })
+        };
         // NE12 (MC-ND14 §5): Health hides the Capture One entries while no photo needs it.
         let shown = Arc::downgrade(&develop_service);
         health.set_capture_one_shown(Arc::new(move || {
@@ -1150,17 +1244,27 @@ impl App {
             arrival.with_follow(follow.clone(), direct_camera)
         };
         // R-I28: the direct adapter's capture root is the receiver's document formula.
-        let arrival = Arc::new(if direct_camera {
-            let document = settings.effective_document_id(&paths);
-            arrival.with_capture_root(Arc::new(move || {
-                Ok(std::fs::canonicalize(document.join("Capture"))?)
-            }))
-        } else {
+        // NE20 (MC-ND14 §6, plan A2): while Capture One is not in the app's path, new files are
+        // filed under the app-owned root and every root of the list is scanned and watched.
+        let arrival = Arc::new(if !editing_needed {
+            let app_root = app_capture_root.clone();
             arrival
+                .with_capture_root(Arc::new(move || create_capture_root(&app_root)))
+                .with_capture_roots(capture_roots_list.clone(), false)
+        } else if direct_camera {
+            let document = settings.effective_document_id(&paths);
+            arrival
+                .with_capture_root(Arc::new(move || {
+                    Ok(std::fs::canonicalize(document.join("Capture"))?)
+                }))
+                .with_capture_roots(capture_roots_list.clone(), true)
+        } else {
+            arrival.with_capture_roots(capture_roots_list.clone(), true)
         });
         spool.set_dispatcher(Arc::new(EditingEventsDispatcher {
             arrival: arrival.clone(),
             handler: previews.clone(),
+            needed: Some(needed_now.clone()),
         }))?;
         let nudge = NudgeServer::start(spool.clone(), store.clone())?;
         let hooks_compiled = editing::capture_one::hooks::compile_all(&paths, nudge.port()).is_ok();
@@ -1214,6 +1318,7 @@ impl App {
                 editing: editing.clone(),
                 store: store.clone(),
                 health: health.clone(),
+                needed: Some(needed_now.clone()),
             }),
         );
         runner.register(
@@ -1310,16 +1415,23 @@ impl App {
             let startup_camera = camera.clone();
             let startup_provision = provision.clone();
             let startup_follow = follow.clone();
+            let startup_paths = paths.clone();
             thread::spawn(move || {
-                let _ = (EditingStartup {
-                    provider: startup_editing.as_ref(),
-                    store: startup_store.as_ref(),
-                    health: startup_health.as_ref(),
-                    provision: &startup_provision,
-                    camera: Some(startup_camera.as_ref()),
-                    follow: Some(startup_follow.as_ref()),
-                })
-                .run();
+                // NE20 (plan Task 4, A3): no launch, provisioning, hook install or document check
+                // while Capture One is not in the app's path.
+                if editing_needed {
+                    let remember = remember_capture_one_root(&startup_paths);
+                    let _ = (EditingStartup {
+                        provider: startup_editing.as_ref(),
+                        store: startup_store.as_ref(),
+                        health: startup_health.as_ref(),
+                        provision: &startup_provision,
+                        camera: Some(startup_camera.as_ref()),
+                        follow: Some(startup_follow.as_ref()),
+                        remember_root: Some(&remember),
+                    })
+                    .run();
+                }
                 let _ =
                     CameraService::new(startup_camera.as_ref(), startup_health.as_ref()).status();
             });
@@ -1367,26 +1479,33 @@ impl App {
         let arrival_document = document_id.clone();
         let arrival_background = run_startup.then(|| {
             thread::spawn(move || {
-                let mut capture_watcher = arrival_thread
-                    .capture_root()
-                    .ok()
-                    .and_then(|root| FsWatcher::watch(&root).ok());
+                // NE20 (MC-ND14 §6): a watcher per capture root of the list.
+                let watch_roots = |arrival: &ArrivalService| -> Vec<_> {
+                    arrival
+                        .capture_roots()
+                        .map(|roots| {
+                            roots
+                                .iter()
+                                .filter_map(|root| FsWatcher::watch(root).ok())
+                                .collect()
+                        })
+                        .unwrap_or_default()
+                };
+                let mut capture_watchers = watch_roots(&arrival_thread);
                 let mut last_capture_retry = std::time::Instant::now() - Duration::from_secs(5);
                 while !arrival_stop.load(Ordering::Relaxed) {
-                    if !arrival_document.is_empty()
-                        && capture_watcher.is_none()
+                    if (!arrival_document.is_empty() || !editing_needed)
+                        && capture_watchers.is_empty()
                         && last_capture_retry.elapsed() >= Duration::from_secs(5)
                     {
                         last_capture_retry = std::time::Instant::now();
-                        if let Ok(root) = arrival_thread.capture_root()
-                            && let Ok(watcher) = FsWatcher::watch(&root)
-                        {
-                            capture_watcher = Some(watcher);
+                        capture_watchers = watch_roots(&arrival_thread);
+                        if !capture_watchers.is_empty() {
                             let _ = arrival_thread.scan();
                         }
                     }
                     let mut rescan = false;
-                    if let Some((_, rx)) = capture_watcher.as_mut() {
+                    for (_, rx) in capture_watchers.iter_mut() {
                         while let Ok(event) = rx.try_recv() {
                             if event.rescan {
                                 rescan = true;
@@ -1453,6 +1572,22 @@ impl App {
         } else {
             None
         };
+        // NE20 (plan A2): `.duplicates`, the free-space check and new folders use the app-owned
+        // root while Capture One is not in the app's path; the other roots of the list keep the
+        // folders and RAWs already there.
+        let (storage_root, other_capture_roots) = if editing_needed {
+            (
+                settings.effective_document_id(&paths).join("Capture"),
+                Vec::new(),
+            )
+        } else {
+            let kept = kept_capture_one_root(store.as_ref(), capture_one_root.as_deref())
+                .unwrap_or_else(|error| {
+                    tracing::warn!(%error, "capture one root not checked");
+                    None
+                });
+            (app_capture_root.clone(), kept.into_iter().collect())
+        };
         let storage = {
             let document = settings.effective_document_id(&paths);
             let disk = lanes.disk.clone();
@@ -1472,7 +1607,8 @@ impl App {
                     events.clone(),
                     export.clone(),
                     StorageLocations {
-                        capture_root: document.join("Capture"),
+                        capture_root: storage_root,
+                        other_capture_roots,
                         preview_exports: document.join("Output").join(PREVIEW_EXPORT_FOLDER),
                         preview_cache: paths.root.join("previews"),
                         masters: paths.root.join("masters"),
@@ -1591,13 +1727,18 @@ impl App {
         // the storage clean-up.
         // H3 (MC-H4.1, projection r0 L4): bring back asks the editor's document for the capture
         // root each time (a press; never the arrival service's cached answer).
-        let capture_root: psm_core::services::remote::CaptureRootSource = {
+        // NE20 (plan A5): while Capture One is not in the app's path, the app-owned root (a new
+        // item's folder); an item's existing folder stays in the root that holds it.
+        let capture_root: psm_core::services::remote::CaptureRootSource = if editing_needed {
             let editing = editing.clone();
             Arc::new(move || {
                 Ok(std::fs::canonicalize(
                     editing.inspect_document()?.capture_root,
                 )?)
             })
+        } else {
+            let app_root = app_capture_root.clone();
+            Arc::new(move || create_capture_root(&app_root))
         };
         let remote = Arc::new(RemoteItems::new(
             store.clone(),
@@ -1611,6 +1752,33 @@ impl App {
             history.clone(),
             psm_core::mechanisms::remote::SEARCH_CACHE_LIMIT_BYTES,
         ));
+        // NE20 (plan A5): the roots a brought-back item's folder may already be in, and the
+        // folder sync only for a Capture One-sourced session while Capture One is needed.
+        if !editing_needed {
+            let roots = arrival.clone();
+            let develop = Arc::downgrade(&develop_service);
+            remote.set_bring_back_roots(psm_core::services::remote::BringBackRoots {
+                roots: Arc::new(move || roots.capture_roots().unwrap_or_default()),
+                sync_folder: Arc::new(move |session_id| {
+                    develop.upgrade().is_some_and(|develop| {
+                        develop.editing_needed()
+                            && develop.session_source(session_id)
+                                == psm_core::domain::develop::DevelopSource::CaptureOne
+                    })
+                }),
+            });
+        } else {
+            let develop = Arc::downgrade(&develop_service);
+            remote.set_bring_back_roots(psm_core::services::remote::BringBackRoots {
+                roots: Arc::new(Vec::new),
+                sync_folder: Arc::new(move |session_id| {
+                    develop.upgrade().is_none_or(|develop| {
+                        develop.session_source(session_id)
+                            == psm_core::domain::develop::DevelopSource::CaptureOne
+                    })
+                }),
+            });
+        }
         // H4 (MC-H3.6): a publish preview reads an `Unknown` item's pictures first.
         if let Some(publish) = &publish {
             publish.set_remote(remote.clone());
@@ -1725,6 +1893,8 @@ impl App {
                 .document_id
                 .as_deref()
                 .is_some_and(|id| !id.is_empty()),
+            app_capture_root: (!editing_needed).then(|| app_capture_root.clone()),
+            editing_needed,
         });
         let mut app = Self {
             paths,
@@ -1770,6 +1940,7 @@ impl App {
             work,
             labels,
             remote,
+            editing_needed,
             scripting,
             lanes,
             run_startup,
@@ -1823,7 +1994,14 @@ impl App {
     pub fn nudge_addr(&self) -> std::net::SocketAddr {
         self.nudge.addr()
     }
+    /// The editing start-up (launch, provisioning, hooks, document, capture folder); NE20 (plan
+    /// Task 4, A3): nothing while Capture One is not in the app's path for this build.
     pub fn startup(&self) -> Result<()> {
+        if !self.editing_needed {
+            tracing::info!(target: "psm::develop", "editing.skipped reason=not_needed");
+            return Ok(());
+        }
+        let remember = remember_capture_one_root(&self.paths);
         (EditingStartup {
             provider: self.editing.as_ref(),
             store: self.store.as_ref(),
@@ -1831,6 +2009,7 @@ impl App {
             provision: &self.provision,
             camera: Some(self.camera.as_ref()),
             follow: Some(self.follow.as_ref()),
+            remember_root: Some(&remember),
         })
         .run()
     }
@@ -2707,6 +2886,76 @@ fn png_size(path: &std::path::Path) -> Option<(u32, u32)> {
     let width = u32::from_be_bytes(head[16..20].try_into().ok()?);
     let height = u32::from_be_bytes(head[20..24].try_into().ok()?);
     Some((width, height))
+}
+
+/// NE20 (MC-ND14 §6, plan A2): the app-owned capture root, created on first use, canonical.
+fn create_capture_root(root: &std::path::Path) -> Result<std::path::PathBuf> {
+    std::fs::create_dir_all(root)?;
+    Ok(std::fs::canonicalize(root)?)
+}
+
+/// NE20 (plan A11, A14): refuses a capture folder inside the app's data directory
+/// (`CAPTURE_ROOT_IN_DATA`) or one Session Manager cannot write a file into
+/// (`CAPTURE_ROOT_NOT_WRITABLE`). Nothing is created or left behind.
+fn check_capture_root(paths: &AppPaths, root: &std::path::Path) -> Result<()> {
+    use psm_core::error::{CAPTURE_ROOT_IN_DATA, CAPTURE_ROOT_NOT_WRITABLE};
+    let canonical =
+        |path: &std::path::Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let root = canonical(root);
+    if root.starts_with(canonical(&paths.root)) {
+        return Err(psm_core::Error::CaptureRootRefused(
+            CAPTURE_ROOT_IN_DATA.into(),
+        ));
+    }
+    let probe = root.join(format!(".psm-write-check-{}", std::process::id()));
+    let writable = root.is_dir() && std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    if !writable {
+        return Err(psm_core::Error::CaptureRootRefused(
+            CAPTURE_ROOT_NOT_WRITABLE.into(),
+        ));
+    }
+    Ok(())
+}
+
+/// NE20 (MC-ND14 §6): the Capture One root (canonical) while a photo that is not cleared has
+/// its RAW there, else none.
+fn kept_capture_one_root(
+    store: &dyn psm_core::ports::store::Store,
+    root: Option<&std::path::Path>,
+) -> Result<Option<std::path::PathBuf>> {
+    let Some(root) = root.and_then(|root| std::fs::canonicalize(root).ok()) else {
+        return Ok(None);
+    };
+    Ok(psm_core::services::arrival::raws_kept_under(store, &root)?.then_some(root))
+}
+
+/// NE20 (plan A6): writes the Capture One capture root of a successful inspection to
+/// `<data>/capture_one_root` (only when it changed).
+fn remember_capture_one_root(paths: &AppPaths) -> impl Fn(&str) + use<> {
+    let file = paths.capture_one_root_file();
+    move |root: &str| {
+        if std::fs::read_to_string(&file).is_ok_and(|kept| kept.trim() == root) {
+            return;
+        }
+        if let Err(error) = std::fs::write(&file, root) {
+            tracing::warn!(%error, "capture one root not remembered");
+        }
+    }
+}
+
+/// NE20 (plan A6): the Capture One capture root as last inspected, else the document formula
+/// `<document>/Capture`; never asked of Capture One.
+fn remembered_capture_one_root(
+    paths: &AppPaths,
+    settings: &Settings,
+) -> Option<std::path::PathBuf> {
+    std::fs::read_to_string(paths.capture_one_root_file())
+        .ok()
+        .map(|kept| kept.trim().to_owned())
+        .filter(|kept| !kept.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| Some(settings.effective_document_id(paths).join("Capture")))
 }
 
 #[cfg(test)]

@@ -52,6 +52,13 @@ pub struct ArrivalService {
     /// 10E R-I28: with the direct camera adapter the capture root comes from the receiver's
     /// formula (`canon(<document>/Capture)`) instead of the editing provider.
     capture_root_source: Option<CaptureRootFn>,
+    /// NE20 (MC-ND14 §6): the capture roots scanned and watched, the first being the root new
+    /// files are filed under; without it, the one capture root.
+    capture_roots_source: Option<CaptureRootsFn>,
+    /// NE20: whether the filing root (`capture_root`, as before NE20) is added to the list when
+    /// it is not in it (while Capture One is in the app's path).
+    capture_roots_with_filing: bool,
+    capture_roots_cache: Mutex<Option<Vec<PathBuf>>>,
     follow: Option<std::sync::Arc<dyn ArrivalFollow>>,
     follow_capture: bool,
     pending: Mutex<HashMap<PathBuf, Pending>>,
@@ -60,6 +67,59 @@ pub struct ArrivalService {
 }
 
 pub type CaptureRootFn = std::sync::Arc<dyn Fn() -> Result<PathBuf> + Send + Sync>;
+/// NE20 (MC-ND14 §6): the list of capture roots, in order (see [`capture_roots`]).
+pub type CaptureRootsFn = std::sync::Arc<dyn Fn() -> Result<Vec<PathBuf>> + Send + Sync>;
+
+/// NE20 (book `10M` MC-ND14 §6, plan A6): the capture roots, in order: the app-owned root, then
+/// the Capture One root while it is still needed (a photo that is not cleared has its RAW there,
+/// or Capture One is in the app's path). Paths are compared canonical (05A MC-1): the callers pass
+/// canonical paths, and a Capture One root equal to the app-owned root is listed once.
+pub fn capture_roots(
+    app_root: &Path,
+    capture_one_root: Option<&Path>,
+    capture_one_needed: bool,
+) -> Vec<PathBuf> {
+    let mut roots = vec![app_root.to_path_buf()];
+    if capture_one_needed
+        && let Some(root) = capture_one_root
+        && !roots.iter().any(|r| same_root(r, root))
+    {
+        roots.push(root.to_path_buf());
+    }
+    roots
+}
+
+fn same_root(a: &Path, b: &Path) -> bool {
+    let trim = |p: &Path| p.to_string_lossy().trim_end_matches('/').to_owned();
+    trim(a) == trim(b)
+}
+
+/// NE20 (MC-ND14 §6): whether a photo of a session that is not cleared has its RAW under `root`
+/// (`root` canonical). Read from the stored rows; no file and no provider is asked.
+pub fn raws_kept_under(store: &dyn Store, root: &Path) -> Result<bool> {
+    let cleared = store.cleared_sessions()?;
+    let mut sessions: Vec<i64> = store
+        .session_list_records()?
+        .iter()
+        .map(|record| record.session.session.id)
+        .collect();
+    sessions.push(1);
+    sessions.sort_unstable();
+    sessions.dedup();
+    for id in sessions {
+        if cleared.contains(&id) {
+            continue;
+        }
+        if store
+            .photos_in_session(id)?
+            .iter()
+            .any(|photo| Path::new(&photo.raw_path).starts_with(root))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
 
 impl ArrivalService {
     pub fn new(
@@ -80,6 +140,9 @@ impl ArrivalService {
             ),
             capture_root_cache: Mutex::new(None),
             capture_root_source: None,
+            capture_roots_source: None,
+            capture_roots_with_filing: false,
+            capture_roots_cache: Mutex::new(None),
             follow: None,
             follow_capture: false,
             pending: Mutex::new(HashMap::new()),
@@ -108,6 +171,13 @@ impl ArrivalService {
         self.capture_root_source = Some(source);
         self
     }
+    /// NE20 (MC-ND14 §6): the capture roots scanned and watched (read once every root exists,
+    /// then kept). With `with_filing`, the filing root is added when the list lacks it.
+    pub fn with_capture_roots(mut self, source: CaptureRootsFn, with_filing: bool) -> Self {
+        self.capture_roots_source = Some(source);
+        self.capture_roots_with_filing = with_filing;
+        self
+    }
     pub fn with_follow(
         mut self,
         follow: std::sync::Arc<dyn ArrivalFollow>,
@@ -132,15 +202,59 @@ impl ArrivalService {
         *cache = Some(root.clone());
         Ok(root)
     }
+    /// NE20 (MC-ND14 §6): the capture roots, in order (the one capture root without a list).
+    pub fn capture_roots(&self) -> Result<Vec<PathBuf>> {
+        let Some(source) = &self.capture_roots_source else {
+            return Ok(vec![self.capture_root()?]);
+        };
+        let mut cache = self
+            .capture_roots_cache
+            .lock()
+            .map_err(|e| crate::Error::InvalidData(e.to_string()))?;
+        if let Some(roots) = cache.as_ref() {
+            return Ok(roots.clone());
+        }
+        let mut roots = source()?;
+        let mut complete = true;
+        if self.capture_roots_with_filing {
+            drop(cache);
+            match self.capture_root() {
+                Ok(filing) if !roots.contains(&filing) => roots.push(filing),
+                Ok(_) => {}
+                Err(_) => complete = false,
+            }
+            cache = self
+                .capture_roots_cache
+                .lock()
+                .map_err(|e| crate::Error::InvalidData(e.to_string()))?;
+        }
+        // A root not created yet (the app-owned one before its first file) is not kept: its
+        // canonical path is only known once it exists.
+        if complete && roots.iter().all(|root| root.is_dir()) {
+            *cache = Some(roots.clone());
+        }
+        Ok(roots)
+    }
+    /// The root of the list `path` is under (the deepest one), else the first.
+    fn root_of(&self, path: &Path) -> Result<PathBuf> {
+        let roots = self.capture_roots()?;
+        Ok(roots
+            .iter()
+            .filter(|root| path.starts_with(root))
+            .max_by_key(|root| root.components().count())
+            .or(roots.first())
+            .cloned()
+            .unwrap_or_else(|| path.to_path_buf()))
+    }
     fn candidate(&self, path: &Path) -> Result<bool> {
         if !path.is_file() {
             return Ok(false);
         }
-        Ok(is_candidate(
-            Path::new(&canon(path)?),
-            &self.capture_root()?,
-            self.camera.raw_extensions(),
-        ))
+        let canonical = PathBuf::from(canon(path)?);
+        Ok(self
+            .capture_roots()?
+            .iter()
+            .any(|root| is_candidate(&canonical, root, self.camera.raw_extensions())))
     }
     pub fn on_hook_paths(&self, paths: &[String]) -> Result<()> {
         for path in paths {
@@ -155,21 +269,17 @@ impl ArrivalService {
         self.observe(path, "watcher")
     }
     pub fn scan(&self) -> Result<()> {
-        let root = self.capture_root()?;
         let mut candidates = Vec::new();
-        for entry in fs::read_dir(&root)? {
-            let entry = entry?;
-            if entry.file_type()?.is_dir() {
-                if entry.file_name().to_string_lossy().starts_with('.')
-                    || entry.file_name() == "CaptureOne"
-                {
-                    continue;
+        // NE20 (MC-ND14 §6, 05A MC-2): every root of the list; with several, one that cannot be
+        // read (not created yet, or gone) is logged and the others are still scanned.
+        let roots = self.capture_roots()?;
+        for (at, root) in roots.iter().enumerate() {
+            match Self::list_root(root, &mut candidates) {
+                Ok(()) => {}
+                Err(error) if roots.len() > 1 => {
+                    tracing::warn!(target: "psm::arrival", %error, "arrival.scan_skipped root={at}");
                 }
-                for file in fs::read_dir(entry.path())? {
-                    candidates.push(file?.path());
-                }
-            } else {
-                candidates.push(entry.path());
+                Err(error) => return Err(error),
             }
         }
         let mut first = Vec::new();
@@ -213,6 +323,24 @@ impl ArrivalService {
                         );
                     }
                 }
+            }
+        }
+        Ok(())
+    }
+    fn list_root(root: &Path, candidates: &mut Vec<PathBuf>) -> Result<()> {
+        for entry in fs::read_dir(root)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                if entry.file_name().to_string_lossy().starts_with('.')
+                    || entry.file_name() == "CaptureOne"
+                {
+                    continue;
+                }
+                for file in fs::read_dir(entry.path())? {
+                    candidates.push(file?.path());
+                }
+            } else {
+                candidates.push(entry.path());
             }
         }
         Ok(())
@@ -334,7 +462,7 @@ impl ArrivalService {
     }
     fn accept(&self, path: &Path, source: PhotoSource) -> Result<()> {
         let canonical = canon(path)?;
-        let root = self.capture_root()?;
+        let root = self.root_of(Path::new(&canonical))?;
         let parent = Path::new(&canonical)
             .parent()
             .expect("canonical file has parent")
@@ -540,4 +668,54 @@ pub fn folder_name(path: &str) -> String {
         .and_then(Path::file_name)
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod ne20_capture_roots {
+    use super::capture_roots;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn ne20_capture_roots_both_in_order_app_owned_first() {
+        assert_eq!(
+            capture_roots(
+                Path::new("/a/Capture"),
+                Some(Path::new("/c1/Capture")),
+                true
+            ),
+            vec![PathBuf::from("/a/Capture"), PathBuf::from("/c1/Capture")]
+        );
+    }
+
+    #[test]
+    fn ne20_capture_roots_capture_one_root_left_out_when_not_needed() {
+        assert_eq!(
+            capture_roots(
+                Path::new("/a/Capture"),
+                Some(Path::new("/c1/Capture")),
+                false
+            ),
+            vec![PathBuf::from("/a/Capture")]
+        );
+    }
+
+    #[test]
+    fn ne20_capture_roots_equal_roots_listed_once() {
+        assert_eq!(
+            capture_roots(
+                Path::new("/a/Capture"),
+                Some(Path::new("/a/Capture/")),
+                true
+            ),
+            vec![PathBuf::from("/a/Capture")]
+        );
+    }
+
+    #[test]
+    fn ne20_capture_roots_unknown_capture_one_root() {
+        assert_eq!(
+            capture_roots(Path::new("/a/Capture"), None, true),
+            vec![PathBuf::from("/a/Capture")]
+        );
+    }
 }

@@ -284,6 +284,16 @@ pub enum Pending {
 /// MC-H4.1: where the capture root is, asked at each bring back (never cached: a press).
 pub type CaptureRootSource = Arc<dyn Fn() -> Result<PathBuf> + Send + Sync>;
 
+/// NE20 (plan A5): what a bring back needs to know while Capture One leaves the default path:
+/// every capture root (the item's folder stays in the root that already holds it) and whether
+/// the editor is asked to list the folder for a session (`editing.sync_folder` only for a
+/// Capture One-sourced session while Capture One is needed).
+#[derive(Clone)]
+pub struct BringBackRoots {
+    pub roots: Arc<dyn Fn() -> Vec<PathBuf> + Send + Sync>,
+    pub sync_folder: Arc<dyn Fn(i64) -> bool + Send + Sync>,
+}
+
 pub struct RemoteItems {
     pub(super) store: Arc<dyn Store>,
     pub(super) commerce: Option<Arc<dyn CommerceAdapter>>,
@@ -317,6 +327,8 @@ pub struct RemoteItems {
     gone: Mutex<BTreeMap<i64, (String, BTreeSet<String>)>>,
     /// MC-H3.2: the sessions whose last first-open read failed (cleared by a successful read).
     check_failed: Mutex<HashSet<i64>>,
+    /// NE20 (plan A5): the capture roots and the folder-sync rule (`None`: as before NE20).
+    pub(super) retirement: Mutex<Option<BringBackRoots>>,
 }
 
 impl RemoteItems {
@@ -352,7 +364,13 @@ impl RemoteItems {
             refreshed: Mutex::new(HashMap::new()),
             gone: Mutex::new(BTreeMap::new()),
             check_failed: Mutex::new(HashSet::new()),
+            retirement: Mutex::new(None),
         }
+    }
+
+    /// NE20 (plan A5): installs the capture roots and the folder-sync rule of a bring back.
+    pub fn set_bring_back_roots(&self, roots: BringBackRoots) {
+        *self.retirement.lock().unwrap_or_else(|e| e.into_inner()) = Some(roots);
     }
 
     /// MC-H1.1: the row picture inputs of every session, in one read.

@@ -543,6 +543,9 @@ pub fn run(
     paths.create().map_err(io)?;
     let mut file_settings = Settings::open(&paths).map_err(io)?;
     file_settings.research = Some(settings);
+    // NE20 (N18): native is the default source; this scratch app's photos are rendered by its
+    // stand-in Capture One editor, so it says Capture One, as the test apps do (plan A1).
+    file_settings.development.source = psm_core::domain::develop::DevelopSource::CaptureOne;
     Settings::set(&paths, &file_settings).map_err(io)?;
 
     let secrets = Arc::new(MemorySecrets::default());

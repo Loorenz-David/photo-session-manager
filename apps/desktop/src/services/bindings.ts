@@ -1261,6 +1261,28 @@ export type CaptureResponse = {
 	capture_id: string,
 };
 
+/**
+ *  NE20 (MC-ND14 §6): `capture`, the app-owned capture root (`null` = the default,
+ *  `~/Pictures/Session Manager/Capture`). A change applies at the next launch.
+ */
+export type CaptureSettingsDto = CaptureSettingsDto_Serialize | CaptureSettingsDto_Deserialize;
+
+/**
+ *  NE20 (MC-ND14 §6): `capture`, the app-owned capture root (`null` = the default,
+ *  `~/Pictures/Session Manager/Capture`). A change applies at the next launch.
+ */
+export type CaptureSettingsDto_Deserialize = {
+	root?: string | null,
+};
+
+/**
+ *  NE20 (MC-ND14 §6): `capture`, the app-owned capture root (`null` = the default,
+ *  `~/Pictures/Session Manager/Capture`). A change applies at the next launch.
+ */
+export type CaptureSettingsDto_Serialize = {
+	root?: string,
+};
+
 export type CardLineDto = {
 	line_id: number,
 	name: string,
@@ -5545,6 +5567,10 @@ export type SettingsDto_Deserialize = {
 	development?: DevelopmentSettingsDto_Deserialize | null,
 	/**  SC8: `studio`, always present on read (the stored value or its defaults). */
 	studio?: StudioSettingsDto | null,
+	/**  NE20: `capture` as stored. */
+	capture?: CaptureSettingsDto_Deserialize | null,
+	/**  NE20: the app-owned capture root in effect (the stored one or the default). */
+	effective_capture_root?: string | null,
 };
 
 /**
@@ -5576,6 +5602,10 @@ export type SettingsDto_Serialize = {
 	development?: DevelopmentSettingsDto_Serialize,
 	/**  SC8: `studio`, always present on read (the stored value or its defaults). */
 	studio?: StudioSettingsDto,
+	/**  NE20: `capture` as stored. */
+	capture?: CaptureSettingsDto_Serialize,
+	/**  NE20: the app-owned capture root in effect (the stored one or the default). */
+	effective_capture_root?: string,
 };
 
 /**  A partial update: absent fields stay as stored. */
@@ -5600,6 +5630,8 @@ export type SettingsPatchDto_Deserialize = {
 	phone?: PhoneSettingsPatchDto_Deserialize | null,
 	development?: DevelopmentSettingsPatchDto_Deserialize | null,
 	studio?: StudioSettingsPatchDto_Deserialize | null,
+	/**  NE20: refused (`capture_root_refused`) inside the app's data or when not writable. */
+	capture?: CaptureSettingsDto_Deserialize | null,
 };
 
 /**  A partial update: absent fields stay as stored. */
@@ -5621,6 +5653,8 @@ export type SettingsPatchDto_Serialize = {
 	phone?: PhoneSettingsPatchDto_Serialize,
 	development?: DevelopmentSettingsPatchDto_Serialize,
 	studio?: StudioSettingsPatchDto_Serialize,
+	/**  NE20: refused (`capture_root_refused`) inside the app's data or when not writable. */
+	capture?: CaptureSettingsDto_Serialize,
 };
 
 export type SetupAnswerDto = SetupAnswerDto_Serialize | SetupAnswerDto_Deserialize;

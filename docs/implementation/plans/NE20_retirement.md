@@ -8,7 +8,7 @@ depends_on: [SC12_beyond_the_edge_editors]
 ---
 # NE20 — Retirement of Capture One from the default path (book `10K` §Migration step 5, M-ND7; `10M` MC-ND14 §3, §5, §6)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-22, implement r1, codex: native by default; Capture One gated on `editing_needed`; capture roots as a list with the app-owned `capture.root`; Settings › Storage › Capture folder; 12 suite rows + 8 unit tests + 3 DOM tests; closing gate green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gates: the Tracker line of
 `plans/SC12_beyond_the_edge_editors.md` reads APPROVED; **and** the orchestrator has confirmed with the owner that
@@ -198,3 +198,21 @@ Source: `handoffs/reviewer/handoff_NE20_retirement_projection_r0.md`. Line numbe
   This is recorded as the reason.
 
 ## Review log
+
+- 2026-12-22 implement r1 (codex actor; Claude Opus 5.5, pipeline-implementer), **IMPLEMENTED**. Built: N18's default
+  (`DevelopSettings::default()` = native; the old `TestApp` constructors write `capture_one`, `without_editing()` writes no
+  key, A1/A10); `services::develop::editing_needed` (A4, four rows) as one predicate behind `capture_one_shown`; the build
+  snapshot `App.editing_needed` gating the open-time start-up, `App::startup`, Health's re-run and Take the camera back's
+  relaunch (A3, A12); live checks for provider events, `MirrorTag` (done, not retried; A8), session switches (a native
+  session never switches; A7), bring-back's `sync_folder` (A5) and Move photos' `sync_folder`; capture roots as a list
+  (`arrival::capture_roots`, A6) scanned and watched, the Capture One root remembered from the last inspection, the
+  app-owned root created on first use and used for filing, staging, `.duplicates`, free space and new remote folders (A2);
+  `capture.root` with `CaptureRootRefused` (A11); Settings › Storage › Capture folder; guide pages. Assumptions: the
+  remembered Capture One root is the file `<data>/capture_one_root` (Task 2 said the `settings` table; the Store port has
+  no key-value accessor and is not in Files); `editing.needed source=… unpinned_capture_one=<bool>` instead of
+  `photos=<n>` (the store answers existence only, A4 keeps `sqlite/develop.rs` untouched); the not-writable sentence
+  "Session Manager cannot write to that folder"; Unassigned follows the setting's source. Deviations (outside Files, each
+  needed): `crates/core/src/error.rs` (the A11 variant), `integrations/{session_switch.rs, session_delete.rs}` (pass the
+  develop service), `integrations/photo_files.rs` (the Move photos guard), `research-tool/src/accept.rs` (its scratch app
+  pins `capture_one` like A1, else four acceptance tests wait for native previews), `src-tauri/commands/settings.rs` +
+  bindings (the DTO fields). Handoff: `handoffs/implementer/handoff_NE20_retirement_implement_r1.md`.

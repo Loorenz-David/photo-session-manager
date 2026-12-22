@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
-import { saveSettings } from '@/services/settings';
+import { pickFolder, saveSettings } from '@/services/settings';
 import { setMinFreeGb, type Storage } from '@/services/storage';
 import { setRetentionDays } from '@/services/retention';
 
@@ -52,6 +52,7 @@ export function StorageSection() {
       <div className="health-row"><dt className="health-label">Masters</dt><dd className="health-detail">{formatBytes(storage.masters_bytes)}</dd></div>
     </dl>}
     {storage?.warning && <p role="status">{storage.warning}</p>}
+    <CaptureFolderSetting />
     <div className="flex flex-col gap-1">
       <label htmlFor="settings-min_free_gb">Minimum free space (GB)</label>
       <div className="flex gap-2">
@@ -63,6 +64,41 @@ export function StorageSection() {
     <RetentionSetting />
     <PrepareMastersSetting />
   </section>;
+}
+
+/**
+ * NE20 (MC-ND14 §6): the app-owned capture folder, where new sessions' folders and camera deliveries go while Capture One is
+ * not in the app's path. Change… picks a folder and saves `capture.root` once; the backend refuses a folder inside the app's
+ * own data or one it cannot write to (`capture_root_refused`), and its sentence is shown. Applies at the next launch.
+ */
+export function CaptureFolderSetting() {
+  const settings = useWindowQuery(reads.settings()).data;
+  const current = settings?.effective_capture_root ?? null;
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const change = async () => {
+    const root = await pickFolder('Capture folder');
+    if (!root) return;
+    setBusy(true);
+    setRefused(null);
+    try {
+      writeAnswer(qk.settings(), await saveSettings({ capture: { root } }));
+      toast.success('Capture folder changed');
+    } catch (error) {
+      const failure = error as { code?: string; message?: string };
+      if (failure.code === 'capture_root_refused') setRefused(failure.message ?? String(error));
+      else toast.error(`Not saved: ${failure.message ?? String(error)}`);
+    } finally { setBusy(false); }
+  };
+  return <div className="flex flex-col gap-1">
+    <span id="settings-capture_root">Capture folder</span>
+    <div className="flex items-center gap-2">
+      <span className="health-detail" aria-labelledby="settings-capture_root" data-testid="capture-folder-path">{current ?? '…'}</span>
+      <Button type="button" variant="outline" disabled={busy || !settings} onClick={() => void change()}>Change…</Button>
+    </div>
+    {refused && <p role="alert">{refused}</p>}
+    <p className="health-detail">New sessions&apos; folders and the camera&apos;s photos go here. Takes effect the next time Session Manager starts.</p>
+  </div>;
 }
 
 /**

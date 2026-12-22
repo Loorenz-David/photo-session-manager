@@ -10,11 +10,13 @@ summarises and points; it never replaces the authorities below. Keep it current 
    second-hand items on Shopify: shoot an item, sort and frame the photos, fill the product form,
    publish. Two Macs: a studio/dev Mac and a work Mac; no server, no accounts.
 2. A **Sony camera** delivers RAWs over Wi-Fi FTP or USB-C through a C++ helper process (the
-   *camera sidecar*, Sony SDK never in the repo) or through Capture One's tether.
+   *camera sidecar*, Sony SDK never in the repo) into the app's own capture folder (`capture.root`,
+   default `~/Pictures/Session Manager/Capture`), or through Capture One's tether.
 3. The app **develops RAWs itself** (book `10K`, from NE3) through its own engine behind ports: Apple's
-   RAW engine and Vision live only in `crates/apple-engine`. **Capture One** is the other development
-   source until it is retired (driven only through its AppleScript dictionary, `osascript`, JXA); a
-   Capture One photo is still framed (crop, turn, straighten, resize, JPEG encode) from its master.
+   RAW engine and Vision live only in `crates/apple-engine`; native is the default source (N18, NE20).
+   **Capture One** is an optional external editor for older sessions (driven only through its
+   AppleScript dictionary, `osascript`, JXA): it is started, provisioned and addressed only while
+   `editing_needed` holds (the setting says Capture One, or an unpinned photo is Capture One-sourced).
 4. **Shopify** (Admin GraphQL, custom app) receives product, gallery, metafields, damage report,
    inventory. Nothing is written without a recorded confirmation (H1).
 5. Everything platform-specific lives behind ports in adapters; core knows Item, Session, Photo,

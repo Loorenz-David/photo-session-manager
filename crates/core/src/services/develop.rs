@@ -67,6 +67,14 @@ use std::{
     },
 };
 
+/// NE20 (book `10M` MC-ND14 §5, `10K` §Migration step 5; plan A4): Capture One is in the app's
+/// path while the setting is `capture_one` or some photo that is not pinned is Capture
+/// One-sourced. While it is not, nothing at start-up, in a session switch, arrival, colour tag,
+/// export or publish calls the editing provider.
+pub fn editing_needed(setting_source: DevelopSource, unpinned_capture_one_photos: bool) -> bool {
+    setting_source == DevelopSource::CaptureOne || unpinned_capture_one_photos
+}
+
 /// The `develop_native` row's retry code while the photo's RAW hash is not computed yet (NE4
 /// projection L5): the analysis key needs it, so the row waits for the hash job.
 pub const HASH_PENDING: &str = "hash_pending";
@@ -263,18 +271,33 @@ impl DevelopService {
         *self.source.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// NE12 (MC-ND14 §5, projection L7): whether Health shows Capture One. Hidden only when the
-    /// setting is `native` and no photo that is not pinned is Capture One-sourced (so a default
-    /// install, even with an empty library, still shows it).
+    /// NE12 (MC-ND14 §5, projection L7): whether Health shows Capture One. NE20 (A4): the same
+    /// predicate as [`editing_needed`], one rule.
     pub fn capture_one_shown(&self) -> bool {
-        self.source() != DevelopSource::Native
-            || self
-                .develop
-                .unpinned_capture_one_exists()
-                .unwrap_or_else(|error| {
-                    tracing::warn!(%error, "capture one photos not counted");
-                    true
-                })
+        self.editing_needed()
+    }
+
+    /// NE20 (MC-ND14 §5, 10K §Migration step 5): whether Capture One is in the app's path now,
+    /// read from the saved setting and the photos (a count that cannot be read keeps it in).
+    pub fn editing_needed(&self) -> bool {
+        editing_needed(self.source(), self.unpinned_capture_one())
+    }
+
+    /// NE20 (plan A7): a session's stored development source (`capture_one` when unreadable).
+    pub fn session_source(&self, session_id: i64) -> DevelopSource {
+        self.develop
+            .session_source(session_id)
+            .unwrap_or(DevelopSource::CaptureOne)
+    }
+
+    /// Whether some photo that is not pinned is Capture One-sourced (`true` when unreadable).
+    pub fn unpinned_capture_one(&self) -> bool {
+        self.develop
+            .unpinned_capture_one_exists()
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "capture one photos not counted");
+                true
+            })
     }
 
     /// Settings' `(main_look, condition_look)` (MC-ND9 §1).
@@ -2741,5 +2764,32 @@ impl DevelopHook for DevelopService {
             at,
         )?;
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod ne20_editing_needed {
+    use super::editing_needed;
+    use crate::domain::develop::DevelopSource;
+
+    #[test]
+    fn ne20_c1_setting_capture_one_no_photos_is_needed() {
+        assert!(editing_needed(DevelopSource::CaptureOne, false));
+    }
+
+    #[test]
+    fn ne20_c1_setting_native_no_photos_is_not_needed() {
+        assert!(!editing_needed(DevelopSource::Native, false));
+    }
+
+    #[test]
+    fn ne20_c1_native_with_an_unpinned_capture_one_photo_is_needed() {
+        assert!(editing_needed(DevelopSource::Native, true));
+    }
+
+    #[test]
+    fn ne20_c1_native_with_only_pinned_capture_one_photos_is_not_needed() {
+        // Only pinned Capture One photos: the store's question "some unpinned one?" answers no.
+        assert!(!editing_needed(DevelopSource::Native, false));
     }
 }

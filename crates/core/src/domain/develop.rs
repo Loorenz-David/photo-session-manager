@@ -565,9 +565,11 @@ pub struct DevelopSettings {
 }
 
 impl Default for DevelopSettings {
+    /// N18 (owner 2026-12-21, NE20): native is the default source, also for a settings file
+    /// without the key; a file that says `capture_one` keeps it until the person switches.
     fn default() -> Self {
         Self {
-            source: DevelopSource::CaptureOne,
+            source: DevelopSource::Native,
             shadow_previews: true,
             main_look: None,
             condition_look: None,

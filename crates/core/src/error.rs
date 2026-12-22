@@ -234,7 +234,16 @@ pub enum Error {
     /// previous composition stays.
     #[error("Those four points do not form a usable rectangle")]
     PerspectiveInvalid,
+    /// NE20 (plan A11, PC-8): Settings › Storage's capture folder is refused: inside the app's
+    /// data directory ([`CAPTURE_ROOT_IN_DATA`]) or not writable ([`CAPTURE_ROOT_NOT_WRITABLE`]).
+    #[error("{0}")]
+    CaptureRootRefused(String),
 }
+
+/// NE20·C6 (plan A11): the refusal's text for a capture folder inside the app's data directory.
+pub const CAPTURE_ROOT_IN_DATA: &str = "Choose a folder outside Session Manager's own data";
+/// NE20 (plan A11, A14): the refusal's text for a capture folder Session Manager cannot write to.
+pub const CAPTURE_ROOT_NOT_WRITABLE: &str = "Session Manager cannot write to that folder";
 
 impl Error {
     /// The refusal's code and its data (the Mac's `CommandError {code, message, data}`; IA9's
@@ -399,6 +408,7 @@ impl Error {
             Error::LookInUse => "look_in_use",
             Error::CaptureOneNeeded => "capture_one_needed",
             Error::PerspectiveInvalid => "perspective_invalid",
+            Error::CaptureRootRefused(_) => "capture_root_refused",
         };
         (code, data)
     }

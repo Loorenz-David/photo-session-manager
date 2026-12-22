@@ -2,7 +2,7 @@
 
 Authorities: book `11_architecture_and_packaging.md` (layers), master plan §6 (names), the code.
 
-## Native development (NE1–NE18)
+## Native development (NE1–NE18; NE20: native by default, Capture One out of the path, see §Runtime flows › Capture One out of the path)
 
 `core/domain/develop.rs` holds photographic recipe values. A look, session, and photo each hold
 global, Subject, and Background controls; absent controls inherit, while an explicit default is
@@ -1087,7 +1087,7 @@ wrapper `services/search.ts`. Saved pages:
    scripts are compiled with that port (`hooks_compiled`); `spool.drain()` and `arrival.scan()`
    reconcile what arrived while the app was closed.
 5. With `run_startup` (false in tests that do not want it): the `EditingStartup` thread (ensure the
-   Capture One document, recipes, hooks; capture-folder switch), the commerce schema refresh thread,
+   Capture One document, recipes, hooks; capture-folder switch; only while `App.editing_needed`, NE20 below), the commerce schema refresh thread,
    the camera thread (`camera_runtime.tick`), the general background loop (jobs, previews, follow,
    periodic scan/drain), the publish, render, prepare-masters and storage threads.
 6. `camera_runtime.bind(AppBinding {…})` connects the runtime to this App; the Tauri `setup` installs
@@ -1095,6 +1095,33 @@ wrapper `services/search.ts`. Saved pages:
 7. A settings save that touches a runtime field builds a **new App** the same way (`App::prepare` →
    `PreparedSettings::Runtime`), transfers the event target, and shuts the old one down
    (`AppState::settings_set` in `src-tauri/src/state.rs`); the camera runtime, gate and lanes survive.
+
+### Capture One out of the path: `editing_needed` and the capture roots (NE20; book `10M` MC-ND14 §3, §5, §6)
+- **The predicate** `services::develop::editing_needed(setting_source, unpinned_capture_one_photos)` = the setting says
+  `capture_one` ∨ some photo that is not pinned is Capture One-sourced (`Store::unpinned_capture_one_exists`, which also
+  counts a photo without a develop row). `DevelopService::editing_needed()` reads it live; `capture_one_shown()` is the
+  same call (Health hides every `is_capture_one_code` entry while it is false).
+- **Snapshot at build** (`App.editing_needed`, logged `editing.needed …` / `editing.skipped reason=not_needed`): it gates
+  the open-time `EditingStartup` spawn, `App::startup()`, `health_check`'s re-run of the start-up and Take the camera back's
+  relaunch step (`direct/take_back.rs`). A flip while running takes effect at the next launch (plan A12).
+- **Live checks**: `EditingEventsDispatcher.needed` (provider events ignored, `editing.event_ignored`), `MirrorTag.needed`
+  (the job finishes without a call), `SessionService::editing_skipped` (a native session, or any session while not
+  needed, only moves the target: no `ensure`, no `set_capture_folder`; `capture_one.switch_skipped`), and bring-back's
+  `sync_folder` (`BringBackRoots`, only for a Capture One session while needed).
+- **Capture roots** (`arrival::capture_roots(app_root, capture_one_root, capture_one_needed)`; order [app-owned, Capture
+  One], deduped): the app-owned root is `capture.root` (default `~/Pictures/Session Manager/Capture`,
+  `Settings::effective_capture_root`), created on first use (a filed delivery, an import), never at open. The Capture One
+  root is the one remembered from the last successful inspection (`<data>/capture_one_root`, written by
+  `EditingStartup.remember_root`) else the document formula; it is never asked of Capture One. While not needed it is
+  listed only while a photo of an item that is not cleared has its RAW there (`arrival::raws_kept_under`). The arrival
+  service scans and the watcher watches every root (a failing root is skipped with `arrival.scan_skipped` when there are
+  several); a candidate is a RAW under any root, attributed by the root that holds it. While not needed the filing root
+  (ledger, camera runtime `capture_folder_of`, staging `<root>/.incoming/sdk-<run>`, storage's `.duplicates` and free
+  space, a remote item's new folder) is the app-owned root; existing session folders stay in the root that holds them
+  (`StorageLocations::root_holding`). A RAW never moves between roots.
+- **Setting** `capture.root` (`SettingsService`: an absolute path; `check_capture_root` at `settings_set` refuses a folder
+  inside the data directory or one it cannot write, `Error::CaptureRootRefused`, code `capture_root_refused`); applies at
+  the next launch; Settings › Storage › Capture folder (`CaptureFolderSetting`).
 
 ### Quit and process lifetime (CR18 QT1–QT5; book `11` "Updating to a new version" decision 1; `crates/integrations/src/quit.rs`)
 1. ⌘Q, the window's close and a **terminate signal** (`quit::on_terminate`, installed in the desktop's `setup`: the
@@ -1191,7 +1218,8 @@ startup, window focus and Capture One reopening. Each preview-state read is one 
 query per RAW).
 
 ### Arrival (book `06` §Arrival, `10A` MC-15/MC-19/MC-20, `10E` MC-32/MC-33)
-1. A RAW lands under the capture root `canon(<document folder>/Capture)`:
+1. A RAW lands under a capture root (NE20: the app-owned root while Capture One is not needed, see above; else
+   `canon(<document folder>/Capture)`):
    - **Direct camera, Wi-Fi**: camera → `psm_infra::ftp` receiver (user `sessionmanager`, port 2121,
      passive 50000–50009, private peers) → staged as `.incoming/.<name>.part`, hashed → `LedgerService`
      (`services/camera_ledger.rs`, rules in `mechanisms/capture_ledger.rs`) decides session and final
@@ -1500,7 +1528,8 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
 (`direct/take_back.rs`): preconditions (`camera_take_back_availability`: no arriving file, no expected
 photo, no running export/publish/preview render) → hold the `LaunchGate` → save the document → ask
 Capture One to **quit** (`jxa/quit.js`; never kill) → `usb-retry` to the sidecar and wait for the USB
-session → relaunch Capture One (`open -g -a`) → reopen the document → release the gate. While the gate
+session → relaunch Capture One (`open -g -a`) → reopen the document → release the gate (NE20: the relaunch
+step only while `editing_needed`). While the gate
 is held, every script in both lanes (`gate.rs`) is refused with `editor_launch_deferred`; `is_running`
 is answered from the process list. At app start `StartOrder` (`direct/start_order.rs`) delays the first
 Capture One launch until USB had its chance. `ownership.rs` names the holder (`ptpcamerad`, known programs).
@@ -1573,7 +1602,7 @@ set to the app clock and `evict` deletes the oldest files (name ascending on a t
 
 **Bring back (H3, MC-H4; `services/bring_back.rs`, `impl RemoteItems`).** `RemoteItems::bring_back(session_id)`
 (`RemoteItems::new` also takes `editing`, a `capture_root` closure and `history`; `App::build` passes a closure that calls
-`editing.inspect_document()` and canonicalizes its capture root, **uncached**): (1) preconditions in order: an
+`editing.inspect_document()` and canonicalizes its capture root, **uncached**; NE20: while Capture One is not needed, the app-owned root instead, and the pictures go into the root that already holds the item's folder): (1) preconditions in order: an
 integration (`NoIntegration`), state `Remote(_)` (an `Unknown` item is read first with `ensure_record`) else `NotRemote`,
 no bring back of the session running (in-memory mark with its progress, `bring_back_progress`; cleared on every exit;
 `BringBackRunning`), the latest publish not in held/prepare/upload/update/describe, the capture root known, no record
@@ -2502,7 +2531,7 @@ served by `jobs_kind_due` / `jobs_due`) runs inside `timing::scope_slow("job_cla
 |---|---|
 | `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `quick/<exposure id>.jpg` (CR14: the live frame
 kept at an exposure, at most 24 h) · `previews/remote/<item id>/cover-<12 hex of sha256(media id)>.jpg` (H2: a remote item's row picture, 320 px, one per item) · `previews/remote/search/<16 hex of sha256(url without query)>.jpg` (H2: shop search pictures, 160 px, at most 200 MB, oldest first) · `previews/archived/<item id>/<role>-<NN>-<12 hex>.jpg` (P62: 1600 px remote pictures) |
-| Under the capture root (`<document folder>/Capture`) | item folders by `folder_key`; `.incoming/` (FTP parts, `sdk-<run>/`); `.duplicates/`; Capture One's own `CaptureOne/` and `Output/_session_manager/` |
+| Under a capture root (the app-owned `capture.root`, default `~/Pictures/Session Manager/Capture`; the Capture One root `<document folder>/Capture`; NE20) | item folders by `folder_key`; `.incoming/` (FTP parts, `sdk-<run>/`); `.duplicates/`; Capture One's own `CaptureOne/` and `Output/_session_manager/` |
 | SQLite schema | `crates/infra/src/sqlite/migrations/001_init.sql … 020_remote_items.sql`, applied by `rusqlite_migration` at `App::open`, then the idempotent `ensure` steps
 (`sqlite/ensure.rs`: `ensure_research_columns`; LV2 `ensure_live_columns` — `camera_exposures` and
 `photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`; CR14 `ensure_quick_pictures` — table

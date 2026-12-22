@@ -130,6 +130,9 @@ pub struct TakeBackService {
     pub(crate) clock: Arc<dyn Clock>,
     /// Process-wide: a second `run` while one is in progress is refused.
     pub(crate) running: Arc<AtomicBool>,
+    /// NE20 (plan A3): whether Capture One is in the app's path for this build; step 5 launches
+    /// it only then.
+    pub(crate) editing_needed: bool,
 }
 
 impl TakeBackService {
@@ -212,19 +215,25 @@ impl TakeBackService {
         // 4. Retry the USB session (naming a stuck camera service, P60 #25).
         let camera_held = self.retry_usb()?;
         // 5. Whatever step 4 gave: launch Capture One (permitted: no start-order wait), ensure,
-        //    front, capture folder — under the still-held gate.
-        gate.permit(|| {
-            EditingStartup {
-                provider: self.editing.as_ref(),
-                store: self.store.as_ref(),
-                health: self.health.as_ref(),
-                provision: &self.provision,
-                camera: Some(self.camera.as_ref()),
-                follow: None,
-            }
-            .run()
-        })
-        .map_err(|e| failed(5, e.to_string()))?;
+        //    front, capture folder — under the still-held gate. NE20 (plan A3): not while Capture
+        //    One is out of the app's path.
+        if self.editing_needed {
+            gate.permit(|| {
+                EditingStartup {
+                    provider: self.editing.as_ref(),
+                    store: self.store.as_ref(),
+                    health: self.health.as_ref(),
+                    provision: &self.provision,
+                    camera: Some(self.camera.as_ref()),
+                    follow: None,
+                    remember_root: None,
+                }
+                .run()
+            })
+            .map_err(|e| failed(5, e.to_string()))?;
+        } else {
+            tracing::info!(target: "psm::develop", "editing.skipped reason=not_needed step=take_back");
+        }
         // 6. Release.
         drop(gate);
         Ok(TakeBackReport {

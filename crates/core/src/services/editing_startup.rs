@@ -38,6 +38,9 @@ pub struct EditingStartup<'a> {
     /// direct adapter) a failed capture-folder step is `editor_not_following` (R-I33, P48 L12).
     pub camera: Option<&'a dyn CameraProvider>,
     pub follow: Option<&'a dyn ArrivalFollow>,
+    /// NE20 (plan A6): told the document's capture root after each successful inspection, so
+    /// the Capture One root can be scanned later without asking Capture One.
+    pub remember_root: Option<&'a dyn Fn(&str)>,
 }
 impl EditingStartup<'_> {
     pub fn run(&self) -> Result<()> {
@@ -53,6 +56,9 @@ impl EditingStartup<'_> {
             Ok(doc) => {
                 self.health.clear("document_not_open");
                 self.health.clear("document_not_session");
+                if let Some(remember) = self.remember_root {
+                    remember(&doc.capture_root);
+                }
                 doc
             }
             Err(e) => {

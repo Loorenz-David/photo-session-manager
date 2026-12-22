@@ -61,9 +61,23 @@ pub struct Settings {
     /// LV2 (`master_plan_live.md` §4.5): the phone server's switch and port.
     pub phone: PhoneSettings,
     pub tape: TapeSettings,
-    /// NE4 (master plan §4.7): `{source, shadow_previews}`; missing → `capture_one`, `true`.
+    /// NE4 (master plan §4.7): `{source, shadow_previews, main_look, condition_look}`; missing →
+    /// `native` (N18, NE20), `true`, none, none. A file that says `capture_one` keeps it.
     pub development: DevelopSettings,
     pub studio: StudioSettings,
+    /// NE20 (master plan §4.7, PC-8): `{"root": <path>}`, the app-owned capture folder; missing
+    /// or empty → `<home>/Pictures/Session Manager/Capture` (`effective_capture_root`).
+    pub capture: CaptureSettings,
+}
+
+/// NE20 (book `10M` MC-ND14 §6, master plan PC-8): `capture.root`, the app-owned capture root new
+/// sessions are filed under while Capture One is out of the path. A change takes effect at the
+/// next launch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CaptureSettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub root: Option<String>,
 }
 
 /// Changelog 45 (P65): `{"inventory_default": null | {"location_id", "location_name", "quantity"}}`.
@@ -123,6 +137,7 @@ impl Default for Settings {
             tape: TapeSettings::default(),
             development: DevelopSettings::default(),
             studio: StudioSettings::default(),
+            capture: CaptureSettings::default(),
         }
     }
 }
@@ -142,6 +157,15 @@ impl Settings {
     }
     pub fn default_document_id(&self, paths: &AppPaths) -> PathBuf {
         paths.home.join("Pictures/Session Manager")
+    }
+    /// NE20 (PC-8): `capture.root` when set, else the default app-owned capture root.
+    pub fn effective_capture_root(&self, paths: &AppPaths) -> PathBuf {
+        self.capture
+            .root
+            .as_deref()
+            .filter(|root| !root.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| paths.default_capture_root())
     }
     pub fn effective_document_id(&self, paths: &AppPaths) -> PathBuf {
         self.document_id

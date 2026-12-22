@@ -29,6 +29,9 @@ pub struct SessionsService<'a> {
     /// A16: the filing target was already claimed for this request (`claim_target`), so the
     /// switch does not set it again (an older request finishing late must not take it back).
     target_claimed: bool,
+    /// NE20 (MC-ND14 §3, plan Task 4, A7): the development sources and whether Capture One is
+    /// in the app's path; without it the switch behaves as before NE20.
+    develop: Option<&'a crate::services::develop::DevelopService>,
 }
 
 impl<'a> SessionsService<'a> {
@@ -45,7 +48,29 @@ impl<'a> SessionsService<'a> {
             events: None,
             remote: None,
             target_claimed: false,
+            develop: None,
         }
+    }
+
+    /// NE20 (plan A7): opening a native session, or any switch while Capture One is not in the
+    /// app's path, stores the filing target and calls nothing of the editing provider.
+    pub fn with_develop(mut self, develop: &'a crate::services::develop::DevelopService) -> Self {
+        self.develop = Some(develop);
+        self
+    }
+
+    /// NE20 (plan Task 4, A7): why a switch to `id` (None = Unassigned, which follows the
+    /// setting's source, R-N13) skips Capture One, if it does.
+    fn editing_skipped(&self, id: Option<i64>) -> Option<&'static str> {
+        let develop = self.develop?;
+        if !develop.editing_needed() {
+            return Some("not_needed");
+        }
+        let source = match id {
+            Some(id) => develop.session_source(id),
+            None => develop.source(),
+        };
+        (source == crate::domain::develop::DevelopSource::Native).then_some("native")
     }
 
     /// A16: the request's filing target was claimed before it waited for its turn.
@@ -258,6 +283,17 @@ impl<'a> SessionsService<'a> {
             );
             return Ok(());
         }
+        if let Some(reason) = self.editing_skipped(Some(id)) {
+            let session = self.store.session(id)?;
+            let item = self
+                .store
+                .item(session.session.item_id.ok_or(Error::DocumentNotSession)?)?;
+            tracing::info!(
+                target: "psm::capture_one",
+                "capture_one.switch_skipped request=\"open session {id}\" reason={reason}"
+            );
+            return self.set_target(Some(id), &item.folder_key);
+        }
         let editing = self.editing.ok_or(Error::DocumentNotOpen)?;
         let health = self.health.ok_or(Error::DocumentNotOpen)?;
         let session = self.store.session(id)?;
@@ -328,6 +364,13 @@ impl<'a> SessionsService<'a> {
     }
 
     pub fn deactivate(&self) -> Result<()> {
+        if let Some(reason) = self.editing_skipped(None) {
+            tracing::info!(
+                target: "psm::capture_one",
+                "capture_one.switch_skipped request=\"leave session\" reason={reason}"
+            );
+            return self.set_target(None, "_Unassigned");
+        }
         let editing = self.editing.ok_or(Error::DocumentNotOpen)?;
         let health = self.health.ok_or(Error::DocumentNotOpen)?;
         let from = self.store.active_session_id()?;

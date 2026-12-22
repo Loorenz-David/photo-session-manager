@@ -52,6 +52,15 @@ pub fn place(app: &AppHandles, sessions: &[i64]) -> FilesPlaced {
 /// Asks Capture One to re-read each folder. A folder Capture One has no collection for yet (a
 /// session never shot into) is found through the capture root's collection instead.
 fn sync(app: &AppHandles, folders: &[String]) {
+    // NE20 (MC-ND14 §3, §5): Capture One is not asked while no photo needs it.
+    if !app.develop_service.editing_needed() {
+        tracing::info!(
+            target: "psm::capture_one",
+            "capture_one.folder_sync_skipped reason=not_needed folders={}",
+            folders.len()
+        );
+        return;
+    }
     for folder in folders {
         let result =
             app.editing

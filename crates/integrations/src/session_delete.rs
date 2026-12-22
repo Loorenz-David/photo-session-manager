@@ -33,6 +33,8 @@ pub fn delete(app: &AppHandles, session_id: i64) -> Result<SessionDeleted> {
         let service = || {
             SessionsService::new(app.store.as_ref(), &SystemClock)
                 .with_editing(app.editing.as_ref(), app.health.as_ref(), &app.provision)
+                // NE20 (plan A7): leaving follows the setting's source.
+                .with_develop(app.develop_service.as_ref())
                 .with_camera(app.camera.as_ref())
                 .with_follow(app.follow.as_ref())
                 // LV3·C27: leaving the deleted session is announced (`ActiveSessionChanged`), so
