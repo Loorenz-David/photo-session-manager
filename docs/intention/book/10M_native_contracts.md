@@ -269,7 +269,7 @@ table gives its single outcome; a rect outside the valid region is refused.
 ## MC-ND14 — Development source per session and photo (deepens MC-ND4)
 
 1. **Stamping.** A new session stores `development_source` from the setting `development.source` at creation (missing →
-   `capture_one` until the owner switches, ND12). A photo stores the source of its session at arrival; the built-in
+   `capture_one` until the owner switches, ND12; **switched by N18, 2026-12-21: missing → `native`**). A photo stores the source of its session at arrival; the built-in
    Unassigned bucket has none, and each arrival there takes the setting's value at that moment (R-N13). Move and copy
    keep the photo's source.
 2. **Switching a session** (a person's action): every photo of it that is not `pinned` takes the new source (framings

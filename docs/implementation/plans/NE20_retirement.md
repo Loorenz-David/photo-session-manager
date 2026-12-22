@@ -2,7 +2,7 @@
 phase: NE20_retirement
 title: Retirement — capture roots as a list with an app-owned root for new sessions, and Capture One's provisioning, hooks, folder routing and colour tags out of the path of a native studio
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-22 AMENDMENTS_REQUIRED; L1–L17 folded as Amendments v2; no new round)
 implementer: default
 depends_on: [SC12_beyond_the_edge_editors]
 ---
@@ -124,5 +124,77 @@ bring_back.rs, photos.rs, remote.rs, review.rs, health.rs, develop.rs}`, `crates
 - Clean-up logging (SC6/SC7 notes) applies here too: `tracing::info!(target: "psm::develop", "editing.skipped reason=not_needed")`
   once at start-up when `editing_needed` is false, and `editing.needed photos=<n>` when it is true, so a log shows why
   Capture One was or was not started.
+
+## Amendments v2 (projection r0, 2026-12-22; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_NE20_retirement_projection_r0.md`. Line numbers there are the evidence; read them.
+
+- **A1 (L1) The default flip and the old suites.** (a) The existing `TestApp` constructors (`new`, `with_fake_document`,
+  `with_fake_shop`, `with_camera`, and any other that predates this phase) write `development.source = "capture_one"` into
+  the settings file they create, because those suites were written for Capture One. `without_editing()` writes no `development`
+  key. That makes C5(a) "unchanged test files, setting `capture_one`" true. (b) `crates/testkit/tests/suite/native/ne12_source.rs`
+  joins Files. NE12·C1's "missing key → capture_one" case is superseded by N18 and becomes "missing → native", with a comment
+  naming N18. Check `ne12_c8a_default_arrival…` the same way. (c) The master plan §4.7 is already updated (default native).
+  Fix the stale comment at `settings_file.rs:64`.
+- **A2 (L2) The direct camera's root.** Files gain `crates/integrations/src/camera/runtime.rs`,
+  `crates/integrations/src/camera/direct/take_back.rs`, `crates/core/src/services/storage.rs`,
+  `crates/core/src/services/storage/{photo_files.rs, session_delete.rs}`, `crates/core/src/mechanisms/{arrival.rs, capture_ledger.rs}`,
+  `crates/integrations/src/lib.rs`. Rule: while `editing_needed` is false, the runtime's capture root and the arrival root are the
+  app-owned root (`capture.root`). The `document_present` gate is replaced by "the root exists or can be created". Staging is
+  `<that root>/.incoming/sdk-<run>`, on the same volume as the destination, so the ledger's rename never crosses devices.
+  `StorageLocations.capture_root`, `.duplicates` and the free-space check use the app-owned root while `editing_needed` is false;
+  while it is true they behave as today. Arrival attribution (`is_candidate`) takes the list from `capture_roots`, not one root.
+  `without_editing()` creates **no** Capture One document folder and no `.cosessiondb`. That is now part of C2(a)'s Input, so the
+  row can fail.
+- **A3 (L3) Start-up must run in the rows.** `without_editing()` opens with `run_startup = true`. C5(b) uses
+  `restart_with_startup()`. Task 4's callers of `EditingStartup`, each following `editing_needed`: `App::startup()`, the open-time
+  spawn in `lib.rs`, `App::health_check` (Health re-runs it today: it must not while the flag is false), and Take the camera back
+  (`take_back.rs`, which skips the Capture One launch while the flag is false).
+- **A4 (L4, L5) One predicate, the book's wording.** `editing_needed` lives in `services::develop`, and `DevelopService::capture_one_shown`
+  becomes a call of it (one predicate). The **"item is not cleared" clause is dropped**: the book (MC-ND14 §5) says "some photo
+  that is not pinned is Capture One-sourced", and nothing more. C1 row 5 is deleted, leaving C1 with four rows.
+  `crates/infra/src/sqlite/develop.rs` is not touched. (Whether cleared items should stop counting is queued in `backlog.md` for
+  the owner.)
+- **A5 (L6) Bring-back and remote.** Brought-back pictures go into the root that already holds the item's folder, or the app-owned
+  root for a new item. `editing.sync_folder` runs only for a Capture One-sourced session while `editing_needed` is true. `remote.rs`'s
+  `capture_root` follows the same rule as A2. No new row: C2(a)'s empty provider list covers it, so C2(a)'s flow includes one
+  bring-back of a native item.
+- **A6 (L7) The Capture One root.** It is the remembered value of the last successful inspection, with a fallback to the document
+  formula `canon(<document>/Capture)`. It is never computed by calling the provider. `capture_roots(app_root, c1_root, c1_needed)`
+  dedupes by canonical path (05A MC-1) and keeps the order [app-owned, Capture One]. C3(b)'s fixture uses distinct paths, in this
+  order: one successful inspection, then `fail_all`, then restart.
+- **A7 (L8) Sessions.** Activating or deactivating a **native** session never calls the editing provider. That holds even while
+  `editing_needed` is true (MC-ND14 §3's spirit). Unassigned deliveries follow the setting's source (R-N13): the app-owned root
+  when native. A Capture One-sourced session behaves as today. Recorded reading: new session folders go under the app-owned root
+  when the session is native, and MC-ND14 §6's silence is read this way, consistent with Task 5 and the Tethering note.
+- **A8 (L9) Colour tags of pinned Capture One photos.** `crates/integrations/src/editing/capture_one/mirror.rs` joins Files.
+  `MirrorTag::run` finishes without a provider call while `editing_needed` is false, and the job is done, not retried. C2(a)'s
+  flow includes one pinned Capture One photo whose review changes, so the clause is observed.
+- **A9 (L10) C2(b) reworded:** "Health has no item for which `is_capture_one_code` is true (`health.rs:92`)". The hook clause is
+  dropped: C2(a)'s empty provider list already covers `set_hook`, and `hooks::compile_all` (osacompile, not Capture One) may stay.
+- **A10 (L11) `TestApp::without_editing()`** = the camera sidecar (direct camera) + the fake shop + scripting `fail_all` + no
+  Capture One document + export folder in the temp dir + camera ports 0, written to the settings file without a `development`
+  key. C-DEF reads "no `development` key in the settings file", not "no settings file".
+- **A11 (L12) `capture.root`.** It is added to `settings_file.rs::Settings` and to `SettingsService::set`'s accepted keys. The
+  refusal is a backend rule at `settings_set`. It needs a new `Error` variant appended (`CaptureRootRefused`, code
+  `capture_root_refused`) whose text is the row's sentence for the data-directory case. The not-writable text is delegated
+  (plain, one sentence). A change applies **at the next launch**, and the Settings line says so ("Takes effect the next time
+  Session Manager starts."). Add Rust row **NE20·C6(b)**: `settings_set` with a root inside the app data directory → that error;
+  with an unwritable path → refused; with a writable temp path → stored. The DOM half of C6(a) asserts the path shown, one
+  `settingsSet({capture:{root}})`, and the error text shown when the mocked call rejects with code `capture_root_refused`.
+  Picker: the existing `pickFolder`.
+- **A12 (L13) C3(d)'s exact outcome:** one photo row in session S (or in Unassigned) with source `capture_one` (or the setting's
+  source for Unassigned). The editing start-up does **not** run at once; it runs at the next launch (the delegated choice, decided
+  here: smallest). The row asserts that no start-up call was recorded.
+- **A13 (L14) C7(a) "mid-arrival":** a delivery filed by the ledger into the app-owned root (final path, `file_photo`) and not yet
+  taken in, then `kill_and_restart` (`run_startup = false`; the path under test is the open-time `arrival.scan()`).
+  `TestApp::file_photo` stages under the app-owned root when the app was built with `without_editing()`.
+- **A14 (L15) Delegated as well:** the not-writable text. The `.duplicates`, staging and live-versus-next-launch choices are
+  decided in A2 and A11.
+- **A15 (L16)** `10M` MC-ND14 §1 now carries the N18 pointer (changelog N18a). No semantic change.
+- **A16 (L17) Manual try-out step 0:** "Settings › Development source: choose **Native** if it does not already say so. A settings
+  file from before this build may still say Capture One." The narrative's "Choices made for you" must say this.
+- **A17 Criteria count:** 12 rows + C-DEF + C6(b) = 14, which is above flow §9's 8. The phase is kept whole on purpose: splitting
+  it leaves a build where native is the default but the camera still needs Capture One's folder (A2), and that build loses shots.
+  This is recorded as the reason.
 
 ## Review log

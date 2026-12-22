@@ -225,7 +225,8 @@ New columns: `sessions.development_source TEXT` (NE12); `compositions.perspectiv
 - `phone/studio.rs` (new, SC1): the phone routes of §4.8.
 
 ### 4.7 Settings keys (`settings.json`)
-- `development.source`: `"capture_one"` (default, also when missing) | `"native"` (MC-ND14 §1).
+- `development.source`: `"native"` (default, also when missing; N18, 2026-12-21) | `"capture_one"` (MC-ND14 §1). A file that
+  already says `"capture_one"` keeps it until the person switches.
 - `development.shadow_previews`: bool, default `true` (PC-2).
 - `development.main_look`, `development.condition_look`: look id or `null` (MC-ND9 §1).
 - `studio.registration.{min_features: 40, min_inliers: 40, min_inlier_ratio: 0.5, max_rms_px: 1.0, reproj_px: 2.0,

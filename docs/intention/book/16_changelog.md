@@ -1289,3 +1289,6 @@ One active." The owner shoots test sessions on the new build and starts real ses
 they want, so there is no production overlap. Native development is the default from the first build; NE20 (Capture
 One out of the default path, an app-owned capture folder) runs right after SC12 instead of waiting for two production
 weeks; M-ND3's A/B against Capture One no longer gates. 10K ND12 and §Migration exit amended. Status stays RATIFIED.
+
+N18a. **2026-12-22 — Text fold of N18 (no new decision).** `10M` MC-ND14 §1 gains the pointer "switched by N18: missing →
+`native`", which N18 had already decided but the contract text had not caught up with (NE20 projection r0 L16).

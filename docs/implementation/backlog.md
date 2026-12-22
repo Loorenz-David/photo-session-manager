@@ -698,3 +698,9 @@
   `e938195f` (stage bar still "Main 6 of 6" when the 1 s `waitFor` timed out); green alone 3/3 and on the third set run.
   SC12 touched no workspace code. Why: still unfixed since the "P35 → P33" row, and at 2 in 3 it can turn any runner stamp
   red (B4) at random; make `openWorkspace` wait for the default active photo on the stage before the test clicks.
+
+- **NE20 (2026-12-22), for the owner:** MC-ND14 §5 says Capture One stays needed while *any* unpinned photo is
+  Capture One-sourced, cleared items included. The plan follows the book (A4). If old, cleared Capture One items
+  should stop keeping Capture One in the path, that is a book change for the owner to ratify.
+- **NE20 (2026-12-22):** a change of the capture folder takes effect at the next launch (A11). Live re-watching is
+  possible later if it gets in the way.
