@@ -8,7 +8,7 @@ depends_on: [SC12_beyond_the_edge_editors]
 ---
 # NE20 — Retirement of Capture One from the default path (book `10K` §Migration step 5, M-ND7; `10M` MC-ND14 §3, §5, §6)
 
-**Tracker:** IMPLEMENTED (2026-12-22, implement r1, codex: native by default; Capture One gated on `editing_needed`; capture roots as a list with the app-owned `capture.root`; Settings › Storage › Capture folder; 12 suite rows + 8 unit tests + 3 DOM tests; closing gate green)
+**Tracker:** APPROVED (2026-12-22, opus, review r1 APPROVED_WITH_NOTES: perimeter = the 37 declared paths (`af347737`); ne20 12/12, ne12_source 15/15, core ne20 8/8, settings UI 490/490, clippy, fmt, typecheck green; implementer full-suite stamp stands (known sidecar load flake); every row has a boundary test that fails on a wrong outcome; H1–H8 hold; 5 backlog notes)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gates: the Tracker line of
 `plans/SC12_beyond_the_edge_editors.md` reads APPROVED; **and** the orchestrator has confirmed with the owner that
@@ -216,3 +216,26 @@ Source: `handoffs/reviewer/handoff_NE20_retirement_projection_r0.md`. Line numbe
   develop service), `integrations/photo_files.rs` (the Move photos guard), `research-tool/src/accept.rs` (its scratch app
   pins `capture_one` like A1, else four acceptance tests wait for native previews), `src-tauri/commands/settings.rs` +
   bindings (the DTO fields). Handoff: `handoffs/implementer/handoff_NE20_retirement_implement_r1.md`.
+
+- 2026-12-22 review r1 (opus, pipeline-reviewer), **APPROVED_WITH_NOTES**. Gate: Tracker IMPLEMENTED, `af347737` in the
+  log. Perimeter: `git show --stat af347737` = the handoff's 37 paths exactly (deviations outside Files each disclosed
+  and each needed: `error.rs`, `session_switch.rs`/`session_delete.rs`, `photo_files.rs`, `accept.rs`, the Tauri DTO +
+  bindings). Checks (reviewer run, code tree = `af347737`): `native::ne20_retirement::` 12/12, `native::ne12_source::`
+  15/15, `psm-core --lib ne20` 8/8, clippy `-D warnings` clean, fmt clean, typecheck clean, `vitest src/features/settings`
+  490/490; the implementer's full-suite stamp stands (first-run failures = the known sidecar "Bad file descriptor" load
+  family, re-run green; `u4_accept` fixed in `accept.rs`). Verified by reading: `editing_needed` is one predicate behind
+  `capture_one_shown` (A4); the build snapshot gates the open-time start-up, `App::startup`, Health's re-run and Take
+  back's step 5 (A3, A12); events, `MirrorTag` (done, no retry), session switches (A7), bring-back and Move photos'
+  `sync_folder` (A5) ask live; native photos never enqueue a colour tag (`enqueue_mirror_tag` `is_native`); capture roots
+  [app-owned, Capture One] deduped canonical, the Capture One root listed only while a non-cleared session holds a RAW
+  there, read from `<data>/capture_one_root` or the formula, never the provider (A6); the camera runtime, staging
+  (`<root>/.incoming/sdk-<run>`), `.duplicates`, free space and remote folders use the app-owned root while not needed
+  (A2); existing folders stay in the root that holds them (H2); `capture.root` refused in the data dir / unwritable with
+  `capture_root_refused` before anything is saved (A11); default `native` (N18) with the old constructors pinned to
+  `capture_one` (A1). Each row's test observes its outcome at its boundary and fails on a wrong one (C2(a) on any start-up,
+  switch or Health call and on a retried colour tag; C3(b)/(c) on the list; C6(b) on code + sentence + stored file).
+  H1–H8 hold (no RAW moved; no new Capture One concept in core beyond NE4's `DevelopSource`; logic in services). No
+  assumption contradicts the book; assumption 3 (app-owned root only while not needed) follows A2 but is narrower than
+  MC-ND14 §6, recorded as note 2. Notes (backlog, NE20 reviewer r1): fake `check_id` hides calls under `fail_all`;
+  app-owned root vs book while needed; C3(b) "opens (Original)" not observed; `deactivate` with tether + native; roots
+  query cost. Handoff: `handoffs/reviewer/handoff_NE20_retirement_review_r1.md`.

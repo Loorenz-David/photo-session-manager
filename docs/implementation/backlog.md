@@ -704,3 +704,30 @@
   should stop keeping Capture One in the path, that is a book change for the owner to ratify.
 - **NE20 (2026-12-22):** a change of the capture folder takes effect at the next launch (A11). Live re-watching is
   possible later if it gets in the way.
+
+- **NE20_retirement reviewer r1 (APPROVED_WITH_NOTES, 2026-12-22):** five notes. (1) **C2(a)'s empty provider list is
+  blind to every call that goes through the fake's `check_id`:** with `fail_all` (and no open document, A10),
+  `FakeCaptureOneScripting::check_id` returns before the op is pushed, so `sync_folder`, `set_captures`,
+  `set_current_collection`, `find_image`, `set_color_tag`, `process`, `save`, `apply_style`, `ensure_recipe`,
+  `recipe_exists` and `get_captures` are never recorded (`crates/testkit/src/fake_capture_one.rs` `check_id` and the ops
+  that call it first). C2(a) still fails on a start-up, a switch's ensure or Health (they begin with `editor_info`,
+  `launch`, `set_hook`, `document_info`, which record), and A8's colour tag is caught by the job status; but A5's
+  bring-back `sync_folder` (and Move photos' sync) cannot make it fail. Production was read and is gated correctly
+  (`lib.rs` `BringBackRoots.sync_folder`, `photo_files.rs::sync`). Why: the M-ND7 test is meant to be the guard against a
+  future ungated call; push the op before `check_id` in the fake (check the NE12 `fail_all` tests' expected lists).
+  (2) **The app-owned root is used only while `editing_needed` is false (A2), the book says unconditionally:** MC-ND14 §6
+  "new session folders go to the app-owned root". While an older unpinned Capture One photo keeps Capture One needed,
+  a new native session's folder and its direct-camera deliveries go to `<document>/Capture` (the arrival, runtime and
+  storage roots keep the pre-NE20 formula). On a default install the two are the same folder; with a chosen Capture One
+  document or a changed Capture folder they differ, and Settings › Storage's line "New sessions' folders and the
+  camera's photos go here" is then not true. Nothing is lost (the folder is scanned). Why: the owner is likely in this
+  state for a while (unpublished older photos are unpinned); orchestrator: fold A2's reading into the book or plan a
+  per-session-source filing root. (3) C3(b)'s "the old photo still opens (Original)" is asserted as "still in its session
+  view, RAW path and hash unchanged"; opening its Original is not observed. (4) `SessionsService::deactivate` asks the
+  source of Unassigned (the setting), not of the session being left: with the tether adapter, setting `native` and a
+  Capture One session active, leaving it does not move Capture One's capture folder, so tethered shots keep filing into
+  the left session's folder. Out of scope by the plan's Tethering note (tether studios keep `capture_one`), recorded so
+  it is not rediscovered. (5) `raws_kept_under` reads every session's photo rows (one query per session) each time the
+  roots list is computed uncached and once for Storage at open; fine at today's library size, worth one SQL query if
+  start-up time grows. Plus, for the orchestrator: the implementer's proposed `CLAUDE.md` Capture One sentence (handoff
+  §Proposed) awaits the owner's file edit.
