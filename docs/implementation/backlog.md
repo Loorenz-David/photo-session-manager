@@ -682,3 +682,14 @@
   SC12 touches the repair. (3) From the fix: a beyond-edge framing sent with `made_on` of another aspect is not
   ratio-fitted any more, so one off its locked ratio is refused rather than fitted. Why: SC12's editors send `made_on`;
   they should fit the ratio themselves or `refit_rect` should learn the allowance.
+- **SC12_beyond_the_edge_editors (review r1, 2026-12-22).** (1) **Framing tools outside the editor still fit inside the
+  photo** (copy/paste of a framing, Apply framing, the grid's Normal/Split toggle, the drawing's frame-editor paste: they
+  call `refit` without the allowance; the implementer disclosed it). Why: on a beyond-the-edge shot, pasting a framing
+  at −0.2 silently lands it at 0, which the owner may read as the paste "not working". (2) **C4(a) cannot tell an
+  allowance-aware `refit` from the old one** (with the allowance now 0 both give x 0); the "smaller allowance" case in
+  C1(a) (−0.2 → −0.1 at left 0.1) is what proves the allowance reaches `refit`. Why: if C4 is ever re-planned, a row with
+  a reduced but non-zero allowance is the discriminating input. (3) **The band hatch uses raw colours** (`#201e1d`,
+  `rgba(17,17,17,.12)`, `#f1f0ed`) as local tokens rather than `styles/tokens.css`. Why: master plan native §3 "Screens
+  use the app's tokens"; fold into tokens when the design pass touches Compose. (4) Pre-existing, disclosed: `refit` of
+  case row `v_i` (rect_too_small) returns a rect `validate` still calls too small by a float hair. Why: a Re-frame
+  proposal on such a photo would be refused by the Mac.

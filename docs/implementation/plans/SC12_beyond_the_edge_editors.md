@@ -8,7 +8,7 @@ depends_on: [SC10_plates_on_phone, SC11_beyond_the_edge]
 ---
 # SC12 — Beyond the edge in the editors (book `10L` §What the photographer gets 5, MC-SR6b, §Owed 2; `10M` MC-SR13 §2, §4)
 
-**Tracker:** IMPLEMENTED (2026-12-22, codex (Claude Opus 5.5, `implementer: opus`): both editors draw the band and clamp at the allowance, review proposal inside it, composed pictures show the outside part; new tests 53 (sc12 geometry 25, outside region 4, phone 24 incl. C1(b) rows) green; closing gate build, typecheck, `npm test` 386 files / 2 660 tests green; no Rust changed)
+**Tracker:** CHANGES_REQUESTED (2026-12-22, opus: review r1 — one B1: with an allowance on one side only, Centre on a framing wider than the photo sends a rect past the side without allowance, which the Mac refuses (`refit` `centre`); every criterion row otherwise holds; compose/phone/workspace 151 files / 1 195 tests and typecheck green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/SC10_plates_on_phone.md` and `plans/SC11_beyond_the_edge.md` read APPROVED.)
@@ -119,3 +119,17 @@ allowance — on `composition_cases.json`'s rows.
   position-refused rows. Copy/paste framing, Apply-to-selection and the grid's Normal/Split toggle (outside the
   editor) still re-fit with zero allowance (inside the photo). Backlog SC11 r2 notes 1–3 are Rust-side and outside this
   perimeter; the editors avoid them by assumption (2) and by sending `made_on` = the frame edited on.
+
+- 2026-12-22 review r1 (opus, pipeline-reviewer), **CHANGES_REQUESTED**. Perimeter: `a244822b` = the handoff's declared
+  list (plan Files minus `snapping.ts`, `phone/geometry.ts`, plus the three disclosed one-argument pass-throughs). Checks
+  (reviewer run, code tree `a244822b`): `npx vitest run src/features/compose src/phone src/features/workspace` 151 files /
+  1 195 tests green, `npm run typecheck` clean; the implementer's build + `npm test` stamp stands. Verified: C1(a)/(b)
+  (every validate row of the shared file, the clamp and the phone pan), C2(a)/(b), C3(a)–(c) through the machine, C4(a)
+  through Compose, C5(a)/(b) through the phone editor, C6(a) — each test observes the row's outcome and fails on the old
+  clamp; zero-allowance paths are the old arithmetic; band geometry is in turned-frame coordinates in both the stage and
+  `ComposedPicture`; H1–H8 hold; no assumption contradicts 10L/10M. **F1 (B1, route: production):** `refit.ts` `centre`
+  places the rect at `(1 − w) / 2` without the allowance's clamp; a framing zoomed out to w 1.3 on left allowance 0.3 /
+  right 0 is centred to x −0.15, x + w 1.15 → `validate` `rect_outside`, and the machine sends that save (reviewer probe
+  on a scratch test, deleted). Fix: clamp the centred rect into the extended frame (`clampRect(centred, allowance)`),
+  also in `shrinkInside`'s centred fallback; files `refit.ts`, `__tests__/sc12_geometry_allowance.test.ts`. Notes →
+  backlog (SC12 r1).
