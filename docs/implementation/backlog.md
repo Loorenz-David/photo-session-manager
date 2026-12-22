@@ -693,3 +693,8 @@
   use the app's tokens"; fold into tokens when the design pass touches Compose. (4) Pre-existing, disclosed: `refit` of
   case row `v_i` (rect_too_small) returns a rect `validate` still calls too small by a float hair. Why: a Re-frame
   proposal on such a photo would be refused by the Mac.
+- **SC12_beyond_the_edge_editors (re-review r2, 2026-12-22).** (1) **Suite flake, recurrence:** `p33_split_grid.test.tsx`
+  C4(d) failed in 2 of 3 reviewer runs of `npx vitest run src/features/compose src/phone src/features/workspace` on
+  `e938195f` (stage bar still "Main 6 of 6" when the 1 s `waitFor` timed out); green alone 3/3 and on the third set run.
+  SC12 touched no workspace code. Why: still unfixed since the "P35 → P33" row, and at 2 in 3 it can turn any runner stamp
+  red (B4) at random; make `openWorkspace` wait for the default active photo on the stage before the test clicks.

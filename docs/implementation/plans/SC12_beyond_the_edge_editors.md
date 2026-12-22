@@ -8,7 +8,7 @@ depends_on: [SC10_plates_on_phone, SC11_beyond_the_edge]
 ---
 # SC12 — Beyond the edge in the editors (book `10L` §What the photographer gets 5, MC-SR6b, §Owed 2; `10M` MC-SR13 §2, §4)
 
-**Tracker:** IMPLEMENTED (2026-12-22, fix 1, opus: F1 — Centre, and `shrinkInside`'s centred fallback, now clamp the centred rect into the frame extended by the allowance (`clampRect(centred, allowance)`), so a framing wider than the photo with an allowance on one side only stays accepted; one Centre case added to `sc12_geometry_allowance.test.ts`; compose/phone/workspace 151 files / 1 196 tests and typecheck green)
+**Tracker:** APPROVED (2026-12-22, re-review r2, opus: F1 resolved as corrected — Centre and `shrinkInside`'s centred fallback clamp into the allowance; perimeter `e938195f` = the 3 declared paths; compose/phone/workspace 151 files / 1 196 tests and typecheck green; APPROVED_WITH_NOTES, notes → backlog)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/SC10_plates_on_phone.md` and `plans/SC11_beyond_the_edge.md` read APPROVED.)
@@ -141,3 +141,17 @@ allowance — on `composition_cases.json`'s rows.
   0.3 / right 0, rect (−0.3, 0.15, 1.3, 0.7), Centre → x −0.3, right edge 1.0, `validate` accepts (the old split gave
   x −0.15 → `rect_outside`). Checks: the new file 26/26; `npx vitest run src/features/compose src/phone
   src/features/workspace` 151 files / 1 196 tests green; `npm run typecheck` clean. No Rust changed. Divergences: none.
+
+- 2026-12-22 re-review r2 (opus, pipeline-reviewer), **APPROVED_WITH_NOTES**. Perimeter: `git show --stat e938195f` =
+  `refit.ts`, `__tests__/sc12_geometry_allowance.test.ts`, this plan (Tracker + log): exactly F1's allowed files plus the
+  plan's own line; after it only runner prompt/handoff files. F1 resolved as corrected: `centre` and `shrinkInside`'s
+  centred fallback now pass the centred rect through `clampRect(…, allowance)` before the straighten shrink; `clampRect`
+  pulls x into `[−left, 1 + right − w]`, so w 1.3 on left 0.3 / right 0 stays at x −0.3; zero allowance with w ≤ 1 is
+  the old result; the fallback's stop check still terminates (the clamp is deterministic). The new case observes
+  `validate` on Centre's output and its x −0.3 / right edge 1.0, so the old even split (x −0.15) fails it. Flip keeps
+  `clampRect(flipped)` with no allowance (Assumption 2, settled r1). Phone `reframe.ts` has no centre path. Checks
+  (reviewer, code tree `e938195f`): `npx vitest run src/features/compose src/phone src/features/workspace` 151 / 1 196
+  green on the third run; the first two runs each failed only `p33_split_grid.test.tsx` C4(d) (1 s `waitFor`, stage bar
+  "Main 6 of 6"), the known pre-existing load flake (backlog P35 → P33, P37, P41, P45 rows), passing 3/3 alone; the fix
+  touches no workspace code. `npm run typecheck` clean. No Rust changed (no clippy/fmt/cargo). Triage: no blocking
+  item remains. Notes → backlog (SC12 r2).
