@@ -137,3 +137,17 @@ describe('SC12·C3 a drag with the photo\'s allowance (left 0.3)', () => {
     expect(saves(today.effects)[0].values.rect).toEqual(saved);
   });
 });
+
+describe('SC12·C1(a)/C3 Centre with the allowance on one side only (left 0.3, right 0)', () => {
+  it('a framing wider than the photo is centred as far as the allowance permits, never past the right edge', () => {
+    // Zoomed out past the photo's width: w 1.3 fills the photo plus the whole left allowance (accepted as it stands).
+    const values: CompositionValues = { ...composition(), rect: { x: -0.3, y: 0.15, w: 1.3, h: 0.7 } };
+    expect(validate(values, FRAME, LEFT_03)).toBeNull();
+    const centred = refit(values, { kind: 'centre' }, FRAME, LEFT_03);
+    // An even split of the overhang (x −0.15, right edge 1.15) would be refused as `rect_outside`; Centre sends an accepted save.
+    expect(validate(centred, FRAME, LEFT_03)).toBeNull();
+    near(centred.rect.x, -0.3);
+    near(centred.rect.x + centred.rect.w, 1.0);
+    near(centred.rect.y, 0.15);
+  });
+});

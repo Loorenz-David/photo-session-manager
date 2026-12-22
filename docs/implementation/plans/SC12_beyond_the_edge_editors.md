@@ -8,7 +8,7 @@ depends_on: [SC10_plates_on_phone, SC11_beyond_the_edge]
 ---
 # SC12 — Beyond the edge in the editors (book `10L` §What the photographer gets 5, MC-SR6b, §Owed 2; `10M` MC-SR13 §2, §4)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-22, opus: review r1 — one B1: with an allowance on one side only, Centre on a framing wider than the photo sends a rect past the side without allowance, which the Mac refuses (`refit` `centre`); every criterion row otherwise holds; compose/phone/workspace 151 files / 1 195 tests and typecheck green)
+**Tracker:** IMPLEMENTED (2026-12-22, fix 1, opus: F1 — Centre, and `shrinkInside`'s centred fallback, now clamp the centred rect into the frame extended by the allowance (`clampRect(centred, allowance)`), so a framing wider than the photo with an allowance on one side only stays accepted; one Centre case added to `sc12_geometry_allowance.test.ts`; compose/phone/workspace 151 files / 1 196 tests and typecheck green)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of
 `plans/SC10_plates_on_phone.md` and `plans/SC11_beyond_the_edge.md` read APPROVED.)
@@ -133,3 +133,11 @@ allowance — on `composition_cases.json`'s rows.
   on a scratch test, deleted). Fix: clamp the centred rect into the extended frame (`clampRect(centred, allowance)`),
   also in `shrinkInside`'s centred fallback; files `refit.ts`, `__tests__/sc12_geometry_allowance.test.ts`. Notes →
   backlog (SC12 r1).
+
+- 2026-12-22 fix 1 (opus, pipeline-implementer), **IMPLEMENTED**. F1: `refit.ts` `centre` places the rect at
+  `clampRect({ x: (1 − w) / 2, y: (1 − h) / 2 }, allowance)` before the straighten shrink, and `shrinkInside`'s centred
+  fallback does the same, so Centre centres as far as the allowance permits (zero allowance: a rect no wider than the
+  photo is already inside, so the old result). New case in `__tests__/sc12_geometry_allowance.test.ts`: allowance left
+  0.3 / right 0, rect (−0.3, 0.15, 1.3, 0.7), Centre → x −0.3, right edge 1.0, `validate` accepts (the old split gave
+  x −0.15 → `rect_outside`). Checks: the new file 26/26; `npx vitest run src/features/compose src/phone
+  src/features/workspace` 151 files / 1 196 tests green; `npm run typecheck` clean. No Rust changed. Divergences: none.

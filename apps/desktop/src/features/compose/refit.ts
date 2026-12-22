@@ -79,7 +79,8 @@ function shrinkInside(rect: Rect, turned: Frame, straighten: number, allowance: 
   if (straighten === 0 || insideAfterStraighten(rect, turned, straighten, allowance)) return rect;
   const minScale = Math.min(1, minSidePx(turned) / Math.min(rect.w * turned.w, rect.h * turned.h));
   if (!insideAfterStraighten(scaled(rect, minScale), turned, straighten, allowance)) {
-    const centred = { ...rect, x: (1 - rect.w) / 2, y: (1 - rect.h) / 2 };
+    // Centred as far as the allowance permits (SC12: a rect wider than the photo stays off a side without allowance).
+    const centred = clampRect({ ...rect, x: (1 - rect.w) / 2, y: (1 - rect.h) / 2 }, allowance);
     if (rect.x === centred.x && rect.y === centred.y) return scaled(rect, minScale);
     return shrinkInside(centred, turned, straighten, allowance);
   }
@@ -151,7 +152,8 @@ export function refit(values: CompositionValues, change: RefitChange, frame: Fra
       return { ...values, straighten: degrees, rect: shrinkInside(rect, turned, degrees, allowance) };
     }
     case 'centre': {
-      const centred = { ...rect, x: (1 - rect.w) / 2, y: (1 - rect.h) / 2 };
+      // Centred as far as the allowance permits: one side's allowance never pushes the rect past the other side.
+      const centred = clampRect({ ...rect, x: (1 - rect.w) / 2, y: (1 - rect.h) / 2 }, allowance);
       return { ...values, rect: shrinkInside(centred, turned, values.straighten ?? 0, allowance) };
     }
   }
