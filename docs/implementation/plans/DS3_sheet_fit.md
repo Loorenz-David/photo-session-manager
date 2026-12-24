@@ -7,7 +7,7 @@ depends_on: []
 ---
 # DS3 — The exact fit (book `08D` MC-DI8, MC-DI13 "Bytes", §32 points 6, 7)
 
-**Tracker:** IMPLEMENTED (2026-12-24, claude-opus: `sheet/{mod,fit,png}.rs`; 9 engine tests `ds3_fit::`, `ds3_png::` green, one per row)
+**Tracker:** APPROVED | 2026-12-24 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 11 declared paths (`ba593e02`); `cargo test -p psm-illustrate` 16 + 178 passed, clippy (crate, all targets) and fmt green (reviewer run); the three stamp failures outside the known list (`ne4_shadow`, `p29`, `p43`) re-run alone 65/65; all 9 rows have a boundary test with exact values that fails on a wrong outcome; assumptions within MC-DI8/MC-DI13; H1–H8 hold; 2 backlog notes.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: none; books 08D and 10I RATIFIED.)
 
@@ -81,3 +81,25 @@ Nothing on screen. The orchestrator may look at the sheet the test writes to the
   Observation: Lanczos3 on non-premultiplied RGBA (as `compose.rs`) leaves a 1 px dark rim where the piece meets a
   transparent opening (it snaps to the outline colour); the old composition does the same. Not changed (PC-6, delegated
   filter).
+- **2026-12-24 review r1 (Claude Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Perimeter: `git show --stat ba593e02`
+  = the 11 declared paths (handoff excluded, as declared). Checks (reviewer): `cargo test -p psm-illustrate` 16 + 178
+  (169 + 9 DS3) passed; `cargo clippy -p psm-illustrate --all-targets -- -D warnings` 0; `cargo fmt --all -- --check` 0; no
+  UI changed (typecheck stamp stands). Stamp: the 106 testkit failures passed alone; the three outside master plan sheet
+  §7's named list (`native::ne4_shadow`, `p29_master_and_output_render`, `p43_ftp_receiver`) re-run alone by the reviewer:
+  65 passed. The phase adds a module and a direct dependency already locked; no caller outside `sheet/`, so not B4.
+  Verified correct: `silhouette_box` thresholds `> 127` and drops 8-connected parts `< 0.0005 ·` solid pixels before
+  taking the union box (C1 exact box: 127 column/row excluded, 128 column included, 16 px speck out, 400 px part in);
+  `fit` = MC-DI8 Target (`round` half away from zero via `f64::round`, `max(1)`, `x0 = 800 − W'/2` integer floor, standing
+  `1360 − H'`, from above / detail `800 − H'/2`), factors `W'/box.width` with the inclusive `PxBox` width, the same
+  quantity the resize maps; detail without size `min(1020/bw, 1060/bh)` (C8 1020 × 510 at (290, 545)); `place_piece`
+  order frame → box → crop → Lanczos3 → `snap_house` (alpha 0/255) → `replace` on an empty sheet, so nothing outside the
+  target box is non-transparent (C6 decodes the file and checks every pixel); `to_sheet` = `map_point` then the MC-DI8
+  formula, unclamped; `from_sheet` its algebraic inverse, `None` outside the framed drawing (same tolerance as
+  `map_point`); `sheet_png` sets RGBA/8/sRGB perceptual/Balanced/Adaptive and nothing else (C6 parses chunks). Row values
+  re-derived from §4.6: C2's nine boxes, C3's (290, 907), (657, 907), (290, 657), (290, 290), detail (290, 418, 1020, 765),
+  C4 ratios 1020/336 ÷ 453/142 = 0.9516 and 1020/320 ÷ 453/149 = 1.0484 (within the test's 0.005 of 0.952 / 1.05). C5(a)
+  measures the mark's centroid from the sheet's pixels, independent of `to_sheet`; a missed flip or the 3° straighten
+  (≈ 5 px on the sheet) would fail it. C5(b): round trip within 0.01 px, the outside point asserted outside the target box
+  (a clamped `to_sheet` fails), crop-removed point `None` both ways. PC-6: `compose.rs`, `layer.rs`, `frame.rs` unchanged.
+  H1–H8: pure engine, no I/O but the test's temp file; deterministic bytes (C7). Assumptions: none contradicts the book.
+  Notes → `backlog.md` (2): the §7 known-failure list, the dark rim at openings (→ DS7).

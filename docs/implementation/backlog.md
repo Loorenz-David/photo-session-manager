@@ -760,3 +760,14 @@
   - (3) The pretend Mac (`va3b_fixture.tsx` `installDrawnAt`) removes the set's "changed" mark when the set's Drawn at is
     cleared; the real Mac keeps it (DS1 reviewer note 3). So DS2·C4 cannot see that after "Use the Original's size" the
     page header's "changed on this view" count still counts the view. Fix with DS1 note 3, then align the fixture.
+- **DS3_sheet_fit reviewer r1** (notes, non-blocking):
+  - (1) Master plan sheet §7's known-failure rule names only the camera modules `p45`–`p63` and `ucn_settings_log`, but the
+    DS3 stamp also had "Bad file descriptor" failures in `native::ne4_shadow`, `p29_master_and_output_render` and
+    `p43_ftp_receiver` (reviewer re-ran them alone: 65 passed). Read strictly, the rule makes them real failures, so the next
+    closing gate can stop on them. Widen the list in §7 (orchestrator) or find the cause (child processes started without
+    a terminal).
+  - (2) `sheet::fit::place_piece` resizes non-premultiplied RGBA with Lanczos3, so where the piece meets transparency
+    inside its box (a leg gap, the slanted edges of a straightened drawing) the blended pixels darken and snap to the
+    outline colour: a 1 px dark rim. The crop to the silhouette box hides it on the outer edges. Real drawings carry an
+    outline there, so likely invisible; DS7 should look at one real sheet and, if seen, resize premultiplied in `sheet/`
+    (allowed: PC-6 protects `compose.rs`, not the sheet).
