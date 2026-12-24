@@ -2,7 +2,7 @@
 phase: DS4_sheet_lines
 title: The sheet's engine, part 2: lines in fixed rows, numbers of one size that never overlap, one scale per group inside the safe area
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-24 AMENDMENTS_REQUIRED, no owner cards; L1–L14 folded in Amendments v2 by the orchestrator; no new round)
 depends_on: [DS3_sheet_fit]
 ---
 # DS4 — Lines, numbers and the safe area (book `08D` MC-DI9, MC-DI10; §32 points 8–10)
@@ -69,3 +69,52 @@ fixed on the sheet, `distance` is not used there).
 - The two older engine suites `cr39_rows` and `cr40_crossings` must stay green unchanged.
 
 ## Review log
+
+## Amendments v2 (projection r0, 2026-12-24; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_DS4_sheet_lines_projection_r0.md`. Every entry takes the projection's recommended routing.
+
+- **A1 (L1) Drawing functions.** `sheet/lines.rs` adds `sheet_svg(&SheetLayout) -> String` and
+  `draw_sheet(piece: &RgbaImage, &SheetLayout) -> RgbaImage` (the placed piece from `place_piece`, lines rasterised over it).
+  The line layer is snapped as `compose.rs` does (house look §16): alpha ≤ 127 dropped, nearest house colour, line pixels under
+  a number become halo. "Non-transparent" in C8 therefore means alpha > 0 after snapping. DS7/DS8 call `draw_sheet`.
+- **A2 (L2) `lay_out` contract.** `lay_out(piece: &RgbaImage /* sheet from place_piece */, fit: &Fit, position: Position,
+  lines: &[DrawnLine] /* ends in sheet px via to_sheet; beside already landed */) -> SheetLayout`. Extent ends are set from the
+  Fit's box edges inside `lay_out` (MC-DI8). The mask is the sheet piece's alpha > 127. Per line `SheetLayout` holds: sheet row,
+  side, dimension segment(s), extension pieces, ticks, number `{centre, angle, box}` or none. Field names are delegated.
+- **A3 (L3) Pixel convention.** Box = `Fit { x0, y0, width W', height H' }` measured edge to edge. Right x = `x0 + W' + 60 + 90r`;
+  left x = `x0 − 60 − 90r`; bottom y = `y0 + H' + 80 + 90r` (standing: 1440 for r = 0); top y = `y0 − 80 − 90r`.
+  Aligned: `80 + 90r` from the measured ends along the normal.
+- **A4 (L4) C2 input replaced.** "Right lines in guide rows 0 and 3 with their own `distance` → at 60 and 150 px from the box;
+  top: a straight line in guide row 0 and an aligned line in guide row 1 → straight at 80, aligned at 170 px along its normal."
+  An aligned line counts in its side's rows.
+- **A5 (L5) Order inside a side.** `sheet_rows` takes landed specs. Per side the order is (not moved before moved, guide `row`,
+  guide line order), numbered 0, 1, 2… On a standing view the bottom lines after the first go to the top after all the top's
+  own lines, in the same order. The parts of a `parts` line share a row.
+- **A6 (L6) Gap around a number.** Gap = the number box's length along the line + 0.75 × 68, at most 0.8 × the line's length,
+  centred on the number's final centre. No gap when `number_side` is set or the number is not on its line. The 0.42/0.55/0.70
+  estimates are not used on the sheet.
+- **A7 (L7) `number_box`.** The box is the stroke bbox of `Text::flattened()` (usvg 0.50 `text.rs:680,705`) with the halo
+  (stroke 6), measured at 0°, then turned with the line: oriented `{centre, half, angle}`. C4 cases: 0°, 90° and 30°; "at most
+  2 px larger" is measured in the box's own axes. "Clear" = no mask pixel and no earlier box inside the grown oriented box
+  (rasterised). C1's fixture: `font-family="Inter" font-weight="500"` resolves to `Inter-Medium.ttf` (fontdb prefers typographic
+  family); assert the face via usvg's glyph font id.
+- **A8 (L8) C5 rewritten.** (a) Two parts long enough that sliding resolves: number 1 at its middle, number 2 at middle + k, with k
+  computed and stated by the test from the boxes (smallest whole px that clears, + before −). (b) Top side, parts too short for any
+  slide: number 2 at its middle, 90 px further out, inside the sheet. The outward move starts from the starting position (the middle,
+  shifted by `number_side`).
+- **A9 (L9) C6 split.** C6(a) Across line, room both sides at ±k: + wins. C6(b) floor clearance too low: past the end nearer the
+  sheet edge. C6(c) opening narrower than the number: past an end. C6(d) the first end's place outside the safe area: the other end.
+  Each case has its own drawn silhouette and an exact centre; "never on the silhouette" is asserted in every case. (Row count stays
+  within flow's limit by counting C6 as one row with four cases.)
+- **A10 (L10) C7 wording.** "No extension piece enters any number box grown by `CROSSING_CLEARANCE` × 4; the cut follows the moved
+  number." Dimension lines, ticks and numbers are never cut (§24). How `cross::strokes` is split to take metrics, rows, layouts and
+  boxes as inputs is delegated; `cr40_crossings` stays unchanged and green.
+- **A11 (L11) `find_scale`.** `find_scale(views: &[ScaleView { id, size_cm, position, piece, lines }]) -> GroupScale { scale:
+  Option<f64>, too_many: Vec<i64> }`. `s0` comes from `CONTAINER` inside it, computed without the excluded views. It tries whole
+  hundredths downwards from `floor(s0 × 100) / 100`; the last value tried is the smallest whole hundredth ≥ `s0 / 4`; a view that
+  does not fit even there goes to `too_many`, and the rest are searched again alone. C8(b): `too_many = [first]`, `scale` = the
+  scale the other view gets alone.
+- **A12 (L12) C8(a).** "At `s + 0.01`, or at `s0` when that is smaller, one view does not fit"; the fixture needs `s ≤ s0 − 0.02`.
+- **A13 (L13) Old files.** `layer.rs`, `cross.rs`, `lines.rs` change only in visibility and extra parameters. The old callers'
+  output stays byte-identical; `cr36_lines`, `cr39_rows`, `cr40_crossings`, `ic1_c3b_stacked_rows` stay unchanged and green.
+- **A14 (L14) Search shortcut.** Still delegated; the result must equal the hundredth-by-hundredth search, and C8 checks pixels.

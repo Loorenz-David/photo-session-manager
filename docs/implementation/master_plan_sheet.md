@@ -66,7 +66,7 @@ composition (examples, reference drawings and the measuring page keep it, MC-DI1
 | `mod.rs`: `SHEET = 1600`, `FLOOR = 1360`, `CENTRE = 800`, `MARGIN = 100`, `Position::{Standing, FromAbove, Detail}`, `Fit { x0, y0, width, height, source_box, factor_x, factor_y }` | DS3 |
 | `fit.rs`: `silhouette_box`, `fit`, `to_sheet`, `from_sheet`, `place_piece` | DS3 |
 | `png.rs`: `sheet_png` | DS3 |
-| `lines.rs`: `SheetMetrics`, `sheet_rows`, `lay_out`, `SheetLayout` · `text.rs`: `number_box` · `scale.rs`: `find_scale`, `GroupScale::{Fits(f64), TooManyLines(Vec<i64>)}` | DS4 |
+| `lines.rs`: `SheetMetrics`, `sheet_rows`, `lay_out`, `SheetLayout`, `sheet_svg(&SheetLayout) -> String`, `draw_sheet(piece: &RgbaImage, &SheetLayout) -> RgbaImage` · `text.rs`: `number_box` (oriented `{centre, half, angle}`) · `scale.rs`: `find_scale(views: &[ScaleView]) -> GroupScale`, `ScaleView { id, size_cm, position, piece, lines }`, `GroupScale { scale: Option<f64>, too_many: Vec<i64> }` (amended 2026-12-24, DS4 projection L1/L11) | DS4 |
 | Direct dependency `png = "0.18"` in `crates/illustrate/Cargo.toml` (0.18.1 is already in `Cargo.lock`) | DS3 |
 
 ### 4.3 Research (`crates/research/src/illustrator/`)
@@ -236,3 +236,5 @@ Each plan file's **Tracker** line is that phase's row; sessions change only that
 ## 11. Log
 - 2026-12-24 v1: written from E48–E51. The six suggested phases became 14, so that none passes 8 criteria and screens are
   apart from Rust.
+- 2026-12-24 v1.1: DS4 projection r0 — §4.2 gains `sheet_svg`, `draw_sheet`, `ScaleView`; `GroupScale` becomes a struct
+  carrying both a scale and the views with too many lines (L1, L11). Folded by the orchestrator, no owner card.
