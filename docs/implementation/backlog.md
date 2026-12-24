@@ -771,3 +771,12 @@
     outline colour: a 1 px dark rim. The crop to the silhouette box hides it on the outer edges. Real drawings carry an
     outline there, so likely invisible; DS7 should look at one real sheet and, if seen, resize premultiplied in `sheet/`
     (allowed: PC-6 protects `compose.rs`, not the sheet).
+- **DS4_sheet_lines reviewer r1** (notes, non-blocking):
+  - (1) `find_scale` lists a sizeless detail view that does not fit in `too_many` (implementer assumption 7), while MC-DI7
+    says detail views without a size "are never refused". Both readings keep the margin; DS7 should pick the card's words
+    for that case (or the book should say which sentence wins) before a detail view can show "Too many lines".
+  - (2) `sheet::lines::lay_out` gives a number to any line with `Some(label)`, also a blank one; the old composition skips
+    labels that are only whitespace (`cross::line_strokes`). A blank label would get a zero box, an empty `<text>` and a
+    gap. Unlikely (labels come from `label_for`), but DS7 can filter as the old code does.
+  - (3) The shortcut in `scale.rs` (`surely_outside`) is a second copy of the row positions of `lines::layout`; F1 shows how
+    it drifts. If DS7 finds the search fast enough without it, dropping it removes the risk entirely (A14 allows either).

@@ -7,7 +7,7 @@ depends_on: [DS3_sheet_fit]
 ---
 # DS4 — Lines, numbers and the safe area (book `08D` MC-DI9, MC-DI10; §32 points 8–10)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | opus (implementer) | sheet lines, rows, measured number boxes, placement, crossings and `find_scale` in `crates/illustrate/src/sheet/{lines,text,scale}.rs`; 10 rows tested in `ds4_lines.rs`/`ds4_scale.rs`; closing gate green (workspace + suite 3 136, clippy, fmt, typecheck, npm test 2 676).
+**Tracker:** CHANGES_REQUESTED | 2026-12-25 | opus | review r1: 1 blocking (F1, B1: `find_scale`'s shortcut uses rows from before the crop, so a line the owner's crop removed makes the group's scale smaller than the hundredth-by-hundredth search, probe 5.72 vs 6.375); every other row verified correct; illustrate 18 + 191, clippy, fmt green.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS3_sheet_fit.md` reads APPROVED.)
 
@@ -85,6 +85,22 @@ fixed on the sheet, `distance` is not used there).
   dimension line certainly paints a full pixel outside 100…1499 (or lies off the sheet), which `fits` would refuse too.
   Closing gate: `cargo test --workspace` run as three foreground commands (workspace without testkit; suite `p0`–`p6`;
   suite rest) because one command passes the 10-minute foreground limit; all green.
+- **2026-12-25 review r1 (opus, pipeline-reviewer): CHANGES_REQUESTED.** Perimeter = the 12 declared paths of `7d084ed5`
+  (fit.rs disclosed). Ran `cargo test -p psm-illustrate` (18 + 191 green, `ds4_*`, `cr36`, `cr39`, `cr40`, `ic1_c3b` included),
+  `cargo clippy -p psm-illustrate --all-targets -D warnings`, `cargo fmt --check`: green; implementer's workspace stamp stands.
+  Verified correct: C1–C7, C8(a), C8(b) each observe their outcome at their boundary and fail on a wrong one; MC-DI9 order of
+  placing, + before −, Across end choice (equal → right/lower; other end when outside the safe area; first kept when both),
+  outward 90 px steps from the start, gap rule A6, snapping A1, `cross::cut` split with old output identical; MC-DI10 search
+  bounds (`s0`, largest hundredth below, smallest ≥ `s0/4`, never halving, `s0` without excluded views). H1–H8 hold.
+  **F1 (B1, route production).** `scale.rs` `prepare` takes `sheet_rows(&view.lines)` on the stored lines, but `lay_out` takes
+  its rows on `lines_on_sheet`'s output, where a line whose end the owner's crop removed is unplaced and leaves its row. The
+  shortcut `surely_outside` then puts later lines one row (90 px) further out than they are drawn and refuses scales that fit.
+  Probe (scratch test, removed): standing 160 × 71, crop to 0.9 width, right lines in guide rows 0 and 1 cut off, one in guide
+  row 2: drawn at `s0` = 6.375 every pixel is within 100…1499, `find_scale` answers 5.72. Authority: A14 ("must equal the
+  hundredth-by-hundredth search"), MC-DI10, §32 point 10 ("the largest value that fits"). Correction: take the shortcut's rows
+  from the lines as `lines_on_sheet` leaves them (the crop does not depend on the scale), and add that case to
+  `ds4_c8a`/`ds4_c8b` or a `ds4_c8c_` test at `find_scale`. Files: `crates/illustrate/src/sheet/scale.rs`,
+  `crates/illustrate/tests/engine/ds4_scale.rs`, the plan's Tracker/Review log.
 
 ## Amendments v2 (projection r0, 2026-12-24; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS4_sheet_lines_projection_r0.md`. Every entry takes the projection's recommended routing.
