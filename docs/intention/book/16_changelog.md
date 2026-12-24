@@ -1304,7 +1304,7 @@ views keep free-text names (no view type); "simple and reliable, no needs checki
   placed by rule and never overlap.
 - Detail views are not sent to the shop. The Exported shape setting is removed. Old drawings are recomposed with no
   model call; published ones by one action.
-- Proposed ledger M-DI8…M-DI12. **Awaiting ratification.**
+- Proposed ledger M-DI8…M-DI12. **RATIFIED 2026-12-24** (owner: "push both, then start the inventory").
 
 E49. **2026-12-24 — Owner: dimensions are taken when the session is created** (10I §Dimensions when the session is
 created, rules 17–22; 10G note; 04 S-B pointer). Dimension-based template sets and the drawing sheet both need values
@@ -1314,4 +1314,4 @@ before the first shot.
   snapshot at arming (MC-MT7).
 - Set and view-size dimensions are required before Open session. Closing the popup still opens the session, marked
   "Dimensions to take".
-- **Awaiting ratification.**
+- **RATIFIED 2026-12-24** (owner: "push both, then start the inventory").
