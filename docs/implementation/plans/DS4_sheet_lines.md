@@ -7,7 +7,7 @@ depends_on: [DS3_sheet_fit]
 ---
 # DS4 — Lines, numbers and the safe area (book `08D` MC-DI9, MC-DI10; §32 points 8–10)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | opus | fix 1: F1 resolved (`surely_outside` takes its rows from `lines_on_sheet`'s output, as `lay_out` does; new `ds4_c8c_` test: cropped lines, scale = s0 = 6.375); illustrate 18 + 192, clippy, fmt, typecheck green.
+**Tracker:** APPROVED | 2026-12-25 | opus | re-review r2: F1 resolved as corrected (shortcut rows taken on `lines_on_sheet`'s output, same input as `lay_out`); perimeter = 3 allowed paths; illustrate 18 + 192, clippy, fmt, typecheck green; no blocking left; r1 notes stay in backlog.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS3_sheet_fit.md` reads APPROVED.)
 
@@ -107,6 +107,15 @@ fixed on the sheet, `distance` is not used there).
   lines in guide rows 0/1 cut off, one in row 2): failed before the fix (5.72), passes after (`Some(6.375)`, drawn pixels
   within 100…1499). Ran `cargo test -p psm-illustrate` (18 + 192), clippy `-D warnings`, `cargo fmt --check`,
   `npm run typecheck`: green. Only `psm-illustrate` changed, so no full suite.
+- **2026-12-25 re-review r2 (opus, pipeline-reviewer): APPROVED.** Perimeter: `git show --stat 345ecd20` = `sheet/scale.rs`,
+  `tests/engine/ds4_scale.rs`, this plan; exactly the files F1 allowed. F1 resolved as its correction said: `Prepared` keeps only
+  `source_box`; `surely_outside` calls `sheet_rows(&lines, view.position)` on the `lines_on_sheet` output at the tried scale, the
+  same call `draw_view` → `lay_out` makes (same `view.lines`, framing, drawing dimensions, position), so the shortcut and the
+  drawing see the same rows. New `ds4_c8c_` observes at `find_scale` and asserts the exact scale `Some(s0)` with `too_many` empty
+  plus `fits_on_sheet` at `s0`; it reproduces the r1 probe (r1 measured 5.72 on the old code), so it fails on the defect.
+  Ran (one at a time, foreground): `cargo test -p psm-illustrate` (18 + 192 green, `ds4_c8a/b/c` included), clippy
+  `--all-targets -D warnings` clean, `cargo fmt --all --check` exit 0, `npm run typecheck` exit 0. Triage: nothing blocking
+  remains. Backlog notes of r1 stand (note 3's drift is now removed for rows; offsets are still a second copy).
 
 ## Amendments v2 (projection r0, 2026-12-24; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS4_sheet_lines_projection_r0.md`. Every entry takes the projection's recommended routing.
