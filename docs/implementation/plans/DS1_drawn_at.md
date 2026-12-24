@@ -7,7 +7,7 @@ depends_on: []
 ---
 # DS1 — Drawn at (book `08D` §32B, MC-DI6 as amended, MC-DI7)
 
-**Tracker:** IMPLEMENTED | 2026-12-24 | codex | fix 1: B4-1 corrected; suite, touched crate checks, lint, formatting and typecheck pass.
+**Tracker:** APPROVED | 2026-12-24 | opus | re-review r2: B4-1 resolved (three test files only, no production change); named modules 89/89, clippy, fmt, typecheck green.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: none; books 08D and 10I RATIFIED.)
 
@@ -167,3 +167,13 @@ accepted; the binding wording:
     under load. They pass when rerun as modules.
   - **Backlog.** Six notes: the `.expect` on stored JSON, the PC-3 check written three times, a leftover "Changed" mark,
     the C5/C6 fixtures, `set_restore` not recorded, and H7 `"shopify"` in the loader.
+- 2026-12-24 re-review r2 (opus): **APPROVED.**
+  - **Perimeter.** `0b294d24` touches `p01_storage_identity.rs`, `illustrator/id2_guide.rs`, `cr32_query_plans.rs`, this
+    plan's tracker and Review log, and the fix handoff. All are inside B4-1's allowed list. No production file changed.
+  - **B4-1 resolved.** The column lists now hold `drawn_at` where `ensure_drawn_at_columns` puts it: after `detail_of` in
+    the two view tables, and after `spec` / before `count_key` in set changes. Each has a DS1 comment. The CR32 listing
+    is correct: `guide.rs::dimension_field` takes `{table}` from a literal three-table array and `{scope}` from a closed
+    `match`, so no caller input reaches the statement.
+  - **Checks run.** `suite -- p01_storage_identity:: illustrator::id2_guide:: cr32_query_plans:: sheet:: illustrator::ic2_sets::`
+    89/89. `clippy -p psm-testkit --all-targets -D warnings`, `cargo fmt --check` and `npm run typecheck` are green.
+  - No new finding. The r1 backlog notes stand.
