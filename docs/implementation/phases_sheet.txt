@@ -1,0 +1,20 @@
+# Drawing sheet and dimensions at session creation (books 08D §32, §32A, §32B; 10I rules 17-22, MC-MT15..MC-MT20; changelog E48-E51; branch feature/drawing-sheet). One runner phase per line (flow.md §5, §9; master_plan_sheet.md §3, §8, §9).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Each needs every phase of its plan's `depends_on` approved (the Tracker line of that plan file). DS11-DS14 need only DS1, so they may run in a second worktree.
+# Screen phases carry `implementer: opus` (DS2, DS10, DS13, DS14): owner 2026-12-12, no Fable for UI. The others use the runner's default.
+# `projection: yes` on DS1, DS4, DS6, DS7, DS9, DS11: anything but PROJECTED_CLEAN stops the runner for the orchestrator.
+# Install nothing on the work Mac between DS6 and DS10: from DS6 a view whose size is not confirmed is not drawn, and DS10 brings the words that say so.
+DS1_drawn_at
+DS2_drawn_at_settings
+DS3_sheet_fit
+DS4_sheet_lines
+DS5_delivered_files
+DS6_waiting_for_sizes
+DS7_product_plan
+DS8_sheet_in_the_app
+DS9_publish_and_redo
+DS10_illustrator_screens
+DS11_steps_by_key
+DS12_session_sequence
+DS13_sequence_on_mac
+DS14_sequence_on_phone
