@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 imageproc = "0.27"
+png = "0.18"
 resvg = "0.50"
 serde.workspace = true
 serde_json.workspace = true

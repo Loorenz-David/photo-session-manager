@@ -4224,6 +4224,7 @@ dependencies = [
  "objc2-core-video",
  "objc2-foundation",
  "objc2-vision",
+ "png",
  "resvg",
  "serde",
  "serde_json",

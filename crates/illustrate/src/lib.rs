@@ -18,6 +18,7 @@ pub mod measured;
 pub mod palette;
 pub mod ports;
 pub mod refine;
+pub mod sheet;
 pub mod spots;
 #[cfg(target_os = "macos")]
 pub mod vision;

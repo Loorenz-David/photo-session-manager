@@ -11,6 +11,8 @@ mod cr35_frame;
 mod cr36_lines;
 mod cr39_rows;
 mod cr40_crossings;
+mod ds3_fit;
+mod ds3_png;
 mod ucc_centre;
 mod ucc_measured;
 mod ucc_parts;

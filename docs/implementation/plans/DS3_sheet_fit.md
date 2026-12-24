@@ -7,7 +7,7 @@ depends_on: []
 ---
 # DS3 — The exact fit (book `08D` MC-DI8, MC-DI13 "Bytes", §32 points 6, 7)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-24, claude-opus: `sheet/{mod,fit,png}.rs`; 9 engine tests `ds3_fit::`, `ds3_png::` green, one per row)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: none; books 08D and 10I RATIFIED.)
 
@@ -67,3 +67,17 @@ Nothing on screen. The orchestrator may look at the sheet the test writes to the
 - Rounding is half away from zero, `x0` and `y0` use floor (MC-DI8).
 
 ## Review log
+- **2026-12-24 implement r1 (claude-opus).** Built `crates/illustrate/src/sheet/`: `mod.rs` (constants, `Position`, `Fit`),
+  `fit.rs` (`silhouette_box`, `fit`, `place_piece`, `to_sheet`, `from_sheet`), `png.rs` (`sheet_png`); direct dependency
+  `png = "0.18"` (lock: one line); guide `02_architecture.md`. Tests: `tests/engine/ds3_fit.rs` (C1–C5(b), C8) and
+  `ds3_png.rs` (C6, C7), 9 tests, drawings drawn by the test. No inline unit tests.
+  Judgment calls: specks found with 8 neighbours; Lanczos3; `fit` takes the size in cm as `Option<(f64, f64)>` and the scale in
+  px/cm (`None` = a detail without a size, which fills 1020 × 1060 with its proportions kept); the piece is copied onto the
+  sheet with `imageops::replace` (not blended), so the palette's 0/255 alpha is the sheet's; `from_sheet` returns
+  `Option` and answers `None` for a sheet point that falls outside the framed drawing (where the crop removed it), the
+  inverse of `to_sheet`'s `None`; `sheet_png` only `debug_assert`s 1600 × 1600. A draft of the three `sheet/` files and
+  the `main.rs`, `lib.rs`, `Cargo.toml` lines was already uncommitted in the tree at the start; it was checked against
+  MC-DI8 / MC-DI13 and rewritten (blend → replace, `from_sheet` → `Option`, formatting).
+  Observation: Lanczos3 on non-premultiplied RGBA (as `compose.rs`) leaves a 1 px dark rim where the piece meets a
+  transparent opening (it snaps to the outline colour); the old composition does the same. Not changed (PC-6, delegated
+  filter).
