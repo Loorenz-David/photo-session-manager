@@ -189,3 +189,23 @@ export function tryCrossingNote(c: Crossing, n: number, m: number): string {
 
 /** The note's name on the Views page and in Try on (XG9). */
 export const CROSSINGS_NOTE = 'Lines that cross';
+
+// ── Drawn at (DS2; book 08D §32B) ───────────────────────────────────────────────────────────────────────
+
+/** §32B point 2: the book's sentence for a view whose Drawn at is not confirmed. */
+export const CONFIRM_SIZE = "Confirm this view's size";
+/** In a set, a view's Drawn at that is the Original's (the page's set words, MARK_WORDS). */
+export const SAME_AS_ORIGINAL = 'Same as the Original';
+/** In a set, the way back from the set's own Drawn at (as "Use the Original's shot"). */
+export const USE_ORIGINAL_SIZE = "Use the Original's size";
+/** The drawer's mark on an exported view that cannot be sized yet (§32 point 3, §32B point 2). */
+export const SIZE_TO_CONFIRM = 'Size to confirm';
+
+/** One side of a Drawn at in words: its measurements by name, a sum joined by " + " ("Width + Extensions"); a key the
+ *  guide no longer has is named by itself. */
+export function sideWords(keys: readonly string[], dimensions: readonly GuideDimension[], fields: readonly DimensionField[]): string {
+  return keys.map(key => {
+    const dimension = dimensions.find(candidate => candidate.attribute_key === key);
+    return dimension ? dimensionName(dimension, fields) : key;
+  }).join(' + ');
+}

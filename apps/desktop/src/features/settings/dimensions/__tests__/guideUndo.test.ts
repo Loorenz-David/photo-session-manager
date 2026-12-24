@@ -21,7 +21,7 @@ function page(now: DimensionGuide | null, answers: Partial<GuideCommands> = {}):
   const shown = async () => now as DimensionGuide;
   return {
     guide: () => now, viewAdd: vi.fn(shown), viewUpdate: vi.fn(shown), viewDrop: vi.fn(shown), viewsReorder: vi.fn(shown), lineSet: vi.fn(shown), lineSumAdd: vi.fn(shown),
-    lineDrop: vi.fn(shown), lineRestore: vi.fn(shown), dimensionAdd: vi.fn(shown), draftAdd: vi.fn(), draftUpdate: vi.fn(), draftRemove: vi.fn(), ...answers,
+    lineDrop: vi.fn(shown), lineRestore: vi.fn(shown), dimensionAdd: vi.fn(shown), draftAdd: vi.fn(), draftUpdate: vi.fn(), draftRemove: vi.fn(), drawnAtSet: vi.fn(shown), ...answers,
   };
 }
 
@@ -78,4 +78,28 @@ it('va3b_c19_an_undo_whose_line_is_gone_is_refused_and_writes_nothing', async ()
   const commands = page(guide([]));
   await expect(inverseOfViews({ kind: 'line_spec', lines: [{ viewId: 3, key: 'width' }] }, before, commands)()).rejects.toThrow('This change can no longer be undone: the line is not on the view.');
   expect(commands.lineSet).not.toHaveBeenCalled();
+});
+
+// DS2 core mechanism (plan DS2_drawn_at_settings; book 08D §32B; master_plan_settings.md §5 UD.4): the inverse of a view's
+// Drawn at change is the Drawn at before it, through the page's command (the Original's, or the open set's).
+const sized = (horizontal: string[], vertical: string[]) => ({ horizontal, vertical });
+const withDrawnAt = (drawn_at?: ReturnType<typeof sized>): DimensionGuide => ({ ...guide([]), views: [{ id: 3, name: 'Front', container_id: 1, detail_of: null, ...(drawn_at ? { drawn_at } : {}) }] });
+
+it('ds2_c5_confirmed_size_is_undone_to_not_confirmed', async () => {
+  const commands = page(withDrawnAt(sized(['width'], ['height'])));
+  await inverseOfViews({ kind: 'drawn_at', viewId: 3 }, withDrawnAt(), commands)();
+  expect(vi.mocked(commands.drawnAtSet).mock.calls).toEqual([[3, null]]);
+});
+
+it('ds2_c5_changed_size_is_undone_to_the_sides_before', async () => {
+  const commands = page(withDrawnAt(sized(['width', 'extensions'], ['height'])));
+  await inverseOfViews({ kind: 'drawn_at', viewId: 3 }, withDrawnAt(sized(['width'], ['height'])), commands)();
+  expect(vi.mocked(commands.drawnAtSet).mock.calls).toEqual([[3, sized(['width'], ['height'])]]);
+});
+
+it('ds2_c5_in_a_set_a_view_that_followed_the_original_follows_it_again', async () => {
+  // The effective guide before showed the Original's sides; the set had none of its own, so the undo clears the set's.
+  const commands = page(withDrawnAt(sized(['width'], ['depth'])));
+  await inverseOfViews({ kind: 'drawn_at', viewId: 3, followed: true }, withDrawnAt(sized(['width'], ['height'])), commands)();
+  expect(vi.mocked(commands.drawnAtSet).mock.calls).toEqual([[3, null]]);
 });

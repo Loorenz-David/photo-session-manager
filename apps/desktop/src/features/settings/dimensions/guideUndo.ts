@@ -1,7 +1,7 @@
 import {
   dimensionGuideDimensionAdd, dimensionGuideDimensionField, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate,
   dimensionGuideDimensionsReorder, dimensionGuideSetDimensionAdd, dimensionGuideSetDimensionField, dimensionGuideSetLeaveOut,
-  dimensionGuideSetRestore, type DimensionGuide, type GuideSetView,
+  dimensionGuideSetRestore, type DimensionGuide, type DrawnAt, type GuideSetView,
 } from '@/services/dimensionGuide';
 import type { DraftPatch, LineDraft, NewDraft } from '@/services/viewSetup';
 
@@ -164,6 +164,8 @@ export type GuideCommands = {
   draftAdd: (viewId: number, draft: NewDraft) => Promise<LineDraft>;
   draftUpdate: (id: number, patch: DraftPatch) => Promise<LineDraft>;
   draftRemove: (id: number) => Promise<void>;
+  /** DS2 (book 08D §32B): a view's Drawn at (`null`: not confirmed; in a set: follows the Original again). */
+  drawnAtSet: (viewId: number, drawnAt: DrawnAt | null) => Promise<DimensionGuide>;
 };
 
 /** A line as an undo names it (UD.3): its view and its measurement's key, or its sum's member keys. */
@@ -266,7 +268,10 @@ export type ViewsChange =
   | { kind: 'draft_added'; id: number }
   /** A draft was edited: `before` holds the changed fields' previous values. */
   | { kind: 'draft_updated'; id: number; before: DraftPatch }
-  | { kind: 'draft_removed'; viewId: number; draft: NewDraft };
+  | { kind: 'draft_removed'; viewId: number; draft: NewDraft }
+  /** DS2: a view's Drawn at was confirmed or changed (in a set: the set's own, or back to the Original's). `followed`:
+   *  in a set, the view followed the Original before the change (its inverse follows it again). */
+  | { kind: 'drawn_at'; viewId: number; followed?: boolean };
 
 /**
  * UD.3–UD.4 for the Views page: the inverse of one change as the page's commands, from `before` (the guide the page
@@ -322,5 +327,12 @@ export function inverseOfViews(change: ViewsChange, before: DimensionGuide, page
       return async () => { await page.draftUpdate(change.id, change.before); };
     case 'draft_removed':
       return async () => { await page.draftAdd(change.viewId, change.draft); };
+    case 'drawn_at': {
+      // The Drawn at before: none (not confirmed), or the sides the view had; in a set a view that followed the Original
+      // follows it again (its own sides are cleared), never the Original's sides written as the set's own.
+      const was = still(before.views.find(view => view.id === change.viewId), 'the view was not in the guide');
+      const sides = change.followed ? null : was.drawn_at ?? null;
+      return async () => { await page.drawnAtSet(change.viewId, sides === null ? null : { horizontal: [...sides.horizontal], vertical: [...sides.vertical] }); };
+    }
   }
 }

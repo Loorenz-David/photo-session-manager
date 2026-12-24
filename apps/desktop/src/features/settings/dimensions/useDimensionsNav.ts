@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Level2, Level2Item } from '@/components/settings-kit';
 import { reads, useWindowQuery } from '@/lib/query';
-import { shotLabel } from './words';
+import { SIZE_TO_CONFIRM, shotLabel } from './words';
 
 /** Where Dimensions is (SH.1): the item type, the sub-page and, on Views, the view. */
 export type DimensionsParams = { itemType: string; subPage: 'measurements' | 'views'; viewId: number | null };
@@ -31,7 +31,8 @@ export type DimensionsNav = {
  * Dimensions' Level 2 (book 08E VA-D5; master_plan_settings.md §5 SH.3, SH.6): the item type scope (the types with a
  * shooting template, in the template list's order), Measurements with its count, then the Views group: one row per
  * view of the guide being edited (the Original, or the chosen set's: GS.2), each with its shot ("Shot n · shot name"),
- * "Detail of <view>" for a detail view or "No shot", then "+ New view" (the Views page's dialog; the view shown stays
+ * "Detail of <view>" for a detail view or "No shot" (DS2: an exported view whose size is not confirmed adds
+ * "Size to confirm", book 08D §32B), then "+ New view" (the Views page's dialog; the view shown stays
  * behind it). The guide and its shots are read again at each choice of a type (they follow the template); the pages'
  * own writes keep the kept guide current, so the count and the rows follow them. Nothing is read while `enabled` is
  * false (another category is shown).
@@ -47,6 +48,8 @@ export function useDimensionsNav(params: DimensionsNavParams, enabled: boolean):
   const ofSet = useWindowQuery({ ...reads.dimensionSet(itemType, setId ?? 0), enabled: typed && setId !== null, staleTime: 0 }).data;
   const guide = setId === null ? original : ofSet?.guide;
   const groups = useWindowQuery({ ...reads.dimensionShots(itemType), enabled: typed, staleTime: 0 }).data;
+  // DS2 (book 08D §32 point 3, §32B point 2): which views can be sized; the Views page's changes read it again.
+  const drawnAt = useWindowQuery({ ...reads.dimensionDrawnAt(itemType, setId), enabled: typed, staleTime: 0 }).data;
 
   const detail = useMemo<Level2>(() => {
     const views = guide?.views ?? [];
@@ -56,7 +59,10 @@ export function useDimensionsNav(params: DimensionsNavParams, enabled: boolean):
       // A set's own numbering first (a set can replace a shot's photo and name).
       const ordered = [...(groups ?? []).filter(group => group.set_id === setId), ...(groups ?? []).filter(group => group.set_id !== setId)];
       const shot = view.container_id === null ? undefined : ordered.flatMap(group => group.shots).find(candidate => candidate.container_id === view.container_id);
-      return shot ? shotLabel(shot) : 'No shot';
+      if (!shot) return 'No shot';
+      // An exported view (on a shot, not a detail) that cannot be sized yet is marked; a detail view never is (§32B 5).
+      const unsized = view.detail_of === null && drawnAt?.some(entry => entry.view_id === view.id && !entry.sizable) === true;
+      return unsized ? `${shotLabel(shot)} · ${SIZE_TO_CONFIRM}` : shotLabel(shot);
     };
     const items: Level2Item[] = [{
       kind: 'link', id: 'measurements', label: 'Measurements', count: itemType === '' ? undefined : original?.dimensions.length,
@@ -81,7 +87,7 @@ export function useDimensionsNav(params: DimensionsNavParams, enabled: boolean):
       },
       items,
     };
-  }, [go, groups, guide, itemType, onBack, original, setId, subPage, types, viewId]);
+  }, [drawnAt, go, groups, guide, itemType, onBack, original, setId, subPage, types, viewId]);
 
   return { detail, itemType, ready: list.data !== undefined };
 }

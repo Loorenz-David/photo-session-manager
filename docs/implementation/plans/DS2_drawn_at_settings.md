@@ -8,7 +8,7 @@ depends_on: [DS1_drawn_at]
 ---
 # DS2 — Drawn at in Settings (book `08D` §32B points 1, 2, 7; book `08E` for the kit)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-24 | opus | Drawn at row on the view page (suggest, Confirm, sums, sets, undo) and the drawer's "Size to confirm"; C1–C7 tests, gate green (known camera/ucn_settings_log failures pass alone).
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS1_drawn_at.md` reads APPROVED.)
 
@@ -72,3 +72,14 @@ words.ts, useDimensionsNav.ts, MeasurementsPage.tsx}`, `apps/desktop/src/service
 - The words "Confirm this view's size" are the book's. "Same as the Original" follows the page's present set words.
 
 ## Review log
+- **2026-12-24 implement r1 (Claude Opus, `pipeline-implementer`).** Built `DrawnAtRow.tsx` under the view's header
+  (each side a kit `Menu`: "One measurement" or "A sum" with "+ <name>" members; not sizable → suggestion pre-filled,
+  "Confirm this view's size", **Confirm**; sizable → each choice saves; in a set "Same as the Original" / "Changed in
+  this set" + "Use the Original's size"), `GuideCommands.drawnAtSet` and the `ViewsChange` `drawn_at` inverse in
+  `guideUndo.ts`, the drawer's "Size to confirm" mark in `useDimensionsNav.ts`, words in `words.ts`, an opt-in pretend
+  Mac for Drawn at in `va3b_fixture.tsx` (`installDrawnAt`; default answer `[]`, so older pages show no row), guide rows.
+  Assumptions: the list mark is text added to the row's sub line ("Shot 2 · Side · Size to confirm"), because the kit's
+  rich row has no mark slot and the kit is outside the perimeter; "exported" for the mark is read in TypeScript as "on a
+  shot and not a detail" (the drawn-at read has no such field); a detail view shows the same row and sentence; a view
+  whose stored Drawn at names a measurement the guide lacks (PC-3) shows the suggestion and Confirm. No Rust change; no
+  older test changed its expected outcome. Handoff: `handoffs/implementer/handoff_DS2_drawn_at_settings_implement_r1.md`.

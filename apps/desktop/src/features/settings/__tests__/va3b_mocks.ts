@@ -13,6 +13,8 @@ export function dimensionGuide() {
     dimensionGuideSetRestore: vi.fn(), dimensionGuideSetDimensionAdd: vi.fn(), dimensionGuideSetDimensionField: vi.fn(), dimensionGuideSetViewAdd: vi.fn(),
     dimensionGuideSetViewUpdate: vi.fn(), dimensionGuideSetLineAdd: vi.fn(), dimensionGuideSetLineSet: vi.fn(), dimensionGuideSetLineSumAdd: vi.fn(),
     dimensionGuideShots: vi.fn(),
+    // DS2: each view's Drawn at, and its commands (the fixture answers `[]` unless a test installs `installDrawnAt`).
+    dimensionGuideDrawnAt: vi.fn(), dimensionGuideViewDrawnAtSet: vi.fn(), dimensionGuideSetViewDrawnAtSet: vi.fn(),
   };
 }
 

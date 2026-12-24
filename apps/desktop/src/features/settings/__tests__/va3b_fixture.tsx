@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { Assistant, AssistantProvider } from '@/components/settings-kit';
 import * as guideService from '@/services/dimensionGuide';
-import type { DimensionGuide, GuideSetView, ShotGroup } from '@/services/dimensionGuide';
+import type { DimensionGuide, DrawnAt, DrawnAtView, GuideSetView, ShotGroup } from '@/services/dimensionGuide';
 import { getSettings, type Settings } from '@/services/settings';
 import { templateRulesList, type Rule } from '@/services/templateRules';
 import { getTemplate, listTemplates } from '@/services/templates';
@@ -150,6 +150,8 @@ export function install(state: World = world()): World {
   g.dimensionGuideFields.mockResolvedValue(FIELDS);
   g.dimensionGuideGet.mockImplementation(async () => answer());
   g.dimensionGuideShots.mockResolvedValue(SHOTS);
+  // DS2: no view's Drawn at is known unless the test installs it (`installDrawnAt`): older pages show no Drawn at row.
+  g.dimensionGuideDrawnAt.mockResolvedValue([]);
   g.dimensionGuideSetGet.mockImplementation(async () => answerSet());
   g.dimensionGuideDimensionAdd.mockImplementation(async (_type, key) => { mac.guide.dimensions.push(dim(mac.next++, key)); return answer(); });
   g.dimensionGuideSetDimensionAdd.mockImplementation(async (_set, key) => {
@@ -310,3 +312,68 @@ export const lineRows = () => Array.from(document.querySelectorAll('.sk-views-si
 export const lineRow = (title: string) => Array.from(document.querySelectorAll<HTMLElement>('.sk-views-side .sk-item-row')).find(row => row.querySelector('.sk-item-title')?.textContent === title)!;
 /** The list's add button, whatever it reads. */
 export const addButton = () => document.querySelector('.sk-views-side .sk-item-list-header button') as HTMLElement;
+
+/** DS2: the views whose Drawn at the open set has of its own (the others follow the Original). */
+const ownDrawnAt = new Set<number>();
+
+/**
+ * DS2 (plan DS2_drawn_at_settings; book 08D §32B): the pretend Mac answers each view's Drawn at as
+ * `dimension_guide_drawn_at` does: a view can be sized when its Drawn at names only measurements of the guide shown
+ * (PC-3); `suggestions` is the Mac's suggestion per view id (none: both sides empty). The Original's command writes the
+ * view's Drawn at; the set's writes the set's own (`null`: the Original's again). A set view's effective Drawn at is the
+ * set's own, else the Original's.
+ */
+export function installDrawnAt(suggestions: Record<number, DrawnAt> = {}): void {
+  ownDrawnAt.clear();
+  const g = vi.mocked(guideService);
+  const effective = (setId: number | null) => {
+    if (setId === null) return mac.guide;
+    for (const entry of mac.set!.guide.views) {
+      if (ownDrawnAt.has(entry.id)) continue;
+      const original = mac.guide.views.find(candidate => candidate.id === entry.id);
+      if (original) entry.drawn_at = original.drawn_at ? copy(original.drawn_at) : undefined;
+    }
+    return mac.set!.guide;
+  };
+  g.dimensionGuideDrawnAt.mockImplementation(async (_type, setId) => {
+    const shown = effective(setId);
+    return shown.views.map((entry): DrawnAtView => {
+      const stored = entry.drawn_at ?? null;
+      const sizable = stored !== null && [...stored.horizontal, ...stored.vertical].every(key => shown.dimensions.some(d => d.attribute_key === key));
+      return {
+        view_id: entry.id, drawn_at: stored ? copy(stored) : null, sizable, reason: sizable ? null : stored ? 'field_not_in_guide' : 'not_confirmed',
+        follows_original: setId !== null && mac.guide.views.some(candidate => candidate.id === entry.id) && !ownDrawnAt.has(entry.id),
+        suggestion: copy(suggestions[entry.id] ?? { horizontal: [], vertical: [] }),
+      };
+    });
+  });
+  g.dimensionGuideViewDrawnAtSet.mockImplementation(async (viewId, drawnAt) => {
+    const target = mac.guide.views.find(entry => entry.id === viewId)!;
+    if (drawnAt) target.drawn_at = copy(drawnAt);
+    else delete target.drawn_at;
+    return copy(mac.guide);
+  });
+  g.dimensionGuideSetViewDrawnAtSet.mockImplementation(async (_set, viewId, drawnAt) => {
+    const set = mac.set!;
+    const target = set.guide.views.find(entry => entry.id === viewId)!;
+    if (drawnAt) {
+      ownDrawnAt.add(viewId);
+      target.drawn_at = copy(drawnAt);
+      if (!set.marks.some(entry => entry.entity === 'view' && entry.id === viewId)) mark(set, 'view', viewId, 'changed');
+    } else {
+      ownDrawnAt.delete(viewId);
+      if (set.marks.some(entry => entry.entity === 'view' && entry.id === viewId && entry.mark === 'changed')) mark(set, 'view', viewId, null);
+    }
+    effective(set.set_id);
+    return copy(set);
+  });
+}
+
+/** DS2: the Drawn at row of the page, and its two sides' menus (each reads its measurements, "A + B" for a sum). */
+export const drawnAtRow = () => screen.getByRole('group', { name: 'Drawn at' });
+export const sideButton = (side: 'Horizontal' | 'Vertical') => within(screen.getByRole('group', { name: side })).getByRole('button');
+/** Chooses in a side's menu: a measurement alone ("Height"), or one added to or taken out of the sum ("+ Extensions"). */
+export async function chooseSide(side: 'Horizontal' | 'Vertical', name: string) {
+  press(sideButton(side));
+  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name }));
+}

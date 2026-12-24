@@ -2842,6 +2842,18 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   shows `viewExampleRender(view, set, null)` instead of the drawing and its lines, asked again when the view's lines
   change while it is on. The example drawing is only ever made by `makeExample` (New view's Create without a free
   source, a shot change to a shot with no drawing, Redraw, Make, Try again).
+  **Drawn at (DS2; book `08D` §32B points 1, 2, 7).** Under the header `dimensions/DrawnAtRow.tsx` shows the view's
+  **Drawn at: [horizontal] × [vertical]** from `reads.dimensionDrawnAt(type, set)` (`dimension_guide_drawn_at`: stored,
+  sizable, follows the Original, suggestion). Each side's kit `Menu` offers "One measurement" or "A sum" ("+ Extensions"
+  adds or takes out a member). Not sizable (none stored, or a key the guide lacks, PC-3): the sides hold the
+  suggestion, the row says "Confirm this view's size" and **Confirm** saves; choices before Confirm are the row's own
+  state. Sizable: a choice saves at once. In a set the row says "Same as the Original" while the view follows, then
+  "Changed in this set" with "Use the Original's size" (the set's command with `null`). Saves go through `change` and
+  the page's `GuideCommands.drawnAtSet` (Original: `dimension_guide_view_drawn_at_set`; set:
+  `dimension_guide_set_view_drawn_at_set`); the `ViewsChange` `drawn_at` is undone to the Drawn at before (in a set a
+  view that followed is made to follow again). Every guide or set answer the page shows invalidates the `drawnAt`
+  reads. The row never changes a line. The drawer (`useDimensionsNav`) reads the same key and adds "Size to confirm" to
+  the sub line of an exported view (on a shot, not a detail) that is not sizable.
   **The assistant on the Views page (VA4b; book `08E` VA-D4, VA-D10, VA-D11, VA-D17; master plan settings §4.6, §4.9,
   §5 AS, AV, SC, DR, UD.5).** The page reads `reads.viewAssistant()` (AV: `{available, reason}`; read at open, again
   after every turn through the bridge's `guide_drafts_changed`). **Available:** a drawn line, armed or not, is a draft

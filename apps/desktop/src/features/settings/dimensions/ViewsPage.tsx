@@ -7,13 +7,15 @@ import { freshRead, keptOrRead, qk, reads, useWindowQuery, windowClient, writeAn
 import {
   dimensionGuideDimensionAdd, dimensionGuideSetDimensionAdd, dimensionGuideLineRemove, dimensionGuideLineSet, dimensionGuideLineSumAdd, dimensionGuideReferenceRemove, dimensionGuideSetLeaveOut, dimensionGuideSetLineSet,
   dimensionGuideSetLineSumAdd, dimensionGuideSetRestore, dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideViewAdd,
-  dimensionGuideViewRemove, dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionGuide, type GuideSetView, type GuideShot,
+  dimensionGuideSetViewDrawnAtSet, dimensionGuideViewDrawnAtSet, dimensionGuideViewRemove, dimensionGuideViewUpdate, dimensionGuideViewsReorder,
+  type DimensionGuide, type DrawnAt, type GuideSetView, type GuideShot,
 } from '@/services/dimensionGuide';
 import { illustrationUrl } from '@/services/illustrations';
 import {
   viewExampleRender, viewDraftAdd, viewDraftConfirm, viewDraftRemove, viewDraftUpdate, viewExampleMake, viewExampleUse, viewLineMove, viewSetupAnswer, viewSetupAsk,
   viewSetupByHand, viewSetupFix, viewTryOn, type Confirmed, type ExampleSource, type LineDraft, type NewDraft, type SetupAnswer, type ViewExample,
 } from '@/services/viewSetup';
+import { DrawnAtRow } from './DrawnAtRow';
 import { inverseOfViews, lineRef, specOf, sumOf, swapRows, type GuideCommands, type ViewsChange } from './guideUndo';
 import { LineCard, LineSubject } from './LineCard';
 import { draftKey, isList, lineKey, lineName, pageLines, placementOf, type Ends, type PageLine, type SideChoice } from './lineModel';
@@ -22,7 +24,7 @@ import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
 import { TryOnPanel, type TryMark } from './TryOnPanel';
 import { ViewCanvas, type Showing } from './ViewCanvas';
-import { CROSSINGS_NOTE, LINE, MARK_WORDS, NO_SHOT_PHOTO, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleCrossingNote, exampleReason, refusalWords, stateWords, type GuideView } from './words';
+import { CROSSINGS_NOTE, USE_ORIGINAL_SIZE, LINE, MARK_WORDS, NO_SHOT_PHOTO, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleCrossingNote, exampleReason, refusalWords, stateWords, type GuideView } from './words';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -41,6 +43,11 @@ function contentOf(draft: LineDraft): NewDraft {
     ...(draft.dimension_id !== null ? { dimension_id: draft.dimension_id } : {}), ...(draft.line_id !== null ? { line_id: draft.line_id } : {}),
     ...(draft.part ? { part: draft.part } : {}),
   };
+}
+
+/** DS2: every Drawn at read (the views' sizes and suggestions follow the guide's measurements, lines and views). */
+function invalidateDrawnAt(): void {
+  void windowClient().invalidateQueries({ predicate: query => query.queryKey[0] === 'dimensions' && query.queryKey[1] === 'drawnAt' });
 }
 
 /** A left-out line's row in the list: it is brought back from its row and never selected. */
@@ -135,6 +142,9 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   // XG9 (a) (CR40): the lines that cross on the ready example; its key is under the lines' prefix, so it follows them.
   const crossings = useWindowQuery({ ...reads.viewCrossings(view?.id ?? 0, setId), enabled: view !== null && ready, staleTime: 0 }).data ?? [];
   const draftsRead = useWindowQuery({ ...reads.viewDrafts(view?.id ?? 0, setId), enabled: view !== null, staleTime: 0 }).data;
+  // DS2 (book 08D §32B): each view's Drawn at, whether it can be sized, and its suggestion (read again after each change).
+  const drawnAt = useWindowQuery({ ...reads.dimensionDrawnAt(itemType, setId), enabled: typed, staleTime: 0 }).data;
+  const drawnAtEntry = view ? drawnAt?.find(entry => entry.view_id === view.id) ?? null : null;
   const fieldsRead = useWindowQuery({ ...reads.dimensionFields(), enabled: typed, staleTime: 0 });
   const fields = useMemo(() => fieldsRead.data ?? [], [fieldsRead.data]);
   const lines = useMemo(() => (shown && view ? pageLines(shown, view.id, fields, onExample ?? [], draftsRead ?? [], setView?.marks) : [])
@@ -222,12 +232,14 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     // QC7: the answered guide is the kept one (the drawer's rows follow it); the lines on the example follow the guide.
     writeAnswer(qk.dimensionGuide(next.item_type), next);
     void windowClient().invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'lines' });
+    invalidateDrawnAt();
     setError(null);
   }, []);
   const showSet = useCallback((next: GuideSetView) => {
     latestSet.current = next;
     writeAnswer(qk.dimensionSet(next.guide.item_type, next.set_id), next);
     void windowClient().invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'lines' });
+    invalidateDrawnAt();
     setError(null);
   }, []);
   const showExample = useCallback((next: ViewExample) => {
@@ -306,6 +318,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
         await viewDraftRemove(id);
         if (viewNow.current !== null) drafts(viewNow.current, all => all.filter(draft => draft.id !== id));
       },
+      drawnAtSet: (id, sides) => (setId === null
+        ? ofOriginal(dimensionGuideViewDrawnAtSet(id, sides)) : ofSet(dimensionGuideSetViewDrawnAtSet(setId, id, sides))),
     };
   }, [draftsOf, itemType, setId, show, showSet]);
 
@@ -748,6 +762,17 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
       return own ? { kind: 'line_removed', line: ref } : { kind: 'line_removed', line: ref, leftOut: stored.id };
     });
   };
+  /**
+   * DS2 (book 08D §32B points 1, 2): the view's Drawn at is confirmed, changed, or (in a set, `null`) the Original's
+   * again. Its lines never change. Undoable (UD.4): back to not confirmed, the sides before, or the set's own again.
+   */
+  const setDrawnAt = (sides: DrawnAt | null, label: string) => change(label, async now => {
+    if (!now.view) return null;
+    // In a set, whether the view followed the Original before this change (read now: changes take their turns).
+    const followed = setId !== null && (await freshRead(reads.dimensionDrawnAt(itemType, setId))).find(entry => entry.view_id === now.view?.id)?.follows_original === true;
+    await commands.drawnAtSet(now.view.id, sides);
+    return { kind: 'drawn_at', viewId: now.view.id, followed };
+  });
   /** GS.3: a line the set leaves out comes back. */
   const restoreLine = (lineId: number) => change('Bring a line back', async () => {
     await commands.lineRestore(lineId);
@@ -879,6 +904,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
       <span>Only differences from the Original are kept: {marked('added')} added · {leftOut.length} left out · {marked('changed')} changed on this view</span>
       <QuietButton onClick={onOpenTemplates}>Sets are made in Shooting templates</QuietButton>
     </div>}
+    {view && shown && drawnAtEntry && <DrawnAtRow key={`${setId ?? ''}:${view.id}`} entry={drawnAtEntry} guide={shown} fields={fields} inSet={inSet} added={viewMark === 'added'}
+      onSet={sides => setDrawnAt(sides, sides === null ? USE_ORIGINAL_SIZE : drawnAtEntry.sizable ? "Change the view's size" : "Confirm the view's size")} />}
     <div className="sk-views-body">
       <div className="sk-views-main">
         {shown && !view && <div className="sk-views-none">
