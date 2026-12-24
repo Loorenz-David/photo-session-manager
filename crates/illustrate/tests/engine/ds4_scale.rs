@@ -141,6 +141,38 @@ fn ds4_c8a_one_scale_for_the_group_when_only_the_second_needs_it() {
 }
 
 #[test]
+fn ds4_c8c_a_line_the_crop_removed_gives_up_its_row_in_the_search() {
+    // The owner cropped the drawing to its left 90 %: the right lines of guide rows 0 and 1 end
+    // at x = 0.97 / 0.98, outside the crop, so they are unplaced on the sheet (MC-DI8) and the
+    // line of guide row 2 is drawn in the first row.
+    let at = |x: f64| Ends {
+        a: (x, 0.2),
+        b: (x, 0.8),
+        origin: Origin::Model,
+    };
+    let mut cropped = view(
+        20,
+        (160.0, 71.0),
+        vec![
+            line("a", Rule::Example, Side::Right, 0, at(0.97), "30 cm"),
+            line("b", Rule::Example, Side::Right, 1, at(0.98), "31 cm"),
+            line("c", Rule::Example, Side::Right, 2, at(0.8), "32 cm"),
+        ],
+    );
+    cropped.piece.as_mut().unwrap().framing.rect = (0.0, 0.0, 0.9, 1.0);
+    let s0 = 1020.0 / 160.0;
+    // Drawn at s0 every pixel is within 100…1499: the hundredth-by-hundredth search stops at s0.
+    assert!(fits_on_sheet(&cropped, s0));
+    assert_eq!(
+        find_scale(std::slice::from_ref(&cropped)),
+        GroupScale {
+            scale: Some(s0),
+            too_many: vec![]
+        }
+    );
+}
+
+#[test]
 fn ds4_c8b_too_many_lines_named_and_the_other_scaled_alone() {
     // The first view has twelve right-hand rows and is the widest of the group.
     let mut crowded = vec![extent("w", Side::Bottom, "200 cm")];

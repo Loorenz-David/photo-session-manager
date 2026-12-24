@@ -93,16 +93,12 @@ pub fn fits(sheet: &RgbaImage, layout: &SheetLayout) -> bool {
 /// What the quick check needs of a drawn view, worked out once.
 struct Prepared {
     source_box: PxBox,
-    rows: Vec<Option<(Side, u32)>>,
 }
 
 fn prepare(view: &ScaleView) -> Option<Prepared> {
     let piece = view.piece.as_ref()?;
     let source_box = silhouette_box(&frame_drawing(&piece.drawing, &piece.framing))?;
-    Some(Prepared {
-        source_box,
-        rows: sheet_rows(&view.lines, view.position),
-    })
+    Some(Prepared { source_box })
 }
 
 /// A sound shortcut (delegated choice A14): `true` only when a straight Outside dimension line at
@@ -120,10 +116,13 @@ fn surely_outside(view: &ScaleView, prepared: &Prepared, scale: f64) -> bool {
         piece.drawing.dimensions(),
         &placed,
     );
+    // The rows `lay_out` uses: taken on the lines as the sheet leaves them, where a line whose end
+    // the owner's crop removed is unplaced and gives up its row (MC-DI8).
+    let rows = sheet_rows(&lines, view.position);
     let m = SheetMetrics::SHEET;
     let (x0, y0) = (placed.x0 as f64, placed.y0 as f64);
     let (x1, y1) = (x0 + f64::from(placed.width), y0 + f64::from(placed.height));
-    lines.iter().zip(&prepared.rows).any(|(line, row)| {
+    lines.iter().zip(&rows).any(|(line, row)| {
         let (Some((side, r)), Placement::Placed(e)) = (row, &line.placement) else {
             return false;
         };

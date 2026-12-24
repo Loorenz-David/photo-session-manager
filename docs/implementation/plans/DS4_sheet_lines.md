@@ -7,7 +7,7 @@ depends_on: [DS3_sheet_fit]
 ---
 # DS4 — Lines, numbers and the safe area (book `08D` MC-DI9, MC-DI10; §32 points 8–10)
 
-**Tracker:** CHANGES_REQUESTED | 2026-12-25 | opus | review r1: 1 blocking (F1, B1: `find_scale`'s shortcut uses rows from before the crop, so a line the owner's crop removed makes the group's scale smaller than the hundredth-by-hundredth search, probe 5.72 vs 6.375); every other row verified correct; illustrate 18 + 191, clippy, fmt green.
+**Tracker:** IMPLEMENTED | 2026-12-25 | opus | fix 1: F1 resolved (`surely_outside` takes its rows from `lines_on_sheet`'s output, as `lay_out` does; new `ds4_c8c_` test: cropped lines, scale = s0 = 6.375); illustrate 18 + 192, clippy, fmt, typecheck green.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS3_sheet_fit.md` reads APPROVED.)
 
@@ -101,6 +101,12 @@ fixed on the sheet, `distance` is not used there).
   from the lines as `lines_on_sheet` leaves them (the crop does not depend on the scale), and add that case to
   `ds4_c8a`/`ds4_c8b` or a `ds4_c8c_` test at `find_scale`. Files: `crates/illustrate/src/sheet/scale.rs`,
   `crates/illustrate/tests/engine/ds4_scale.rs`, the plan's Tracker/Review log.
+- **2026-12-25 fix 1 (opus, implementer): IMPLEMENTED.** F1: `Prepared` no longer keeps rows; `surely_outside` calls
+  `sheet_rows` on the lines `lines_on_sheet` returns at that scale, the same input `lay_out` uses. New test
+  `ds4_c8c_a_line_the_crop_removed_gives_up_its_row_in_the_search` (the reviewer's probe: 160 × 71, crop to 0.9 width, right
+  lines in guide rows 0/1 cut off, one in row 2): failed before the fix (5.72), passes after (`Some(6.375)`, drawn pixels
+  within 100…1499). Ran `cargo test -p psm-illustrate` (18 + 192), clippy `-D warnings`, `cargo fmt --check`,
+  `npm run typecheck`: green. Only `psm-illustrate` changed, so no full suite.
 
 ## Amendments v2 (projection r0, 2026-12-24; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS4_sheet_lines_projection_r0.md`. Every entry takes the projection's recommended routing.
