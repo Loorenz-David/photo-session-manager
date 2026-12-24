@@ -8,7 +8,7 @@ depends_on: [DS1_drawn_at]
 ---
 # DS2 — Drawn at in Settings (book `08D` §32B points 1, 2, 7; book `08E` for the kit)
 
-**Tracker:** IMPLEMENTED | 2026-12-24 | opus | Drawn at row on the view page (suggest, Confirm, sums, sets, undo) and the drawer's "Size to confirm"; C1–C7 tests, gate green (known camera/ucn_settings_log failures pass alone).
+**Tracker:** APPROVED | 2026-12-24 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 14 declared paths (`27a5fd30`); settings UI 84 files / 502 tests, typecheck, fmt, clippy green (reviewer run); all 8 rows have a boundary test that fails on a wrong outcome; assumptions within §32B; H1–H8 hold; 3 backlog notes.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS1_drawn_at.md` reads APPROVED.)
 
@@ -83,3 +83,18 @@ words.ts, useDimensionsNav.ts, MeasurementsPage.tsx}`, `apps/desktop/src/service
   shot and not a detail" (the drawn-at read has no such field); a detail view shows the same row and sentence; a view
   whose stored Drawn at names a measurement the guide lacks (PC-3) shows the suggestion and Confirm. No Rust change; no
   older test changed its expected outcome. Handoff: `handoffs/implementer/handoff_DS2_drawn_at_settings_implement_r1.md`.
+- **2026-12-24 review r1 (Claude Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Perimeter: `git show --stat 27a5fd30`
+  = the 14 declared paths. Checks (reviewer): `npx vitest run src/features/settings` 84 files / 502 passed, `npm run
+  typecheck` 0, `cargo fmt --all -- --check` 0, `cargo clippy --workspace --all-targets -- -D warnings` 0; no Rust changed,
+  so the implementer's full-suite stamp stands (known camera/`ucn_settings_log` failures passed alone).
+  Verified correct: `DrawnAtRow` starts from the stored Drawn at only when `sizable` (PC-3), else the suggestion; choices
+  before Confirm are local state, nothing saved (C1(a), C3 assert zero calls); Confirm sends both sides once (C1(b));
+  on a confirmed view a "+ <name>" choice saves `["width","extensions"]` once and reads "Width + Extensions" (C2); in a set
+  `follows_original` drives "Same as the Original" / "Changed in this set" + "Use the Original's size" → set command with
+  `null`, the Original never written (C4); `inverseOfViews` `drawn_at` restores `before`'s Drawn at (none → `null`), and in
+  a set a view that followed is cleared again rather than given the Original's sides as its own (`followed` read fresh in
+  the change's turn) (C5: three unit tests + two page tests through ⌘Z); the drawer marks only a non-detail view on a shot
+  that is not sizable, and the test's detail view is unconfirmed so it discriminates (C6); C7 compares line rows and stored
+  lines and asserts no line command. Every guide/set answer invalidates every `drawnAt` key, so the drawer follows.
+  Assumptions 1–7 read against §32B: none contradicts. Notes (backlog): exported decided in TS (add `exported` to the
+  read); "Confirm this view's size" also on views never refused; the fixture clears the set mark the real Mac keeps.

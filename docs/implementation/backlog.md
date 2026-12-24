@@ -748,3 +748,15 @@
     Mention it in the phase narrative.
   - (6) H7: the new core loader `field_values` reads definitions under `"shopify"`, as core already does elsewhere.
     Revisit when a second commerce adapter arrives.
+- **DS2_drawn_at_settings reviewer r1** (notes, non-blocking):
+  - (1) "Exported" for the drawer's "Size to confirm" mark is decided in TypeScript (`useDimensionsNav.ts`: a shot found in
+    the shot groups and `detail_of === null`), a second copy of `drawing_size::exported_views` (H8 spirit, PC-1's "one
+    function per question"; exported is not one of PC-1's four named questions, so not blocking). The two can differ: a
+    view whose `container_id` matches no listed shot is "No shot" (unmarked) in the drawer but exported in Rust. Add
+    `exported` to `dimension_guide_drawn_at`'s answer and read it, before DS6 makes an unconfirmed exported view block.
+  - (2) Detail views and views without a shot show "Confirm this view's size" with Confirm, the same as exported views
+    (plan task 5 allows the row; §32B 5). The sentence reads as required where it is not; a quieter word for views that
+    are never refused would avoid owner confusion during the ~22 confirmations (§32B 7).
+  - (3) The pretend Mac (`va3b_fixture.tsx` `installDrawnAt`) removes the set's "changed" mark when the set's Drawn at is
+    cleared; the real Mac keeps it (DS1 reviewer note 3). So DS2·C4 cannot see that after "Use the Original's size" the
+    page header's "changed on this view" count still counts the view. Fix with DS1 note 3, then align the fixture.
