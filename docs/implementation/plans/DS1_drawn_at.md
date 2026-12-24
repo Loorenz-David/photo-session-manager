@@ -7,7 +7,7 @@ depends_on: []
 ---
 # DS1 — Drawn at (book `08D` §32B, MC-DI6 as amended, MC-DI7)
 
-**Tracker:** IMPLEMENTED | 2026-12-24 | codex | Drawn at storage, sizing, grouping, suggestion and commands; 12 criterion tests pass, targeted lint and frontend checks green.
+**Tracker:** CHANGES_REQUESTED | 2026-12-24 | opus | review r1: all 12 rows correct and tested at their boundary; B4-1 suite red: `p01_storage_identity` c1a, `id2_guide` id2_c1a (column lists lack `drawn_at`) and 4 `cr32_query_plans` tests (two unlisted rename statements in `guide.rs`).
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: none; books 08D and 10I RATIFIED.)
 
@@ -138,3 +138,30 @@ accepted; the binding wording:
 ## Review log
 
 - 2026-12-24 implement r1 (codex): Added per-view Drawn at to Original and set guides, an idempotent SQLite ensure, atomic key rename, the shared pure size and suggestion module, read/write commands and TypeScript bindings/query entry. All 12 criterion rows have boundary tests (7 suite, 4 core mechanism, 1 guide tool). Assumptions: a missing measurement key is refused with `InvalidValue` naming the key; `dimension_guide_drawn_at` includes the stored value beside its suggestion. The active item's present valid values choose a suggestion only when its item type matches the guide. `scale_groups` takes the caller's known list-field keys; it never infers a list from a current value. Deviation: the inherited `illustrator::ic2_sets::ic2_c1a_schema_and_reopen` expectation needed the new column names/order and is changed in its test file. The full workspace run reported the known camera process interaction and Apple Vision ANE sandbox failures plus that stale assertion; the assertion and all observed camera module files passed on direct rerun, as did targeted lint for changed crates, formatting, typecheck, app build and UI tests. No owner decision.
+- 2026-12-24 review r1 (opus): **CHANGES_REQUESTED.**
+  - **Perimeter.** It is the 25 declared paths (`3cbd41ef`).
+  - **Verified correct.**
+    - C1(a) and C1(b): the ensure step is idempotent, and the column is read and written in all four `guide.rs` paths.
+    - C2(a) and C2(b): a set's value overrides the Original and can follow it again, and `set_view_update` keeps it.
+    - C3: one rounding per side (L3), count 0 wins (L4), a side of 0 or less is Missing (L2), legacy units, and Missing
+      in dimension order.
+    - C4: PC-3 through `for_session`.
+    - C5 and C6: groups follow §32B 4 and L5; seen-from-above compares keys against other exported views.
+    - C7 and C7(b): the suggestion follows PC-5 (L6–L8), PC-4 holds, and `drawn_at_view` answers as L9 says.
+    - C8(a) and C8(b): the rename covers the Original and the sets (L1) in one transaction; import and export, and L11.
+    - Commands go through `guide_save` and `guide`; the read-guard classes are correct; L13 holds.
+  - **Checks run.** `sheet::` 7/7, core 24/24, `ic2_sets` 27/27, tool 38/38. Clippy on the touched crates, fmt,
+    typecheck and the query UI tests are green.
+  - **Assumptions and constraints.** No assumption contradicts the book. H1–H8 hold.
+  - **B4-1 (production).** The full suite is red because of DS1:
+    - `p01_storage_identity::c1a` and `illustrator::id2_guide::id2_c1a`: their exact column lists lack `drawn_at`.
+    - `cr32_query_plans` c1a, c2a, c2d and c2e: the two dynamic rename statements in `guide.rs::dimension_field` are
+      neither explained nor listed.
+
+    Fix: update the two column lists (re-derivation lines, master §4.4), and either list the two statements in CR32 or
+    make them fixed statements. Files: `p01_storage_identity.rs`, `illustrator/id2_guide.rs`, `cr32_query_plans.rs`,
+    and `guide.rs` only for the fixed-statements route.
+  - The other full-run failures are the camera-process modules the stamp marks SANDBOX-ONLY, plus the mg7 timing test
+    under load. They pass when rerun as modules.
+  - **Backlog.** Six notes: the `.expect` on stored JSON, the PC-3 check written three times, a leftover "Changed" mark,
+    the C5/C6 fixtures, `set_restore` not recorded, and H7 `"shopify"` in the loader.

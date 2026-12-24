@@ -731,3 +731,20 @@
   roots list is computed uncached and once for Storage at open; fine at today's library size, worth one SQL query if
   start-up time grows. Plus, for the orchestrator: the implementer's proposed `CLAUDE.md` Capture One sentence (handoff
   §Proposed) awaits the owner's file edit.
+- **DS1_drawn_at reviewer r1** (notes, non-blocking):
+  - (1) `infra/sqlite/guide.rs` `read` and `set_read` (view rows) call `.expect("stored Drawn at JSON")`, so a damaged
+    `drawn_at` value crashes the store read. The set-changes path returns `InvalidData` instead. Make both fail the
+    same way.
+  - (2) PC-3's "every Drawn at key is in the effective guide" is written three times: the private
+    `drawing_size::measurable`, `DimensionGuideService::drawn_at_view` (`sizable`) and `research-tool` `guide-show`.
+    Make `measurable` public and call it, so DS2, DS6 and DS12 cannot drift.
+  - (3) A set has its own Drawn at, and `set_view_update` is called with the Original's own shot. The change row keeps
+    `container_id = Some(original's shot)`. After the set's Drawn at is cleared, `marked` still shows "Changed" for a
+    view that equals the Original. DS2 shows this mark.
+  - (4) The C5 test leaves out the extending table's top view, so "main 1800/900" is not asserted. C6's "a set leaves
+    the side view out" is simulated with `container_id = None`. Align both with `sheet/fixtures.rs` (master §4.6; DS1
+    did not create it) when DS3 or DS6 adds it.
+  - (5) `set_restore` of a view also drops the set's Drawn at (delegated L14–L16), but the handoff does not record it.
+    Mention it in the phase narrative.
+  - (6) H7: the new core loader `field_values` reads definitions under `"shopify"`, as core already does elsewhere.
+    Revisit when a second commerce adapter arrives.
