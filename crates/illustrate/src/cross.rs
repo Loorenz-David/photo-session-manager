@@ -88,7 +88,7 @@ fn length(s: Seg) -> f64 {
 const EPS: f64 = 1e-9;
 
 /// XG1 (b): the drawn extension strokes of one laid-out line, exactly as `line_svg` drew them.
-fn extension_wholes(l: &DrawnLayout, metrics: &Metrics, masked: bool) -> Vec<Seg> {
+pub(crate) fn extension_wholes(l: &DrawnLayout, metrics: &Metrics, masked: bool) -> Vec<Seg> {
     l.extensions
         .iter()
         .map(|&(start, to)| {
@@ -176,14 +176,7 @@ fn line_strokes(
         vec![(a, b)]
     };
     // XG1 (d): today's slash ticks.
-    let ticks = [a, b]
-        .into_iter()
-        .map(|e| {
-            let vx = (ux - uy) * metrics.tick;
-            let vy = (uy + ux) * metrics.tick;
-            ((e.0 - vx, e.1 + vy), (e.0 + vx, e.1 - vy))
-        })
-        .collect();
+    let ticks = slash_ticks(a, b, (ux, uy), metrics.tick);
     // XG1 (e): the halo box `compose` already whitens.
     let number = match &line.label {
         Some(label) if numbers && label.chars().any(|c| !c.is_whitespace()) => {
@@ -207,6 +200,19 @@ fn line_strokes(
         ticks,
         number,
     }
+}
+
+/// XG1 (d): the slash ticks at both ends of the dimension line `a`–`b` (unit direction `u`).
+pub(crate) fn slash_ticks(a: (f64, f64), b: (f64, f64), u: (f64, f64), tick: f64) -> Vec<Seg> {
+    let (ux, uy) = u;
+    [a, b]
+        .into_iter()
+        .map(|e| {
+            let vx = (ux - uy) * tick;
+            let vy = (uy + ux) * tick;
+            ((e.0 - vx, e.1 + vy), (e.0 + vx, e.1 - vy))
+        })
+        .collect()
 }
 
 /// XG2 (b): where `e` and `o` cross: the point, the distance along `e` from its start, `|sin θ|`.
@@ -234,7 +240,7 @@ fn segments_cross(e: Seg, o: Seg) -> Option<((f64, f64), f64, f64)> {
 
 /// XG2 (c), XG4 (c): the stretch of `e` inside the box (grown by `grow` on every side), as
 /// distances from `e`'s start; `None` when it does not meet the closed box.
-fn box_stretch(e: Seg, b: NumberBox, grow: f64) -> Option<(f64, f64)> {
+pub(crate) fn box_stretch(e: Seg, b: NumberBox, grow: f64) -> Option<(f64, f64)> {
     let r = sub(e.1, e.0);
     let lr = r.0.hypot(r.1);
     if lr <= EPS {
@@ -352,7 +358,7 @@ pub fn strokes(
         .zip(&rows)
         .map(|(line, row)| laid_out(line, *row, outline, &metrics, mask))
         .collect();
-    let mut out: Vec<LineStrokes> = lines
+    let out: Vec<LineStrokes> = lines
         .iter()
         .zip(&layouts)
         .map(|(line, l)| {
@@ -361,7 +367,32 @@ pub fn strokes(
             })
         })
         .collect();
-    let lw = metrics.line_width;
+    let boxes: Vec<Option<NumberBox>> = out.iter().map(|s| s.number).collect();
+    let ids: Vec<&str> = lines.iter().map(|l| l.spec.id.as_str()).collect();
+    let dimensions: Vec<Option<Seg>> = layouts.iter().map(|l| l.as_ref().map(|l| l.line)).collect();
+    cut(
+        &ids,
+        &dimensions,
+        out,
+        metrics.line_width,
+        metrics.tick,
+        &|k, e, grow| boxes[k].and_then(|b| box_stretch(e, b, grow)),
+    )
+}
+
+/// XG2–XG4 on strokes laid out by the caller: `ids` are the lines' ids (two strokes of one id
+/// never cut each other), `dimensions` each line's whole dimension line (`None` = not placed),
+/// `lw` and `tick` the line weight and tick reach. `number_stretch(k, e, grow)` is the stretch of
+/// `e` inside line `k`'s number box grown by `grow`, as distances from `e`'s start (the old
+/// composition's axis-aligned box, the sheet's turned one).
+pub(crate) fn cut(
+    ids: &[&str],
+    dimensions: &[Option<Seg>],
+    mut out: Vec<LineStrokes>,
+    lw: f64,
+    tick: f64,
+    number_stretch: &dyn Fn(usize, Seg, f64) -> Option<(f64, f64)>,
+) -> Strokes {
     let h = (0.5 + CROSSING_CLEARANCE) * lw;
     let mut crossings = Vec::new();
     // [line][extension] → removed stretches.
@@ -369,11 +400,10 @@ pub fn strokes(
         .iter()
         .map(|s| vec![Vec::new(); s.extensions.len()])
         .collect();
-    let dimension_of = |k: usize| layouts[k].as_ref().map(|l| l.line);
-    for i in 0..lines.len() {
-        for j in i + 1..lines.len() {
-            if layouts[i].is_none() || layouts[j].is_none() || lines[i].spec.id == lines[j].spec.id
-            {
+    let dimension_of = |k: usize| dimensions[k];
+    for i in 0..ids.len() {
+        for j in i + 1..ids.len() {
+            if dimensions[i].is_none() || dimensions[j].is_none() || ids[i] == ids[j] {
                 continue;
             }
             let (si, sj) = (&out[i], &out[j]);
@@ -420,7 +450,7 @@ pub fn strokes(
                             at,
                         });
                     };
-                    if !shared_guide(e, other_dimension, metrics.tick) {
+                    if !shared_guide(e, other_dimension, tick) {
                         for o in sx.dimension.iter().chain(&sx.ticks) {
                             if let Some((at, t, sin)) = segments_cross(e, *o) {
                                 let half = h / sin;
@@ -428,13 +458,12 @@ pub fn strokes(
                             }
                         }
                     }
-                    if let Some(b) = sx.number
-                        && let Some((a, z)) = box_stretch(e, b, 0.0)
-                    {
+                    if let Some((a, z)) = number_stretch(other, e, 0.0) {
                         let l = length(e);
                         let mid = (a + z) * 0.5 / l;
                         let at = (e.0.0 + (e.1.0 - e.0.0) * mid, e.0.1 + (e.1.1 - e.0.1) * mid);
-                        let span = box_stretch(e, b, CROSSING_CLEARANCE * lw).unwrap_or((a, z));
+                        let span =
+                            number_stretch(other, e, CROSSING_CLEARANCE * lw).unwrap_or((a, z));
                         push(CrossingKind::ExtensionNumber, at, span);
                     }
                 }

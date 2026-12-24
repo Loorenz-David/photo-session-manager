@@ -7,7 +7,7 @@ depends_on: [DS3_sheet_fit]
 ---
 # DS4 — Lines, numbers and the safe area (book `08D` MC-DI9, MC-DI10; §32 points 8–10)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | opus (implementer) | sheet lines, rows, measured number boxes, placement, crossings and `find_scale` in `crates/illustrate/src/sheet/{lines,text,scale}.rs`; 10 rows tested in `ds4_lines.rs`/`ds4_scale.rs`; closing gate green (workspace + suite 3 136, clippy, fmt, typecheck, npm test 2 676).
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS3_sheet_fit.md` reads APPROVED.)
 
@@ -69,6 +69,22 @@ fixed on the sheet, `distance` is not used there).
 - The two older engine suites `cr39_rows` and `cr40_crossings` must stay green unchanged.
 
 ## Review log
+- **2026-12-25 implement r1 (opus, implementer).** Built `sheet/lines.rs` (`SheetMetrics::SHEET`, `sheet_rows`, `lines_on_sheet`,
+  `lay_out`, `SheetLayout`/`SheetLine`/`SheetNumber`, `sheet_svg`, `draw_sheet`), `sheet/text.rs` (`number_box` → `OrientedBox`,
+  measured once per label from usvg's stroke bbox of the shaped text, Inter weight 500, halo 6) and `sheet/scale.rs` (`ScaleView`,
+  `ScalePiece`, `GroupScale`, `find_scale`, `draw_view`, `fits`). `cross::strokes` split into a thin wrapper and `cross::cut`
+  (number boxes passed as a function; old output identical, `cr40_crossings` unchanged and green); `slash_ticks`,
+  `extension_wholes`, `box_stretch` made `pub(crate)`; `sheet::fit::CONTAINER` made `pub(crate)` (fit.rs not in the file list:
+  visibility only). `layer.rs` and `lines.rs` were not changed. Assumptions: numbers centred on their ink box (anchor offset
+  from the measurement); "clear" rasterised on pixel centres; a bottom line moved to the top swaps `number_side` Above/Below as
+  `land` does; every placed Outside line takes a row (also one without a label); Across "past the end" keeps the
+  `number_side` shift and stops at the sheet's edge; `fits` also needs every stroke and box on the sheet; a group of sizeless
+  views gets `scale: None` and lists one that does not fit in `too_many`; C6(b) uses a detail view (on a standing view
+  a vertical "N cm" can never fit below the floor inside the safe area, so it would be C6(d)); C7 checks other lines' numbers
+  only (§24 "another line's"). Shortcut of the search (A14): a try is skipped without drawing only when a straight Outside
+  dimension line certainly paints a full pixel outside 100…1499 (or lies off the sheet), which `fits` would refuse too.
+  Closing gate: `cargo test --workspace` run as three foreground commands (workspace without testkit; suite `p0`–`p6`;
+  suite rest) because one command passes the 10-minute foreground limit; all green.
 
 ## Amendments v2 (projection r0, 2026-12-24; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS4_sheet_lines_projection_r0.md`. Every entry takes the projection's recommended routing.

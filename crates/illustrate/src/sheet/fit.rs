@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// The container a group's widest and tallest view fill (§32 point 5, §32B).
-const CONTAINER: (f64, f64) = (1020.0, 1060.0);
+pub(crate) const CONTAINER: (f64, f64) = (1020.0, 1060.0);
 /// A pixel belongs to the piece when its alpha is above this (MC-DI8).
 const OPAQUE_ABOVE: u8 = 127;
 /// Connected parts smaller than this share of the silhouette's pixels are loose specks.

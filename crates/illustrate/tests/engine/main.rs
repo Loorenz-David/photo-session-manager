@@ -13,6 +13,8 @@ mod cr39_rows;
 mod cr40_crossings;
 mod ds3_fit;
 mod ds3_png;
+mod ds4_lines;
+mod ds4_scale;
 mod ucc_centre;
 mod ucc_measured;
 mod ucc_parts;

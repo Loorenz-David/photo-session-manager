@@ -1,12 +1,18 @@
 //! The drawing sheet (book 08D §32, §32A, §32B): every exported drawing on a fixed
 //! 1600 × 1600 transparent canvas, the piece fitted exactly to its size in centimetres at
 //! its group's scale (MC-DI8). It stands beside the old composition (`compose`, `layer`),
-//! which reference drawings, examples and the measuring page keep (MC-DI13, PC-6).
+//! which reference drawings, examples and the measuring page keep (MC-DI13, PC-6). Lines and
+//! numbers are laid out at fixed sizes and rows (`lines`, MC-DI9) with numbers measured from the
+//! shaped text (`text`); a group's scale is lowered until every view keeps the safe area
+//! (`scale`, MC-DI10).
 //!
 //! Coordinates are sheet pixels: x to the right, y down, (0, 0) the top-left corner;
 //! `FLOOR = 1360` is the edge between pixel rows 1359 and 1360.
 pub mod fit;
+pub mod lines;
 pub mod png;
+pub mod scale;
+pub mod text;
 
 use crate::mask::PxBox;
 
