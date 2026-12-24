@@ -2,7 +2,7 @@
 phase: DS1_drawn_at
 title: Drawn at — each view's size fields stored, confirmed and suggested; one size function for Settings, the illustrator and measuring; scale groups and views seen from above
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-24 AMENDMENTS_REQUIRED, no owner cards; L1–L16 folded in Amendments v2 by the orchestrator; no new round)
 depends_on: []
 ---
 # DS1 — Drawn at (book `08D` §32B, MC-DI6 as amended, MC-DI7)
@@ -84,5 +84,55 @@ row: Drawn at and `drawing_size.rs` ↔ Settings, illustrator, measuring gate; t
 ## Notes
 - `line_cm` and `entries_cm` answer nothing for legacy values and are not used here (MC-DI6).
 - The rule for "missing" is per field, not per sum: width filled and extensions empty is missing, never the closed table.
+
+## Amendments v2 (projection r0, 2026-12-24; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_DS1_drawn_at_projection_r0.md` (L1–L16; no owner cards). Every proposed routing is
+accepted; the binding wording:
+
+- **L1.** PC-2 and Task 3: renaming an **Original** dimension's field changes the key, in the same transaction, in
+  `dimension_guide_views` of the type **and** in `dimension_guide_set_changes` and `dimension_guide_set_views` of the
+  type's sets. Renaming a set's own dimension changes that set's rows only. C8 gains the set case.
+- **L2.** Task 4: a side whose total is 0 or less is `Missing` with that side's keys. C3 gains: horizontal
+  `["extensions"]`, count 0 → `Missing([extensions])`. (Note for DS12: `size_filled` is per field; its gate uses
+  `view_size` for this case.)
+- **L3.** Task 4: a side's sum adds the **unrounded** centimetres and rounds once, half away from zero, to tenths.
+  `field_tenths` is never added up. C3 gains: width 180.25, extensions `[45.25]` → 2255.
+- **L4.** A valid count of 0 counts as 0 cm and wins over any stored entries. C3 gains: width 180, extensions
+  `[45, 45]`, count 0, height 75 → 1800 × 750.
+- **L5.** `ScaleGroup.view_ids` holds sized views only; a group with no sized view is not returned; an unsized detail view
+  has no group (its caller keeps its proportions). Order: main, extended, then details in guide order. C5's exact
+  outcomes are the projection's table (sideboard main 1600/710; extending table main 1800/900 and extended 2700/750;
+  round table main 1200/1200).
+- **L6 + L7 + L8 (new PC-5, the suggestion).** Per axis, first match:
+  1. that axis's `extent` lines; with several, the largest value in the current item; without values a sum line before a
+     plain one, then line order. A sum line suggests all its members;
+  2. the outside, straight, non-`parts` lines on that axis: the largest value in the current item; no value anywhere →
+     as with no item: line order (`position`, `id`); equal values → line order;
+  3. vertical axis only: other views in guide order; the vertical side of their confirmed, measurable Drawn at, else what
+     steps 1–2 give that view; the first whose keys all pass `mechanisms::dimension_guide::is_height`.
+  In the suggestion "guide order" is line order; in `Missing` it is dimension order.
+- **L9.** `drawn_at_view` answers: `drawn_at` = the stored value even when stale; `sizable` = `drawn_at` present and every
+  key in the effective guide; `reason` = `null`, `not_confirmed` or `field_not_in_guide`; `follows_original` = true only
+  for an Original view read in a set without its own Drawn at. New row **C7(b)** (service `drawn_at_view`): the active
+  session's item is of the type shown, two example lines, the second in line order the larger → the second is suggested;
+  the active item is of another type → the first; a confirmed view → sizable, no reason; the same view in a set that
+  leaves its field out → not sizable, `field_not_in_guide`, stored sides still shown.
+- **L10.** One core loader builds `FieldValues` (reads as `values_now`: cleared and invalid rows absent; units from the
+  adapter's declared `unit_lengths_dmm`); DS6 and DS12 reuse it (DS6 Task 2 adjusted accordingly). If it needs a store
+  method, `crates/core/src/ports/store.rs` and the sqlite store join the file list.
+- **L11.** `replace` refuses a key that is not in the guide; `guide-show` leaves out a Drawn at that is not measurable.
+- **L12.** C8 splits: **C8(a)** service: rename the Original's height field with a set that has its own Drawn at using it →
+  both name the new key. **C8(b)** in `crates/research-tool/tests/tool/id2_guide.rs` (added to the file list): export and
+  import → the same; an old file imported over a confirmed view → not confirmed. The guide used has no sum line.
+- **L13.** `GuideViewDto` carries `drawn_at` as `Option` with `#[specta(optional)]`, like `count_key`.
+- **C3 fixture.** The legacy case uses `{value: "1800", unit: "MILLIMETERS"}` with the adapter's declared lengths.
+- **C6.** Replace the "both 80" case: a guide with only a front (width × height) and a top (width × depth) → the top is
+  false; add a side (depth × height) → true.
+- **Read guard.** Both new writes go in `readGuard.ts`'s write list beside `dimensionGuideViewUpdate`.
+- **Delegated (L14–L16):** `None` on a set-added view un-confirms it; `set_restore` of a view also drops the set's Drawn
+  at (recorded); signatures, the inner form of `FieldValues`, the query key and the ensure step's place
+  (after `ensure_guide_set_tables`).
+- **Backlog (not this phase):** a guide import sets every `count_key` to `None`, so after importing a table's guide a
+  count of 0 no longer fills the extensions.
 
 ## Review log
