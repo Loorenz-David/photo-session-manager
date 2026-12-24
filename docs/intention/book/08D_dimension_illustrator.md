@@ -286,6 +286,8 @@ declaration). `cm(value, unit) = decimal(value) × unit_dmm ÷ 100`, exact decim
 from zero to one decimal, written per §5.4. A unit code without a declaration → the line is drawn without a number
 and the card says "unknown unit". Text fields are never read (owner card 2 = a). *E17 (§19 rule 1): a decimal field (or a list of decimals) is read as centimetres, `cm(value) = value`, rounded
 and written the same way; no unit is looked up for it.*
+*Note 2026-12-24 (E50): the printed tenths are also the view's size on the sheet, and a list whose count is a
+valid 0 counts as 0 cm (MC-DI6).*
 
 ### MC-DI2 — Line placement
 Input: the drawing's alpha outline (binary, threshold 50 %), the line spec, the points. Output per line: two end
@@ -293,6 +295,8 @@ points in drawing pixels, the side, the row, or `unplaced`. `extent` and `gap` a
 (§5.3), deterministic, unit-tested on fixtures with expected ends (tolerance: 1 % of the outline's size along the
 axis). A `gap` row with no empty span → `unplaced` (the card asks for points). Precedence of points: human >
 model > rule.
+*Note 2026-12-24 (E50): on the sheet the piece is alpha > 127, `extent` ends are the target box's edges, every other end goes
+through the fit (MC-DI8), and rows follow MC-DI9.*
 
 ### MC-DI3 — Drawing check and alignment
 **Check.** One model call per styled drawing (and per retry) through the gateway: the photo (research copy, 1024 px)
@@ -305,18 +309,22 @@ shown as the reason. The check cannot run (offline, cap, call failed) → `needs
 IoU < 0.5 means a grossly different shape → `needs check` without a retry. The cutout-based overlap and row checks
 are not gates: in the live test they flagged 12 of 15 drawings the owner's eye and the drawing check found faithful.
 The code drawing is made from the cutout and is not checked.
+*Note 2026-12-24 (E50): no check compares proportions with the values; the drawing is fitted to them (MC-DI8).*
 
 ### MC-DI4 — Spots call
 One model call per drawing for all unplaced named spots of all its views: the drawing on white (1024 px) and the
 names; answer per name `{found, x, y}` in normalised drawing coordinates, strict schema (live test: ≈ 1 400 input /
 120–260 output tokens ≈ $0.003). A spot farther than 2 % of the drawing's size from the drawing's opaque pixels is
 treated as not found. **floor** is computed, never asked. Not found → state **needs points** for the lines that use it.
+*Note 2026-12-24 (E50): a view that cannot be sized or waits for measurements starts no call (MC-DI12).*
 
 ### MC-DI5 — Run life
 At most one illustrator run per (item, source photo) queued or running; one run styles and checks the drawing once and then places the lines of every view of that source; runs use the research runner's queue after any
 running research unit (one call at a time app-wide); a run's stages commit like research units (resume after crash
 without repeating a committed call, MA14's spirit); the cost stop rule and day cap of 08A §9 apply; a line-layer
 redraw is not a run and makes no call.
+*Note 2026-12-24 (E50): a run starts only when at least one view of its photo can be drawn now (MC-DI12). A finished run can
+recompose the product's other drawings in the same transaction, with no call (MC-DI11).*
 
 ## 13. Scope ladder
 
@@ -986,7 +994,220 @@ free-text names, no view type):
 **Amends** §20 (removed except 20.5), §28.4 (proportion check for exported views), §5.4 (no change to the numbers'
 values), `layer.rs` Metrics and `compose.rs` per-drawing fitting (the implementation detail is the plan's).
 
+## 32A. Mechanism contracts for the drawing sheet (mechanism inventory 2026-12-24, changelog E50)
+
+These make §32 exact. Where a contract is more exact than a sentence of §32 or of §12, the contract wins. Points marked
+**(inventory decision)** are listed for ratification at the end of this section. Coordinates are sheet pixels: x to the
+right, y down, (0, 0) the sheet's top-left corner; "y = 1360" is the edge between pixel rows 1359 and 1360.
+
+**Words used here.** *Effective guide*: `DimensionGuideService::for_session` (the Original with the differences of the
+set in use). *Exported view*: a view of the effective guide with a shot (`container_id` set) and no `detail_of`.
+*Detail view*: `detail_of` set. *Round*: half away from zero.
+
+### MC-DI6 — A view's size in centimetres
+- **Input.** The view's lines in the effective guide (specs as the set changes them), the values as `values_now` returns
+  them (a canonical decimal string, a non-empty array of decimals, or a legacy `{value, unit}`; cleared and invalid rows
+  are absent), the units each definition declares, and the values of the list dimensions' count fields (new input).
+- **Which lines qualify.** Only `rule = extent`. The axis is that of `side`: top or bottom gives the horizontal size, left
+  or right the vertical one; `beside` does not change the axis. A plain line and a sum line (`sum_of`) both qualify.
+  `gap`, `spots`, `example`, `parts`, aligned and Across lines never qualify, wherever their ends lie. What spans the
+  outline is decided by the rule, never by measuring a drawing, so the answer is the same before the first shot.
+- **A `parts` total** qualifies only as the sum line that replaced it (§21 rule 4). A `parts` line alone, and an old spec
+  that still says `total: true`, do not.
+- **The number.** A line's size is **the number printed on it**, in whole tenths of a centimetre (MC-DI1, §5.4), so the
+  drawing and its numbers cannot disagree. Legacy Dimension fields are converted with their declared unit, as
+  `label_for` and `sum_value` do; `line_cm` and `entries_cm`, which answer nothing for them, are not used here.
+- **A list counted as 0.** A list dimension whose count field holds a valid 0 counts as 0 cm and as filled, in the size
+  and in the sum line's number. Without this a table with no extensions would wait for ever **(inventory decision)**.
+- **Missing.** A qualifying line has no size when any of its fields has no value, its unit is unknown, or its number is
+  0 or less. The view then waits (MC-DI12), even when another line of the same axis has a size: an extended view with
+  Width filled and Extensions empty must not be drawn as the closed table **(inventory decision)**.
+- **Several lines on one axis.** The largest number is the size. Equal numbers: a plain line before a sum line, then the
+  guide's line order. The chosen line is the axis's **size source**.
+- `not_on_piece` marks and human points never change a size.
+- **Cannot be sized.** An exported view without at least one qualifying line per axis. It is a property of the guide, so
+  Settings and the illustrator use the same function, for the Original and for each set.
+- **Saying so in Settings.** The guide's owner must be able to fix it there. Today `extent` is only given when a line's
+  drawn ends match the outline's corners within 2 % (`rule_for`), so a hand-drawn overall depth can stay `example`. The
+  line's card therefore gets a switch **"Spans the whole piece"** on Outside, straight, non-`parts` lines: on sets
+  `rule = extent`, off gives back the rule its stored ends imply. The rest of the spec stays **(inventory decision)**.
+- **Proves it:** a table of guides and values with the expected (width, height, sources) or the named refusal, on the
+  function that both Settings and the illustrator call.
+
+### MC-DI7 — Scale groups and views seen from above
+- **Groups of a product.** `extended`: the exported views whose horizontal size source is a sum line, all together.
+  `main`: the other exported views. Each detail view is a group of its own.
+- **Formula.** Over the group's views that have both sizes: `s0 = min(1020 / widest, 1060 / tallest)`, in f64 from the
+  tenths. Views that cannot be sized or are waiting do not count. **Whether a view has been shot does not matter**, so a
+  later shot does not change `s0`; only a value, the guide or the set does **(inventory decision)**.
+- **Seen from above.** Let `V` be the set of fields of this view's vertical size source (one field, or a sum line's
+  members). The view is seen from above when `V` equals the set of fields of any qualifying horizontal line of **another**
+  exported view of the effective guide. The other view need not be sized, filled or shot.
+  - Fields are compared by key, never by value: two different fields of 80 cm do not match.
+  - One view with the same field on both axes is not enough by itself; a round table's top view matches through its
+    front view.
+  - Height shared by front and side does not match: it is vertical in both.
+  - When a set leaves the other view out, the answer can change; the view is then recomposed (MC-DI11).
+- **Detail views** are centred at (800, 800). With both sizes: exact fit at their own `s0`. Without: the silhouette box is
+  scaled with its proportions kept to fit 1020 × 1060. They are never refused and never wait for a size
+  **(inventory decision)**: most show one part and have no full-width or full-height line.
+- **Proves it:** the sideboard, dining table (closed, extended, top) and round table as fixtures: group, `s0`, position kind.
+
+### MC-DI8 — The exact fit and the path of a point
+- **Order.** Cleared drawing layer → the owner's framing (§28.5) → the silhouette box → resize → house palette → sheet.
+- **Silhouette.** One threshold everywhere: a pixel belongs to the piece when alpha > 127. (Today `Mask::from_alpha` uses
+  > 0 and `snap_house` > 127, which can differ by a pixel row at a soft edge.) Loose specks, connected parts smaller than
+  0.05 % of the silhouette's pixels, are removed before the box is taken: one speck beside the piece would otherwise
+  make the piece itself too small, with nothing to show it **(inventory decision)**.
+- **Target.** `W' = max(1, round(W · s))`, `H' = max(1, round(H · s))`, each axis on its own. The crop inside the box is
+  resized to exactly `W' × H'`. Placed at `x0 = 800 − floor(W'/2)`; standing `y0 = 1360 − H'`; seen from above and detail
+  `y0 = 800 − floor(H'/2)`.
+- **Two views with the same printed height in one group get the same `H'`**, because both come from the same tenths and `s`.
+- **Points.** Stored geometry stays as today: normalised on the unframed drawing; nothing stored is rewritten. A point goes
+  through the framing (`map_point`), then `x0 + (px − box.x) · W'/box.width` and the same for y. A point outside the box is
+  carried on by the same formula. A point the owner's crop removed leaves its line unplaced, as today. Place points shows
+  the sheet and uses the exact inverse, so a placed point comes back to where it was put.
+- **`extent` ends** are the target box's edges, not measured again on the resized pixels.
+- **Backstop.** No check compares a drawing's proportions with its values, and none is added. `iou_by_box` already compares
+  box to box, whatever the proportions. IoU, position and fill stay as they are, on the drawing before the fit.
+- **8 % rule (§28.2).** `measured.rs` keeps one scale per axis and runs before the fit, as today.
+- **Log** `illustrator.sheet.fit` with the x and y factors. A ratio between them beyond 1.15 either way is a warning in the
+  log only: a photo not taken straight on is stretched to its numbers, as decided in §32 point 6.
+- **Proves it:** fixtures 5 % too wide, 5 % too tall, with a soft edge, a speck and a crop: final box, and a marked pixel
+  under its placed point within 1 px.
+
+### MC-DI9 — Layout on the sheet
+- **Fixed metrics** (`Metrics` no longer takes the drawing's size on the sheet): number 68, weight 500 (Inter Medium must
+  be asked for: today's SVG gives no weight and draws Regular); line 4; tick reach 12; first row 80 (top, bottom) or 60
+  (left, right); row step 90; number halo and gaps keep their formulas with these values.
+- **Rows.** The guide's `row` gives the order; on the sheet the drawn Outside lines of a side take rows 0, 1, 2… without
+  holes. The parts of one `parts` line share a row. `beside` is settled first, then rows are given. The guide's
+  `distance` is ignored on the sheet, and stays stored: positions are fixed **(inventory decision)**. Straight lines stand
+  at `80 or 60 + 90 · row`; aligned lines at `80 + 90 · row` along their normal.
+- **Bottom of a standing view: one row only.** Row 1 would be at y = 1530, outside the safe area at every scale, because
+  the feet are fixed at 1360. The bottom line that comes first keeps the place; the others go to the top side, after the
+  top's own rows **(inventory decision; follows §32 point 8 "a second width line goes above")**. Views seen from above and
+  detail views may have more bottom rows.
+- **Number box.** The real extent of the text as the renderer shapes it with the bundled font, plus the halo, turned with
+  its line. The estimates (0.42, 0.55 and 0.70 of the font size per letter) in `compose.rs`, `cross.rs` and `layer.rs` are
+  not used on the sheet.
+- **Clear** means: the box grown by 8 px on all sides touches no silhouette pixel and no number box placed before it.
+- **Order of placing** (total): Outside lines by side (bottom, top, left, right), row, guide line order, part; then Across
+  lines in guide line order.
+- **Where a number goes.** Its centre starts at the middle of its line (shifted by `number_side` when the owner chose one)
+  and moves in 1 px steps along the line: 0, +1, −1, +2, −2 … up to the ends, + being towards the right, or down on a
+  vertical line. The first clear position wins. This also applies to Outside lines: 90 px between rows keeps rows apart,
+  but not two short parts side by side in one row.
+- **No clear position on an Across line:** the axis is followed past the end nearer the sheet's edge (measured along the
+  axis; equal: the right or lower end) to the first clear position. It may have to pass a leg. If that position is outside
+  the safe area, the other end is used. If both are outside, the first is kept and the scale search decides.
+- **No clear position on an Outside line:** the number moves straight outwards in steps of 90 px to the first clear place.
+- **Crossings** (§24) are cut as today, on the final positions, with the sheet's metrics and real number boxes.
+- **Proves it:** M-DI11, M-DI12 on: four short extensions in one row, an opening narrower than its number, a floor
+  clearance, two bottom lines, an aligned line.
+
+### MC-DI10 — The safe area and the scale search
+- **Fits** means: every non-transparent pixel of the view, halos included, has x and y from 100 to 1499.
+- **Search.** Try `s0`. If any view of the group **that has a drawing** does not fit, try whole hundredths downwards from the
+  largest one below `s0`. The first value at which every one fits is `s`. It must go downwards one by one: a smaller scale
+  can move a number and stop fitting, so halving the interval could miss the answer.
+- **Limit.** The search stops at a quarter of `s0`. A view that does not fit there on its own has too many rows: it is
+  treated as cannot be sized, with the words "Too many lines to fit the sheet", and the group is computed without it
+  **(inventory decision)**. No file is ever delivered that breaks the margin.
+- Because only drawn views take part, a new drawing can lower `s` for its group. The others are then recomposed in the
+  same transaction (MC-DI11).
+- **Log** `illustrator.sheet.shrink` {item, group, s0, s} when `s < s0`.
+- **Proves it:** M-DI10, and a group of two where only the second view needs the shrink: both end at the same `s`.
+
+### MC-DI11 — One plan per product, and when a drawing is recomposed
+- **The defect this guards.** Today a row is recomposed when its own lines or values change (`redraw_lines`,
+  `redraw_values`). On the sheet a front view also depends on the side view's depth and on every line of the group.
+- **Sheet plan.** A pure function of (effective guide, values and count values, each view's drawing, geometry, framing and
+  marks) gives per view: state, group, `s`, position kind, box, rows, number positions.
+- **Sheet key.** Stored on each illustration: SHA-256 over a canonical text (fixed field order, integers in tenths and
+  hundredths, no floats printed from memory) of `LAYOUT_VERSION`, position kind, `s`, W, H, the drawing's sha, framing,
+  the view's line specs in order with their numbers, geometry and marks.
+- **Rule.** A delivered drawing is recomposed **exactly when its key in the present plan differs from its stored key**. It
+  replaces the separate comparisons for composition. The present callers (value, guide, set, framing, points, a new
+  drawing, start-up) all ask the same question for the whole session. No model call; approval is kept, except where §28 or
+  §7 already reset it.
+- **All together.** The files are written first; the rows of one session change in one transaction. No reader, and no
+  publish, sees two scales of one product. If a value changed while composing, the result is thrown away and planned again.
+- **Version.** `LAYOUT_VERSION` becomes 4 and `layout_outdated` compares with the constant (today `3` is written in both).
+- **Unpublished sessions** are brought up to date in the background, at start-up too.
+- **Published sessions.** A guide, setting or version change does nothing to them (§18, §20 rule 4). A value, point,
+  framing or drawing change recomposes them as today, and then **the whole product goes onto the sheet**, never one view
+  of it **(inventory decision)**. A session with a publish under way is left until that publish ends.
+- **Redo published drawings** covers every published session with a drawing whose key differs. It makes no call, keeps
+  approval, and is safe to press twice or to interrupt. A session with a view that cannot be sized or is waiting for
+  measurements is skipped whole and listed with what it needs, so a shop never loses a drawing by it
+  **(inventory decision)**. It ends with "<n> redone, <m> need attention".
+- **Proves it:** M-DI13.
+
+### MC-DI12 — Cannot be sized, waiting for measurements, and the automatic start
+- **Per exported view, first match:** not sizable → "Set up this view in Settings › Views" · its container has no photo →
+  "Waiting for shot N" · a size missing → "Waiting for measurements: <names>" · today's states. The names are the
+  dimensions' names in guide order, each once.
+- These three are **derived at read time**, not stored: a stored state would outlive the value that ends it.
+- **A drawing already delivered** whose view becomes not sizable or waiting keeps its files, points and approval, but shows
+  that state and is **not ready** for a publish. When the value or the line is back, it is recomposed if its key differs,
+  with no call.
+- **Exception: a published session still on the old layout** (no drawing has a sheet key). Its files stay ready and are sent
+  as they are, whatever the guide now says, until Redo, or a value, point, framing or drawing change, moves the product
+  onto the sheet. Otherwise publishing a changed price would take the drawings out of the shop. When such a change comes
+  and one view cannot be sized, that view alone becomes not ready, and the publish confirmation counts it as today
+  **(inventory decision)**.
+- **No call.** The check comes before a photo becomes a candidate in `scan_views`. A photo is a candidate when at least one
+  exported view of it can be drawn now, or when it carries only detail views. The one-place-run-per-service-life marker
+  (`placed_views`) is set only when a run is really queued: set while waiting, it would stop the drawing for good.
+- **Start.** A change of any attribute value, count field, guide or set of the session scans it again. No timer, no button.
+- **By hand.** Draw, Redraw, Send back and Use another shot on such a view answer with its sentence and queue nothing.
+- **In flight.** When a size is cleared during a run, the run ends normally: the drawing is stored and the view waits.
+- **Proves it:** M-DI14.
+
+### MC-DI13 — The file, its name and the shop
+- **Bytes.** PNG, 8-bit RGBA, 1600 × 1600, not interlaced, with an `sRGB` chunk (perceptual) and no text, time or
+  physical-size chunk; compression and filter fixed in code. `image`'s encoder does not write the `sRGB` chunk, so the
+  `png` crate is used directly. Only the bundled fonts are loaded. Same inputs and same build → same bytes. A library
+  update may change bytes; it does not cause a recomposition by itself, because the key decides.
+- **`webp_sha`** keeps its name and means "SHA-256 of the delivered file". A new column gives the file's format, default
+  `webp` for existing rows. Path, ending, media type and upload ending follow the **row's format**, never a constant:
+  published drawings not redone stay WebP and must still be sent as WebP.
+- **Frozen publish items** carry the format with the sha; an item frozen before the update has none and means `webp`.
+- **Upload.** `UploadFormat` gets PNG (`png`, `image/png`); the finding of a file after a crash (`matches_as` and the
+  adapter's comparison of the alt text) accepts `<stem>.png`. The stem is unchanged. That the shop keeps a PNG's
+  transparency was not tried (UNPROBED; WebP was, SV-8): try it once on the test store in the publish phase.
+- **Files on disk.** A delivered PNG lies in the same folder and has the same ending as a drawing layer. `forget_files`
+  may remove a `.png` only when its sha is used neither as a delivered file nor as a drawing or style layer.
+- **What is sent.** Exported views only, in guide order. Detail views are neither sent nor counted as not ready.
+- **Before freezing**, the illustrator is asked whether the session's drawings match the present plan; those that do not are
+  recomposed first (not on a published session still on the old layout, MC-DI12). Otherwise a publish pressed right after a value change would send the old number.
+- **Exported shape.** `export.shape` is ignored whatever it holds, is no longer refused, and is dropped at the next save.
+- Reference drawings, examples and the measuring page's drawings are not exports: they keep today's composition. "As
+  published" in Settings uses the sheet.
+- **Proves it:** M-DI11, M-DI15.
+
+### Resolved here, for the owner's ratification (E50)
+- **R-1** "Full-width / full-height line" = a line with the outer-edges rule. A line drawn by hand near the edges is not
+  one until "Spans the whole piece" is switched on (MC-DI6).
+- **R-2** Every full-width (full-height) line of a view needs its value, not only the largest; a list counted 0 is 0 cm.
+- **R-3** A standing view has one line under it; a second goes above. §32 point 8's row at 170 px below the feet cannot
+  fit the 100 px margin of point 10.
+- **R-4** Outside numbers may slide along their line. §32 point 9 called them guaranteed by the row distance, which does
+  not cover short parts side by side.
+- **R-5** The guide's line distance is not used on the sheet.
+- **R-6** Several extended views of a product share one scale.
+- **R-7** A detail view without full lines keeps its proportions.
+- **R-8** More lines than the sheet can hold → the view asks to be set up again; no file.
+- **R-9** On a published product, one changed value brings all its drawings onto the sheet together.
+- **R-10** Redo published drawings skips, and lists, a session with a view that is not set up or measured.
+- **R-11** A published product keeps sending its old drawings until it is redone or one of its values changes.
+- **R-17** §32 "Amends §28.4 (proportion check)": there is no such check in the code; nothing is removed.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E50 (2026-12-24, mechanism inventory of E48).** §32A: MC-DI6…MC-DI13 (size from lines, scale groups and views from
+  above, exact fit and points, layout, safe-area search, one plan and key per product, waiting states, file and shop);
+  dated notes on MC-DI1…MC-DI5; M-DI8…M-DI15 in chapter 14; readings R-1…R-11 and R-17 listed for ratification.
 - **E48 (2026-12-24, shop request via the owner: even drawings side by side).** §32: every export is a 1600 × 1600
   PNG sheet; a view's size in cm comes from its full-width and full-height lines (no view type); one `px_per_cm` per
   product (extended table its own group); the drawing is fitted exactly to its numbers; feet on y = 1360, centre

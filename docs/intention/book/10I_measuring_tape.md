@@ -440,6 +440,8 @@ where an existing code path is meant, it is named with its file.
   `armed_at = received_at`-clock now; its page is **Properties** when MC-MT12 gives it at least one field, otherwise
   **Dimensions** (the order computed at once, MC-MT7). Attaching for another item closes the old run (`rearmed`) and
   arms a new one. A session with no item (Unassigned) cannot arm.
+  *Note 2026-12-24 (E50): New session arms a run after the session is active, with an `origin`, or arms none when both
+  pages are filled (MC-MT15); when Properties is needed: MC-MT16.*
 - **Closing** (the run becomes `closed`, the holder empties, the snapshot says why so every view leaves):
   `done` (Done on either screen; the Mac popup closes, the phone goes to the session's photos) · `views_left` (the last
   view detached) · `session_switched` (the active session changed, from the Mac or the phone, 10J LV-D26) ·
@@ -456,6 +458,9 @@ where an existing code path is meant, it is named with its file.
   and is never applied twice.
 
 ### MC-MT7 — Steps, order, the next empty step, the pause and the total acceptance table
+*Note 2026-12-24 (E50): "kept fixed while Dimensions is shown" no longer holds. Steps and their order: MC-MT17 (addressed by
+attribute key); the live set, next empty beyond "forward only" and the pause after a list change: MC-MT18; Done on a New
+session run: MC-MT19. The acceptance table is otherwise unchanged.*
 - **The order is computed when the run enters Dimensions** (arming straight to Dimensions, or Continue to measure;
   again after Back then Continue) from the session's effective guide (`DimensionGuideService::for_session`: the
   guide of the set in use, 08D §16 item 6) and kept fixed while Dimensions is shown **(inventory decision: reconciles
@@ -509,6 +514,7 @@ where an existing code path is meant, it is named with its file.
   empty and is not revisited by itself.
 
 ### MC-MT8 — List steps and their count
+*Note 2026-12-24 (E50): kept answers belong to the attribute key and survive the step being hidden (MC-MT17, MC-MT18).*
 - **The count** of a list step is read when the step becomes current (entering it, choosing it, or as a target of the
   second press): the value of its count field (MC-MT9) in the set in use when it is a valid whole number ≥ 0. A count
   field that is empty, invalid or negative, or a list dimension with no count field, makes the count **unknown**.
@@ -532,6 +538,8 @@ where an existing code path is meant, it is named with its file.
   was before that entry.
 
 ### MC-MT9 — The count field setting (08D §5.1)
+*Note 2026-12-24 (E50): the count field's value is now also read by the drawing sheet: a valid 0 makes the list 0 cm and filled
+(08D MC-DI6).*
 - **Stored** as `count_key TEXT NULL` on the guide's dimension rows (`dimension_guide_dimensions`, and
   `dimension_guide_set_dimensions` for a dimension a set adds) and, for a set's change of an Original dimension's count
   field, on its `dimension_guide_set_changes` row (`count_key TEXT NULL` + `count_changed INTEGER NOT NULL DEFAULT 0`:
@@ -579,6 +587,8 @@ where an existing code path is meant, it is named with its file.
 - **A remote (archived, shop-only) item** takes the write as `set_value` allows today (10H).
 
 ### MC-MT11 — The run snapshot and how each screen receives it
+*Note 2026-12-24 (E50): the snapshot gains `origin` and the blocking labels; position, `last_write` and the actions carry the
+step's attribute key, and an unknown key is refused `step_gone` (MC-MT17, MC-MT19).*
 - **One snapshot**, rebuilt from the run and the item after every change: `{rev, run: null | {run_id, session_id,
   item_id, header: {item_type, id_line}, page, phase, position: {step, entry?} | null, steps: [{index, dimension_id,
   key, label, hint, required, kind, available, reason?, value?, entries?: [{index, value?, beyond_count}], count?,
@@ -597,6 +607,7 @@ where an existing code path is meant, it is named with its file.
   may show its predicted result at the tap; the next snapshot replaces it.
 
 ### MC-MT12 — The Properties page's fields
+*Note 2026-12-24 (E50): measuring fields leave this page (MC-MT16). A change of set takes effect at once (MC-MT18).*
 - **Which fields, in order:** (1) the session's set fields exactly as the phone's start step gets them
   (`session_actions::fields` in `crates/integrations/src/session_actions.rs`, SX10: the type's rule condition keys, in
   rule order, that the item's form has; `kind_of` and `set_field` below are in the same file), then
@@ -837,6 +848,106 @@ its drawing. Decided with the owner (2026-12-24, "yes … with your recommendati
 22. **Values changed later.** A set field or dimension changed after shooting follows 10G §11 rule 3: shots not yet
     taken follow the new set, and placed photos keep their place and framing. Drawings recompose their lines and sheet
     with no model call (08D §6, §32 point 5).
+
+## Contracts for dimensions when the session is created (mechanism inventory 2026-12-24, E50)
+
+These make rules 17–22 exact and win over earlier sentences they name. **(inventory decision)** marks what is listed for
+ratification at the end.
+
+### MC-MT15 — The sequence New session starts
+- **Where.** The Mac's New session window (`features/sessions/NewSessionDialog.tsx`) and the phone's Sessions screen when an
+  **item** is picked or created. Opening an existing *session* from a list, moving photos to an item, and assigning the
+  Unassigned photos do not start it.
+- **Order.** (1) the session is created or opened and is the **active** session (MC-MT6 arms only for it); (2) for a shop
+  item whose type has set conditions or a guide, the shop's values are read first, within the read's present time limit;
+  on failure the stored values count; (3) the pages are decided; (4) the run is armed, or none is.
+- Reading before deciding matters: today the phone reads some shop values in the background after its answer, and the
+  photographer would be asked for a width the shop already has.
+- **Origin.** The run keeps `origin: new_session | tool`. Attaching with `new_session` to a run of the same item raises it
+  to `new_session`; nothing lowers it. The snapshot carries it, so both screens show the same last button: **Open
+  session** or **Done**.
+- **Pages, first match:** Properties when it is needed (MC-MT16) · Dimensions when at least one available step has no value ·
+  otherwise no run: the session opens. "All filled" therefore means **every** available step, optional ones included; only
+  the required ones block (MC-MT19).
+- After Properties, Continue goes to Dimensions, or opens the session when no available step is empty. With no guide the
+  last button of Properties is Open session.
+- **The phone's** "Start shooting" step and the Mac window's own property fields are replaced by this sequence, so there is
+  one place and one write path. Leaving with ‹ or × at any page opens the session (rule 21).
+- An app restart during the sequence loses the run, never a value; "Dimensions to take" (MC-MT20) brings it back.
+
+### MC-MT16 — What stays on Properties
+- **Fields, in order:** item type; the type's rule condition keys (`rule_keys` order) that are not measuring fields; the
+  count keys (MC-MT12 (2)).
+- **Measuring field:** a key that is a dimension of the item type's guide in the Original **or in any set**, and whose step
+  would be available (MC-MT7). A dimension the run cannot write (a text field, a missing definition) stays on Properties:
+  otherwise it could be filled nowhere in the sequence **(inventory decision)**.
+- **Properties is needed** when the item has no type, or a condition key that is **not** a measuring field is empty. An empty
+  dimension no longer opens Properties; an empty count field never did (E43 rule 11 stands).
+- `set` on this page refuses a measuring field as it refuses any key not listed. The phone's `fields` and `set_field` use
+  the same list, so the two screens cannot differ.
+
+### MC-MT17 — The Dimensions list: which steps, what order, how they are named
+- **Steps** = the effective guide's dimensions ∪ every measuring field that is a condition key. The second part matters when
+  the set in use leaves such a dimension out, or only another set has it: without a step the condition could never be
+  filled **(inventory decision)**. Such a step shows the first view's drawing without a highlight.
+- **One step per attribute key.** If the Original and a set both define the key, the effective guide's definition counts;
+  for a key outside it, the Original's, then the first set in the template's order.
+- **Order (total):** condition dimensions first; inside both parts the effective guide's order, then dimensions outside it
+  by Original position, then set order, then position, then key.
+- **A step is addressed by its attribute key**, no longer by its index: position, `last_write`, kept count answers,
+  `choose`, `type`, `count` and their phone messages. The list can now change under a screen, and an index sent from the
+  screen a moment earlier would write into another field. A key not in the list is refused `step_gone` (409) and writes
+  nothing. A message with only an index is refused the same way. `index` stays in the snapshot for display.
+
+### MC-MT18 — Choosing the set again while measuring
+- **When.** After every change of an attribute value of the run's item, whoever made it (reading, typed value, count,
+  property, undo, Start over, the product form), under the run's lock and before the next step is chosen.
+- **How.** The one resolver of 10G §11 rule 3, from stored values only. The answer depends on values alone, so it cannot
+  swing back and forth. The set in use is read from it, not kept in the run.
+- **What changes.** If the effective guide or its order differs, the steps are rebuilt. Steps that go keep their stored
+  values and kept counts. `drawings_rev` rises once. The snapshot carries the new list, `rule_id` and position together.
+- **Position.** The current key is still listed → it stays, with its phase and pause. Gone → next empty (below), counted
+  from the place where it stood.
+- **Next empty.** Forward from the current step as in MC-MT7. If there is none: the first empty available step from the top
+  that either joined the list during this run after the position had passed its place, or is required and
+  `origin = new_session`. Else `at_done`. So a step added above is reached, and one skipped on purpose does not return,
+  unless it blocks Open session **(inventory decision)**.
+- **The quick second press.** After a reading, if the next target is not the step that was next before the set changed, the
+  review pause ends, the run is `ready` on the new target, and its `ready_since` is 500 ms later. A press inside that time is
+  ignored with the notice `steps_changed`: "The list changed — press again". The photographer pressed for a step that is no
+  longer next **(inventory decision)**. If the next target is unchanged, rows 7–9 of MC-MT7 apply as today.
+- **Start over** clears the steps listed at that moment, in one history step; hidden ones keep their values.
+
+### MC-MT19 — Required values and Open session
+- **Required keys** = every measuring field that is a condition key of the type's sets ∪ every field of every qualifying size
+  line (MC-DI6, sum lines' members included) of the exported views of the effective guide that can be sized. Computed
+  again with the list. A step is shown required when it is in this set or the guide says so.
+- **Filled** is the illustrator's test (MC-DI6): a valid value, above 0 for a size; a list with its entries, or with a
+  valid count of 0. One function serves both, so the gate never opens onto a drawing that then waits. A condition field
+  that is no size may be 0.
+- **Blocking** = required, not filled, step available. An unavailable step is named with its reason but does not block:
+  nobody could fill it here.
+- **The gate is in the service.** `done` on a `new_session` run with blocking keys is refused `values_missing` with their
+  labels and changes nothing; the disabled button is only its picture. Note: "Still needed: <names>". On a `tool` run `done`
+  is never refused; the guide's own required mark never blocks.
+- **Closing** (× on the Mac, leaving on the phone) detaches as today and is never refused.
+
+### MC-MT20 — "Dimensions to take"
+- **Derived, never stored:** shown for a session that is not published, has an item whose type has a guide, and has at least
+  one blocking key (MC-MT19). It disappears by itself however the value arrives.
+- It therefore also shows on open sessions created before this build, whose drawings wait for the same values
+  **(inventory decision)**.
+- On the Mac's session header; on the phone on the row that opens the measuring page. Tapping it starts the sequence with
+  `origin = new_session` on Dimensions.
+
+### Resolved here, for the owner's ratification (E50)
+- **R-12** A page is skipped only when all its fields are filled, optional ones too; count fields alone never open
+  Properties (rule 17 against E43 rule 11).
+- **R-13** A condition's dimension always has a step, even if the set in use leaves it out; one the tape page cannot write
+  stays on Properties (rule 18 left both without a place).
+- **R-14** A step that a new set adds above the current one is visited at the end, before Open session.
+- **R-15** A quick second press just after the list changed is not used.
+- **R-16** "Dimensions to take" shows on every unpublished session with required values missing.
 
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the

@@ -89,7 +89,9 @@ Each row is the invariant of one contract in `08B_research_contracts.md`. All co
 
 ## Dimension illustrator (chapter 08D, ratified 2026-12-06)
 
-The rows are chapter 08D §14, verbatim; contracts MC-DI1…MC-DI5 are in 08D §12.
+The rows M-DI1…M-DI7 are chapter 08D §14, verbatim; contracts MC-DI1…MC-DI5 are in 08D §12. M-DI8…M-DI12 (proposed in
+§32 point 13, made exact) and M-DI13…M-DI15 were registered by the inventory of 2026-12-24 (E50); contracts
+MC-DI6…MC-DI13 are in 08D §32A.
 
 | ID | Contract | Observable outcome | Defect family guarded |
 |---|---|---|---|
@@ -100,12 +102,21 @@ The rows are chapter 08D §14, verbatim; contracts MC-DI1…MC-DI5 are in 08D §
 | **M-DI5** | §10, M30 amended | A publish sends exactly the illustrations the approval rule allows, in view order, to the configured key only; condition photos and the damage report are unchanged; a missing key leaves everything else published and says so. | wrong field, unchecked drawings in the shop, condition photos broken |
 | **M-DI6** | HD4, HD5 | Every illustrator call is in the research call record and export, counts toward the day cap, and never carries a RAW or a `deleted` photo; with no key everything else works and code drawings are still delivered. | silent spend, privacy leaks, a broken app without a key |
 | **M-DI7** | §8 | A kept reference drawing survives the deletion and retention of its session; replacing one asks first. | losing the tape's help drawings |
+| **M-DI8** | §32 points 5–6, MC-DI6…MC-DI8 | In one scale group, two delivered files whose views have the same printed height have silhouette heights (alpha > 127, lines left out) within 1 px of each other, and each silhouette is `round(W·s) × round(H·s)` ± 1 px (the sideboard front and side; drawings 5 % off in proportion included). | the same piece drawn at two scales side by side in the shop |
+| **M-DI9** | §32 point 7, MC-DI7, MC-DI8 | Every standing view's silhouette bottom is at y = 1360 ± 1 and its centre at x = 800 ± 1; a view seen from above is centred at (800, 800) ± 1; the kind follows the fields, whatever the views are named. | the piece jumping between pictures |
+| **M-DI10** | §32 point 10, MC-DI10 | In every delivered file all non-transparent pixels, halos included, have x and y from 100 to 1499, and all files of a scale group have the same `s`, also when only one of them forced the shrink. | cut numbers; one view shrunk alone |
+| **M-DI11** | §32 points 1 and 8, MC-DI9, MC-DI13 | Every delivered file is a 1600 × 1600 PNG, 8-bit RGBA with an `sRGB` chunk; numbers are 68 px Inter Medium and strokes 4 px whatever the piece's size; composing the same inputs twice gives the same bytes. | text and lines of different size per file; needless "changed after publishing" |
+| **M-DI12** | §32 point 9, MC-DI9 | No number box (real text extent with halo) overlaps the silhouette or another number box, for Outside, Across, `parts` and aligned lines. | unreadable numbers |
+| **M-DI13** | MC-DI11 | After a change of one value, line, set, framing or drawing, exactly the drawings whose sheet key changed are recomposed, siblings included, in one transaction, with **zero** provider calls and approval kept; repeating the scan changes nothing. A published session is untouched by guide and version changes; Redo published drawings brings it up to date once and skips, by name, one that is not set up or measured. | a front view left at the old scale after the depth changed; two scales in one publish |
+| **M-DI14** | §32 points 3–4, MC-DI6, MC-DI12 | A view that cannot be sized, or lacks a size value, makes **zero** provider calls, delivers no file and is not sent; when the last missing value arrives, from any screen, its run starts by itself exactly once, also when the photo came first. | money spent on a drawing that cannot be right; a drawing that waits for ever |
+| **M-DI15** | §32 points 11–12, MC-DI13 | A publish sends exported views only, in guide order, each with the ending and media type of its own file (old WebP as WebP, new PNG as PNG), and never a drawing whose key differs from the present plan, except a published session still on the old layout, whose files are sent unchanged. | WebP bytes named PNG; detail views or old numbers in the shop |
 
 ## Measuring tape (chapter 10I, ratified 2026-12-11; registered by the mechanism inventory 2026-12-12, changelog D40)
 
 Contracts MC-MT1…MC-MT14 are in `10I_measuring_tape.md` (MC-MT1…MT3 in §Mechanism contracts, MC-MT4…MT14 in
 §Inventory additions). M-MT1…M-MT6 were proposed with the chapter and reworded by the inventory so a test on the
 production path can decide them (same intent); M-MT7…M-MT9 are the invariants of contracts the inventory added.
+M-MT10…M-MT12 were registered 2026-12-24 (E50); contracts MC-MT15…MC-MT20 are in 10I.
 M-MT5 is operational (hardware acceptance on the work Mac, probes P1–P9 in `evidence/reekon_t1m.md`), not a CI row.
 
 | ID | Contract | Observable outcome | Defect family guarded |
@@ -119,6 +130,9 @@ M-MT5 is operational (hardware acceptance on the work Mac, probes P1–P9 in `ev
 | **M-MT7** | MC-MT6 | A run closes on Done, the last view leaving (a phone with no open socket for 60 s counts as left), a session switch, arming another item, or its session's item changing; after it closes, readings and actions naming it write nothing. | a forgotten armed run editing an item later |
 | **M-MT8** | MC-MT13 (decode on SDK-derived fixtures, rule 17) | On byte fixtures built from the SDK's figures: a tape item (opcode 13) gives exactly its uuid, `position_um` (offset 8, signed) and flags (offset 16, item masks); opcode 4, opcodes 14–24 and unknown opcodes give no reading and no `Malformed`; a short or length-inconsistent message gives `Malformed` and no reading; REEKON manufacturer data (company ID removed) gives `device_type` and the device_id as 16 lowercase hex digits most significant byte first. | lengths read from the wrong bytes, the wrong tape recognised |
 | **M-MT9** | MC-MT8, MC-MT9 | A list step's entries are 1…n for the count read when it became current; a reading appends at `|L| + 1` or replaces a chosen entry, never leaves a gap and never writes past n; entries beyond the count are kept; a count answer is written to the count field when there is one; the count field setting is accepted only on a `decimal_list` dimension and only with a whole-number field of the item type, and a set's count change applies only in that set. | a list measured with the wrong number of entries, or entries landing in the wrong place |
+| **M-MT10** | MC-MT19, MC-MT20 | On a run started by New session, Done is refused by the service while a required value is missing and names it; it succeeds as soon as the last one is there; on any other run it is never refused; × always opens the session, and "Dimensions to take" shows exactly while a required value is missing. When the gate opens, no exported view that can be sized waits for a value this page could have filled. | shooting without the values the set and the drawings need; a trapped photographer |
+| **M-MT11** | MC-MT17, MC-MT18 | When a written value changes the set in use, the next snapshot has that set's steps, order, `rule_id` and a higher `drawings_rev`; the current key stays if listed; hidden steps keep their values; an action naming a key no longer listed writes nothing (`step_gone`); a press within 500 ms after the next target changed writes nothing. | a reading written into another dimension because the list moved |
+| **M-MT12** | MC-MT15…MC-MT17 | From New session, on the Mac and on the phone alike: every field used by a set condition has exactly one place, Properties or Dimensions; a page with nothing empty is skipped; an item with everything filled, or with no guide and no set fields, opens its session with no run; condition dimensions come first. | a condition that cannot be filled; the two screens asking different things |
 
 ## Manager: items and the photographer's time (chapter 09D, ratified 2026-12-11)
 

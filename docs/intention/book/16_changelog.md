@@ -1315,3 +1315,11 @@ before the first shot.
 - Set and view-size dimensions are required before Open session. Closing the popup still opens the session, marked
   "Dimensions to take".
 - **RATIFIED 2026-12-24** (owner: "push both, then start the inventory").
+
+E50. **2026-12-24 — Mechanism inventory of E48 and E49** (pipeline-inventory, round 1; no code changed).
+- 08D §32A: MC-DI6…MC-DI13. 10I: MC-MT15…MC-MT20. Dated notes on MC-DI1…DI5 and MC-MT6…MT9, MT11, MT12.
+- Chapter 14: M-DI8…M-DI12 made exact; new M-DI13…M-DI15 and M-MT10…M-MT12.
+- Main gaps closed: a drawing now depends on its product's other views, so recomposition is decided for the whole
+  product; steps are addressed by field, because the list can change while measuring; files keep their own format, because
+  old WebP and new PNG live side by side.
+- Contradictions resolved by contract: R-1…R-11 and R-17 (08D §32A), R-12…R-16 (10I). **They await the owner's ratification.**
