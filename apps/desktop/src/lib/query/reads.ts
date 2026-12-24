@@ -28,7 +28,7 @@ import { getRetentionDays } from '@/services/retention';
 import { getTemplate, getTemplateView, listTemplates, type TemplateView } from '@/services/templates';
 import { templateRuleFields, templateRuleKeys, templateRulesList } from '@/services/templateRules';
 import { templateComparisonsList } from '@/services/templateComparisons';
-import { dimensionGuideDimensionUsage, dimensionGuideFields, dimensionGuideGet, dimensionGuideSetGet, dimensionGuideShots } from '@/services/dimensionGuide';
+import { dimensionGuideDimensionUsage, dimensionGuideFields, dimensionGuideGet, dimensionGuideSetGet, dimensionGuideShots, dimensionGuideDrawnAt } from '@/services/dimensionGuide';
 import { illustratorExamples, illustratorSettingsGet } from '@/services/illustrations';
 import { viewExampleGet, viewExampleSources, viewExampleOutline, viewLinesOnExample, viewExampleCrossings, viewDrafts, viewAssistantStatus, viewTryCandidates } from '@/services/viewSetup';
 import { phonePairingsList, phoneServerStatus } from '@/services/phone';
@@ -134,6 +134,7 @@ export const reads = {
   ruleFields: (itemType: string) => queryOptions({ queryKey: qk.ruleFields(itemType), queryFn: () => templateRuleFields(itemType) }),
   ruleKeys: (itemType: string) => queryOptions({ queryKey: qk.ruleKeys(itemType), queryFn: () => templateRuleKeys(itemType) }),
   dimensionGuide: (itemType: string) => queryOptions({ queryKey: qk.dimensionGuide(itemType), queryFn: () => dimensionGuideGet(itemType) }),
+  dimensionDrawnAt: (itemType: string, setId: number | null) => queryOptions({ queryKey: qk.dimensionDrawnAt(itemType, setId), queryFn: () => dimensionGuideDrawnAt(itemType, setId) }),
   dimensionFields: () => queryOptions({ queryKey: qk.dimensionFields(), queryFn: () => dimensionGuideFields() }),
   dimensionUsage: (dimensionId: number) => queryOptions({ queryKey: qk.dimensionUsage(dimensionId), queryFn: () => dimensionGuideDimensionUsage(dimensionId) }),
   dimensionSet: (itemType: string, setId: number) => queryOptions({ queryKey: qk.dimensionSet(itemType, setId), queryFn: () => dimensionGuideSetGet(itemType, setId) }),

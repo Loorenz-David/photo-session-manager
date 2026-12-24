@@ -1,7 +1,7 @@
 //! Developer import for the per-item-type Dimension guide until its Settings screen ships.
 use psm_core::{
     domain::dimension_guide::{
-        DimensionGuide, GuideDimension, GuideLine, GuideLineSpec, GuideView,
+        DimensionGuide, DrawnAt, GuideDimension, GuideLine, GuideLineSpec, GuideView,
     },
     mechanisms::template::type_key,
     ports::store::Store,
@@ -35,6 +35,8 @@ struct FileView {
     shot: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     detail_of: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    drawn_at: Option<DrawnAt>,
     lines: Vec<FileLine>,
 }
 #[derive(Deserialize, Serialize)]
@@ -133,6 +135,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<(), String> {
                 name: view.name.clone(),
                 container_id: Some(container_id),
                 detail_of: None,
+                drawn_at: view.drawn_at.clone(),
             });
         }
         for (index, view) in input.views.iter().enumerate() {
@@ -214,6 +217,13 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<(), String> {
                         .iter()
                         .find(|other| other.id == id)
                         .map(|other| other.name.clone())
+                }),
+                drawn_at: view.drawn_at.clone().filter(|drawn| {
+                    drawn
+                        .horizontal
+                        .iter()
+                        .chain(&drawn.vertical)
+                        .all(|key| output.dimensions.iter().any(|d| d.attribute_key == *key))
                 }),
                 lines: output
                     .lines

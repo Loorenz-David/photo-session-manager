@@ -99,6 +99,7 @@ export const qk = {
   /** The attribute keys the type's sets test (the new-session properties step). */
   ruleKeys: (itemType: string) => ['templates', 'rule-keys', itemType] as const,
   dimensionGuide: (itemType: string) => ['dimensions', 'guide', itemType] as const,
+  dimensionDrawnAt: (itemType: string, setId: number | null) => ['dimensions', 'drawnAt', itemType, setId] as const,
   dimensionFields: () => ['dimensions', 'fields'] as const,
   dimensionUsage: (dimensionId: number) => ['dimensions', 'usage', dimensionId] as const,
   dimensionSet: (itemType: string, setId: number) => ['dimensions', 'set', itemType, setId] as const,

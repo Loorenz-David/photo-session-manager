@@ -1,4 +1,4 @@
-import { commands, type DimensionFieldDto, type DimensionGuideDto_Serialize, type GuideSetViewDto_Serialize, type ShotGroupDto_Serialize } from './bindings';
+import { commands, type DimensionFieldDto, type DimensionGuideDto_Serialize, type GuideSetViewDto_Serialize, type ShotGroupDto_Serialize, type DrawnAtDto, type DrawnAtViewDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 
 /** ID2 (master plan illustrator §4.6): the dimension guide of an item type. The screens come in ID3. */
@@ -11,6 +11,18 @@ export type GuideMark = 'original' | 'changed' | 'added' | 'left_out';
 /** IC2 (GS.9): the shots a view can be drawn from, grouped by set (Original first). */
 export type ShotGroup = ShotGroupDto_Serialize;
 export type GuideShot = ShotGroup['shots'][number];
+export type DrawnAt = DrawnAtDto;
+export type DrawnAtView = DrawnAtViewDto_Serialize;
+
+export async function dimensionGuideDrawnAt(itemType: string, setId: number | null): Promise<DrawnAtView[]> {
+  return unwrap(await commands.dimensionGuideDrawnAt(itemType, setId));
+}
+export async function dimensionGuideViewDrawnAtSet(viewId: number, drawnAt: DrawnAt | null): Promise<DimensionGuide> {
+  return unwrap(await commands.dimensionGuideViewDrawnAtSet(viewId, drawnAt));
+}
+export async function dimensionGuideSetViewDrawnAtSet(setId: number, viewId: number, drawnAt: DrawnAt | null): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetViewDrawnAtSet(setId, viewId, drawnAt));
+}
 
 export async function dimensionGuideGet(itemType: string): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideGet(itemType));

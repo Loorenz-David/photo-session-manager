@@ -29,7 +29,7 @@ export const CLASSES: ClassTable = {
     'viewExampleCrossings', // CR40 (XG9): the lines that cross on the example drawing
     'getForm', 'listDefinitions', 'getPreset', 'cameraStatus', 'cameraTakeBackAvailability', 'cameraSupportGet', 'cameraFtpPasswordGet',
     'cameraFtpAddress', 'cameraFingerprintPending', 'cameraHelperLog', 'integrationKind', 'dimensionGuideGet', 'dimensionGuideFields',
-    'dimensionGuideDimensionUsage', 'dimensionGuideSetGet', 'dimensionGuideShots', 'searchItems', 'listItemTypes', 'conversationsSettingsGet',
+    'dimensionGuideDimensionUsage', 'dimensionGuideSetGet', 'dimensionGuideShots', 'dimensionGuideDrawnAt', 'searchItems', 'listItemTypes', 'conversationsSettingsGet',
     'conversationsList', 'conversationsCounts', 'conversationsSessionBadges', 'conversationGet', 'conversationThread', 'conversationAttachable',
     'illustrationsList', 'illustrationPointsGet', 'illustratorExamples', 'illustratorSettingsGet', 'getHealth', 'getAppPaths', 'historyGet',
     'getRetentionDays', 'getSessionView', 'phonePairingsList', 'phoneServerStatus', 'labelsStatus', 'labelsList', 'labelsSummary',
@@ -90,7 +90,7 @@ export const CLASSES: ClassTable = {
     'itemPickSupplier', // MG6: a Manager hit picked (an item reused, adopted or created, then linked)
     'workCorrect', 'workCorrectionStop', // MG6: "Mark time as wrong" pressed; its dialog closed
     'dimensionGuideDimensionAdd', 'dimensionGuideDimensionUpdate', 'dimensionGuideDimensionRemove', 'dimensionGuideDimensionsReorder',
-    'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
+    'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewDrawnAtSet', 'dimensionGuideSetViewDrawnAtSet', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',
     'dimensionGuideSetDimensionAdd', 'dimensionGuideSetViewAdd', 'dimensionGuideSetViewUpdate', 'dimensionGuideSetLineAdd', 'dimensionGuideSetLineSet',
     'dimensionGuideDimensionField', 'dimensionGuideSetDimensionField', 'dimensionGuideLineSumAdd', 'dimensionGuideSetLineSumAdd',

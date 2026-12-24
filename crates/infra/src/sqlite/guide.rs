@@ -302,7 +302,7 @@ pub fn read(conn: &Connection, item_type: &str) -> Result<DimensionGuide> {
         .map_err(db)?
         .collect::<rusqlite::Result<_>>()
         .map_err(db)?;
-    let mut stmt = conn.prepare("SELECT id,position,name,container_id,detail_of FROM dimension_guide_views WHERE item_type=?1 ORDER BY position,id").map_err(db)?;
+    let mut stmt = conn.prepare("SELECT id,position,name,container_id,detail_of,drawn_at FROM dimension_guide_views WHERE item_type=?1 ORDER BY position,id").map_err(db)?;
     guide.views = stmt
         .query_map([item_type], |r| {
             Ok(GuideView {
@@ -312,6 +312,9 @@ pub fn read(conn: &Connection, item_type: &str) -> Result<DimensionGuide> {
                 name: r.get(2)?,
                 container_id: r.get(3)?,
                 detail_of: r.get(4)?,
+                drawn_at: r
+                    .get::<_, Option<String>>(5)?
+                    .map(|s| serde_json::from_str(&s).expect("stored Drawn at JSON")),
             })
         })
         .map_err(db)?
@@ -445,6 +448,51 @@ pub fn dimension_field(
     let (old_key, label) = old.ok_or_else(|| Error::NotFound("dimension".into()))?;
     if old_key == attribute_key {
         return Ok(());
+    }
+    // PC-2: the old key and every size that names it change in this transaction.
+    for table in [
+        "dimension_guide_views",
+        "dimension_guide_set_changes",
+        "dimension_guide_set_views",
+    ] {
+        if set_id.is_some() && table == "dimension_guide_views" {
+            continue;
+        }
+        let scope = match (set_id, table) {
+            (None, "dimension_guide_views") => {
+                "item_type=(SELECT item_type FROM dimension_guide_dimensions WHERE id=?1)"
+            }
+            (None, _) => {
+                "set_id IN (SELECT r.id FROM template_rules r JOIN shooting_templates t ON t.id=r.template_id WHERE t.item_type=(SELECT item_type FROM dimension_guide_dimensions WHERE id=?1))"
+            }
+            (Some(_), _) => "set_id=?1",
+        };
+        let query =
+            format!("SELECT rowid,drawn_at FROM {table} WHERE drawn_at IS NOT NULL AND {scope}");
+        let rows: Vec<(i64, String)> = tx
+            .prepare(&query)
+            .map_err(db)?
+            .query_map([set_id.unwrap_or(id)], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(db)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(db)?;
+        for (rowid, text) in rows {
+            let mut value: psm_core::domain::dimension_guide::DrawnAt =
+                serde_json::from_str(&text).map_err(|e| Error::InvalidData(e.to_string()))?;
+            for key in value.horizontal.iter_mut().chain(value.vertical.iter_mut()) {
+                if *key == old_key {
+                    *key = attribute_key.to_owned();
+                }
+            }
+            tx.execute(
+                &format!("UPDATE {table} SET drawn_at=?2 WHERE rowid=?1"),
+                params![
+                    rowid,
+                    serde_json::to_string(&value).map_err(|e| Error::InvalidData(e.to_string()))?
+                ],
+            )
+            .map_err(db)?;
+        }
     }
     let field_label = |key: &str| -> Result<Option<String>> {
         tx.query_row(
@@ -650,8 +698,8 @@ pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<Dimensio
     }
     let mut view_ids = HashMap::new();
     for view in &guide.views {
-        tx.execute("INSERT INTO dimension_guide_views(id,item_type,position,name,container_id,detail_of) VALUES (?1,?2,?3,?4,?5,NULL)",
-            params![if view.id > 0 {Some(view.id)} else {None},guide.item_type,view.position,view.name,view.container_id]).map_err(db)?;
+        tx.execute("INSERT INTO dimension_guide_views(id,item_type,position,name,container_id,detail_of,drawn_at) VALUES (?1,?2,?3,?4,?5,NULL,?6)",
+            params![if view.id > 0 {Some(view.id)} else {None},guide.item_type,view.position,view.name,view.container_id,view.drawn_at.as_ref().map(serde_json::to_string).transpose().map_err(|e| Error::InvalidData(e.to_string()))?]).map_err(db)?;
         view_ids.insert(
             view.id,
             if view.id > 0 {
@@ -705,7 +753,7 @@ fn parse_entity(name: &str) -> Result<GuideEntity> {
 
 pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<GuideSetDiff> {
     let mut diff = GuideSetDiff::empty(set_id);
-    let mut stmt = conn.prepare("SELECT entity,target_id,left_out,container_id,spec,count_key,count_changed FROM dimension_guide_set_changes WHERE set_id=?1 ORDER BY entity,target_id").map_err(db)?;
+    let mut stmt = conn.prepare("SELECT entity,target_id,left_out,container_id,spec,count_key,count_changed,drawn_at FROM dimension_guide_set_changes WHERE set_id=?1 ORDER BY entity,target_id").map_err(db)?;
     let rows = stmt
         .query_map([set_id], |r| {
             Ok((
@@ -716,12 +764,15 @@ pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<Guide
                 r.get::<_, Option<String>>(4)?,
                 r.get::<_, Option<String>>(5)?,
                 r.get::<_, bool>(6)?,
+                r.get::<_, Option<String>>(7)?,
             ))
         })
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
-    for (entity, target_id, left_out, container_id, spec, count_key, count_changed) in rows {
+    for (entity, target_id, left_out, container_id, spec, count_key, count_changed, drawn_at) in
+        rows
+    {
         diff.changes.push(GuideSetChange {
             set_id,
             entity: parse_entity(&entity)?,
@@ -733,6 +784,9 @@ pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<Guide
                 .transpose()?,
             count_key,
             count_changed,
+            drawn_at: drawn_at
+                .map(|s| serde_json::from_str(&s).map_err(|e| Error::InvalidData(e.to_string())))
+                .transpose()?,
         });
     }
     let mut stmt = conn.prepare("SELECT id,position,attribute_key,label,hint,required,count_key FROM dimension_guide_set_dimensions WHERE set_id=?1 ORDER BY position,id").map_err(db)?;
@@ -753,7 +807,7 @@ pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<Guide
         .map_err(db)?
         .collect::<rusqlite::Result<_>>()
         .map_err(db)?;
-    let mut stmt = conn.prepare("SELECT id,position,name,container_id,detail_of FROM dimension_guide_set_views WHERE set_id=?1 ORDER BY position,id").map_err(db)?;
+    let mut stmt = conn.prepare("SELECT id,position,name,container_id,detail_of,drawn_at FROM dimension_guide_set_views WHERE set_id=?1 ORDER BY position,id").map_err(db)?;
     diff.views = stmt
         .query_map([set_id], |r| {
             Ok(GuideView {
@@ -763,6 +817,9 @@ pub fn set_read(conn: &Connection, set_id: i64, item_type: &str) -> Result<Guide
                 name: r.get(2)?,
                 container_id: r.get(3)?,
                 detail_of: r.get(4)?,
+                drawn_at: r
+                    .get::<_, Option<String>>(5)?
+                    .map(|s| serde_json::from_str(&s).expect("stored Drawn at JSON")),
             })
         })
         .map_err(db)?
@@ -821,7 +878,7 @@ pub fn set_replace(
         .map_err(db)?;
     }
     for change in &diff.changes {
-        tx.execute("INSERT INTO dimension_guide_set_changes(set_id,entity,target_id,left_out,container_id,spec,count_key,count_changed) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)", params![diff.set_id,entity_name(change.entity),change.target_id,change.left_out,change.container_id,change.spec.as_ref().map(serde_json::to_string).transpose().map_err(|e| Error::InvalidData(e.to_string()))?,change.count_key,change.count_changed]).map_err(db)?;
+        tx.execute("INSERT INTO dimension_guide_set_changes(set_id,entity,target_id,left_out,container_id,spec,count_key,count_changed,drawn_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)", params![diff.set_id,entity_name(change.entity),change.target_id,change.left_out,change.container_id,change.spec.as_ref().map(serde_json::to_string).transpose().map_err(|e| Error::InvalidData(e.to_string()))?,change.count_key,change.count_changed,change.drawn_at.as_ref().map(serde_json::to_string).transpose().map_err(|e| Error::InvalidData(e.to_string()))?]).map_err(db)?;
     }
     let mut dimensions = HashMap::new();
     for d in &diff.dimensions {
@@ -837,7 +894,7 @@ pub fn set_replace(
     }
     let mut views = HashMap::new();
     for v in &diff.views {
-        tx.execute("INSERT INTO dimension_guide_set_views(id,set_id,position,name,container_id,detail_of) VALUES (?1,?2,?3,?4,?5,NULL)",params![(v.id > 0).then_some(v.id),diff.set_id,v.position,v.name,v.container_id]).map_err(db)?;
+        tx.execute("INSERT INTO dimension_guide_set_views(id,set_id,position,name,container_id,detail_of,drawn_at) VALUES (?1,?2,?3,?4,?5,NULL,?6)",params![(v.id > 0).then_some(v.id),diff.set_id,v.position,v.name,v.container_id,v.drawn_at.as_ref().map(serde_json::to_string).transpose().map_err(|e| Error::InvalidData(e.to_string()))?]).map_err(db)?;
         views.insert(
             v.id,
             if v.id > 0 {

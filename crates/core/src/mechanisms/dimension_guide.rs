@@ -33,6 +33,14 @@ pub fn effective(original: &DimensionGuide, diff: Option<&GuideSetDiff>) -> Dime
             .changes
             .iter()
             .find(|c| c.entity == GuideEntity::View && c.target_id == view.id)
+            && let Some(drawn_at) = &change.drawn_at
+        {
+            view.drawn_at = Some(drawn_at.clone());
+        }
+        if let Some(change) = diff
+            .changes
+            .iter()
+            .find(|c| c.entity == GuideEntity::View && c.target_id == view.id)
             && let Some(id) = change.container_id
         {
             view.container_id = Some(id);
@@ -143,7 +151,7 @@ pub fn marked(original: &DimensionGuide, diff: &GuideSetDiff) -> GuideSetView {
             v.id,
             if hidden {
                 GuideMark::LeftOut
-            } else if change.is_some_and(|c| c.container_id.is_some()) {
+            } else if change.is_some_and(|c| c.container_id.is_some() || c.drawn_at.is_some()) {
                 GuideMark::Changed
             } else {
                 GuideMark::Original
@@ -262,6 +270,7 @@ mod tests {
                 name: name.to_string(),
                 container_id: Some(i as i64 + 100),
                 detail_of: None,
+                drawn_at: None,
             });
         }
         for (id, view_id, dimension_id, side) in [
@@ -296,6 +305,7 @@ mod tests {
             spec,
             count_key: None,
             count_changed: false,
+            drawn_at: None,
         }
     }
     #[test]

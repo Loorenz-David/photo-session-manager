@@ -250,6 +250,9 @@ export const commands = {
 	dimensionGuideDimensionsReorder: (itemType: string, ids: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimensions_reorder", { itemType, ids })),
 	dimensionGuideViewAdd: (itemType: string, name: string, containerId: CommandId | null, detailOf: CommandId | null) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_view_add", { itemType, name, containerId, detailOf })),
 	dimensionGuideViewUpdate: (id: CommandId, name: string, containerId: CommandId | null) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_view_update", { id, name, containerId })),
+	dimensionGuideViewDrawnAtSet: (viewId: CommandId, drawnAt: DrawnAtDto | null) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_view_drawn_at_set", { viewId, drawnAt })),
+	dimensionGuideSetViewDrawnAtSet: (setId: CommandId, viewId: CommandId, drawnAt: DrawnAtDto | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_view_drawn_at_set", { setId, viewId, drawnAt })),
+	dimensionGuideDrawnAt: (itemType: string, setId: CommandId | null) => typedError<DrawnAtViewDto_Serialize[], CommandError>(__TAURI_INVOKE("dimension_guide_drawn_at", { itemType, setId })),
 	dimensionGuideViewRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_view_remove", { id })),
 	dimensionGuideViewsReorder: (itemType: string, ids: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_views_reorder", { itemType, ids })),
 	/**  Adds the dimension's line to the view; `spec` is the line's rule as JSON text. */
@@ -2312,6 +2315,31 @@ export type DrawingsFieldStatusDto =
 /**  "Not a file list". */
 "not_file_list";
 
+export type DrawnAtDto = {
+	horizontal: string[],
+	vertical: string[],
+};
+
+export type DrawnAtViewDto = DrawnAtViewDto_Serialize | DrawnAtViewDto_Deserialize;
+
+export type DrawnAtViewDto_Deserialize = {
+	view_id: number,
+	drawn_at?: DrawnAtDto | null,
+	follows_original: boolean,
+	sizable: boolean,
+	reason?: string | null,
+	suggestion: DrawnAtDto,
+};
+
+export type DrawnAtViewDto_Serialize = {
+	view_id: number,
+	drawn_at?: DrawnAtDto | null,
+	follows_original: boolean,
+	sizable: boolean,
+	reason: string | null,
+	suggestion: DrawnAtDto,
+};
+
 /**
  *  The styles Capture One lists for Settings → Style (P63): the photographer's own first, then the
  *  built-in ones.
@@ -2708,6 +2736,7 @@ export type GuideViewDto_Deserialize = {
 	name: string,
 	container_id?: number | null,
 	detail_of?: number | null,
+	drawn_at?: DrawnAtDto | null,
 };
 
 export type GuideViewDto_Serialize = {
@@ -2715,6 +2744,7 @@ export type GuideViewDto_Serialize = {
 	name: string,
 	container_id: number | null,
 	detail_of: number | null,
+	drawn_at?: DrawnAtDto,
 };
 
 export type HealthItemDto = {

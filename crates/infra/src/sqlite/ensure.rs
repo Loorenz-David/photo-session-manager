@@ -100,6 +100,19 @@ pub fn ensure_tape_columns(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+pub fn ensure_drawn_at_columns(conn: &Connection) -> rusqlite::Result<()> {
+    for table in [
+        "dimension_guide_views",
+        "dimension_guide_set_views",
+        "dimension_guide_set_changes",
+    ] {
+        if !has_column(conn, table, "drawn_at")? {
+            conn.execute(&format!("ALTER TABLE {table} ADD COLUMN drawn_at TEXT"), [])?;
+        }
+    }
+    Ok(())
+}
+
 pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
     for (table, column, definition) in [
         ("attribute_values", "ai_prior", "TEXT"),

@@ -4,18 +4,18 @@
 
 use psm_core::{
     domain::dimension_guide::{
-        DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
+        DimensionGuide, DrawnAt, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
         GuideLineSpec, GuideMark, GuideSetView, GuideShot, GuideShotGroup, GuideView,
         ReferenceDrawing,
     },
     services::{
-        dimension_guide::{DimensionGuideService, shot_groups},
+        dimension_guide::{DimensionGuideService, DrawnAtView, shot_groups},
         template_rules::TemplateRulesService,
         templates::TemplatesService,
     },
 };
 use psm_infra::imaging::ImageOpsImpl;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
@@ -42,6 +42,52 @@ pub struct GuideDimensionDto {
     pub count_key: Option<String>,
 }
 
+#[derive(Serialize, Deserialize, Type)]
+pub struct DrawnAtDto {
+    pub horizontal: Vec<String>,
+    pub vertical: Vec<String>,
+}
+impl From<DrawnAt> for DrawnAtDto {
+    fn from(d: DrawnAt) -> Self {
+        Self {
+            horizontal: d.horizontal,
+            vertical: d.vertical,
+        }
+    }
+}
+impl From<DrawnAtDto> for DrawnAt {
+    fn from(d: DrawnAtDto) -> Self {
+        Self {
+            horizontal: d.horizontal,
+            vertical: d.vertical,
+        }
+    }
+}
+
+#[derive(Serialize, Type)]
+pub struct DrawnAtViewDto {
+    #[specta(type = specta_typescript::Number)]
+    pub view_id: i64,
+    #[specta(optional)]
+    pub drawn_at: Option<DrawnAtDto>,
+    pub follows_original: bool,
+    pub sizable: bool,
+    pub reason: Option<String>,
+    pub suggestion: DrawnAtDto,
+}
+impl From<DrawnAtView> for DrawnAtViewDto {
+    fn from(v: DrawnAtView) -> Self {
+        Self {
+            view_id: v.view_id,
+            drawn_at: v.drawn_at.map(Into::into),
+            follows_original: v.follows_original,
+            sizable: v.sizable,
+            reason: v.reason,
+            suggestion: v.suggestion.into(),
+        }
+    }
+}
+
 #[derive(Serialize, Type)]
 pub struct GuideViewDto {
     #[specta(type = specta_typescript::Number)]
@@ -51,6 +97,9 @@ pub struct GuideViewDto {
     pub container_id: Option<i64>,
     #[specta(type = Option<specta_typescript::Number>)]
     pub detail_of: Option<i64>,
+    #[specta(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drawn_at: Option<DrawnAtDto>,
 }
 
 #[derive(Serialize, Type)]
@@ -114,6 +163,7 @@ impl From<GuideView> for GuideViewDto {
             name: v.name,
             container_id: v.container_id,
             detail_of: v.detail_of,
+            drawn_at: v.drawn_at.map(Into::into),
         }
     }
 }
@@ -521,6 +571,53 @@ pub async fn dimension_guide_view_update(
     )
     .await
     .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_view_drawn_at_set(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    drawn_at: Option<DrawnAtDto>,
+) -> Result<DimensionGuideDto, CommandError> {
+    guide_save(
+        &state,
+        move |s| s.view_drawn_at_set(view_id.0, drawn_at.map(Into::into)),
+        |result| &result.item_type,
+    )
+    .await
+    .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_view_drawn_at_set(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    view_id: CommandId,
+    drawn_at: Option<DrawnAtDto>,
+) -> Result<GuideSetViewDto, CommandError> {
+    guide_save(
+        &state,
+        move |s| s.set_view_drawn_at_set(set_id.0, view_id.0, drawn_at.map(Into::into)),
+        |result| &result.guide.item_type,
+    )
+    .await
+    .map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_drawn_at(
+    state: State<'_, AppState>,
+    item_type: String,
+    set_id: Option<CommandId>,
+) -> Result<Vec<DrawnAtViewDto>, CommandError> {
+    guide(&state, move |s| {
+        s.drawn_at_view(&item_type, set_id.map(|id| id.0))
+            .map(|views| views.into_iter().map(Into::into).collect())
+    })
+    .await
 }
 
 #[tauri::command]

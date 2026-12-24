@@ -17,6 +17,12 @@ pub struct GuideDimension {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrawnAt {
+    pub horizontal: Vec<String>,
+    pub vertical: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GuideView {
     pub id: i64,
     pub item_type: String,
@@ -24,6 +30,8 @@ pub struct GuideView {
     pub name: String,
     pub container_id: Option<i64>,
     pub detail_of: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn_at: Option<DrawnAt>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -719,6 +727,8 @@ pub struct GuideSetChange {
     pub count_key: Option<String>,
     #[serde(default)]
     pub count_changed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn_at: Option<DrawnAt>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

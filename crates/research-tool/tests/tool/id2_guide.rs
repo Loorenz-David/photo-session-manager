@@ -74,6 +74,23 @@ fn id2_c6a_guide_set_and_show_round_trip() {
 }
 
 #[test]
+fn ds1_c8b_drawn_at_round_trip_and_old_file_unconfirms() {
+    let a = app();
+    let mut confirmed = input();
+    confirmed["views"][0]["drawn_at"] =
+        json!({"horizontal":["custom.width"],"vertical":["custom.height"]});
+    let path = file(&a, "drawn-at.json", &confirmed);
+    assert_eq!(call(&a, "guide-set", "Dining chairs", Some(&path)).0, 0);
+    let (_, shown) = call(&a, "guide-show", "Dining chairs", None);
+    assert_eq!(serde_json::from_str::<Value>(&shown).unwrap(), confirmed);
+    let old = input();
+    let path = file(&a, "old.json", &old);
+    assert_eq!(call(&a, "guide-set", "Dining chairs", Some(&path)).0, 0);
+    let (_, shown) = call(&a, "guide-show", "Dining chairs", None);
+    assert_eq!(serde_json::from_str::<Value>(&shown).unwrap(), old);
+}
+
+#[test]
 fn id2_c6b_bad_key_or_shot_rejects_whole_file() {
     let a = app();
     let baseline = input();

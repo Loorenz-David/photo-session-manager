@@ -156,6 +156,7 @@ impl SqliteStore {
         super::ensure::ensure_held_framings(&conn)?;
         super::ensure::ensure_illustrator_tables(&conn)?;
         super::ensure::ensure_guide_set_tables(&conn)?;
+        super::ensure::ensure_drawn_at_columns(&conn)?;
         super::ensure::ensure_view_setup_tables(&conn)?;
         // LA6 (CR36): once ever, parts totals become sum lines.
         super::ensure::ensure_lines_across_and_sums(&conn)?;

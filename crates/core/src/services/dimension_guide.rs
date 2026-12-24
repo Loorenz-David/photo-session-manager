@@ -1,11 +1,13 @@
 //! Validated, whole-guide edits. Each public mutation commits one replacement transaction.
+use crate::mechanisms::drawing_size::{FieldValues, suggest_drawn_at};
 use crate::{
     Error, Result,
     domain::attribute::CoreType,
     domain::dimension_guide::{
-        Confirmed, DimensionGuide, DraftPatch, DraftState, EligibleDimensionField, GuideDimension,
-        GuideEntity, GuideLine, GuideLineSpec, GuideSetChange, GuideSetDiff, GuideSetView,
-        GuideShot, GuideShotGroup, GuideView, LineDraft, LineRule, LineSide, NewDraft, SetupEnd,
+        Confirmed, DimensionGuide, DraftPatch, DraftState, DrawnAt, EligibleDimensionField,
+        GuideDimension, GuideEntity, GuideLine, GuideLineSpec, GuideSetChange, GuideSetDiff,
+        GuideSetView, GuideShot, GuideShotGroup, GuideView, LineDraft, LineRule, LineSide,
+        NewDraft, SetupEnd,
     },
     mechanisms::{
         dimension_guide::{
@@ -15,13 +17,117 @@ use crate::{
     },
     ports::store::Store,
 };
+use serde::Serialize;
 use std::collections::HashSet;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DrawnAtView {
+    pub view_id: i64,
+    pub drawn_at: Option<DrawnAt>,
+    pub follows_original: bool,
+    pub sizable: bool,
+    pub reason: Option<String>,
+    pub suggestion: DrawnAt,
+}
 
 pub struct DimensionGuideService<'a> {
     store: &'a dyn Store,
 }
 
 impl<'a> DimensionGuideService<'a> {
+    pub fn field_values(&self, item_id: i64, guide: &DimensionGuide) -> Result<FieldValues> {
+        let mut out = FieldValues::default();
+        self.store.transaction(&mut |tx| {
+            let rows = tx.attribute_values(item_id)?;
+            let mut definitions = tx.attribute_definitions("shopify")?;
+            definitions.extend(tx.attribute_definitions("local")?);
+            for d in &guide.dimensions {
+                if let Some(def) = definitions.iter().find(|def| def.key == d.attribute_key) {
+                    out.unit_lengths_dmm.insert(
+                        d.attribute_key.clone(),
+                        def.validations["unit_lengths_dmm"].clone(),
+                    );
+                }
+                if let Some(row) = rows.iter().find(|r| {
+                    r.key == d.attribute_key
+                        && r.valid
+                        && r.ai_status != Some(crate::domain::attribute::AiStatus::Cleared)
+                }) && let Some(value) = row.json()
+                {
+                    out.values.insert(d.attribute_key.clone(), value);
+                }
+                if let Some(count_key) = &d.count_key
+                    && let Some(row) = rows.iter().find(|r| {
+                        r.key == *count_key
+                            && r.valid
+                            && r.ai_status != Some(crate::domain::attribute::AiStatus::Cleared)
+                    })
+                    && let Some(value) = row.json()
+                {
+                    out.counts.insert(d.attribute_key.clone(), value);
+                }
+            }
+            Ok(())
+        })?;
+        Ok(out)
+    }
+
+    pub fn drawn_at_view(&self, item_type: &str, set_id: Option<i64>) -> Result<Vec<DrawnAtView>> {
+        let original = self.get(item_type)?;
+        let (guide, diff) = if let Some(set_id) = set_id {
+            if self.set_context(set_id)?.0.item_type != item_type {
+                return Err(Error::InvalidValue("set is outside this type".into()));
+            }
+            let diff = self.store.dimension_guide_set_get(set_id, item_type)?;
+            (effective_guide(&original, Some(&diff)), Some(diff))
+        } else {
+            (original.clone(), None)
+        };
+        let mut values = None;
+        self.store.transaction(&mut |tx| {
+            if let Some(id) = tx.active_session_id()?
+                && let Some(item_id) = tx.session(id)?.item_id
+                && tx.item(item_id)?.item_type == item_type
+            {
+                values = Some(item_id);
+            }
+            Ok(())
+        })?;
+        let values = values.map(|id| self.field_values(id, &guide)).transpose()?;
+        Ok(guide
+            .views
+            .iter()
+            .map(|view| {
+                let sizable = view.drawn_at.as_ref().is_some_and(|d| {
+                    d.horizontal
+                        .iter()
+                        .chain(&d.vertical)
+                        .all(|key| guide.dimensions.iter().any(|dim| dim.attribute_key == *key))
+                });
+                DrawnAtView {
+                    view_id: view.id,
+                    drawn_at: view.drawn_at.clone(),
+                    follows_original: diff.as_ref().is_some_and(|d| {
+                        original.views.iter().any(|v| v.id == view.id)
+                            && !d.changes.iter().any(|c| {
+                                c.entity == GuideEntity::View
+                                    && c.target_id == view.id
+                                    && c.drawn_at.is_some()
+                            })
+                    }),
+                    sizable,
+                    reason: if sizable {
+                        None
+                    } else if view.drawn_at.is_none() {
+                        Some("not_confirmed".into())
+                    } else {
+                        Some("field_not_in_guide".into())
+                    },
+                    suggestion: suggest_drawn_at(&guide, view, values.as_ref()),
+                }
+            })
+            .collect())
+    }
     pub fn view_guide(&self, view_id: i64, set_id: Option<i64>) -> Result<DimensionGuide> {
         let home = if set_id.is_none() {
             self.store.dimension_guide_set_of_view(view_id)?
@@ -600,6 +706,7 @@ impl<'a> DimensionGuideService<'a> {
                     spec: None,
                     count_key: None,
                     count_changed: false,
+                    drawn_at: None,
                 });
             }
             Ok(())
@@ -682,6 +789,7 @@ impl<'a> DimensionGuideService<'a> {
                 name: name.into(),
                 container_id,
                 detail_of,
+                drawn_at: None,
             });
             let starts = starting_lines(
                 &guide
@@ -739,9 +847,14 @@ impl<'a> DimensionGuideService<'a> {
                     "Original view name changes in Original only".into(),
                 ));
             }
+            let drawn_at = diff
+                .changes
+                .iter()
+                .find(|c| c.entity == GuideEntity::View && c.target_id == view_id)
+                .and_then(|c| c.drawn_at.clone());
             diff.changes
                 .retain(|c| !(c.entity == GuideEntity::View && c.target_id == view_id));
-            if container_id != view.container_id {
+            if container_id != view.container_id || drawn_at.is_some() {
                 diff.changes.push(GuideSetChange {
                     set_id,
                     entity: GuideEntity::View,
@@ -751,6 +864,7 @@ impl<'a> DimensionGuideService<'a> {
                     spec: None,
                     count_key: None,
                     count_changed: false,
+                    drawn_at,
                 });
             }
             Ok(())
@@ -854,6 +968,7 @@ impl<'a> DimensionGuideService<'a> {
                         spec: Some(spec),
                         count_key: None,
                         count_changed: false,
+                        drawn_at: None,
                     });
                 }
                 return Ok(());
@@ -1109,6 +1224,7 @@ impl<'a> DimensionGuideService<'a> {
                         spec: None,
                         count_key: count_key.map(str::to_owned),
                         count_changed: true,
+                        drawn_at: None,
                     });
                 }
             }
@@ -1264,6 +1380,7 @@ impl<'a> DimensionGuideService<'a> {
                 name: name.into(),
                 container_id,
                 detail_of,
+                drawn_at: None,
             });
             let starts = starting_lines(
                 &guide
@@ -1313,6 +1430,91 @@ impl<'a> DimensionGuideService<'a> {
                 .ok_or_else(|| Error::NotFound("view".into()))?;
             view.name = name.into();
             view.container_id = container_id;
+            Ok(())
+        })
+    }
+
+    fn valid_drawn_at(guide: &DimensionGuide, drawn_at: &DrawnAt) -> Result<()> {
+        for side in [&drawn_at.horizontal, &drawn_at.vertical] {
+            if side.is_empty() {
+                return Err(Error::InvalidValue(
+                    "Drawn at needs a field on each side".into(),
+                ));
+            }
+            let mut used = HashSet::new();
+            for key in side {
+                if !guide.dimensions.iter().any(|d| d.attribute_key == *key) {
+                    return Err(Error::InvalidValue(format!(
+                        "{key} is not a measurement of this type"
+                    )));
+                }
+                if !used.insert(key) {
+                    return Err(Error::InvalidValue(format!(
+                        "duplicate Drawn at field {key}"
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn view_drawn_at_set(
+        &self,
+        view_id: i64,
+        drawn_at: Option<DrawnAt>,
+    ) -> Result<DimensionGuide> {
+        let item_type = self.owner(GuideEntity::View, view_id)?;
+        self.mutate(&item_type, |guide| {
+            if let Some(value) = &drawn_at {
+                Self::valid_drawn_at(guide, value)?;
+            }
+            let view = guide
+                .views
+                .iter_mut()
+                .find(|v| v.id == view_id)
+                .ok_or_else(|| Error::NotFound("view".into()))?;
+            view.drawn_at = drawn_at;
+            Ok(())
+        })
+    }
+
+    pub fn set_view_drawn_at_set(
+        &self,
+        set_id: i64,
+        view_id: i64,
+        drawn_at: Option<DrawnAt>,
+    ) -> Result<GuideSetView> {
+        self.mutate_set(set_id, |original, diff, _, _| {
+            let guide = effective_guide(original, Some(diff));
+            if !guide.views.iter().any(|v| v.id == view_id) {
+                return Err(Error::NotFound("view".into()));
+            }
+            if let Some(value) = &drawn_at {
+                Self::valid_drawn_at(&guide, value)?;
+            }
+            if let Some(view) = diff.views.iter_mut().find(|v| v.id == view_id) {
+                view.drawn_at = drawn_at;
+                return Ok(());
+            }
+            if let Some(change) = diff
+                .changes
+                .iter_mut()
+                .find(|c| c.entity == GuideEntity::View && c.target_id == view_id)
+            {
+                change.drawn_at = drawn_at;
+            } else if drawn_at.is_some() {
+                diff.changes.push(GuideSetChange {
+                    set_id,
+                    entity: GuideEntity::View,
+                    target_id: view_id,
+                    left_out: false,
+                    container_id: None,
+                    spec: None,
+                    count_key: None,
+                    count_changed: false,
+                    drawn_at,
+                });
+            }
             Ok(())
         })
     }
@@ -1525,6 +1727,9 @@ impl<'a> DimensionGuideService<'a> {
         }
         for view in &guide.views {
             self.valid_source(&guide.item_type, view.container_id)?;
+            if let Some(drawn_at) = &view.drawn_at {
+                Self::valid_drawn_at(guide, drawn_at)?;
+            }
         }
         let mut seen_lines = HashSet::new();
         let mut seen_places = std::collections::HashMap::new();
