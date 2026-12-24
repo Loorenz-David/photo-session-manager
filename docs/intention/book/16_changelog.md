@@ -1323,3 +1323,14 @@ E50. **2026-12-24 — Mechanism inventory of E48 and E49** (pipeline-inventory, 
   product; steps are addressed by field, because the list can change while measuring; files keep their own format, because
   old WebP and new PNG live side by side.
 - Contradictions resolved by contract: R-1…R-11 and R-17 (08D §32A), R-12…R-16 (10I). **They await the owner's ratification.**
+
+E51. **2026-12-24 — Owner: size each view from two fields, not from its lines** (08D §32B). The work PC's guides (22
+views, 11 types) put each overall size on one view only: side views don't repeat the height, and top views show seat
+sizes. Most overall lines were set up by example. Under MC-DI6, 4 of 22 views could be drawn. The owner's picture is
+kept: a 1020 × 1060 container that the largest view fills, width or height first, lines outside, and the other views
+sharing its scale.
+- Each view gets "Drawn at: horizontal × vertical", one field or a sum per side (Width + Extensions for the extended
+  table). It is suggested by the app, confirmed once in Settings › Views, and never drawn.
+- R-1 ("Spans the whole piece") is withdrawn. Groups, "seen from above" and the required fields read Drawn at.
+- **RATIFIED 2026-12-24** (owner: "yes, write it that way and start the planner"). R-2…R-17 ratified the same day
+  (owner: "yes ratified").

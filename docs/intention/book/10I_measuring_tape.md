@@ -837,7 +837,7 @@ its drawing. Decided with the owner (2026-12-24, "yes … with your recommendati
       orders. The run's `drawings_rev` (E43 rule 13) is bumped on a set change.
 21. **Required values before Open session.**
     - Required: every dimension used by a set condition, and every dimension giving a size of an exported view (its
-      full-width or full-height line, 08D §32 point 2). They are marked required, whatever the guide says.
+      full-width or full-height line, 08D §32 point 2; since E51: its "Drawn at" fields, 08D §32B). They are marked required, whatever the guide says.
     - **Open session** stays disabled until they are filled, and its note names what is missing.
     - Other dimensions keep the guide's required/optional meaning and never block.
     - The popup's close button still opens the session (nothing traps the photographer). That session's header then

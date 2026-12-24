@@ -1005,6 +1005,7 @@ set in use). *Exported view*: a view of the effective guide with a shot (`contai
 *Detail view*: `detail_of` set. *Round*: half away from zero.
 
 ### MC-DI6 — A view's size in centimetres
+> **Amended by §32B (E51, 2026-12-24):** sizes come from the view's confirmed "Drawn at" fields, not from its lines; the line-qualifying rules below are superseded, "The number" and "Missing" apply to the Drawn at fields.
 - **Input.** The view's lines in the effective guide (specs as the set changes them), the values as `values_now` returns
   them (a canonical decimal string, a non-empty array of decimals, or a legacy `{value, unit}`; cleared and invalid rows
   are absent), the units each definition declares, and the values of the list dimensions' count fields (new input).
@@ -1188,7 +1189,7 @@ set in use). *Exported view*: a view of the effective guide with a shot (`contai
 - **Proves it:** M-DI11, M-DI15.
 
 ### Resolved here, for the owner's ratification (E50)
-- **R-1** "Full-width / full-height line" = a line with the outer-edges rule. A line drawn by hand near the edges is not
+- **R-1** *(withdrawn by E51, §32B: sizes come from "Drawn at")* "Full-width / full-height line" = a line with the outer-edges rule. A line drawn by hand near the edges is not
   one until "Spans the whole piece" is switched on (MC-DI6).
 - **R-2** Every full-width (full-height) line of a view needs its value, not only the largest; a list counted 0 is 0 cm.
 - **R-3** A standing view has one line under it; a second goes above. §32 point 8's row at 170 px below the feet cannot
@@ -1204,7 +1205,55 @@ set in use). *Exported view*: a view of the effective guide with a shot (`contai
 - **R-11** A published product keeps sending its old drawings until it is redone or one of its values changes.
 - **R-17** §32 "Amends §28.4 (proportion check)": there is no such check in the code; nothing is removed.
 
+## 32B. A view's size is set once per view: "Drawn at" (owner 2026-12-24, changelog E51; supersedes the sentences named)
+
+**Why.** The work PC's guides (package read 2026-12-24, 22 views of 11 types) show that the owner's drawing style
+puts each overall size on one view only:
+- side views never repeat the height;
+- top views show seat width and seat depth, never the overall width and depth;
+- most overall lines were set up by example, not with the outer-edges rule.
+
+Under MC-DI6 as written, 4 of 22 views could be drawn. Making the rest drawable would mean extra numbers on the shop
+drawings, only to tell the app the size.
+
+**Owner's picture (2026-12-24), kept.** The sheet has a container of 1020 × 1060 px. The largest view of the product
+fills it, width first or height first, whichever reaches the edge first. Lines and numbers go outside it. The other
+views share that view's scale, so equal centimetres look equal: that is the formula of §32 point 5. To know how big each
+view is compared with the largest one, the app reads each view's size from two fields the owner sets once.
+
+Decided (owner, "yes, write it that way"):
+
+1. **"Drawn at" per view.** Each view in Settings › Views has a size setting, **Drawn at: [horizontal] × [vertical]**.
+   - Each side is one measurement field of the item type, or a **sum** of fields. The extended table uses
+     Width + Extensions, and a list field counts as the sum of its entries.
+   - Examples: front Width × Height, side Depth × Height, top Width × Depth, extended (Width + Extensions) × Height.
+   - These fields are **never drawn** as lines. The lines the owner set up stay exactly as they are.
+   - Sets may change a view's Drawn at, stored as a difference like everything a set changes (10G §11, 08D §16 item 6).
+2. **Suggested, confirmed once.** Settings pre-fills each view's Drawn at, and the owner confirms it with one press.
+   - Suggestion per axis, first match: that axis's `extent` line; then the outside, straight line on that axis whose field
+     has the largest value in the current item (or, with no item, the first in guide order); then the field another view
+     of the type uses on the same axis for height. The suggestion is only a pre-fill.
+   - A view whose Drawn at is not confirmed **cannot be sized** (§32 point 3): Settings says "Confirm this view's size"
+     and the card says "Set up this view in Settings › Views".
+3. **Supersedes:**
+   - §32 point 2 and MC-DI6's "Which lines qualify", "A parts total", "Several lines on one axis" and "size source": a
+     view's sizes are the values of its Drawn at fields, in whole tenths of a centimetre, converted as MC-DI6 "The number"
+     says (legacy units, a list counted 0 is 0 cm). "Missing" applies to the Drawn at fields.
+   - **R-1 is withdrawn**, and the "Spans the whole piece" switch is not built.
+   - **R-2:** every field of a view's Drawn at needs its value.
+4. **Scale groups (MC-DI7):** `extended` = the views whose horizontal Drawn at is a sum, or contains a list field.
+   **Seen from above:** the set of the view's vertical Drawn at fields equals the horizontal Drawn at fields of another
+   exported view. Everything else in MC-DI7 is unchanged.
+5. **Detail views** may have a Drawn at. Without one they keep their proportions (R-7) and are never refused.
+6. **Required values (10I rule 21, MC-MT19):** "every dimension giving a size of an exported view" = the fields of the
+   exported views' Drawn at in the effective guide. The other dimensions keep the guide's meaning.
+7. **The work PC's guides:** after the build, the owner opens each type in Settings › Views once and confirms the
+   suggested sizes, about 22 presses. Nothing is migrated without that confirmation.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E51 (2026-12-24, owner after the work PC's guides were read).** §32B: each view's size comes from its own
+  "Drawn at" fields (horizontal × vertical, sums allowed), suggested and confirmed once in Settings › Views, never
+  drawn; R-1 and its switch withdrawn; the largest view fills the 1020 × 1060 container, the others share its scale.
 - **E50 (2026-12-24, mechanism inventory of E48).** §32A: MC-DI6…MC-DI13 (size from lines, scale groups and views from
   above, exact fit and points, layout, safe-area search, one plan and key per product, waiting states, file and shop);
   dated notes on MC-DI1…MC-DI5; M-DI8…M-DI15 in chapter 14; readings R-1…R-11 and R-17 listed for ratification.
