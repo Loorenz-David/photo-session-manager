@@ -7,7 +7,7 @@ depends_on: []
 ---
 # DS1 — Drawn at (book `08D` §32B, MC-DI6 as amended, MC-DI7)
 
-**Tracker:** CHANGES_REQUESTED | 2026-12-24 | opus | review r1: all 12 rows correct and tested at their boundary; B4-1 suite red: `p01_storage_identity` c1a, `id2_guide` id2_c1a (column lists lack `drawn_at`) and 4 `cr32_query_plans` tests (two unlisted rename statements in `guide.rs`).
+**Tracker:** IMPLEMENTED | 2026-12-24 | codex | fix 1: B4-1 corrected; suite, touched crate checks, lint, formatting and typecheck pass.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: none; books 08D and 10I RATIFIED.)
 
@@ -136,6 +136,8 @@ accepted; the binding wording:
   count of 0 no longer fills the extensions.
 
 ## Review log
+
+- 2026-12-24 fix 1 (codex): Resolved review finding B4-1. Re-derived the three exact schema expectations in `p01_storage_identity` and the `dimension_guide_views` expectation in `id2_guide` to include the `drawn_at` column appended by `ensure_drawn_at_columns` (old: lists ended at `detail_of` / `count_changed`; new: `drawn_at` follows those columns). Listed the two generated rename statements in CR32: each table and scope is selected from the fixed three-table list in `guide.rs::dimension_field`, so the statements are bounded by that caller. No production code change; no additional assumptions or deviations.
 
 - 2026-12-24 implement r1 (codex): Added per-view Drawn at to Original and set guides, an idempotent SQLite ensure, atomic key rename, the shared pure size and suggestion module, read/write commands and TypeScript bindings/query entry. All 12 criterion rows have boundary tests (7 suite, 4 core mechanism, 1 guide tool). Assumptions: a missing measurement key is refused with `InvalidValue` naming the key; `dimension_guide_drawn_at` includes the stored value beside its suggestion. The active item's present valid values choose a suggestion only when its item type matches the guide. `scale_groups` takes the caller's known list-field keys; it never infers a list from a current value. Deviation: the inherited `illustrator::ic2_sets::ic2_c1a_schema_and_reopen` expectation needed the new column names/order and is changed in its test file. The full workspace run reported the known camera process interaction and Apple Vision ANE sandbox failures plus that stale assertion; the assertion and all observed camera module files passed on direct rerun, as did targeted lint for changed crates, formatting, typecheck, app build and UI tests. No owner decision.
 - 2026-12-24 review r1 (opus): **CHANGES_REQUESTED.**

@@ -469,6 +469,16 @@ pub const UNEXPLAINED: &[(&str, &str, &str)] = &[
         "the rule editor names the rule column (settled table)",
     ),
     (
+        "crates/infra/src/sqlite/guide.rs",
+        "SELECT rowid,drawn_at FROM {table} WHERE drawn_at IS NOT NULL AND {scope}",
+        "DS1 key rename reads each of three fixed guide tables with its fixed scope",
+    ),
+    (
+        "crates/infra/src/sqlite/guide.rs",
+        "UPDATE {table} SET drawn_at=?2 WHERE rowid=?1",
+        "DS1 key rename updates each of three fixed guide tables; table comes from the same fixed list",
+    ),
+    (
         "crates/infra/src/sqlite/store.rs",
         "FROM camera_deliveries WHERE {condition} ORDER BY id",
         "the ledger's caller passes the delivery condition (deliveries_where)",

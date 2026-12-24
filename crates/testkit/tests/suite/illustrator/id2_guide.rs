@@ -78,6 +78,7 @@ fn spec(value: serde_json::Value) -> GuideLineSpec {
 #[test]
 fn id2_c1a_fresh_and_second_open_keep_six_tables() {
     let a = app();
+    // DS1: ensure_drawn_at_columns adds drawn_at to dimension_guide_views.
     let expected = [
         "dimension_guide_dimensions",
         "dimension_guide_views",
@@ -130,7 +131,8 @@ fn id2_c1a_fresh_and_second_open_keep_six_tables() {
                 "position",
                 "name",
                 "container_id",
-                "detail_of"
+                "detail_of",
+                "drawn_at"
             ],
             vec!["id", "view_id", "dimension_id", "position", "spec"],
             vec![

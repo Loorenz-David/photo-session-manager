@@ -234,6 +234,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "name",
                 "container_id",
                 "detail_of",
+                // DS1: ensure_drawn_at_columns adds this after detail_of.
+                "drawn_at",
             ],
         ),
         (
@@ -259,6 +261,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "left_out",
                 "container_id",
                 "spec",
+                // DS1: ensure_drawn_at_columns adds this before the later tape columns.
+                "drawn_at",
                 "count_key",
                 "count_changed",
             ],
@@ -285,6 +289,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "name",
                 "container_id",
                 "detail_of",
+                // DS1: ensure_drawn_at_columns adds this after detail_of.
+                "drawn_at",
             ],
         ),
         (
