@@ -787,6 +787,57 @@ Evidence `evidence/usage_2026-12-15.md` §Measuring and tape. Decided with the o
     measuring page, press the tape's button: connected within 5 s without Retry; same after the Mac slept; no
     "Reconnecting…" longer than 60 s without a press; 20 min of phone measuring with the Mac untouched: no disconnect.
 
+## Dimensions when the session is created (owner 2026-12-24, E49; supersede the sentences they name)
+
+**Why (owner).** Two things need the measurements before anything else runs:
+- **Shooting-template sets based on dimensions** (10G §11, §16) remove manual reframing only if the set is known
+  before the first shot.
+- **The standard drawing sheet** (08D §32) is exact only when each view's size values are known.
+
+So taking dimensions becomes part of creating a session: first the properties form, then the dimensions form with
+its drawing. Decided with the owner (2026-12-24, "yes … with your recommendations"):
+
+17. **New session continues into measuring.** On the Mac (the New session picker) and on the phone (its New session
+    search), picking an item or creating one opens the session and, at once, the measuring sequence for its item:
+    **Properties → Dimensions → the session**. On the Mac this is the measuring popup (§What the photographer gets,
+    point 2); on the phone it is the existing page sequence.
+    - Rule 11 (E43) applies to both pages: a page whose fields are all filled is skipped.
+    - An item whose type has no guide and no set fields opens straight into the session, as today.
+    - The last button reads **Open session** when the sequence was started by New session, and **Done** otherwise.
+18. **Measuring fields leave the Properties page.**
+    - The Properties page shows the item type, the set fields (the type's rule condition keys) and the count fields
+      (MC-MT9).
+    - It leaves out every field that is a dimension of the item type's Dimension guide, in any of its sets. A
+      dimension used by a set condition (for example "Width greater than 180 cm") is filled on the Dimensions page,
+      not on Properties.
+    - Amends MC-MT12. The product form (D) still shows the dimension fields with the same stored value, editable
+      there too (one value, one write path, MC-9).
+19. **What sets depend on is measured first.**
+    - The Dimensions list puts first the dimensions whose field appears in any condition of the item type's
+      shooting-template sets, in the guide's order among themselves. The rest follow in the guide's order.
+    - The run's next-empty rule and auto-advance follow this order.
+    - Amends MT10 ("one order"): it is still one order, the guide's, with set dimensions moved to the top.
+20. **The set is chosen again live.**
+    - After every value written on either page, the set in use is chosen again (10G §11, narrowest wins).
+    - If it changes, the Dimensions list and drawing change on the spot. Steps the new set adds appear in their place
+      by point 19's order. Steps it leaves out are hidden and keep their values.
+    - The current step stays if it is still in the list, otherwise the run moves to the next empty step.
+    - Supersedes MC-MT7's snapshot at arming and the "changes the next run, not this one" sentence of §Measuring
+      orders. The run's `drawings_rev` (E43 rule 13) is bumped on a set change.
+21. **Required values before Open session.**
+    - Required: every dimension used by a set condition, and every dimension giving a size of an exported view (its
+      full-width or full-height line, 08D §32 point 2). They are marked required, whatever the guide says.
+    - **Open session** stays disabled until they are filled, and its note names what is missing.
+    - Other dimensions keep the guide's required/optional meaning and never block.
+    - The popup's close button still opens the session (nothing traps the photographer). That session's header then
+      shows **Dimensions to take**, which reopens the sequence, and the illustrator waits for the missing values (08D
+      §32 point 4).
+    - Amends "Done is never blocked" for the New session sequence only. Opening measuring from the tape button or
+      the Dimensions strip keeps today's never-blocked Done.
+22. **Values changed later.** A set field or dimension changed after shooting follows 10G §11 rule 3: shots not yet
+    taken follow the new set, and placed photos keep their place and framing. Drawings recompose their lines and sheet
+    with no model call (08D §6, §32 point 5).
+
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the
 quick second press and list steps, the run writing each reading through the attribute write path, Done, the tape button and

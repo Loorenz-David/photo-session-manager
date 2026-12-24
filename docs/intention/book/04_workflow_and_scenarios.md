@@ -19,6 +19,8 @@ grouped by last activity; published ones are hidden behind the filter.
 returns matches with thumbnails → pick one. A session opens with the item's type and SKU in the
 header and an empty stage reading "Ready for the first photo". The editing provider's capture
 folder is switched for this session (decision D1).
+> *Amended by 10I E49 (2026-12-24):* after the pick, the measuring sequence (Properties → Dimensions) opens
+> before the empty stage; see 10I §Dimensions when the session is created.
 
 **S-C. Shooting and sorting.** Each shutter press lands a RAW. Within about a second the photo
 appears on the stage from the camera's embedded preview, marked unreviewed and "Processing".

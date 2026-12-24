@@ -386,3 +386,8 @@ Decided:
 > **Note (2026-12-07, changelog E9).** The Dimension guide (08D §16 item 6) is the second user of the sets: a set can
 > add or leave out dimensions, views and lines, and change a view's shot to one of its own shots, stored as
 > differences like everything else in a set.
+
+> **Note (2026-12-24, changelog E49).** Set fields that are dimensions are filled on the measuring sequence's Dimensions
+> page when the session is created, before the first shot (10I §Dimensions when the session is created). They are
+> measured first, and the set is chosen again live after each value, so a dimension-based set is in use from the first
+> shot. §11 rule 3 (later changes: shots not yet taken follow, placed photos stay) is unchanged.

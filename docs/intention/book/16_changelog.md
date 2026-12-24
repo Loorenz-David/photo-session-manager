@@ -1292,3 +1292,26 @@ weeks; M-ND3's A/B against Capture One no longer gates. 10K ND12 and §Migration
 
 N18a. **2026-12-22 — Text fold of N18 (no new decision).** `10M` MC-ND14 §1 gains the pointer "switched by N18: missing →
 `native`", which N18 had already decided but the contract text had not caught up with (NE20 projection r0 L16).
+
+E48. **2026-12-24 — Shop request via the owner: drawings uneven side by side** (08D §32). Each view was composed on its
+own, so the longer side of every piece filled about 1210 px whatever its size, and fonts and strokes followed the
+drawing's size. Example: a sideboard's 71 cm side drawn about 1.5× larger than its 71 cm front. Owner: keep the style;
+views keep free-text names (no view type); "simple and reliable, no needs checking, 100 % correct every time".
+- One 1600 × 1600 PNG sheet per view. A view's size in cm comes from its full-width and full-height lines.
+- One `px_per_cm` per product: `min(1020 / widest, 1060 / tallest)`. The extended table gets its own group.
+- Each drawing is fitted exactly to its numbers. Feet on y = 1360, centre x = 800; a view seen from above is centred.
+- Fixed numbers (68 px) and lines (4 px). The 100 px safe area is kept by lowering the group's scale. Numbers are
+  placed by rule and never overlap.
+- Detail views are not sent to the shop. The Exported shape setting is removed. Old drawings are recomposed with no
+  model call; published ones by one action.
+- Proposed ledger M-DI8…M-DI12. **Awaiting ratification.**
+
+E49. **2026-12-24 — Owner: dimensions are taken when the session is created** (10I §Dimensions when the session is
+created, rules 17–22; 10G note; 04 S-B pointer). Dimension-based template sets and the drawing sheet both need values
+before the first shot.
+- New session continues into Properties → Dimensions → Open session. Dimension fields leave the Properties page.
+- Dimensions used by set conditions are measured first. The set is chosen again live after each value, replacing the
+  snapshot at arming (MC-MT7).
+- Set and view-size dimensions are required before Open session. Closing the popup still opens the session, marked
+  "Dimensions to take".
+- **Awaiting ratification.**

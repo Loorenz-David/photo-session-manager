@@ -886,7 +886,112 @@ and not placeable). Defects of §28.4 and DI3.7:
    open pieces (legs drawn slightly thicker); position stays as §28.4. A drawing flagged only by this check before the fix
    is not redrawn; its warning is re-evaluated on the next check of that drawing (Redraw, Send back).
 
+## 32. One drawing sheet for every product: fixed canvas, one scale, fixed positions (owner 2026-12-24, changelog E48)
+
+**Why.** The shop asked for drawings that look even side by side (request received 2026-12-24, condensed): the files
+have different sizes and the piece sits differently in each one. Example: a teak sideboard with a front view
+of 1600 × 1250 px and a side view of 1084 × 1600 px: both are marked 71 cm high, but the side view is drawn about 1.5×
+larger. Cause: each view is composed on its own (§20). The longer side of every piece fills about 1210 px whatever its
+size in cm, because of a border of at least 16 % of the drawing and a 1600 px long edge. Text and strokes are sized
+relative to the drawing (font 4 %, stroke 0.25 %), so they differ per file as well. The house look (§16, E10) is kept.
+
+Decided (owner 2026-12-24: "simple and reliable, no needs checking, 100 % correct every time"; views keep their
+free-text names, no view type):
+
+1. **The sheet.** Every exported drawing, meaning the shop file, the card and the large view, is **1600 × 1600 px PNG,
+   sRGB, transparent background**. The canvas is never cropped to the piece. Lossless WebP export ends. §20's "Exported
+   shape" setting is removed: a stored value is ignored and the field is dropped from `settings.json` on the next save.
+   §20.5 stands (reference drawings for the guide are not exports).
+2. **A view's size in centimetres comes from its own lines.**
+   - **Horizontal size:** the value of the view's line that spans the whole outline left to right. That is an
+     `extent` line on the top or bottom, or the total of a `parts` or sum line that spans the outline.
+   - **Vertical size:** the same, top to bottom, on the left or right.
+   - If several lines qualify on one axis, the largest value counts.
+   - So a sideboard's front is width × height, its side depth × height and its top width × depth, whatever the views
+     are named. Values are the fields' values in cm (§19, MC-DI1), exactly as the numbers on the lines.
+3. **Views that cannot be sized are refused up front.**
+   - An exported view without both lines from point 2 is not drawn. Settings › Views marks it "Needs a full-width and a
+     full-height line to be drawn to scale". The card says "Set up this view in Settings › Views" with a link.
+   - No style call is made for such a view, and it never produces a wrongly sized file.
+4. **The illustrator waits for the values.**
+   - A view whose two size values (point 2) are empty is **Waiting for measurements: <names>**. It is neither failed
+     nor needs check, and no call is made.
+   - It starts by itself when the values arrive. Dimensions are taken when the session is created (10I §Dimensions
+     when the session is created, E49), so in the normal flow nothing waits.
+5. **One scale per product.**
+   - `px_per_cm = min(1020 / widest view in cm, 1060 / tallest view in cm)` over the product's exported views, using
+     each view's sizes from point 2. A view seen from above (point 7) counts its vertical size (the depth) as its height.
+   - A view whose horizontal size comes from a `parts` total or a sum line (the extended table) forms **its own scale
+     group** with the same formula, so the other views do not shrink.
+   - The scale is computed again whenever a size value of the product changes. That is a recomposition, with no model
+     call (§6).
+6. **The drawing is fitted exactly to its numbers.**
+   - The silhouette box of the cleared drawing, framed first if the owner framed it (§28.5), is resized to exactly
+     `round(W·px_per_cm) × round(H·px_per_cm)`. Width and height are scaled separately.
+   - A drawing whose proportions are slightly off is corrected to the measurements instead of being flagged. This
+     replaces the proportion part of the backstop (§28.4) for exported views. The position and fill checks are
+     unchanged.
+   - Placed points and model points move through the same transform, so lines stay on their spots.
+7. **Positions.**
+   - The silhouette box is centred at **x = 800**.
+   - **Standing views:** the bottom of the box (the feet) is on **y = 1360**, 240 px from the bottom.
+   - **A view seen from above** is centred at **(800, 800)**. A view is seen from above when the field giving its
+     vertical size is the field giving the horizontal size of another exported view of the same product. Example: the
+     top view's vertical depth is the side view's horizontal depth, and a round table's diameter works the same way.
+     The rule needs no name or type.
+8. **Lines and numbers, fixed on the sheet.**
+   - Sizes are on the 1600 px sheet, never relative to the drawing: **numbers 68 px** (Inter Medium, the house
+     colours), **dimension lines 4 px**, ticks and gaps unchanged in style.
+   - **Outside lines, first row:** bottom lines 80 px below the floor line, top lines 80 px above the box, right lines
+     60 px to the right of the box, left lines 60 px to the left. **Each further row 90 px further out.**
+   - Where a second width line is needed, it goes above the piece (the guide's side `top`). The view assistant and
+     the Original guide suggest top for a second width line and right for a second height line.
+   - Numbers stay in the line's gap (catalogue style, §16).
+9. **Numbers never overlap the piece or each other.**
+   - **Outside lines:** guaranteed by point 8, because rows are 90 px apart and numbers are 68 px tall.
+   - **Across lines** (inside the outline, §21): the number takes the first position on its line, from the middle
+     outwards, where its box plus 8 px clears the silhouette mask and every other number.
+   - If no position on the line is clear, the number goes just past the end of the line nearer the canvas edge, on
+     the line's axis.
+   - This is a computed rule, not a check: every drawing has one placement.
+10. **Safe area.**
+    - After layout, the box of everything drawn (piece, lines, ticks, numbers and their halos) must keep **100 px**
+      from every edge.
+    - If it does not, `px_per_cm` of the whole scale group is lowered to the largest value that fits. The value is
+      found by search to whole 0.01 px/cm, and every view of the group is laid out again at that value.
+    - Every view keeps one scale. The shrink is logged (`illustrator.sheet.shrink` with product, group, the formula's
+      value and the final one).
+11. **Order and files.**
+    - Each exported view is one file, sent in the guide's view order. The owner orders the views front, side, top,
+      extended in Settings › Views, as the shop asked.
+    - **Detail views (E6) are not sent to the shop.** In the app they use the same sheet and fixed sizes, with their
+      own scale from their own lines (point 2), centred.
+    - The shop field stays the configured setting (§10). The owner sets it to `custom.illustration_dimension_drawings`.
+12. **Drawings already made** are recomposed with no model call: no style, check or spots call, and approval is
+    kept as for a value change (§6).
+    - Unpublished sessions are recomposed in the background, as §20.4 does.
+    - Published sessions are recomposed by one action in Settings › Illustrator, **Redo published drawings**. It marks
+      those sessions "changed after publishing" (§18), so their next publish sends the new files.
+13. **Acceptance** (proposed ledger entries; they enter chapter 14 on ratification):
+    - **M-DI8:** the two views of one product with the same height in cm have a silhouette height within 1 px of each
+      other (the sideboard example).
+    - **M-DI9:** every standing view's silhouette bottom is at y = 1360 ± 1 and its centre at x = 800 ± 1, and a view
+      seen from above is centred within 1 px.
+    - **M-DI10:** nothing non-transparent lies within 100 px of an edge.
+    - **M-DI11:** numbers are 68 px, strokes 4 px, the file is 1600 × 1600 PNG, sRGB, with alpha.
+    - **M-DI12:** no number box overlaps the silhouette mask or another number box.
+    - The shop's template (positions, with red guide lines that never appear in output) is checked against M-DI8 to
+      M-DI12 once it is in `evidence/`.
+
+**Amends** §20 (removed except 20.5), §28.4 (proportion check for exported views), §5.4 (no change to the numbers'
+values), `layer.rs` Metrics and `compose.rs` per-drawing fitting (the implementation detail is the plan's).
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E48 (2026-12-24, shop request via the owner: even drawings side by side).** §32: every export is a 1600 × 1600
+  PNG sheet; a view's size in cm comes from its full-width and full-height lines (no view type); one `px_per_cm` per
+  product (extended table its own group); the drawing is fitted exactly to its numbers; feet on y = 1360, centre
+  x = 800, views from above centred; numbers 68 px, lines 4 px, rows 80/60 + 90 px; 100 px safe area kept by lowering
+  the group's scale; numbers placed by rule, never overlapping; detail views not sent; Exported shape setting removed.
 - **E46 (2026-12-17, owner: a right drawing flagged, a line not placeable).** §31: Place points offered whenever a
   line is unplaced, even with a check warning; the fill comparison made independent of the AI canvas's shape and margins.
 - **E44 (2026-12-17, owner after the second work day).** §30: a second look on the framed area when the cut-out finds no
