@@ -864,3 +864,14 @@
     next agent would read a rule that does not exist.
   - (2) During the review pause, a value written elsewhere that only fills the next step (the list is the same) also starts the 500 ms hold,
     so a quick press gets "The list changed — press again". Not using the press is right (A7); the words are not exact in that case.
+- **DS12_session_sequence reviewer r1** (notes, non-blocking; by reading):
+  - (1) `lib/measuring/run.ts` now predicts `blocks` before the Mac answers (a value above 0 clears it; a count of 0 in a count field
+    clears it). That is a small TypeScript reading of "is it filled", which PC-1 reserves to `drawing_size.rs`. Harmless today: it only
+    clears the mark, the Mac's snapshot replaces it, and the gate is in the service. DS13 should not let the screens decide anything from it.
+  - (2) The prediction of the return-to-blocking step (`returnTarget`, `goOn`) in `run.ts` has no UI test (disclosed by the implementer);
+    a drift from the Rust `next_empty` would show as a jump of the highlighted row on a tap until the Mac answers.
+  - (3) `SessionViewResponse.dimensions_to_take` is optional in the TypeScript type though the Mac always sends it; DS13 reads it, so
+    a missing value would silently show no reminder. Make it required when DS13 touches those tests.
+  - (4) `dimensions_to_take` is derived at every session-view and phone-feed build (a form read, the guide and its sets): more work per
+    kept-view rebuild. `cr28`/`cr32` pass; worth a timing look if the session page feels slower on the work Mac.
+  - (5) `p42_camera_runtime` failed again in the implementer's full run and passed alone (third phase reporting it; see DS6/DS7 notes).

@@ -7,7 +7,7 @@ depends_on: [DS11_steps_by_key]
 ---
 # DS12 — The sequence (book `10I` MC-MT15, MC-MT16, MC-MT19, MC-MT20; rules 17, 18, 21)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | Claude Opus 5.6 | implement r1: 22 suite tests, 1 command test and 4 core unit tests for C1–C8; workspace 5 493 passed, 102 failed (13 known camera/log modules and `p42`'s settle flake; all 14 modules pass alone); clippy, fmt, typecheck, 2 700 UI tests green; handoff `handoff_DS12_session_sequence_implement_r1.md`.
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 38 committed paths (`f09f0ce9`, = handoff list, 4 extras disclosed); reviewer run: suite `tape::`/cr23/cr24/cr25/cr28/cr32/lv2/sc1/cr13/cr21 422/0, core `mechanisms::measuring` 15/0, desktop `mt_tests` 7/0, integrations lib 202/0, clippy, fmt, typecheck, UI 667/667 (touched folders); all 8 rows have a boundary test that fails on a wrong outcome; shop read is best effort (never errors); gate in the service; no assumption contradicts 10I; H1–H8 hold; 5 backlog notes; handoff `handoff_DS12_session_sequence_review_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS11_steps_by_key.md` reads APPROVED.)
 
@@ -95,3 +95,21 @@ session-creation commands").
     - CR24's start and UCf's opening-page rows, expected to change, kept their outcomes: CR24's set field is a whole number
       and its phone sends the flag; UCf's set fields are no dimensions. `cr24_c2a` also checks `page` and `measuring`.
   - Assumptions, deviations and the gate's full record: the handoff.
+- 2026-12-25 review r1 (opus): **APPROVED_WITH_NOTES.** Gate: tracker IMPLEMENTED, checkpoint `f09f0ce9` in the log.
+  - **Perimeter:** `git show --stat f09f0ce9` = 38 paths = the handoff's list (plan's files + the 4 disclosed extras: `instant.rs`,
+    `mt_tests.rs`, `fake_commerce.rs`, the measuring UI fixture; `phone/measuring.rs` unchanged, as the routes needed none).
+  - **Checks (reviewer run, tree `f09f0ce9`):** suite filters `tape:: cr23_ cr24_ cr25_ cr28_ cr32_ lv2_phone_http sc1_plates
+    cr13_prediction cr21_mac_prediction` 422/0; `psm-core` `mechanisms::measuring` 15/0; `psm-desktop` `mt_tests` 7/0; `psm-integrations`
+    lib 202/0; clippy `-D warnings`, fmt, typecheck green; vitest on `lib/measuring`, `features/measuring`, `phone/__tests__`, `lib/query`,
+    `lib/instant` 667/667. Implementer's full-suite stamp stands (failures only in known modules + `p42`, each passing alone).
+  - **Verified correct:** C1 `property_fields` is the one list behind `fields`, `set_field`, `needs_properties` and the phone (measuring
+    keys from the run's own build; text dimension stays). C2/C3 `sequence_page` first match, optional steps open Dimensions but never
+    block. C4 `read_shop_first` runs after `switch_to` and before the page; `item_pick::read_values` never errors, so failure/timeout
+    leave stored values. C5 `join` only raises origin; `switch_to` precedes `begin` (event order asserted). C6 `done` gate in
+    `MeasuringService` (H8), `ValuesMissing` → 409 `values_missing` on the phone and `code`/`data.labels` on the command; tool runs and
+    `leave` never refused. C7 `blocking` = available ∧ required ∧ ¬filled, sizes through `drawing_size::size_filled` (PC-1), conditions
+    any valid value; unconfirmed views give no keys (PC-3). C8 derived at each build, `offer_session` tells `SessionChanged` when the
+    list changes, published-and-clean is empty. Each row's test fails on the wrong outcome by reading.
+  - **Assumptions:** none contradicts 10I; all twelve go to the owner narrative in plain words.
+  - **Notes → backlog (5):** TS `blocks` prediction vs PC-1; `run.ts` return-target prediction untested; `dimensions_to_take` optional in
+    the TS type; derivation cost per kept-view build; `p42` flake again.
