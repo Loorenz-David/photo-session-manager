@@ -8,13 +8,17 @@ import { ConversationsButton } from '@/features/conversations/ConversationsButto
 import { goTo } from '@/lib/routes';
 import { levelOne, levelTwo } from './categories';
 import { MeasurementsPage } from './dimensions/MeasurementsPage';
-import { useDimensionsNav, type DimensionsMove, type DimensionsParams } from './dimensions/useDimensionsNav';
+import { takeRequestedView, useDimensionsNav, type DimensionsMove, type DimensionsParams, type ViewPlace } from './dimensions/useDimensionsNav';
 import { ViewsPage } from './dimensions/ViewsPage';
 import { ManagerPage } from '@/features/manager/ManagerPage';
 import { LegacyPages } from './LegacyPages';
 import { LooksPage } from './looks/LooksPage';
 import { StudioSetPage } from './studio/StudioSetPage';
 import { SETTINGS_SECTION_EVENT, takeRequestedSection, type SettingsSection } from './SettingsNav';
+
+type DimensionsState = DimensionsParams & { setId: number | null; newView: boolean };
+/** DS10: Dimensions opened on one view (a drawing's card asked for it). */
+const onView = (place: ViewPlace): DimensionsState => ({ ...place, subPage: 'views', newView: false });
 
 export { DRAWINGS_KEY_REFUSED, STYLES_UNREADABLE } from './LegacyPages';
 
@@ -26,18 +30,25 @@ export function SettingsPage() {
   // SH.3: "‹ Settings" shows Level 1 again while the category's page stays in the slot; choosing a category drills in.
   const [atLevelOne, setAtLevelOne] = useState(false);
   const open = useCallback((next: SettingsSection) => { setSection(next); setAtLevelOne(false); }, []);
-  useEffect(() => {
-    const follow = (event: Event) => open((event as CustomEvent<SettingsSection>).detail);
-    window.addEventListener(SETTINGS_SECTION_EVENT, follow);
-    return () => window.removeEventListener(SETTINGS_SECTION_EVENT, follow);
-  }, [open]);
   // CR30 (QC2, rule 7 "settings"): the settings are the window's kept answer; Settings opened again shows them at the
   // first render and reads nothing. `LegacyPages` reads the same kept answer for its form.
   const page = useWindowQuery(reads.settings());
   // Dimensions (SH.1): its item type, sub-page and view; `setId` is the set its pages edit (`null`: the Original;
   // another item type starts at the Original); `newView`: the drawer's "+ New view" was clicked and the Views page has
   // not opened its dialog yet.
-  const [dimensions, setDimensions] = useState<DimensionsParams & { setId: number | null; newView: boolean }>({ itemType: '', subPage: 'measurements', viewId: null, setId: null, newView: false });
+  const [dimensions, setDimensions] = useState<DimensionsState>(() => {
+    const place = takeRequestedView();
+    return place ? onView(place) : { itemType: '', subPage: 'measurements', viewId: null, setId: null, newView: false };
+  });
+  useEffect(() => {
+    const follow = (event: Event) => {
+      const place = takeRequestedView();
+      if (place) setDimensions(onView(place));
+      open((event as CustomEvent<SettingsSection>).detail);
+    };
+    window.addEventListener(SETTINGS_SECTION_EVENT, follow);
+    return () => window.removeEventListener(SETTINGS_SECTION_EVENT, follow);
+  }, [open]);
   const go = useCallback((move: DimensionsMove) => setDimensions(current => {
     const { newView, ...params } = move;
     const setId = params.itemType !== undefined && params.itemType !== current.itemType ? null : current.setId;

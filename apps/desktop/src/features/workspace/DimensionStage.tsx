@@ -5,7 +5,7 @@ import { isTyping } from '@/lib/keyboard';
 import { illustrationTapPiece, illustrationUrl, type IllustrationCard, type Point } from '@/services/illustrations';
 import { PlacePoints, toNormalised } from './PlacePoints';
 import { CORRECTION_LIMIT } from './SendBackPopover';
-import { cardWords, DimensionActions, DimensionPill, fadedOf, LeftOutLines, ProgressDots, ShotChosenLine, type DimensionHandlers } from './DimensionCard';
+import { cardWords, CardWords, DimensionActions, DimensionPill, fadedOf, isWaiting, LeftOutLines, ShotChosenLine, type DimensionHandlers } from './DimensionCard';
 import { DrawingFrameEditor } from './DrawingFrameEditor';
 import { busyWords, FRAME_WORDS, useDrawingNote } from './drawingWords';
 
@@ -94,8 +94,8 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
   const words = said.text;
   const drawn = card.webp_path !== null && card.state !== 'removed';
   const photo = showing === 'photo' && photoUrl !== null;
-  // TP2 / IS9: a drawing can be redrawn from a tapped piece where Send back can (not removed, not while drawing).
-  const tappable = card.illustration_id !== null && drawn && card.state !== 'drawing' && card.state !== 'queued';
+  // TP2 / IS9: a drawing can be redrawn from a tapped piece where Send back can (not removed, not while drawing; DS10: not while the view waits, MC-DI12).
+  const tappable = card.illustration_id !== null && drawn && card.state !== 'drawing' && card.state !== 'queued' && !isWaiting(card);
   // UCe: Frame where the card has a drawing the engine can frame (not drawing, queued or removed).
   const frameable = card.illustration_id !== null && card.webp_path !== null && FRAMEABLE.has(card.state);
   const atLimit = card.corrections_today >= card.max_corrections;
@@ -151,10 +151,10 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
             </div>
           : drawn
             ? <img className="checker" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing, large`} data-faded={fadedOf(card) || undefined} />
-            : <p className="dimension-stage-empty">{card.state === 'removed' ? 'No drawing' : words}{said.dots && <ProgressDots />}</p>}
+            : <p className="dimension-stage-empty">{card.state === 'removed' ? 'No drawing' : <CardWords card={card} said={said} handlers={handlers} />}</p>}
       </div>
       <div className="dimension-stage-notes">
-        {words && (drawn || photo) && <p className="dimension-stage-reason" data-state={card.state}>{words}{said.dots && <ProgressDots />}</p>}
+        {words && (drawn || photo) && <p className="dimension-stage-reason" data-state={card.state}><CardWords card={card} said={said} handlers={handlers} /></p>}
         <ShotChosenLine card={card} />
         <LeftOutLines card={card} handlers={handlers} />
         {card.style_note && <p className="dimension-stage-style">{card.style_note}</p>}

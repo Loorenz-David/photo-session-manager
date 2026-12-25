@@ -848,3 +848,8 @@
   - (5) `lv1_frame_channel::lv1_c16d_disconnected_focus_refused` is a timing race in the test: it counts the lines sent to the fake camera
     helper before the helper's own start line has arrived. It failed in the reviewer's run beside the camera modules and passed 3 of 3 alone.
     Add it to `master_plan_sheet.md` §7's known list (with `p42_camera_runtime`, `p43_ftp_receiver`) or let the test wait for the start line.
+- **DS10_illustrator_screens implementer r1** (notes, non-blocking):
+  - (1) An Original's view that only the set in use makes impossible to size (the set changed its Drawn at, or left out a measurement it
+    names) opens in the Original, where it looks confirmed: the plan opens the set only for a set's own views. The session's set would have to
+    travel with the drawings' answer (`IllustrationsView`) to open it in the set.
+  - (2) Not taken from the notes above, because DS10's plan does not name them: DS8's (2) and (3), DS9's (1), DS6's (2).

@@ -9,6 +9,7 @@ import {
   illustrationUrl, illustratorExampleAdd, illustratorSettingsSave, pickStyleExample,
   type StyleExample,
 } from '@/services/illustrations';
+import { RedoPublished } from './RedoPublished';
 import { freshRead, keptOrRead, qk, reads, writeAnswer } from '@/lib/query';
 
 type PriceRow = { provider: string; model: string; unit: string | null; usd_per_million: string | null; fallback_call_usd: string | null };
@@ -21,11 +22,10 @@ export type IllustratorSettings = {
   models: Models;
   prices: PriceRow[];
   max_corrections: number;
-  export: { shape: string };
   /** UCb (08D §27.1, master plan uc illustrator §4.1): missing reads as off. */
   local_fallback?: boolean;
 };
-type ErrorAt = 'auto' | 'needs_approval' | 'local_fallback' | 'style' | 'examples' | 'max_corrections' | 'models' | 'export';
+type ErrorAt = 'auto' | 'needs_approval' | 'local_fallback' | 'style' | 'examples' | 'max_corrections' | 'models';
 
 const MAX_EXAMPLES = 3;
 const QUALITIES = ['low', 'medium', 'high'];
@@ -42,7 +42,7 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
 /**
  * Settings → Illustrator (08D §5.2, design page §6): draw automatically, approve before publishing, the house style
  * (instruction and up to three example drawings), the number format (fixed: centimetres), the corrections limit, and
- * the models with their prices. Every field saves by itself; a refused save puts the field back and says so.
+ * the models with their prices; then Redo published drawings (DS10). Every field saves by itself; a refused save puts the field back and says so.
  */
 export function IllustratorSection({ active }: { active: boolean }) {
   const [opened, setOpened] = useState(active);
@@ -160,16 +160,6 @@ export function IllustratorSection({ active }: { active: boolean }) {
     </div>
 
     <div className="illustrator-row">
-      <div className="illustrator-row-text"><b>Exported shape</b><span>The drawing&apos;s frame in the shop. The whole drawing fits inside it; the space is transparent.</span>{errorAt('export')}</div>
-      <ChoiceSelect aria-label="Exported shape" value={settings.export?.shape ?? '1:1'} choices={[
-        { value: '1:1', label: 'Square (1:1)' }, { value: '4:5', label: 'Portrait (4:5)' },
-        { value: '3:4', label: 'Portrait (3:4)' }, { value: '2:3', label: 'Portrait (2:3)' },
-        { value: '4:3', label: 'Landscape (4:3)' }, { value: '3:2', label: 'Landscape (3:2)' },
-        { value: 'as_drawn', label: 'As drawn' },
-      ]} onValueChange={shape => void save({ export: { shape } }, 'export')} />
-    </div>
-
-    <div className="illustrator-row">
       <div className="illustrator-row-text"><b id="illustrator-corrections">Corrections per drawing per day</b><span>Send back limit.</span>{errorAt('max_corrections')}</div>
       <Input key={`corrections-${revision}-${settings.max_corrections}`} aria-labelledby="illustrator-corrections" type="number" min={0} max={20} className="guide-number" defaultValue={settings.max_corrections}
         onBlur={event => { const max_corrections = Math.round(Number(event.target.value)); if (max_corrections !== settings.max_corrections) void save({ max_corrections }, 'max_corrections'); }}
@@ -221,5 +211,7 @@ export function IllustratorSection({ active }: { active: boolean }) {
       </div>
       {!editing && <Button type="button" variant="outline" size="sm" onClick={() => setEditing({ models: settings.models, prices: settings.prices })}>Edit</Button>}
     </div>
+
+    <RedoPublished />
   </section>;
 }

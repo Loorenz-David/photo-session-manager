@@ -24,6 +24,8 @@ export type DimensionHandlers = {
   onTapPiece?: (card: IllustrationCard, note: string | null) => void;
   /** UCm (SC.6): "Use another shot" opens the picker of the session's photos for the card's view. */
   onUseAnotherShot?: (card: IllustrationCard) => void;
+  /** DS10 (08D §32 point 3): opens Settings › Views on the card's view ("Set up this view in Settings › Views"). */
+  onSetUp?: (card: IllustrationCard) => void;
 };
 
 export type DimensionAction = 'approve' | 'unapprove' | 'use_other' | 'place' | 'not_on_piece' | 'send_back' | 'redraw' | 'remove' | 'cancel' | 'draw'
@@ -66,6 +68,7 @@ export function wordsOf(card: IllustrationCard): string | null {
     // DS6 (08D MC-DI12): a view that cannot be sized yet; `reason` holds the missing measurements' names.
     case 'not_set_up': return SIZE_WORDS.notSetUp;
     case 'waiting_values': return SIZE_WORDS.values(card.reason);
+    case 'too_many_lines': return SIZE_WORDS.tooManyLines;
     // UCb (QS.2): a queued run says its place in line; "Drawing…" only while it runs.
     case 'queued': return queuedWords(card.queue_before);
     case 'drawing': return DRAWING_WORDS.drawing;
@@ -81,14 +84,20 @@ export function wordsOf(card: IllustrationCard): string | null {
 /** UCo (08D §31.1, CP.5): a drawing with at least one line without a place. */
 const linesToPlace = (card: IllustrationCard) => (card.unplaced ?? []).length > 0;
 
+/** DS10 (MC-DI12): the states in which the view cannot be drawn whatever is pressed: it waits, it has not failed. */
+const WAITING_STATES = new Set(['waiting', 'not_set_up', 'waiting_values', 'too_many_lines']);
+export const isWaiting = (card: IllustrationCard) => WAITING_STATES.has(card.state);
+
 /**
  * The actions of a state, in the order of 08D §7.1's table; UCm (SC.5): then Use another shot in every state but
- * drawing, and Back to shot N while a chosen shot is in force.
+ * drawing, and Back to shot N while a chosen shot is in force. DS10 (MC-DI12): a view that has no size yet refuses
+ * another shot, so it is not offered there.
  */
 export function actionsOf(card: IllustrationCard, needsApproval: boolean): DimensionAction[] {
   const actions = stateActionsOf(card, needsApproval);
   if (card.state === 'drawing') return actions;
-  return [...actions, 'use_another_shot', ...(shotChosen(card) ? ['back_to_shot' as const] : [])];
+  const unsized = card.state === 'not_set_up' || card.state === 'waiting_values';
+  return [...actions, ...(unsized ? [] : ['use_another_shot' as const]), ...(shotChosen(card) ? ['back_to_shot' as const] : [])];
 }
 
 function stateActionsOf(card: IllustrationCard, needsApproval: boolean): DimensionAction[] {
@@ -130,6 +139,14 @@ export function cardWords(card: IllustrationCard, note: DrawingNote | undefined)
   const noted = noteWords(card.state, note);
   if (noted !== null) return { text: noted, reason: false, dots: false };
   return { text: wordsOf(card), reason: card.state === 'needs_check' || card.state === 'failed', dots: card.state === 'drawing' };
+}
+
+/** The card's words as the small card and the large view show them; DS10: "Set up this view…" leads to that view. */
+export function CardWords({ card, said, handlers }: { card: IllustrationCard; said: ReturnType<typeof cardWords>; handlers: DimensionHandlers }) {
+  if (handlers.onSetUp && said.text === SIZE_WORDS.notSetUp) {
+    return <button type="button" className="dimension-set-up" onClick={() => handlers.onSetUp!(card)}>{said.text}</button>;
+  }
+  return <>{said.text}{said.dots && <ProgressDots />}</>;
 }
 
 /** A drawing that waits or runs shows faded behind its words. */
@@ -217,7 +234,7 @@ export function DimensionCard({ card, handlers, onOpen }: { card: IllustrationCa
         <strong>{card.name}</strong>
         <DimensionPill card={card} />
       </header>
-      {words.text && <p className={words.reason ? 'dimension-card-reason' : 'dimension-card-state'}>{words.text}{words.dots && <ProgressDots />}</p>}
+      {words.text && <p className={words.reason ? 'dimension-card-reason' : 'dimension-card-state'}><CardWords card={card} said={words} handlers={handlers} /></p>}
       <ShotChosenLine card={card} />
       <LeftOutLines card={card} handlers={handlers} />
       <DimensionActions card={card} handlers={handlers} className="dimension-card-actions" />

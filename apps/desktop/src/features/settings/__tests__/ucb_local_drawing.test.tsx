@@ -17,7 +17,6 @@ const SUB = 'Off: the drawing waits for Redraw. The local drawing is a rough out
 /** Settings as an engine from before UCa answers them: no `local_fallback` field at all. */
 const slot = (): IllustratorSettings => ({
   auto: true, needs_approval: true, max_corrections: 5,
-  export: { shape: '1:1' },
   style: { instruction: 'House style.', examples: [] },
   models: { style: { model: 'gpt-image-2', quality: 'medium' }, check: { model: 'gpt-5.4-mini', effort: 'low' }, spots: { model: 'gpt-5.4-mini', effort: 'low' } },
   prices: [],

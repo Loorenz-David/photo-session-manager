@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Level2, Level2Item } from '@/components/settings-kit';
-import { reads, useWindowQuery } from '@/lib/query';
+import { freshRead, reads, useWindowQuery } from '@/lib/query';
+import { openSettingsSection } from '../SettingsNav';
 import { SIZE_TO_CONFIRM, shotLabel } from './words';
 
 /** Where Dimensions is (SH.1): the item type, the sub-page and, on Views, the view. */
@@ -8,6 +9,40 @@ export type DimensionsParams = { itemType: string; subPage: 'measurements' | 'vi
 
 /** A move inside Dimensions asked from the drawer; `newView` asks the views page for its New view form. */
 export type DimensionsMove = Partial<DimensionsParams> & { newView?: boolean };
+
+/** A view another page asks Settings to open on (DS10): its item type and the set it belongs to (`null`: the Original). */
+export type ViewPlace = { itemType: string; viewId: number; setId: number | null };
+let requestedView: ViewPlace | null = null;
+
+/** The view asked for before Settings › Dimensions opened, taken once (as `takeRequestedSection`). */
+export function takeRequestedView(): ViewPlace | null {
+  const place = requestedView;
+  requestedView = null;
+  return place;
+}
+
+/**
+ * The set `viewId` belongs to, `null` for a view of the Original. A set's own view exists in that set only (its ids are
+ * never an Original's), and a session shows it because that set is in use.
+ */
+async function setOfView(itemType: string, viewId: number): Promise<number | null> {
+  const has = (guide: { views: { id: number }[] }) => guide.views.some(view => view.id === viewId);
+  if (has(await freshRead(reads.dimensionGuide(itemType)))) return null;
+  const template = (await freshRead(reads.templates())).find(summary => summary.item_type === itemType);
+  if (!template) return null;
+  for (const set of await freshRead(reads.rules(template.id))) {
+    if (has((await freshRead(reads.dimensionSet(itemType, set.id))).guide)) return set.id;
+  }
+  return null;
+}
+
+/** DS10 (08D §32 point 3): Settings › Views on one view of an item type, in its set when it is a set's own. */
+export async function openViewInSettings(itemType: string, viewId: number): Promise<void> {
+  // A read that fails still opens the view's item type; the page says itself what it cannot read.
+  const setId = await setOfView(itemType, viewId).catch(() => null);
+  requestedView = { itemType, viewId, setId };
+  openSettingsSection('dimensions');
+}
 
 export type DimensionsNavParams = DimensionsParams & {
   /** The set the Dimensions pages edit (`null`, or absent: the Original): the Views rows are its views. */

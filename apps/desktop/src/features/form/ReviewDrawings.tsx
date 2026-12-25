@@ -16,7 +16,7 @@ export const REVIEW_DRAWINGS_WORDS = {
 /**
  * RV.1 (08D §29): the drawings that need the owner, in the list's order: needs points; needs check not approved;
  * failed; to check not approved, only while drawings are approved before publishing (`needsApproval`). Queued, drawing,
- * waiting, removed, out of date and approved drawings are not listed.
+ * waiting (for its shot, its set-up or its measurements: MC-DI12), removed, out of date and approved drawings are not listed.
  */
 export function reviewDrawings(cards: readonly IllustrationCard[], needsApproval: boolean): IllustrationCard[] {
   return cards.filter(card => {

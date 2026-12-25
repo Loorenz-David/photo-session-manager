@@ -56,6 +56,8 @@ export const FRAME_WORDS = {
 /** DS6 (08D MC-DI12): why a view is not drawn before it can be sized. `names`: the missing measurements, already joined. */
 export const SIZE_WORDS = {
   notSetUp: 'Set up this view in Settings › Views',
+  /** DS10 (MC-DI10): no scale fits the view's lines inside the sheet's margin. */
+  tooManyLines: 'Too many lines to fit the sheet',
   values: (names: string | null | undefined) => (names ? `Waiting for measurements: ${names}` : 'Waiting for measurements'),
 } as const;
 

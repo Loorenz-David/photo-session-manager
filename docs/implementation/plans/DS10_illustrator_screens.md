@@ -8,7 +8,7 @@ depends_on: [DS2_drawn_at_settings, DS8_sheet_in_the_app, DS9_publish_and_redo]
 ---
 # DS10 — The illustrator's screens (book `08D` §32 points 1, 3, 4, 12; MC-DI11, MC-DI12)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | opus | the waiting sentences with the link to the view (in its set), Redo published drawings with its list, Exported shape gone; UI only; 14 new tests; gate in the handoff.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of `plans/DS2_drawn_at_settings.md`, `plans/DS8_sheet_in_the_app.md` and `plans/DS9_publish_and_redo.md` read APPROVED.)
 
@@ -73,3 +73,11 @@ None.
 - `cr35_exported_shape.test.tsx` is removed because the setting is (§32 point 1): declare it.
 
 ## Review log
+
+- **2026-12-25, implement r1 (opus).** Built tasks 1–5; no Rust and no bindings changed. The large view, the badge and the AI
+  review needed little: DS6 already kept waiting views out of the counts, so C3 proves it. Judgment calls: the set is found by
+  the view's id, not by a new field on the session; "Use another shot" is not offered on a view without a size (the Mac refuses it);
+  the button says "Looking…" until the Mac has counted; a session opens by the ordinary address, not as a visit. Outside the
+  file list: `useDimensionStage.ts` (hands the card its link), `SettingsPage.tsx` (starts on the asked view),
+  `04_change_impact.md`, `backlog.md`, and `export` taken out of two older test fixtures. `cr35_exported_shape.test.tsx` removed (§32
+  point 1). Details in `handoff_DS10_illustrator_screens_implement_r1.md`.

@@ -2331,6 +2331,12 @@ needs: an unsized view, a line that would lose its place or not fit, "Publishing
 Progress and list (`illustrator_redo_status`, `RedoStatus`) live in `IllustratorLive.redo`, in memory only: after a restart
 nothing runs and a new press goes on with the rest. Each step emits `IllustratorRedoChanged` → `illustrator_redo_changed` →
 `qk.illustratorRedo()`. Nothing is sent to the shop. Log: `illustrator.redo.done redone= attention= ms=`.
+On screen (DS10): `features/settings/RedoPublished.tsx`, last in `IllustratorSection`, reads that key only (progress, end, list).
+**The waits on screen (DS10).** `DimensionCard.tsx` says each wait (`wordsOf`, words in `drawingWords.ts` `SIZE_WORDS`) and
+`isWaiting` keeps the large view's Tap the piece off; `CardWords` makes "Set up this view…" a button for the card and the
+large view. It calls `openViewInSettings(itemType, viewId)` (`settings/dimensions/useDimensionsNav.ts`), which finds the
+view's set (none when the Original has it, else the set whose guide lists it; a set's view ids are never an Original's),
+keeps the place for `takeRequestedView` and opens the Dimensions category; `SettingsPage` starts on that place.
 **What is shown of a sheet (DS8, MC-DI8 "Points", MC-DI13).** Nothing of this is stored on a row; the PNGs lie in
 `illustrations/render/`. `sheet_plan.rs::sheet_image` draws one view as it is delivered, with a highlight or without
 numbers (`illustration_render`), or with lines that are only tried (Try on). `bare_sheet` is the sheet without lines for

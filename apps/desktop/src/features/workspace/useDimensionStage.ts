@@ -3,6 +3,7 @@ import type { IllustrationCard, IllustrationsView } from '@/services/illustratio
 import type { DimensionHandlers } from './DimensionCard';
 import { useIllustrations } from './useIllustrations';
 import { useDrawingNotes } from './drawingWords';
+import { openViewInSettings } from '@/features/settings/dimensions/useDimensionsNav';
 
 export type DimensionStageState = {
   /** The session's drawings (the `qk.drawings(s)` key); null before the first answer or without a session. */
@@ -65,6 +66,7 @@ export function useDimensionStage(sessionId: number | undefined): DimensionStage
         onPlace: card => { setOpenView(card.view_id); setPlacing(true); },
         onTapPiece: (card, note) => { setOpenView(card.view_id); setPlacing(false); setTapRequest({ note }); },
         onUseAnotherShot: card => setPicking(card.view_id),
+        onSetUp: card => void openViewInSettings(view.item_type, card.view_id),
       }
     : null;
 
