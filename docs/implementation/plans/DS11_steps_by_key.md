@@ -7,7 +7,7 @@ depends_on: [DS1_drawn_at]
 ---
 # DS11 — Steps by field (book `10I` MC-MT17, MC-MT18; rules 19, 20)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | codex | (session run by Claude Opus 5.6) all 8 criterion rows tested: 15 suite, 3 new core unit, 11 UI; `tape::` 188, clippy, fmt, build, typecheck, 2 700 UI tests green; workspace run 5 464 passed, 103 known camera/`ucn_settings_log` failures, each of the 13 modules green alone
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 57 committed paths (`35d93c2b`; `7d7567f6` only corrects counts); `tape::` 189, core 466, 133 in the touched neighbours, `mt_tests` 6, 636 UI tests, clippy, fmt, typecheck green (reviewer run); all 8 rows have a boundary test that fails on a wrong outcome; two notes in `backlog.md`; handoff `handoff_DS11_steps_by_key_review_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS1_drawn_at.md` reads APPROVED.)
 
@@ -95,6 +95,14 @@ action", "The measuring lane").
       `mtc1_corrections`, `mtc2_start_over`, `mt1a_activity`, `ucf_opens`, `ucf_drawings`, `ds6_start`, `mt_tests`, and the
       TypeScript `mt2_*`, `mtc2_*`, `mtc3_*`, `mt4_dimensions`, `ucf_drawings_rev`.
   - Assumptions, deviations and the gate's full record: the handoff.
+
+- **2026-12-25, review r1 (Claude Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Verified by reading and by the runs in the Tracker
+  line. List, `rule_id` and position come from one rebuild (`relist`), run at the start of every input and after each write; the
+  choice goes through `template_of` only. All three actions resolve a key or refuse `step_gone` before any write. The late marks,
+  the 500 ms hold and the refusal order match A2, A7, A8, A11–A15. The value writers outside the run that were found by search all
+  reach the run (`item_changed`, `SessionChanged` or `ResearchChanged`). Both changed outcomes (`mt1_c7d`, `mt1_c10e`) follow
+  MC-MT18; `mt1_c10e` was not in the plan's list and is accepted: only the row's reason changed, to the true one. No blocking finding.
+  Notes in `backlog.md`: a guide sentence on the order; the notice's words when a value, not the list, moved the next step.
 
 ## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS11_steps_by_key_projection_r0.md`. Each entry takes the projection's recommended routing.

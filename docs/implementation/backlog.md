@@ -858,3 +858,9 @@
     owner has to know to choose the set there. Until the set travels with `IllustrationsView`, the card could name the set.
   - (2) `openViewInSettings` reads the guide, and for a set's own view each set in turn, before it goes to Settings, and the card shows
     nothing meanwhile. If the owner opens another page before the reads end, Settings still opens over it.
+- **DS11_steps_by_key reviewer r1** (notes, non-blocking; by reading):
+  - (1) `docs/guide/02_architecture.md` ("Steps by field") says `ordered_steps` also puts first the fields whose **count field** a condition
+    reads. The code and MC-MT17 put first only the condition dimensions themselves; the count field matters for `chooses_set` alone. The
+    next agent would read a rule that does not exist.
+  - (2) During the review pause, a value written elsewhere that only fills the next step (the list is the same) also starts the 500 ms hold,
+    so a quick press gets "The list changed — press again". Not using the press is right (A7); the words are not exact in that case.
