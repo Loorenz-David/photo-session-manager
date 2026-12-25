@@ -814,8 +814,8 @@ fn id3_c17b_cancel_the_first_drawing_of_a_view() {
     ));
 }
 
-/// ID3·C23 / C20(b), backend half: Place points gets the drawing layer and each line's ends in the
-/// drawing's own frame (0..1), which is what `points_set` takes; the strip names the item type, the
+/// ID3·C23 / C20(b), backend half: Place points gets the sheet without its lines (DS8, MC-DI8; it
+/// was the drawing layer) and each line's ends on it (0..1), which is what `points_set` takes; the strip names the item type, the
 /// source photo and why a drawing was made without style.
 #[test]
 fn id3_c23_points_get_is_in_the_frame_points_set_takes() {
@@ -829,7 +829,7 @@ fn id3_c23_points_get_is_in_the_frame_points_set_takes() {
     let (w, h) = image::image_dimensions(&before.drawing_path).unwrap();
     assert_eq!((w, h), (before.width, before.height));
     svc(&s)
-        .illustration_points_set(row.id, seat, None, (0.7, 0.41), (0.7, 0.92))
+        .illustration_points_set(row.id, seat, None, (0.52, 0.6), (0.52, 0.8))
         .unwrap();
     let after = svc(&s).illustration_points_get(row.id).unwrap();
     let line = after.lines.iter().find(|l| l.line_id == seat).unwrap();
@@ -837,12 +837,12 @@ fn id3_c23_points_get_is_in_the_frame_points_set_takes() {
         let got = got.unwrap();
         (got.0 - want.0).abs() < 1e-9 && (got.1 - want.1).abs() < 1e-9
     };
-    assert!(near(line.a, (0.7, 0.41)), "{:?}", line.a);
-    assert!(near(line.b, (0.7, 0.92)), "{:?}", line.b);
+    assert!(near(line.a, (0.52, 0.6)), "{:?}", line.a);
+    assert!(near(line.b, (0.52, 0.8)), "{:?}", line.b);
     assert_eq!(line.origin.as_deref(), Some("human"));
     assert_eq!(
         after.drawing_path, before.drawing_path,
-        "the drawing layer did not change"
+        "the sheet without lines did not change"
     );
 
     let view = svc(&s).illustrations_list(s.h.session_id).unwrap();

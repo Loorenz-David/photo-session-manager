@@ -619,12 +619,13 @@ mod u2 {
         let s = settled("190");
         let before = s.row(s.front).2;
         let calls = counts(&s);
+        // DS8 re-derivation (08D §32 point 8): the set's line starts above the piece; it moves below.
         guide(&s.a)
             .set_line_set(
                 s.set,
                 s.front,
                 s.dims[3],
-                GuideLineSpec::extent(LineSide::Top),
+                GuideLineSpec::extent(LineSide::Bottom),
             )
             .unwrap();
         s.api().guide_saved(TYPE);

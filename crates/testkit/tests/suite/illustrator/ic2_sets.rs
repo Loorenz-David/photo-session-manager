@@ -386,7 +386,8 @@ fn ic2_c3e_set_line_changes_and_place_refusal() {
         .iter()
         .find(|l| l.dimension_id == extension)
         .unwrap();
-    assert_eq!((added.spec.side, added.spec.row), (LineSide::Bottom, 1));
+    // DS8 re-derivation (08D §32 point 8): a second width goes above the piece.
+    assert_eq!((added.spec.side, added.spec.row), (LineSide::Top, 0));
     assert!(matches!(
         s.set_line_set(
             f.set,

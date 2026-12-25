@@ -7392,6 +7392,9 @@ mod va3a_command_tests {
         fn points_get(&self, _: i64) -> psm_core::Result<PlaceView> {
             unimplemented!()
         }
+        fn drawing_get(&self, _: i64) -> psm_core::Result<PlaceView> {
+            unimplemented!()
+        }
         fn example_add(&self, _: &Path) -> psm_core::Result<String> {
             unimplemented!()
         }

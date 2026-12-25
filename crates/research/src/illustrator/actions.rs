@@ -21,7 +21,8 @@ use psm_illustrate::{
     clear::Cleared,
     encode::webp_lossless,
     layer::DrawnLine,
-    lines::{Ends, NormEnds, PartsPlacement, Placement, Rule},
+    lines::{Ends, LineSpec, NormEnds, PartsPlacement, Placement, Rule},
+    sheet::png::sheet_png,
     spots::{PartsAnswer, SpotAnswer, SpotMap, accept, accept_parts},
 };
 use rusqlite::{OptionalExtension, params};
@@ -1144,14 +1145,15 @@ impl ResearchService {
             let framed = self.framed_with(drawing, stored.framing.as_ref())?;
             let mut human = place::human_points(&row.human_points);
             match ends {
-                // FR.2 (UCe): Place points takes points on the framed layer; they are stored in
-                // the unframed drawing's coordinates.
+                // MC-DI8: Place points takes points on the sheet; they are stored in the unframed
+                // drawing's coordinates.
                 Some(ends) => {
+                    let sheet = self.bare_sheet(input, row.view_id, &framed)?;
                     human.insert(
                         key,
                         NormEnds {
-                            a: framed.unmap_norm(ends.a),
-                            b: framed.unmap_norm(ends.b),
+                            a: sheet.to_drawing(ends.a),
+                            b: sheet.to_drawing(ends.b),
                         },
                     );
                 }
@@ -1217,10 +1219,19 @@ impl ResearchService {
         self.replace_points(id, line_id, part, None)
     }
 
-    /// ID3 (08D §7.2): what Place points shows: the drawing layer alone (the frame the points
-    /// are normalised to; the delivered WebP has a margin around it) and every line of the view
-    /// with its ends in that frame.
+    /// ID3 (08D §7.2), DS8 (MC-DI8 "Points"): what Place points shows: the sheet without its
+    /// lines, and every line of the view with its ends normalised on it.
     pub fn illustration_points_get(&self, id: i64) -> Result<PlaceView> {
+        self.place_view(id, true)
+    }
+
+    /// The drawing layer alone, as framed, and every line of the view with its ends normalised on
+    /// it: what the measuring page shows (MC-DI13: it keeps the old composition).
+    pub fn illustration_drawing_get(&self, id: i64) -> Result<PlaceView> {
+        self.place_view(id, false)
+    }
+
+    fn place_view(&self, id: i64, on_sheet: bool) -> Result<PlaceView> {
         let row = self.illustration_row(id)?;
         if row.state == IllustrationState::Removed {
             return Err(refused());
@@ -1230,12 +1241,22 @@ impl ResearchService {
         let lines = place::view_lines(&guide, row.view_id);
         // FR.4 (UCe): Place points works on the framed layer, as shown.
         let framed = self.framed_of(&row, &drawing)?;
-        let (width, height) = framed.framed_size;
-        let norm = |(x, y): (f64, f64)| {
-            (
-                (x / f64::from(width.max(1))).clamp(0.0, 1.0),
-                (y / f64::from(height.max(1))).clamp(0.0, 1.0),
-            )
+        let sheet = if on_sheet {
+            let input = self.sheet_input(row.session_id, row.item_id, None)?;
+            Some(self.bare_sheet(&input, row.view_id, &framed)?)
+        } else {
+            None
+        };
+        let (fw, fh) = framed.framed_size;
+        let (fw, fh) = (f64::from(fw.max(1)), f64::from(fh.max(1)));
+        // A pixel of the framed layer, normalised on what is shown.
+        let norm = |p: (f64, f64)| match &sheet {
+            Some(sheet) => sheet.of_framed(p),
+            None => ((p.0 / fw).clamp(0.0, 1.0), (p.1 / fh).clamp(0.0, 1.0)),
+        };
+        let shown_ends = |spec: &LineSpec, e: &Ends| match &sheet {
+            Some(sheet) => sheet.ends(spec, e),
+            None => (norm(e.a), norm(e.b)),
         };
         let values = self.values_of(&row, &guide, &lines)?;
         // LA6 (g): a line without stored geometry is shown where its rule puts it (no call).
@@ -1245,15 +1266,18 @@ impl ResearchService {
         let labels = self.field_labels()?;
         let mut listed = Vec::new();
         for (line, (spec, placed)) in lines.iter().zip(&placed) {
-            let place_line = |name: String, part: Option<u32>, ends: Option<&Ends>| PlaceLine {
-                line_id: line.id,
-                name,
-                side: store::name_of(&spec.side),
-                direction: store::name_of(&spec.direction),
-                a: ends.map(|e| norm(e.a)),
-                b: ends.map(|e| norm(e.b)),
-                origin: ends.map(|e| store::name_of(&e.origin)),
-                part,
+            let place_line = |name: String, part: Option<u32>, ends: Option<&Ends>| {
+                let shown = ends.map(|e| shown_ends(spec, e));
+                PlaceLine {
+                    line_id: line.id,
+                    name,
+                    side: store::name_of(&spec.side),
+                    direction: store::name_of(&spec.direction),
+                    a: shown.map(|(a, _)| a),
+                    b: shown.map(|(_, b)| b),
+                    origin: ends.map(|e| store::name_of(&e.origin)),
+                    part,
+                }
             };
             match placed {
                 place::Placed::One(placement) => {
@@ -1291,10 +1315,8 @@ impl ResearchService {
                                     name,
                                     side: store::name_of(&spec.side),
                                     direction: store::name_of(&spec.direction),
-                                    a: stored
-                                        .map(|e| (e.a.0.clamp(0.0, 1.0), e.a.1.clamp(0.0, 1.0))),
-                                    b: stored
-                                        .map(|e| (e.b.0.clamp(0.0, 1.0), e.b.1.clamp(0.0, 1.0))),
+                                    a: stored.map(|e| norm((e.a.0 * fw, e.a.1 * fh))),
+                                    b: stored.map(|e| norm((e.b.0 * fw, e.b.1 * fh))),
                                     origin: stored.map(|_| "human".to_string()),
                                     part,
                                 });
@@ -1305,8 +1327,18 @@ impl ResearchService {
             }
         }
         let lines = listed;
+        let (drawing_path, (width, height)) = match &sheet {
+            Some(sheet) => (
+                self.sheet_to_file(&sheet_png(&sheet.image))?,
+                sheet.image.dimensions(),
+            ),
+            None => (
+                self.render_to_file(&webp_lossless(&framed.framed.drawing))?,
+                framed.framed_size,
+            ),
+        };
         Ok(PlaceView {
-            drawing_path: self.render_to_file(&webp_lossless(&framed.framed.drawing))?,
+            drawing_path,
             width,
             height,
             lines,
@@ -1580,17 +1612,27 @@ impl ResearchService {
     }
 
     fn render_to_file(&self, bytes: &[u8]) -> Result<PathBuf> {
+        self.shown_file(bytes, "webp")
+    }
+
+    /// A sheet made to be shown, kept where the other pictures made to be shown are.
+    pub(crate) fn sheet_to_file(&self, png: &[u8]) -> Result<PathBuf> {
+        self.shown_file(png, "png")
+    }
+
+    fn shown_file(&self, bytes: &[u8], ending: &str) -> Result<PathBuf> {
         let sha = crate::files::sha256_hex(bytes);
         let dir = self.data_dir.join("illustrations").join("render");
         std::fs::create_dir_all(&dir).map_err(|e| Error::InvalidData(e.to_string()))?;
-        let path = dir.join(format!("{sha}.webp"));
+        let path = dir.join(format!("{sha}.{ending}"));
         if !path.is_file() {
             std::fs::write(&path, bytes).map_err(|e| Error::InvalidData(e.to_string()))?;
         }
         Ok(path)
     }
 
-    /// KG.2: the drawing with its lines, `highlight` in the highlight colour, numbers on or off.
+    /// KG.2, DS8: the drawing on its sheet as it is delivered, `highlight` in the highlight
+    /// colour, numbers on or off.
     pub fn illustration_render(
         &self,
         id: i64,
@@ -1598,29 +1640,11 @@ impl ResearchService {
         numbers: bool,
     ) -> Result<PathBuf> {
         let row = self.illustration_row(id)?;
-        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
-        let guide = self.guide_of_session(row.session_id)?;
-        let lines = place::view_lines(&guide, row.view_id);
-        let keys: Vec<String> = lines
-            .iter()
-            .flat_map(|l| place::line_keys(&guide, l))
-            .collect();
-        let (values, lengths) = self.store.research_transaction(|tx| {
-            Ok((
-                place::values_now(tx, row.item_id, &keys)?,
-                place::unit_lengths(tx, &keys)?,
-            ))
-        })?;
-        // FR.4 (UCe): the framed layer, the stored geometry mapped into it.
-        let framed = self.framed_of(&row, &drawing)?;
-        let placed = place::placements_from_geometry(&framed.map_geometry(&row.geometry), &lines);
-        let drawn = place::drawn_lines(&guide, &lines, &placed, &values, &lengths, highlight);
-        self.render_to_file(&place::webp(
-            &framed.framed.drawing,
-            &drawn.lines,
-            numbers,
-            psm_illustrate::compose::Frame::AsDrawn,
-        ))
+        if row.drawing_id.is_none() {
+            return Err(refused());
+        }
+        let input = self.sheet_input(row.session_id, row.item_id, None)?;
+        self.sheet_to_file(&self.sheet_image(&input, id, None, highlight, numbers)?)
     }
 
     /// KG.2 for a kept reference: its drawing and every placed line, no numbers.

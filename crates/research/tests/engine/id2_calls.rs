@@ -461,10 +461,10 @@ fn id2_c7a_defaults_field_by_field() {
         ])
     );
     assert_eq!(d["max_corrections"], json!(5));
-    assert_eq!(d["export"], json!({"shape":"1:1"}));
     assert_eq!(d["defaults_version"], json!(3));
     assert_eq!(d["local_fallback"], json!(false));
-    assert_eq!(d.as_object().unwrap().len(), 10);
+    // DS8 (08D §32 point 1): the exported shape is no longer a setting.
+    assert_eq!(d.as_object().unwrap().len(), 9);
 }
 #[test]
 fn id2_c7b_tolerant_read_and_each_refusal_names_its_field() {

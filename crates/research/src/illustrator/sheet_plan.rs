@@ -28,11 +28,12 @@ use psm_core::{
 };
 use psm_illustrate::{
     clear::Cleared,
-    frame::DrawingFrame,
+    frame::{DrawingFrame, framed_size},
     layer::DrawnLine,
-    lines::{Ends, Placement, Rule, place_parts},
+    lines::{Ends, LineSpec, Origin, Placement, Rule, Side, place_parts},
     sheet::{
-        Position,
+        Fit, Position, SHEET,
+        fit::{from_sheet, place_piece},
         png::sheet_png,
         scale::{GroupScale, ScalePiece, ScaleView, draw_view, find_scale},
     },
@@ -211,7 +212,7 @@ pub struct ViewPlan {
 }
 
 impl ViewPlan {
-    fn size_cm(&self) -> Option<(f64, f64)> {
+    pub(crate) fn size_cm(&self) -> Option<(f64, f64)> {
         self.size.map(|(w, h)| (w as f64 / 10.0, h as f64 / 10.0))
     }
 }
@@ -227,7 +228,7 @@ pub struct GroupPlan {
 impl GroupPlan {
     /// The largest scale at which the widest and the tallest view fill the container, with the
     /// views in `aside` left out, and how the key writes it. `None` when no sized view is left.
-    fn s0(&self, aside: &[i64]) -> Option<(f64, ScaleText)> {
+    pub(crate) fn s0(&self, aside: &[i64]) -> Option<(f64, ScaleText)> {
         // The engine answers it, so the container is known in one place.
         let scale_of = |width: i64, height: i64| {
             find_scale(&[ScaleView {
@@ -336,11 +337,17 @@ impl SheetPlan {
         Self { groups }
     }
 
+    /// The view and its group, when it can be drawn now.
+    pub fn view(&self, view_id: i64) -> Option<(&GroupPlan, &ViewPlan)> {
+        self.groups.iter().find_map(|g| {
+            let view = g.views.iter().find(|v| v.view_id == view_id)?;
+            Some((g, view))
+        })
+    }
+
     /// Whether the view can be drawn now.
     fn has(&self, view_id: i64) -> bool {
-        self.groups
-            .iter()
-            .any(|g| g.views.iter().any(|v| v.view_id == view_id))
+        self.view(view_id).is_some()
     }
 }
 
@@ -607,6 +614,12 @@ struct Part {
     stored_lines: String,
 }
 
+/// Lines tried on a drawing: the view's lines and where they are, as a row stores them.
+pub(crate) struct OwnLines {
+    pub(crate) lines: Vec<GuideLine>,
+    pub(crate) geometry: String,
+}
+
 /// One row to write.
 struct Write {
     row: Illustration,
@@ -709,12 +722,40 @@ impl ResearchService {
         Ok(guide)
     }
 
-    fn sheet_input(&self, session_id: i64, item_id: i64, run: Option<i64>) -> Result<SheetInput> {
+    pub(crate) fn sheet_input(
+        &self,
+        session_id: i64,
+        item_id: i64,
+        run: Option<i64>,
+    ) -> Result<SheetInput> {
+        self.sheet_input_of(session_id, item_id, run, None)
+    }
+
+    /// The same with another guide than the session's own (Settings tries a set's lines on it).
+    pub(crate) fn sheet_input_with(
+        &self,
+        guide: &DimensionGuide,
+        session_id: i64,
+        item_id: i64,
+    ) -> Result<SheetInput> {
+        self.sheet_input_of(session_id, item_id, None, Some(guide))
+    }
+
+    fn sheet_input_of(
+        &self,
+        session_id: i64,
+        item_id: i64,
+        run: Option<i64>,
+        guide: Option<&DimensionGuide>,
+    ) -> Result<SheetInput> {
         let mark = self
             .store
             .research_transaction(|tx| total_changes(tx.conn()))?;
         // The store's own lock is taken by the guide's reading: never inside a transaction.
-        let guide = self.labelled_guide(session_id)?;
+        let guide = match guide {
+            Some(guide) => guide.clone(),
+            None => self.labelled_guide(session_id)?,
+        };
         let under_way = self.publish_under_way(session_id)?;
         let mut input = self.store.research_transaction(|tx| {
             let conn = tx.conn();
@@ -889,7 +930,6 @@ impl ResearchService {
         planned: &Planned,
         work: &SheetWork<'_>,
     ) -> Result<Stored> {
-        let shape = self.illustrator_settings().export.shape;
         for _ in 0..WRITE_TRIES {
             let stored = self.store.research_transaction(|tx| {
                 let conn = tx.conn();
@@ -900,7 +940,7 @@ impl ResearchService {
                     return Ok(Some(Stored::Stopped));
                 };
                 for write in &planned.writes {
-                    write_row(conn, write, drawing_id, work.run.is_some(), shape)?;
+                    write_row(conn, write, drawing_id, work.run.is_some())?;
                 }
                 (work.finish)(conn, drawing_id)?;
                 Ok(Some(Stored::Done))
@@ -1415,59 +1455,18 @@ impl ResearchService {
         if members.iter().all(|(_, part)| part.is_none()) {
             return Ok(());
         }
-        let key_lines: HashMap<i64, Vec<KeyLine>> = members
-            .iter()
-            .filter_map(|(v, part)| Some((v.view_id, key_lines(input, (*part)?))))
-            .collect();
-        let key_at = |view: &ViewPlan, part: &Part, scale: ScaleText| {
-            sheet_key(&KeyInput {
-                version: place::LAYOUT_VERSION,
-                position: view.position,
-                scale,
-                size: view.size,
-                drawing_sha: &part.drawing.drawing_sha,
-                framing: part.framing.as_ref(),
-                lines: key_lines.get(&view.view_id).map_or(&[], Vec::as_slice),
-                geometry: &part.geometry,
-            })
-        };
+        let keys = GroupKeys::new(input, &members);
         let at_s0 = group.text_at_s0();
-        // A9: every drawn view already is what the plan says at `s0`, so all of them fit there.
-        let up_to_date = members.iter().all(|(view, part)| {
-            part.is_none_or(|p| {
-                p.row.webp_sha.is_some()
-                    && p.row.sheet_key.as_deref() == Some(key_at(view, p, at_s0).as_str())
-            })
-        });
-        let found = if up_to_date {
-            GroupScale {
-                scale: group.s0(&[]).map(|(scale, _)| scale),
-                too_many: Vec::new(),
-            }
-        } else {
-            let mut text = String::new();
-            for (view, part) in &members {
-                let key = part.map_or_else(|| "-".to_owned(), |p| key_at(view, p, at_s0));
-                text.push_str(&format!("{}:{:?}:{key}\n", view.view_id, view.size));
-            }
-            self.scale_of_group(
-                input,
-                work,
-                group,
-                sha256_hex(text.as_bytes()),
-                &members,
-                layers,
-            )?
-        };
+        let found = self.found_scale(input, work.session_id, group, &members, &keys, layers)?;
         let scale_text = group.text_of(&found);
         let mut stored_below = false;
         for (view, part) in &members {
             let Some(part) = part else { continue };
             let too_many = found.too_many.contains(&view.view_id);
             let key = if too_many {
-                format!("{TOO_MANY}{}", key_at(view, part, at_s0))
+                format!("{TOO_MANY}{}", keys.at(view, part, at_s0))
             } else {
-                key_at(view, part, scale_text)
+                keys.at(view, part, scale_text)
             };
             let lines = place::lines_snapshot(&part.lines);
             let values_snapshot = input.values_snapshot(view.view_id, &part.lines);
@@ -1530,17 +1529,180 @@ impl ResearchService {
         Ok(())
     }
 
+    /// The sheet of one view without its lines (MC-DI8 "Points"), at its group's `s0`: the piece
+    /// does not move while its points are placed one after another, which can change the scale the
+    /// lines need. A view that cannot be sized now keeps its drawing's proportions.
+    pub(crate) fn bare_sheet(
+        &self,
+        input: &SheetInput,
+        view_id: i64,
+        framed: &place::FramedDrawing,
+    ) -> Result<BareSheet> {
+        let plan = SheetPlan::new(&input.guide, &input.fields, &input.list_keys);
+        let (scale, position, size) =
+            plan.view(view_id)
+                .map_or((1.0, Position::Standing, None), |(group, view)| {
+                    (
+                        group.s0(&[]).map_or(1.0, |(scale, _)| scale),
+                        view.position,
+                        view.size_cm(),
+                    )
+                });
+        let framing = framed.frame.unwrap_or_else(DrawingFrame::identity);
+        let (image, fit) =
+            place_piece(&framed.unframed.drawing, &framing, size, scale, position)
+                .ok_or_else(|| Error::InvalidData("the drawing has no piece on it".into()))?;
+        Ok(BareSheet {
+            image,
+            framing,
+            drawing_size: framed.size,
+            fit,
+        })
+    }
+
+    /// The PNG of one drawing of a session on its sheet as it is delivered, with one line
+    /// highlighted and its numbers on or off; `lines` stands for its own lines when they are only
+    /// tried. Nothing is stored. A view that cannot be sized now keeps its drawing's proportions;
+    /// one with too many lines is shown at its group's `s0`.
+    pub(crate) fn sheet_image(
+        &self,
+        input: &SheetInput,
+        id: i64,
+        lines: Option<OwnLines>,
+        highlight: Option<i64>,
+        numbers: bool,
+    ) -> Result<Vec<u8>> {
+        let row = &input.row(id)?.row;
+        let layers = Layers::default();
+        let part_of = |r: &SheetRow| -> Option<Part> {
+            let lines = place::view_lines(&input.guide, r.row.view_id);
+            Some(Part {
+                row: r.row.clone(),
+                drawing: r.drawing.clone()?,
+                framing: r.framing.clone(),
+                marks: place::kept_not_on_piece(&r.marks, &lines),
+                lines,
+                geometry: r.row.geometry.clone(),
+                own: false,
+                keeps_approval: true,
+                reason: "",
+                stored_lines: String::new(),
+            })
+        };
+        let mut own = part_of(input.row(id)?)
+            .ok_or_else(|| Error::NotFound("the view has no drawing".into()))?;
+        if let Some(tried) = lines {
+            own.lines = tried.lines;
+            own.geometry = tried.geometry;
+            own.marks = json!({});
+        }
+        let plan = SheetPlan::new(&input.guide, &input.fields, &input.list_keys);
+        let alone = ViewPlan {
+            view_id: row.view_id,
+            position: Position::Standing,
+            size: None,
+        };
+        let (view, scale) = match plan.view(row.view_id) {
+            None => (&alone, 1.0),
+            Some((group, view)) => {
+                // A sibling whose file cannot be read takes no part, as in the plan.
+                let siblings: Vec<Part> = input
+                    .rows
+                    .iter()
+                    .filter(|r| r.row.id != row.id && r.takes_part(&input.guide))
+                    .filter(|r| group.views.iter().any(|v| v.view_id == r.row.view_id))
+                    .filter_map(part_of)
+                    .filter(|p| layers.get(self, &p.drawing.drawing_sha).is_ok())
+                    .collect();
+                let members: Vec<(&ViewPlan, Option<&Part>)> = group
+                    .views
+                    .iter()
+                    .map(|v| {
+                        let part = std::iter::once(&own)
+                            .chain(&siblings)
+                            .find(|p| p.row.view_id == v.view_id);
+                        (v, part)
+                    })
+                    .collect();
+                let keys = GroupKeys::new(input, &members);
+                let found =
+                    self.found_scale(input, row.session_id, group, &members, &keys, &layers)?;
+                let s0 = || group.s0(&[]).map(|(scale, _)| scale);
+                let scale = if found.too_many.contains(&row.view_id) {
+                    s0()
+                } else {
+                    found.scale
+                };
+                (view, scale.unwrap_or(1.0))
+            }
+        };
+        let mut shown = scale_view(self, input, view, Some(&own), &layers)?;
+        let highlight = highlight.map(|id| id.to_string());
+        for line in &mut shown.lines {
+            line.highlight = highlight.as_deref() == Some(line.spec.id.as_str());
+            if !numbers {
+                line.label = None;
+            }
+        }
+        let (sheet, _) = draw_view(&shown, scale).ok_or_else(|| {
+            Error::InvalidData(format!(
+                "drawing {} has no piece on it",
+                own.drawing.drawing_sha
+            ))
+        })?;
+        Ok(sheet_png(&sheet))
+    }
+
+    /// The group's scale for its drawn views (MC-DI10).
+    fn found_scale(
+        &self,
+        input: &SheetInput,
+        session_id: i64,
+        group: &GroupPlan,
+        members: &[(&ViewPlan, Option<&Part>)],
+        keys: &GroupKeys,
+        layers: &Layers,
+    ) -> Result<GroupScale> {
+        let at_s0 = group.text_at_s0();
+        // A9: every drawn view already is what the plan says at `s0`, so all of them fit there.
+        let up_to_date = members.iter().all(|(view, part)| {
+            part.is_none_or(|p| {
+                p.row.webp_sha.is_some()
+                    && p.row.sheet_key.as_deref() == Some(keys.at(view, p, at_s0).as_str())
+            })
+        });
+        if up_to_date {
+            return Ok(GroupScale {
+                scale: group.s0(&[]).map(|(scale, _)| scale),
+                too_many: Vec::new(),
+            });
+        }
+        let mut text = String::new();
+        for (view, part) in members {
+            let key = part.map_or_else(|| "-".to_owned(), |p| keys.at(view, p, at_s0));
+            text.push_str(&format!("{}:{:?}:{key}\n", view.view_id, view.size));
+        }
+        self.scale_of_group(
+            input,
+            session_id,
+            group,
+            sha256_hex(text.as_bytes()),
+            members,
+            layers,
+        )
+    }
+
     /// MC-DI10's search, remembered per group by what it was asked with (A9).
     fn scale_of_group(
         &self,
         input: &SheetInput,
-        work: &SheetWork<'_>,
+        session_id: i64,
         group: &GroupPlan,
         asked: String,
         members: &[(&ViewPlan, Option<&Part>)],
         layers: &Layers,
     ) -> Result<GroupScale> {
-        let slot = (work.session_id, group.name.clone());
+        let slot = (session_id, group.name.clone());
         let known = self
             .state
             .lock()
@@ -1571,6 +1733,99 @@ impl ResearchService {
     }
 }
 
+/// A sheet without lines, as Place points shows it (MC-DI8 "Points"): the piece on it and the
+/// path of a point both ways, with points of the sheet normalised by its edge.
+pub(crate) struct BareSheet {
+    pub(crate) image: image::RgbaImage,
+    framing: DrawingFrame,
+    drawing_size: (u32, u32),
+    fit: Fit,
+}
+
+impl BareSheet {
+    /// Where a pixel of the framed drawing lies on the sheet.
+    pub(crate) fn of_framed(&self, p: (f64, f64)) -> (f64, f64) {
+        let f = &self.fit;
+        on_sheet((
+            f.x0 as f64 + (p.0 - f64::from(f.source_box.x0)) * f.factor_x,
+            f.y0 as f64 + (p.1 - f64::from(f.source_box.y0)) * f.factor_y,
+        ))
+    }
+
+    /// A drawn line's ends on the sheet; an `extent` line placed by its rule ends on the piece's
+    /// box (MC-DI8).
+    pub(crate) fn ends(&self, spec: &LineSpec, ends: &Ends) -> ((f64, f64), (f64, f64)) {
+        if spec.rule != Rule::Extent || ends.origin != Origin::Rule {
+            return (self.of_framed(ends.a), self.of_framed(ends.b));
+        }
+        let f = &self.fit;
+        let (x0, y0) = (f.x0 as f64, f.y0 as f64);
+        let (x1, y1) = (x0 + f64::from(f.width), y0 + f64::from(f.height));
+        let (a, b) = match spec.side {
+            Side::Top => ((x0, y0), (x1, y0)),
+            Side::Bottom => ((x0, y1), (x1, y1)),
+            Side::Left => ((x0, y0), (x0, y1)),
+            Side::Right => ((x1, y0), (x1, y1)),
+        };
+        (on_sheet(a), on_sheet(b))
+    }
+
+    /// A point put on the sheet, back on the unframed drawing (normalised), which is how points
+    /// are stored. One put beside the framed drawing goes to its nearest edge.
+    pub(crate) fn to_drawing(&self, p: (f64, f64)) -> (f64, f64) {
+        let edge = f64::from(SHEET);
+        let p = (p.0 * edge, p.1 * edge);
+        let back = |p| from_sheet(&self.framing, self.drawing_size, &self.fit, p);
+        back(p)
+            .or_else(|| {
+                let (w, h) = framed_size(&self.framing, self.drawing_size);
+                let f = &self.fit;
+                let clamp = |v: f64, start: i64, origin: u32, size: u32, factor: f64| {
+                    let from = start as f64 - f64::from(origin) * factor;
+                    v.clamp(from, from + f64::from(size) * factor)
+                };
+                back((
+                    clamp(p.0, f.x0, f.source_box.x0, w, f.factor_x),
+                    clamp(p.1, f.y0, f.source_box.y0, h, f.factor_y),
+                ))
+            })
+            .unwrap_or((0.0, 0.0))
+    }
+}
+
+/// Sheet pixels as shares of the sheet's edge, kept on it.
+fn on_sheet(p: (f64, f64)) -> (f64, f64) {
+    let edge = f64::from(SHEET);
+    ((p.0 / edge).clamp(0.0, 1.0), (p.1 / edge).clamp(0.0, 1.0))
+}
+
+/// The lines of a group's drawn views as their keys write them, made once per attempt.
+struct GroupKeys(HashMap<i64, Vec<KeyLine>>);
+
+impl GroupKeys {
+    fn new(input: &SheetInput, members: &[(&ViewPlan, Option<&Part>)]) -> Self {
+        Self(
+            members
+                .iter()
+                .filter_map(|(v, part)| Some((v.view_id, key_lines(input, (*part)?))))
+                .collect(),
+        )
+    }
+
+    fn at(&self, view: &ViewPlan, part: &Part, scale: ScaleText) -> String {
+        sheet_key(&KeyInput {
+            version: place::LAYOUT_VERSION,
+            position: view.position,
+            scale,
+            size: view.size,
+            drawing_sha: &part.drawing.drawing_sha,
+            framing: part.framing.as_ref(),
+            lines: self.0.get(&view.view_id).map_or(&[], Vec::as_slice),
+            geometry: &part.geometry,
+        })
+    }
+}
+
 /// The part's lines as the key writes them.
 fn key_lines(input: &SheetInput, part: &Part) -> Vec<KeyLine> {
     let marked = place::not_on_piece_lines(&input.guide, &part.lines, &part.marks);
@@ -1596,11 +1851,7 @@ fn key_lines(input: &SheetInput, part: &Part) -> Vec<KeyLine> {
 fn drawn_part(
     input: &SheetInput,
     part: &Part,
-) -> (
-    Vec<GuideLine>,
-    Vec<(psm_illustrate::lines::LineSpec, place::Placed)>,
-    place::Drawn,
-) {
+) -> (Vec<GuideLine>, Vec<(LineSpec, place::Placed)>, place::Drawn) {
     let marked = place::not_on_piece_lines(&input.guide, &part.lines, &part.marks);
     let counted = place::counted_lines(&input.guide, &part.lines, &input.values, &marked);
     let placed = place::placements_from_geometry(&part.geometry, &counted);
@@ -1754,7 +2005,6 @@ fn write_row(
     write: &Write,
     drawing_id: Option<i64>,
     delivered: bool,
-    shape: super::config::ExportShape,
 ) -> Result<()> {
     let (session_id, view_id) = (write.row.session_id, write.row.view_id);
     if write.quiet {
@@ -1783,8 +2033,6 @@ fn write_row(
     // GS.7: the lines this file draws.
     place::store_lines_snapshot(conn, session_id, view_id, &write.lines)?;
     if row.sheet_key.as_deref() != Some(ASKED) {
-        // The column's last writer; DS8 ends it.
-        place::store_export_shape(conn, session_id, view_id, shape)?;
         // LA6 (f): the layout this file was composed with.
         place::store_layout_version(conn, session_id, view_id, place::LAYOUT_VERSION)?;
     }

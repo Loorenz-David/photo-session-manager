@@ -425,38 +425,6 @@ pub fn store_lines_snapshot(
     Ok(())
 }
 
-pub fn stored_export_shape(
-    conn: &rusqlite::Connection,
-    session_id: i64,
-    view_id: i64,
-) -> Result<Option<super::config::ExportShape>> {
-    let name: Option<String> = conn
-        .query_row(
-            "SELECT export_shape FROM illustrations WHERE session_id=?1 AND view_id=?2",
-            rusqlite::params![session_id, view_id],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(db)?;
-    Ok(name.map(|name| {
-        super::config::ExportShape::from_name(&name).unwrap_or(super::config::ExportShape::AsDrawn)
-    }))
-}
-
-pub fn store_export_shape(
-    conn: &rusqlite::Connection,
-    session_id: i64,
-    view_id: i64,
-    shape: super::config::ExportShape,
-) -> Result<()> {
-    conn.execute(
-        "UPDATE illustrations SET export_shape=?3 WHERE session_id=?1 AND view_id=?2",
-        rusqlite::params![session_id, view_id, shape.as_str()],
-    )
-    .map_err(db)?;
-    Ok(())
-}
-
 /// FR.1 (UCe): the view's stored framing (`None`: none, or a value that no longer parses).
 pub fn stored_framing(
     conn: &rusqlite::Connection,
@@ -1942,7 +1910,7 @@ pub fn drawn_lines(
 }
 
 /// §4.29: the drawn lines of one view from its stored geometry, with their rows stacked (LS.7,
-/// a parts line's segments sharing one row, LC6 (g)): what `compose_view` and every recompose
+/// a parts line's segments sharing one row, LC6 (g)): what a view's crossings are
 /// draw. `values` is a values snapshot object, `lengths` the unit lengths by field key.
 pub fn drawn_view(
     guide: &DimensionGuide,
@@ -2063,55 +2031,28 @@ pub fn shown_values(
         .collect()
 }
 
-/// One delivered view composed from its drawing (DI1, DI2, DI3.7): state, reason, the stored
-/// geometry and values snapshot, and the WebP bytes.
-pub struct Composed {
-    pub state: IllustrationState,
-    pub reason: Option<String>,
-    pub geometry: String,
-    pub values_snapshot: String,
-    pub webp: Vec<u8>,
-    pub shape: super::config::ExportShape,
-    /// XG8 (a) (CR40): the lines that cross on this composition, for Settings only (not stored).
-    pub crossings: Vec<psm_illustrate::cross::LinePair>,
-}
-
-#[allow(clippy::too_many_arguments)] // The export shape is required at every composition boundary.
-pub fn compose_view(
+/// XG8 (a) (CR40): the lines of a placed view that cross, over its drawing's size and mask. For
+/// Settings only (not stored).
+pub fn view_crossings(
     guide: &DimensionGuide,
     lines: &[GuideLine],
-    drawing: &IllustrationDrawing,
-    cleared: &Cleared,
+    drawing: &image::RgbaImage,
     placed: &[(LineSpec, Placed)],
     values: &ValuesSnapshot,
     lengths: &HashMap<String, Json>,
-    shape: super::config::ExportShape,
-    marked: &HashSet<i64>,
-) -> Composed {
-    let shown = shown_values(guide, lines, values);
-    let counted = counted_lines(guide, lines, values, marked);
-    let counted_placed: Vec<(LineSpec, Placed)> = lines
-        .iter()
-        .zip(placed)
-        .filter(|(l, _)| counts(guide, l, values, marked))
-        .map(|(_, p)| p.clone())
-        .collect();
-    let unknown_unit =
-        drawn_lines(guide, &counted, &counted_placed, &shown, lengths, None).unknown_unit;
-    let geometry = geometry_json(placed);
+) -> Vec<psm_illustrate::cross::LinePair> {
+    let counted = counted_lines(guide, lines, values, &HashSet::new());
     let drawn = drawn_view(
         guide,
         &counted,
-        &serde_json::from_str(&geometry).unwrap_or(Json::Null),
-        &json!(shown),
+        &serde_json::from_str(&geometry_json(placed)).unwrap_or(Json::Null),
+        &json!(shown_values(guide, lines, values)),
         &json!(lengths),
     );
-    let webp = webp(&cleared.drawing, &drawn, true, shape.frame());
-    // XG8 (a): the pairs over what was just drawn: the cleared drawing's size and mask, its bbox.
-    let mask = Mask::from_alpha(&cleared.drawing);
-    let crossings = psm_illustrate::cross::pairs(
-        cleared.drawing.width(),
-        cleared.drawing.height(),
+    let mask = Mask::from_alpha(drawing);
+    psm_illustrate::cross::pairs(
+        drawing.width(),
+        drawing.height(),
         &drawn,
         true,
         mask.bbox().unwrap_or(psm_illustrate::mask::PxBox {
@@ -2121,17 +2062,7 @@ pub fn compose_view(
             y1: 0,
         }),
         Some(&mask),
-    );
-    let (state, reason) = counted_outcome(guide, drawing, &counted, &counted_placed, unknown_unit);
-    Composed {
-        state,
-        reason,
-        geometry,
-        values_snapshot: serde_json::to_string(&shown).unwrap_or_default(),
-        webp,
-        shape,
-        crossings,
-    }
+    )
 }
 
 #[cfg(test)]

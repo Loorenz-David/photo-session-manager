@@ -2,8 +2,8 @@
 //! through the research engine harness. Rows UCe·C3–C6 (C4(e) and C2, C7 live in the app suite).
 //!
 //! Fixtures: the Front of `id2_runs::ill` (Width an `extent` line at the bottom, Height at the
-//! right) on `sideboard_front`; the export shape `as_drawn` (L4), so the WebP keeps the drawing's
-//! orientation: landscape unframed, portrait after a quarter turn.
+//! right) on `sideboard_front`: its drawing layer is landscape unframed, portrait after a quarter
+//! turn (the delivered sheet is always square).
 
 use psm_core::domain::{
     dimension_guide::GuideLineSpec,
@@ -30,9 +30,8 @@ use crate::id2_runs::{H, Ill, TYPE, W, drawing, ill, prices, tampered, tweaked};
 const TOP: &str = "top of the piece";
 const BOTTOM: &str = "bottom of the piece";
 
-fn as_drawn(s: &Ill) {
-    *s.h.ill.settings.lock().unwrap() =
-        Some(json!({"quiet_seconds": 1, "prices": prices(), "export": {"shape": "as_drawn"}}));
+fn settings(s: &Ill) {
+    *s.h.ill.settings.lock().unwrap() = Some(json!({"quiet_seconds": 1, "prices": prices()}));
 }
 
 /// A framing as the window sends it (`CompositionValues`, shape `free`).
@@ -55,7 +54,7 @@ fn frame(turns: u8, rect: (f64, f64, f64, f64)) -> DrawingFrame {
 /// The Front drawn from `sideboard_front`.
 fn front_drawn() -> Ill {
     let s = ill();
-    as_drawn(&s);
+    settings(&s);
     s.styled(1, "sideboard_front");
     s.draw();
     s
@@ -77,7 +76,7 @@ fn layer(s: &Ill, row: &Illustration) -> image::RgbaImage {
 fn framed_shape(s: &Ill, view: i64) -> (u32, u32) {
     let shown =
         s.h.service
-            .illustration_points_get(s.view(view).id)
+            .illustration_drawing_get(s.view(view).id)
             .unwrap();
     (shown.width, shown.height)
 }
@@ -159,7 +158,7 @@ fn column_points() -> ((f64, f64), (f64, f64)) {
 /// finds on the middle column; drawn.
 fn spots_front() -> Ill {
     let s = ill();
-    as_drawn(&s);
+    settings(&s);
     let spec: GuideLineSpec = serde_json::from_value(json!({
         "rule": "spots", "a": {"spot": TOP}, "b": {"spot": BOTTOM},
         "side": "right", "direction": "straight"
@@ -230,7 +229,7 @@ fn uce_c3b_stored_points_move_with_the_framing() {
         .unwrap();
     let after = s.view(s.front);
     let size = layer(&s, &after).dimensions();
-    let shown = s.h.service.illustration_points_get(id).unwrap();
+    let shown = s.h.service.illustration_drawing_get(id).unwrap();
     let (fw, fh) = (f64::from(shown.width), f64::from(shown.height));
     assert_eq!((shown.width, shown.height), framed_size(&f, size));
     let px = |p: Option<(f64, f64)>| {
@@ -251,7 +250,10 @@ fn uce_c3b_stored_points_move_with_the_framing() {
     }
     let human = shown.lines.iter().find(|l| l.line_id == width).unwrap();
     assert_eq!(human.origin.as_deref(), Some("human"));
-    for (got, p) in [(human.a, (0.3, 0.8)), (human.b, (0.7, 0.8))] {
+    // DS8 re-derivation (MC-DI8): put on the sheet, kept as shares of the unframed drawing.
+    let kept: Json = serde_json::from_str(&before.human_points).unwrap();
+    let kept = &kept[width.to_string()];
+    for (got, p) in [(human.a, at(&kept["a"])), (human.b, at(&kept["b"]))] {
         let want = mapped_px(&f, size, (p.0 * f64::from(size.0), p.1 * f64::from(size.1))).unwrap();
         assert!(within(px(got), want), "{got:?} vs {want:?}");
     }
@@ -302,25 +304,26 @@ fn uce_c4a_place_points_on_the_framed_drawing() {
         .illustration_frame_set(row.id, &framing(1, rect))
         .unwrap();
     let size = layer(&s, &row).dimensions();
+    // DS8 re-derivation (MC-DI8): what is shown is the sheet, with the framed piece on it.
     let shown = s.h.service.illustration_points_get(row.id).unwrap();
-    assert_eq!((shown.width, shown.height), framed_size(&f, size));
-    assert_eq!(
-        image::image_dimensions(&shown.drawing_path).unwrap(),
-        (shown.width, shown.height),
-        "the framed layer's file"
-    );
+    assert_eq!((shown.width, shown.height), (1600, 1600));
+    let sheet = image::open(&shown.drawing_path).unwrap().to_rgba8();
+    assert_eq!(sheet.dimensions(), (1600, 1600));
+    let (x0, y0, w, h) = crate::ds7_plan::piece_box(&sheet);
     let width = front_line(&s, W);
     let rule = shown.lines.iter().find(|l| l.line_id == width).unwrap();
-    let stored = &geometry(&s.view(s.front))[width.to_string()];
-    let want = mapped_px(&f, size, at(&stored["a"])).unwrap();
-    let got = rule.a.unwrap();
-    assert!(
-        (got.0 * f64::from(shown.width) - want.0).abs() <= 1e-6
-            && (got.1 * f64::from(shown.height) - want.1).abs() <= 1e-6,
-        "framed points: {got:?} vs {want:?}"
-    );
+    for (got, want) in [
+        (rule.a.unwrap(), (x0, y0 + h)),
+        (rule.b.unwrap(), (x0 + w, y0 + h)),
+    ] {
+        assert!(
+            (got.0 * 1600.0 - want.0 as f64).abs() <= 1.0
+                && (got.1 * 1600.0 - want.1 as f64).abs() <= 1.0,
+            "a rule's line ends on the piece's edges: {got:?} vs {want:?}"
+        );
+    }
     s.h.service
-        .illustration_points_set(row.id, width, None, (0.5, 0.5), (0.7, 0.5))
+        .illustration_points_set(row.id, width, None, (0.5, 0.75), (0.6, 0.75))
         .unwrap();
     let human: Json = serde_json::from_str(&s.view(s.front).human_points).unwrap();
     let unmapped = |q: (f64, f64)| psm_research::illustrate::frame::unmap_point(&f, size, q);
@@ -328,7 +331,9 @@ fn uce_c4a_place_points_on_the_framed_drawing() {
         at(&human[width.to_string()]["a"]),
         at(&human[width.to_string()]["b"]),
     );
-    for (got, q) in [(a, (0.5, 0.5)), (b, (0.7, 0.5))] {
+    let framed = s.h.service.illustration_drawing_get(row.id).unwrap();
+    let framed = framed.lines.iter().find(|l| l.line_id == width).unwrap();
+    for (got, q) in [(a, framed.a.unwrap()), (b, framed.b.unwrap())] {
         let want = unmapped(q);
         assert!(
             (got.0 - want.0).abs() <= 1e-9 && (got.1 - want.1).abs() <= 1e-9,
@@ -337,7 +342,10 @@ fn uce_c4a_place_points_on_the_framed_drawing() {
     }
     let again = s.h.service.illustration_points_get(row.id).unwrap();
     let line = again.lines.iter().find(|l| l.line_id == width).unwrap();
-    for (got, want) in [(line.a.unwrap(), (0.5, 0.5)), (line.b.unwrap(), (0.7, 0.5))] {
+    for (got, want) in [
+        (line.a.unwrap(), (0.5, 0.75)),
+        (line.b.unwrap(), (0.6, 0.75)),
+    ] {
         assert!(
             (got.0 - want.0).abs() <= 1e-6 && (got.1 - want.1).abs() <= 1e-6,
             "{got:?} vs {want:?}"
@@ -349,14 +357,17 @@ fn uce_c4a_place_points_on_the_framed_drawing() {
 fn uce_c4b_render_is_framed() {
     let s = front_drawn();
     let row = s.view(s.front);
-    let unframed = s.h.service.illustration_render(row.id, None, true).unwrap();
-    assert!(landscape(image::image_dimensions(&unframed).unwrap()));
+    // DS8 re-derivation (MC-DI13): the picture is the delivered sheet, framed as it is.
+    let render =
+        || std::fs::read(s.h.service.illustration_render(row.id, None, true).unwrap()).unwrap();
+    let unframed = render();
+    assert_eq!(unframed, webp_bytes(&s, s.front));
     s.h.service
         .illustration_frame_set(row.id, &framing(1, (0.0, 0.0, 1.0, 1.0)))
         .unwrap();
-    let framed = s.h.service.illustration_render(row.id, None, true).unwrap();
-    let (w, h) = image::image_dimensions(&framed).unwrap();
-    assert!(h > w, "portrait after a quarter turn: {w}×{h}");
+    let framed = render();
+    assert_ne!(framed, unframed);
+    assert_eq!(framed, webp_bytes(&s, s.front));
 }
 
 #[test]
@@ -460,7 +471,7 @@ fn uce_c5b_a_new_drawing_clears_the_framing() {
 #[test]
 fn uce_c5c_use_other_attempt_clears_the_framing() {
     let s = ill();
-    as_drawn(&s);
+    settings(&s);
     let first = tampered();
     s.cut("sideboard_front");
     s.style_for("style:1", first.clone());

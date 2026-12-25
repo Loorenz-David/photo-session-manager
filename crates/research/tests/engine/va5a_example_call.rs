@@ -233,7 +233,7 @@ fn va5a_c3a_recorded_ends_placed() {
     // cropped to its silhouette (was the recorded canvas).
     let image =
         s.h.service
-            .illustration_points_get(s.view(s.front).id)
+            .illustration_drawing_get(s.view(s.front).id)
             .unwrap();
     let ans = &raw["answer"]["lines"][2];
     for end in ["a", "b"] {

@@ -2313,6 +2313,14 @@ guide, setting or version change does nothing; a value change (compared with the
 Cost: a group whose stored keys all equal the keys at `s0` is not searched; a searched scale is kept in
 `IllustratorLive.scales`. Log: `illustrator.sheet.composed` (before the write), then `illustrator.redrawn … reason=
 calls=0`, `illustrator.sheet.fit` (a warning past a ratio of 1.15) and `illustrator.sheet.shrink`.
+**What is shown of a sheet (DS8, MC-DI8 "Points", MC-DI13).** Nothing of this is stored on a row; the PNGs lie in
+`illustrations/render/`. `sheet_plan.rs::sheet_image` draws one view as it is delivered, with a highlight or without
+numbers (`illustration_render`), or with lines that are only tried (Try on). `bare_sheet` is the sheet without lines for
+Place points, always at the group's `s0`, so the piece stays where it is while several lines are saved one after another;
+`BareSheet` carries points both ways (`ends`, `to_drawing`). Stored points and geometry keep their form (unframed
+drawing). `setup.rs::example_render` (As published) plans the type's views with the sample values and takes the other
+views' ready examples into the scale search. A view that cannot be sized now is shown at its drawing's own proportions.
+The kept reference, the example drawing and the measuring page (`illustration_drawing_get`) keep the old composition.
 
 **View setup (VA3a).** `crates/research/src/illustrator/setup.rs` owns the view's **example drawing** (one row per view and shot in `dimension_view_examples`: `generating` → `ready` | `failed`, a `generating` row left by a quit becomes `failed` `interrupted` at store open; made by one style call and one check in a finished `setup` run of session 0, or reused free from the view's kept reference or a recent piece's drawing; files in `GuideFiles`), and the reads on it with no call: the outline (`example_outline_for`, 512 px), the lines on the example (`lines_on_example`: stored ends, rule lines placed on the silhouette, a kept reference's geometry, or none), the rule choice for drawn ends (`rule_for`), sample values and the As published render (`example_render`). The spec keys `ends`, `distance`, `number_side` and the rule `example` are read by core's `GuideLineSpec`, handed to the engine by `place::line_spec` (`layout` offsets by `distance` rows and moves the number to `number_side`; `Rule::Example` is placed from the `SpotMap` keys `example:<line id>:a|b`; until VA5a an example line on a piece waits for points). Core's `DimensionGuideService` owns the **line drafts** (`dimension_line_drafts`: `drafts`, `draft_add`, `draft_update`, `draft_remove`, `draft_confirm`, `line_move`); confirming writes the guide line and deletes the draft in one SQLite transaction (`guide.rs::draft_commit`); readers of the guide never read drafts. `apps/desktop/src-tauri/src/commands/view_setup.rs` exposes the 13 `view_*` commands (`view_example_make` answers `generating` and finishes on a blocking task, then emits); `apps/desktop/src/services/viewSetup.ts`, `qk.view*` keys and `reads.view*` carry them to the window. VA3b:
 `ViewExampleDto.drawing_path` is the ready drawing's file (`IllustratorApi::example_path`), so the window shows it
@@ -2322,7 +2330,7 @@ carried); a refused Redraw (`no_key`, `day_limit`, `offline`) leaves a `ready` r
 height is the mean of its two ends; As published draws a legacy Across gap at its across height, as a piece does.
 **Setup turns (VA4a).** `IllustratorApi::assistant_status` checks key, day cap and connectivity. `setup_begin` marks a draft thinking; `setup_finish` makes one finished session-0 `setup` run and one gateway call with the highlighted example only. The setup picture is composed with its margin; `drawn` and answer `ends` use that same picture frame, and answer ends are converted back to example-drawing coordinates before `accept_answer` checks and snaps them through `snap_end`. The checked result is stored as a proposal, question or unplaced draft. Answers and landed-wrong corrections start later turns; only `draft_confirm` writes a guide line. The Tauri ask/answer/fix commands return thinking and finish on a blocking task. `dimension_line_drafts.last_proposal` preserves the last accepted proposal for the confirmation log.
 
-**Drawing by example (VA5a).** A piece's `illustrate` run places rule and spots lines, then `illustrator/example.rs` makes one `example` call for its remaining example lines using the annotated view example and the new piece drawing. Accepted ends enter the spot map as `example:<line id>:a|b` before composition. `setup.rs::try_candidates` lists recent piece drawings for a view; `try_on` places its current lines on selected drawings, makes one session-0 setup run for any example calls, and puts the WebP results in the render cache without changing the pieces.
+**Drawing by example (VA5a).** A piece's `illustrate` run places rule and spots lines, then `illustrator/example.rs` makes one `example` call for its remaining example lines using the annotated view example and the new piece drawing. Accepted ends enter the spot map as `example:<line id>:a|b` before composition. `setup.rs::try_candidates` lists recent piece drawings for a view; `try_on` places its current lines on selected drawings, makes one session-0 setup run for any example calls, and puts each piece's sheet in the render cache without changing the pieces.
 
 - **Guide** (core): `services/dimension_guide.rs` (`DimensionGuideService`) over the tables
   `dimension_guide_dimensions`, `_views`, `_lines`, `_references` (`infra/sqlite/ensure.rs`, `guide.rs`). One guide per
@@ -2330,7 +2338,8 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   another view), lines (a `GuideLineSpec` rule per view and dimension), references (a kept drawing per view, files in
   `<data>/dimension_guide/<sha[..2]>/<sha>.webp`, `GuideFiles`). Dev import: `psm-research guide-set`.
   `dimension_guide` chooses starting sides by meaning (height on the right, width and depth below) and the next free
-  row. `line_add` creates a line; `line_set` updates the existing line for a dimension and refuses an occupied side and
+  row; `suggested_place` sends a second overall width line above the piece (`08D` §32 point 8: `line_add`,
+  `set_line_add`, and the assistant's first proposal in `setup.rs::accept_answer`). `line_add` creates a line; `line_set` updates the existing line for a dimension and refuses an occupied side and
   row. A view cannot hold two lines at the same side and row.
 - **Lines: Beside the part** (CR39; book `08D` §23; `master_plan_corrections.md` §5 BE): an Outside, Straight line's
   spec may carry `beside` (serialized only when true; its `side` stays and is the fallback). `place::place_lines` lands
@@ -2348,7 +2357,7 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   shorter than four line weights (never the piece at its own line); `layer::line_svg` draws the pieces. A drawing
   without a crossing is drawn as before. `place::LAYOUT_VERSION` (part of the sheet key) recomposes every settled unpublished drawing once
   when it is raised, with no call. `cross::pairs` names the lines that cross (the one cut more often first) with a side that would
-  shorten its guide lines; `compose_view` fills `Composed.crossings` (not stored).
+  shorten its guide lines; `place::view_crossings` names them for Try on (not stored).
 - **Settings Views: lines that cross** (CR40): under the stage, while the view's example is ready, a note
   (`role="note"`, "Lines that cross") says which lines cross on the example drawing (`view_example_crossings` →
   `ResearchService::example_crossings`, over what As published draws); Try on's results carry `crossings` and the
@@ -2450,10 +2459,10 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
     `DimensionStage.tsx` is the large view, a portal into `#dimension-stage-root` (rendered by `Stage.tsx`, over the
     photo); a photo choice closes it, including a choice of the current photo. Arrow keys reach the workspace and
     change photos; while open it holds back the workspace's other keys (A, C, ⌫, Space, F, I) and Esc closes it.
-    `PlacePoints.tsx` works on the drawing layer alone (`illustration_points_get`: the delivered WebP has a margin, the
-    stored points do not) and maps the pointer with the pure `toNormalised`. `illustration_points_get` lists a part's
-    stored human points even while its parts line is unplaced (CR43). The drawing, lines and handles share one
-    `.place-frame` at `shownRect`, the same rect `toNormalised` maps into, measured again on resize. After a store,
+    `PlacePoints.tsx` works on the sheet without its lines (`illustration_points_get`, DS8) and maps the pointer with
+    the pure `toNormalised`. `illustration_points_get` lists a part's stored human points even while its parts line is
+    unplaced (CR43). The drawing, lines and handles share one `.place-frame` at `shownRect`, the same rect
+    `toNormalised` maps into, measured again on resize. After a store,
     Done reads the points again and stays open once on the first line or part without a place (CR43).
     `SendBackPopover.tsx` and
     `KeepAsGuideDialog.tsx` are the two remaining actions. CR37: a Needs points card whose asked line's measurement is
@@ -3520,9 +3529,9 @@ page: `MeasureCtx.needs_properties` (was `has_properties`) is the closure `with_
 value that is not `psm_core::mechanisms::measuring::property_filled` (live, valid, not null/blank/`[]`; provenance and
 confidence never matter); a read error opens Properties. Joining keeps the run's page. `AppHandles::measuring_drawings`
 calls `IllustratorApi::list(session)` once and, per guide view in order, reads the view's illustration (a card with an
-`illustration_id`, state not `removed`/`failed`) with `points_get` (the drawing layer as
+`illustration_id`, state not `removed`/`failed`) with `drawing_get` (the drawing layer as
 `illustrations/render/<sha256>.webp`, its stem is the `sha`; each line's placed ends as fractions, a parts line folded to
-one line from part 1's `a` to the last part's `b` when every part is placed, else unplaced); any `points_get` refusal or
+one line from part 1's `a` to the last part's `b` when every part is placed, else unplaced); any `drawing_get` refusal or
 no card → the view's example branch unchanged (views mix). The phone's `view_drawing` serves the view's current drawing
 from `measuring_drawings` when the query `sha` matches it (one path for both sources), else 404 `not_found`.
 `RunView.drawings_rev` is 0 at arming; the runtime's `Observer` also queues `IllustrationsChanged { session_id }`

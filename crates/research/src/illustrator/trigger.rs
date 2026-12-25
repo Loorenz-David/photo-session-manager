@@ -21,9 +21,7 @@ use psm_illustrate::sheet::scale::GroupScale;
 use rusqlite::params;
 use serde_json::json;
 
-use super::{
-    IllustratorJob, LOG, RunKind, SNAPSHOT_KEY, config::ExportShape, sheet_plan::Recomposed,
-};
+use super::{IllustratorJob, LOG, RunKind, SNAPSHOT_KEY, sheet_plan::Recomposed};
 use crate::{
     domain::{RunState, RunTrigger},
     images::source,
@@ -39,7 +37,6 @@ pub struct IllustratorLive {
     pub guide_saved: BTreeSet<String>,
     pub quiet: HashMap<(i64, i64), i64>,
     pub scanned_once: bool,
-    pub shape_seen: Option<ExportShape>,
     /// PD1 (f): the published sessions whose skip was logged in this service's life.
     pub skipped_published: BTreeSet<i64>,
     /// UCl VW.3: the (session, view, photo) whose placing run the scan queued in this service's
@@ -280,20 +277,13 @@ impl ResearchService {
     /// sessions with a quiet timer, and on the first turn every session.
     pub fn illustrator_scan(&self) -> Result<()> {
         let now = self.clock.now_ms();
-        let shape = self.illustrator_settings().export.shape;
         let (noted, saved_types, timers, first) = {
             let mut state = self
                 .state
                 .lock()
                 .map_err(|e| Error::InvalidData(e.to_string()))?;
             let live = &mut state.illustrator;
-            let first = !live.scanned_once || live.shape_seen != Some(shape);
-            if let Some(old) = live.shape_seen
-                && old != shape
-            {
-                tracing::info!(target: LOG, "illustrator.shape_changed shape={}", shape.as_str());
-            }
-            live.shape_seen = Some(shape);
+            let first = !live.scanned_once;
             live.scanned_once = true;
             let noted = std::mem::take(&mut live.noted);
             let saved_types = std::mem::take(&mut live.guide_saved);

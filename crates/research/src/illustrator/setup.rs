@@ -2,12 +2,17 @@
 //! begin records `generating`, while finish runs on a worker and records its result.
 use std::path::PathBuf;
 
-use super::{example, place};
+use super::{
+    example, place,
+    sheet_plan::{OwnLines, SheetPlan, ViewPlan},
+    sizes,
+};
 use image::{ImageEncoder, imageops::FilterType};
 use psm_core::domain::dimension_guide::{
     DimensionGuide, DraftKind, DraftQuestion, DraftState, DraftTurn, DraftTurnKind, GapPick,
     GuideLineSpec, LineDraft, LinePlacement, LineRule, LineSide, SetupEnd, SetupEnds,
 };
+use psm_core::mechanisms::{dimension_guide::suggested_place, drawing_size::FieldValues};
 use psm_core::ports::store::Store;
 use psm_core::{
     Error, Result,
@@ -19,8 +24,15 @@ use psm_illustrate::{
     ports::{CHECK_INSTRUCTION, CheckAnswer, style_prompt},
 };
 use psm_illustrate::{
+    frame::DrawingFrame,
+    layer::DrawnLine,
     lines::{self, Placement},
     mask::Mask,
+    sheet::{
+        Position,
+        png::sheet_png,
+        scale::{ScalePiece, ScaleView, draw_view, find_scale},
+    },
     spots::SpotMap,
 };
 use psm_infra::sqlite::guide;
@@ -172,6 +184,24 @@ pub struct SetupAnswer {
     pub part: Option<String>,
 }
 
+/// The ends lie at the piece's left and right edges, within the tolerance `rule_for` uses.
+fn spans_width(outline: &ExampleOutline, a: &SetupEnd, b: &SetupEnd) -> bool {
+    let runs = || outline.rows.iter().flatten();
+    let (Some(x0), Some(x1)) = (runs().map(|r| r[0]).min(), runs().map(|r| r[1]).max()) else {
+        return false;
+    };
+    let y0 = outline.rows.iter().position(|r| !r.is_empty()).unwrap_or(0);
+    let y1 = outline
+        .rows
+        .iter()
+        .rposition(|r| !r.is_empty())
+        .unwrap_or(0);
+    let t = 0.02 * f64::from(x1 - x0).max((y1 - y0) as f64);
+    let (left, right) = (a.x.min(b.x), a.x.max(b.x));
+    let width = f64::from(outline.width);
+    (left * width - f64::from(x0)).abs() <= t && (right * width - f64::from(x1)).abs() <= t
+}
+
 /// SC.3: validate the entire structured answer before replacing any part of the draft.
 pub fn accept_answer(
     draft: &LineDraft,
@@ -260,6 +290,23 @@ pub fn accept_answer(
     next.beside = answer.beside && placement == LinePlacement::Outside;
     next.a = snap(answer.ends.a);
     next.b = snap(answer.ends.b);
+    // §32 point 8: a new width across the whole piece goes above it when one is already below.
+    // Only the first proposal suggests a side; after it the side is what the owner sees and picks.
+    if draft.line_id.is_none()
+        && draft.last_proposal.is_none()
+        && placement == LinePlacement::Outside
+        && !next.beside
+        && kind != DraftKind::Repeat
+        && spans_width(outline, &next.a, &next.b)
+    {
+        let lines: Vec<GuideLineSpec> = guide
+            .lines
+            .iter()
+            .filter(|l| l.view_id == draft.view_id)
+            .map(|l| l.spec.clone())
+            .collect();
+        next.side = suggested_place(&lines, draft.side).0;
+    }
     next.sentence = Some(answer.sentence.clone());
     next.question = answer.question.map(|mut q| {
         if let Some(key) = &answer.add_field {
@@ -794,20 +841,69 @@ impl ResearchService {
         item_type: &str,
     ) -> Result<std::collections::BTreeMap<String, serde_json::Value>> {
         let guide = self.store.dimension_guide_get(item_type)?;
+        let keys: Vec<String> = guide
+            .dimensions
+            .iter()
+            .map(|d| d.attribute_key.clone())
+            .collect();
+        self.samples_of(item_type, &keys)
+    }
+
+    /// Each field's value on the newest piece of the type that has one.
+    fn samples_of(
+        &self,
+        item_type: &str,
+        keys: &[String],
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>> {
         self.store.research_transaction(|tx| {
             let mut values=std::collections::BTreeMap::new();
-            for dimension in &guide.dimensions {
+            for key in keys {
                 let mut stmt=tx.conn().prepare("SELECT DISTINCT s.item_id FROM sessions s JOIN items i ON i.id=s.item_id JOIN attribute_values v ON v.item_id=i.id AND v.key=?2 WHERE i.item_type=?1 AND v.valid=1 AND (v.ai_status IS NULL OR v.ai_status<>'cleared') ORDER BY s.created_at DESC,s.id DESC").map_err(data)?;
-                let ids=stmt.query_map(params![item_type,dimension.attribute_key],|r|r.get::<_,i64>(0)).map_err(data)?
+                let ids=stmt.query_map(params![item_type,key],|r|r.get::<_,i64>(0)).map_err(data)?
                     .collect::<rusqlite::Result<Vec<_>>>().map_err(data)?;
                 for id in ids {
-                    if let Some(value)=place::values_now(tx,id,std::slice::from_ref(&dimension.attribute_key))?.remove(&dimension.attribute_key) {
-                        values.insert(dimension.attribute_key.clone(),value);break;
+                    if let Some(value)=place::values_now(tx,id,std::slice::from_ref(key))?.remove(key) {
+                        values.insert(key.clone(),value);break;
                     }
                 }
             }
             Ok(values)
         })
+    }
+
+    /// The plan of the type's sheets with the sample values, as a piece's own values give it.
+    fn sample_plan(&self, guide: &DimensionGuide) -> Result<SheetPlan> {
+        let sizes = guide.views.iter().filter_map(|v| v.drawn_at.as_ref());
+        let mut keys: Vec<String> = sizes
+            .flat_map(|d| d.horizontal.iter().chain(&d.vertical))
+            .cloned()
+            .collect();
+        keys.sort();
+        keys.dedup();
+        let count_keys: Vec<(String, String)> = guide
+            .dimensions
+            .iter()
+            .filter(|d| keys.contains(&d.attribute_key))
+            .filter_map(|d| Some((d.attribute_key.clone(), d.count_key.clone()?)))
+            .collect();
+        let counted: Vec<String> = count_keys.iter().map(|(_, count)| count.clone()).collect();
+        let values = self.samples_of(&guide.item_type, &keys)?;
+        let counts = self.samples_of(&guide.item_type, &counted)?;
+        let (unit_lengths_dmm, lists) = self.store.research_transaction(|tx| {
+            Ok((
+                place::unit_lengths(tx, &keys)?,
+                sizes::list_keys(tx, &keys)?,
+            ))
+        })?;
+        let fields = FieldValues {
+            values: values.into_iter().collect(),
+            unit_lengths_dmm,
+            counts: count_keys
+                .into_iter()
+                .filter_map(|(key, count)| Some((key, counts.get(&count)?.clone())))
+                .collect(),
+        };
+        Ok(SheetPlan::new(guide, &fields, &lists))
     }
 
     fn published(
@@ -904,10 +1000,7 @@ impl ResearchService {
         height: u32,
         highlight: Option<i64>,
     ) -> Result<Vec<psm_illustrate::layer::DrawnLine>> {
-        use psm_illustrate::{
-            layer::DrawnLine,
-            lines::{Ends, Origin},
-        };
+        use psm_illustrate::lines::{Ends, Origin};
         let mut drawn = Vec::new();
         for (line, example, labels) in self.published(view_id, set_id)? {
             let Some(norm) = example.ends else { continue };
@@ -978,35 +1071,102 @@ impl ResearchService {
         }))
     }
 
+    /// SV.2, DS8 (MC-DI13): the view's example "As published": on the sheet a piece with the sample
+    /// values gets, with the other views' examples deciding its scale as a product's drawings do.
+    /// Without a size to draw it at, the example keeps its proportions.
     pub fn example_render(
         &self,
         view_id: i64,
         set_id: Option<i64>,
         highlight: Option<i64>,
     ) -> Result<PathBuf> {
-        use psm_illustrate::compose::{ComposeOptions, compose};
         let guide = self.example_guide(view_id, set_id)?;
-        let shot = guide
-            .views
-            .iter()
-            .find(|v| v.id == view_id)
-            .and_then(|v| v.container_id)
-            .ok_or_else(|| Error::NotFound("view shot".into()))?;
-        let image = self
-            .example_drawing(view_id, shot)?
-            .ok_or_else(|| Error::NotFound("ready example".into()))?;
-        let drawn =
-            self.published_drawn(view_id, set_id, image.width(), image.height(), highlight)?;
-        let rendered = compose(&image, &drawn, ComposeOptions::default());
-        let bytes = png(&rendered)?;
-        let sha = crate::files::sha256_hex(&bytes);
-        let folder = self.data_dir.join("illustrations").join("render");
-        std::fs::create_dir_all(&folder).map_err(data)?;
-        let path = folder.join(format!("{sha}.png"));
-        if !path.exists() {
-            std::fs::write(&path, bytes).map_err(data)?;
+        let shot_of = |id: i64| {
+            guide
+                .views
+                .iter()
+                .find(|v| v.id == id)
+                .and_then(|v| v.container_id)
+        };
+        let shot = shot_of(view_id).ok_or_else(|| Error::NotFound("view shot".into()))?;
+        // An example taken from a piece is that piece's drawing on white.
+        let drawing_of = |id: i64, shot: i64| -> Result<Option<image::RgbaImage>> {
+            Ok(self.example_drawing(id, shot)?.map(|image| {
+                if image.pixels().all(|p| p[3] == 255) {
+                    clear_white(&image::DynamicImage::ImageRgba8(image).to_rgb8()).drawing
+                } else {
+                    image
+                }
+            }))
+        };
+        let image =
+            drawing_of(view_id, shot)?.ok_or_else(|| Error::NotFound("ready example".into()))?;
+        let sheet_of = |view: &ViewPlan, drawing: Option<image::RgbaImage>, highlight| {
+            let lines = match drawing {
+                Some(_) => self.example_lines(view.view_id, set_id, highlight)?,
+                None => Vec::new(),
+            };
+            Ok::<_, Error>(ScaleView {
+                id: view.view_id,
+                size_cm: view.size_cm(),
+                position: view.position,
+                piece: drawing.map(|drawing| ScalePiece {
+                    drawing,
+                    framing: DrawingFrame::identity(),
+                }),
+                lines,
+            })
+        };
+        let plan = self.sample_plan(&guide)?;
+        let (own, scale) = match plan.view(view_id) {
+            None => {
+                let alone = ViewPlan {
+                    view_id,
+                    position: Position::Standing,
+                    size: None,
+                };
+                (sheet_of(&alone, Some(image), highlight)?, 1.0)
+            }
+            Some((group, view)) => {
+                let own = sheet_of(view, Some(image), highlight)?;
+                let mut views = vec![own.clone()];
+                for other in group.views.iter().filter(|v| v.view_id != view_id) {
+                    // Another view's example that cannot be read counts by its size only.
+                    let drawing = shot_of(other.view_id)
+                        .and_then(|shot| drawing_of(other.view_id, shot).ok().flatten());
+                    views.push(sheet_of(other, drawing, None)?);
+                }
+                let found = find_scale(&views);
+                let scale = if found.too_many.contains(&view_id) {
+                    group.s0(&[]).map(|(scale, _)| scale)
+                } else {
+                    found.scale
+                };
+                (own, scale.unwrap_or(1.0))
+            }
+        };
+        let (sheet, _) =
+            draw_view(&own, scale).ok_or_else(|| data("the example has no piece on it"))?;
+        self.sheet_to_file(&sheet_png(&sheet))
+    }
+
+    /// The lines As published draws, their ends normalised on the example. A line that measures the
+    /// whole piece ends on the piece's edges, as it does on a delivered sheet.
+    fn example_lines(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        highlight: Option<i64>,
+    ) -> Result<Vec<DrawnLine>> {
+        let mut lines = self.published_drawn(view_id, set_id, 1, 1, highlight)?;
+        for line in &mut lines {
+            if line.spec.rule == lines::Rule::Extent
+                && let Placement::Placed(ends) = &mut line.placement
+            {
+                ends.origin = lines::Origin::Rule;
+            }
         }
-        Ok(path)
+        Ok(lines)
     }
 
     fn setup_render(
@@ -1017,7 +1177,7 @@ impl ResearchService {
     ) -> Result<(image::RgbaImage, u32, u32, u32)> {
         use psm_illustrate::{
             compose::{ComposeOptions, compose},
-            layer::{DrawnLine, canvas_margin},
+            layer::canvas_margin,
             lines::{
                 Direction, Ends, LinePlacement as EnginePlacement, LineSpec, NumberSide, Origin,
                 Rule, Side,
@@ -2024,19 +2184,8 @@ impl ResearchService {
                 &Default::default(),
                 &values,
             );
-            let composed = place::compose_view(
-                &guide,
-                &lines,
-                &drawing,
-                &cleared,
-                &placed,
-                &values,
-                &lengths,
-                self.illustrator_settings().export.shape,
-                &std::collections::HashSet::new(),
-            );
-            let geometry: serde_json::Value =
-                serde_json::from_str(&composed.geometry).map_err(data)?;
+            let stored = place::geometry_json(&placed);
+            let geometry: serde_json::Value = serde_json::from_str(&stored).map_err(data)?;
             let line_results: Vec<TryLine> = lines
                 .iter()
                 .map(|line| {
@@ -2065,14 +2214,17 @@ impl ResearchService {
                     }
                 })
                 .collect();
-            let sha = crate::files::sha256_hex(&composed.webp);
-            let folder = self.data_dir.join("illustrations").join("render");
-            std::fs::create_dir_all(&folder).map_err(data)?;
-            let path = folder.join(format!("{sha}.webp"));
-            if !path.is_file() {
-                std::fs::write(&path, &composed.webp).map_err(data)?;
-            }
-            let crossings = crossings_of(&composed.crossings, |id| {
+            // DS8: the piece's sheet with these lines, as it would be delivered.
+            let input = self.sheet_input_with(&guide, row.session_id, row.item_id)?;
+            let own = OwnLines {
+                lines: lines.clone(),
+                geometry: stored,
+            };
+            let path =
+                self.sheet_to_file(&self.sheet_image(&input, row.id, Some(own), None, true)?)?;
+            let pairs =
+                place::view_crossings(&guide, &lines, &cleared.drawing, &placed, &values, &lengths);
+            let crossings = crossings_of(&pairs, |id| {
                 line_results
                     .iter()
                     .find(|l| l.line_id == id)

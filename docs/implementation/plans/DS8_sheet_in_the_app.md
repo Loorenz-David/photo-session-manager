@@ -7,7 +7,7 @@ depends_on: [DS7_product_plan]
 ---
 # DS8 — The sheet in the app (book `08D` MC-DI8 "Points", MC-DI13, §32 points 1, 8)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | codex | large view, highlight, Place points, As published and Try on show the sheet; the Exported shape has no effect and leaves the settings file; a second width line is suggested on top (session was Claude Opus)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS7_product_plan.md` reads APPROVED.)
 
@@ -71,3 +71,11 @@ reference_render, reframe), setup.rs, example.rs, config.rs, api.rs (PlaceView)}
 - `PlacePoints.tsx` should need no change. If it does, stop and say why: it is a screen, and DS10's.
 
 ## Review log
+
+- **2026-12-25 implement r1 (Claude Opus, `pipeline-implementer`; the prompt named `codex`).** C1–C6 built, one test per row in
+  `ds8_points.rs` and `ds8_shape.rs`, plus the mechanism's unit test and one for the assistant's proposal. Assumptions: Place
+  points shows the piece at the group's `s0`, so it stands still while several lines are saved; Try on's "As published" is the
+  sheet too; a line drawn by hand in Settings keeps the side it was drawn with; sums keep their side. Deviations: the measuring
+  page has its own read (`IllustratorApi::drawing_get`), which touches `api.rs`, `api_impl.rs`, `integrations/src/lib.rs` and the
+  desktop fake; `run.rs` needed no change. Older tests re-derived: listed with their book sentence in the handoff. No red
+  baseline was captured.

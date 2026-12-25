@@ -166,7 +166,8 @@ fn assert_item_drawing(
     id: i64,
     placed: &[PlacedLine],
 ) {
-    let place = a.app.illustrator.as_ref().unwrap().points_get(id).unwrap();
+    // DS8 re-derivation (MC-DI13): the drawing layer, which Place points no longer shows.
+    let place = a.app.illustrator.as_ref().unwrap().drawing_get(id).unwrap();
     let front_view = &got.views[0];
     assert_eq!(front_view.view_id, front);
     let file = front_view.drawing.as_ref().unwrap();

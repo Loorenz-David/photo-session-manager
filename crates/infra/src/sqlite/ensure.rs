@@ -495,7 +495,7 @@ fn total_sum_spec(
 /// and a sum line of that list alone beside it, so every guide shows what it showed; a set that did
 /// not show the Original's total leaves the new sum line out. Gap lines are not written (an absent
 /// placement reads Across). The views it changed have their lines snapshot blanked (GS.7 reads `''`
-/// as equal), so only the layout version (`redraw_shape`) recomposes their drawings.
+/// as equal), so only the layout version recomposes their drawings.
 pub fn ensure_lines_across_and_sums(conn: &Connection) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;
     let done: bool = tx.query_row(

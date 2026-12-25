@@ -147,7 +147,7 @@ fn ucc_c8c_one_span_is_split_by_the_entries_lengths() {
     let s = extensions(vec![part(&mask, 0.20, 0.80)]);
     let view =
         s.h.service
-            .illustration_points_get(s.view(s.front).id)
+            .illustration_drawing_get(s.view(s.front).id)
             .unwrap();
     let w = f64::from(view.width);
     let entry = &geometry(&s, s.front)[line_of(&s, MX).to_string()];
@@ -262,7 +262,7 @@ fn ucc_c9a_a_seat_depth_20_percent_long_is_corrected() {
     assert_eq!(line["origin"], "model", "{line}");
     let view =
         s.h.service
-            .illustration_points_get(s.view(s.front).id)
+            .illustration_drawing_get(s.view(s.front).id)
             .unwrap();
     let (w, h) = (f64::from(view.width), f64::from(view.height));
     let (ga, gb) = (at(&line["a"]), at(&line["b"]));
@@ -317,9 +317,10 @@ fn ucc_c9c_human_points_win_over_the_measured_value() {
     let seat = line_of(&s, SD);
     let row = s.view(s.front);
     s.h.service
-        .illustration_points_set(row.id, seat, None, (0.3, 0.5), (0.6, 0.5))
+        .illustration_points_set(row.id, seat, None, (0.4, 0.7), (0.6, 0.7))
         .unwrap();
     let human = s.view(s.front).human_points;
+    let put = geometry(&s, s.front)[seat.to_string()].clone();
     s.h.service
         .illustration_draw(s.h.session_id, s.front)
         .unwrap();
@@ -335,19 +336,16 @@ fn ucc_c9c_human_points_win_over_the_measured_value() {
     assert_eq!(runs[1].state, RunState::Finished);
     let after = s.view(s.front);
     assert_eq!(after.human_points, human, "the human points are kept");
-    let view = s.h.service.illustration_points_get(after.id).unwrap();
-    let (w, h) = (f64::from(view.width), f64::from(view.height));
     let line = &geometry(&s, s.front)[seat.to_string()];
     assert_eq!(line["origin"], "human", "{line}");
-    let (ga, gb) = (at(&line["a"]), at(&line["b"]));
-    assert!(
-        (ga.0 - 0.3 * w).abs() < 1e-6 && (ga.1 - 0.5 * h).abs() < 1e-6,
-        "{line}"
-    );
-    assert!(
-        (gb.0 - 0.6 * w).abs() < 1e-6 && (gb.1 - 0.5 * h).abs() < 1e-6,
-        "{line}"
-    );
+    // DS8 re-derivation (MC-DI8): the points are put on the sheet; the line stays where they put it.
+    for end in ["a", "b"] {
+        let (got, want) = (at(&line[end]), at(&put[end]));
+        assert!(
+            (got.0 - want.0).abs() < 1e-6 && (got.1 - want.1).abs() < 1e-6,
+            "{line}, put at {put}"
+        );
+    }
     assert!(measured_lines(&log).is_empty(), "{log}");
 }
 
@@ -401,7 +399,7 @@ fn ucc_c10a_the_drawing_is_cropped_and_centred() {
     );
     let view =
         s.h.service
-            .illustration_points_get(s.view(s.front).id)
+            .illustration_drawing_get(s.view(s.front).id)
             .unwrap();
     assert_eq!((view.width, view.height), stored.dimensions());
 }

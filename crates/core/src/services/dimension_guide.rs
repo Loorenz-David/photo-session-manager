@@ -12,6 +12,7 @@ use crate::{
     mechanisms::{
         dimension_guide::{
             effective as effective_guide, is_height, marked, next_free_row, starting_lines,
+            suggested_place,
         },
         template::{effective as effective_template, type_key},
     },
@@ -1016,7 +1017,7 @@ impl<'a> DimensionGuideService<'a> {
                 .map(|f| f.label.as_str())
         });
         let mut spec = new_line_spec(&fields, &dimension.attribute_key, label);
-        spec.row = next_free_row(
+        (spec.side, spec.row) = suggested_place(
             &guide
                 .lines
                 .iter()
@@ -1657,7 +1658,7 @@ impl<'a> DimensionGuideService<'a> {
                     .map(|f| f.label.as_str())
             });
             let mut spec = new_line_spec(&fields, &dimension.attribute_key, label);
-            spec.row = next_free_row(
+            (spec.side, spec.row) = suggested_place(
                 &guide
                     .lines
                     .iter()
@@ -1871,7 +1872,8 @@ fn rule_allowed(
 
 /// The spec `line_add` starts a line with: a list field → `parts` named after the dimension
 /// (lower-cased, one trailing `s` dropped) along the top (LC6 (b)); otherwise an `extent` at the
-/// bottom, or on the right for a height. The caller picks the row.
+/// bottom, or on the right for a height. The caller picks the row, and the top for a second overall
+/// width line (`suggested_place`).
 fn new_line_spec(
     fields: &[EligibleDimensionField],
     key: &str,

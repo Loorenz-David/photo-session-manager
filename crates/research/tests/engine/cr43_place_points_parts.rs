@@ -1,4 +1,5 @@
-//! CR43: stored parts remain visible, and example names use field labels.
+//! CR43 (DS8 re-derivation, MC-DI8: points are places on the sheet, so they are put on the piece
+//! there): stored parts remain visible, and example names use field labels.
 use crate::{
     cr34_lengths::{MW, dimension_of, guides},
     cr34_parts::{MX, all_calls, line_of, parts, tables, tables_undrawn},
@@ -56,12 +57,12 @@ fn missing(actual: &Listed, part: u32) {
 fn cr43_c1a_one_stored_part_is_listed_while_another_is_missing() {
     let s = none_found();
     s.h.service
-        .illustration_points_set(id(&s), ext(&s), Some(1), (0.2, 0.1), (0.4, 0.1))
+        .illustration_points_set(id(&s), ext(&s), Some(1), (0.2, 0.5), (0.4, 0.5))
         .unwrap();
     let lines = listed(&s, ext(&s));
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0].1, "Extension 1");
-    assert_ends(&lines[0], 1, (0.2, 0.1), (0.4, 0.1));
+    assert_ends(&lines[0], 1, (0.2, 0.5), (0.4, 0.5));
     assert_eq!(lines[1].1, "Extension 2");
     missing(&lines[1], 2);
     let front = s.view(s.front);
@@ -79,14 +80,14 @@ fn cr43_c1a_one_stored_part_is_listed_while_another_is_missing() {
 fn cr43_c1b_count_mismatch_still_lists_stored_part() {
     let s = tables(json!(["50", "50"]), false, Some(parts(3)));
     s.h.service
-        .illustration_points_set(id(&s), ext(&s), Some(2), (0.6, 0.1), (0.9, 0.1))
+        .illustration_points_set(id(&s), ext(&s), Some(2), (0.6, 0.5), (0.8, 0.5))
         .unwrap();
     let lines = listed(&s, ext(&s));
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0].1, "Extension 1");
     missing(&lines[0], 1);
     assert_eq!(lines[1].1, "Extension 2");
-    assert_ends(&lines[1], 2, (0.6, 0.1), (0.9, 0.1));
+    assert_ends(&lines[1], 2, (0.6, 0.5), (0.8, 0.5));
     let front = s.view(s.front);
     assert_eq!(front.state, IllustrationState::NeedsPoints);
     assert_eq!(
@@ -98,7 +99,7 @@ fn cr43_c1b_count_mismatch_still_lists_stored_part() {
 fn cr43_c1c_reset_removes_stored_part() {
     let s = none_found();
     s.h.service
-        .illustration_points_set(id(&s), ext(&s), Some(1), (0.2, 0.1), (0.4, 0.1))
+        .illustration_points_set(id(&s), ext(&s), Some(1), (0.2, 0.5), (0.4, 0.5))
         .unwrap();
     s.h.service
         .illustration_points_reset(id(&s), ext(&s), Some(1))
@@ -115,16 +116,16 @@ fn cr43_c1c_reset_removes_stored_part() {
 fn cr43_c1d_last_part_completes_line() {
     let s = none_found();
     s.h.service
-        .illustration_points_set(id(&s), ext(&s), Some(1), (0.2, 0.1), (0.4, 0.1))
+        .illustration_points_set(id(&s), ext(&s), Some(1), (0.2, 0.5), (0.4, 0.5))
         .unwrap();
     s.h.service
-        .illustration_points_set(id(&s), ext(&s), Some(2), (0.6, 0.1), (0.8, 0.1))
+        .illustration_points_set(id(&s), ext(&s), Some(2), (0.6, 0.5), (0.8, 0.5))
         .unwrap();
     let lines = listed(&s, ext(&s));
     assert_eq!(s.view(s.front).state, IllustrationState::ToCheck);
     assert_eq!(lines.len(), 2);
-    assert_ends(&lines[0], 1, (0.2, 0.1), (0.4, 0.1));
-    assert_ends(&lines[1], 2, (0.6, 0.1), (0.8, 0.1));
+    assert_ends(&lines[0], 1, (0.2, 0.5), (0.4, 0.5));
+    assert_ends(&lines[1], 2, (0.6, 0.5), (0.8, 0.5));
 }
 #[test]
 fn cr43_c2a_crossing_uses_field_labels() {

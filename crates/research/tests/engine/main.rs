@@ -71,3 +71,5 @@ mod uce_framing;
 
 mod ds6_waiting;
 mod ds7_plan;
+mod ds8_points;
+mod ds8_shape;

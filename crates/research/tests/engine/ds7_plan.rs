@@ -30,29 +30,29 @@ use crate::harness::Harness;
 use crate::id2_after::logged;
 use crate::id2_runs::{Ill, TYPE, confirm, png, prices};
 
-const WIDTH: &str = "ds7.width";
-const HEIGHT: &str = "ds7.height";
-const DEPTH: &str = "ds7.depth";
+pub(crate) const WIDTH: &str = "ds7.width";
+pub(crate) const HEIGHT: &str = "ds7.height";
+pub(crate) const DEPTH: &str = "ds7.depth";
 const EXTENSIONS: &str = "ds7.extensions";
 const COUNT: &str = "ds7.extensions_count";
 
 // ---- the product -----------------------------------------------------------------------------
 
 /// A view: its name, and what it is drawn at.
-type ViewSpec<'a> = (&'a str, &'a [&'a str], &'a [&'a str]);
+pub(crate) type ViewSpec<'a> = (&'a str, &'a [&'a str], &'a [&'a str]);
 
 /// A product whose views have a shot each (view `n` on shot `n + 1`), a confirmed size and no
 /// lines; nothing is drawn yet.
-struct Product {
-    s: Ill,
-    views: Vec<i64>,
+pub(crate) struct Product {
+    pub(crate) s: Ill,
+    pub(crate) views: Vec<i64>,
 }
 
-fn text(cm: &str) -> Json {
+pub(crate) fn text(cm: &str) -> Json {
     json!(cm)
 }
 
-fn product(values: &[(&str, Json)], views: &[ViewSpec<'_>]) -> Product {
+pub(crate) fn product(values: &[(&str, Json)], views: &[ViewSpec<'_>]) -> Product {
     let mut h = Harness::new();
     let other_session = h.session_id;
     let definitions: Vec<Definition> = values
@@ -143,7 +143,7 @@ fn product(values: &[(&str, Json)], views: &[ViewSpec<'_>]) -> Product {
 }
 
 /// The sideboard of master plan §4.6: width 160, height 71, depth 45.
-fn sideboard() -> Product {
+pub(crate) fn sideboard() -> Product {
     product(
         &[
             (WIDTH, text("160")),
@@ -158,7 +158,7 @@ fn sideboard() -> Product {
     )
 }
 
-fn sideboard_drawn() -> Product {
+pub(crate) fn sideboard_drawn() -> Product {
     let p = sideboard();
     p.draw_recorded(0, "sideboard_front");
     p.draw_recorded(1, "sideboard_side");
@@ -167,10 +167,10 @@ fn sideboard_drawn() -> Product {
 }
 
 impl Product {
-    fn guides(&self) -> DimensionGuideService<'_> {
+    pub(crate) fn guides(&self) -> DimensionGuideService<'_> {
         DimensionGuideService::new(self.s.h.app.store())
     }
-    fn put(&self, key: &str, value: Json) {
+    pub(crate) fn put(&self, key: &str, value: Json) {
         self.s.h.put(&Value {
             item_id: self.s.h.item_id,
             key: key.into(),
@@ -187,12 +187,12 @@ impl Product {
         });
     }
     /// The session is noted and looked at once: a value or the guide changed.
-    fn scan(&self) {
+    pub(crate) fn scan(&self) {
         self.s.h.service.illustrator_noted(self.s.h.session_id);
         self.s.h.tick(0);
     }
     /// A line of `key` on view `n`.
-    fn line(&self, n: usize, key: &str, spec: Json) -> i64 {
+    pub(crate) fn line(&self, n: usize, key: &str, spec: Json) -> i64 {
         let dimension = self
             .guides()
             .get(TYPE)
@@ -213,13 +213,13 @@ impl Product {
             .id
     }
     /// View `n`'s photo is taken and its drawing delivered: the recorded drawing `name`.
-    fn draw_recorded(&self, n: usize, name: &str) {
+    pub(crate) fn draw_recorded(&self, n: usize, name: &str) {
         self.s.styled(n as i64 + 1, name);
         self.s.draw();
         self.delivered_run(n);
     }
     /// The same with a drawing of the test's own.
-    fn draw_own(&self, n: usize, drawn: &RgbImage) {
+    pub(crate) fn draw_own(&self, n: usize, drawn: &RgbImage) {
         self.s
             .h
             .ill
@@ -239,7 +239,7 @@ impl Product {
         );
         assert!(self.row(n).drawing_id.is_some());
     }
-    fn row(&self, n: usize) -> Illustration {
+    pub(crate) fn row(&self, n: usize) -> Illustration {
         self.s.view(self.views[n])
     }
     fn rows(&self) -> Vec<Illustration> {
@@ -249,7 +249,7 @@ impl Product {
         IllustrationFiles::new(&self.s.h.app.app.paths.root)
     }
     /// The sheet view `n` delivered: a PNG of 1600 × 1600.
-    fn sheet(&self, n: usize) -> RgbaImage {
+    pub(crate) fn sheet(&self, n: usize) -> RgbaImage {
         let row = self.row(n);
         assert_eq!(row.file_format, DeliveredFormat::Png);
         let path = self
@@ -281,7 +281,7 @@ impl Product {
             .unwrap()
     }
     /// Every paid call the fakes received.
-    fn calls(&self) -> usize {
+    pub(crate) fn calls(&self) -> usize {
         self.s.h.ill.image.requests().len() + self.s.h.model.requests().len()
     }
     /// The drawings as a build before the sheet left them: a WebP each, layout 3, no key, only the
@@ -340,7 +340,7 @@ impl Product {
 // ---- pixels ----------------------------------------------------------------------------------
 
 /// The box of the opaque pixels: (x0, y0, width, height).
-fn piece_box(sheet: &RgbaImage) -> (i64, i64, i64, i64) {
+pub(crate) fn piece_box(sheet: &RgbaImage) -> (i64, i64, i64, i64) {
     let mut b = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
     for (x, y, p) in sheet.enumerate_pixels() {
         if p[3] > 127 {
@@ -351,7 +351,7 @@ fn piece_box(sheet: &RgbaImage) -> (i64, i64, i64, i64) {
     (b.0, b.1, b.2 - b.0 + 1, b.3 - b.1 + 1)
 }
 
-fn near(got: i64, want: i64, what: &str) {
+pub(crate) fn near(got: i64, want: i64, what: &str) {
     assert!(
         (got - want).abs() <= 1,
         "{what}: {got}, expected {want} ± 1"
@@ -359,7 +359,7 @@ fn near(got: i64, want: i64, what: &str) {
 }
 
 /// The piece fills `width` × `height`, centred, its feet on the floor line.
-fn stands(sheet: &RgbaImage, width: i64, height: i64) {
+pub(crate) fn stands(sheet: &RgbaImage, width: i64, height: i64) {
     let (x0, y0, w, h) = piece_box(sheet);
     near(w, width, "width");
     near(h, height, "height");
@@ -378,7 +378,7 @@ fn lies(sheet: &RgbaImage, width: i64, height: i64) {
 
 /// A solid piece on white, the size of the recorded drawings. Its left half starts at y 300, its
 /// right half at `step`.
-fn stepped(step: u32) -> RgbImage {
+pub(crate) fn stepped(step: u32) -> RgbImage {
     let mut out = RgbImage::from_pixel(1254, 1254, Rgb([255, 255, 255]));
     for y in 300..900 {
         for x in 200..1050 {

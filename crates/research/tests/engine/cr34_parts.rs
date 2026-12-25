@@ -490,7 +490,9 @@ fn cr34_c16d_the_plural_rule() {
 #[test]
 fn cr34_c17a_place_points_lists_each_part() {
     let s = tables(json!(["50", "50"]), false, Some(parts(2)));
-    let view = s.h.service.illustration_points_get(front_id(&s)).unwrap();
+    // DS8 re-derivation (MC-DI8): the model's fractions are of the drawing, no longer of what Place
+    // points shows; the list is the same.
+    let view = s.h.service.illustration_drawing_get(front_id(&s)).unwrap();
     let ext = line_of(&s, MX);
     let listed: Vec<_> = view.lines.iter().filter(|l| l.line_id == ext).collect();
     assert_eq!(listed.len(), 2);
@@ -518,26 +520,22 @@ fn cr34_c17b_a_parts_points_win() {
     let before = s.view(s.front).webp_sha.clone();
     let (runs, calls) = (item_runs(&s).len(), all_calls(&s));
     s.h.service
-        .illustration_points_set(id, ext, Some(2), (0.6, 0.1), (0.9, 0.1))
+        .illustration_points_set(id, ext, Some(2), (0.6, 0.5), (0.8, 0.5))
         .unwrap();
     assert_eq!(human_keys(&s), [format!("{ext}:2")]);
-    // UCc re-derivation (CS.3): the delivered drawing is cropped to its silhouette, so its size is
-    // the one `points_get` reports, not the recorded canvas.
-    let view = s.h.service.illustration_points_get(id).unwrap();
-    let (w, h) = (f64::from(view.width), f64::from(view.height));
     let entry = &geometry(&s)[ext.to_string()];
     assert_eq!(entry["parts"][0]["origin"], "model");
     assert_eq!(entry["parts"][1]["origin"], "human");
-    let at = |v: &Json| (v[0].as_f64().unwrap(), v[1].as_f64().unwrap());
+    // DS8 re-derivation (MC-DI8): the part lies where it was put on the sheet.
+    let view = s.h.service.illustration_points_get(id).unwrap();
+    let part = view
+        .lines
+        .iter()
+        .find(|l| l.line_id == ext && l.part == Some(2))
+        .unwrap();
     let near = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6;
-    assert!(
-        near(at(&entry["parts"][1]["a"]), (0.6 * w, 0.1 * h)),
-        "{entry}"
-    );
-    assert!(
-        near(at(&entry["parts"][1]["b"]), (0.9 * w, 0.1 * h)),
-        "{entry}"
-    );
+    assert!(near(part.a.unwrap(), (0.6, 0.5)), "{part:?}");
+    assert!(near(part.b.unwrap(), (0.8, 0.5)), "{part:?}");
     assert_ne!(s.view(s.front).webp_sha, before, "the WebP changed");
     assert_eq!((item_runs(&s).len(), all_calls(&s)), (runs, calls));
 }

@@ -114,7 +114,8 @@ pub struct PlaceLine {
     pub part: Option<u32>,
 }
 
-/// ID3 (08D §7.2): the drawing layer (no lines, no numbers) and the view's lines.
+/// ID3 (08D §7.2): a drawing without its lines and numbers, and the view's lines normalised on it:
+/// the sheet for Place points (MC-DI8), the drawing layer alone for the measuring page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaceView {
     pub drawing_path: PathBuf,
@@ -232,6 +233,8 @@ pub trait IllustratorApi: Send + Sync {
     /// ID3: cancel the run of a source photo whose view has no illustration yet.
     fn cancel_source(&self, session_id: i64, photo_id: i64) -> Result<()>;
     fn points_get(&self, id: i64) -> Result<PlaceView>;
+    /// DS8: the drawing layer and the lines on it, for the measuring page.
+    fn drawing_get(&self, id: i64) -> Result<PlaceView>;
     /// ID3: store an image file as a house-style example; returns its name (SHA-256).
     fn example_add(&self, path: &std::path::Path) -> Result<String>;
     /// ID3: the saved examples with a file the screen can show.

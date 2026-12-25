@@ -43,15 +43,6 @@ fn framing(kind: &str, turns: u8, rect: (f64, f64, f64, f64)) -> Json {
            "rect": {"x": rect.0, "y": rect.1, "w": rect.2, "h": rect.3}})
 }
 
-/// L4: the export shape `as_drawn`, so a WebP keeps the drawing's orientation.
-fn as_drawn(a: &TestApp) {
-    let mut settings = psm_infra::settings_file::Settings::open(&a.app.paths).unwrap();
-    let mut slot = settings.illustrator.clone().unwrap_or_else(|| json!({}));
-    slot["export"] = json!({"shape": "as_drawn"});
-    settings.illustrator = Some(slot);
-    psm_infra::settings_file::Settings::set(&a.app.paths, &settings).unwrap();
-}
-
 fn db(a: &TestApp) -> rusqlite::Connection {
     rusqlite::Connection::open(a.app.paths.db()).unwrap()
 }
@@ -84,7 +75,7 @@ fn webp_size(a: &TestApp, sha: &str) -> (u32, u32) {
 
 /// The size of the drawing with its framing applied.
 fn shown_size(api: &dyn psm_research::illustrator::api::IllustratorApi, id: i64) -> (u32, u32) {
-    let shown = api.points_get(id).unwrap();
+    let shown = api.drawing_get(id).unwrap();
     (shown.width, shown.height)
 }
 
@@ -104,9 +95,8 @@ fn changed_events(a: &TestApp, session: i64) -> usize {
         .count()
 }
 
-/// The Front of `id2_commands::ill` drawn (as drawn) and approved: its illustration id.
+/// The Front of `id2_commands::ill` drawn and approved: its illustration id.
 fn front_approved(s: &Ill) -> i64 {
-    as_drawn(&s.a);
     s.front_delivered();
     let id = s.api().list(s.session).unwrap().cards[0]
         .illustration_id
@@ -258,7 +248,6 @@ fn uce_c4e_measuring_drawings_are_framed() {
 #[test]
 fn uce_c6_published_framing_is_a_redraw_and_publishes_the_framed_webp() {
     let p = setup(&["Front"], false);
-    as_drawn(&p.a);
     p.draw(1, "sideboard_front", "sideboard_front", "sideboard_front");
     let first = p.publish();
     assert_eq!(

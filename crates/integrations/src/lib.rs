@@ -359,6 +359,10 @@ impl SettingsSetContext {
             );
         }
         let mut next = SettingsService::set(&previous, &migrated_patch)?;
+        // DS8: the drawings' Exported shape ended with the sheet; no save keeps it.
+        if let Some(illustrator) = next.get_mut("illustrator") {
+            psm_research::illustrator::config::drop_retired(illustrator);
+        }
         if patch.get("conversations").is_some() {
             next["conversations"] = conversations::normalised_slot(next.get("conversations"));
         }
@@ -508,7 +512,7 @@ impl AppHandles {
             if let Some(card) = cards.iter().find(|c| c.view_id == view.id)
                 && let Some(id) = card.illustration_id
                 && !undrawn.contains(&id)
-                && let Ok(place) = api.points_get(id)
+                && let Ok(place) = api.drawing_get(id)
             {
                 let sha = place
                     .drawing_path

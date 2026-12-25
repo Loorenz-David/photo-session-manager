@@ -529,6 +529,9 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
     fn points_get(&self, id: i64) -> Result<crate::illustrator::api::PlaceView> {
         self.illustration_points_get(id)
     }
+    fn drawing_get(&self, id: i64) -> Result<crate::illustrator::api::PlaceView> {
+        self.illustration_drawing_get(id)
+    }
 
     fn example_add(&self, path: &std::path::Path) -> Result<String> {
         self.illustrator_example_add(path)

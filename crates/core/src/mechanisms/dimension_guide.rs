@@ -1,6 +1,7 @@
 //! Meaning and placement rules shared by guide edits.
 use crate::domain::dimension_guide::{
-    DimensionGuide, GuideEntity, GuideLineSpec, GuideMark, GuideSetDiff, GuideSetView, LineSide,
+    DimensionGuide, GuideEntity, GuideLineSpec, GuideMark, GuideSetDiff, GuideSetView, LineRule,
+    LineSide,
 };
 
 pub const GUIDE_SET_ID_BASE: i64 = 1 << 40;
@@ -241,6 +242,24 @@ pub fn next_free_row(lines: &[GuideLineSpec], side: LineSide) -> u32 {
         row += 1;
     }
     row
+}
+
+/// Where a new overall line is suggested (book `08D` §32 point 8): the side asked for, at its
+/// next free row, except that a second overall width line goes above the piece. A second height
+/// line stays on the right, one row further out.
+pub fn suggested_place(lines: &[GuideLineSpec], side: LineSide) -> (LineSide, u32) {
+    let taken = lines.iter().any(|line| {
+        line.side == LineSide::Bottom
+            && line.rule == LineRule::Extent
+            && !line.beside
+            && line.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+    });
+    let side = if side == LineSide::Bottom && taken {
+        LineSide::Top
+    } else {
+        side
+    };
+    (side, next_free_row(lines, side))
 }
 
 #[cfg(test)]
@@ -511,5 +530,38 @@ mod tests {
         assert_eq!(next_free_row(&[a.clone()], LineSide::Right), 0);
         a.row = 1;
         assert_eq!(next_free_row(&[a], LineSide::Bottom), 0);
+    }
+    #[test]
+    fn ds8_c6_second_overall_line_takes_the_free_side() {
+        let bottom = GuideLineSpec::extent(LineSide::Bottom);
+        let right = GuideLineSpec::extent(LineSide::Right);
+        let top = GuideLineSpec::extent(LineSide::Top);
+        // The first of each keeps its side.
+        assert_eq!(
+            suggested_place(&[], LineSide::Bottom),
+            (LineSide::Bottom, 0)
+        );
+        assert_eq!(suggested_place(&[], LineSide::Right), (LineSide::Right, 0));
+        // The second width goes above the piece, on the first free row there.
+        assert_eq!(
+            suggested_place(&[bottom.clone(), right.clone()], LineSide::Bottom),
+            (LineSide::Top, 0)
+        );
+        assert_eq!(
+            suggested_place(&[bottom, top], LineSide::Bottom),
+            (LineSide::Top, 1)
+        );
+        // The second height stays on the right.
+        assert_eq!(
+            suggested_place(&[right], LineSide::Right),
+            (LineSide::Right, 1)
+        );
+        // A line beside its part holds no side.
+        let mut beside = GuideLineSpec::extent(LineSide::Bottom);
+        beside.beside = true;
+        assert_eq!(
+            suggested_place(&[beside], LineSide::Bottom),
+            (LineSide::Bottom, 1)
+        );
     }
 }

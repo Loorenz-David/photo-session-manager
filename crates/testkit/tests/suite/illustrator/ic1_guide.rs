@@ -152,7 +152,8 @@ fn ic1_c7a_add_height_then_width_to_next_free_row() {
         [
             (depth, LineSide::Bottom, 0),
             (height, LineSide::Right, 0),
-            (width, LineSide::Bottom, 1)
+            // DS8 re-derivation (08D §32 point 8): a second width goes above the piece.
+            (width, LineSide::Top, 0)
         ]
     );
 }
@@ -166,19 +167,16 @@ fn ic1_c7b_add_fills_hole() {
     let ids = add(&a2, &["custom.width", "custom.depth", "custom.length"]);
     let v = view(&a2);
     let s = service(&a2);
-    s.line_set(v, ids[0], spec("bottom", 2, "extent")).unwrap();
-    s.line_set(v, ids[1], spec("bottom", 0, "extent")).unwrap();
+    // DS8 re-derivation (08D §32 point 8): the second width goes above, on the free row there.
+    s.line_set(v, ids[0], spec("bottom", 0, "extent")).unwrap();
+    s.line_set(v, ids[1], spec("top", 1, "extent")).unwrap();
     let guide = s.line_add(v, ids[2]).unwrap();
-    assert_eq!(
-        guide
-            .lines
-            .iter()
-            .find(|l| l.dimension_id == ids[2])
-            .unwrap()
-            .spec
-            .row,
-        1
-    );
+    let added = guide
+        .lines
+        .iter()
+        .find(|l| l.dimension_id == ids[2])
+        .unwrap();
+    assert_eq!((added.spec.side, added.spec.row), (LineSide::Top, 0));
 }
 #[test]
 fn ic1_c7c_duplicate_add_refused_unchanged() {
