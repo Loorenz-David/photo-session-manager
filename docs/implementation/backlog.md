@@ -886,3 +886,16 @@
   - (4) The button's disappearance after a value lands relies on DS12's kept-view rebuild (`ds12_c8a`); DS13·C6 drives the kept view
     directly. Nobody has watched it go in the real app yet: the narrative's try-out step 3 does.
   - (5) Implementer touched `features/measuring/runAction.ts` (`refusedNames`), outside the plan's file list; small and on-topic.
+- **DS14_sequence_on_phone reviewer r1** (notes, non-blocking; by reading):
+  - (1) The phone cannot get back to Properties while a required dimension is missing: ‹ on Dimensions opens the session, and the
+    drawer's only measuring row then reads "Dimensions to take" and opens Dimensions. A wrong Shape noticed while measuring must be
+    corrected on the Mac, or after the dimensions are filled. The book asks for both halves (10I MC-MT15, MC-MT20); told to the owner.
+  - (2) A value typed on the phone's card is sent when the field loses focus, on Enter, or when another row is chosen. A grey Open
+    session cannot send it (a disabled button gets no tap), and ‹ does not flush it. If iOS keeps the focus on such a tap, the last
+    required value looks typed but Open session stays grey, or ‹ loses it. Not tried on a phone; `back` could call the card's flush.
+  - (3) The New item sheet's button still reads "Start shooting" although it now goes on into measuring; "Open session" or
+    "Continue" would match rule 17's words.
+  - (4) Left without a phone caller: `GET /sessions/{id}/fields`, `POST .../fields/{key}` and the page's `back` run action. The
+    `FieldView` comment in `session_actions.rs` still names the phone's set-fields step. Decide whether the routes stay.
+  - (5) The phone takes a refused Open session's names out of the sentence "Still needed: ..." (`missingNames`); the Mac reads
+    `data.labels`. Rewording the sentence in Rust would change what the phone shows; labels on the wire would avoid it.

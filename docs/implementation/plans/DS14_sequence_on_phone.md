@@ -8,7 +8,7 @@ depends_on: [DS13_sequence_on_mac]
 ---
 # DS14 — The sequence on the phone (book `10I` rules 17, 18, 21; MC-MT15, MC-MT19, MC-MT20)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | opus | implement r1: New session on the phone goes on into Properties/Dimensions, Open session held by required values, ‹ opens the session, Dimensions to take in the item drawer; old `sessions/start` answer and Start shooting step removed; 7 rows tested; suite green but the known camera modules (158/158 alone), clippy, fmt, typecheck, npm test (1 known p33 timing flake, 7/7 alone).
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 34 declared paths (`db54656c`); reviewer run: phone / query / measuring UI tests 688/688, suite modules cr24_phone_start, mg6_phone, cr25_rule_units, cr28_kept_views, ds12_sequence 83/83, clippy, fmt, typecheck green; implementer's full-suite stamp stands; all 7 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 5 backlog notes; handoff `handoff_DS14_sequence_on_phone_review_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS13_sequence_on_mac.md` reads APPROVED.)
 
@@ -93,3 +93,19 @@ session-creation commands").
   `cr34_list_step.test.tsx` deleted with `StartStep`.
 - **Re-derivations.** `cr24_phone_start` C2(a)–(d), C3(a); `cr24_start_session` C9(a)–(c), C10(a); `mt4_properties` C1(b),
   C4(b); and the deviations' files: old and new outcomes in the handoff.
+
+### 2026-12-25 — review r1 (Claude Opus 5.6) — APPROVED_WITH_NOTES
+- **Gate.** Tracker IMPLEMENTED; checkpoint `db54656c` in `git log`. Its 34 paths = the handoff's declared files.
+- **Checks (default Review mode).** `vitest run src/phone src/lib/query src/lib/measuring src/features/measuring` 85 files /
+  688 tests; `--test suite -- cr24_phone_start:: mg6_phone:: cr25_rule_units:: cr28_kept_views:: ds12_sequence::` 83/83;
+  clippy `-D warnings`, fmt, typecheck exit 0. The implementer's full-suite stamp stands (known camera modules, 158/158 alone).
+- **Verified correct, by row.** C1/C2: the `start` answer goes through `goOn`: run kept, page opened with that run, no
+  `measuring/open`; `session` opens only the camera view. C3: Properties draws the Mac's field list and nothing of its own;
+  Open session only on a `new_session` run with nothing empty or blocking. C4: the button is held by `run.blocking` on
+  `new_session` only. C5: ‹ posts `leave` and closes to the photos on both pages; the refusal's names come from the wire's
+  message, whose text `ds12_c6b` pins. C6: the row follows the feed and posts one `sequence`. C7: page, run, active session,
+  no second session, `remote_item` with nothing switched.
+- **Assumptions.** None contradicts 10I; ‹ on Dimensions follows MC-MT15 ("at any page").
+- **H1–H8.** Hold: no shop write, no core change; the gate stays in the service, the phone only pictures it.
+- **Notes → backlog (5).** Properties out of reach on the phone while dimensions are missing; text typed but not sent beside a
+  grey Open session or ‹; "Start shooting" on the New item sheet; code left without a phone caller; names parsed from a sentence.
