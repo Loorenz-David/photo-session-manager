@@ -512,7 +512,7 @@ fn changes(t: &TestTape) -> Vec<MeasuringSnapshot> {
     t.events()
         .into_iter()
         .filter_map(|e| match e {
-            AppEvent::MeasuringChanged { snapshot } => Some(snapshot),
+            AppEvent::MeasuringChanged { snapshot } => Some(*snapshot),
             _ => None,
         })
         .collect()
@@ -534,8 +534,8 @@ fn ucf_c5a_illustration_change_refreshes_its_open_run() {
     let (old, new) = (before.run.unwrap(), now.run.as_ref().unwrap());
     assert_eq!((old.drawings_rev, new.drawings_rev), (0, 1));
     assert_eq!(
-        (new.run_id, new.page, new.position),
-        (old.run_id, old.page, old.position)
+        (new.run_id, new.page, new.position.clone()),
+        (old.run_id, old.page, old.position.clone())
     );
 }
 

@@ -3,7 +3,7 @@ import { useNotice } from '@/features/measuring/useNotice';
 import { requestIds } from '@/lib/instant/lane';
 import type { RunAction } from '@/lib/measuring/run';
 import { type RunLaneTransport, useRunLane } from '@/lib/measuring/useRunLane';
-import { INVALID_NUMBER, START_OVER, START_OVER_ENTRY, START_OVER_QUESTION } from '@/lib/measuring/words';
+import { INVALID_NUMBER, START_OVER, START_OVER_ENTRY, START_OVER_QUESTION, STEP_GONE } from '@/lib/measuring/words';
 import {
   ApiError, type MeasuringAnswer, measuringBack, measuringChoose, measuringContinue, measuringCount, measuringDone, measuringLeave, measuringOpen,
   type MeasuringRun, type MeasuringSnapshot, measuringStartOver, measuringType, type PropertiesAnswer, tapeReconnect,
@@ -55,6 +55,7 @@ const NOTHING_TO_MEASURE = 'This session has no item to measure';
 function refusalText(code: string): string {
   if (code === 'run_changed') return RUN_CHANGED;
   if (code === 'nothing_to_measure') return NOTHING_TO_MEASURE;
+  if (code === 'step_gone') return STEP_GONE;
   if (code === 'session_changed') return TEXT.sessionChanged;
   return TEXT.failed;
 }
@@ -62,9 +63,9 @@ function refusalText(code: string): string {
 /** MTC3: one run action sent to the Mac with the lane's request id; answers the snapshot it carries. */
 function sendRunAction(token: string, runId: number, action: RunAction, id: string): Promise<MeasuringAnswer> {
   switch (action.kind) {
-    case 'choose': return measuringChoose(token, runId, action.step, action.entry, id);
-    case 'type': return measuringType(token, runId, action.step, action.entry, action.text, id);
-    case 'count': return measuringCount(token, runId, action.step, action.count, id);
+    case 'choose': return measuringChoose(token, runId, action.key, action.entry, id);
+    case 'type': return measuringType(token, runId, action.key, action.entry, action.text, id);
+    case 'count': return measuringCount(token, runId, action.key, action.count, id);
     case 'continue': return measuringContinue(token, runId, id);
     case 'back': return measuringBack(token, runId, id);
     case 'done': return measuringDone(token, runId, id);

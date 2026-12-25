@@ -19,7 +19,7 @@ fn ucf_c2a_filled_set_fields_open_dimensions() {
     assert_eq!(
         run.position,
         Some(Position {
-            step: 0,
+            key: "width".into(),
             entry: None
         })
     );

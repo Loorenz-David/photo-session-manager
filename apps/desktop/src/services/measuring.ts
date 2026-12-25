@@ -19,9 +19,9 @@ export async function measuringClose(runId: number): Promise<MeasuringSnapshot> 
 export async function measuringWindowLoaded(): Promise<void> { unwrap(await commands.measuringWindowLoaded()); }
 export async function measuringContinue(runId: number): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringContinue(runId)); }
 export async function measuringBack(runId: number): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringBack(runId)); }
-export async function measuringChoose(runId: number, step: number, entry: number | null): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringChoose(runId, step, entry)); }
-export async function measuringType(runId: number, step: number, entry: number | null, text: string): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringType(runId, step, entry, text)); }
-export async function measuringCount(runId: number, step: number, count: number): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringCount(runId, step, count)); }
+export async function measuringChoose(runId: number, key: string, entry: number | null): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringChoose(runId, key, entry)); }
+export async function measuringType(runId: number, key: string, entry: number | null, text: string): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringType(runId, key, entry, text)); }
+export async function measuringCount(runId: number, key: string, count: number): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringCount(runId, key, count)); }
 export async function measuringDone(runId: number): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringDone(runId)); }
 export async function measuringProperties(sessionId: number): Promise<MeasuringProperties> { return unwrap(await commands.measuringProperties(sessionId)); }
 export async function measuringFieldSet(runId: number, key: string, value: unknown): Promise<MeasuringProperties> { return unwrap(await commands.measuringFieldSet(runId, key, value)); }

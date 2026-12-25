@@ -55,6 +55,9 @@ export function oneMore(label: string): string {
 /** The typed value's refusal (`invalid_number`), shown in the notice slot. */
 export const INVALID_NUMBER = 'Type a number of 0 or more';
 
+/** DS11 (10I MC-MT17): an action named a dimension that is no longer in the list (`step_gone`). */
+export const STEP_GONE = 'The list changed — choose the row again';
+
 /** The tape button. */
 export const MEASURE = 'Measure';
 export const MEASURE_ARIA = 'Measure with the tape';
@@ -78,7 +81,7 @@ export const CANCEL = 'Cancel';
 /**
  * Orchestrator tidy-up after MTC3 (MTC2 N2): the "Not measured" mark shows only on rows the photographer has passed
  * (before the current step, or before the current entry of the current list step) and on every empty row at Done; rows
- * still ahead stay plain, so a fresh run is not a column of "Not measured".
+ * still ahead stay plain, so a fresh run is not a column of "Not measured". `step`: the row's place in the list shown.
  */
 export function passedRow(
   step: number, entry: number | null,

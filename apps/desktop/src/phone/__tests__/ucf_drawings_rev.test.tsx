@@ -20,7 +20,7 @@ const answer = (sha: string) => ({ views: [{
   lines: [{ line_id: 5, dimension_id: 100, a: { x: 0.1, y: 0.2, words: null }, b: { x: 0.8, y: 0.2, words: null } }],
 }] });
 const snapshot = (drawings_rev: number, rev: number) => runOf({
-  page: 'dimensions', phase: 'ready', position: { step: 0, entry: null }, drawings_rev,
+  page: 'dimensions', phase: 'ready', position: { key: 'width', entry: null }, drawings_rev,
   steps: [stepOf({ index: 0, label: 'Width', drawing: { view_id: 1, view_name: 'Front', line_id: 5 } })],
 }, rev);
 const image = () => screen.getByTestId('measuring-stage').querySelector<HTMLImageElement>('.pm-stage-image');

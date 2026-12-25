@@ -246,7 +246,12 @@ impl KeptViews {
     /// is stale (the item shows in the session view and the phone's; the set in use is settled on
     /// read, RU6; the drawings follow the type's guide), and the pages. An entry whose session
     /// view is not kept yet cannot be matched to its item: it is made stale too.
+    /// DS11 (10I MC-MT18): first tells the app's own observers (`ItemValuesChanged`), also before
+    /// the kept thread runs: an open measuring run chooses its set again.
     pub fn item_changed(&self, item_id: i64) {
+        if let Some(hub) = self.hub.get().and_then(Weak::upgrade) {
+            hub.emit(AppEvent::ItemValuesChanged { item_id });
+        }
         if !self.started() {
             return;
         }

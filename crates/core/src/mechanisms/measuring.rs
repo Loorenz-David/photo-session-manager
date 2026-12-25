@@ -1,5 +1,9 @@
 use crate::{
-    domain::measuring::{Page, PhaseName, Position, StepKind, StepView},
+    domain::{
+        attribute::{CoreType, FormField},
+        dimension_guide::GuideDimension,
+        measuring::{Page, PhaseName, Position, StepKind, StepView},
+    },
     mechanisms::values::canonical_decimal,
 };
 use serde_json::{Value as Json, json};
@@ -95,10 +99,133 @@ pub fn has_value(step: &StepView) -> bool {
     step.value.is_some()
 }
 
-/// Next unfilled target strictly after `position`, with the current list's later entries first.
-pub fn next_empty(steps: &[StepView], position: Position) -> Option<Position> {
-    if let Some(step) = steps.get(position.step as usize)
-        && step.available
+/// MC-MT7 "unavailable", the one answer to "can the run write this dimension": its step's kind and
+/// the reason it cannot be measured (`None` = available). `field` is the item's form field of the
+/// dimension's key.
+pub fn availability(
+    dimension: &GuideDimension,
+    field: Option<&FormField>,
+) -> (StepKind, Option<&'static str>) {
+    let kind = field.map_or(StepKind::Other, |f| match f.definition.core_type {
+        CoreType::Decimal => StepKind::Decimal,
+        CoreType::DecimalList => StepKind::DecimalList,
+        CoreType::Dimension => StepKind::Dimension,
+        _ => StepKind::Other,
+    });
+    let reason = if dimension.field_missing {
+        Some("This field is not in the shop")
+    } else if field.is_none() {
+        Some("Not in this item's form: add it with Customize fields")
+    } else if kind == StepKind::Other {
+        Some("Not a length field")
+    } else if kind == StepKind::Dimension
+        && field.is_some_and(|f| {
+            f.definition
+                .validations
+                .get("units")
+                .and_then(Json::as_array)
+                .is_some_and(|u| !u.iter().any(|v| v.as_str() == Some("cm")))
+        })
+    {
+        Some("This field has no cm unit")
+    } else {
+        None
+    };
+    (kind, reason)
+}
+
+/// MC-MT16 "measuring field": the dimensions of the type's guide in the Original or in any set
+/// (`sets`: each set's own dimensions, in the template's order) that the run can write. One per
+/// attribute key, the Original's definition first, then the first set's; in the order MC-MT17
+/// gives dimensions outside the effective guide (Original position, set, position, key).
+pub fn measuring_fields(
+    original: &[GuideDimension],
+    sets: &[Vec<GuideDimension>],
+    fields: &[FormField],
+) -> Vec<GuideDimension> {
+    let mut found: Vec<GuideDimension> = Vec::new();
+    for source in std::iter::once(original).chain(sets.iter().map(Vec::as_slice)) {
+        let mut source: Vec<&GuideDimension> = source.iter().collect();
+        source.sort_by(|a, b| (a.position, &a.attribute_key).cmp(&(b.position, &b.attribute_key)));
+        for dimension in source {
+            if !found
+                .iter()
+                .any(|d| d.attribute_key == dimension.attribute_key)
+            {
+                found.push(dimension.clone());
+            }
+        }
+    }
+    found.retain(|d| {
+        let field = fields.iter().find(|f| f.definition.key == d.attribute_key);
+        availability(d, field).1.is_none()
+    });
+    found
+}
+
+/// MC-MT17: the list's steps, in order. The effective guide's dimensions (one per key, the first
+/// definition) and every measuring field that is a condition key; the condition dimensions first,
+/// and in both parts the effective guide's order before the dimensions outside it.
+pub fn ordered_steps(
+    effective: &[GuideDimension],
+    measuring: &[GuideDimension],
+    condition_keys: &[String],
+) -> Vec<GuideDimension> {
+    let is_condition = |d: &GuideDimension| condition_keys.contains(&d.attribute_key);
+    let mut all: Vec<GuideDimension> = Vec::new();
+    for dimension in effective
+        .iter()
+        .chain(measuring.iter().filter(|d| is_condition(d)))
+    {
+        if !all
+            .iter()
+            .any(|d| d.attribute_key == dimension.attribute_key)
+        {
+            all.push(dimension.clone());
+        }
+    }
+    let (mut first, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(is_condition);
+    first.extend(rest);
+    first
+}
+
+/// The place to stand on `step` when it is entered as an empty one, if it is available and empty.
+fn empty_target(step: &StepView) -> Option<Position> {
+    if !step.available || has_value(step) {
+        return None;
+    }
+    let entry = (step.kind == StepKind::DecimalList)
+        .then(|| {
+            step.entries.as_ref().and_then(|entries| {
+                entries
+                    .iter()
+                    .find(|e| !e.beyond_count && e.value.is_none())
+                    .map(|e| e.index)
+            })
+        })
+        .flatten();
+    Some(Position {
+        key: step.key.clone(),
+        entry,
+    })
+}
+
+/// MC-MT18 next empty from the place `start` (an index in `steps`): forward from it, then the first
+/// step that joined late. `late_only`: the run is already past the forward part.
+pub fn next_from(steps: &[StepView], start: usize, late_only: bool) -> Option<Position> {
+    let forward = (!late_only)
+        .then(|| steps.iter().skip(start).find_map(empty_target))
+        .flatten();
+    forward.or_else(|| steps.iter().filter(|s| s.late).find_map(empty_target))
+}
+
+/// MC-MT7 and MC-MT18: the next unfilled target after `position` — the later missing entries of its
+/// own list, then forward without wrap, then the first step that joined late. From a step reached
+/// as a late one: its own list, then only the other late ones.
+pub fn next_empty(steps: &[StepView], position: &Position) -> Option<Position> {
+    let at = steps.iter().position(|s| s.key == position.key)?;
+    let step = &steps[at];
+    if step.available
         && step.kind == StepKind::DecimalList
         && let Some(count) = step.count
     {
@@ -109,59 +236,25 @@ pub fn next_empty(steps: &[StepView], position: Position) -> Option<Position> {
                 .find(|e| e.index > after && e.index <= count && e.value.is_none())
         }) {
             return Some(Position {
-                step: position.step,
+                key: position.key.clone(),
                 entry: Some(entry.index),
             });
         }
     }
-    steps
-        .iter()
-        .enumerate()
-        .skip(position.step as usize + 1)
-        .find_map(|(i, step)| {
-            if !step.available || has_value(step) {
-                return None;
-            }
-            let entry = if step.kind == StepKind::DecimalList {
-                step.entries.as_ref().and_then(|entries| {
-                    entries
-                        .iter()
-                        .find(|e| !e.beyond_count && e.value.is_none())
-                        .map(|e| e.index)
-                })
-            } else {
-                None
-            };
-            Some(Position {
-                step: i as u32,
-                entry,
-            })
-        })
+    if step.late {
+        return steps
+            .iter()
+            .filter(|s| s.late && s.key != position.key)
+            .find_map(empty_target);
+    }
+    next_from(steps, at + 1, false)
 }
 
 pub fn first_empty(steps: &[StepView]) -> Option<Position> {
-    steps.iter().enumerate().find_map(|(i, step)| {
-        if !step.available || has_value(step) {
-            return None;
-        }
-        let entry = if step.kind == StepKind::DecimalList {
-            step.entries.as_ref().and_then(|entries| {
-                entries
-                    .iter()
-                    .find(|e| !e.beyond_count && e.value.is_none())
-                    .map(|e| e.index)
-            })
-        } else {
-            None
-        };
-        Some(Position {
-            step: i as u32,
-            entry,
-        })
-    })
+    steps.iter().find_map(empty_target)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
     NoRun,
     Stored,
@@ -170,49 +263,65 @@ pub enum Decision {
     CountNeeded,
     AtDone,
     NothingLeft,
-    NextCount,
+    NextCount(Position),
     WriteNext(Position),
     BeforeReady,
-    WriteCurrent(Position),
+    /// MC-MT18: a quick press right after the list changed; it was meant for another step.
+    StepsChanged,
+    WriteCurrent,
+}
+
+/// What `decide` reads of the run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RunState {
+    pub page: Page,
+    pub phase: PhaseName,
+    pub armed: std::time::Instant,
+    pub ready_since: std::time::Instant,
+    /// Set while the step became ready by a change of the list (MC-MT18's 500 ms).
+    pub steps_changed_until: Option<std::time::Instant>,
 }
 
 /// MC-MT7's ordered acceptance table. The caller advances its pause before asking.
 pub fn decide(
-    run: Option<(
-        Page,
-        PhaseName,
-        Position,
-        std::time::Instant,
-        std::time::Instant,
-    )>,
+    run: Option<RunState>,
     origin: crate::domain::tape::ReadingOrigin,
     received: std::time::Instant,
     next: Option<Position>,
     next_is_unknown_list: bool,
 ) -> Decision {
     use crate::domain::tape::ReadingOrigin;
-    let Some((page, phase, position, armed, ready)) = run else {
+    let Some(run) = run else {
         return Decision::NoRun;
     };
     if origin == ReadingOrigin::Stored {
         return Decision::Stored;
     }
-    if received < armed {
+    if received < run.armed {
         return Decision::BeforeArming;
     }
-    if page == Page::Properties {
+    if run.page == Page::Properties {
         return Decision::Properties;
     }
-    match phase {
+    match run.phase {
         PhaseName::AskingCount => Decision::CountNeeded,
         PhaseName::AtDone => Decision::AtDone,
         PhaseName::Reviewing => match next {
             None => Decision::NothingLeft,
-            Some(_) if next_is_unknown_list => Decision::NextCount,
+            Some(p) if next_is_unknown_list => Decision::NextCount(p),
             Some(p) => Decision::WriteNext(p),
         },
-        PhaseName::Ready if received < ready => Decision::BeforeReady,
-        PhaseName::Ready => Decision::WriteCurrent(position),
+        PhaseName::Ready if received < run.ready_since => {
+            if run
+                .steps_changed_until
+                .is_some_and(|until| received < until)
+            {
+                Decision::StepsChanged
+            } else {
+                Decision::BeforeReady
+            }
+        }
+        PhaseName::Ready => Decision::WriteCurrent,
     }
 }
 
@@ -224,7 +333,9 @@ pub fn pause_elapsed(now: std::time::Instant, until: std::time::Instant) -> bool
 mod tests {
     use super::*;
     use crate::domain::{
-        attribute::{AiConfidence, AiStatus, Provenance, Value},
+        attribute::{
+            AiConfidence, AiStatus, AttributeGroup, CoreType, Definition, Provenance, Value,
+        },
         measuring::*,
         tape::ReadingOrigin,
     };
@@ -293,6 +404,8 @@ mod tests {
             count_key: None,
             drawing: None,
             measured: false,
+            chooses_set: false,
+            late: false,
         }
     }
     fn list(index: u32, values: &[&str], count: Option<u32>) -> StepView {
@@ -313,8 +426,12 @@ mod tests {
             ..step(index, None, true)
         }
     }
+    /// The step at `step` (its key is its number here).
     fn at(step: u32, entry: Option<u32>) -> Position {
-        Position { step, entry }
+        Position {
+            key: step.to_string(),
+            entry,
+        }
     }
 
     #[test]
@@ -325,9 +442,9 @@ mod tests {
             step(2, Some("2"), true),
             step(3, None, true),
         ];
-        assert_eq!(next_empty(&steps, at(0, None)), Some(at(3, None)));
-        assert_eq!(next_empty(&steps, at(3, None)), None);
-        assert_eq!(next_empty(&steps, at(2, None)), Some(at(3, None)));
+        assert_eq!(next_empty(&steps, &at(0, None)), Some(at(3, None)));
+        assert_eq!(next_empty(&steps, &at(3, None)), None);
+        assert_eq!(next_empty(&steps, &at(2, None)), Some(at(3, None)));
         assert_eq!(first_empty(&steps), Some(at(0, None)));
     }
 
@@ -339,19 +456,19 @@ mod tests {
             list(2, &[], None),
         ];
         // Own list's later missing entries first.
-        assert_eq!(next_empty(&steps, at(0, Some(1))), Some(at(0, Some(2))));
-        assert_eq!(next_empty(&steps, at(0, Some(2))), Some(at(0, Some(3))));
+        assert_eq!(next_empty(&steps, &at(0, Some(1))), Some(at(0, Some(2))));
+        assert_eq!(next_empty(&steps, &at(0, Some(2))), Some(at(0, Some(3))));
         // Past the count: the next step without a value.
-        assert_eq!(next_empty(&steps, at(0, Some(3))), Some(at(1, None)));
+        assert_eq!(next_empty(&steps, &at(0, Some(3))), Some(at(1, None)));
         // A list of unknown count counts as without a value, with no entry yet.
-        assert_eq!(next_empty(&steps, at(1, None)), Some(at(2, None)));
+        assert_eq!(next_empty(&steps, &at(1, None)), Some(at(2, None)));
         // A full list (or count 0) has a value and is skipped.
         let full = [
             step(0, None, true),
             list(1, &["60", "61"], Some(2)),
             list(2, &[], Some(0)),
         ];
-        assert_eq!(next_empty(&full, at(0, None)), None);
+        assert_eq!(next_empty(&full, &at(0, None)), None);
         assert_eq!(first_empty(&full), Some(at(0, None)));
         // Entries beyond the count are not targets and do not hide a missing one.
         assert!(has_value(&list(0, &["60", "61", "62"], Some(1))));
@@ -359,12 +476,139 @@ mod tests {
     }
 
     #[test]
+    fn next_empty_reaches_late_steps_last_and_skipped_ones_never() {
+        let late = |index| StepView {
+            late: true,
+            ..step(index, None, true)
+        };
+        // 1 joined above, 2 was skipped on purpose, the run stands on 3; 4 is filled.
+        let steps = [
+            step(0, Some("1"), true),
+            late(1),
+            step(2, None, true),
+            step(3, Some("3"), true),
+            step(4, Some("4"), true),
+        ];
+        assert_eq!(next_empty(&steps, &at(3, None)), Some(at(1, None)));
+        // Reached as a late step: not forward to the skipped one, only to another late one.
+        assert_eq!(next_empty(&steps, &at(1, None)), None);
+        let two = [late(0), late(1), step(2, None, true)];
+        assert_eq!(next_empty(&two, &at(1, None)), Some(at(0, None)));
+        // Forward comes first.
+        let ahead = [late(0), step(1, Some("1"), true), step(2, None, true)];
+        assert_eq!(next_empty(&ahead, &at(1, None)), Some(at(2, None)));
+    }
+
+    fn dimension(id: i64, position: i64, key: &str) -> GuideDimension {
+        GuideDimension {
+            id,
+            item_type: "table".into(),
+            position,
+            attribute_key: key.into(),
+            label: None,
+            hint: None,
+            required: true,
+            field_missing: false,
+            count_key: None,
+        }
+    }
+    fn field(key: &str, core_type: CoreType) -> FormField {
+        FormField {
+            definition: Definition {
+                integration: "shopify".into(),
+                key: key.into(),
+                label: key.into(),
+                core_type,
+                choices: Vec::new(),
+                validations: json!({}),
+                group: AttributeGroup::Details,
+                description: None,
+                writable: true,
+            },
+            value: None,
+            is_default: false,
+            is_severity: false,
+            selected: None,
+            default: None,
+            saved: Vec::new(),
+        }
+    }
+    fn ids(dimensions: &[GuideDimension]) -> Vec<(i64, &str)> {
+        dimensions
+            .iter()
+            .map(|d| (d.id, d.attribute_key.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn measuring_fields_are_the_writable_dimensions_of_the_original_and_every_set() {
+        let original = [dimension(2, 1, "depth"), dimension(1, 0, "width")];
+        let sets = [
+            vec![dimension(11, 3, "rail"), dimension(10, 2, "seat")],
+            vec![
+                dimension(20, 2, "width"),
+                dimension(21, 2, "arm"),
+                dimension(22, 3, "material"),
+            ],
+        ];
+        let fields = [
+            field("width", CoreType::Decimal),
+            field("depth", CoreType::Decimal),
+            field("seat", CoreType::Decimal),
+            field("arm", CoreType::DecimalList),
+            field("material", CoreType::Text),
+        ];
+        // "rail" has no form field and "material" is text: the run cannot write them.
+        assert_eq!(
+            ids(&measuring_fields(&original, &sets, &fields)),
+            vec![(1, "width"), (2, "depth"), (10, "seat"), (21, "arm")]
+        );
+    }
+
+    #[test]
+    fn ordered_steps_put_condition_dimensions_first() {
+        let effective = [
+            dimension(1, 0, "height"),
+            dimension(2, 1, "width"),
+            dimension(3, 2, "seat"),
+            dimension(9, 3, "width"),
+        ];
+        let measuring = [
+            dimension(1, 0, "height"),
+            dimension(5, 1, "depth"),
+            dimension(2, 1, "width"),
+            dimension(7, 4, "arm"),
+            dimension(8, 5, "rail"),
+        ];
+        let conditions = ["arm", "depth", "width", "shape"].map(str::to_owned);
+        // One "width" (the first definition); "rail" is no condition and not in the guide.
+        assert_eq!(
+            ids(&ordered_steps(&effective, &measuring, &conditions)),
+            vec![
+                (2, "width"),
+                (5, "depth"),
+                (7, "arm"),
+                (1, "height"),
+                (3, "seat")
+            ]
+        );
+    }
+
+    #[test]
     fn acceptance_table_first_matching_row_wins() {
         let t = Instant::now();
-        let p = at(0, None);
         let q = at(1, None);
         let later = t + Duration::from_millis(5);
-        let run = |page, phase| Some((page, phase, p, t, t));
+        let state = |page, phase, armed, ready_since, steps_changed_until| {
+            Some(RunState {
+                page,
+                phase,
+                armed,
+                ready_since,
+                steps_changed_until,
+            })
+        };
+        let run = |page, phase| state(page, phase, t, t, None);
         let live = ReadingOrigin::Live;
         let dims = Page::Dimensions;
         // 1 no run (even a stored reading).
@@ -384,7 +628,7 @@ mod tests {
             Decision::Stored
         );
         // 3 received before arming beats the page.
-        let armed_later = Some((Page::Properties, PhaseName::Ready, p, later, later));
+        let armed_later = state(Page::Properties, PhaseName::Ready, later, later, None);
         assert_eq!(
             decide(armed_later, live, t, None, false),
             Decision::BeforeArming
@@ -402,12 +646,24 @@ mod tests {
         );
         // 5 asking a count.
         assert_eq!(
-            decide(run(dims, PhaseName::AskingCount), live, t, Some(q), false),
+            decide(
+                run(dims, PhaseName::AskingCount),
+                live,
+                t,
+                Some(q.clone()),
+                false
+            ),
             Decision::CountNeeded
         );
         // 6 at Done.
         assert_eq!(
-            decide(run(dims, PhaseName::AtDone), live, t, Some(q), false),
+            decide(
+                run(dims, PhaseName::AtDone),
+                live,
+                t,
+                Some(q.clone()),
+                false
+            ),
             Decision::AtDone
         );
         // 7 reviewing, nothing left.
@@ -417,24 +673,46 @@ mod tests {
         );
         // 8 reviewing, next is a list of unknown count.
         assert_eq!(
-            decide(run(dims, PhaseName::Reviewing), live, t, Some(q), true),
-            Decision::NextCount
+            decide(
+                run(dims, PhaseName::Reviewing),
+                live,
+                t,
+                Some(q.clone()),
+                true
+            ),
+            Decision::NextCount(q.clone())
         );
         // 9 reviewing, next empty q is written (never p).
         assert_eq!(
-            decide(run(dims, PhaseName::Reviewing), live, t, Some(q), false),
-            Decision::WriteNext(q)
+            decide(
+                run(dims, PhaseName::Reviewing),
+                live,
+                t,
+                Some(q.clone()),
+                false
+            ),
+            Decision::WriteNext(q.clone())
         );
         // 10 ready, received before the step became ready.
-        let ready_later = Some((dims, PhaseName::Ready, p, t, later));
+        let ready_later = state(dims, PhaseName::Ready, t, later, None);
         assert_eq!(
-            decide(ready_later, live, t, Some(q), false),
+            decide(ready_later, live, t, Some(q.clone()), false),
             Decision::BeforeReady
+        );
+        // 10 the same, because the list changed: said, until that moment has passed.
+        let changed = state(dims, PhaseName::Ready, t, later, Some(later));
+        assert_eq!(
+            decide(changed, live, t, None, false),
+            Decision::StepsChanged
+        );
+        assert_eq!(
+            decide(changed, live, later, None, false),
+            Decision::WriteCurrent
         );
         // 11 ready: write the current step.
         assert_eq!(
-            decide(ready_later, live, later, Some(q), false),
-            Decision::WriteCurrent(p)
+            decide(ready_later, live, later, Some(q.clone()), false),
+            Decision::WriteCurrent
         );
     }
 

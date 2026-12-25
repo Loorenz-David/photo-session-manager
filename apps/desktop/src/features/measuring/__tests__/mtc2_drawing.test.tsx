@@ -55,7 +55,7 @@ const STEPS = [
 let rev = 7000;
 const at = (step: number | null, run: Partial<Run> = {}) => snapshotOf({
   rev: ++rev,
-  run: { run_id: 3, page: 'dimensions', phase: step === null ? 'at_done' : 'ready', position: step === null ? null : { step, entry: null },
+  run: { run_id: 3, page: 'dimensions', phase: step === null ? 'at_done' : 'ready', position: step === null ? null : { key: STEPS[step].key, entry: null },
     steps: STEPS, empty_count: 4, ...run },
 });
 async function show(snapshot: MeasuringSnapshot) {

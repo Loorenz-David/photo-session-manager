@@ -7,7 +7,7 @@
  * dependants (`dropWithDependants`), so the stored state shows again, and the screen says why (`refused`).
  *
  * The run's actions are not held back behind an unanswered one (as the measuring page sent them before, MT4): each
- * names its own step, and a phone request the Mac never answers must not stop every later tap.
+ * names its own step (by its field, DS11), and a phone request the Mac never answers must not stop every later tap.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requestIds } from '@/lib/instant/lane';
@@ -30,11 +30,14 @@ const predictEntry = (view: RunView, entry: Entry) => predictRun(view, entry.act
 /**
  * An answered action leaves once the kept snapshot is at its answer's `rev` (IA5 (a)); a typed value stays one
  * snapshot longer, while the Mac shows the value in its 0.5 s review on the typed step (MC-MT7), so the card does not
- * step back from the next empty step it already shows.
+ * step back from the next empty step it already shows. DS11 (MC-MT18): not when the answer already stands elsewhere
+ * (the list changed), nor for a step that chooses the set: there the Mac's list is what the prediction waited for.
  */
-function stays(entry: Entry, rev: number): boolean {
-  if (entry.answered_rev === null) return true;
-  return entry.action.kind === 'type' ? rev <= entry.answered_rev : rev < entry.answered_rev;
+function stays(entry: Entry, rev: number, run: RunView | null): boolean {
+  if (entry.answered_rev === null || rev < entry.answered_rev) return true;
+  if (entry.action.kind !== 'type' || rev > entry.answered_rev) return false;
+  const { key } = entry.action;
+  return run?.phase === 'reviewing' && run.position?.key === key && !run.steps.some(step => step.key === key && step.chooses_set);
 }
 
 /** The lanes in use, by subject (`measuring:<run_id>`), so another part of the screen adds to the same lane. */
@@ -68,7 +71,7 @@ export function useRunLane(stored: MeasuringSnapshot | null | undefined, transpo
   }, []);
   // A new run starts with an empty lane.
   useEffect(() => { set([]); sending.current = null; }, [runId, set]);
-  useEffect(() => { set(list.current.filter(entry => stays(entry, rev))); }, [rev, set]);
+  useEffect(() => { set(list.current.filter(entry => stays(entry, rev, latest.current.run))); }, [rev, set]);
 
   const act = useCallback((action: RunAction) => {
     if (runId === null) return;
@@ -95,7 +98,8 @@ export function useRunLane(stored: MeasuringSnapshot | null | undefined, transpo
         const answered = snapshot && typeof snapshot.rev === 'number' ? snapshot.rev : 0;
         if (snapshot && answered > 0) latest.current.transport.keep(snapshot);
         const kept = Math.max(latest.current.rev, answered);
-        set(list.current.map(entry => (entry.request_id === request_id ? { ...entry, answered_rev: answered } : entry)).filter(entry => stays(entry, kept)));
+        const keptRun = snapshot && answered === kept ? snapshot.run ?? null : latest.current.run;
+        set(list.current.map(entry => (entry.request_id === request_id ? { ...entry, answered_rev: answered } : entry)).filter(entry => stays(entry, kept, keptRun)));
       },
       error => {
         latest.current.transport.refused(action, error);

@@ -33,7 +33,7 @@ const DRAWINGS = { views: [{ view_id: 5, view_name: 'Front', drawing: { path: '/
   lines: [{ line_id: 9, dimension_id: 100, a: { ...A, words: null }, b: { ...B, words: null } }] }] } as MeasuringDrawings;
 const dims = (run: Partial<Run> = {}) => snapshotOf({
   rev: ++rev,
-  run: { run_id: 3, session_id: 7, page: 'dimensions', phase: 'ready', position: { step: 0, entry: null }, empty_count: 2,
+  run: { run_id: 3, session_id: 7, page: 'dimensions', phase: 'ready', position: { key: 'width', entry: null }, empty_count: 2,
     steps: [stepOf({ index: 0, label: 'Width', drawing: FRONT }), stepOf({ index: 1, label: 'Depth' })], ...run },
 });
 
@@ -50,7 +50,7 @@ describe('MT2·C9 the value at the line', () => {
     await act(async () => undefined);
     vi.useFakeTimers();
     const written = [stepOf({ index: 0, label: 'Width', drawing: FRONT, value: '121' }), stepOf({ index: 1, label: 'Depth' })];
-    await act(async () => { emitMeasuring(dims({ phase: 'reviewing', steps: written, last_write: { step: 0, entry: null, value: '121', rev: 10 } })); });
+    await act(async () => { emitMeasuring(dims({ phase: 'reviewing', steps: written, last_write: { key: 'width', entry: null, value: '121', rev: 10 } })); });
     const value = () => document.querySelector<SVGTextElement>('.mt-line-value');
     const card = () => document.querySelector('.mt-card-value')!.textContent;
     await act(async () => { vi.advanceTimersByTime(60); });

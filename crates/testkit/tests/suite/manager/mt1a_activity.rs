@@ -81,7 +81,7 @@ fn mt1a_c2a_a_typed_value_ends_idle() {
     let id = open(&t, s7);
     a.app.work.idle_now().unwrap();
     assert_eq!(a.app.work.desired(), Desired::Nothing);
-    t.runtime.type_value(id, 0, None, "88").unwrap();
+    t.runtime.type_value(id, "width", None, "88").unwrap();
     assert_eq!(a.app.work.desired(), task(s7, "T-1"));
     assert_eq!(stored(&a, item, "width"), Some(json!("88")));
 }

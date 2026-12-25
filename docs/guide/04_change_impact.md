@@ -395,14 +395,16 @@ A setup answer key changes `setup_schema()` and `accept_answer` together, then t
 
 ## Measuring tape change impact (MT1)
 
-**A measuring action (MT3).** Add or change the shared `MeasuringRuntime` operation, its Mac command, the paired phone route in `phone/measuring.rs`, and the phone client export's `PHONE_CLASSES` entry when MT4 adds that export. The phone route uses `action_by` for request id replay and activity, and returns its snapshot under `measuring`; a direct call from a route would bypass both. Test the route at `tape::mt3_phone::`.
+**A measuring action (MT3).** Add or change the shared `MeasuringRuntime` operation, its Mac command, the paired phone route in `phone/measuring.rs`, and the phone client export's `PHONE_CLASSES` entry when MT4 adds that export. The phone route uses `action_by` for request id replay and activity, and returns its snapshot under `measuring`; a direct call from a route would bypass both. Test the route at `tape::mt3_phone::`. An action about a dimension carries its attribute `key` (DS11), and one that writes a value calls `relist` after the write, or the list, `rule_id` and drawings lag one input behind.
+
+**What the measuring list depends on (DS11, 10I MC-MT17, MC-MT18).** Change what a set's condition may read, how the set in use is chosen (`current_shot::template_of`), the effective guide or what makes a field writable (`mechanisms::measuring::availability`) → the run's list, its order and its drawings change with it. A new path that writes an item's value must go through `KeptViews::item_changed` (it emits `ItemValuesChanged`), or an open run keeps the old list until its next action. Tests: `cargo test -p psm-core measuring`, `cargo test -p psm-testkit --test suite tape::ds11_steps::`.
 
 Changing a guide dimension's shape requires updating its `count_key` literals in Original, set changes, effective views and bindings. Changing `AttributesService::set_value` also affects `set_value_as`, which records measuring verbs in History. Adding an App handle requires checking `MeasuringRuntime`: it resolves handles per action so a run continues through a rebuilt App.
 
 **The run snapshot's shape (MT2).** `MeasuringSnapshot` / `RunView` / `StepView` (MC-MT11) are drawn by the Mac popup
 (`features/measuring/`) and, from MT4, by the phone's Fill item properties page (`phone/components/measuring/`), both
 through `lib/measuring/`. A renamed or removed field breaks both screens; a new field is additive. Changing `phase`,
-`position` or `last_write` semantics changes which row is the card, when the value types in, and when the Type field
+`position` or `last_write` (both by attribute key, DS11) semantics changes which row is the card, when the value types in, and when the Type field
 clears. Changing the tape status text (`TapeState.text`, §4.9) changes the ⋯ menu and Settings › Tape at once, since
 neither screen keeps its own wording. Tests: `npx vitest run src/features/measuring src/lib/measuring
 src/features/settings/__tests__/mt2_*` (and the phone's `mt4_*` from MT4).
@@ -416,19 +418,21 @@ Tests: `npx vitest run src/phone/__tests__/mt4_*`.
 
 **The REEKON adapter (MT5).** A btleplug upgrade changes `BleLink`'s grounded shapes: re-read `master_plan_tape.md` §7.4 and update the scripted link and tests together. Changing the Bluetooth permission wording requires both the app's `Info.plist` and the hardware check's embedded plist. Decoder changes must use byte fixtures derived from the recorded SDK figures (`reekon/fixtures.rs`, shared with testkit through the `test-fixtures` feature). Reconnect timings live in `measuring/reconnect.rs` (constants per book 10I MC-MT5, D42); changing them changes `mt5_c4*` and M-MT4. Tests: `cargo test -p psm-integrations reekon`, `… reconnect`, `--test tape_check_bin`, `cargo test -p psm-testkit --test suite -- tape::mt5_reekon::`, `cargo test -p psm-desktop mt_tests`.
 
-**Count and drawing correction (MTC1).** A list uses a valid count field, else its answer held per step for the run, else its stored length when nonempty. Changing this order affects `MeasuringService::step_views`, entry targets, each step's `measured` mark, the total and the Done note. Changing a view's example drawing or lines changes what `AppHandles::measuring_drawings` returns to both screens; the line points come from `IllustratorApi::lines_on_example` for the run's guide set. Production REEKON connects without `SyncRequested`; the explicit memory-request path retains the sync window.
+**Count and drawing correction (MTC1).** A list uses a valid count field, else its answer held per field for the run, else its stored length when nonempty. Changing this order affects `MeasuringService::step_views`, entry targets, each step's `measured` mark, the total and the Done note. Changing a view's example drawing or lines changes what `AppHandles::measuring_drawings` returns to both screens; the line points come from `IllustratorApi::lines_on_example` for the run's guide set. Production REEKON connects without `SyncRequested`; the explicit memory-request path retains the sync window.
 
 **The measuring lane (MTC3, 10I §Corrections 6–8).** The run's rules the screens predict live once in
 `apps/desktop/src/lib/measuring/run.ts` (`predictRun`, `nextEmpty`, `firstEmpty`, `hasValue`, `typedNumber`), mirrors of
 `crates/core/src/mechanisms/measuring.rs` and of `MeasuringService::{choose, type_value, answer_count, back_to_properties,
 start_over}`. Changing a run rule in Rust (next empty, the list count, the first missing entry, a typed number's form, what
 Start over clears) changes what both screens show at the tap: change `run.ts` in the same change, or the screens show
-one step for a moment and the Mac's answer another. `lib/measuring/useRunLane.ts` is the one lane per run
+one step for a moment and the Mac's answer another. `nextEmpty` honours the steps' `late` marks; a value on a
+`chooses_set` step is predicted on that step only (DS11), and `stays` drops a typed value at its answer when the answer
+stands elsewhere. `lib/measuring/useRunLane.ts` is the one lane per run
 (`measuring:<run_id>`) on both screens (the phone page's `PropertiesPage.tsx`, the Mac popup's `DimensionsStep.tsx`;
 other parts add through `runLaneAction` / `addToRunLane`). A new run action needs a `RunAction` kind, its prediction (or
 none: `continue`, `done` are left to the answer) and its send on both screens (`PropertiesPage.tsx` `sendRunAction`,
 `features/measuring/runAction.ts` `sendRunAction`). Tests: `cd apps/desktop && npx vitest run src/phone/__tests__/mtc3_*
-src/features/measuring/__tests__/mtc3_mac_lane.test.tsx`.
+src/features/measuring/__tests__/{mtc3_mac_lane,ds11_mac_steps}.test.tsx src/lib/measuring`.
 
 ## Illustrator runtime (UCa, 2026-12-16; book `08D` §27; `master_plan_uc_illustrator.md` §6)
 

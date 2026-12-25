@@ -3284,6 +3284,8 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     serde_json::json!({"view_id":view_id}),
                 );
             }
+            // DS11: internal (the measuring run's observer); no screen reloads for it.
+            AppEvent::ItemValuesChanged { .. } => {}
             AppEvent::ResearchChanged { session_id } => {
                 let _ = self
                     .app

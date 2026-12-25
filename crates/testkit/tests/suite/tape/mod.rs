@@ -1,3 +1,4 @@
+mod ds11_steps;
 mod mt1_run;
 mod mt1_settings;
 mod mt1_tape;

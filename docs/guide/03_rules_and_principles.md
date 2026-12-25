@@ -456,6 +456,12 @@ panel, the browser stays on the right (`10D`).
 
 Tests and sessions never start a Bluetooth scan or create a BLE manager. Only the tape Settings action starts a scan. The run holder's event observer queues and wakes; it never takes the run lock from an event callback. Every run action resolves the current App handles, including after a settings rebuild.
 
+**A step is its field (DS11, 10I MC-MT17, MC-MT18).** Nothing in the measuring run, its commands, its phone routes or its
+screens addresses a step by its place in the list: the attribute key is the address, so a list that moves can never put a
+value into another field. The set in use is **chosen again from the stored values** for every action and after every write,
+never kept in the run as the truth. Only the Mac says what the list is; the screens never compute it, and where a value may
+change it (`chooses_set`) their prediction waits for the answer.
+
 MT5's protocol fixtures are constructed byte by byte from the REEKON SDK facts recorded in `docs/intention/evidence/reekon_t1m.md` (S1–S33). Automated tests exercise `ScriptedLink`; only the owner's hardware check creates a real Bluetooth manager.
 
 **Every Bluetooth step is time-bounded** (UCg, 10I §Corrections 14): a link call of the connect sequence and every

@@ -693,9 +693,9 @@ export const commands = {
 	measuringWindowLoaded: () => typedError<null, CommandError>(__TAURI_INVOKE("measuring_window_loaded")),
 	measuringContinue: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_continue", { runId })),
 	measuringBack: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_back", { runId })),
-	measuringChoose: (runId: CommandId, step: number, entry: number | null) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_choose", { runId, step, entry })),
-	measuringType: (runId: CommandId, step: number, entry: number | null, text: string) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_type", { runId, step, entry, text })),
-	measuringCount: (runId: CommandId, step: number, count: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_count", { runId, step, count })),
+	measuringChoose: (runId: CommandId, key: string, entry: number | null) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_choose", { runId, key, entry })),
+	measuringType: (runId: CommandId, key: string, entry: number | null, text: string) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_type", { runId, key, entry, text })),
+	measuringCount: (runId: CommandId, key: string, count: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_count", { runId, key, count })),
 	measuringDone: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_done", { runId })),
 	measuringProperties: (sessionId: CommandId) => typedError<MeasuringPropertiesDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_properties", { sessionId })),
 	measuringFieldSet: (runId: CommandId, key: string, value: JsonInput_Deserialize) => typedError<MeasuringPropertiesDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_field_set", { runId, key, value })),
@@ -3666,20 +3666,20 @@ export type MeasuringHeaderDto = {
 export type MeasuringLastWriteDto = MeasuringLastWriteDto_Serialize | MeasuringLastWriteDto_Deserialize;
 
 export type MeasuringLastWriteDto_Deserialize = {
-	step: number,
+	key: string,
 	entry?: number | null,
 	value: string,
 	rev: number,
 };
 
 export type MeasuringLastWriteDto_Serialize = {
-	step: number,
+	key: string,
 	entry: number | null,
 	value: string,
 	rev: number,
 };
 
-export type MeasuringNoticeCodeDto = "syncing" | "properties" | "count_needed" | "at_done" | "nothing_left" | "write_failed" | "negative" | "out_of_limits";
+export type MeasuringNoticeCodeDto = "syncing" | "properties" | "count_needed" | "at_done" | "nothing_left" | "write_failed" | "negative" | "out_of_limits" | "steps_changed";
 
 export type MeasuringNoticeDto = {
 	id: number,
@@ -3724,12 +3724,12 @@ export type MeasuringPointDto_Serialize = {
 export type MeasuringPositionDto = MeasuringPositionDto_Serialize | MeasuringPositionDto_Deserialize;
 
 export type MeasuringPositionDto_Deserialize = {
-	step: number,
+	key: string,
 	entry?: number | null,
 };
 
 export type MeasuringPositionDto_Serialize = {
-	step: number,
+	key: string,
 	entry: number | null,
 };
 
@@ -3823,6 +3823,10 @@ export type MeasuringStepDto_Deserialize = {
 	count_key?: string | null,
 	drawing?: MeasuringDrawingDto | null,
 	measured: boolean,
+	/**  DS11 (10I MC-MT18): a value here may change the list; a screen waits for the answer. */
+	chooses_set: boolean,
+	/**  It joined after the run had passed its place; visited at the end. */
+	late: boolean,
 };
 
 export type MeasuringStepDto_Serialize = {
@@ -3841,6 +3845,10 @@ export type MeasuringStepDto_Serialize = {
 	count_key: string | null,
 	drawing: MeasuringDrawingDto | null,
 	measured: boolean,
+	/**  DS11 (10I MC-MT18): a value here may change the list; a screen waits for the answer. */
+	chooses_set: boolean,
+	/**  It joined after the run had passed its place; visited at the end. */
+	late: boolean,
 };
 
 export type MeasuringStepKindDto = "decimal" | "decimal_list" | "dimension" | "other";

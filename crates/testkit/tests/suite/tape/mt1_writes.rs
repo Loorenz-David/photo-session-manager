@@ -13,8 +13,11 @@ use psm_core::{
 use psm_testkit::{TestApp, tape::TestTape};
 use serde_json::json;
 
-fn at(step: u32, entry: Option<u32>) -> Option<Position> {
-    Some(Position { step, entry })
+fn at(key: &str, entry: Option<u32>) -> Option<Position> {
+    Some(Position {
+        key: key.into(),
+        entry,
+    })
 }
 
 fn open(t: &TestTape, session: i64) -> u64 {
@@ -60,7 +63,7 @@ fn mt1_c11a_readings_round_to_the_nearest_centimetre() {
         (6, 605_000, "61"),
         (4, 0, "0"),
     ] {
-        t.runtime.choose(id, 0, None).unwrap();
+        t.runtime.choose(id, "width", None).unwrap();
         t.press(uuid, um);
         let value = a
             .attributes(Some("shopify"))
@@ -81,7 +84,7 @@ fn mt1_c11b_a_dimension_field_gets_the_value_and_cm() {
         .dimension_add("table", "legacy_size")
         .unwrap();
     let id = open(&t, session);
-    t.runtime.choose(id, 4, None).unwrap();
+    t.runtime.choose(id, "legacy_size", None).unwrap();
     t.press(1, 1_205_000);
     assert_eq!(
         stored(&a, item, "legacy_size"),
@@ -119,7 +122,7 @@ fn mt1_c11c_measuring_calls_nothing_in_the_shop_and_dirties_a_published_session(
     a.clock.advance(500);
     t.wake();
     t.press(3, 700_000);
-    t.runtime.type_value(id, 0, None, "88").unwrap();
+    t.runtime.type_value(id, "width", None, "88").unwrap();
     assert_eq!(stored(&a, item, "width"), Some(json!("88")));
     assert_eq!(stored(&a, item, "height"), Some(json!("70")));
     assert_eq!(a.fake_shop().mutation_ops(), ops);
@@ -153,7 +156,10 @@ fn mt1_c11d_a_value_outside_the_limits_is_kept_invalid_and_counts_as_empty() {
     assert_eq!(notice.text, "Width: 121 is outside the field's limits");
     a.clock.advance(500);
     t.wake();
-    assert_eq!(t.runtime.snapshot().run.unwrap().position, at(1, None));
+    assert_eq!(
+        t.runtime.snapshot().run.unwrap().position,
+        at("depth", None)
+    );
 }
 
 #[test]
@@ -162,7 +168,7 @@ fn mt1_c12a_each_list_entry_is_its_own_undo_step() {
     put(&a, item, "extensions", json!(3));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    t.runtime.choose(id, 3, None).unwrap();
+    t.runtime.choose(id, "extension_lengths", None).unwrap();
     t.press(1, 600_000);
     a.clock.advance(300);
     t.press(2, 610_000);
@@ -187,11 +193,14 @@ fn mt1_c12b_undo_restores_the_value_and_the_run_does_not_move() {
     let (a, mut t, session, item) = table();
     put(&a, item, "width", json!("50"));
     let id = open(&t, session);
-    t.runtime.choose(id, 0, None).unwrap();
+    t.runtime.choose(id, "width", None).unwrap();
     t.press(1, 1_000_000);
     a.clock.advance(500);
     t.wake();
-    assert_eq!(t.runtime.snapshot().run.unwrap().position, at(1, None));
+    assert_eq!(
+        t.runtime.snapshot().run.unwrap().position,
+        at("depth", None)
+    );
     a.history().undo(session).unwrap();
     assert_eq!(stored(&a, item, "width"), Some(json!("50")));
     a.history().undo(session).unwrap();
@@ -204,13 +213,16 @@ fn mt1_c12b_undo_restores_the_value_and_the_run_does_not_move() {
         });
     t.pump();
     let run = t.runtime.snapshot().run.unwrap();
-    assert_eq!(run.position, at(1, None));
+    assert_eq!(run.position, at("depth", None));
     assert_eq!(run.steps[0].value, None);
     // Next-empty runs forward from depth: width is not revisited by itself.
     t.press(2, 455_000);
     a.clock.advance(500);
     t.wake();
-    assert_eq!(t.runtime.snapshot().run.unwrap().position, at(2, None));
+    assert_eq!(
+        t.runtime.snapshot().run.unwrap().position,
+        at("height", None)
+    );
     assert_eq!(stored(&a, item, "width"), None);
 }
 
@@ -220,9 +232,9 @@ fn mt1_c12c_measure_type_and_set_steps_never_merge_and_edits_still_do() {
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
     t.press(1, 1_000_000);
-    t.runtime.type_value(id, 1, None, "45,5").unwrap();
-    t.runtime.choose(id, 3, None).unwrap();
-    t.runtime.answer_count(id, 3, 2).unwrap();
+    t.runtime.type_value(id, "depth", None, "45,5").unwrap();
+    t.runtime.choose(id, "extension_lengths", None).unwrap();
+    t.runtime.answer_count(id, "extension_lengths", 2).unwrap();
     let mut labels = Vec::new();
     for _ in 0..3 {
         labels.push(a.history().state(session).undo.unwrap());
@@ -250,8 +262,13 @@ fn mt1_c13a_a_list_takes_one_entry_per_press_then_moves_on() {
     put(&a, item, "extensions", json!(3));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    let run = t.runtime.choose(id, 3, None).unwrap().run.unwrap();
-    assert_eq!(run.position, at(3, Some(1)));
+    let run = t
+        .runtime
+        .choose(id, "extension_lengths", None)
+        .unwrap()
+        .run
+        .unwrap();
+    assert_eq!(run.position, at("extension_lengths", Some(1)));
     for (uuid, expected) in [
         (1, json!(["60"])),
         (2, json!(["60", "60"])),
@@ -275,8 +292,13 @@ fn mt1_c13b_choosing_past_the_first_missing_entry_chooses_it() {
     put(&a, item, "extension_lengths", json!(["60"]));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    let run = t.runtime.choose(id, 3, Some(3)).unwrap().run.unwrap();
-    assert_eq!(run.position, at(3, Some(2)));
+    let run = t
+        .runtime
+        .choose(id, "extension_lengths", Some(3))
+        .unwrap()
+        .run
+        .unwrap();
+    assert_eq!(run.position, at("extension_lengths", Some(2)));
     t.press(1, 700_000);
     assert_eq!(
         stored(&a, item, "extension_lengths"),
@@ -292,7 +314,9 @@ fn mt1_b1_1_a_typed_list_value_fills_the_first_missing_entry() {
     put(&a, item, "extension_lengths", json!(["60"]));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    t.runtime.type_value(id, 3, None, "70").unwrap();
+    t.runtime
+        .type_value(id, "extension_lengths", None, "70")
+        .unwrap();
     assert_eq!(
         stored(&a, item, "extension_lengths"),
         Some(json!(["60", "70"]))
@@ -304,7 +328,9 @@ fn mt1_b1_1_a_typed_list_value_fills_the_first_missing_entry() {
     put(&a, item, "extension_lengths", json!(["60"]));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    t.runtime.type_value(id, 3, Some(3), "71").unwrap();
+    t.runtime
+        .type_value(id, "extension_lengths", Some(3), "71")
+        .unwrap();
     assert_eq!(
         stored(&a, item, "extension_lengths"),
         Some(json!(["60", "71"]))
@@ -318,7 +344,7 @@ fn mt1_c13c_choosing_a_stored_entry_replaces_only_it() {
     put(&a, item, "extension_lengths", json!(["60", "61", "62"]));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    t.runtime.choose(id, 3, Some(2)).unwrap();
+    t.runtime.choose(id, "extension_lengths", Some(2)).unwrap();
     t.press(1, 700_000);
     assert_eq!(
         stored(&a, item, "extension_lengths"),
@@ -333,7 +359,14 @@ fn mt1_c13d_entries_beyond_the_count_are_shown_and_kept() {
     put(&a, item, "extension_lengths", json!(["60", "61", "62"]));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    let step = t.runtime.choose(id, 3, None).unwrap().run.unwrap().steps[3].clone();
+    let step = t
+        .runtime
+        .choose(id, "extension_lengths", None)
+        .unwrap()
+        .run
+        .unwrap()
+        .steps[3]
+        .clone();
     assert!(psm_core::mechanisms::measuring::has_value(&step));
     assert_eq!(
         step.entries
@@ -363,7 +396,7 @@ fn mt1_c13e_the_current_list_keeps_the_count_it_read() {
     put(&a, item, "extensions", json!(2));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    t.runtime.choose(id, 3, None).unwrap();
+    t.runtime.choose(id, "extension_lengths", None).unwrap();
     assert_eq!(t.runtime.snapshot().run.unwrap().steps[3].count, Some(2));
     // Written elsewhere: the Properties write (session_actions' write path).
     t.runtime
@@ -383,7 +416,13 @@ fn mt1_c13e_the_current_list_keeps_the_count_it_read() {
     let run = t.runtime.snapshot().run.unwrap();
     assert_eq!(run.phase, Some(PhaseName::AtDone));
     assert_eq!(
-        t.runtime.choose(id, 3, None).unwrap().run.unwrap().steps[3].count,
+        t.runtime
+            .choose(id, "extension_lengths", None)
+            .unwrap()
+            .run
+            .unwrap()
+            .steps[3]
+            .count,
         Some(4)
     );
 }
@@ -394,9 +433,14 @@ fn mt1_c14a_a_stored_list_supplies_the_count() {
     put(&a, item, "extension_lengths", json!(["60", "61"]));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    let run = t.runtime.choose(id, 3, None).unwrap().run.unwrap();
+    let run = t
+        .runtime
+        .choose(id, "extension_lengths", None)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(run.phase, Some(PhaseName::Ready));
-    assert_eq!(run.position, at(3, Some(1)));
+    assert_eq!(run.position, at("extension_lengths", Some(1)));
     assert_eq!(run.steps[3].count, Some(2));
 }
 
@@ -405,10 +449,15 @@ fn mt1_c14b_the_answer_is_written_to_the_count_field() {
     let (a, t, session, item) = configured();
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    t.runtime.choose(id, 3, None).unwrap();
-    let run = t.runtime.answer_count(id, 3, 3).unwrap().run.unwrap();
+    t.runtime.choose(id, "extension_lengths", None).unwrap();
+    let run = t
+        .runtime
+        .answer_count(id, "extension_lengths", 3)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(run.phase, Some(PhaseName::Ready));
-    assert_eq!(run.position, at(3, Some(1)));
+    assert_eq!(run.position, at("extension_lengths", Some(1)));
     assert_eq!(stored(&a, item, "extensions"), Some(json!(3)));
     assert_eq!(
         a.history().state(session).undo.as_deref(),
@@ -420,10 +469,15 @@ fn mt1_c14b_the_answer_is_written_to_the_count_field() {
 fn mt1_c14c_without_a_count_field_the_answer_stays_in_the_run() {
     let (a, t, session, item) = table();
     let id = open(&t, session);
-    t.runtime.choose(id, 3, None).unwrap();
-    let run = t.runtime.answer_count(id, 3, 2).unwrap().run.unwrap();
+    t.runtime.choose(id, "extension_lengths", None).unwrap();
+    let run = t
+        .runtime
+        .answer_count(id, "extension_lengths", 2)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(run.phase, Some(PhaseName::Ready));
-    assert_eq!(run.position, at(3, Some(1)));
+    assert_eq!(run.position, at("extension_lengths", Some(1)));
     assert_eq!(run.steps[3].count, Some(2));
     assert!(
         a.attributes(Some("shopify"))
@@ -439,8 +493,13 @@ fn mt1_c14d_zero_finishes_the_step_and_out_of_range_answers_change_nothing() {
     let (a, t, session, item) = configured();
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    t.runtime.choose(id, 3, None).unwrap();
-    let run = t.runtime.answer_count(id, 3, 0).unwrap().run.unwrap();
+    t.runtime.choose(id, "extension_lengths", None).unwrap();
+    let run = t
+        .runtime
+        .answer_count(id, "extension_lengths", 0)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(run.steps[3].count, Some(0));
     assert!(psm_core::mechanisms::measuring::has_value(&run.steps[3]));
     assert_eq!(run.phase, Some(PhaseName::AtDone));
@@ -451,11 +510,14 @@ fn mt1_c14d_zero_finishes_the_step_and_out_of_range_answers_change_nothing() {
     limits(&a, "extensions", json!({"min": "0", "max": "5"}));
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
-    t.runtime.choose(id, 3, None).unwrap();
+    t.runtime.choose(id, "extension_lengths", None).unwrap();
     let rev = t.runtime.snapshot().rev;
     let history = a.history().state(session);
     for count in [100, 6] {
-        let error = t.runtime.answer_count(id, 3, count).unwrap_err();
+        let error = t
+            .runtime
+            .answer_count(id, "extension_lengths", count)
+            .unwrap_err();
         assert_eq!(error.code(), "invalid_number", "{count}");
     }
     assert_eq!(t.runtime.snapshot().rev, rev);

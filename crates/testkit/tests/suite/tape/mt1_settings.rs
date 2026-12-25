@@ -32,8 +32,8 @@ fn mt1_c16a_rebuild_keeps_the_run_and_writes_through_new_handles() {
     assert!(!Arc::ptr_eq(&old_store, &new_store));
     let after = t.runtime.snapshot().run.unwrap();
     assert_eq!(
-        (after.run_id, after.page, after.position),
-        (before.run_id, before.page, before.position)
+        (after.run_id, after.page, after.position.clone()),
+        (before.run_id, before.page, before.position.clone())
     );
     // The whole run, its steps and values included, is the one before the rebuild.
     assert_eq!(after, before);
@@ -116,7 +116,11 @@ fn mt1_c16c_no_tape_still_allows_typed_measurements() {
         .run
         .unwrap()
         .run_id;
-    let run = runtime.type_value(id, 0, None, "88").unwrap().run.unwrap();
+    let run = runtime
+        .type_value(id, "width", None, "88")
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(run.page, Page::Dimensions);
     assert_eq!(
         a.attributes(Some("shopify"))
@@ -262,14 +266,14 @@ fn mt1_c18a_every_run_change_emits_one_whole_increasing_snapshot() {
     a.clock.advance(500);
     t.wake();
     t.press(2, 600_000);
-    t.runtime.choose(id, 0, None).unwrap();
+    t.runtime.choose(id, "width", None).unwrap();
     t.runtime.done(id).unwrap();
     let snapshots = t
         .events()
         .into_iter()
         .filter_map(|e| {
             if let psm_core::events::AppEvent::MeasuringChanged { snapshot } = e {
-                Some(snapshot)
+                Some(*snapshot)
             } else {
                 None
             }

@@ -12,6 +12,7 @@ pub fn error_code(error: &Error) -> (u16, &'static str) {
         Error::NotFound(_) => (404, "not_found"),
         Error::SessionChanged => (409, "session_changed"),
         Error::RunChanged => (409, "run_changed"),
+        Error::StepGone => (409, "step_gone"),
         Error::InvalidNumber => (400, "invalid_number"),
         Error::NothingToMeasure => (409, "nothing_to_measure"),
         Error::ShotFilled => (409, "shot_filled"),

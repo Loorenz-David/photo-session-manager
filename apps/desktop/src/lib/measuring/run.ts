@@ -5,20 +5,22 @@
  * and the Mac's answer (the snapshot) replaces the prediction. Pure functions, mirrors of
  * `crates/core/src/mechanisms/measuring.rs` (`typed_number`, `has_value`, `next_empty`, `first_empty`) and of the
  * service's `choose`, `type_value`, `answer_count`, `back_to_properties` and `start_over`.
+ * DS11 (MC-MT17, MC-MT18): a step is its attribute key. The list itself comes only from the Mac: a value on a step that
+ * chooses the set (`chooses_set`) is shown on that step and the run waits there for the answer.
  */
 import type { Predicted } from '@/lib/instant/pending';
 import type { RunView } from '@/services/measuring';
 
 type Step = RunView['steps'][number];
 type Entry = NonNullable<Step['entries']>[number];
-/** A place in the run: a step, and for a list step its entry (1-based). */
-export type Position = { step: number; entry: number | null };
+/** A place in the run: a step's attribute key, and for a list step its entry (1-based). */
+export type Position = { key: string; entry: number | null };
 
 /** One action of the run, as the lane carries it. */
 export type RunAction =
-  | { kind: 'choose'; step: number; entry: number | null }
-  | { kind: 'type'; step: number; entry: number | null; text: string }
-  | { kind: 'count'; step: number; count: number }
+  | { kind: 'choose'; key: string; entry: number | null }
+  | { kind: 'type'; key: string; entry: number | null; text: string }
+  | { kind: 'count'; key: string; count: number }
   | { kind: 'continue' }
   | { kind: 'back' }
   | { kind: 'done' }
@@ -60,33 +62,38 @@ function firstMissing(step: Step): number | null {
   return (step.entries ?? []).find(entry => !entry.beyond_count && entry.value == null)?.index ?? null;
 }
 
-/** The place to stand on a step entered as an empty one: a list step's first missing entry. */
-function entering(steps: readonly Step[], index: number): Position {
-  const step = steps[index];
-  return { step: index, entry: step.kind === 'decimal_list' ? firstMissing(step) : null };
+/** Where to stand on `step` when it is empty (a list step: its first missing entry); `null` when it is not. */
+function emptyTarget(step: Step): Position | null {
+  if (!step.available || hasValue(step)) return null;
+  return { key: step.key, entry: step.kind === 'decimal_list' ? firstMissing(step) : null };
 }
 
-/**
- * MC-MT7 next empty after `position` (forward only, no wrap): first the later missing entries of its own list step,
- * then the first later available step without a value. `null`: none (Done).
- */
-export function nextEmpty(steps: readonly Step[], position: Position): Position | null {
-  const own = steps[position.step];
-  if (own && own.available && own.kind === 'decimal_list' && own.count != null) {
-    const after = position.entry ?? 0;
-    const entry = (own.entries ?? []).find(e => e.index > after && e.index <= own.count! && e.value == null);
-    if (entry) return { step: position.step, entry: entry.index };
-  }
-  for (let index = position.step + 1; index < steps.length; index += 1) {
-    if (steps[index].available && !hasValue(steps[index])) return entering(steps, index);
+/** The first of `steps` that is empty. */
+export function firstEmpty(steps: readonly Step[]): Position | null {
+  for (const step of steps) {
+    const target = emptyTarget(step);
+    if (target) return target;
   }
   return null;
 }
 
-/** MC-MT7: on entering Dimensions, the first available step without a value from the top (`null`: Done). */
-export function firstEmpty(steps: readonly Step[]): Position | null {
-  const index = steps.findIndex(step => step.available && !hasValue(step));
-  return index < 0 ? null : entering(steps, index);
+/**
+ * MC-MT7 and MC-MT18 next empty after `position`: the later missing entries of its own list step, then the first later
+ * empty step (no wrap), then the first step that joined late. From a step reached as a late one: its own list, then only
+ * the other late ones. `null`: none (Done).
+ */
+export function nextEmpty(steps: readonly Step[], position: Position): Position | null {
+  const at = steps.findIndex(step => step.key === position.key);
+  if (at < 0) return null;
+  const own = steps[at];
+  if (own.available && own.kind === 'decimal_list' && own.count != null) {
+    const after = position.entry ?? 0;
+    const entry = (own.entries ?? []).find(e => e.index > after && e.index <= own.count! && e.value == null);
+    if (entry) return { key: own.key, entry: entry.index };
+  }
+  const late = steps.filter(step => step.late);
+  if (own.late) return firstEmpty(late.filter(step => step !== own));
+  return firstEmpty(steps.slice(at + 1)) ?? firstEmpty(late);
 }
 
 /** The list step's entries for `count` targets and the stored values `values` (MC-MT8: contiguous, extras beyond). */
@@ -102,32 +109,53 @@ function withSteps(run: RunView, steps: Step[]): RunView {
   return { ...run, steps: measured, empty_count: measured.filter(step => step.available && !hasValue(step)).length };
 }
 
+/** The run without the late marks of the steps `keys` (MC-MT18: chosen by hand, left by hand or entered going forward). */
+function notLate(run: RunView, ...keys: (string | undefined)[]): RunView {
+  if (!run.steps.some(step => step.late && keys.includes(step.key))) return run;
+  return { ...run, steps: run.steps.map(step => (step.late && keys.includes(step.key) ? { ...step, late: false } : step)) };
+}
+
 /** The service's `enter`: stand on `position` (Done when none); a list step of unknown count asks for it. */
 function enter(run: RunView, position: Position | null): RunView {
   if (position === null) return { ...run, phase: 'at_done', position: null };
-  const step = run.steps[position.step];
-  const asking = step.kind === 'decimal_list' && step.count == null;
-  return { ...run, phase: asking ? 'asking_count' : 'ready', position: { step: position.step, entry: position.entry } };
+  const step = run.steps.find(s => s.key === position.key);
+  const asking = step?.kind === 'decimal_list' && step.count == null;
+  return { ...run, phase: asking ? 'asking_count' : 'ready', position: { key: position.key, entry: position.entry } };
 }
 
-/** The service's `choose`: where choosing `step` (`entry`) stands, or why it is refused. */
-function chosen(run: RunView, step: number, entry: number | null): Predicted<RunView> {
+/** On from `from` by the next empty rule; a step entered going forward is no longer late. */
+function goOn(run: RunView, from: Position): RunView {
+  const next = nextEmpty(run.steps, from);
+  const place = (key: string) => run.steps.findIndex(step => step.key === key);
+  const forward = next !== null && next.key !== from.key && !run.steps[place(from.key)]?.late && place(next.key) > place(from.key);
+  return enter(forward ? notLate(run, next.key) : run, next);
+}
+
+/** The service's `choose`: where choosing the step `key` (`entry`) stands, or why it is refused. */
+function chosen(run: RunView, key: string, entry: number | null, byHand = true): Predicted<RunView> {
   if (run.page !== 'dimensions') return { refused: 'invalid_value' };
-  const target = run.steps[step];
-  if (!target || !target.available) return { refused: 'invalid_value' };
-  if (target.kind !== 'decimal_list') return { view: enter(run, { step, entry: null }) };
+  const target = run.steps.find(step => step.key === key);
+  if (!target) return { refused: 'step_gone' };
+  if (!target.available) return { refused: 'invalid_value' };
+  const at = byHand ? notLate(run, run.position?.key, key) : run;
+  if (target.kind !== 'decimal_list') return { view: enter(at, { key, entry: null }) };
   const requested = entry === null ? null : Math.max(1, entry);
-  if (target.count == null) return { view: enter(run, { step, entry: requested }) };
+  if (target.count == null) return { view: enter(at, { key, entry: requested }) };
   // No gaps (MC-MT8): an entry past the first missing one chooses the first missing one.
   const missing = firstMissing(target);
   const wanted = requested ?? missing ?? 1;
-  return { view: enter(run, { step, entry: missing === null ? wanted : Math.min(wanted, missing) }) };
+  return { view: enter(at, { key, entry: missing === null ? wanted : Math.min(wanted, missing) }) };
+}
+
+/** Whether `step` holds a value to clear (a list counts with one entry). */
+function holdsValue(step: Step): boolean {
+  return step.available && (step.value != null || (step.entries ?? []).some(entry => entry.value != null));
 }
 
 /** `value` written to `position` (a single step's value, or a list entry replaced or appended). */
 function written(run: RunView, position: Position, value: string): RunView {
   const steps = run.steps.map(step => {
-    if (step.index !== run.steps[position.step].index) return step;
+    if (step.key !== position.key) return step;
     if (step.kind !== 'decimal_list') return { ...step, value };
     const values = (step.entries ?? []).filter(entry => !entry.beyond_count || entry.value != null).map(entry => entry.value);
     const at = (position.entry ?? 1) - 1;
@@ -143,48 +171,55 @@ function written(run: RunView, position: Position, value: string): RunView {
 /**
  * The run as the Mac will answer `action` on `run` (D31: shown at the tap, replaced by the answer), or the code it would
  * refuse with. A typed value shows in its row and the run moves on by MC-MT7's next empty; a count answer opens the
- * first missing entry; Start over empties every dimension and stands on the first step. `continue` and `done` are
- * left to the answer (Continue reads the guide again; Done closes the run).
+ * first missing entry; Start over empties every dimension and stands on the first step. Where the value may change the
+ * list (`chooses_set`, MC-MT18) the value shows and the run stays where it is: the list is the Mac's to say. `continue`
+ * and `done` are left to the answer (Continue reads the guide again; Done closes the run).
  */
 export function predictRun(run: RunView, action: RunAction): Predicted<RunView> {
   switch (action.kind) {
     case 'choose':
-      return chosen(run, action.step, action.entry);
+      return chosen(run, action.key, action.entry);
     case 'type': {
       const value = typedNumber(action.text);
       if (value === null) return { refused: 'invalid_number' };
-      const at = chosen(run, action.step, action.entry);
+      const at = chosen(run, action.key, action.entry, run.position?.key !== action.key);
       if ('refused' in at) return at;
-      const position = at.view.position;
-      if (!position || at.view.phase === 'asking_count') return { refused: 'count_needed' };
-      const after = written(at.view, { step: position.step, entry: position.entry ?? null }, value);
-      return { view: enter(after, nextEmpty(after.steps, { step: position.step, entry: position.entry ?? null })) };
+      if (!at.view.position || at.view.phase === 'asking_count') return { refused: 'count_needed' };
+      const position = { key: at.view.position.key, entry: at.view.position.entry ?? null };
+      const after = written(at.view, position, value);
+      if (after.steps.some(step => step.key === action.key && step.chooses_set)) return { view: { ...after, phase: 'reviewing' } };
+      return { view: goOn(after, position) };
     }
     case 'count': {
-      const { step, count } = action;
+      const { key, count } = action;
       if (!Number.isInteger(count) || count < 0 || count > MAX_COUNT) return { refused: 'invalid_number' };
-      if (run.phase !== 'asking_count' || run.position?.step !== step) return { refused: 'invalid_value' };
-      const target = run.steps[step];
+      if (run.page !== 'dimensions') return { refused: 'invalid_value' };
+      const target = run.steps.find(step => step.key === key);
+      if (!target) return { refused: 'step_gone' };
+      if (run.phase !== 'asking_count' || run.position?.key !== key) return { refused: 'invalid_value' };
       const values = (target.entries ?? []).map(entry => entry.value);
-      const counted = withSteps(run, run.steps.map((s, at) => (at === step ? { ...s, count, entries: entriesFor(count, values) } : s)));
-      const own = counted.steps[step];
-      if (count === 0 || hasValue(own)) return { view: enter(counted, nextEmpty(counted.steps, { step, entry: null })) };
-      return { view: { ...counted, phase: 'ready', position: { step, entry: firstMissing(own) ?? 1 } } };
+      const counted = withSteps(run, run.steps.map(step => (step === target ? { ...step, count, entries: entriesFor(count, values) } : step)));
+      const own = counted.steps.find(step => step.key === key)!;
+      // The question stays, with the number answered, until the Mac says which list follows.
+      if (own.chooses_set) return { view: counted };
+      if (count === 0 || hasValue(own)) return { view: goOn(counted, { key, entry: null }) };
+      return { view: { ...counted, phase: 'ready', position: { key, entry: firstMissing(own) ?? 1 } } };
     }
     case 'back':
       return { view: { ...run, page: 'properties', position: null } };
     case 'start_over': {
       if (run.page !== 'dimensions') return { refused: 'invalid_value' };
-      const any = run.steps.some(step => step.available && (step.value != null || (step.entries ?? []).some(entry => entry.value != null)));
-      if (!any) return { refused: 'invalid_value' };
+      if (!run.steps.some(holdsValue)) return { refused: 'invalid_value' };
       // Every dimension cleared (lists to no entries); the run's own count answers forgotten, a count field kept.
       const cleared = withSteps(run, run.steps.map(step => {
-        if (!step.available) return step;
-        if (step.kind !== 'decimal_list') return { ...step, value: null };
+        if (!step.available) return { ...step, late: false };
+        if (step.kind !== 'decimal_list') return { ...step, late: false, value: null };
         const count = step.count_key ? step.count ?? null : null;
-        return { ...step, count, entries: entriesFor(count, []) };
+        return { ...step, late: false, count, entries: entriesFor(count, []) };
       }));
-      return { view: enter({ ...cleared, last_write: null, notice: null }, firstEmpty(cleared.steps)) };
+      const after = { ...cleared, last_write: null, notice: null };
+      if (run.steps.some(step => step.chooses_set && holdsValue(step))) return { view: after };
+      return { view: enter(after, firstEmpty(after.steps)) };
     }
     case 'continue':
     case 'done':

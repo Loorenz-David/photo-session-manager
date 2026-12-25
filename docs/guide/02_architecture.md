@@ -3544,7 +3544,25 @@ the last event) and `forget()` (`clear_peripherals`) unless a peer is connected.
 
 `TapePort` receives status, candidate, sync, battery and measurement events. `TapeService` owns duplicate memory and the sync window, and produces live or stored readings. `MeasuringRuntime` lives outside `App`, so its run survives an `App` rebuild. Each action resolves the current `AppHandles`; its observer only queues session events for the next pump. The runtime's pump handles tape and session events, and wake closes deadlines and reapplies Health after a rebuild. `MeasuringService` owns the run's page, position, notices and revisioned whole snapshot. Tauri emits whole `measuring_changed`, `tape_changed` and `tape_candidates_changed` payloads; the window bridge keeps the highest measuring revision.
 
-A list count with no valid count field comes from the answer held for that step in the open run, then the stored list length when it has entries (10I §Corrections 4). The current step freezes its count for that visit.
+A list count with no valid count field comes from the answer held for that field in the open run (it survives the field leaving the list and coming back), then the stored list length when it has entries (10I §Corrections 4). The current step freezes its count for that visit.
+
+**Steps by field, the set chosen again (DS11, 10I MC-MT17, MC-MT18).** A step **is its attribute key**: `Position`,
+`last_write`, the kept count answers and `choose` / `type` / `count` (Mac commands, phone routes, `RunAction`) all name
+the key; `StepView.index` is display only. `mechanisms::measuring::measuring_fields` gives one step per writable field of
+the Original and every set's additions, `ordered_steps` puts the fields the sets' conditions read (or whose count field
+they read) first, in guide order, then the rest; a condition field the set in use leaves out keeps its step, without a
+drawing highlight. `MeasuringService::build` reads the guide, the sets and the set in use (`current_shot::template_of`,
+the one resolver) from the stored values; `relist` runs it at the start of every action, reading and wake and again after
+each write (`write`, `answer_count`, `start_over`), so `rule_id`, steps and position in one snapshot come from one
+rebuild. `Run.built` / `Run.shown` are kept only to compare: `drawings_rev` rises once per handled input when the set, the
+effective guide or the order changed (log `measuring.steps_changed`). A step that joins the list above the run's place is
+marked `late` and visited after the steps ahead (`next_empty`); one skipped by hand is not. When a rebuild moves what
+comes next, the run is held 500 ms (`steps_changed_until`): a press inside it writes nothing and gives the notice
+`steps_changed`. A key that is not listed is refused `step_gone` (409 on the phone; also an old page's message with only a
+number). `StepView.chooses_set` tells the screens that a value there may change the list. `KeptViews::item_changed` emits
+the internal `AppEvent::ItemValuesChanged { item_id }` for every value written outside the run (the product form, an
+accepted suggestion); the run's `Observer` queues it, `ResearchChanged` and `SessionChanged` (an undo), and the worker
+rebuilds the list.
 
 **Opening page, the item's drawing, drawings refresh, run ids (UCf, 10I §Corrections 11–13).** Only arming reads the
 page: `MeasureCtx.needs_properties` (was `has_properties`) is the closure `with_ctx` builds over
@@ -3587,8 +3605,8 @@ drawing kept until the next has loaded; all the view's placed lines drawn over i
 with its value; a step with no line and Done show the first view's drawing whole; a view with no ready example says
 "No drawing for this view yet — make one in Settings › Views"; zoomed with `lib/measuring/zoom.ts` `zoomToLine`, the
 design's context box, shared with the phone), the ⋯ menu (`TapeMenu`, `qk.tape()`; on Dimensions "Start over…", a
-confirm, then `measuring_start_over`: `MeasuringService::start_over` clears every dimension of the run's guide and the
-run's kept count answers as one "Start over" history step through `AttributesService::clear_values`, the run on its first
+confirm, then `measuring_start_over`: `MeasuringService::start_over` clears every dimension listed at that moment and their
+kept count answers (a field the set in use hides keeps its value, DS11) as one "Start over" history step through `AttributesService::clear_values`, the run on its first
 step; the phone's route is `POST /measuring/start_over`). Keep as guide is gone from the dimension cards (MTC2, 10I
 §Corrections 1); kept reference drawings stay in the database. `lib/measuring/typing.ts` types `last_write` in at 60 ms
 a digit once per `rev`, shared by the card and the drawing's line; `useNotice` shows each `notice.id` once for 1.6 s where

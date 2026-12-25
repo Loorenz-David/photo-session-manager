@@ -68,7 +68,7 @@ async function host() {
 }
 const send = (snapshot: ReturnType<typeof snapshotOf>) => act(() => emitMeasuring(snapshot));
 
-const DIMENSIONS = { page: 'dimensions' as const, phase: 'ready' as const, position: { step: 0, entry: null }, steps: [stepOf({ index: 0, label: 'Width' })], empty_count: 1 };
+const DIMENSIONS = { page: 'dimensions' as const, phase: 'ready' as const, position: { key: 'width', entry: null }, steps: [stepOf({ index: 0, label: 'Width' })], empty_count: 1 };
 
 describe('MT2·C2 the popup host and its header', () => {
   it('mt2_c2a_the_popup_follows_the_macs_view_of_the_run', async () => {

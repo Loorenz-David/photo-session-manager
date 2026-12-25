@@ -60,7 +60,7 @@ export function PhoneCard({ measure, run, step, entry, n, total, typed, notice, 
     current.current = '';
     setText('');
     setEditing(false);
-    measure.lane({ kind: 'type', step: step.index, entry, text: value });
+    measure.lane({ kind: 'type', key: step.key, entry, text: value });
     return true;
   };
   useEffect(() => {
@@ -117,7 +117,7 @@ function CountQuestion({ measure, step }: { measure: Measure; step: MeasuringSte
     if (!changed.current && sent.current === n) return;
     changed.current = false;
     sent.current = n;
-    measure.lane({ kind: 'count', step: step.index, count: n });
+    measure.lane({ kind: 'count', key: step.key, count: n });
   };
   const nudge = (by: number) => {
     const next = String(Math.min(MAX_COUNT, Math.max(0, (number(text) ?? 0) + by)));

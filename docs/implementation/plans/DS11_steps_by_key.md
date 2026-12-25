@@ -7,7 +7,7 @@ depends_on: [DS1_drawn_at]
 ---
 # DS11 — Steps by field (book `10I` MC-MT17, MC-MT18; rules 19, 20)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | codex | (session run by Claude Opus 5.6) all 8 criterion rows tested: 15 suite, 3 new core unit, 12 UI; `tape::` 188, clippy, fmt, build, typecheck, 2 700 UI tests green; workspace run 5 464 passed, 103 known camera/`ucn_settings_log` failures, each of the 13 modules green alone
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS1_drawn_at.md` reads APPROVED.)
 
@@ -80,6 +80,21 @@ action", "The measuring lane").
   write (C4).
 
 ## Review log
+
+- 2026-12-25 implement r1 (Claude Opus 5.6, launched as `codex`): Steps, position, last write, kept counts and the three
+  actions are addressed by attribute key in core, commands, phone routes and both screens; the list is built by
+  `measuring_fields` + `ordered_steps` and rebuilt with the set in use at the start of every input and after each write;
+  late marks, the 500 ms hold with `steps_changed`, `drawings_rev` once per input, Start over on the listed steps.
+  - **Re-derivations (old → new, book sentence):**
+    - `mt1_c7d` (renamed `…_shows_at_the_next_action`): a guide edit gave 4 steps until Back and Continue → 5 steps at the
+      next action, the position stays, `drawings_rev` 1 (A4; the E50 note on MC-MT7).
+    - `mt1_c10e`: a field deleted from the shop during a run gave the row's reason "Not in this item's form: add it with
+      Customize fields" → "This field is not in the shop" (MC-MT18: the list is built again for the press, so the guide's own
+      "missing" mark is current). Position, notice and "nothing written" are unchanged.
+    - Address only, outcome unchanged: `mt1_run` (others, incl. `mt1_c13e`), `mt1_writes`, `mt1_settings`, `mt3_phone`,
+      `mtc1_corrections`, `mtc2_start_over`, `mt1a_activity`, `ucf_opens`, `ucf_drawings`, `ds6_start`, `mt_tests`, and the
+      TypeScript `mt2_*`, `mtc2_*`, `mtc3_*`, `mt4_dimensions`, `ucf_drawings_rev`.
+  - Assumptions, deviations and the gate's full record: the handoff.
 
 ## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS11_steps_by_key_projection_r0.md`. Each entry takes the projection's recommended routing.

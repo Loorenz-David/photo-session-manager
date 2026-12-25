@@ -44,7 +44,7 @@ const STEPS = [
 ];
 let rev = 100;
 const at = (step: number | null, run: Partial<Run> = {}) => runOf({
-  page: 'dimensions', phase: step === null ? 'at_done' : 'ready', position: step === null ? null : { step, entry: null }, steps: STEPS, empty_count: 4, ...run,
+  page: 'dimensions', phase: step === null ? 'at_done' : 'ready', position: step === null ? null : { key: STEPS[step].key, entry: null }, steps: STEPS, empty_count: 4, ...run,
 }, ++rev);
 const move = (env: PhoneEnv, snapshot: MeasuringSnapshot) => env.socket().text({ type: 'measuring', ...snapshot });
 

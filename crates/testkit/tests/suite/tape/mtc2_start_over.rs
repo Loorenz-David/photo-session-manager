@@ -39,15 +39,24 @@ fn mtc2_c6a_start_over_clears_every_dimension_as_one_step() {
     let id = open(&t, session);
     t.runtime.continue_to_dimensions(id).unwrap();
     // A single field: Width 78.
-    t.runtime.type_value(id, 0, None, "78").unwrap();
+    t.runtime.type_value(id, "width", None, "78").unwrap();
     // The list without a count field: the run asks and keeps the answer (2), then 16 and 25.
-    let asking = t.runtime.choose(id, 3, None).unwrap().run.unwrap();
+    let asking = t
+        .runtime
+        .choose(id, "extension_lengths", None)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(asking.phase, Some(PhaseName::AskingCount));
-    t.runtime.answer_count(id, 3, 2).unwrap();
-    t.runtime.type_value(id, 3, Some(1), "16").unwrap();
-    t.runtime.type_value(id, 3, Some(2), "25").unwrap();
+    t.runtime.answer_count(id, "extension_lengths", 2).unwrap();
+    t.runtime
+        .type_value(id, "extension_lengths", Some(1), "16")
+        .unwrap();
+    t.runtime
+        .type_value(id, "extension_lengths", Some(2), "25")
+        .unwrap();
     // The run elsewhere than the first step.
-    t.runtime.choose(id, 2, None).unwrap();
+    t.runtime.choose(id, "height", None).unwrap();
     assert_eq!(stored(&a, item, "width"), Some(json!("78")));
     assert_eq!(
         stored(&a, item, "extension_lengths"),
@@ -69,12 +78,17 @@ fn mtc2_c6a_start_over_clears_every_dimension_as_one_step() {
     assert_eq!(
         run.position,
         Some(Position {
-            step: 0,
+            key: "width".into(),
             entry: None
         })
     );
     assert_eq!(run.steps[3].count, None);
-    let again = t.runtime.choose(id, 3, None).unwrap().run.unwrap();
+    let again = t
+        .runtime
+        .choose(id, "extension_lengths", None)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(again.phase, Some(PhaseName::AskingCount));
     // One history step, an edit for the activity signal.
     assert_eq!(undo_label(&a, session).as_deref(), Some("Start over"));
@@ -161,8 +175,8 @@ fn mtc2_c6b_phone_route_refuses_nothing_and_applies_a_request_id_once() {
     assert_eq!(undo_label(&a, session), undo_before);
 
     // Measured: the same request id twice is applied once (one history step).
-    t.runtime.type_value(id, 0, None, "78").unwrap();
-    t.runtime.type_value(id, 1, None, "40").unwrap();
+    t.runtime.type_value(id, "width", None, "78").unwrap();
+    t.runtime.type_value(id, "depth", None, "40").unwrap();
     let first = post(
         &phone,
         &token,
@@ -173,7 +187,7 @@ fn mtc2_c6b_phone_route_refuses_nothing_and_applies_a_request_id_once() {
     assert_eq!(first.0, 200, "{}", first.1);
     assert_eq!(
         first.1["measuring"]["run"]["position"],
-        json!({"step": 0, "entry": null})
+        json!({"key": "width", "entry": null})
     );
     let second = post(
         &phone,

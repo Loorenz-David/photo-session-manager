@@ -41,6 +41,12 @@ pub enum AppEvent {
     SessionChanged {
         session_id: i64,
     },
+    /// DS11 (book 10I MC-MT18), internal, sent to no screen: an item's attribute values, type or
+    /// identity were written. Such a write sends no `SessionChanged` (every screen would reload,
+    /// CR28 B1-1); the open measuring run hears this one and chooses its set again.
+    ItemValuesChanged {
+        item_id: i64,
+    },
     ActiveSessionChanged {
         session_id: Option<i64>,
     },
@@ -105,7 +111,8 @@ pub enum AppEvent {
         session_id: Option<i64>,
     },
     MeasuringChanged {
-        snapshot: crate::domain::measuring::MeasuringSnapshot,
+        /// Boxed: far larger than any other event.
+        snapshot: Box<crate::domain::measuring::MeasuringSnapshot>,
     },
     TapeChanged {
         state: crate::domain::tape::TapeState,

@@ -83,14 +83,17 @@ pub enum PhaseName {
     AtDone,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Where the run stands: the step's attribute key (MC-MT17: never its index, the list can change
+/// under a screen) and, for a list step, its entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Position {
-    pub step: u32,
+    pub key: String,
     pub entry: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepView {
+    /// The step's place in the list, for display only.
     pub index: u32,
     pub dimension_id: i64,
     pub key: String,
@@ -106,6 +109,14 @@ pub struct StepView {
     pub count_key: Option<String>,
     pub drawing: Option<StepDrawing>,
     pub measured: bool,
+    /// Its field, or its count field, is in a condition of the type's sets: a value here may
+    /// change the list, so a screen waits for the answer instead of guessing it.
+    #[serde(default)]
+    pub chooses_set: bool,
+    /// MC-MT18: it joined the list after the run had passed its place; visited at the end. On the
+    /// current step: the run reached it that way.
+    #[serde(default)]
+    pub late: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,7 +144,7 @@ pub struct StepDrawing {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LastWrite {
-    pub step: u32,
+    pub key: String,
     pub entry: Option<u32>,
     pub value: String,
     pub rev: u64,
@@ -157,6 +168,7 @@ pub enum NoticeCode {
     WriteFailed,
     Negative,
     OutOfLimits,
+    StepsChanged,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

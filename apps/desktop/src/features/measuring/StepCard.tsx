@@ -42,7 +42,7 @@ export function StepCard({ run, step, entry, n, total, typed, notice, flash, mov
         <CountQuestion runId={run.run_id} step={step} />
         {notice !== null && <div className="mt-card-notice" role="status">{notice}</div>}
       </>
-      : <TypeField run={run} step={step.index} entry={entry} flash={flash} />}
+      : <TypeField run={run} stepKey={step.key} entry={entry} flash={flash} />}
   </div>;
 }
 
@@ -51,7 +51,7 @@ export function StepCard({ run, step, entry, n, total, typed, notice, flash, mov
  * its row at once and the card moves on); the field clears at once. A text that is not a number of 0 or more stays in
  * the field, nothing is sent, and the notice slot says why.
  */
-function TypeField({ run, step, entry, flash }: { run: RunView; step: number; entry: number | null; flash: (text: string) => void }) {
+function TypeField({ run, stepKey, entry, flash }: { run: RunView; stepKey: string; entry: number | null; flash: (text: string) => void }) {
   const [text, setText] = useState('');
   const send = () => {
     if (text.trim() === '') return;
@@ -59,7 +59,7 @@ function TypeField({ run, step, entry, flash }: { run: RunView; step: number; en
       flash(INVALID_NUMBER);
       return;
     }
-    runLaneAction(run.run_id, { kind: 'type', step, entry, text });
+    runLaneAction(run.run_id, { kind: 'type', key: stepKey, entry, text });
     setText('');
   };
   return <div className="mt-card-foot">

@@ -72,6 +72,8 @@ impl EventSink for Observer {
         if matches!(
             event,
             AppEvent::SessionChanged { .. }
+                | AppEvent::ItemValuesChanged { .. }
+                | AppEvent::ResearchChanged { .. }
                 | AppEvent::ActiveSessionChanged { .. }
                 | AppEvent::IllustrationsChanged { .. }
                 | AppEvent::GuideExampleChanged { .. }
@@ -224,16 +226,18 @@ impl MeasuringRuntime {
         let before = holder.run.snapshot().rev;
         let answer = f(&mut holder.run, &ctx);
         self.follow_runs(holder);
-        let answer = answer?;
+        // Also after a refusal: a passed pause or a changed list may have moved the run first.
         for snapshot in holder.run.take_intermediate() {
-            h.events.emit(AppEvent::MeasuringChanged { snapshot });
+            h.events.emit(AppEvent::MeasuringChanged {
+                snapshot: Box::new(snapshot),
+            });
         }
         if holder.run.snapshot().rev != before {
             h.events.emit(AppEvent::MeasuringChanged {
-                snapshot: holder.run.snapshot(),
+                snapshot: Box::new(holder.run.snapshot()),
             });
         }
-        Ok(answer)
+        answer
     }
 
     fn health(&self, h: &AppHandles, holder: &mut Holder) {
@@ -318,8 +322,15 @@ impl MeasuringRuntime {
                 self.health(&h, holder);
                 result?;
             }
-            Input::App(AppEvent::SessionChanged { session_id }) => {
+            // DS11 (MC-MT18): the research and the writer announce their values as `ResearchChanged`.
+            Input::App(
+                AppEvent::SessionChanged { session_id } | AppEvent::ResearchChanged { session_id },
+            ) => {
                 self.with_ctx(holder, |run, ctx| run.session_changed(ctx, session_id))?;
+            }
+            // Every other value written: the product form, a decision, the shop's read, the type.
+            Input::App(AppEvent::ItemValuesChanged { item_id }) => {
+                self.with_ctx(holder, |run, ctx| run.item_changed(ctx, item_id))?;
             }
             Input::App(AppEvent::ActiveSessionChanged { session_id }) => {
                 self.with_ctx(holder, |run, ctx| run.active_changed(ctx, session_id))?;
@@ -374,25 +385,24 @@ impl MeasuringRuntime {
         let mut h = self.holder.lock().unwrap();
         self.with_ctx(&mut h, |run, ctx| run.back_to_properties(ctx, id))
     }
-    pub fn choose(&self, id: u64, step: u32, entry: Option<u32>) -> Result<MeasuringSnapshot> {
+    /// A step is named by its attribute key (DS11, 10I MC-MT17); one not listed is `step_gone`.
+    pub fn choose(&self, id: u64, key: &str, entry: Option<u32>) -> Result<MeasuringSnapshot> {
         let mut h = self.holder.lock().unwrap();
-        self.with_ctx(&mut h, |run, ctx| run.choose(ctx, id, step, entry))
+        self.with_ctx(&mut h, |run, ctx| run.choose(ctx, id, key, entry))
     }
     pub fn type_value(
         &self,
         id: u64,
-        step: u32,
+        key: &str,
         entry: Option<u32>,
         text: &str,
     ) -> Result<MeasuringSnapshot> {
         let mut h = self.holder.lock().unwrap();
-        self.with_ctx(&mut h, |run, ctx| {
-            run.type_value(ctx, id, step, entry, text)
-        })
+        self.with_ctx(&mut h, |run, ctx| run.type_value(ctx, id, key, entry, text))
     }
-    pub fn answer_count(&self, id: u64, step: u32, count: i64) -> Result<MeasuringSnapshot> {
+    pub fn answer_count(&self, id: u64, key: &str, count: i64) -> Result<MeasuringSnapshot> {
         let mut h = self.holder.lock().unwrap();
-        self.with_ctx(&mut h, |run, ctx| run.answer_count(ctx, id, step, count))
+        self.with_ctx(&mut h, |run, ctx| run.answer_count(ctx, id, key, count))
     }
     pub fn done(&self, id: u64) -> Result<MeasuringSnapshot> {
         let mut h = self.holder.lock().unwrap();

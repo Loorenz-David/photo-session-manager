@@ -46,7 +46,7 @@ describe('MTC2·C3 the not-measured mark', () => {
       stepOf({ index: 3, label: 'Leg gap', value: '139', measured: true }),
     ];
     // The current step is Height (measured); Depth is the one left empty.
-    await show(dims({ position: { step: 2, entry: null }, steps, empty_count: 1 }));
+    await show(dims({ position: { key: 'height', entry: null }, steps, empty_count: 1 }));
     const marked = rows().filter(row => row.querySelector('.mt-row-missing'));
     expect(marked).toHaveLength(1);
     expect(marked[0]).toHaveTextContent('Depth');
@@ -70,8 +70,8 @@ describe('MTC2·C6 Start over', () => {
   it('mtc2_c6c_start_over_asks_then_calls_once_and_the_first_step_is_the_card', async () => {
     const measured = [stepOf({ index: 0, label: 'Width', value: '78', measured: true }), stepOf({ index: 1, label: 'Depth' })];
     const cleared = [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })];
-    vi.mocked(measuringStartOver).mockImplementation(async () => dims({ position: { step: 0, entry: null }, steps: cleared, empty_count: 2 }));
-    await show(dims({ position: { step: 1, entry: null }, steps: measured, empty_count: 1 }));
+    vi.mocked(measuringStartOver).mockImplementation(async () => dims({ position: { key: 'width', entry: null }, steps: cleared, empty_count: 2 }));
+    await show(dims({ position: { key: 'depth', entry: null }, steps: measured, empty_count: 1 }));
     const menu = await openMenu();
     fireEvent.click(within(menu).getByRole('button', { name: 'Start over…' }));
     const confirm = await screen.findByRole('dialog', { name: 'Clear all dimensions and start from the first? You can undo it.' });
@@ -86,14 +86,14 @@ describe('MTC2·C6 Start over', () => {
   });
 
   it('mtc2_c6c_cancel_calls_nothing_and_with_nothing_measured_the_entry_is_disabled', async () => {
-    await show(dims({ position: { step: 1, entry: null }, steps: [stepOf({ index: 0, label: 'Width', value: '78', measured: true }), stepOf({ index: 1, label: 'Depth' })], empty_count: 1 }));
+    await show(dims({ position: { key: 'depth', entry: null }, steps: [stepOf({ index: 0, label: 'Width', value: '78', measured: true }), stepOf({ index: 1, label: 'Depth' })], empty_count: 1 }));
     fireEvent.click(within(await openMenu()).getByRole('button', { name: 'Start over…' }));
     const confirm = await screen.findByRole('dialog', { name: 'Clear all dimensions and start from the first? You can undo it.' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
     expect(measuringStartOver).not.toHaveBeenCalled();
     cleanup();
 
-    await show(dims({ position: { step: 0, entry: null }, steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })], empty_count: 2 }));
+    await show(dims({ position: { key: 'width', entry: null }, steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })], empty_count: 2 }));
     expect(within(await openMenu()).getByRole('button', { name: 'Start over…' })).toBeDisabled();
     cleanup();
 
@@ -129,17 +129,17 @@ describe('MTC2·C5 no duplicate keys', () => {
       stepOf({ index: 2, label: 'Depth', dimension_id: 103, drawing: { view_id: 2, view_name: 'Side', line_id: 3 } }),
     ];
     render(<><DimensionsStrip sessionId={7} /><MeasuringHost /></>);
-    await act(async () => { emitMeasuring(dims({ position: { step: 0, entry: null }, steps, empty_count: 3 })); });
+    await act(async () => { emitMeasuring(dims({ position: { key: 'width', entry: null }, steps, empty_count: 3 })); });
     // The popup is modal (the strip behind it is hidden from the accessibility tree): the cards by their class.
     await waitFor(() => expect(document.querySelectorAll('.dimension-card')).toHaveLength(4));
     // Measure one step: type Width.
     const written = steps.map((s, i) => (i === 0 ? { ...s, value: '121', measured: true } : s));
-    vi.mocked(measuringType).mockResolvedValue(dims({ phase: 'reviewing', position: { step: 0, entry: null }, steps: written, empty_count: 2,
-      last_write: { step: 0, entry: null, value: '121', rev: 0 } }));
+    vi.mocked(measuringType).mockResolvedValue(dims({ phase: 'reviewing', position: { key: 'width', entry: null }, steps: written, empty_count: 2,
+      last_write: { key: 'width', entry: null, value: '121', rev: 0 } }));
     const field = screen.getByRole('textbox', { name: 'Type a value in cm' });
     fireEvent.change(field, { target: { value: '121' } });
     await act(async () => { fireEvent.keyDown(field, { key: 'Enter' }); });
-    await act(async () => { emitMeasuring(dims({ position: { step: 1, entry: null }, steps: written, empty_count: 2 })); });
+    await act(async () => { emitMeasuring(dims({ position: { key: 'height', entry: null }, steps: written, empty_count: 2 })); });
     expect(measuringType).toHaveBeenCalledTimes(1);
     const same = errors.mock.calls.filter(call => call.some(part => String(part).includes('same key')));
     expect(same).toEqual([]);

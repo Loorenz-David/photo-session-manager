@@ -191,13 +191,13 @@ fn mt1_c18b_measuring_get_equals_the_latest_event() {
     call(
         &w,
         "measuring_choose",
-        json!({"runId": run, "step": 1, "entry": null}),
+        json!({"runId": run, "key": "depth", "entry": null}),
     )
     .unwrap();
     call(
         &w,
         "measuring_type",
-        json!({"runId": run, "step": 1, "entry": null, "text": "45"}),
+        json!({"runId": run, "key": "depth", "entry": null, "text": "45"}),
     )
     .unwrap();
     let changes = events
@@ -272,11 +272,11 @@ fn mt1_c20a_every_command_answers_its_type_and_is_registered() {
         ("measuring_back", json!({"runId": 1})),
         (
             "measuring_choose",
-            json!({"runId": 1, "step": 0, "entry": null}),
+            json!({"runId": 1, "key": "width", "entry": null}),
         ),
         (
             "measuring_count",
-            json!({"runId": 1, "step": 0, "count": 2}),
+            json!({"runId": 1, "key": "width", "count": 2}),
         ),
         ("measuring_done", json!({"runId": 1})),
         (
@@ -289,7 +289,7 @@ fn mt1_c20a_every_command_answers_its_type_and_is_registered() {
         ),
         (
             "measuring_type",
-            json!({"runId": 1, "step": 0, "entry": null, "text": "1"}),
+            json!({"runId": 1, "key": "width", "entry": null, "text": "1"}),
         ),
     ] {
         let error = call(&w, cmd, args).unwrap_err();
@@ -397,7 +397,7 @@ fn mt1_c20b_the_development_press_writes_live_and_a_stored_one_nothing() {
     assert_eq!(stored(store.as_ref(), item, "width"), Some(json!("121")));
     // Choose width again so a live press would rewrite it; a stored one must not.
     let run = runtime.snapshot().run.unwrap().run_id;
-    runtime.choose(run, 0, None).unwrap();
+    runtime.choose(run, "width", None).unwrap();
     call(
         &w,
         "tape_dev_press",

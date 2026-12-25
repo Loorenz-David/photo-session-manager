@@ -281,7 +281,7 @@ fn mtc1_c2a_stored_list_length_is_the_count() {
     let (a, t, session, item) = table();
     put(&a, item, "extension_lengths", json!(["16", "25"]));
     let run = t.runtime.open(View::Mac, session).unwrap().run.unwrap();
-    assert_eq!(run.position.unwrap().step, 0);
+    assert_eq!(run.position.unwrap().key, "width");
     assert_eq!(run.steps[3].count, Some(2));
     assert!(run.steps[3].measured);
     assert_eq!(run.empty_count, 3);
@@ -316,7 +316,12 @@ fn mtc1_c2b_answer_survives_step_changes_and_partial_list() {
         .unwrap()
         .run_id;
     t.runtime.continue_to_dimensions(id).unwrap();
-    let asking = t.runtime.choose(id, 3, None).unwrap().run.unwrap();
+    let asking = t
+        .runtime
+        .choose(id, "extension_lengths", None)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(
         asking.phase,
         Some(psm_core::domain::measuring::PhaseName::AskingCount)
@@ -325,11 +330,21 @@ fn mtc1_c2b_answer_survives_step_changes_and_partial_list() {
     assert_eq!(asking.steps[3].count, None);
     assert!(!asking.steps[3].measured);
     assert_eq!(asking.empty_count, 4);
-    let ready = t.runtime.answer_count(id, 3, 2).unwrap().run.unwrap();
+    let ready = t
+        .runtime
+        .answer_count(id, "extension_lengths", 2)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(ready.steps[3].count, Some(2));
     put(&a, item, "extension_lengths", json!(["16"]));
-    t.runtime.choose(id, 0, None).unwrap();
-    let returned = t.runtime.choose(id, 3, None).unwrap().run.unwrap();
+    t.runtime.choose(id, "width", None).unwrap();
+    let returned = t
+        .runtime
+        .choose(id, "extension_lengths", None)
+        .unwrap()
+        .run
+        .unwrap();
     assert_eq!(
         returned.phase,
         Some(psm_core::domain::measuring::PhaseName::Ready)
@@ -358,7 +373,7 @@ fn mtc1_c3_snapshot_marks_only_the_empty_step() {
         .events()
         .into_iter()
         .filter_map(|event| match event {
-            psm_core::events::AppEvent::MeasuringChanged { snapshot } => Some(snapshot),
+            psm_core::events::AppEvent::MeasuringChanged { snapshot } => Some(*snapshot),
             _ => None,
         })
         .next_back()
@@ -386,7 +401,7 @@ fn mtc1_c3_snapshot_marks_only_the_empty_step() {
             .await
             .unwrap();
         let _hello = socket.next().await.unwrap().unwrap();
-        t.runtime.choose(run.run_id, 1, None).unwrap();
+        t.runtime.choose(run.run_id, "depth", None).unwrap();
         let event = tokio::time::timeout(std::time::Duration::from_secs(3), async {
             loop {
                 let message = socket.next().await.unwrap().unwrap().into_text().unwrap();

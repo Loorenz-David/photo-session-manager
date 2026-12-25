@@ -7,7 +7,8 @@ type Step = Run['steps'][number];
 export function stepOf(partial: Partial<Step> & { index: number; label: string }): Step {
   return {
     dimension_id: 100 + partial.index, key: partial.label.toLowerCase().replace(/ /g, '_'), hint: null, required: false, kind: 'decimal',
-    available: true, reason: null, value: null, entries: null, count: null, count_key: null, drawing: null, measured: false, ...partial,
+    available: true, reason: null, value: null, entries: null, count: null, count_key: null, drawing: null, measured: false,
+    chooses_set: false, late: false, ...partial,
   };
 }
 

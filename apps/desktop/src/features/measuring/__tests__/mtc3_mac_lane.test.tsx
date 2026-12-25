@@ -31,10 +31,10 @@ const row = (name: string) => Array.from(document.querySelectorAll<HTMLButtonEle
 describe('MTC3·C3(c) instant in the Mac popup', () => {
   it('mtc3_c3c_a_chosen_row_and_a_typed_value_show_at_once_with_one_call_each', async () => {
     let answerChoose: () => void = () => undefined;
-    vi.mocked(measuringChoose).mockImplementation(() => new Promise(resolve => { answerChoose = () => resolve(dims({ steps: STEPS, position: { step: 1, entry: null }, empty_count: 3 })); }));
+    vi.mocked(measuringChoose).mockImplementation(() => new Promise(resolve => { answerChoose = () => resolve(dims({ steps: STEPS, position: { key: 'depth', entry: null }, empty_count: 3 })); }));
     vi.mocked(measuringType).mockImplementation(() => new Promise(() => undefined));
     render(<MeasuringHost />);
-    await act(async () => { emitMeasuring(dims({ steps: STEPS, position: { step: 0, entry: null }, empty_count: 3 })); });
+    await act(async () => { emitMeasuring(dims({ steps: STEPS, position: { key: 'width', entry: null }, empty_count: 3 })); });
     expect(cardName()).toBe('Width');
     // A row chosen: the card moves at the click.
     await act(async () => { fireEvent.click(row('Depth')); });
@@ -46,10 +46,10 @@ describe('MTC3·C3(c) instant in the Mac popup', () => {
     expect(row('Depth').querySelector('.mt-row-value')!.textContent).toBe('45.5 cm');
     expect(cardName()).toBe('Height');
     expect(screen.getByLabelText('Type a value in cm')).toHaveValue('');
-    expect(vi.mocked(measuringChoose).mock.calls).toEqual([[3, 1, null]]);
+    expect(vi.mocked(measuringChoose).mock.calls).toEqual([[3, 'depth', null]]);
     // Sent in order (MTC3 tidy-up): the type leaves when the choose has answered.
     expect(vi.mocked(measuringType).mock.calls).toEqual([]);
     await act(async () => { answerChoose(); });
-    expect(vi.mocked(measuringType).mock.calls).toEqual([[3, 1, null, '45,5']]);
+    expect(vi.mocked(measuringType).mock.calls).toEqual([[3, 'depth', null, '45,5']]);
   });
 });

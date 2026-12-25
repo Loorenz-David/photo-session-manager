@@ -32,7 +32,7 @@ export function CountQuestion({ runId, step }: { runId: number; step: Step }) {
     const n = number(value);
     if (n === null || (!always && !changed.current)) return;
     changed.current = false;
-    runLaneAction(runId, { kind: 'count', step: step.index, count: n });
+    runLaneAction(runId, { kind: 'count', key: step.key, count: n });
   };
   const nudge = (by: number) => {
     const next = Math.min(MAX_COUNT, Math.max(0, (number(text) ?? 0) + by));

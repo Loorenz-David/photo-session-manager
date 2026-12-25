@@ -61,23 +61,29 @@ pub(crate) struct Open {
 pub(crate) struct Run {
     run_id: u64,
 }
+/// DS11 (10I MC-MT17): a step is named by its attribute key. A body without one (an old open page
+/// sends only the step's number) names no step of the list, so it is refused `step_gone`.
+fn step_key(key: Option<&str>) -> &str {
+    key.unwrap_or_default()
+}
+
 #[derive(Deserialize)]
 pub(crate) struct Choose {
     run_id: u64,
-    step: u32,
+    key: Option<String>,
     entry: Option<u32>,
 }
 #[derive(Deserialize)]
 pub(crate) struct Type {
     run_id: u64,
-    step: u32,
+    key: Option<String>,
     entry: Option<u32>,
     text: String,
 }
 #[derive(Deserialize)]
 pub(crate) struct Count {
     run_id: u64,
-    step: u32,
+    key: Option<String>,
     count: i64,
 }
 #[derive(Deserialize)]
@@ -210,7 +216,7 @@ pub(crate) async fn choose(
         Some("measuring.choose"),
         move |_, _, _| {
             let b: Choose = body(&bytes)?;
-            Ok(json!({"measuring": rt?.choose(b.run_id, b.step, b.entry)?}))
+            Ok(json!({"measuring": rt?.choose(b.run_id, step_key(b.key.as_deref()), b.entry)?}))
         },
     )
     .await
@@ -230,7 +236,7 @@ pub(crate) async fn r#type(
         Some("measuring.type"),
         move |_, _, _| {
             let b: Type = body(&bytes)?;
-            Ok(json!({"measuring": rt?.type_value(b.run_id, b.step, b.entry, &b.text)?}))
+            Ok(json!({"measuring": rt?.type_value(b.run_id, step_key(b.key.as_deref()), b.entry, &b.text)?}))
         },
     )
     .await
@@ -250,7 +256,7 @@ pub(crate) async fn count(
         Some("measuring.count"),
         move |_, _, _| {
             let b: Count = body(&bytes)?;
-            Ok(json!({"measuring": rt?.answer_count(b.run_id, b.step, b.count)?}))
+            Ok(json!({"measuring": rt?.answer_count(b.run_id, step_key(b.key.as_deref()), b.count)?}))
         },
     )
     .await

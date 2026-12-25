@@ -17,7 +17,7 @@ type Notice = { text: string | null; flash: (text: string) => void };
 
 /**
  * MT2·U2 (book 10I §The design "Dimensions", MC-MT7, MC-MT8, MC-MT11): the square drawing beside the list. The list holds
- * every step in guide order (a list step as one row per entry), the current one as a card, and ends in Done with its
+ * every step in the run's order, one per field (a list step as one row per entry), the current one as a card, and ends in Done with its
  * note. Choosing a row makes it current (retake); the list follows the current step but never moves while the person
  * scrolls it.
  */
@@ -31,17 +31,17 @@ export function DimensionsStep({ run: stored, notice }: { run: RunView; notice: 
   const typing = useTyping(run.last_write);
   const atDone = run.phase === 'at_done';
   const position = !atDone && run.position ? run.position : null;
-  const currentStep = position ? run.steps.find(step => step.index === position.step) ?? null : null;
+  const currentStep = position ? run.steps.find(step => step.key === position.key) ?? null : null;
   const currentEntry = position?.entry ?? null;
   const available = run.steps.filter(step => step.available);
   const total = available.length;
   const ordinal = (step: Step) => available.indexOf(step) + 1;
   // The typed-in value, for the step (entry) it was written to, while it types.
-  const typedFor = (step: number, entry: number | null) =>
-    typing && typing.typing && run.last_write && run.last_write.step === step && (run.last_write.entry ?? null) === entry ? typing.text : null;
+  const typedFor = (key: string, entry: number | null) =>
+    typing && typing.typing && run.last_write && run.last_write.key === key && (run.last_write.entry ?? null) === entry ? typing.text : null;
 
   // MC-MT11 + design: the card that appears after the popup opened plays the 0.5 s move.
-  const positionKey = atDone ? 'done' : position ? `${position.step}:${position.entry ?? ''}` : 'none';
+  const positionKey = atDone ? 'done' : position ? `${position.key}:${position.entry ?? ''}` : 'none';
   const firstKey = useRef(positionKey);
   const moved = positionKey !== firstKey.current;
 
@@ -83,22 +83,22 @@ export function DimensionsStep({ run: stored, notice }: { run: RunView; notice: 
   const done = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (atDone) done.current?.focus(); }, [atDone]);
 
-  const choose = (step: number, entry: number | null) => {
+  const choose = (key: string, entry: number | null) => {
     forced.current = true;
-    act({ kind: 'choose', step, entry });
+    act({ kind: 'choose', key, entry });
   };
 
   const here = currentStep ? { step: currentStep.index, entry: currentEntry } : null;
   const rows: ReactNode[] = [];
   for (const step of run.steps) {
     const number = step.available ? String(ordinal(step)) : '';
-    const isCurrent = currentStep?.index === step.index;
-    const card = (entry: number | null) => <StepCard key={`card-${step.index}-${entry ?? ''}`} run={run} step={step} entry={entry} n={ordinal(step)} total={total}
-      typed={typedFor(step.index, entry)} notice={notice.text} flash={notice.flash} moved={moved} />;
+    const isCurrent = currentStep?.key === step.key;
+    const card = (entry: number | null) => <StepCard key={`card-${step.key}-${entry ?? ''}`} run={run} step={step} entry={entry} n={ordinal(step)} total={total}
+      typed={typedFor(step.key, entry)} notice={notice.text} flash={notice.flash} moved={moved} />;
     const entries = step.kind === 'decimal_list' && step.entries && step.entries.length > 0 ? step.entries : null;
     if (!entries) {
-      rows.push(isCurrent ? card(null) : <Row key={`row-${step.index}`} number={number} name={step.label} value={step.value ?? null} step={step}
-        missing={step.available && !step.measured && passedRow(step.index, null, here, atDone)} onChoose={() => choose(step.index, null)} />);
+      rows.push(isCurrent ? card(null) : <Row key={`row-${step.key}`} number={number} name={step.label} value={step.value ?? null} step={step}
+        missing={step.available && !step.measured && passedRow(step.index, null, here, atDone)} onChoose={() => choose(step.key, null)} />);
       continue;
     }
     // A list step: its count question (when current without an entry), then one row per entry.
@@ -106,12 +106,12 @@ export function DimensionsStep({ run: stored, notice }: { run: RunView; notice: 
     entries.forEach((entry, at) => {
       const name = `${step.label} ${entry.index}`;
       if (isCurrent && currentEntry === entry.index) rows.push(card(entry.index));
-      else rows.push(<Row key={`row-${step.index}-${entry.index}`} number={at === 0 ? number : ''} name={name} value={entry.value ?? null} step={step}
-        beyond={entry.beyond_count} missing={step.available && !step.measured && !entry.beyond_count && entry.value == null && passedRow(step.index, entry.index, here, atDone)} onChoose={() => choose(step.index, entry.index)} />);
+      else rows.push(<Row key={`row-${step.key}-${entry.index}`} number={at === 0 ? number : ''} name={name} value={entry.value ?? null} step={step}
+        beyond={entry.beyond_count} missing={step.available && !step.measured && !entry.beyond_count && entry.value == null && passedRow(step.index, entry.index, here, atDone)} onChoose={() => choose(step.key, entry.index)} />);
     });
   }
 
-  const label = currentStep ? (typedFor(currentStep.index, currentEntry) ?? valueOf(currentStep, currentEntry)) : null;
+  const label = currentStep ? (typedFor(currentStep.key, currentEntry) ?? valueOf(currentStep, currentEntry)) : null;
   const doneText = atDone && notice.text !== null ? notice.text : doneNote(run.empty_count);
   return <div className="mt-dimensions">
     <StepDrawing run={run} step={currentStep} label={label} />

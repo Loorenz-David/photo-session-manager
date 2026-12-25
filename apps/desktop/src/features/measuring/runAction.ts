@@ -37,9 +37,9 @@ export function runAction(call: () => Promise<MeasuringSnapshot>): Promise<boole
 /** MTC3: one run action sent to the Mac's command (the lane's request id is not carried: the Mac's commands take none). */
 export function sendRunAction(runId: number, action: RunAction): Promise<MeasuringSnapshot> {
   switch (action.kind) {
-    case 'choose': return measuringChoose(runId, action.step, action.entry);
-    case 'type': return measuringType(runId, action.step, action.entry, action.text);
-    case 'count': return measuringCount(runId, action.step, action.count);
+    case 'choose': return measuringChoose(runId, action.key, action.entry);
+    case 'type': return measuringType(runId, action.key, action.entry, action.text);
+    case 'count': return measuringCount(runId, action.key, action.count);
     case 'continue': return measuringContinue(runId);
     case 'back': return measuringBack(runId);
     case 'done': return measuringDone(runId);

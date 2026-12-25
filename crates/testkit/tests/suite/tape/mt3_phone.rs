@@ -263,8 +263,10 @@ fn mt3_c4a_get_after_missed_socket_changes() {
     f.t.press(1, 1_000_000);
     f.a.clock.advance(500);
     f.t.wake();
-    f.t.runtime.choose(f.run_id(), 1, None).unwrap();
-    f.t.runtime.type_value(f.run_id(), 1, None, "45,5").unwrap();
+    f.t.runtime.choose(f.run_id(), "depth", None).unwrap();
+    f.t.runtime
+        .type_value(f.run_id(), "depth", None, "45,5")
+        .unwrap();
     let (s, v) = f.get("/api/phone/v1/measuring");
     assert_eq!(s, 200);
     assert_eq!(v, json!(f.t.runtime.snapshot()));
@@ -414,20 +416,20 @@ fn mt3_c6a_phone_actions_write_through_mac_run() {
     post("/api/phone/v1/measuring/continue", json!({"run_id":id}));
     post(
         "/api/phone/v1/measuring/choose",
-        json!({"run_id":id,"step":2}),
+        json!({"run_id":id,"key": "height"}),
     );
     post(
         "/api/phone/v1/measuring/type",
-        json!({"run_id":id,"step":1,"text":"45,5"}),
+        json!({"run_id":id,"key": "depth","text":"45,5"}),
     );
     assert_eq!(stored(&f.a, f.item, "depth"), Some(json!("45.5")));
     post(
         "/api/phone/v1/measuring/choose",
-        json!({"run_id":id,"step":3}),
+        json!({"run_id":id,"key": "extension_lengths"}),
     );
     post(
         "/api/phone/v1/measuring/count",
-        json!({"run_id":id,"step":3,"count":2}),
+        json!({"run_id":id,"key": "extension_lengths","count":2}),
     );
     post("/api/phone/v1/measuring/back", json!({"run_id":id}));
     let end = post("/api/phone/v1/measuring/done", json!({"run_id":id}));
@@ -450,7 +452,7 @@ fn mt3_c6b_bad_number_is_refused_without_write() {
     let before = f.t.runtime.snapshot();
     let (s, v) = f.post(
         "/api/phone/v1/measuring/type",
-        json!({"run_id":id,"step":1,"text":"abc"}),
+        json!({"run_id":id,"key": "depth","text":"abc"}),
         None,
     );
     assert_eq!(
@@ -470,7 +472,7 @@ fn mt3_c6c_old_run_is_refused_without_change() {
     let before = f.t.runtime.snapshot();
     let (s, v) = f.post(
         "/api/phone/v1/measuring/type",
-        json!({"run_id":old,"step":1,"text":"88"}),
+        json!({"run_id":old,"key": "depth","text":"88"}),
         None,
     );
     assert_eq!((s, v["error"]["code"].as_str()), (409, Some("run_changed")));
@@ -487,7 +489,7 @@ fn mt3_c6d_request_id_applies_type_once() {
         json!({"run_id":id}),
         None,
     );
-    let body = json!({"run_id":id,"step":1,"text":"88"});
+    let body = json!({"run_id":id,"key": "depth","text":"88"});
     let first = f.post(
         "/api/phone/v1/measuring/type",
         body.clone(),

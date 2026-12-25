@@ -13,7 +13,7 @@ type Notice = { text: string | null; flash: (text: string) => void };
 
 /**
  * MT4·U2 (book 10I §The design "Dimensions" and "Phone", MC-MT7, MC-MT8, MC-MT11): the square drawing on top, the list
- * right under it down to Done. The list holds every step in guide order (a list step as one row per entry), the current
+ * right under it down to Done. The list holds every step in the run's order, one per field (a list step as one row per entry), the current
  * one as the card; choosing a row makes it current (measures it again). The list follows the current step, never while
  * the person scrolls it. Done (a 52 px pill) ends the run; under it, how many are still empty and that the session's
  * photos come next. MTC3: a chosen row and Done go through the run's lane (shown at once); a text typed in the card is
@@ -23,17 +23,17 @@ export function PhoneDimensions({ measure, run, notice }: { measure: Measure; ru
   const typing = useTyping(run.last_write);
   const atDone = run.phase === 'at_done';
   const position = !atDone && run.position ? run.position : null;
-  const currentStep = position ? run.steps.find(step => step.index === position.step) ?? null : null;
+  const currentStep = position ? run.steps.find(step => step.key === position.key) ?? null : null;
   const currentEntry = position?.entry ?? null;
   const available = run.steps.filter(step => step.available);
   const total = available.length;
   const ordinal = (step: MeasuringStep) => available.indexOf(step) + 1;
   // The typed-in value, for the step (entry) it was written to, while it types.
-  const typedFor = (step: number, entry: number | null) =>
-    typing && typing.typing && run.last_write && run.last_write.step === step && (run.last_write.entry ?? null) === entry ? typing.text : null;
+  const typedFor = (key: string, entry: number | null) =>
+    typing && typing.typing && run.last_write && run.last_write.key === key && (run.last_write.entry ?? null) === entry ? typing.text : null;
 
   // MC-MT11 + design: a card that appears after the page opened plays the 0.5 s move.
-  const positionKey = atDone ? 'done' : position ? `${position.step}:${position.entry ?? ''}` : 'none';
+  const positionKey = atDone ? 'done' : position ? `${position.key}:${position.entry ?? ''}` : 'none';
   const firstKey = useRef(positionKey);
   const moved = positionKey !== firstKey.current;
 
@@ -73,37 +73,37 @@ export function PhoneDimensions({ measure, run, notice }: { measure: Measure; ru
 
   // The card's typed text, sent before another row is chosen (MTC3, 10I §Corrections 6).
   const flush = useRef<(() => boolean) | null>(null);
-  const choose = (step: number, entry: number | null) => {
+  const choose = (key: string, entry: number | null) => {
     if (flush.current && !flush.current()) return;
     forced.current = true;
-    measure.lane({ kind: 'choose', step, entry });
+    measure.lane({ kind: 'choose', key, entry });
   };
 
   const here = currentStep ? { step: currentStep.index, entry: currentEntry } : null;
   const rows: ReactNode[] = [];
   for (const step of run.steps) {
     const number = step.available ? String(ordinal(step)) : '';
-    const isCurrent = currentStep?.index === step.index;
-    const card = (entry: number | null) => <PhoneCard key={`card-${step.index}-${entry ?? ''}`} measure={measure} run={run} step={step} entry={entry}
-      n={ordinal(step)} total={total} typed={typedFor(step.index, entry)} notice={notice.text} flash={notice.flash} moved={moved} flushRef={flush} />;
+    const isCurrent = currentStep?.key === step.key;
+    const card = (entry: number | null) => <PhoneCard key={`card-${step.key}-${entry ?? ''}`} measure={measure} run={run} step={step} entry={entry}
+      n={ordinal(step)} total={total} typed={typedFor(step.key, entry)} notice={notice.text} flash={notice.flash} moved={moved} flushRef={flush} />;
     const entries = step.kind === 'decimal_list' && step.entries && step.entries.length > 0 ? step.entries : null;
     if (!entries) {
-      rows.push(isCurrent ? card(null) : <Row key={`row-${step.index}`} number={number} name={step.label} value={step.value ?? null} step={step}
-        missing={step.available && !step.measured && passedRow(step.index, null, here, atDone)} onChoose={() => choose(step.index, null)} />);
+      rows.push(isCurrent ? card(null) : <Row key={`row-${step.key}`} number={number} name={step.label} value={step.value ?? null} step={step}
+        missing={step.available && !step.measured && passedRow(step.index, null, here, atDone)} onChoose={() => choose(step.key, null)} />);
       continue;
     }
     // A list step: its count question (current without an entry), then one row per entry.
     if (isCurrent && currentEntry === null) rows.push(card(null));
     entries.forEach((entry, at) => {
       if (isCurrent && currentEntry === entry.index) rows.push(card(entry.index));
-      else rows.push(<Row key={`row-${step.index}-${entry.index}`} number={at === 0 ? number : ''} name={`${step.label} ${entry.index}`} value={entry.value ?? null}
+      else rows.push(<Row key={`row-${step.key}-${entry.index}`} number={at === 0 ? number : ''} name={`${step.label} ${entry.index}`} value={entry.value ?? null}
         step={step} beyond={entry.beyond_count} missing={step.available && !step.measured && !entry.beyond_count && entry.value == null && passedRow(step.index, entry.index, here, atDone)}
-        onChoose={() => choose(step.index, entry.index)} />);
+        onChoose={() => choose(step.key, entry.index)} />);
     });
   }
 
   const valueOf = (step: MeasuringStep, entry: number | null) => (entry === null ? step.value : step.entries?.find(e => e.index === entry)?.value) ?? null;
-  const label = currentStep ? (typedFor(currentStep.index, currentEntry) ?? valueOf(currentStep, currentEntry)) : null;
+  const label = currentStep ? (typedFor(currentStep.key, currentEntry) ?? valueOf(currentStep, currentEntry)) : null;
   const doneText = atDone && notice.text !== null ? notice.text : phoneDoneNote(run.empty_count);
   return <div className="pm-dimensions" data-testid="measuring-dimensions">
     <PhoneDrawing token={measure.token} runId={run.run_id} ruleId={run.rule_id ?? null} drawingsRev={run.drawings_rev ?? 0} step={currentStep} label={label} />

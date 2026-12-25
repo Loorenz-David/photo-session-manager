@@ -32,13 +32,13 @@ async function typeInCard(text: string) {
 describe('MTC3·C1 a typed value is sent without Return', () => {
   test('mtc3_c1a_blur_sends_the_typed_value_once_and_the_row_shows_it_at_once', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })], position: { step: 0 }, empty_count: 2 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })], position: { key: 'width' }, empty_count: 2 }, 10) });
     env.mac.hold();
     await typeInCard('120');
     fireEvent.blur(keypad());
     await advance(0);
     const posts = postsTo(env, '/measuring/type');
-    expect(posts.map(post => post.body)).toEqual([{ run_id: RUN, step: 0, text: '120' }]);
+    expect(posts.map(post => post.body)).toEqual([{ run_id: RUN, key: 'width', text: '120' }]);
     expect(posts[0].request).toMatch(/^[0-9a-z]{8}-\d+$/);
     expect(rowValue('Width')).toBe('120 cm');
     expect(cardName()).toBe('Depth');
@@ -48,7 +48,7 @@ describe('MTC3·C1 a typed value is sent without Return', () => {
     const env = phoneEnv();
     // Height empty above; Width measured; the card on Depth (the last step).
     const steps = [stepOf({ index: 0, label: 'Height' }), stepOf({ index: 1, label: 'Width', value: '120', measured: true }), stepOf({ index: 2, label: 'Depth' })];
-    await measuringPhone(env, { snapshot: dims({ steps, position: { step: 2 }, empty_count: 2 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps, position: { key: 'depth' }, empty_count: 2 }, 10) });
     env.mac.hold();
     await typeInCard('80');
     row('Height').click();
@@ -60,14 +60,14 @@ describe('MTC3·C1 a typed value is sent without Return', () => {
     await env.mac.release();
     await advance(0);
     const posts = env.mac.allPosts().filter(([path]) => path === '/measuring/type' || path === '/measuring/choose');
-    expect(posts).toEqual([['/measuring/type', { run_id: RUN, step: 2, text: '80' }], ['/measuring/choose', { run_id: RUN, step: 0 }]]);
+    expect(posts).toEqual([['/measuring/type', { run_id: RUN, key: 'depth', text: '80' }], ['/measuring/choose', { run_id: RUN, key: 'height' }]]);
     // The keypad's blur after the choose sends nothing again.
     expect(postsTo(env, '/measuring/type')).toHaveLength(1);
   });
 
   test('mtc3_c1c_an_invalid_number_shows_the_notice_keeps_the_text_and_writes_nothing', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })], position: { step: 0 }, empty_count: 2 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })], position: { key: 'width' }, empty_count: 2 }, 10) });
     await typeInCard('12,5x');
     fireEvent.blur(keypad());
     await advance(0);
@@ -85,17 +85,17 @@ describe('MTC3·C2 the count\'s OK', () => {
     const extensions = (count: number | null) => stepOf({ index: 1, label: 'Extensions', kind: 'decimal_list', count,
       entries: [{ index: 1, value: null, beyond_count: false }, { index: 2, value: null, beyond_count: false }] });
     const width = stepOf({ index: 0, label: 'Width', value: '120', measured: true });
-    await measuringPhone(env, { snapshot: dims({ steps: [width, extensions(2)], phase: 'asking_count', position: { step: 1 }, empty_count: 1 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: [width, extensions(2)], phase: 'asking_count', position: { key: 'extensions' }, empty_count: 1 }, 10) });
     expect((screen.getByLabelText('How many extensions?') as HTMLInputElement).value).toBe('2');
-    env.mac.answer(`POST ${API}/measuring/count`, 200, { measuring: dims({ steps: [width, extensions(2)], position: { step: 1, entry: 1 }, empty_count: 1 }, 11), rev: 1 });
+    env.mac.answer(`POST ${API}/measuring/count`, 200, { measuring: dims({ steps: [width, extensions(2)], position: { key: 'extensions', entry: 1 }, empty_count: 1 }, 11), rev: 1 });
     screen.getByRole('button', { name: 'OK' }).click();
     await advance(0);
-    expect(postsTo(env, '/measuring/count').map(post => post.body)).toEqual([{ run_id: RUN, step: 1, count: 2 }]);
+    expect(postsTo(env, '/measuring/count').map(post => post.body)).toEqual([{ run_id: RUN, key: 'extensions', count: 2 }]);
     expect(postsTo(env, '/measuring/count')[0].request).not.toBeNull();
     expect(cardName()).toBe('Extensions 1');
     expect(screen.queryByText('How many extensions?')).toBeNull();
     // Away to Width (the Mac's snapshot), then back to the list's step: no question.
-    await send(env, dims({ steps: [width, extensions(2)], position: { step: 0 }, empty_count: 1 }, 12));
+    await send(env, dims({ steps: [width, extensions(2)], position: { key: 'width' }, empty_count: 1 }, 12));
     expect(cardName()).toBe('Width');
     env.mac.hold();
     row('Extensions 1').click();
@@ -111,7 +111,7 @@ describe('MTC3·C3 instant on the phone', () => {
 
   test('mtc3_c3a_a_tapped_row_and_a_typed_value_show_at_once_with_one_call_each', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: STEPS, position: { step: 0 }, empty_count: 3 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: STEPS, position: { key: 'width' }, empty_count: 3 }, 10) });
     env.mac.hold();
     row('Depth').click();
     await advance(0);
@@ -129,8 +129,8 @@ describe('MTC3·C3 instant on the phone', () => {
     await advance(0);
     const choose = postsTo(env, '/measuring/choose');
     const typed = postsTo(env, '/measuring/type');
-    expect(choose.map(post => post.body)).toEqual([{ run_id: RUN, step: 1 }]);
-    expect(typed.map(post => post.body)).toEqual([{ run_id: RUN, step: 1, text: '45,5' }]);
+    expect(choose.map(post => post.body)).toEqual([{ run_id: RUN, key: 'depth' }]);
+    expect(typed.map(post => post.body)).toEqual([{ run_id: RUN, key: 'depth', text: '45,5' }]);
     expect(choose[0].request).not.toBeNull();
     expect(typed[0].request).not.toBeNull();
     expect(typed[0].request).not.toBe(choose[0].request);
@@ -138,7 +138,7 @@ describe('MTC3·C3 instant on the phone', () => {
 
   test('mtc3_c3b_a_refused_typed_value_puts_the_stored_run_back_says_why_and_reads_again', async () => {
     const env = phoneEnv();
-    const stored = dims({ steps: STEPS, position: { step: 0 }, empty_count: 3 }, 10);
+    const stored = dims({ steps: STEPS, position: { key: 'width' }, empty_count: 3 }, 10);
     await measuringPhone(env, { snapshot: stored });
     env.mac.answer(`POST ${API}/measuring/type`, 409, { error: { code: 'run_changed' } });
     const reads = env.mac.gets('/measuring').length;
@@ -162,7 +162,7 @@ describe('MTC3·C5 the not-measured mark', () => {
       stepOf({ index: 3, label: 'Length', value: '80', measured: true }),
     ];
     // Only rows already passed are marked (MTC3 tidy-up): the card stands after Height.
-    await measuringPhone(env, { snapshot: dims({ steps: [steps[0], steps[2], steps[1], steps[3]].map((s, i) => ({ ...s, index: i })), position: { step: 2 }, empty_count: 2 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: [steps[0], steps[2], steps[1], steps[3]].map((s, i) => ({ ...s, index: i })), position: { key: 'depth' }, empty_count: 2 }, 10) });
     const marked = rows().filter(candidate => candidate.querySelector('.pm-row-missing')).map(candidate => candidate.querySelector('.pm-row-name')!.textContent);
     expect(marked).toEqual(['Height']);
     expect(rowValue('Height')).toBe(NOT_MEASURED);
@@ -179,7 +179,7 @@ describe('MTC3·C6 Start over on the phone', () => {
 
   test('mtc3_c6_start_over_asks_then_empties_every_row_and_stands_on_step_1_at_once', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: MEASURED, position: { step: 2 }, empty_count: 1 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: MEASURED, position: { key: 'height' }, empty_count: 1 }, 10) });
     screen.getByRole('button', { name: 'More options' }).click();
     await advance(0);
     screen.getByRole('button', { name: START_OVER_ENTRY }).click();
@@ -200,7 +200,7 @@ describe('MTC3·C6 Start over on the phone', () => {
 
   test('mtc3_c6_start_over_is_disabled_with_nothing_measured', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })], position: { step: 0 }, empty_count: 2 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' })], position: { key: 'width' }, empty_count: 2 }, 10) });
     screen.getByRole('button', { name: 'More options' }).click();
     await advance(0);
     expect((screen.getByRole('button', { name: START_OVER_ENTRY }) as HTMLButtonElement).disabled).toBe(true);

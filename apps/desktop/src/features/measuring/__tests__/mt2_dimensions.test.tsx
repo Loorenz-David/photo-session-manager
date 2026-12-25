@@ -79,7 +79,7 @@ describe('MT2·C5 the list', () => {
   it('mt2_c5c_choosing_a_row_or_an_entry_makes_it_current', async () => {
     vi.mocked(measuringChoose).mockImplementation(() => new Promise(() => undefined));
     await show(dims({
-      position: { step: 0, entry: null }, empty_count: 3,
+      position: { key: 'width', entry: null }, empty_count: 3,
       steps: [
         stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' }), stepOf({ index: 2, label: 'Height' }),
         stepOf({ index: 3, label: 'Extensions', kind: 'decimal_list', count: 2, entries: [{ index: 1, value: '45', beyond_count: false }, { index: 2, value: null, beyond_count: false }] }),
@@ -87,11 +87,11 @@ describe('MT2·C5 the list', () => {
       ],
     }));
     fireEvent.click(screen.getByRole('button', { name: /Height/ }));
-    expect(measuringChoose).toHaveBeenLastCalledWith(3, 2, null);
+    expect(measuringChoose).toHaveBeenLastCalledWith(3, 'height', null);
     cleanup();
     // A second choose waits for the first's answer (MTC3 tidy-up), so it is tried on a fresh popup.
     await show(dims({
-      position: { step: 0, entry: null }, empty_count: 3,
+      position: { key: 'width', entry: null }, empty_count: 3,
       steps: [
         stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Depth' }), stepOf({ index: 2, label: 'Height' }),
         stepOf({ index: 3, label: 'Extensions', kind: 'decimal_list', count: 2, entries: [{ index: 1, value: '45', beyond_count: false }, { index: 2, value: null, beyond_count: false }] }),
@@ -99,7 +99,7 @@ describe('MT2·C5 the list', () => {
       ],
     }));
     fireEvent.click(screen.getByRole('button', { name: /Extensions 2/ }));
-    expect(measuringChoose).toHaveBeenLastCalledWith(3, 3, 2);
+    expect(measuringChoose).toHaveBeenLastCalledWith(3, 'extensions', 2);
     const shelf = screen.getByRole('button', { name: /Shelf/ });
     expect(shelf).toBeDisabled();
     fireEvent.click(shelf);
@@ -109,7 +109,7 @@ describe('MT2·C5 the list', () => {
 
 describe('MT2·C6 the current card', () => {
   it('mt2_c6a_the_card_names_the_step_and_has_the_type_field', async () => {
-    await show(dims({ position: { step: 1, entry: null }, empty_count: 3, steps: FOUR }));
+    await show(dims({ position: { key: 'depth', entry: null }, empty_count: 3, steps: FOUR }));
     const shown = card()!;
     expect(within(shown).getByText('2 of 4')).toHaveClass('mt-caps');
     expect(within(shown).getByText('Depth')).toHaveClass('mt-card-name');
@@ -120,25 +120,25 @@ describe('MT2·C6 the current card', () => {
   });
 
   it('mt2_c6b_a_typed_value_is_sent_and_the_field_clears_on_its_write', async () => {
-    const before = dims({ position: { step: 1, entry: null }, empty_count: 3, steps: FOUR });
+    const before = dims({ position: { key: 'depth', entry: null }, empty_count: 3, steps: FOUR });
     vi.mocked(measuringType).mockImplementation(async () => ({ ...before, rev: ++rev }));
     await show(before);
     const type = screen.getByRole('textbox', { name: 'Type a value in cm' });
     fireEvent.change(type, { target: { value: '45,5' } });
     await act(async () => { fireEvent.keyDown(type, { key: 'Enter' }); });
-    expect(measuringType).toHaveBeenCalledWith(3, 1, null, '45,5');
+    expect(measuringType).toHaveBeenCalledWith(3, 'depth', null, '45,5');
     // The answer has no write for the step yet: the text stays.
     expect(type).toHaveValue('45,5');
-    await send(dims({ phase: 'reviewing', position: { step: 1, entry: null }, empty_count: 2, steps: FOUR.map(s => s.index === 1 ? { ...s, value: '45.5' } : s), last_write: { step: 1, entry: null, value: '45.5', rev: 7 } }));
+    await send(dims({ phase: 'reviewing', position: { key: 'depth', entry: null }, empty_count: 2, steps: FOUR.map(s => s.index === 1 ? { ...s, value: '45.5' } : s), last_write: { key: 'depth', entry: null, value: '45.5', rev: 7 } }));
     expect(screen.getByRole('textbox', { name: 'Type a value in cm' })).toHaveValue('');
   });
 
   it('mt2_c6c_no_save_skip_retake_confirm_or_cancel_and_no_line_under_the_reading', async () => {
     const list = stepOf({ index: 2, label: 'Extensions', kind: 'decimal_list', count: null, entries: [] });
     const phases: Partial<Run>[] = [
-      { phase: 'ready', position: { step: 1, entry: null }, steps: FOUR },
-      { phase: 'reviewing', position: { step: 0, entry: null }, steps: FOUR, last_write: { step: 0, entry: null, value: '120', rev: 1 } },
-      { phase: 'asking_count', position: { step: 2, entry: null }, steps: [FOUR[0], FOUR[1], list] },
+      { phase: 'ready', position: { key: 'depth', entry: null }, steps: FOUR },
+      { phase: 'reviewing', position: { key: 'width', entry: null }, steps: FOUR, last_write: { key: 'width', entry: null, value: '120', rev: 1 } },
+      { phase: 'asking_count', position: { key: 'extensions', entry: null }, steps: [FOUR[0], FOUR[1], list] },
       { phase: 'at_done', position: null, steps: FOUR },
     ];
     await show(dims(phases[0]));
@@ -157,14 +157,14 @@ describe('MT2·C7 typing, notices, the move', () => {
   it('mt2_c7a_a_write_types_in_60_ms_a_digit_once_per_rev', async () => {
     vi.useFakeTimers();
     const written = FOUR.map(s => s.index === 0 ? { ...s, value: '121' } : s);
-    await show(dims({ phase: 'reviewing', position: { step: 0, entry: null }, steps: written, last_write: { step: 0, entry: null, value: '121', rev: 10 } }));
+    await show(dims({ phase: 'reviewing', position: { key: 'width', entry: null }, steps: written, last_write: { key: 'width', entry: null, value: '121', rev: 10 } }));
     await act(async () => { vi.advanceTimersByTime(60); });
     expect(cardValue()).toBe('1 cm');
     await act(async () => { vi.advanceTimersByTime(60); });
     expect(cardValue()).toBe('12 cm');
     await act(async () => { vi.advanceTimersByTime(60); });
     expect(cardValue()).toBe('121 cm');
-    await send(dims({ phase: 'reviewing', position: { step: 0, entry: null }, steps: written, last_write: { step: 0, entry: null, value: '121', rev: 10 } }));
+    await send(dims({ phase: 'reviewing', position: { key: 'width', entry: null }, steps: written, last_write: { key: 'width', entry: null, value: '121', rev: 10 } }));
     expect(cardValue()).toBe('121 cm');
     await act(async () => { vi.advanceTimersByTime(60); });
     expect(cardValue()).toBe('121 cm');
@@ -173,14 +173,14 @@ describe('MT2·C7 typing, notices, the move', () => {
   it('mt2_c7b_a_notice_shows_once_for_1_6_s_where_the_value_is', async () => {
     vi.useFakeTimers();
     const notice = { id: 4, code: 'properties' as const, text: 'Continue to measure first' };
-    await show(dims({ position: { step: 1, entry: null }, steps: FOUR, notice }));
+    await show(dims({ position: { key: 'depth', entry: null }, steps: FOUR, notice }));
     expect(within(card()!).getByRole('status')).toHaveTextContent('Continue to measure first');
     expect(cardValue()).toBe('Continue to measure first');
     await act(async () => { vi.advanceTimersByTime(1_599); });
     expect(cardValue()).toBe('Continue to measure first');
     await act(async () => { vi.advanceTimersByTime(1); });
     expect(cardValue()).toBe('— cm');
-    await send(dims({ position: { step: 1, entry: null }, steps: FOUR, notice }));
+    await send(dims({ position: { key: 'depth', entry: null }, steps: FOUR, notice }));
     expect(screen.queryByText('Continue to measure first')).toBeNull();
   });
 
@@ -189,11 +189,11 @@ describe('MT2·C7 typing, notices, the move', () => {
     const scrollTo = vi.fn();
     HTMLElement.prototype.scrollTo = scrollTo as unknown as typeof HTMLElement.prototype.scrollTo;
     const written = FOUR.map(s => s.index === 0 ? { ...s, value: '121' } : s);
-    await show(dims({ phase: 'reviewing', position: { step: 0, entry: null }, steps: written }));
+    await show(dims({ phase: 'reviewing', position: { key: 'width', entry: null }, steps: written }));
     expect(card()).not.toHaveClass('mt-card-enter');
     scrollTo.mockClear();
     fireEvent.wheel(document.querySelector('.mt-list')!);
-    await send(dims({ phase: 'ready', position: { step: 1, entry: null }, steps: written }));
+    await send(dims({ phase: 'ready', position: { key: 'depth', entry: null }, steps: written }));
     expect(within(card()!).getByText('Depth')).toBeInTheDocument();
     expect(card()).toHaveClass('mt-card-enter');
     await act(async () => { vi.advanceTimersByTime(999); });
@@ -205,7 +205,7 @@ describe('MT2·C7 typing, notices, the move', () => {
 
 describe('MT2·C8 the count question', () => {
   const asking = (count: number | null) => dims({
-    phase: 'asking_count', position: { step: 0, entry: null },
+    phase: 'asking_count', position: { key: 'extensions', entry: null },
     steps: [stepOf({ index: 0, label: 'Extensions', kind: 'decimal_list', count, entries: [] }), stepOf({ index: 1, label: 'Width' })],
   });
 
@@ -229,7 +229,7 @@ describe('MT2·C8 the count question', () => {
     expect(measuringCount).not.toHaveBeenCalled();
     await act(async () => { vi.advanceTimersByTime(1); });
     expect(measuringCount).toHaveBeenCalledTimes(1);
-    expect(measuringCount).toHaveBeenCalledWith(3, 0, 4);
+    expect(measuringCount).toHaveBeenCalledWith(3, 'extensions', 4);
     await act(async () => { vi.advanceTimersByTime(2_000); });
     expect(measuringCount).toHaveBeenCalledTimes(1);
   });
@@ -241,14 +241,14 @@ describe('MT2·C8 the count question', () => {
     fireEvent.change(field, { target: { value: '3' } });
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(measuringCount).toHaveBeenCalledTimes(1);
-    expect(measuringCount).toHaveBeenCalledWith(3, 0, 3);
+    expect(measuringCount).toHaveBeenCalledWith(3, 'extensions', 3);
   });
 });
 
 describe('MT2·C9 Done', () => {
   it('mt2_c9a_done_says_how_many_are_empty_and_ends_the_run', async () => {
     vi.mocked(measuringDone).mockImplementation(() => new Promise(() => undefined));
-    await show(dims({ position: { step: 1, entry: null }, steps: FOUR, empty_count: 2 }));
+    await show(dims({ position: { key: 'depth', entry: null }, steps: FOUR, empty_count: 2 }));
     const done = screen.getByRole('button', { name: 'Done' });
     expect(done).toHaveClass('mt-dark-button');
     expect(done.parentElement).toHaveTextContent('Done2 not measured');

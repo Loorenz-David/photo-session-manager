@@ -135,11 +135,9 @@ fn ds6_c3b_measuring_reading_gives_the_last_value() {
     let step = run
         .steps
         .iter()
-        .position(|s| s.value.is_none())
+        .find(|s| s.value.is_none())
         .expect("the empty field's step");
-    tape.runtime
-        .choose(run.run_id, u32::try_from(step).unwrap(), None)
-        .unwrap();
+    tape.runtime.choose(run.run_id, &step.key, None).unwrap();
     tape.press(1, 800_000);
     started_once(&f);
 }

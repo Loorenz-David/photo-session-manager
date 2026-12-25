@@ -387,15 +387,15 @@ export const measuringBack = (token: string, run_id: number, requestId: string) 
   request<MeasuringAnswer>('POST', '/measuring/back', token, { run_id }, requestId);
 export const measuringDone = (token: string, run_id: number, requestId: string) =>
   request<MeasuringAnswer>('POST', '/measuring/done', token, { run_id }, requestId);
-/** MC-MT7: step `step` (entry `entry` of a list step) becomes current; `entry` is sent only when there is one. */
-export const measuringChoose = (token: string, run_id: number, step: number, entry: number | null, requestId: string) =>
-  request<MeasuringAnswer>('POST', '/measuring/choose', token, entry === null ? { run_id, step } : { run_id, step, entry }, requestId);
+/** MC-MT7: the step of the field `key` (DS11; entry `entry` of a list step) becomes current; `entry` is sent only when there is one. */
+export const measuringChoose = (token: string, run_id: number, key: string, entry: number | null, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/choose', token, entry === null ? { run_id, key } : { run_id, key, entry }, requestId);
 /** MC-MT7 typed values: the text as typed (comma or dot); the Mac reads the number. */
-export const measuringType = (token: string, run_id: number, step: number, entry: number | null, text: string, requestId: string) =>
-  request<MeasuringAnswer>('POST', '/measuring/type', token, entry === null ? { run_id, step, text } : { run_id, step, entry, text }, requestId);
+export const measuringType = (token: string, run_id: number, key: string, entry: number | null, text: string, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/type', token, entry === null ? { run_id, key, text } : { run_id, key, entry, text }, requestId);
 /** MC-MT8: the answer to "How many <label>?". */
-export const measuringCount = (token: string, run_id: number, step: number, count: number, requestId: string) =>
-  request<MeasuringAnswer>('POST', '/measuring/count', token, { run_id, step, count }, requestId);
+export const measuringCount = (token: string, run_id: number, key: string, count: number, requestId: string) =>
+  request<MeasuringAnswer>('POST', '/measuring/count', token, { run_id, key, count }, requestId);
 /** MC-MT12: one Properties field written (`null` clears it). */
 export const measuringField = (token: string, run_id: number, key: string, value: unknown, requestId: string) =>
   request<PropertiesAnswer>('POST', '/measuring/field', token, { run_id, key, value }, requestId);

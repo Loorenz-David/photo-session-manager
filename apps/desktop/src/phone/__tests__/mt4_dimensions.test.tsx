@@ -35,22 +35,22 @@ const FOUR = [
 describe('MT4·C5 the snapshot on the phone', () => {
   test('mt4_c5a_the_page_keeps_the_highest_rev', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: TWO(null), position: { step: 0 } }, 10) });
-    await send(env, dims({ steps: TWO('20'), position: { step: 0 } }, 20));
+    await measuringPhone(env, { snapshot: dims({ steps: TWO(null), position: { key: 'width' } }, 10) });
+    await send(env, dims({ steps: TWO('20'), position: { key: 'width' } }, 20));
     expect(cardValue()).toBe('20 cm');
-    await send(env, dims({ steps: TWO('19'), position: { step: 0 } }, 19));
+    await send(env, dims({ steps: TWO('19'), position: { key: 'width' } }, 19));
     expect(cardValue()).toBe('20 cm');
-    await send(env, dims({ steps: TWO('21'), position: { step: 0 } }, 21));
+    await send(env, dims({ steps: TWO('21'), position: { key: 'width' } }, 21));
     expect(cardValue()).toBe('21 cm');
   });
 
   test('mt4_c5b_a_reopened_socket_reads_the_run_and_the_tape_once_each', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: TWO(null), position: { step: 0 } }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: TWO(null), position: { key: 'width' } }, 10) });
     const before = { measuring: env.mac.gets('/measuring').length, tape: env.mac.gets('/tape').length };
     await env.socket().drop();
     // While away the Mac moved on: Width measured, and the tape needs Bluetooth.
-    env.mac.answer(`GET ${API}/measuring`, 200, dims({ steps: TWO('88'), position: { step: 0 } }, 50));
+    env.mac.answer(`GET ${API}/measuring`, 200, dims({ steps: TWO('88'), position: { key: 'width' } }, 50));
     env.mac.answer(`GET ${API}/tape`, 200, tapeOf({ status: 'needs_action', text: 'Turn Bluetooth on' } as never));
     await advance(500);
     await env.socket().accept();
@@ -62,8 +62,8 @@ describe('MT4·C5 the snapshot on the phone', () => {
 
   test('mt4_c5c_a_write_types_in_at_60_ms_a_digit_and_a_notice_shows_once_for_1_6_s', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: TWO(null), position: { step: 0 } }, 10) });
-    await send(env, dims({ steps: TWO('121'), position: { step: 0 }, phase: 'reviewing', last_write: { step: 0, value: '121', rev: 30 } }, 30));
+    await measuringPhone(env, { snapshot: dims({ steps: TWO(null), position: { key: 'width' } }, 10) });
+    await send(env, dims({ steps: TWO('121'), position: { key: 'width' }, phase: 'reviewing', last_write: { key: 'width', value: '121', rev: 30 } }, 30));
     await advance(60);
     expect(cardValue()).toBe('1 cm');
     await advance(60);
@@ -71,14 +71,14 @@ describe('MT4·C5 the snapshot on the phone', () => {
     await advance(60);
     expect(cardValue()).toBe('121 cm');
     const notice = { id: 7, code: 'syncing' as const, text: 'Tape memory still loading' };
-    await send(env, dims({ steps: TWO('121'), position: { step: 0 }, last_write: { step: 0, value: '121', rev: 30 }, notice }, 31));
+    await send(env, dims({ steps: TWO('121'), position: { key: 'width' }, last_write: { key: 'width', value: '121', rev: 30 }, notice }, 31));
     expect(card().querySelector('[role="status"]')!.textContent).toBe('Tape memory still loading');
     expect(screen.queryByTestId('card-value')).toBeNull();
     await advance(1600);
     expect(screen.queryByText('Tape memory still loading')).toBeNull();
     expect(cardValue()).toBe('121 cm');
     // The same notice id again shows nothing.
-    await send(env, dims({ steps: TWO('121'), position: { step: 0 }, last_write: { step: 0, value: '121', rev: 30 }, notice }, 32));
+    await send(env, dims({ steps: TWO('121'), position: { key: 'width' }, last_write: { key: 'width', value: '121', rev: 30 }, notice }, 32));
     expect(screen.queryByText('Tape memory still loading')).toBeNull();
   });
 });
@@ -89,7 +89,7 @@ describe('MT4·C6 the drawing, the card and the list', () => {
 
   test('mt4_c6c_the_card_and_one_row_per_step_and_entry_choose_what_is_measured', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { step: 1 }, empty_count: 2 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { key: 'depth' }, empty_count: 2 }, 10) });
     expect(card().querySelector('.pm-caps')!.textContent).toBe('2 of 4');
     expect(card().querySelector('.pm-card-name')!.textContent).toBe('Depth');
     expect(cardValue()).toBe('60 cm');
@@ -102,14 +102,14 @@ describe('MT4·C6 the drawing, the card and the list', () => {
     await advance(0);
     row('Extensions 2').click();
     await advance(0);
-    expect(postsTo(env, '/measuring/choose').map(post => post.body)).toEqual([{ run_id: RUN, step: 2 }, { run_id: RUN, step: 3, entry: 2 }]);
+    expect(postsTo(env, '/measuring/choose').map(post => post.body)).toEqual([{ run_id: RUN, key: 'height' }, { run_id: RUN, key: 'extensions', entry: 2 }]);
   });
 });
 
 describe('MT4·C7 typing and the count', () => {
   test('mt4_c7a_tapping_the_value_opens_the_keypad_and_enter_sends_the_text', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { step: 1 } }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { key: 'depth' } }, 10) });
     screen.getByTestId('card-value').click();
     await advance(0);
     const input = screen.getByLabelText('Type a value in cm') as HTMLInputElement;
@@ -119,14 +119,14 @@ describe('MT4·C7 typing and the count', () => {
     fireEvent.change(input, { target: { value: '45,5' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await advance(0);
-    expect(postsTo(env, '/measuring/type').map(post => post.body)).toEqual([{ run_id: RUN, step: 1, text: '45,5' }]);
+    expect(postsTo(env, '/measuring/type').map(post => post.body)).toEqual([{ run_id: RUN, key: 'depth', text: '45,5' }]);
     expect(postsTo(env, '/measuring/type')[0].request).not.toBeNull();
   });
 
   test('mt4_c7b_a_refused_text_stays_and_the_notice_slot_says_why_for_1_6_s', async () => {
     const env = phoneEnv();
     env.mac.answer(`POST ${API}/measuring/type`, 400, { error: { code: 'invalid_number', message: 'Type a number of 0 or more' } });
-    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { step: 1 } }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { key: 'depth' } }, 10) });
     screen.getByTestId('card-value').click();
     await advance(0);
     const input = screen.getByLabelText('Type a value in cm') as HTMLInputElement;
@@ -142,7 +142,7 @@ describe('MT4·C7 typing and the count', () => {
 
   test('mt4_c7c_the_count_question_sends_one_count_800_ms_after_the_last_plus', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { step: 3 }, phase: 'asking_count' }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { key: 'extensions' }, phase: 'asking_count' }, 10) });
     expect(card().querySelector('.pm-count-question')!.textContent).toBe('How many extensions?');
     const count = screen.getByLabelText('How many extensions?') as HTMLInputElement;
     expect(count.value).toBe('2');
@@ -154,7 +154,7 @@ describe('MT4·C7 typing and the count', () => {
     await advance(799);
     expect(postsTo(env, '/measuring/count')).toEqual([]);
     await advance(1);
-    expect(postsTo(env, '/measuring/count').map(post => post.body)).toEqual([{ run_id: RUN, step: 3, count: 4 }]);
+    expect(postsTo(env, '/measuring/count').map(post => post.body)).toEqual([{ run_id: RUN, key: 'extensions', count: 4 }]);
     await advance(2000);
     expect(postsTo(env, '/measuring/count')).toHaveLength(1);
   });
@@ -163,7 +163,7 @@ describe('MT4·C7 typing and the count', () => {
 describe('MT4·C8 Done', () => {
   test('mt4_c8a_the_note_under_done_counts_what_is_empty', async () => {
     const env = phoneEnv();
-    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { step: 2 }, empty_count: 2 }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: FOUR, position: { key: 'height' }, empty_count: 2 }, 10) });
     expect(doneNote()).toBe('2 not measured · next: session photos');
     await send(env, dims({ steps: FOUR, phase: 'at_done', position: null, empty_count: 0 }, 11));
     expect(doneNote()).toBe('Next: session photos');
@@ -189,9 +189,9 @@ describe('MT4·C8 Done', () => {
     const names = () => screen.getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent ?? '');
     expect(names().filter(name => forbidden.test(name.trim()))).toEqual([]);
     const phases: Partial<Run>[] = [
-      { phase: 'ready', position: { step: 1 } },
-      { phase: 'reviewing', position: { step: 1 }, last_write: { step: 1, value: '60', rev: 12 } },
-      { phase: 'asking_count', position: { step: 3 } },
+      { phase: 'ready', position: { key: 'depth' } },
+      { phase: 'reviewing', position: { key: 'depth' }, last_write: { key: 'depth', value: '60', rev: 12 } },
+      { phase: 'asking_count', position: { key: 'extensions' } },
       { phase: 'at_done', position: null },
     ];
     let rev = 10;
@@ -213,7 +213,7 @@ describe('An unavailable step on the phone', () => {
   test('an_unavailable_row_says_why_in_its_value_slot', async () => {
     const env = phoneEnv();
     const reason = "Not in this item's form: add it with Customize fields";
-    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Seat height', available: false, reason })], position: { step: 0 } }, 10) });
+    await measuringPhone(env, { snapshot: dims({ steps: [stepOf({ index: 0, label: 'Width' }), stepOf({ index: 1, label: 'Seat height', available: false, reason })], position: { key: 'width' } }, 10) });
     const seat = row('Seat height');
     expect(seat.disabled).toBe(true);
     expect(seat.getAttribute('data-unavailable')).toBe('true');

@@ -75,9 +75,9 @@ pub enum MeasuringPhaseDto {
     AtDone,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub struct MeasuringPositionDto {
-    pub step: u32,
+    pub key: String,
     pub entry: Option<u32>,
 }
 
@@ -99,6 +99,10 @@ pub struct MeasuringStepDto {
     pub count_key: Option<String>,
     pub drawing: Option<MeasuringDrawingDto>,
     pub measured: bool,
+    /// DS11 (10I MC-MT18): a value here may change the list; a screen waits for the answer.
+    pub chooses_set: bool,
+    /// It joined after the run had passed its place; visited at the end.
+    pub late: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
@@ -167,7 +171,7 @@ pub struct MeasuringPointDto {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub struct MeasuringLastWriteDto {
-    pub step: u32,
+    pub key: String,
     pub entry: Option<u32>,
     pub value: String,
     #[specta(type = specta_typescript::Number)]
@@ -193,6 +197,7 @@ pub enum MeasuringNoticeCodeDto {
     WriteFailed,
     Negative,
     OutOfLimits,
+    StepsChanged,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -425,11 +430,11 @@ pub async fn measuring_back(
 pub async fn measuring_choose(
     state: State<'_, MeasuringState>,
     run_id: CommandId,
-    step: u32,
+    key: String,
     entry: Option<u32>,
 ) -> Result<MeasuringSnapshotDto, CommandError> {
     run(&state, move |r| {
-        snapshot(r.choose(run_id.0 as u64, step, entry))
+        snapshot(r.choose(run_id.0 as u64, &key, entry))
     })
     .await
 }
@@ -439,12 +444,12 @@ pub async fn measuring_choose(
 pub async fn measuring_type(
     state: State<'_, MeasuringState>,
     run_id: CommandId,
-    step: u32,
+    key: String,
     entry: Option<u32>,
     text: String,
 ) -> Result<MeasuringSnapshotDto, CommandError> {
     run(&state, move |r| {
-        snapshot(r.type_value(run_id.0 as u64, step, entry, &text))
+        snapshot(r.type_value(run_id.0 as u64, &key, entry, &text))
     })
     .await
 }
@@ -454,11 +459,11 @@ pub async fn measuring_type(
 pub async fn measuring_count(
     state: State<'_, MeasuringState>,
     run_id: CommandId,
-    step: u32,
+    key: String,
     count: CommandId,
 ) -> Result<MeasuringSnapshotDto, CommandError> {
     run(&state, move |r| {
-        snapshot(r.answer_count(run_id.0 as u64, step, count.0))
+        snapshot(r.answer_count(run_id.0 as u64, &key, count.0))
     })
     .await
 }
