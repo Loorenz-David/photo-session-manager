@@ -225,6 +225,10 @@ pub struct SessionViewResponse {
     /// built outside `session_get`).
     #[specta(type = specta_typescript::Number)]
     pub rev: u64,
+    /// DS12 (10I MC-MT20): the labels of the required dimensions still missing (empty where a view
+    /// is built outside `session_get`).
+    #[specta(optional)]
+    pub dimensions_to_take: Vec<String>,
 }
 
 impl From<SessionView> for SessionViewResponse {
@@ -252,6 +256,7 @@ impl From<SessionView> for SessionViewResponse {
                 )
                 .collect(),
             rev: 0,
+            dimensions_to_take: Vec::new(),
         }
     }
 }
@@ -264,8 +269,12 @@ pub async fn session_get(
 ) -> Result<SessionViewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<SessionViewResponse, CommandError> {
-        psm_integrations::instant::session_view(&app, session_id.0)
-            .map(|(view, rev)| SessionViewResponse { rev, ..view.into() })
+        psm_integrations::instant::session_open_view(&app, session_id.0)
+            .map(|(view, dimensions_to_take, rev)| SessionViewResponse {
+                rev,
+                dimensions_to_take,
+                ..view.into()
+            })
             .map_err(Into::into)
     })
     .await

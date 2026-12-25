@@ -7,7 +7,7 @@ depends_on: [DS11_steps_by_key]
 ---
 # DS12 — The sequence (book `10I` MC-MT15, MC-MT16, MC-MT19, MC-MT20; rules 17, 18, 21)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | Claude Opus 5.6 | implement r1: 22 suite tests, 1 command test and 4 core unit tests for C1–C8; workspace 5 493 passed, 102 failed (13 known camera/log modules and `p42`'s settle flake; all 14 modules pass alone); clippy, fmt, typecheck, 2 700 UI tests green; handoff `handoff_DS12_session_sequence_implement_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS11_steps_by_key.md` reads APPROVED.)
 
@@ -78,3 +78,20 @@ session-creation commands").
 - Closing is never refused, on either screen.
 
 ## Review log
+
+- 2026-12-25 implement r1 (Claude Opus 5.6): `session_actions::sequence` is the one function behind
+  `session_sequence_begin`, `POST /sessions/{id}/sequence` and `POST /sessions/start` (active session → shop read → page →
+  run). One property list (`property_fields`); `required_keys`, `blocking`, `sequence_page`; `done` refused `values_missing` on a
+  `new_session` run; `dimensions_to_take` in the session view and the phone's feed, derived at each build.
+  - **Delegated choices:** the function lives beside `start`. A `sessions/start` that sends `open_when_no_fields: true` (the
+    phone page until DS14) keeps the older answer: `opened`, `fields`, the page the sequence would open, `measuring: null`, no
+    run armed. Without that flag the sequence runs and `opened` is true. **DS14 must stop sending the flag.**
+  - **Re-derivations (old → new, book sentence):**
+    - `ds11_c5b`: Width written on Properties changed the set → Material does (MC-MT16: `set` refuses a measuring field).
+    - `ds11_steps`' `form()` helper wrote width and depth through `set_field` → through the product form's write and notice
+      (MC-MT16); no outcome changed.
+    - `cr23_c7a`, `cr24_c5a`, `lv2_phone_http`'s hello, `mt3_c3c`, `sc1_plates`: the feature list ends with
+      `session_sequence` (§4.5).
+    - CR24's start and UCf's opening-page rows, expected to change, kept their outcomes: CR24's set field is a whole number
+      and its phone sends the flag; UCf's set fields are no dimensions. `cr24_c2a` also checks `page` and `measuring`.
+  - Assumptions, deviations and the gate's full record: the handoff.

@@ -22,6 +22,7 @@ use psm_core::{
     domain::{
         attribute::{CoreType, Definition, FormField, Provenance},
         item::Item,
+        measuring::{MeasuringSnapshot, SequenceFrom, SequencePage, View},
         photo::Classification,
         remote::RemoteState,
         session::{ListFilter, SessionDto, SessionPage, SessionStatus},
@@ -30,15 +31,15 @@ use psm_core::{
     mechanisms::remote::PAGE_SIZE,
     ports::{events::EventSink, store::Store},
     services::{
-        attributes::AttributesService, items::ItemsService, phone_view, remote::CoverSource,
-        requests::RequestOrigin, sessions::SessionsService, template_placement,
-        template_rules::TemplateRulesService,
+        attributes::AttributesService, dimension_guide::DimensionGuideService, items::ItemsService,
+        measuring::MeasureRead, phone_view, remote::CoverSource, requests::RequestOrigin,
+        sessions::SessionsService, template_placement, template_rules::TemplateRulesService,
     },
 };
 use psm_infra::imaging::ImageOpsImpl;
 use serde::{Deserialize, Serialize};
 
-use crate::AppHandles;
+use crate::{AppHandles, measuring::MeasuringRuntime};
 
 /// SX2–SX4: one session as the phone's Sessions screen shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,6 +79,8 @@ pub const KIND_FINISH: &str = "session_finish";
 pub const KIND_START: &str = "session_start";
 /// SX10 (CR24).
 pub const KIND_FIELD_SET: &str = "session_field_set";
+/// 10I MC-MT15 (DS12).
+pub const KIND_SEQUENCE: &str = "session_sequence";
 
 fn by(origin: RequestOrigin) -> &'static str {
     match origin {
@@ -139,13 +142,19 @@ fn logged<T>(
 /// phone's switch also sets the tracked session (the window's follow is not reported).
 fn tell_the_mac(h: &AppHandles, origin: RequestOrigin, session_id: Option<i64>) {
     if matches!(origin, RequestOrigin::Phone(_)) {
-        if let Err(error) = h
+        track_the_phone(h, origin, session_id);
+        h.events.emit(AppEvent::PhoneOpenedSession { session_id });
+    }
+}
+
+/// MG3 (MC-MG8 §1): the session a phone works in is the tracked one (never from a Mac's action).
+fn track_the_phone(h: &AppHandles, origin: RequestOrigin, session_id: Option<i64>) {
+    if matches!(origin, RequestOrigin::Phone(_))
+        && let Err(error) = h
             .work
             .target(session_id, psm_core::services::work::Cause::Phone)
-        {
-            tracing::warn!(target: "psm::work", %error, "work.target not recorded");
-        }
-        h.events.emit(AppEvent::PhoneOpenedSession { session_id });
+    {
+        tracing::warn!(target: "psm::work", %error, "work.target not recorded");
     }
 }
 
@@ -413,6 +422,17 @@ pub struct Started {
     pub opened: bool,
     pub fields: Vec<FieldView>,
     pub set_in_use: Option<String>,
+    /// 10I MC-MT15: what the sequence opened, and its run.
+    pub page: SequencePage,
+    pub measuring: Option<MeasuringSnapshot>,
+}
+
+/// 10I MC-MT15: where New session (or "Dimensions to take") goes: the page, and the measuring
+/// snapshot after it (its run, when the page is not `session`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sequence {
+    pub page: SequencePage,
+    pub measuring: Option<MeasuringSnapshot>,
 }
 
 /// SX10: the set fields of a session and the set in use.
@@ -730,9 +750,84 @@ pub(crate) fn item_of(h: &AppHandles, session_id: i64) -> Result<Option<i64>> {
     Ok(h.store.session(session_id)?.session.item_id)
 }
 
-/// SX10: the session's set fields — its type's rule keys, in their order, that the item's form
-/// has (as the Mac's properties step picks them) — with the item's current values, and the
-/// display name of the set the session's effective template uses (`None` for the Original).
+/// 10I MC-MT16: the item's fields that stay on Properties, the one list for both screens. A
+/// measuring field (a dimension the run can write, of the Original or any set) is never here.
+pub(crate) struct PropertyFields {
+    /// The type's rule keys, in their order, that the item's form has.
+    pub conditions: Vec<FormField>,
+    /// The count fields of the lists of the guide in use, unless a condition already names them.
+    pub counts: Vec<FormField>,
+}
+
+pub(crate) fn property_fields(
+    h: &AppHandles,
+    session_id: i64,
+    item: &Item,
+) -> Result<PropertyFields> {
+    let mut found = PropertyFields {
+        conditions: Vec::new(),
+        counts: Vec::new(),
+    };
+    if item.item_type.trim().is_empty() {
+        return Ok(found);
+    }
+    let conditions = rule_keys(h, &item.item_type)?;
+    let guide = DimensionGuideService::new(h.store.as_ref()).for_session(session_id)?;
+    let counts: Vec<String> = guide
+        .dimensions
+        .into_iter()
+        .filter_map(|dimension| dimension.count_key)
+        .collect();
+    if conditions.is_empty() && counts.is_empty() {
+        return Ok(found);
+    }
+    let integration = integration(h);
+    let measuring = measuring_read(h, integration.as_deref()).measuring_keys(session_id)?;
+    let form: Vec<FormField> = attributes(h, integration.as_deref())
+        .form_get(item.id)?
+        .groups
+        .into_iter()
+        .flat_map(|g| g.fields)
+        .collect();
+    let field = |key: &String| form.iter().find(|f| &f.definition.key == key).cloned();
+    found.conditions = conditions
+        .iter()
+        .filter(|key| !measuring.contains(key))
+        .filter_map(field)
+        .collect();
+    for key in counts {
+        let listed = found.conditions.iter().chain(&found.counts);
+        if listed.into_iter().any(|f| f.definition.key == key) {
+            continue;
+        }
+        found
+            .counts
+            .extend(field(&key).filter(|f| f.definition.core_type == CoreType::Integer));
+    }
+    Ok(found)
+}
+
+/// What the stored values say about measuring, with this app's handles.
+pub(crate) fn measuring_read<'a>(
+    h: &'a AppHandles,
+    integration: Option<&'a str>,
+) -> MeasureRead<'a> {
+    MeasureRead {
+        store: h.store.as_ref(),
+        clock: h.clock.as_ref(),
+        integration,
+    }
+}
+
+/// 10I MC-MT20 "Dimensions to take" for the Mac's session view and the phone's feed.
+pub(crate) fn dimensions_to_take(h: &AppHandles, session_id: i64) -> Result<Vec<String>> {
+    let integration = integration(h);
+    measuring_read(h, integration.as_deref()).dimensions_to_take(session_id)
+}
+
+/// SX10, 10I MC-MT16: the session's property fields ([`property_fields`]) with the item's current
+/// values, and the display name of the set the session's effective template uses (`None` for the
+/// Original).
 pub fn fields(h: &AppHandles, session_id: i64) -> Result<Fields> {
     let Some(item_id) = item_of(h, session_id)? else {
         return Ok(Fields {
@@ -740,28 +835,17 @@ pub fn fields(h: &AppHandles, session_id: i64) -> Result<Fields> {
             set_in_use: None,
         });
     };
-    let item = h.store.item(item_id)?;
-    let keys = if item.item_type.trim().is_empty() {
-        Vec::new()
-    } else {
-        rule_keys(h, &item.item_type)?
-    };
-    let mut views = Vec::new();
-    if !keys.is_empty() {
-        let integration = integration(h);
-        let form = attributes(h, integration.as_deref()).form_get(item_id)?;
-        let all: Vec<&FormField> = form.groups.iter().flat_map(|g| g.fields.iter()).collect();
-        for key in &keys {
-            if let Some(field) = all.iter().find(|f| &f.definition.key == key) {
-                views.push(field_view(field));
-            }
-        }
-    }
+    let found = property_fields(h, session_id, &h.store.item(item_id)?)?;
     let set_in_use =
         template_placement::session_view_at(h.store.as_ref(), h.clock.now_ms(), session_id)?
             .rule_name;
     Ok(Fields {
-        fields: views,
+        fields: found
+            .conditions
+            .iter()
+            .chain(&found.counts)
+            .map(field_view)
+            .collect(),
         set_in_use,
     })
 }
@@ -783,7 +867,7 @@ pub fn set_field(
         let before = fields(h, session_id)?;
         if !before.fields.iter().any(|f| f.key == key) {
             return Err(Error::InvalidValue(format!(
-                "{key} is not a field of this session's sets"
+                "{key} is not a property of this session"
             )));
         }
         let item_id = item_of(h, session_id)?
@@ -823,24 +907,155 @@ pub(crate) fn write_field(
     Ok(())
 }
 
+/// The shop's values of a picked item, before the sequence decides (10I MC-MT15 (2)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShopRead {
+    /// This action already read them.
+    Done,
+    Wanted,
+}
+
+/// 10I MC-MT15 (2): a linked item whose type has set conditions or a guide (or that has no type
+/// yet) reads its shop values now, within the read's own time limit; a read that fails leaves the
+/// stored values. Any other linked item reads them in the background (SH1 v12 note, CR22·U3).
+fn read_shop_first(h: &AppHandles, item_id: i64) -> Result<()> {
+    if h.store.item_link(item_id, "shopify")?.is_none() {
+        return Ok(());
+    }
+    let item_type = h.store.item(item_id)?.item_type;
+    let decides = item_type.trim().is_empty()
+        || !rule_keys(h, &item_type)?.is_empty()
+        || !DimensionGuideService::new(h.store.as_ref())
+            .get(&item_type)?
+            .dimensions
+            .is_empty();
+    if decides {
+        return refresh(h, item_id).map(drop);
+    }
+    let handles = h.clone();
+    let _ = std::thread::Builder::new()
+        .name("psm-start-shop-read".into())
+        .spawn(move || {
+            let _ = crate::item_pick::refresh(&handles, item_id);
+        });
+    Ok(())
+}
+
+/// 10I MC-MT15: the sequence New session starts, the same for the Mac and the phone, in its order:
+/// the session is the active one, the shop's values are read, the page is decided, the run is
+/// armed (or none is). `measuring` is `None` only where no run holder is bound.
+fn sequence(
+    h: &AppHandles,
+    origin: RequestOrigin,
+    measuring: Option<&MeasuringRuntime>,
+    session_id: i64,
+    from: SequenceFrom,
+    shop: ShopRead,
+) -> Result<Sequence> {
+    let item_id = item_of(h, session_id)?.ok_or(Error::NothingToMeasure)?;
+    let active = h.store.active_session_id()? == Some(session_id);
+    if !active {
+        switch_to(h, session_id)?;
+    }
+    if active && from == SequenceFrom::DimensionsToTake {
+        // The session is open already: the Mac's window has nowhere to follow.
+        track_the_phone(h, origin, Some(session_id));
+    } else {
+        tell_the_mac(h, origin, Some(session_id));
+    }
+    if shop == ShopRead::Wanted {
+        read_shop_first(h, item_id)?;
+    }
+    let Some(runtime) = measuring else {
+        return Ok(Sequence {
+            page: page_without_a_run(h, session_id)?,
+            measuring: None,
+        });
+    };
+    let view = match origin {
+        RequestOrigin::Mac => View::Mac,
+        RequestOrigin::Phone(pairing) => View::Phone(pairing),
+    };
+    let (page, snapshot) = runtime.begin(view, session_id, from)?;
+    Ok(Sequence {
+        page,
+        measuring: Some(snapshot),
+    })
+}
+
+/// `session_sequence_begin` and the phone's `/sessions/<id>/sequence`: [`sequence`] for a session
+/// that exists.
+pub fn sequence_begin(
+    h: &AppHandles,
+    origin: RequestOrigin,
+    request_id: Option<&str>,
+    measuring: Option<&MeasuringRuntime>,
+    session_id: i64,
+    from: SequenceFrom,
+) -> Result<Sequence> {
+    logged(KIND_SEQUENCE, origin, request_id, || {
+        sequence(h, origin, measuring, session_id, from, ShopRead::Wanted)
+    })
+}
+
+/// Until DS14: a phone page that asks `open_when_no_fields` has its own set-fields step and cannot
+/// show the run. It gets the shop's values and the property fields as before: opened at once when
+/// there is none, else nothing is switched. No run is armed (a press would write unseen); `page` says
+/// what the sequence would open.
+fn start_for_the_older_page(
+    h: &AppHandles,
+    origin: RequestOrigin,
+    session_id: i64,
+    item_id: i64,
+    shop: ShopRead,
+) -> Result<Started> {
+    if shop == ShopRead::Wanted {
+        read_shop_first(h, item_id)?;
+    }
+    let Fields { fields, set_in_use } = fields(h, session_id)?;
+    let opened = fields.is_empty();
+    if opened {
+        switch_to(h, session_id)?;
+        tell_the_mac(h, origin, Some(session_id));
+    }
+    Ok(Started {
+        session_id,
+        opened,
+        fields,
+        set_in_use,
+        page: page_without_a_run(h, session_id)?,
+        measuring: None,
+    })
+}
+
+/// The page the sequence would open (10I MC-MT15), from the stored values alone.
+fn page_without_a_run(h: &AppHandles, session_id: i64) -> Result<SequencePage> {
+    let integration = integration(h);
+    let needs = crate::measuring::properties::needs_properties(h, session_id);
+    measuring_read(h, integration.as_deref()).sequence_page(session_id, needs)
+}
+
 /// SX9: a session started for an item from the shop, from this Mac or new. The item: a shop
-/// product is adopted (SH1's read before the answer); a Mac item is that item (unknown →
-/// `not_found`, remote → `remote_item`), its shop values read first when the type has rule keys,
-/// else in the background after the answer; a new item is created with the trimmed title or the
-/// SKU, no barcode (a taken SKU → `SkuCollision` / `SkuInShop`, nothing created). Then its
-/// session (reused when it has one). With no set field and `open_when_no_fields` the session is
-/// opened (SX5) and the Mac follows; else nothing is switched and the answer carries the fields.
+/// product is adopted (SH1's read); a Mac item is that item (unknown → `not_found`, remote →
+/// `remote_item`); a new item is created with the trimmed title or the SKU, no barcode (a taken
+/// SKU → `SkuCollision` / `SkuInShop`, nothing created). Then its session (reused when it has one)
+/// and the sequence (10I MC-MT15): the session is active, and the answer names the page.
+/// `open_when_no_fields` asks for the older answer instead ([`start_for_the_older_page`]).
 pub fn start(
     h: &AppHandles,
     origin: RequestOrigin,
     request_id: Option<&str>,
+    measuring: Option<&MeasuringRuntime>,
     from: StartFrom,
     open_when_no_fields: bool,
 ) -> Result<Started> {
     logged(KIND_START, origin, request_id, || {
-        let mut later_read = None;
+        let mut shop = ShopRead::Wanted;
         let item = match from {
-            StartFrom::Shop { external_id } => adopt(h, &external_id)?,
+            StartFrom::Shop { external_id } => {
+                shop = ShopRead::Done;
+                adopt(h, &external_id)?
+            }
             StartFrom::Item { item_id } => {
                 let item = h.store.item(item_id)?;
                 if let Some(session) = h.store.session_for_item(item_id)?
@@ -848,18 +1063,7 @@ pub fn start(
                 {
                     return Err(Error::RemoteItem);
                 }
-                if h.store.item_link(item_id, "shopify")?.is_some() {
-                    let keyed = !item.item_type.trim().is_empty()
-                        && !rule_keys(h, &item.item_type)?.is_empty();
-                    if keyed {
-                        refresh(h, item_id)?
-                    } else {
-                        later_read = Some(item_id);
-                        item
-                    }
-                } else {
-                    item
-                }
+                item
             }
             StartFrom::New {
                 sku,
@@ -881,39 +1085,43 @@ pub fn start(
                 title,
                 item_type,
                 barcode,
-            } => pick_supplier(
-                h,
-                &SupplierPick {
-                    supplier_id,
-                    folded,
-                    sku,
-                    title,
-                    item_type,
-                    barcode,
-                },
-            )?,
+            } => {
+                if matches!(folded, Some(Folded::Shop { .. })) {
+                    shop = ShopRead::Done;
+                }
+                pick_supplier(
+                    h,
+                    &SupplierPick {
+                        supplier_id,
+                        folded,
+                        sku,
+                        title,
+                        item_type,
+                        barcode,
+                    },
+                )?
+            }
         };
         let session_id = create_session(h, item.id)?.session.id;
+        if open_when_no_fields {
+            return start_for_the_older_page(h, origin, session_id, item.id, shop);
+        }
+        let sequence = sequence(
+            h,
+            origin,
+            measuring,
+            session_id,
+            SequenceFrom::NewSession,
+            shop,
+        )?;
         let Fields { fields, set_in_use } = fields(h, session_id)?;
-        let opened = fields.is_empty() && open_when_no_fields;
-        if opened {
-            switch_to(h, session_id)?;
-            tell_the_mac(h, origin, Some(session_id));
-        }
-        if let Some(item_id) = later_read {
-            // SH1 v12 note (CR22·U3): with no set field the shop's values land after the answer.
-            let handles = h.clone();
-            let _ = std::thread::Builder::new()
-                .name("psm-start-shop-read".into())
-                .spawn(move || {
-                    let _ = crate::item_pick::refresh(&handles, item_id);
-                });
-        }
         Ok(Started {
             session_id,
-            opened,
+            opened: true,
             fields,
             set_in_use,
+            page: sequence.page,
+            measuring: sequence.measuring,
         })
     })
 }

@@ -134,6 +134,7 @@ export const CLASSES: ClassTable = {
     'measuringItemTypeSet', 'tapeScan', 'tapeReconnect', 'tapeChoose', 'tapeForget', 'tapeDevPress',
     'dimensionGuideCountFieldSet', 'dimensionGuideSetCountFieldSet',
     'measuringStartOver', // MTC2: Start over
+    'sessionSequenceBegin', // DS12: New session's sequence and "Dimensions to take"
     // NE8: the Look section's actions (master plan §4.8)
     'developAdjust', 'developBackToLook', 'developSetLook', 'developCopyTo', 'developSaveAsLook',
     'developSessionLayerSet', 'developInteractive',
@@ -343,6 +344,7 @@ export const PHONE_CLASSES: ClassTable = {
     'capture', 'focus', 'focusClear', 'setCurrent', 'retake', 'movePhoto', 'classifyPhoto', 'deletePhoto', 'saveComposition',
     'resetComposition', 'exposureCompositionSave', 'exposureCompositionReset', 'openSession', 'leaveSession', 'finishSession',
     'startSession', 'setField',
+    'sessionSequence', // DS12: "Dimensions to take" from the phone
     // MT4: the measuring run's actions (each with its request id)
     'measuringOpen', 'measuringLeave', 'measuringContinue', 'measuringBack', 'measuringChoose', 'measuringType', 'measuringCount',
     'measuringDone', 'measuringField', 'measuringItemType', 'tapeReconnect',

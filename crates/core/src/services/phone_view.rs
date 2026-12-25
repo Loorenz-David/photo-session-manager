@@ -60,6 +60,9 @@ pub struct PhoneSession {
     /// `development_source`); absent from the JSON for a Capture One session.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wide_plate: Option<PhoneWidePlate>,
+    /// 10I MC-MT20: the labels of the required dimensions still missing. Empty from this build; the
+    /// integrations fill it (`kept::phone_view`), which know the integration the form is read with.
+    pub dimensions_to_take: Vec<String>,
 }
 
 /// SC1: `wide_plate: {state, taken_at, armed}` (`state` = `missing` | `present`; `taken_at` the
@@ -663,6 +666,7 @@ fn assemble(
             .and_then(|t| t.rule.as_ref())
             .map(|r| r.name.clone()),
         wide_plate: rows.wide_plate,
+        dimensions_to_take: Vec::new(),
     }
 }
 

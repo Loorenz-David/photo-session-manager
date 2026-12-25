@@ -2062,7 +2062,7 @@ Batch publish opens `PublishPopover modal` directly from `SessionsPage` with all
   call them, so New session's step shows the shop's values; a failed read never fails the pick; line
   `item.shop_read`) and research's run start (`runs.rs::shop_read`, SH4). The phone's start (CR24 SX9) follows the same
   rule through `session_actions::adopt` / `refresh`: from a shop product the answer comes after the read; from a linked
-  Mac item the read is awaited only when the type has rule keys.
+  Mac item the read is awaited only when the type has rule keys or a guide, or the item has no type (DS12).
 - **Set conditions** (`property_rules::properties`, PR2 v9): an unaccepted suggestion is not a property; its valid
   `ai_prior` is, so a set reads the shop's value under an open proposal.
 
@@ -3136,7 +3136,7 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   /items/search/shop?q=` → `{items}` (shop products not yet linked: `{kind: "shop", external_id, …}`; by SKU, title or
   exact barcode, SH5), `GET /items/new` → `{sku, types, types_failed}` (the no-type SKU; `types: []`, `types_failed: true`
   without a shop or on its error), `GET /items/sku?item_type=` → `{sku}` (the type's house proposal), `GET /sessions/{id}/fields` → `{fields, set_in_use}`, and two action POSTs through
-  `action_by`: `/sessions/start {from, open_when_no_fields}` → `{session_id, opened, fields, set_in_use}` + `rev`,
+  `action_by`: `/sessions/start {from, open_when_no_fields}` → `{session_id, opened, fields, set_in_use, page, measuring}` (DS12, "New session's sequence") + `rev`,
   `session`, and `/sessions/{id}/fields/{key} {value}` → `{field, set_in_use}` + `rev`, `session`. `wire::error_code`
   maps `SkuCollision` / `SkuInShop` → 409 `sku_collision`; `wire::content_type` serves `.wasm` as `application/wasm`
   (the barcode decoder's file under `/assets/`).
@@ -3564,10 +3564,35 @@ the internal `AppEvent::ItemValuesChanged { item_id }` for every value written o
 accepted suggestion); the run's `Observer` queues it, `ResearchChanged` and `SessionChanged` (an undo), and the worker
 rebuilds the list.
 
+**New session's sequence (DS12, 10I MC-MT15, MC-MT16, MC-MT19, MC-MT20).** `session_actions::sequence` is the one
+function behind the Mac's `session_sequence_begin(session_id, from)`, the phone's `POST /sessions/{id}/sequence {from}` and
+its `POST /sessions/start`; `from` is `new_session` or `dimensions_to_take`, the answer `{page, measuring}` with `page` =
+`properties` | `dimensions` | `session` (nothing to ask, no run). Its order: the session is made active; a linked item whose
+type has set conditions or a guide (or that has no type yet) reads its shop values (`read_shop_first`; a read that fails or
+times out leaves the stored values; other types read in the background); then `MeasuringRuntime::begin` →
+`MeasuringService::begin` decides the page (`mechanisms::measuring::sequence_page`) and arms or joins the run under the run
+lock. `dimensions_to_take` always opens Dimensions. A run already open for the item is joined where it stands.
+`RunView.origin` (`new_session` | `tool`) only rises.
+- **Properties** has one list, `session_actions::property_fields`: the type's rule keys that are not measuring fields
+  (`MeasureRead::measuring_keys`), then the count fields of the guide in use. `fields`, `set_field` (phone),
+  `properties::{fields, set}` and `needs_properties` all read it; `needs_properties` looks at the conditions only.
+- **Required and blocking.** `required_keys` = the measuring fields the sets ask for, and every field that the Drawn at of
+  an exported, sizable view of the guide in use names; `blocking` = those not filled whose step is available. "Filled" for a
+  size is `drawing_size::size_filled` (one function with the illustrator). `StepView.required` also holds the guide's own
+  mark; `StepView.blocks` is per step; `RunView.blocking` has the labels. `MeasuringService::done` refuses a `new_session`
+  run while there are any (`Error::ValuesMissing { labels }`, `values_missing`, 409); a `tool` run never, and closing never.
+  Next empty returns at the end to a step that blocks (its `late` mark then says the run returned to it).
+- **Dimensions to take.** `MeasureRead::dimensions_to_take` gives the same labels without a run, for a session that is not
+  published. It is derived at every build of the session view (`session_get`'s `dimensions_to_take`) and of the phone's feed
+  (`kept::phone_view`), never stored. When a rebuilt session part has other ones than before, `KeptViews::offer_session`
+  emits one `SessionChanged`, so both screens read again after a value written anywhere.
+- **Until DS14** the phone page asks `/sessions/start` with `open_when_no_fields: true` and gets the older answer
+  (`start_for_the_older_page`): `opened`, `fields`, the page the sequence would open and no run.
+
 **Opening page, the item's drawing, drawings refresh, run ids (UCf, 10I §Corrections 11–13).** Only arming reads the
 page: `MeasureCtx.needs_properties` (was `has_properties`) is the closure `with_ctx` builds over
 `measuring/properties.rs` `needs_properties(h, session)`: true when the item's type is blank or some key of
-`session_actions::fields` (the set fields; **not** `properties::fields`, which adds MC-MT12's count keys) has a form
+`session_actions::property_fields`' conditions (the set fields that are no measuring field, DS12; **not** the count fields) has a form
 value that is not `psm_core::mechanisms::measuring::property_filled` (live, valid, not null/blank/`[]`; provenance and
 confidence never matter); a read error opens Properties. Joining keeps the run's page. `AppHandles::measuring_drawings`
 calls `IllustratorApi::list(session)` once and, per guide view in order, reads the view's illustration (a card with an

@@ -45,11 +45,18 @@ pub struct RunView {
     pub session_id: i64,
     pub item_id: i64,
     pub header: RunHeader,
+    /// MC-MT15: what the run was started for; it only rises to `new_session`.
+    #[serde(default)]
+    pub origin: RunOrigin,
     pub page: Page,
     pub phase: Option<PhaseName>,
     pub position: Option<Position>,
     pub steps: Vec<StepView>,
     pub empty_count: u32,
+    /// MC-MT19: the labels of the steps that block Open session (`StepView.blocks`), in the
+    /// list's order; whatever the run's origin (only a `new_session` run is held by them).
+    #[serde(default)]
+    pub blocking: Vec<String>,
     pub last_write: Option<LastWrite>,
     pub notice: Option<Notice>,
     pub views: Views,
@@ -72,6 +79,41 @@ pub struct RunHeader {
 pub enum Page {
     Properties,
     Dimensions,
+}
+
+/// MC-MT15: New session's sequence (or "Dimensions to take"), or the tape button.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunOrigin {
+    NewSession,
+    #[default]
+    Tool,
+}
+
+/// MC-MT15: what New session's sequence opens. `Session`: nothing to ask, no run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SequencePage {
+    Properties,
+    Dimensions,
+    Session,
+}
+
+impl From<Page> for SequencePage {
+    fn from(page: Page) -> Self {
+        match page {
+            Page::Properties => Self::Properties,
+            Page::Dimensions => Self::Dimensions,
+        }
+    }
+}
+
+/// What starts the sequence: New session, or the session's "Dimensions to take" (MC-MT20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SequenceFrom {
+    NewSession,
+    DimensionsToTake,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,7 +141,11 @@ pub struct StepView {
     pub key: String,
     pub label: String,
     pub hint: Option<String>,
+    /// MC-MT19: a required key of the set in use, or marked required by the guide.
     pub required: bool,
+    /// MC-MT19: a required key that is not filled and could be filled here.
+    #[serde(default)]
+    pub blocks: bool,
     pub kind: StepKind,
     pub available: bool,
     pub reason: Option<String>,
@@ -114,7 +160,7 @@ pub struct StepView {
     #[serde(default)]
     pub chooses_set: bool,
     /// MC-MT18: it joined the list after the run had passed its place; visited at the end. On the
-    /// current step: the run reached it that way.
+    /// current step: the run returned to it at the end (also to one that blocks Open session).
     #[serde(default)]
     pub late: bool,
 }

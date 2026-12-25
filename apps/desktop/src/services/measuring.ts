@@ -1,5 +1,5 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { commands, type MeasuringDrawingsDto_Deserialize, type MeasuringPropertiesDto, type MeasuringRunDto, type MeasuringSnapshotDto, type MeasuringStepDto, type TapeCandidateDto, type TapeStateDto } from './bindings';
+import { commands, type SequenceDto, type SequenceFromDto, type MeasuringDrawingsDto_Deserialize, type MeasuringPropertiesDto, type MeasuringRunDto, type MeasuringSnapshotDto, type MeasuringStepDto, type TapeCandidateDto, type TapeStateDto } from './bindings';
 import { unwrap } from './sessions';
 
 /** MC-MT11's snapshot and MC-MT5's tape state: the generated mirrors of the Rust types. */
@@ -12,9 +12,14 @@ export type MeasuringProperties = MeasuringPropertiesDto;
 /** MTC1's one read of the run's drawings: every view's example drawing (file, its size) and the lines placed on it. */
 export type MeasuringDrawings = MeasuringDrawingsDto_Deserialize;
 export type MeasuringViewDrawing = MeasuringDrawings['views'][number];
+/** DS12 (10I MC-MT15): what starts the sequence, and where it goes (`session`: nothing to ask, no run). */
+export type SequenceFrom = SequenceFromDto;
+export type Sequence = SequenceDto;
 
 export async function measuringGet(): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringGet()); }
 export async function measuringOpen(sessionId: number): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringOpen(sessionId)); }
+/** DS12 (10I MC-MT15, MC-MT20): New session's sequence, or "Dimensions to take", for a session that exists. */
+export async function sessionSequenceBegin(sessionId: number, from: SequenceFrom): Promise<Sequence> { return unwrap(await commands.sessionSequenceBegin(sessionId, from)); }
 export async function measuringClose(runId: number): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringClose(runId)); }
 export async function measuringWindowLoaded(): Promise<void> { unwrap(await commands.measuringWindowLoaded()); }
 export async function measuringContinue(runId: number): Promise<MeasuringSnapshot> { return unwrap(await commands.measuringContinue(runId)); }

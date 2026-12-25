@@ -5,7 +5,10 @@ use crate::{
     commands::items::{CommandError, CommandId},
     state::AppState,
 };
-use psm_core::domain::{measuring::View, tape::TapeSettings};
+use psm_core::{
+    domain::{measuring::View, tape::TapeSettings},
+    services::requests::RequestOrigin,
+};
 use psm_integrations::measuring::MeasuringRuntime;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use specta::Type;
@@ -36,11 +39,15 @@ pub struct MeasuringRunDto {
     #[specta(type = specta_typescript::Number)]
     pub item_id: i64,
     pub header: MeasuringHeaderDto,
+    /// DS12 (10I MC-MT15): what the run was started for (Open session or Done).
+    pub origin: MeasuringOriginDto,
     pub page: MeasuringPageDto,
     pub phase: Option<MeasuringPhaseDto>,
     pub position: Option<MeasuringPositionDto>,
     pub steps: Vec<MeasuringStepDto>,
     pub empty_count: u32,
+    /// DS12 (10I MC-MT19): the labels of what Open session still needs.
+    pub blocking: Vec<String>,
     pub last_write: Option<MeasuringLastWriteDto>,
     pub notice: Option<MeasuringNoticeDto>,
     pub views: MeasuringViewsDto,
@@ -68,6 +75,36 @@ pub enum MeasuringPageDto {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
+pub enum MeasuringOriginDto {
+    NewSession,
+    Tool,
+}
+
+/// DS12 (10I MC-MT15): what starts the sequence.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum SequenceFromDto {
+    NewSession,
+    DimensionsToTake,
+}
+
+/// DS12 (10I MC-MT15): where the sequence goes; `session` = nothing to ask, no run.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum SequencePageDto {
+    Properties,
+    Dimensions,
+    Session,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct SequenceDto {
+    pub page: SequencePageDto,
+    pub measuring: MeasuringSnapshotDto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
 pub enum MeasuringPhaseDto {
     Ready,
     Reviewing,
@@ -90,6 +127,8 @@ pub struct MeasuringStepDto {
     pub label: String,
     pub hint: Option<String>,
     pub required: bool,
+    /// DS12 (10I MC-MT19): required, not filled, and could be filled here.
+    pub blocks: bool,
     pub kind: MeasuringStepKindDto,
     pub available: bool,
     pub reason: Option<String>,
@@ -376,6 +415,31 @@ pub async fn measuring_open(
     session_id: CommandId,
 ) -> Result<MeasuringSnapshotDto, CommandError> {
     run(&state, move |r| snapshot(r.open(View::Mac, session_id.0))).await
+}
+
+/// DS12 (10I MC-MT15, MC-MT20): New session's sequence, or "Dimensions to take": the session is
+/// made active, the shop is read, and the answer names the page whose run the Mac views.
+#[tauri::command]
+#[specta::specta]
+pub async fn session_sequence_begin(
+    app: State<'_, AppState>,
+    state: State<'_, MeasuringState>,
+    session_id: CommandId,
+    from: SequenceFromDto,
+) -> Result<SequenceDto, CommandError> {
+    let handles = app.handles().map_err(CommandError::from)?;
+    run(&state, move |runtime| {
+        dto(psm_integrations::session_actions::sequence_begin(
+            &handles,
+            RequestOrigin::Mac,
+            None,
+            Some(runtime),
+            session_id.0,
+            dto(from)?,
+        )
+        .map_err(CommandError::from)?)
+    })
+    .await
 }
 
 /// The popup's ×: the Mac view detaches.

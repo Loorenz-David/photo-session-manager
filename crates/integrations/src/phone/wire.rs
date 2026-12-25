@@ -13,6 +13,7 @@ pub fn error_code(error: &Error) -> (u16, &'static str) {
         Error::SessionChanged => (409, "session_changed"),
         Error::RunChanged => (409, "run_changed"),
         Error::StepGone => (409, "step_gone"),
+        Error::ValuesMissing { .. } => (409, "values_missing"),
         Error::InvalidNumber => (400, "invalid_number"),
         Error::NothingToMeasure => (409, "nothing_to_measure"),
         Error::ShotFilled => (409, "shot_filled"),
@@ -88,6 +89,12 @@ pub struct StartBody {
     pub from: crate::session_actions::StartFrom,
     #[serde(default)]
     pub open_when_no_fields: bool,
+}
+
+/// DS12 (10I MC-MT15, MC-MT20): `POST /sessions/<id>/sequence {from}`.
+#[derive(Debug, Deserialize)]
+pub struct SequenceBody {
+    pub from: psm_core::domain::measuring::SequenceFrom,
 }
 
 /// SX10 (CR24): `POST /sessions/<id>/fields/<key> {value}` (`null` or absent clears).
@@ -241,7 +248,7 @@ pub struct PairingRef {
 /// LV-D18: what this server offers (later additions append). CR23 PS1: `sessions` (the phone's
 /// Sessions screen, its session routes, Done and the Menu's rows). CR24 PS1: `start_session`
 /// (starting a session from the phone: the item routes, start, the set fields, the scan).
-pub const FEATURES: [&str; 9] = [
+pub const FEATURES: [&str; 10] = [
     "live",
     "capture",
     "focus",
@@ -252,6 +259,9 @@ pub const FEATURES: [&str; 9] = [
     "measuring",
     // SC1 (master plan §4.8): `POST /plates/arm`, `/plates/cancel` and the feed's `wide_plate`.
     "plates",
+    // DS12 (10I MC-MT15): `POST /sessions/<id>/sequence`; `sessions/start` answers `page` and
+    // `measuring`; the feed's `dimensions_to_take`.
+    "session_sequence",
 ];
 
 /// PH4: the web app manifest; the installed app starts with its token.

@@ -27,6 +27,9 @@ pub enum Error {
     /// `waiting_values`, `names` the missing measurements in guide order.
     #[error("view_not_ready: {state}")]
     ViewNotReady { state: String, names: Vec<String> },
+    /// 10I MC-MT19: Open session while required dimensions are missing (their labels).
+    #[error("Still needed: {}", labels.join(", "))]
+    ValuesMissing { labels: Vec<String> },
     #[error("correction_limit")]
     CorrectionLimit,
     #[error("reference_exists")]
@@ -284,6 +287,10 @@ impl Error {
                 data.insert("state".into(), state.clone());
                 data.insert("names".into(), names.join(", "));
                 "view_not_ready"
+            }
+            Error::ValuesMissing { labels } => {
+                data.insert("labels".into(), labels.join(", "));
+                "values_missing"
             }
             Error::CorrectionLimit => "correction_limit",
             Error::ReferenceExists => "reference_exists",

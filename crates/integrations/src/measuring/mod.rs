@@ -13,7 +13,7 @@ use crate::{AppHandles, phone::server::HandlesFn, session_actions};
 use psm_core::{
     Result,
     domain::{
-        measuring::{MeasuringSnapshot, View},
+        measuring::{MeasuringSnapshot, SequenceFrom, SequencePage, View},
         tape::{
             ReadingOrigin, Received, TapeCandidate, TapeEvent, TapeSettings, TapeState, TapeStatus,
         },
@@ -213,7 +213,7 @@ impl MeasuringRuntime {
             .and_then(|j| j.as_str());
         // MC-MT10: the same change notice the Mac form's write makes.
         let item_changed = |id| h.kept.item_changed(id);
-        // 10I §11: only an empty set field, or a missing item type, asks for Properties.
+        // MC-MT16: only an empty property field, or a missing item type, asks for Properties.
         let needs_properties = |session| properties::needs_properties(&h, session);
         let ctx = MeasureCtx {
             store: h.store.as_ref(),
@@ -368,6 +368,17 @@ impl MeasuringRuntime {
     pub fn open(&self, view: View, session: i64) -> Result<MeasuringSnapshot> {
         let mut h = self.holder.lock().unwrap();
         self.with_ctx(&mut h, |run, ctx| run.attach(ctx, view, session))
+    }
+    /// 10I MC-MT15: the page and the run of New session's sequence (`session_actions::sequence_begin`
+    /// has made the session active and read the shop first).
+    pub fn begin(
+        &self,
+        view: View,
+        session: i64,
+        from: SequenceFrom,
+    ) -> Result<(SequencePage, MeasuringSnapshot)> {
+        let mut h = self.holder.lock().unwrap();
+        self.with_ctx(&mut h, |run, ctx| run.begin(ctx, view, session, from))
     }
     pub fn leave(&self, view: View, run_id: u64) -> Result<MeasuringSnapshot> {
         let mut h = self.holder.lock().unwrap();

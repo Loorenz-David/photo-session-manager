@@ -37,7 +37,11 @@ use psm_core::{
     },
     events::AppEvent,
     ports::{events::EventSink, store::Store},
-    services::{phone_view::phone_view_build, sessions::SessionsService, template_placement},
+    services::{
+        phone_view::{ViewBuild, phone_view_build},
+        sessions::SessionsService,
+        template_placement,
+    },
 };
 use psm_infra::sqlite::timing;
 use psm_research::illustrator::api::IllustrationsView;
@@ -54,6 +58,13 @@ const FIRST_PAGE: u32 = 1;
 struct PhonePart {
     session: serde_json::Value,
     holds_until: Option<i64>,
+}
+
+/// The session's part: `session_get`'s view and the dimensions still to take (10I MC-MT20).
+#[derive(Clone)]
+pub(crate) struct SessionPart {
+    pub view: SessionView,
+    pub dimensions_to_take: Vec<String>,
 }
 
 /// One part of one session (KV1).
@@ -106,7 +117,7 @@ impl<T: Clone> Part<T> {
 
 #[derive(Default)]
 struct Entry {
-    session: Part<SessionView>,
+    session: Part<SessionPart>,
     template: Part<TemplateView>,
     drawings: Part<IllustrationsView>,
     phone: Part<PhonePart>,
@@ -223,7 +234,8 @@ impl KeptViews {
         self.changed.notify_all();
     }
 
-    /// KV5: a template write succeeded: every `Template` and `Phone` part is stale.
+    /// KV5: a template write succeeded: every `Template` and `Phone` part is stale, and every
+    /// `Session` part (a set's conditions and guide say which dimensions are to take).
     pub fn templates_changed(&self) {
         if !self.started() {
             return;
@@ -232,6 +244,7 @@ impl KeptViews {
         let ids: Vec<i64> = state.entries.keys().copied().collect();
         for id in ids {
             if let Some(entry) = state.entries.get_mut(&id) {
+                entry.session.stale();
                 entry.template.stale();
                 entry.phone.stale();
             }
@@ -264,7 +277,7 @@ impl KeptViews {
                     .session
                     .value
                     .as_ref()
-                    .is_none_or(|view| view.session.session.item_id == Some(item_id))
+                    .is_none_or(|part| part.view.session.session.item_id == Some(item_id))
             })
             .map(|(id, _)| *id)
             .collect();
@@ -313,6 +326,26 @@ impl KeptViews {
                     entry.drawings.stale();
                 }
                 state.enqueue(*session_id);
+            }
+            // 10I MC-MT20: values the research or the writer wrote may be dimensions to take.
+            AppEvent::ResearchChanged { session_id } => {
+                let Some(entry) = state.entries.get_mut(session_id) else {
+                    return;
+                };
+                entry.session.stale();
+                entry.phone.stale();
+                state.enqueue(*session_id);
+            }
+            // The guide says which dimensions are required.
+            AppEvent::GuideSaved { .. } => {
+                let ids: Vec<i64> = state.entries.keys().copied().collect();
+                for id in ids {
+                    if let Some(entry) = state.entries.get_mut(&id) {
+                        entry.session.stale();
+                        entry.phone.stale();
+                    }
+                    state.enqueue(id);
+                }
             }
             AppEvent::ActiveSessionChanged { session_id } => {
                 let previous = std::mem::replace(&mut state.active, *session_id);
@@ -414,8 +447,38 @@ impl KeptViews {
         part(entry).offer(ticket, rev, value)
     }
 
+    /// Offers a session part. 10I MC-MT20: when the dimensions to take are other ones than the part
+    /// held before, the screens are told as of any change of the session (a value's write sends
+    /// them no message of its own); the build that follows finds the same ones and is silent.
+    fn offer_session(
+        &self,
+        session_id: i64,
+        ticket: Option<u64>,
+        rev: u64,
+        part: SessionPart,
+    ) -> bool {
+        let now = part.dimensions_to_take.clone();
+        let before = self
+            .state()
+            .entries
+            .get(&session_id)
+            .and_then(|entry| entry.session.value.as_ref())
+            .map(|held| held.dimensions_to_take.clone());
+        let stored = self.offer(session_id, ticket, rev, |e| &mut e.session, part);
+        if stored
+            && before.is_some_and(|before| before != now)
+            && let Some(hub) = self.hub.get().and_then(Weak::upgrade)
+        {
+            hub.emit(AppEvent::SessionChanged { session_id });
+        }
+        stored
+    }
+
     /// KV4: the session's view at `rev`, when kept fresh at it.
     pub fn session(&self, session_id: i64, rev: u64) -> Option<SessionView> {
+        self.session_part(session_id, rev).map(|part| part.view)
+    }
+    fn session_part(&self, session_id: i64, rev: u64) -> Option<SessionPart> {
         self.served(session_id, rev, |e| &mut e.session, |_| true)
     }
     /// KV4: the template view at `rev`, when kept fresh at it and nothing is on its way.
@@ -484,10 +547,13 @@ impl EventSink for Observer {
 // ---- the builders (the commands' own; KV2 "with the same builders as the commands") ----
 
 /// `session_get`'s view (OW1: one acquisition).
-pub(crate) fn build_session(h: &AppHandles, session_id: i64) -> Result<SessionView> {
-    SessionsService::new(h.store.as_ref(), h.clock.as_ref())
-        .with_commerce(h.commerce.as_deref())
-        .view(session_id)
+pub(crate) fn build_session(h: &AppHandles, session_id: i64) -> Result<SessionPart> {
+    Ok(SessionPart {
+        view: SessionsService::new(h.store.as_ref(), h.clock.as_ref())
+            .with_commerce(h.commerce.as_deref())
+            .view(session_id)?,
+        dimensions_to_take: crate::session_actions::dimensions_to_take(h, session_id)?,
+    })
 }
 
 /// `template_session_view`'s view, with its examples' paths.
@@ -527,15 +593,24 @@ pub(crate) fn default_shape(h: &AppHandles) -> Shape {
     Shape::parse(&h.settings.default_shape).unwrap_or(Shape::Square)
 }
 
-/// The phone's view of `session_id` (`phone_view_build(…, Some(id), now)`), serialized.
-fn build_phone(h: &AppHandles, session_id: i64) -> Result<PhonePart> {
-    let built = phone_view_build(
+/// The phone's view of `session_id` (`phone_view_build`), with the dimensions still to take.
+pub(crate) fn phone_view(h: &AppHandles, session_id: Option<i64>, now: i64) -> Result<ViewBuild> {
+    let mut built = phone_view_build(
         h.store.as_ref(),
         h.camera_runtime.current_shots().as_ref(),
         default_shape(h),
-        Some(session_id),
-        h.clock.now_ms(),
+        session_id,
+        now,
     )?;
+    if let Some(session) = &mut built.view.session {
+        session.dimensions_to_take = crate::session_actions::dimensions_to_take(h, session.id)?;
+    }
+    Ok(built)
+}
+
+/// [`phone_view`] of `session_id`, serialized.
+fn build_phone(h: &AppHandles, session_id: i64) -> Result<PhonePart> {
+    let built = phone_view(h, Some(session_id), h.clock.now_ms())?;
     Ok(PhonePart {
         session: serde_json::to_value(&built.view.session)
             .map_err(|e| Error::InvalidData(e.to_string()))?,
@@ -546,17 +621,16 @@ fn build_phone(h: &AppHandles, session_id: i64) -> Result<PhonePart> {
 // ---- the serve points' helpers (KV4) ----
 
 /// `session_get`: kept, else built and offered. The `bool` says it was kept.
-pub(crate) fn session_view(h: &AppHandles, session_id: i64) -> Result<(SessionView, u64, bool)> {
+pub(crate) fn session_view(h: &AppHandles, session_id: i64) -> Result<(SessionPart, u64, bool)> {
     let rev = h.revisions().of(session_id);
-    if let Some(view) = h.kept.session(session_id, rev) {
-        return Ok((view, rev, true));
+    if let Some(part) = h.kept.session_part(session_id, rev) {
+        return Ok((part, rev, true));
     }
     let ticket = h.kept.ticket(session_id, Which::Session);
     let rev = h.revisions().of(session_id);
-    let view = build_session(h, session_id)?;
-    h.kept
-        .offer(session_id, ticket, rev, |e| &mut e.session, view.clone());
-    Ok((view, rev, false))
+    let part = build_session(h, session_id)?;
+    h.kept.offer_session(session_id, ticket, rev, part.clone());
+    Ok((part, rev, false))
 }
 
 /// `template_session_view`: kept, else built and offered.
@@ -682,7 +756,7 @@ fn rebuild(h: &AppHandles, session_id: i64) {
         let rev = h.revisions().of(session_id);
         let stored = match which {
             Which::Session => build_session(h, session_id)
-                .map(|v| kept.offer(session_id, ticket, rev, |e| &mut e.session, v)),
+                .map(|part| kept.offer_session(session_id, ticket, rev, part)),
             Which::Template => build_template(h, session_id)
                 .map(|v| kept.offer(session_id, ticket, rev, |e| &mut e.template, v)),
             Which::Drawings => {

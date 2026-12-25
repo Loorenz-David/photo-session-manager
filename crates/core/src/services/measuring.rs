@@ -6,13 +6,14 @@ use crate::{
         dimension_guide::{DimensionGuide, GuideDimension},
         measuring::{
             CloseReason, Closed, EntryView, LastWrite, MeasuringSnapshot, Notice, NoticeCode, Page,
-            PhaseName, Position, RunHeader, RunView, StepDrawing, StepKind, StepView, View, Views,
+            PhaseName, Position, RunHeader, RunOrigin, RunView, SequenceFrom, SequencePage,
+            StepDrawing, StepKind, StepView, View, Views,
         },
         tape::{REVIEW_PAUSE_MS, TapeReading},
     },
     mechanisms::{
         dimension_guide::effective as effective_guide,
-        measuring::{self, Decision, RunState},
+        measuring::{self, Decision, RequiredKeys, RunState},
     },
     ports::{clock::Clock, store::Store},
     services::{
@@ -53,6 +54,73 @@ pub struct MeasureCtx<'a> {
     pub needs_properties: &'a dyn Fn(i64) -> bool,
 }
 
+impl<'a> MeasureCtx<'a> {
+    fn read(&self) -> MeasureRead<'a> {
+        MeasureRead {
+            store: self.store,
+            clock: self.clock,
+            integration: self.integration,
+        }
+    }
+}
+
+/// What the stored values say about measuring a session's item, with or without a run.
+#[derive(Clone, Copy)]
+pub struct MeasureRead<'a> {
+    pub store: &'a dyn Store,
+    pub clock: &'a dyn Clock,
+    pub integration: Option<&'a str>,
+}
+
+impl MeasureRead<'_> {
+    fn list(&self, session: i64) -> Result<Option<(i64, StepList)>> {
+        let Some(item) = self.store.session(session)?.session.item_id else {
+            return Ok(None);
+        };
+        Ok(MeasuringService::build(*self, session, item)?.map(|list| (item, list)))
+    }
+
+    /// MC-MT16 "measuring field": the keys the Dimensions page asks for, never Properties.
+    pub fn measuring_keys(&self, session: i64) -> Result<Vec<String>> {
+        Ok(self
+            .list(session)?
+            .map(|(_, list)| list.measuring)
+            .unwrap_or_default())
+    }
+
+    /// MC-MT15's page for a session no run measures.
+    pub fn sequence_page(&self, session: i64, needs_properties: bool) -> Result<SequencePage> {
+        let steps = match self.list(session)? {
+            Some((item, list)) => MeasuringService::views(*self, item, &list, None)?,
+            None => Vec::new(),
+        };
+        Ok(measuring::sequence_page(needs_properties, &steps))
+    }
+
+    /// MC-MT20 "Dimensions to take": the labels of what blocks Open session (MC-MT19), for a
+    /// session that is not published. Derived at every read, never stored.
+    pub fn dimensions_to_take(&self, session: i64) -> Result<Vec<String>> {
+        let row = self.store.session(session)?;
+        if row.session.published_at.is_some() && !row.dirty {
+            return Ok(Vec::new());
+        }
+        let Some((item, list)) = self.list(session)? else {
+            return Ok(Vec::new());
+        };
+        Ok(blocking_labels(&MeasuringService::views(
+            *self, item, &list, None,
+        )?))
+    }
+}
+
+fn blocking_labels(steps: &[StepView]) -> Vec<String> {
+    steps
+        .iter()
+        .filter(|s| s.blocks)
+        .map(|s| s.label.clone())
+        .collect()
+}
+
 #[derive(Clone)]
 struct Step {
     dimension: GuideDimension,
@@ -76,6 +144,15 @@ struct Built {
     order: Vec<String>,
 }
 
+/// The list as the stored values make it (MC-MT17), and the keys Open session needs (MC-MT19).
+struct StepList {
+    steps: Vec<Step>,
+    built: Built,
+    required: RequiredKeys,
+    /// The type's measuring fields (MC-MT16), listed or not.
+    measuring: Vec<String>,
+}
+
 /// Where the current step stands after a rebuild.
 enum Place {
     /// Still in the list (or the run has no current step).
@@ -90,12 +167,14 @@ struct Run {
     drawings_rev: u64,
     session_id: i64,
     item_id: i64,
+    /// MC-MT15: raised by New session, never lowered.
+    origin: RunOrigin,
     page: Page,
-    steps: Vec<Step>,
-    built: Built,
+    list: StepList,
     /// What the screens' `drawings_rev` stands for (it rises when `built` differs from it).
     shown: Built,
-    /// MC-MT18: the keys that joined the list after the run had passed their place.
+    /// MC-MT18: the keys the run returns to at the end: those that joined the list after it had
+    /// passed their place, and a blocking one once the run has returned to it.
     late: BTreeSet<String>,
     phase: PhaseName,
     position: Option<Position>,
@@ -118,7 +197,7 @@ struct Run {
 
 impl Run {
     fn index_of(&self, key: &str) -> Option<usize> {
-        self.steps.iter().position(|s| s.key() == key)
+        self.list.steps.iter().position(|s| s.key() == key)
     }
     fn current_key(&self) -> Option<&str> {
         self.position.as_ref().map(|p| p.key.as_str())
@@ -181,9 +260,9 @@ impl MeasuringService {
         std::mem::take(&mut self.intermediate)
     }
 
-    fn fields(ctx: &MeasureCtx<'_>, item: i64) -> Result<Vec<FormField>> {
+    fn fields(read: MeasureRead<'_>, item: i64) -> Result<Vec<FormField>> {
         Ok(
-            AttributesService::new(ctx.store, ctx.clock, ctx.integration)
+            AttributesService::new(read.store, read.clock, read.integration)
                 .form_get(item)?
                 .groups
                 .into_iter()
@@ -194,14 +273,14 @@ impl MeasuringService {
 
     /// MC-MT17, MC-MT18: chooses the set again (10G §11's one resolver, from the stored values) and
     /// builds the list. `None`: the session's item is no longer the run's (the run is about to close).
-    fn build(ctx: &MeasureCtx<'_>, session: i64, item: i64) -> Result<Option<(Vec<Step>, Built)>> {
-        if ctx.store.session(session)?.session.item_id != Some(item) {
+    fn build(read: MeasureRead<'_>, session: i64, item: i64) -> Result<Option<StepList>> {
+        if read.store.session(session)?.session.item_id != Some(item) {
             return Ok(None);
         }
-        let item_type = ctx.store.item(item)?.item_type;
+        let item_type = read.store.item(item)?.item_type;
         let mut rule_id = None;
         let mut rules = Vec::new();
-        ctx.store.transaction(&mut |tx| {
+        read.store.transaction(&mut |tx| {
             rule_id = template_of(tx, session)?
                 .and_then(|t| t.rule)
                 .map(|rule| rule.id);
@@ -211,10 +290,10 @@ impl MeasuringService {
             };
             Ok(())
         })?;
-        let original = DimensionGuideService::new(ctx.store).get(&item_type)?;
+        let original = DimensionGuideService::new(read.store).get(&item_type)?;
         let diffs = rules
             .iter()
-            .map(|rule| ctx.store.dimension_guide_set_get(rule.id, &item_type))
+            .map(|rule| read.store.dimension_guide_set_get(rule.id, &item_type))
             .collect::<Result<Vec<_>>>()?;
         let in_use = diffs.iter().find(|diff| Some(diff.set_id) == rule_id);
         let mut guide = effective_guide(&original, in_use);
@@ -223,23 +302,26 @@ impl MeasuringService {
             .iter()
             .flat_map(|rule| rule.conditions.iter().map(|c| c.key.clone()))
             .collect();
-        let fields = Self::fields(ctx, item)?;
+        let fields = Self::fields(read, item)?;
         let sets: Vec<Vec<GuideDimension>> = diffs.into_iter().map(|d| d.dimensions).collect();
         let measuring = measuring::measuring_fields(&original.dimensions, &sets, &fields);
+        let required = measuring::required_keys(&guide, &measuring, &condition_keys);
         let steps: Vec<Step> =
             measuring::ordered_steps(&guide.dimensions, &measuring, &condition_keys)
                 .into_iter()
                 .map(|dimension| Self::step(&guide, &fields, &condition_keys, dimension))
                 .collect();
         let order = steps.iter().map(|s| s.key().to_owned()).collect();
-        Ok(Some((
+        Ok(Some(StepList {
             steps,
-            Built {
+            built: Built {
                 rule_id,
                 guide,
                 order,
             },
-        )))
+            required,
+            measuring: measuring.into_iter().map(|d| d.attribute_key).collect(),
+        }))
     }
 
     fn step(
@@ -297,20 +379,19 @@ impl MeasuringService {
     /// MC-MT18: the set chosen again and the list rebuilt, with the marks of the steps that joined
     /// late. Moves nothing: says where the current step stands now.
     fn relist(ctx: &MeasureCtx<'_>, run: &mut Run) -> Result<Place> {
-        let Some((mut steps, built)) = Self::build(ctx, run.session_id, run.item_id)? else {
+        let Some(mut list) = Self::build(ctx.read(), run.session_id, run.item_id)? else {
             return Ok(Place::Listed);
         };
         // A field that left the form keeps the name the run knew it by.
-        for step in &mut steps {
+        for step in &mut list.steps {
             if step.label == step.key()
-                && let Some(known) = run.steps.iter().find(|s| s.key() == step.key())
+                && let Some(known) = run.list.steps.iter().find(|s| s.key() == step.key())
             {
                 step.label.clone_from(&known.label);
             }
         }
-        let old: Vec<String> = run.steps.iter().map(|s| s.key().to_owned()).collect();
-        run.steps = steps;
-        run.built = built;
+        let old: Vec<String> = run.list.steps.iter().map(|s| s.key().to_owned()).collect();
+        run.list = list;
         let mut late = std::mem::take(&mut run.late);
         late.retain(|key| run.index_of(key).is_some());
         let mut place = Place::Listed;
@@ -345,7 +426,7 @@ impl MeasuringService {
                     }
                 }
             };
-            for (at, step) in run.steps.iter().enumerate() {
+            for (at, step) in run.list.steps.iter().enumerate() {
                 let key = step.key();
                 if at >= ahead || current.as_deref() == Some(key) {
                     continue;
@@ -382,7 +463,7 @@ impl MeasuringService {
             Place::Listed if !reviewing => return Ok(()),
             Place::Listed => Self::next(ctx, run, &position)?,
             Place::Gone { start, late_only } => {
-                measuring::next_from(&Self::step_views(ctx, run)?, *start, *late_only)
+                measuring::next_from(&Self::step_views(ctx, run)?, *start, *late_only, run.origin)
             }
         };
         let unchanged = reviewing && next == run.target;
@@ -400,7 +481,7 @@ impl MeasuringService {
     }
 
     /// Moves to `next` by the next-empty rule: a step entered going forward loses its late mark, one
-    /// reached as a late one keeps it (its own next is then another late one).
+    /// the run returns to carries it (its own next is then another one to return to).
     fn go(
         ctx: &MeasureCtx<'_>,
         run: &mut Run,
@@ -426,14 +507,27 @@ impl MeasuringService {
             };
             if !late_only && run.index_of(&next.key).is_some_and(|i| i >= start) {
                 run.late.remove(&next.key);
+            } else {
+                run.late.insert(next.key.clone());
             }
         }
         Self::enter(ctx, run, next, at)
     }
 
     fn step_views(ctx: &MeasureCtx<'_>, run: &Run) -> Result<Vec<StepView>> {
-        let fields = Self::fields(ctx, run.item_id)?;
-        Ok(run
+        Self::views(ctx.read(), run.item_id, &run.list, Some(run))
+    }
+
+    /// The list with the item's values now; `run` adds what only a run knows (where it stands, the
+    /// counts answered, the late marks).
+    fn views(
+        read: MeasureRead<'_>,
+        item_id: i64,
+        list: &StepList,
+        run: Option<&Run>,
+    ) -> Result<Vec<StepView>> {
+        let fields = Self::fields(read, item_id)?;
+        let mut views: Vec<StepView> = list
             .steps
             .iter()
             .enumerate()
@@ -445,7 +539,7 @@ impl MeasuringService {
                     .and_then(|f| f.value.as_ref())
                     .filter(|v| v.valid && v.is_live());
                 let stored = valid.and_then(|v| v.json());
-                let list = stored
+                let held = stored
                     .as_ref()
                     .and_then(Json::as_array)
                     .map(|a| {
@@ -455,21 +549,20 @@ impl MeasuringService {
                     })
                     .unwrap_or_default();
                 let field_count = Self::count_of_field(&fields, d.count_key.as_deref());
-                let count = if run.current_key() == Some(step.key()) {
+                let count = match run {
                     // While the step asks "How many?" its count is unknown (MC-MT7).
-                    run.current_count
-                } else {
-                    field_count
-                        .or_else(|| run.answered_counts.get(step.key()).copied())
-                        .or_else(|| (!list.is_empty()).then_some(list.len() as u32))
+                    Some(run) if run.current_key() == Some(step.key()) => run.current_count,
+                    _ => field_count
+                        .or_else(|| run?.answered_counts.get(step.key()).copied())
+                        .or_else(|| (!held.is_empty()).then_some(held.len() as u32)),
                 };
                 let entries = if kind == StepKind::DecimalList {
-                    let shown = count.unwrap_or(0).max(list.len() as u32);
+                    let shown = count.unwrap_or(0).max(held.len() as u32);
                     Some(
                         (1..=shown)
                             .map(|i| EntryView {
                                 index: i,
-                                value: list.get(i as usize - 1).cloned(),
+                                value: held.get(i as usize - 1).cloned(),
                                 beyond_count: count.is_some_and(|n| i > n),
                             })
                             .collect(),
@@ -487,7 +580,8 @@ impl MeasuringService {
                         .or_else(|| field.map(|f| f.definition.label.clone()))
                         .unwrap_or_else(|| step.label.clone()),
                     hint: d.hint.clone(),
-                    required: d.required,
+                    required: d.required || list.required.contains(&d.attribute_key),
+                    blocks: false,
                     kind,
                     available: reason.is_none(),
                     reason: reason.map(str::to_owned),
@@ -498,12 +592,19 @@ impl MeasuringService {
                     drawing: step.drawing.clone(),
                     measured: false,
                     chooses_set: step.chooses_set,
-                    late: run.late.contains(step.key()),
+                    late: run.is_some_and(|run| run.late.contains(step.key())),
                 };
                 view.measured = measuring::has_value(&view);
                 view
             })
-            .collect())
+            .collect();
+        let values =
+            DimensionGuideService::new(read.store).field_values(item_id, &list.built.guide)?;
+        let blocking = measuring::blocking(&views, &list.required, &values);
+        for view in &mut views {
+            view.blocks = blocking.contains(&view.key);
+        }
+        Ok(views)
     }
 
     fn count_of_field(fields: &[FormField], key: Option<&str>) -> Option<u32> {
@@ -519,10 +620,10 @@ impl MeasuringService {
     }
 
     fn read_count(ctx: &MeasureCtx<'_>, run: &Run, key: &str) -> Result<Option<u32>> {
-        let Some(d) = run.steps.iter().find(|s| s.key() == key) else {
+        let Some(d) = run.list.steps.iter().find(|s| s.key() == key) else {
             return Ok(None);
         };
-        let fields = Self::fields(ctx, run.item_id)?;
+        let fields = Self::fields(ctx.read(), run.item_id)?;
         let field = fields
             .iter()
             .find(|f| f.definition.key == d.dimension.attribute_key);
@@ -576,6 +677,7 @@ impl MeasuringService {
         Ok(measuring::next_empty(
             &Self::step_views(ctx, run)?,
             position,
+            run.origin,
         ))
     }
 
@@ -614,14 +716,15 @@ impl MeasuringService {
     fn refresh(&mut self, ctx: &MeasureCtx<'_>) -> Result<MeasuringSnapshot> {
         // MC-MT18: another set or list also means other drawings; once per handled input.
         if let Some(run) = &mut self.run
-            && run.built != run.shown
+            && run.list.built != run.shown
         {
-            run.shown = run.built.clone();
+            run.shown = run.list.built.clone();
             run.drawings_rev += 1;
             tracing::info!(
                 "measuring.steps_changed run={} rule={} drawings_rev={}",
                 run.id,
-                run.built
+                run.list
+                    .built
                     .rule_id
                     .map_or_else(|| "none".to_owned(), |id| id.to_string()),
                 run.drawings_rev
@@ -646,11 +749,13 @@ impl MeasuringService {
                         item.sku
                     },
                 },
+                origin: run.origin,
                 page: run.page,
                 phase: (run.page == Page::Dimensions).then_some(run.phase),
                 position: (run.page == Page::Dimensions)
                     .then(|| run.position.clone())
                     .flatten(),
+                blocking: blocking_labels(&steps),
                 steps,
                 empty_count,
                 last_write: run.last_write.clone(),
@@ -659,7 +764,7 @@ impl MeasuringService {
                     mac: run.mac,
                     phones: run.phones.iter().copied().collect(),
                 },
-                rule_id: run.built.rule_id,
+                rule_id: run.list.built.rule_id,
                 drawings_rev: run.drawings_rev,
             })
         } else {
@@ -711,6 +816,8 @@ impl MeasuringService {
         self.refresh(ctx)
     }
 
+    /// The tape button (and the phone's row): `view` joins the session's run, armed when there is
+    /// none, on Properties when that page is needed (MC-MT16), else on Dimensions.
     pub fn attach(
         &mut self,
         ctx: &MeasureCtx<'_>,
@@ -718,76 +825,162 @@ impl MeasuringService {
         session_id: i64,
     ) -> Result<MeasuringSnapshot> {
         self.acted(ctx, |this| {
-            this.step_time(ctx, ctx.clock.mono())?;
-            if ctx.store.active_session_id()? != Some(session_id) {
-                return Err(Error::SessionChanged);
-            }
-            let session = ctx.store.session(session_id)?.session;
-            let item_id = session.item_id.ok_or(Error::NothingToMeasure)?;
-            if this
-                .run
-                .as_ref()
-                .is_some_and(|r| r.session_id != session_id || r.item_id != item_id)
-            {
-                this.close(CloseReason::Rearmed);
-                let closed = this.refresh(ctx)?;
-                this.intermediate.push(closed);
-            }
-            if this.run.is_none() {
-                let now = ctx.clock.mono();
-                let page = if (ctx.needs_properties)(session_id) {
-                    Page::Properties
-                } else {
-                    Page::Dimensions
-                };
-                let (steps, built) =
-                    Self::build(ctx, session_id, item_id)?.ok_or(Error::NothingToMeasure)?;
-                let mut run = Run {
-                    id: this.next_run,
-                    drawings_rev: 0,
-                    session_id,
-                    item_id,
-                    page,
-                    steps,
-                    shown: built.clone(),
-                    built,
-                    late: BTreeSet::new(),
-                    phase: PhaseName::AtDone,
-                    position: None,
-                    armed_at: now,
-                    ready_since: now,
-                    until: None,
-                    target: None,
-                    steps_changed_until: None,
-                    current_count: None,
-                    answered_counts: BTreeMap::new(),
-                    mac: false,
-                    phones: BTreeSet::new(),
-                    phone_sockets: Default::default(),
-                    last_write: None,
-                    notice: None,
-                };
-                this.next_run += 1;
-                this.closed = None;
-                if page == Page::Dimensions {
-                    let p = measuring::first_empty(&Self::step_views(ctx, &run)?);
-                    Self::enter(ctx, &mut run, p, now)?;
-                }
-                this.run = Some(run);
-            }
-            if let Some(run) = &mut this.run {
-                match view {
-                    View::Mac => run.mac = true,
-                    View::Phone(id) => {
-                        run.phones.insert(id);
-                        let count = *this.socket_counts.get(&id).unwrap_or(&0);
-                        run.phone_sockets
-                            .insert(id, (count, (count == 0).then_some(ctx.clock.mono())));
+            let item_id = this.measurable(ctx, session_id)?;
+            let page = if (ctx.needs_properties)(session_id) {
+                Page::Properties
+            } else {
+                Page::Dimensions
+            };
+            this.join(ctx, view, session_id, item_id, RunOrigin::Tool, page)
+        })
+    }
+
+    /// MC-MT15 (3), (4): New session's sequence for the active session: the page is decided from
+    /// the stored values, then the run is armed or none is. `DimensionsToTake` (MC-MT20) always
+    /// opens Dimensions. A run already open for the item is joined and stays on its page, whose
+    /// name is the answer.
+    pub fn begin(
+        &mut self,
+        ctx: &MeasureCtx<'_>,
+        view: View,
+        session_id: i64,
+        from: SequenceFrom,
+    ) -> Result<(SequencePage, MeasuringSnapshot)> {
+        let mut opened = SequencePage::Session;
+        let snapshot = self.acted(ctx, |this| {
+            let item_id = this.measurable(ctx, session_id)?;
+            let page = match from {
+                SequenceFrom::DimensionsToTake => Page::Dimensions,
+                SequenceFrom::NewSession => {
+                    let needs = (ctx.needs_properties)(session_id);
+                    match this.sequence_page(ctx, session_id, needs)? {
+                        SequencePage::Session => return Ok(()),
+                        SequencePage::Properties => Page::Properties,
+                        SequencePage::Dimensions => Page::Dimensions,
                     }
                 }
+            };
+            this.join(ctx, view, session_id, item_id, RunOrigin::NewSession, page)?;
+            let Some(run) = &mut this.run else {
+                return Ok(());
+            };
+            if from == SequenceFrom::DimensionsToTake && run.page == Page::Properties {
+                Self::to_dimensions(ctx, run)?;
             }
+            opened = run.page.into();
             Ok(())
-        })
+        })?;
+        Ok((opened, snapshot))
+    }
+
+    /// The page for the values now; with the counts answered in the item's own open run.
+    fn sequence_page(
+        &self,
+        ctx: &MeasureCtx<'_>,
+        session_id: i64,
+        needs_properties: bool,
+    ) -> Result<SequencePage> {
+        match self.run.as_ref().filter(|r| r.session_id == session_id) {
+            Some(run) => Ok(measuring::sequence_page(
+                needs_properties,
+                &Self::step_views(ctx, run)?,
+            )),
+            None => ctx.read().sequence_page(session_id, needs_properties),
+        }
+    }
+
+    /// The item of `session_id` when a run may open for it: the session is the active one.
+    fn measurable(&mut self, ctx: &MeasureCtx<'_>, session_id: i64) -> Result<i64> {
+        self.step_time(ctx, ctx.clock.mono())?;
+        if ctx.store.active_session_id()? != Some(session_id) {
+            return Err(Error::SessionChanged);
+        }
+        ctx.store
+            .session(session_id)?
+            .session
+            .item_id
+            .ok_or(Error::NothingToMeasure)
+    }
+
+    /// `view` joins the run of `item_id`; without one (another item's closes first) a run is armed
+    /// on `page`. MC-MT15: `new_session` raises the origin, nothing lowers it.
+    fn join(
+        &mut self,
+        ctx: &MeasureCtx<'_>,
+        view: View,
+        session_id: i64,
+        item_id: i64,
+        origin: RunOrigin,
+        page: Page,
+    ) -> Result<()> {
+        if self
+            .run
+            .as_ref()
+            .is_some_and(|r| r.session_id != session_id || r.item_id != item_id)
+        {
+            self.close(CloseReason::Rearmed);
+            let closed = self.refresh(ctx)?;
+            self.intermediate.push(closed);
+        }
+        if self.run.is_none() {
+            let now = ctx.clock.mono();
+            let list =
+                Self::build(ctx.read(), session_id, item_id)?.ok_or(Error::NothingToMeasure)?;
+            let mut run = Run {
+                id: self.next_run,
+                drawings_rev: 0,
+                session_id,
+                item_id,
+                origin,
+                page,
+                shown: list.built.clone(),
+                list,
+                late: BTreeSet::new(),
+                phase: PhaseName::AtDone,
+                position: None,
+                armed_at: now,
+                ready_since: now,
+                until: None,
+                target: None,
+                steps_changed_until: None,
+                current_count: None,
+                answered_counts: BTreeMap::new(),
+                mac: false,
+                phones: BTreeSet::new(),
+                phone_sockets: Default::default(),
+                last_write: None,
+                notice: None,
+            };
+            self.next_run += 1;
+            self.closed = None;
+            if page == Page::Dimensions {
+                Self::to_dimensions(ctx, &mut run)?;
+            }
+            self.run = Some(run);
+        }
+        if let Some(run) = &mut self.run {
+            if origin == RunOrigin::NewSession {
+                run.origin = origin;
+            }
+            match view {
+                View::Mac => run.mac = true,
+                View::Phone(id) => {
+                    run.phones.insert(id);
+                    let count = *self.socket_counts.get(&id).unwrap_or(&0);
+                    run.phone_sockets
+                        .insert(id, (count, (count == 0).then_some(ctx.clock.mono())));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Dimensions from the top: nothing has been passed.
+    fn to_dimensions(ctx: &MeasureCtx<'_>, run: &mut Run) -> Result<()> {
+        run.page = Page::Dimensions;
+        run.late.clear();
+        let first = measuring::first_empty(&Self::step_views(ctx, run)?);
+        Self::enter(ctx, run, first, ctx.clock.mono())
     }
 
     fn close(&mut self, why: CloseReason) {
@@ -845,12 +1038,7 @@ impl MeasuringService {
     ) -> Result<MeasuringSnapshot> {
         self.acted(ctx, |this| {
             this.step_time(ctx, ctx.clock.mono())?;
-            let run = this.current(run_id)?;
-            run.page = Page::Dimensions;
-            // From the top again: nothing has been passed.
-            run.late.clear();
-            let p = measuring::first_empty(&Self::step_views(ctx, run)?);
-            Self::enter(ctx, run, p, ctx.clock.mono())
+            Self::to_dimensions(ctx, this.current(run_id)?)
         })
     }
 
@@ -987,7 +1175,7 @@ impl MeasuringService {
             if run.phase != PhaseName::AskingCount || run.current_key() != Some(key) {
                 return Err(Error::InvalidValue("no count requested".into()));
             }
-            if let Some(count_key) = run.steps[index].dimension.count_key.clone() {
+            if let Some(count_key) = run.list.steps[index].dimension.count_key.clone() {
                 Self::write_count(ctx, run, key, &count_key, count)?;
             }
             run.current_count = Some(count as u32);
@@ -997,7 +1185,7 @@ impl MeasuringService {
             let views = Self::step_views(ctx, run)?;
             let next = match &place {
                 Place::Gone { start, late_only } => {
-                    measuring::next_from(&views, *start, *late_only)
+                    measuring::next_from(&views, *start, *late_only, run.origin)
                 }
                 Place::Listed => {
                     let own = views.iter().find(|s| s.key == key).ok_or(Error::StepGone)?;
@@ -1008,6 +1196,7 @@ impl MeasuringService {
                                 key: key.to_owned(),
                                 entry: None,
                             },
+                            run.origin,
                         )
                     } else {
                         let missing = own.entries.as_ref().and_then(|entries| {
@@ -1032,7 +1221,7 @@ impl MeasuringService {
         count_key: &str,
         count: i64,
     ) -> Result<()> {
-        let fields = Self::fields(ctx, run.item_id)?;
+        let fields = Self::fields(ctx.read(), run.item_id)?;
         let field = fields
             .iter()
             .find(|f| f.definition.key == count_key)
@@ -1103,7 +1292,7 @@ impl MeasuringService {
                 run.id,
                 keys.join(",")
             );
-            for step in &run.steps {
+            for step in &run.list.steps {
                 run.answered_counts.remove(step.key());
             }
             run.last_write = None;
@@ -1116,10 +1305,18 @@ impl MeasuringService {
         })
     }
 
+    /// Open session or Done. MC-MT19: a New session run with a required value missing is refused
+    /// with their names; a run from the tape button never is.
     pub fn done(&mut self, ctx: &MeasureCtx<'_>, run_id: u64) -> Result<MeasuringSnapshot> {
         self.acted(ctx, |this| {
             this.step_time(ctx, ctx.clock.mono())?;
-            this.current(run_id)?;
+            let run = this.current(run_id)?;
+            if run.origin == RunOrigin::NewSession {
+                let labels = blocking_labels(&Self::step_views(ctx, run)?);
+                if !labels.is_empty() {
+                    return Err(Error::ValuesMissing { labels });
+                }
+            }
             this.close(CloseReason::Done);
             Ok(())
         })
@@ -1153,7 +1350,9 @@ impl MeasuringService {
         let views = Self::step_views(ctx, run)?;
         let step_of = |key: Option<&str>| views.iter().find(|s| Some(s.key.as_str()) == key);
         let next = match &run.position {
-            Some(p) if run.phase == PhaseName::Reviewing => measuring::next_empty(&views, p),
+            Some(p) if run.phase == PhaseName::Reviewing => {
+                measuring::next_empty(&views, p, run.origin)
+            }
             _ => None,
         };
         let next_count = step_of(next.as_ref().map(|p| p.key.as_str()))
@@ -1243,7 +1442,7 @@ impl MeasuringService {
             return Ok(());
         };
         // Where the run goes from here; a change of the set below may say otherwise (MC-MT18).
-        let next = measuring::next_empty(&steps, &p);
+        let next = measuring::next_empty(&steps, &p, run.origin);
         if !step.available {
             Self::go(ctx, run, next, &Place::Listed, at)?;
             self.notice(
@@ -1252,7 +1451,7 @@ impl MeasuringService {
             );
             return Ok(());
         }
-        let stored = Self::fields(ctx, run.item_id)?
+        let stored = Self::fields(ctx.read(), run.item_id)?
             .into_iter()
             .find(|f| f.definition.key == step.key)
             .and_then(|f| f.value)

@@ -687,6 +687,11 @@ export const commands = {
 	measuringDrawingsGet: (runId: CommandId) => typedError<MeasuringDrawingsDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_drawings_get", { runId })),
 	/**  Attaches the Mac view (arms or joins); a session that is not the active one → `session_changed`. */
 	measuringOpen: (sessionId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_open", { sessionId })),
+	/**
+	 *  DS12 (10I MC-MT15, MC-MT20): New session's sequence, or "Dimensions to take": the session is
+	 *  made active, the shop is read, and the answer names the page whose run the Mac views.
+	 */
+	sessionSequenceBegin: (sessionId: CommandId, from: SequenceFromDto) => typedError<SequenceDto_Serialize, CommandError>(__TAURI_INVOKE("session_sequence_begin", { sessionId, from })),
 	/**  The popup's ×: the Mac view detaches. */
 	measuringClose: (runId: CommandId) => typedError<MeasuringSnapshotDto_Serialize, CommandError>(__TAURI_INVOKE("measuring_close", { runId })),
 	/**  MC-MT6: a (re)loaded window drops a Mac view left by an earlier load. */
@@ -3687,6 +3692,8 @@ export type MeasuringNoticeDto = {
 	text: string,
 };
 
+export type MeasuringOriginDto = "new_session" | "tool";
+
 export type MeasuringPageDto = "properties" | "dimensions";
 
 export type MeasuringPhaseDto = "ready" | "reviewing" | "asking_count" | "at_done";
@@ -3757,11 +3764,15 @@ export type MeasuringRunDto_Deserialize = {
 	session_id: number,
 	item_id: number,
 	header: MeasuringHeaderDto,
+	/**  DS12 (10I MC-MT15): what the run was started for (Open session or Done). */
+	origin: MeasuringOriginDto,
 	page: MeasuringPageDto,
 	phase?: MeasuringPhaseDto | null,
 	position?: MeasuringPositionDto_Deserialize | null,
 	steps: MeasuringStepDto_Deserialize[],
 	empty_count: number,
+	/**  DS12 (10I MC-MT19): the labels of what Open session still needs. */
+	blocking: string[],
 	last_write?: MeasuringLastWriteDto_Deserialize | null,
 	notice?: MeasuringNoticeDto | null,
 	views: MeasuringViewsDto,
@@ -3775,11 +3786,15 @@ export type MeasuringRunDto_Serialize = {
 	session_id: number,
 	item_id: number,
 	header: MeasuringHeaderDto,
+	/**  DS12 (10I MC-MT15): what the run was started for (Open session or Done). */
+	origin: MeasuringOriginDto,
 	page: MeasuringPageDto,
 	phase: MeasuringPhaseDto | null,
 	position: MeasuringPositionDto_Serialize | null,
 	steps: MeasuringStepDto_Serialize[],
 	empty_count: number,
+	/**  DS12 (10I MC-MT19): the labels of what Open session still needs. */
+	blocking: string[],
 	last_write: MeasuringLastWriteDto_Serialize | null,
 	notice: MeasuringNoticeDto | null,
 	views: MeasuringViewsDto,
@@ -3814,6 +3829,8 @@ export type MeasuringStepDto_Deserialize = {
 	label: string,
 	hint?: string | null,
 	required: boolean,
+	/**  DS12 (10I MC-MT19): required, not filled, and could be filled here. */
+	blocks: boolean,
 	kind: MeasuringStepKindDto,
 	available: boolean,
 	reason?: string | null,
@@ -3836,6 +3853,8 @@ export type MeasuringStepDto_Serialize = {
 	label: string,
 	hint: string | null,
 	required: boolean,
+	/**  DS12 (10I MC-MT19): required, not filled, and could be filled here. */
+	blocks: boolean,
 	kind: MeasuringStepKindDto,
 	available: boolean,
 	reason: string | null,
@@ -5268,6 +5287,24 @@ export type SelectionDto = {
 	title: string,
 };
 
+export type SequenceDto = SequenceDto_Serialize | SequenceDto_Deserialize;
+
+export type SequenceDto_Deserialize = {
+	page: SequencePageDto,
+	measuring: MeasuringSnapshotDto_Deserialize,
+};
+
+export type SequenceDto_Serialize = {
+	page: SequencePageDto,
+	measuring: MeasuringSnapshotDto_Serialize,
+};
+
+/**  DS12 (10I MC-MT15): what starts the sequence. */
+export type SequenceFromDto = "new_session" | "dimensions_to_take";
+
+/**  DS12 (10I MC-MT15): where the sequence goes; `session` = nothing to ask, no run. */
+export type SequencePageDto = "properties" | "dimensions" | "session";
+
 /**  The sessions-list badge: "N open", or "Pricing is waiting" when `waiting`. */
 export type SessionBadgeDto = {
 	session_id: number,
@@ -5580,6 +5617,11 @@ export type SessionViewResponse_Deserialize = {
 	 *  built outside `session_get`).
 	 */
 	rev: number,
+	/**
+	 *  DS12 (10I MC-MT20): the labels of the required dimensions still missing (empty where a view
+	 *  is built outside `session_get`).
+	 */
+	dimensions_to_take?: string[],
 };
 
 /**  `session_get`: the session, its item (null for Unassigned) and its visible photos. */
@@ -5592,6 +5634,11 @@ export type SessionViewResponse_Serialize = {
 	 *  built outside `session_get`).
 	 */
 	rev: number,
+	/**
+	 *  DS12 (10I MC-MT20): the labels of the required dimensions still missing (empty where a view
+	 *  is built outside `session_get`).
+	 */
+	dimensions_to_take?: string[],
 };
 
 /**

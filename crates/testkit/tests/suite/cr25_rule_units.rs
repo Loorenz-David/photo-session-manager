@@ -336,6 +336,7 @@ fn start_sb(f: &Fx) -> (i64, Option<String>) {
         &f.handles(),
         RequestOrigin::Mac,
         None,
+        None,
         StartFrom::Shop {
             external_id: f.sb.clone(),
         },

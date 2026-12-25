@@ -470,3 +470,95 @@ fn mt5_c7d_startup_without_a_saved_tape_makes_no_bluetooth_link() {
     std::thread::sleep(std::time::Duration::from_millis(POLL_MS * 6));
     assert_eq!(count.load(Ordering::SeqCst), 0);
 }
+
+/// DS12·C5, C6, C8 (10I MC-MT15, MC-MT19, MC-MT20) through the commands: the sequence, the refused
+/// Open session with its names, and the session's "Dimensions to take".
+#[test]
+fn ds12_c6d_the_mac_commands_begin_the_sequence_and_refuse_open_session() {
+    let (mut a, session, item) = table();
+    a.app.settings.integration = Some(json!({"kind": "shopify"}));
+    a.attributes(Some("shopify"))
+        .set_value(
+            item,
+            "width",
+            json!("160"),
+            psm_core::domain::attribute::Provenance::Human,
+        )
+        .unwrap();
+    // The one exported view is drawn at width × depth.
+    let templates = psm_core::services::templates::TemplatesService::new(
+        a.store(),
+        a.clock.as_ref(),
+        &psm_infra::imaging::ImageOpsImpl,
+        a.app.paths.root.join("templates"),
+    );
+    let template = templates.create("table").unwrap();
+    let template = templates.container_add(template.id, None).unwrap();
+    let guide = DimensionGuideService::new(a.store());
+    let top = guide
+        .view_add("table", "Top", Some(template.containers[0].id), None)
+        .unwrap()
+        .views[0]
+        .id;
+    let drawn_at = psm_core::domain::dimension_guide::DrawnAt {
+        horizontal: vec!["width".into()],
+        vertical: vec!["depth".into()],
+    };
+    guide.view_drawn_at_set(top, Some(drawn_at)).unwrap();
+    // No session is open.
+    a.store().set_active_session_id(None).unwrap();
+    let runtime = runtime(&a, Arc::new(FakeTape::default()));
+    let TestApp { dir: _dir, app, .. } = a;
+    let tauri_app = mock_builder()
+        .manage(AppState::new(app))
+        .manage(commands::measuring::MeasuringState {
+            runtime,
+            #[cfg(debug_assertions)]
+            dev: None,
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::measuring::session_sequence_begin,
+            commands::measuring::measuring_get,
+            commands::measuring::measuring_type,
+            commands::measuring::measuring_done,
+            commands::sessions::session_get,
+        ])
+        .build(mock_context(noop_assets()))
+        .unwrap();
+    let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+        .build()
+        .unwrap();
+    let to_take = || {
+        call(&w, "session_get", json!({"sessionId": session})).unwrap()["dimensions_to_take"]
+            .clone()
+    };
+    assert_eq!(to_take(), json!(["Depth"]));
+    let begun = call(
+        &w,
+        "session_sequence_begin",
+        json!({"sessionId": session, "from": "new_session"}),
+    )
+    .unwrap();
+    assert_eq!(begun["page"], "dimensions");
+    let run = &begun["measuring"]["run"];
+    assert_eq!(
+        (&run["origin"], &run["blocking"], &run["position"]["key"]),
+        (&json!("new_session"), &json!(["Depth"]), &json!("depth"))
+    );
+    let refused = call(&w, "measuring_done", json!({"runId": run["run_id"]})).unwrap_err();
+    assert_eq!(refused["code"], "values_missing");
+    assert_eq!(refused["data"]["labels"], "Depth");
+    assert_eq!(
+        call(&w, "measuring_get", json!({})).unwrap(),
+        begun["measuring"]
+    );
+    call(
+        &w,
+        "measuring_type",
+        json!({"runId": run["run_id"], "key": "depth", "entry": null, "text": "45"}),
+    )
+    .unwrap();
+    let done = call(&w, "measuring_done", json!({"runId": run["run_id"]})).unwrap();
+    assert_eq!(done["run"], Value::Null);
+    assert_eq!(to_take(), json!([]));
+}

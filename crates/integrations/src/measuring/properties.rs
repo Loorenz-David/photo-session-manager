@@ -2,12 +2,7 @@ use crate::{
     AppHandles,
     session_actions::{self, FieldView},
 };
-use psm_core::{
-    Error, Result,
-    domain::attribute::CoreType,
-    ports::store::Store,
-    services::{attributes::AttributesService, dimension_guide::DimensionGuideService},
-};
+use psm_core::{Error, Result, mechanisms::measuring::property_filled, ports::store::Store};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +12,8 @@ pub struct PropertiesView {
     pub item_types: Vec<String>,
 }
 
+/// MC-MT16: no item type, or an empty condition field that is not a dimension the run measures. An
+/// empty count field never asks for the page.
 pub fn needs_properties(h: &AppHandles, session_id: i64) -> bool {
     needs_properties_read(h, session_id).unwrap_or(true)
 }
@@ -29,57 +26,21 @@ fn needs_properties_read(h: &AppHandles, session_id: i64) -> Result<bool> {
     if item.item_type.trim().is_empty() {
         return Ok(true);
     }
-    let keys = session_actions::fields(h, session_id)?.fields;
-    if keys.is_empty() {
-        return Ok(false);
-    }
-    let integration = session_actions::integration(h);
-    let form = AttributesService::new(h.store.as_ref(), h.clock.as_ref(), integration.as_deref())
-        .form_get(item_id)?;
-    let all: Vec<_> = form.groups.iter().flat_map(|g| g.fields.iter()).collect();
-    Ok(keys.iter().any(|key| {
-        !all.iter().any(|field| {
-            field.definition.key == key.key
-                && psm_core::mechanisms::measuring::property_filled(field.value.as_ref())
-        })
-    }))
+    let fields = session_actions::property_fields(h, session_id, &item)?;
+    Ok(fields
+        .conditions
+        .iter()
+        .any(|field| !property_filled(field.value.as_ref())))
 }
 
+/// MC-MT16: the item type and the one list of property fields the phone's fields route has too.
 pub fn fields(h: &AppHandles, session_id: i64) -> Result<PropertiesView> {
     let Some(item_id) = session_actions::item_of(h, session_id)? else {
         return Err(Error::NothingToMeasure);
     };
-    let item = h.store.item(item_id)?;
-    let mut fields = session_actions::fields(h, session_id)?.fields;
-    if !item.item_type.is_empty() {
-        let guide = DimensionGuideService::new(h.store.as_ref()).for_session(session_id)?;
-        let integration = session_actions::integration(h);
-        let form =
-            AttributesService::new(h.store.as_ref(), h.clock.as_ref(), integration.as_deref())
-                .form_get(item_id)?;
-        let all = form
-            .groups
-            .iter()
-            .flat_map(|g| g.fields.iter())
-            .collect::<Vec<_>>();
-        for dimension in guide.dimensions {
-            let Some(key) = dimension.count_key else {
-                continue;
-            };
-            if fields.iter().any(|f| f.key == key) {
-                continue;
-            }
-            if let Some(field) = all
-                .iter()
-                .find(|f| f.definition.key == key && f.definition.core_type == CoreType::Integer)
-            {
-                fields.push(session_actions::field_view(field));
-            }
-        }
-    }
     Ok(PropertiesView {
-        item_type: item.item_type,
-        fields,
+        item_type: h.store.item(item_id)?.item_type,
+        fields: session_actions::fields(h, session_id)?.fields,
         item_types: session_actions::item_types(h).unwrap_or_default(),
     })
 }

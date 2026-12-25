@@ -23,7 +23,6 @@ use axum::{
 use psm_core::{
     Error, Result,
     domain::{
-        composition::Shape,
         live::{FocusPoint, PhonePairing},
         photo::Classification,
     },
@@ -31,8 +30,7 @@ use psm_core::{
     services::{
         camera::CameraService,
         current_shot::Current,
-        live_view,
-        phone_view::{self, phone_view_build},
+        live_view, phone_view,
         quick_framing::QuickFraming,
         requests::{Outcome, RequestOrigin},
         review::ReviewService,
@@ -50,11 +48,13 @@ use crate::{
         wire::{
             self, CacheRule, CaptureBody, ClassifyBody, ClassifyToDto, CompositionBody,
             CurrentBody, FEATURES, FieldBody, FocusBody, Hello, MoveBody, MoveTargetDto,
-            PairingRef, REQUEST_HEADER, ResetBody, RetakeBody, SessionBody, StartBody,
+            PairingRef, REQUEST_HEADER, ResetBody, RetakeBody, SequenceBody, SessionBody,
+            StartBody,
         },
     },
     session_actions::{
-        self, ItemHit, KIND_FIELD_SET, KIND_FINISH, KIND_LEAVE, KIND_OPEN, KIND_START,
+        self, ItemHit, KIND_FIELD_SET, KIND_FINISH, KIND_LEAVE, KIND_OPEN, KIND_SEQUENCE,
+        KIND_START,
     },
 };
 
@@ -169,6 +169,10 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
         .route("/api/phone/v1/items/new", get(items_new))
         .route("/api/phone/v1/items/sku", get(items_sku))
         .route("/api/phone/v1/sessions/start", post(session_start))
+        .route(
+            "/api/phone/v1/sessions/{id}/sequence",
+            post(session_sequence),
+        )
         .route("/api/phone/v1/sessions/{id}/fields", get(session_fields))
         .route(
             "/api/phone/v1/sessions/{id}/fields/{key}",
@@ -315,13 +319,7 @@ fn session_at(
         return Ok((session, "cached"));
     }
     let ticket = active.and_then(|s| crate::kept::phone_ticket(h, s));
-    let built = phone_view_build(
-        h.store.as_ref(),
-        h.camera_runtime.current_shots().as_ref(),
-        default_shape(h),
-        active,
-        now,
-    )?;
+    let built = crate::kept::phone_view(h, active, now)?;
     let session =
         serde_json::to_value(&built.view.session).map_err(|e| Error::InvalidData(e.to_string()))?;
     let c = built.cost;
@@ -780,10 +778,6 @@ async fn hello(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQuery
         },
     )
     .await
-}
-
-fn default_shape(handles: &AppHandles) -> Shape {
-    crate::kept::default_shape(handles)
 }
 
 /// SY2: `{session, rev}` (the revision read before the view, SY1).
@@ -1633,6 +1627,7 @@ async fn session_start(
     RawQuery(q): RawQuery,
     bytes: axum::body::Bytes,
 ) -> Response {
+    let measuring = shared.measuring.get().cloned();
     action_by(
         shared,
         "/api/phone/v1/sessions/start",
@@ -1641,9 +1636,47 @@ async fn session_start(
         Some(KIND_START),
         move |h, origin, request| {
             let b: StartBody = body(&bytes)?;
-            let started =
-                session_actions::start(h, origin, request, b.from, b.open_when_no_fields)?;
+            let started = session_actions::start(
+                h,
+                origin,
+                request,
+                measuring.as_deref(),
+                b.from,
+                b.open_when_no_fields,
+            )?;
             serde_json::to_value(started).map_err(|e| Error::InvalidData(e.to_string()))
+        },
+    )
+    .await
+}
+
+/// 10I MC-MT15, MC-MT20 `POST /sessions/<id>/sequence {from}` (an action): `{page, measuring}` with
+/// `rev` and `session` beside.
+async fn session_sequence(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    UrlPath(session_id): UrlPath<i64>,
+    bytes: axum::body::Bytes,
+) -> Response {
+    let measuring = shared.measuring.get().cloned();
+    action_by(
+        shared,
+        "/api/phone/v1/sessions/{id}/sequence",
+        &headers,
+        q.as_deref(),
+        Some(KIND_SEQUENCE),
+        move |h, origin, request| {
+            let b: SequenceBody = body(&bytes)?;
+            let sequence = session_actions::sequence_begin(
+                h,
+                origin,
+                request,
+                measuring.as_deref(),
+                session_id,
+                b.from,
+            )?;
+            serde_json::to_value(sequence).map_err(|e| Error::InvalidData(e.to_string()))
         },
     )
     .await

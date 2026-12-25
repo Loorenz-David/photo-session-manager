@@ -1,12 +1,16 @@
 use crate::{
     domain::{
         attribute::{CoreType, FormField},
-        dimension_guide::GuideDimension,
-        measuring::{Page, PhaseName, Position, StepKind, StepView},
+        dimension_guide::{DimensionGuide, GuideDimension},
+        measuring::{Page, PhaseName, Position, RunOrigin, SequencePage, StepKind, StepView},
     },
-    mechanisms::values::canonical_decimal,
+    mechanisms::{
+        drawing_size::{self, FieldValues, ViewSize},
+        values::canonical_decimal,
+    },
 };
 use serde_json::{Value as Json, json};
+use std::collections::BTreeSet;
 
 /// 10I §11 and D-R1: only a live, valid, nonempty stored value fills a set field.
 pub fn property_filled(value: Option<&crate::domain::attribute::Value>) -> bool {
@@ -189,6 +193,77 @@ pub fn ordered_steps(
     first
 }
 
+/// MC-MT19: the keys Open session needs, by what "filled" means for each.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RequiredKeys {
+    /// Fields a drawing's size is made of: filled above 0 (`drawing_size::size_filled`).
+    pub sizes: BTreeSet<String>,
+    /// Measuring fields of the sets' conditions: any valid value, 0 included.
+    pub conditions: BTreeSet<String>,
+}
+
+impl RequiredKeys {
+    pub fn contains(&self, key: &str) -> bool {
+        self.sizes.contains(key) || self.conditions.contains(key)
+    }
+}
+
+/// MC-MT19 required keys: every measuring field that is a condition key, and every field the
+/// Drawn at of an exported view names, sum members included. A view whose size is not confirmed on
+/// the effective guide (PC-3) cannot be sized and gives none.
+pub fn required_keys(
+    effective: &DimensionGuide,
+    measuring: &[GuideDimension],
+    condition_keys: &[String],
+) -> RequiredKeys {
+    let no_values = FieldValues::default();
+    RequiredKeys {
+        sizes: drawing_size::exported_views(effective)
+            .into_iter()
+            .filter(|v| drawing_size::view_size(effective, v, &no_values) != ViewSize::NotSet)
+            .filter_map(|v| v.drawn_at.as_ref())
+            .flat_map(|d| d.horizontal.iter().chain(&d.vertical).cloned())
+            .collect(),
+        conditions: measuring
+            .iter()
+            .map(|d| d.attribute_key.clone())
+            .filter(|key| condition_keys.contains(key))
+            .collect(),
+    }
+}
+
+/// MC-MT19 blocking: the keys of the steps that are required, not filled and available, in the
+/// list's order. A step the run cannot write never blocks: nobody could fill it here.
+pub fn blocking(steps: &[StepView], required: &RequiredKeys, values: &FieldValues) -> Vec<String> {
+    steps
+        .iter()
+        .filter(|s| s.available)
+        .filter(|s| {
+            if required.sizes.contains(&s.key) {
+                drawing_size::size_filled(&s.key, values).is_none()
+            } else {
+                required.conditions.contains(&s.key) && !has_value(s)
+            }
+        })
+        .map(|s| s.key.clone())
+        .collect()
+}
+
+/// MC-MT15's pages, first match: Properties when it is needed (MC-MT16), Dimensions while an
+/// available step is empty or blocks, else the session.
+pub fn sequence_page(needs_properties: bool, steps: &[StepView]) -> SequencePage {
+    if needs_properties {
+        SequencePage::Properties
+    } else if steps
+        .iter()
+        .any(|s| s.available && (s.blocks || !has_value(s)))
+    {
+        SequencePage::Dimensions
+    } else {
+        SequencePage::Session
+    }
+}
+
 /// The place to stand on `step` when it is entered as an empty one, if it is available and empty.
 fn empty_target(step: &StepView) -> Option<Position> {
     if !step.available || has_value(step) {
@@ -210,19 +285,40 @@ fn empty_target(step: &StepView) -> Option<Position> {
     })
 }
 
+/// The place to stand on a step the run returns to at the end (MC-MT18): one that joined late and
+/// is empty, or, for New session, one that blocks Open session (it may hold a size of 0).
+fn return_target(step: &StepView, origin: RunOrigin) -> Option<Position> {
+    let blocks = step.blocks && origin == RunOrigin::NewSession;
+    if !step.late && !blocks {
+        return None;
+    }
+    empty_target(step).or_else(|| {
+        blocks.then(|| Position {
+            key: step.key.clone(),
+            entry: (step.kind == StepKind::DecimalList).then_some(1),
+        })
+    })
+}
+
 /// MC-MT18 next empty from the place `start` (an index in `steps`): forward from it, then the first
-/// step that joined late. `late_only`: the run is already past the forward part.
-pub fn next_from(steps: &[StepView], start: usize, late_only: bool) -> Option<Position> {
+/// step from the top the run returns to. `late_only`: the run is already past the forward part.
+pub fn next_from(
+    steps: &[StepView],
+    start: usize,
+    late_only: bool,
+    origin: RunOrigin,
+) -> Option<Position> {
     let forward = (!late_only)
         .then(|| steps.iter().skip(start).find_map(empty_target))
         .flatten();
-    forward.or_else(|| steps.iter().filter(|s| s.late).find_map(empty_target))
+    forward.or_else(|| steps.iter().find_map(|s| return_target(s, origin)))
 }
 
 /// MC-MT7 and MC-MT18: the next unfilled target after `position` — the later missing entries of its
-/// own list, then forward without wrap, then the first step that joined late. From a step reached
-/// as a late one: its own list, then only the other late ones.
-pub fn next_empty(steps: &[StepView], position: &Position) -> Option<Position> {
+/// own list, then forward without wrap, then the first step the run returns to (joined late, or
+/// blocking Open session), never the step just left. From a step reached that way: its own list,
+/// then only the other ones.
+pub fn next_empty(steps: &[StepView], position: &Position, origin: RunOrigin) -> Option<Position> {
     let at = steps.iter().position(|s| s.key == position.key)?;
     let step = &steps[at];
     if step.available
@@ -241,13 +337,15 @@ pub fn next_empty(steps: &[StepView], position: &Position) -> Option<Position> {
             });
         }
     }
-    if step.late {
-        return steps
+    let forward = (!step.late)
+        .then(|| steps.iter().skip(at + 1).find_map(empty_target))
+        .flatten();
+    forward.or_else(|| {
+        steps
             .iter()
-            .filter(|s| s.late && s.key != position.key)
-            .find_map(empty_target);
-    }
-    next_from(steps, at + 1, false)
+            .filter(|s| s.key != position.key)
+            .find_map(|s| return_target(s, origin))
+    })
 }
 
 pub fn first_empty(steps: &[StepView]) -> Option<Position> {
@@ -336,6 +434,7 @@ mod tests {
         attribute::{
             AiConfidence, AiStatus, AttributeGroup, CoreType, Definition, Provenance, Value,
         },
+        dimension_guide::{DrawnAt, GuideView},
         measuring::*,
         tape::ReadingOrigin,
     };
@@ -395,6 +494,7 @@ mod tests {
             label: index.to_string(),
             hint: None,
             required: true,
+            blocks: false,
             kind: StepKind::Decimal,
             available,
             reason: None,
@@ -426,6 +526,7 @@ mod tests {
             ..step(index, None, true)
         }
     }
+    const TOOL: RunOrigin = RunOrigin::Tool;
     /// The step at `step` (its key is its number here).
     fn at(step: u32, entry: Option<u32>) -> Position {
         Position {
@@ -442,9 +543,9 @@ mod tests {
             step(2, Some("2"), true),
             step(3, None, true),
         ];
-        assert_eq!(next_empty(&steps, &at(0, None)), Some(at(3, None)));
-        assert_eq!(next_empty(&steps, &at(3, None)), None);
-        assert_eq!(next_empty(&steps, &at(2, None)), Some(at(3, None)));
+        assert_eq!(next_empty(&steps, &at(0, None), TOOL), Some(at(3, None)));
+        assert_eq!(next_empty(&steps, &at(3, None), TOOL), None);
+        assert_eq!(next_empty(&steps, &at(2, None), TOOL), Some(at(3, None)));
         assert_eq!(first_empty(&steps), Some(at(0, None)));
     }
 
@@ -456,19 +557,25 @@ mod tests {
             list(2, &[], None),
         ];
         // Own list's later missing entries first.
-        assert_eq!(next_empty(&steps, &at(0, Some(1))), Some(at(0, Some(2))));
-        assert_eq!(next_empty(&steps, &at(0, Some(2))), Some(at(0, Some(3))));
+        assert_eq!(
+            next_empty(&steps, &at(0, Some(1)), TOOL),
+            Some(at(0, Some(2)))
+        );
+        assert_eq!(
+            next_empty(&steps, &at(0, Some(2)), TOOL),
+            Some(at(0, Some(3)))
+        );
         // Past the count: the next step without a value.
-        assert_eq!(next_empty(&steps, &at(0, Some(3))), Some(at(1, None)));
+        assert_eq!(next_empty(&steps, &at(0, Some(3)), TOOL), Some(at(1, None)));
         // A list of unknown count counts as without a value, with no entry yet.
-        assert_eq!(next_empty(&steps, &at(1, None)), Some(at(2, None)));
+        assert_eq!(next_empty(&steps, &at(1, None), TOOL), Some(at(2, None)));
         // A full list (or count 0) has a value and is skipped.
         let full = [
             step(0, None, true),
             list(1, &["60", "61"], Some(2)),
             list(2, &[], Some(0)),
         ];
-        assert_eq!(next_empty(&full, &at(0, None)), None);
+        assert_eq!(next_empty(&full, &at(0, None), TOOL), None);
         assert_eq!(first_empty(&full), Some(at(0, None)));
         // Entries beyond the count are not targets and do not hide a missing one.
         assert!(has_value(&list(0, &["60", "61", "62"], Some(1))));
@@ -489,14 +596,14 @@ mod tests {
             step(3, Some("3"), true),
             step(4, Some("4"), true),
         ];
-        assert_eq!(next_empty(&steps, &at(3, None)), Some(at(1, None)));
+        assert_eq!(next_empty(&steps, &at(3, None), TOOL), Some(at(1, None)));
         // Reached as a late step: not forward to the skipped one, only to another late one.
-        assert_eq!(next_empty(&steps, &at(1, None)), None);
+        assert_eq!(next_empty(&steps, &at(1, None), TOOL), None);
         let two = [late(0), late(1), step(2, None, true)];
-        assert_eq!(next_empty(&two, &at(1, None)), Some(at(0, None)));
+        assert_eq!(next_empty(&two, &at(1, None), TOOL), Some(at(0, None)));
         // Forward comes first.
         let ahead = [late(0), step(1, Some("1"), true), step(2, None, true)];
-        assert_eq!(next_empty(&ahead, &at(1, None)), Some(at(2, None)));
+        assert_eq!(next_empty(&ahead, &at(1, None), TOOL), Some(at(2, None)));
     }
 
     fn dimension(id: i64, position: i64, key: &str) -> GuideDimension {
@@ -592,6 +699,117 @@ mod tests {
                 (3, "seat")
             ]
         );
+    }
+
+    #[test]
+    fn ds12_next_empty_returns_to_what_blocks_open_session() {
+        let blocks = |step: StepView| StepView {
+            blocks: true,
+            ..step
+        };
+        // 0 blocks and was skipped, 1 is optional and was skipped, 2 holds a size of 0.
+        let steps = [
+            blocks(step(0, None, true)),
+            step(1, None, true),
+            blocks(step(2, Some("0"), true)),
+            step(3, Some("3"), true),
+        ];
+        let new = RunOrigin::NewSession;
+        assert_eq!(next_empty(&steps, &at(3, None), new), Some(at(0, None)));
+        assert_eq!(next_empty(&steps, &at(3, None), TOOL), None);
+        // Forward still comes first, and the step just left is not returned to.
+        assert_eq!(next_empty(&steps, &at(0, None), new), Some(at(1, None)));
+        assert_eq!(
+            next_empty(&steps[2..], &at(2, None), new),
+            None,
+            "a size of 0 just written"
+        );
+        // Reached at the end: only the others that block, not the optional one below it.
+        let mut reached = steps.clone();
+        reached[0].late = true;
+        assert_eq!(next_empty(&reached, &at(0, None), new), Some(at(2, None)));
+        assert_eq!(next_from(&steps, 3, false, new), Some(at(0, None)));
+    }
+
+    #[test]
+    fn ds12_the_sequence_opens_the_first_page_with_something_to_fill() {
+        let filled = [step(0, Some("1"), true), step(1, None, false)];
+        assert_eq!(sequence_page(true, &filled), SequencePage::Properties);
+        assert_eq!(sequence_page(false, &filled), SequencePage::Session);
+        assert_eq!(sequence_page(false, &[]), SequencePage::Session);
+        let optional = StepView {
+            required: false,
+            ..step(1, None, true)
+        };
+        assert_eq!(sequence_page(false, &[optional]), SequencePage::Dimensions);
+        // A size of 0 is a value, but not one a drawing can use.
+        let zero = StepView {
+            blocks: true,
+            ..step(0, Some("0"), true)
+        };
+        assert_eq!(sequence_page(false, &[zero]), SequencePage::Dimensions);
+    }
+
+    #[test]
+    fn ds12_required_keys_come_from_the_conditions_and_the_sized_views() {
+        let view = |id, container, detail_of, horizontal: &[&str], vertical: &[&str]| GuideView {
+            id,
+            item_type: "table".into(),
+            position: id,
+            name: id.to_string(),
+            container_id: container,
+            detail_of,
+            drawn_at: Some(DrawnAt {
+                horizontal: horizontal.iter().map(|k| (*k).to_owned()).collect(),
+                vertical: vertical.iter().map(|k| (*k).to_owned()).collect(),
+            }),
+        };
+        let mut guide = DimensionGuide::empty("table");
+        guide.dimensions = ["width", "leaf", "height", "depth", "seat", "rail"]
+            .iter()
+            .enumerate()
+            .map(|(i, key)| dimension(i as i64, i as i64, key))
+            .collect();
+        guide.views = vec![
+            view(1, Some(1), None, &["width", "leaf"], &["height"]),
+            // Names a field the guide does not have: not confirmed (PC-3).
+            view(2, Some(2), None, &["depth"], &["gone"]),
+            // Not exported: no shot, and a detail.
+            view(3, None, None, &["seat"], &["height"]),
+            view(4, Some(4), Some(1), &["rail"], &["height"]),
+        ];
+        let measuring = [dimension(8, 8, "arm"), dimension(9, 9, "seat")];
+        let required = required_keys(
+            &guide,
+            &measuring,
+            &["arm".to_owned(), "material".to_owned()],
+        );
+        let keys = |set: &BTreeSet<String>| set.iter().cloned().collect::<Vec<_>>();
+        assert_eq!(keys(&required.sizes), ["height", "leaf", "width"]);
+        assert_eq!(keys(&required.conditions), ["arm"]);
+    }
+
+    #[test]
+    fn ds12_blocking_is_required_not_filled_and_available() {
+        let required = RequiredKeys {
+            sizes: ["0", "1", "2", "3"].map(str::to_owned).into(),
+            conditions: ["4", "5"].map(str::to_owned).into(),
+        };
+        let steps = [
+            step(0, Some("0"), true),
+            list(1, &[], Some(0)),
+            step(2, None, false),
+            step(3, Some("45"), true),
+            step(4, Some("0"), true),
+            step(5, None, true),
+            step(6, None, true),
+        ];
+        let mut values = FieldValues::default();
+        values.values.insert("0".into(), json!("0"));
+        values.values.insert("3".into(), json!("45"));
+        values.counts.insert("1".into(), json!(0));
+        // A size of 0 blocks; a list of none, a condition of 0 and what cannot be filled do not.
+        assert_eq!(blocking(&steps, &required, &values), ["0", "5"]);
     }
 
     #[test]

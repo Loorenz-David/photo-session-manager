@@ -417,6 +417,9 @@ fn cr24_c2a_a_shop_product_with_a_set_field_shows_the_step() {
     assert_eq!(body["opened"], json!(false));
     assert_eq!(body["fields"], json!([ext_field(json!(2))]));
     assert_eq!(body["set_in_use"], json!("Extensions is 2"));
+    // DS12: the older page's start names the sequence's page (all is filled) and arms no run.
+    assert_eq!(body["page"], json!("session"));
+    assert_eq!(body["measuring"], Json::Null);
     let item = f.p_item();
     assert_eq!(
         f.a.store()
@@ -619,8 +622,10 @@ fn cr24_c5a_hello_offers_start_session() {
             "sessions",
             "start_session",
             "measuring",
-            // SC1: the wide plate (appended last).
-            "plates"
+            // SC1: the wide plate.
+            "plates",
+            // DS12: New session's sequence (appended last).
+            "session_sequence"
         ])
     );
 }

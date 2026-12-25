@@ -47,6 +47,8 @@ pub struct FakeShop {
     pub reads: Vec<String>,
     pub fail_after: Option<String>,
     pub fail_before: Option<String>,
+    /// DS12: this read runs past its time limit once (`timeout`, as the transport answers it).
+    pub times_out: Option<String>,
     pub unreachable: bool,
     pub token_app_not_installed: bool,
     pub schema_error: bool,
@@ -396,12 +398,19 @@ impl FakeCommerce {
         if refused {
             s.fail_before = None;
         }
+        let late = s.times_out.as_deref() == Some(op);
+        if late {
+            s.times_out = None;
+        }
         drop(s);
         if interrupted {
             panic!("simulated process kill after {op}")
         }
         if refused {
             return Err(Error::Provider(format!("{op} unavailable")));
+        }
+        if late {
+            return Err(Error::Timeout);
         }
         if unreachable {
             Err(Error::Provider("shop unavailable".into()))

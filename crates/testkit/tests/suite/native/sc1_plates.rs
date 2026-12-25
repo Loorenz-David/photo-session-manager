@@ -819,7 +819,7 @@ fn sc1_c7a_the_phone_arms_the_same_wide_plate() {
     assert_eq!(feed.body["session"]["wide_plate"]["armed"], json!(true));
     let hello = send("GET", &url("/hello"), Some(&token), None);
     let features = hello.body["features"].as_array().unwrap();
-    assert_eq!(features.last(), Some(&json!("plates")));
+    assert!(features.contains(&json!("plates")));
     let cancelled = send("POST", &url("/plates/cancel"), Some(&token), None);
     assert_eq!(cancelled.status, 200, "{}", cancelled.body);
     assert_eq!(a.app.store.plate_arm_open().unwrap(), None);

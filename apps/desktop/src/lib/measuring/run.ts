@@ -15,6 +15,7 @@ type Step = RunView['steps'][number];
 type Entry = NonNullable<Step['entries']>[number];
 /** A place in the run: a step's attribute key, and for a list step its entry (1-based). */
 export type Position = { key: string; entry: number | null };
+type Origin = RunView['origin'];
 
 /** One action of the run, as the lane carries it. */
 export type RunAction =
@@ -78,11 +79,21 @@ export function firstEmpty(steps: readonly Step[]): Position | null {
 }
 
 /**
- * MC-MT7 and MC-MT18 next empty after `position`: the later missing entries of its own list step, then the first later
- * empty step (no wrap), then the first step that joined late. From a step reached as a late one: its own list, then only
- * the other late ones. `null`: none (Done).
+ * MC-MT18 (`return_target`): where to stand on a step the run returns to at the end — one that joined late and is empty,
+ * or, for New session, one that blocks Open session (it may hold a size of 0).
  */
-export function nextEmpty(steps: readonly Step[], position: Position): Position | null {
+function returnTarget(step: Step, origin: Origin): Position | null {
+  const blocks = step.blocks && origin === 'new_session';
+  if (!step.late && !blocks) return null;
+  return emptyTarget(step) ?? (blocks ? { key: step.key, entry: step.kind === 'decimal_list' ? 1 : null } : null);
+}
+
+/**
+ * MC-MT7 and MC-MT18 next empty after `position`: the later missing entries of its own list step, then the first later
+ * empty step (no wrap), then the first step the run returns to (joined late, or blocking Open session), never the one
+ * just left. From a step reached that way: its own list, then only the other ones. `null`: none (Done).
+ */
+export function nextEmpty(steps: readonly Step[], position: Position, origin: Origin = 'tool'): Position | null {
   const at = steps.findIndex(step => step.key === position.key);
   if (at < 0) return null;
   const own = steps[at];
@@ -91,9 +102,13 @@ export function nextEmpty(steps: readonly Step[], position: Position): Position 
     const entry = (own.entries ?? []).find(e => e.index > after && e.index <= own.count! && e.value == null);
     if (entry) return { key: own.key, entry: entry.index };
   }
-  const late = steps.filter(step => step.late);
-  if (own.late) return firstEmpty(late.filter(step => step !== own));
-  return firstEmpty(steps.slice(at + 1)) ?? firstEmpty(late);
+  const forward = own.late ? null : firstEmpty(steps.slice(at + 1));
+  if (forward) return forward;
+  for (const step of steps) {
+    const target = step === own ? null : returnTarget(step, origin);
+    if (target) return target;
+  }
+  return null;
 }
 
 /** The list step's entries for `count` targets and the stored values `values` (MC-MT8: contiguous, extras beyond). */
@@ -103,10 +118,13 @@ function entriesFor(count: number | null, values: readonly (string | null | unde
   return Array.from({ length: shown }, (_, at) => ({ index: at + 1, value: stored[at] ?? null, beyond_count: count !== null && at + 1 > count }));
 }
 
-/** The run with its steps replaced: `measured` and the empty count follow (as each snapshot is built). */
+/** The run with its steps replaced: `measured`, the empty count and what blocks follow (as each snapshot is built). */
 function withSteps(run: RunView, steps: Step[]): RunView {
   const measured = steps.map(step => ({ ...step, measured: hasValue(step) }));
-  return { ...run, steps: measured, empty_count: measured.filter(step => step.available && !hasValue(step)).length };
+  return {
+    ...run, steps: measured, empty_count: measured.filter(step => step.available && !hasValue(step)).length,
+    blocking: measured.filter(step => step.blocks).map(step => step.label),
+  };
 }
 
 /** The run without the late marks of the steps `keys` (MC-MT18: chosen by hand, left by hand or entered going forward). */
@@ -123,12 +141,14 @@ function enter(run: RunView, position: Position | null): RunView {
   return { ...run, phase: asking ? 'asking_count' : 'ready', position: { key: position.key, entry: position.entry } };
 }
 
-/** On from `from` by the next empty rule; a step entered going forward is no longer late. */
+/** On from `from` by the next empty rule; a step entered going forward is no longer late, one returned to is. */
 function goOn(run: RunView, from: Position): RunView {
-  const next = nextEmpty(run.steps, from);
+  const next = nextEmpty(run.steps, from, run.origin);
+  if (next === null || next.key === from.key) return enter(run, next);
   const place = (key: string) => run.steps.findIndex(step => step.key === key);
-  const forward = next !== null && next.key !== from.key && !run.steps[place(from.key)]?.late && place(next.key) > place(from.key);
-  return enter(forward ? notLate(run, next.key) : run, next);
+  const forward = !run.steps[place(from.key)]?.late && place(next.key) > place(from.key);
+  if (forward) return enter(notLate(run, next.key), next);
+  return enter({ ...run, steps: run.steps.map(step => (step.key === next.key ? { ...step, late: true } : step)) }, next);
 }
 
 /** The service's `choose`: where choosing the step `key` (`entry`) stands, or why it is refused. */
@@ -152,18 +172,22 @@ function holdsValue(step: Step): boolean {
   return step.available && (step.value != null || (step.entries ?? []).some(entry => entry.value != null));
 }
 
-/** `value` written to `position` (a single step's value, or a list entry replaced or appended). */
+/**
+ * `value` written to `position` (a single step's value, or a list entry replaced or appended). Above 0 it no longer
+ * blocks Open session; whether a 0 does is the Mac's to say (MC-MT19), so it stays as it was.
+ */
 function written(run: RunView, position: Position, value: string): RunView {
   const steps = run.steps.map(step => {
     if (step.key !== position.key) return step;
-    if (step.kind !== 'decimal_list') return { ...step, value };
+    const blocks = step.blocks && !(Number(value) > 0);
+    if (step.kind !== 'decimal_list') return { ...step, value, blocks };
     const values = (step.entries ?? []).filter(entry => !entry.beyond_count || entry.value != null).map(entry => entry.value);
     const at = (position.entry ?? 1) - 1;
     const stored = values.filter(v => v != null);
     if (at > stored.length) return step;
     const next = [...stored];
     next[at] = value;
-    return { ...step, entries: entriesFor(step.count ?? null, next) };
+    return { ...step, blocks, entries: entriesFor(step.count ?? null, next) };
   });
   return withSteps(run, steps);
 }
@@ -198,7 +222,10 @@ export function predictRun(run: RunView, action: RunAction): Predicted<RunView> 
       if (!target) return { refused: 'step_gone' };
       if (run.phase !== 'asking_count' || run.position?.key !== key) return { refused: 'invalid_value' };
       const values = (target.entries ?? []).map(entry => entry.value);
-      const counted = withSteps(run, run.steps.map(step => (step === target ? { ...step, count, entries: entriesFor(count, values) } : step)));
+      const counted = withSteps(run, run.steps.map(step => (step === target
+        // A count of 0 in its own field fills the list (MC-MT19).
+        ? { ...step, count, entries: entriesFor(count, values), blocks: step.blocks && !(count === 0 && step.count_key != null) }
+        : step)));
       const own = counted.steps.find(step => step.key === key)!;
       // The question stays, with the number answered, until the Mac says which list follows.
       if (own.chooses_set) return { view: counted };

@@ -3897,6 +3897,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::measuring::measuring_get,
         commands::measuring::measuring_drawings_get,
         commands::measuring::measuring_open,
+        commands::measuring::session_sequence_begin,
         commands::measuring::measuring_close,
         commands::measuring::measuring_window_loaded,
         commands::measuring::measuring_continue,

@@ -318,8 +318,18 @@ pub fn arrange(
 /// reading rule: the view holds every change announced up to it). KV4 (CR28): the kept view when
 /// it is fresh at that revision (`from=kept`, no store), else built from the store.
 pub fn session_view(h: &AppHandles, session_id: i64) -> psm_core::Result<(SessionView, u64)> {
+    session_open_view(h, session_id).map(|(view, _, rev)| (view, rev))
+}
+
+/// [`session_view`] with the labels of the dimensions still to take (10I MC-MT20), which the
+/// session's page shows on its header.
+pub fn session_open_view(
+    h: &AppHandles,
+    session_id: i64,
+) -> psm_core::Result<(SessionView, Vec<String>, u64)> {
     crate::views::read_kept("session", Some(session_id), || {
-        crate::kept::session_view(h, session_id).map(|(view, rev, kept)| ((view, rev), kept))
+        crate::kept::session_view(h, session_id)
+            .map(|(part, rev, kept)| ((part.view, part.dimensions_to_take, rev), kept))
     })
 }
 

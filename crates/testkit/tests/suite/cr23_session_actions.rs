@@ -609,8 +609,10 @@ fn cr23_c7a_hello_offers_sessions() {
             "sessions",
             "start_session",
             "measuring",
-            // SC1: the wide plate (appended last).
-            "plates"
+            // SC1: the wide plate.
+            "plates",
+            // DS12: New session's sequence (appended last).
+            "session_sequence"
         ])
     );
 }

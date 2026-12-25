@@ -11,13 +11,11 @@ use psm_core::{
     },
     services::{
         dimension_guide::DimensionGuideService,
-        requests::RequestOrigin,
         template_rules::{ConditionInput, TemplateRulesService},
         templates::TemplatesService,
     },
 };
 use psm_infra::imaging::ImageOpsImpl;
-use psm_integrations::session_actions;
 use psm_testkit::{TestApp, phone::TestPhone, tape::TestTape};
 use serde_json::{Value as Json, json};
 
@@ -77,6 +75,7 @@ impl Rig {
         .collect();
         defs.push(definition("leaves", "Leaves", CoreType::DecimalList));
         defs.push(definition("leaf_count", "Leaf count", CoreType::Integer));
+        defs.push(definition("material", "Material", CoreType::Text));
         a.attributes(Some("shopify"))
             .import_definitions("shopify", defs)
             .unwrap();
@@ -174,15 +173,8 @@ impl Rig {
     /// A value written by the product form's own path (the write and its notice), then the run's
     /// worker takes what it was told. Nothing is announced by the test.
     fn form(&mut self, key: &str, value: Json) {
-        session_actions::set_field(
-            &self.handles(),
-            RequestOrigin::Mac,
-            None,
-            self.session,
-            key,
-            Some(value),
-        )
-        .unwrap();
+        put(&self.a, self.item, key, value);
+        self.handles().kept.item_changed(self.item);
         self.t.pump();
     }
     fn handles(&self) -> psm_integrations::AppHandles {
@@ -516,11 +508,16 @@ fn snapshots(r: &Rig) -> Vec<psm_core::domain::measuring::MeasuringSnapshot> {
 
 #[test]
 fn ds11_c5b_a_property_that_changes_the_set_shows_on_the_properties_page() {
-    let r = Rig::new(&["width", "height"], &[wide(&["height"], &["seat"])], &[]);
+    // DS12 (10I MC-MT16): a dimension is no property any more, so the set asks for the material.
+    let oak = Set {
+        when: &[("material", TestKind::AnyOf, "oak")],
+        ..wide(&["height"], &["seat"])
+    };
+    let r = Rig::new(&["width", "height"], &[oak], &[("width", json!("200"))]);
     r.t.runtime.back_to_properties(r.id).unwrap();
     assert_eq!(r.run().drawings_rev, 0);
     r.t.runtime
-        .field_set(r.id, "width", Some(json!("200")))
+        .field_set(r.id, "material", Some(json!("oak")))
         .unwrap();
     let run = r.run();
     assert_eq!(keys(&run), vec!["width", "seat"]);

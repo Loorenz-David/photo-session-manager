@@ -162,6 +162,8 @@ export type PhoneSession = {
    * not develop natively (a Capture One session): absent = no wide-plate row.
    */
   wide_plate?: { state: 'missing' | 'present'; taken_at: number | null; armed: boolean };
+  /** DS12 (10I MC-MT20): the names of the required dimensions still missing. Absent from an older Mac. */
+  dimensions_to_take?: string[];
 };
 /** SY2: `rev` is the Mac's session revision the view holds (absent from an older Mac). */
 export type PhoneSessionView = { session: PhoneSession | null; rev?: number };
@@ -297,7 +299,9 @@ export type ManagerAnswer = { state: string; items: ManagerHit[]; truncated: boo
 /** CR24 SX10: one set field (`kind`: choice, choices, boolean, integer, decimal, text, other); `value` the item's (`null`: none). */
 export type FieldView = { key: string; label: string; kind: string; choices: string[]; unit: string | null; value: unknown };
 /** CR24 SX9: what a start did (`opened: false`: the set-fields step shows `fields` and `set_in_use`). */
-export type Started = { session_id: number; opened: boolean; fields: FieldView[]; set_in_use: string | null };
+export type Started = { session_id: number; opened: boolean; fields: FieldView[]; set_in_use: string | null } & Partial<SequenceAnswer>;
+/** DS12 (10I MC-MT15): where the sequence goes (`session`: nothing to ask, no run) and the measuring snapshot after it. */
+export type SequenceAnswer = { page: import('@/services/measuring').Sequence['page']; measuring: MeasuringSnapshot | null };
 /** CR24 SX8: the New item sheet's facts (`types_failed`: the shop's types could not be read). */
 export type NewItem = { sku: string | null; types: string[]; types_failed: boolean };
 /** CR24 SX8: the Mac's items without a session whose SKU, title or barcode holds `q`. */
@@ -320,6 +324,9 @@ export const proposeSku = (token: string, itemType: string, signal?: AbortSignal
 /** CR24 SX9: a session started for `from` (opened at once when no set field is needed). */
 export const startSession = (token: string, from: StartFrom, requestId: string) =>
   request<Started & ActionAnswer>('POST', '/sessions/start', token, { from, open_when_no_fields: true }, requestId);
+/** DS12 (10I MC-MT15, MC-MT20): the sequence for session `session_id`; `dimensions_to_take` opens it on Dimensions. */
+export const sessionSequence = (token: string, session_id: number, from: import('@/services/measuring').SequenceFrom, requestId: string) =>
+  request<SequenceAnswer & ActionAnswer>('POST', `/sessions/${session_id}/sequence`, token, { from }, requestId);
 /** CR24 SX10: a session's set fields and the set in use. */
 export const sessionFields = (token: string, session_id: number) =>
   request<{ fields: FieldView[]; set_in_use: string | null }>('GET', `/sessions/${session_id}/fields`, token);
