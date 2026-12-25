@@ -834,3 +834,17 @@
   - (2) A publish that failed and was never retried or cancelled keeps its frozen files in use for as long as it stands.
   - (3) DS10: the first turn after the press finds the sessions, so `total` is 0 with `running` true for up to 250 ms; the screen should not
     say "0 of 0" then.
+- **DS9_publish_and_redo reviewer r1** (notes, non-blocking):
+  - (1) On a published product already on the sheet, a guide line added later whose place needs the model is not asked for (published
+    sessions queue no run): the next preview marks that view "needs points" and the publish leaves it out, counted as not ready. It follows
+    MC-DI13 and the implementer's declared reading of A7, but a price change then takes a drawing out of the shop until the point is placed.
+    The confirmation says only the count; DS10 could name the view.
+  - (2) `publishPreview` can change drawings (state, file, "changed after publishing") although the owner only opens the confirmation and
+    cancels it. Harmless (the scan would do most of it), but surprising on a published product after a guide change, which MC-DI11 says does
+    nothing by itself.
+  - (3) `confirm` does not compare the drawing counts the window showed with those it freezes: a depth cleared while the confirmation is open
+    sends one drawing fewer without a new look. Older than DS9 (DS6); the refusal added here covers only a file replaced after the last read.
+  - (4) That refusal (A6) has no test of its own, nor do Redo's "Drawing now" and "Could not be redone"; none is a criterion row. Read, correct.
+  - (5) `lv1_frame_channel::lv1_c16d_disconnected_focus_refused` is a timing race in the test: it counts the lines sent to the fake camera
+    helper before the helper's own start line has arrived. It failed in the reviewer's run beside the camera modules and passed 3 of 3 alone.
+    Add it to `master_plan_sheet.md` §7's known list (with `p42_camera_runtime`, `p43_ftp_receiver`) or let the test wait for the start line.

@@ -7,7 +7,7 @@ depends_on: [DS7_product_plan]
 ---
 # DS9 — Publish and Redo (book `08D` MC-DI11 "Redo published drawings", MC-DI13 "What is sent", "Before freezing"; §32 points 11, 12)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | opus | publishing brings the drawings to the present plan and freezes those files; Redo published drawings runs one session per runner turn; C1 to C8 have a test each (14 in all; handoff `handoff_DS9_publish_and_redo_implement_r1.md`)
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 39 committed paths (`387a94ad`); research 361 + 836 + 1, core, infra, integrations and desktop green, suite `sheet:: illustrator:: cr32_query_plans:: publish` 544/544; clippy, fmt, typecheck ok; five notes in `backlog.md`; handoff `handoff_DS9_publish_and_redo_review_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS7_product_plan.md` reads APPROVED.)
 
@@ -84,6 +84,13 @@ background and check that the background shows through (MC-DI13, UNPROBED). Writ
   (`PublishIllustration.on_sheet`) and `cr32_query_plans.rs` (one declared full read) are outside the perimeter; a drawing replaced
   while a first publish is unfinished now counts as a session change (`put_illustration`), which C8 needs. Older tests re-derived: in
   the handoff. No red baseline was captured.
+
+- **2026-12-25 review r1 (Claude Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Verified by reading and by the runs in the Tracker
+  line: preview and confirmation bring the drawings to the present plan outside the transaction, and the change number is read inside it,
+  after that; ids still stale are held back; a drawing replaced in between refuses the whole confirmation; exported views only, in guide
+  order; the old-layout exception ends for the whole product on a value or drawing change; Redo writes a session whole or not at all;
+  a file frozen by an unfinished publish stays. C1 to C8 each have a test at their boundary that fails on a wrong outcome. The new entry
+  in `cr32_query_plans.rs` is justified (one read per press). No assumption contradicts the book. Notes: `backlog.md`.
 
 ## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS9_publish_and_redo_projection_r0.md`. Each entry takes the projection's recommended routing.
