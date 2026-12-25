@@ -2,7 +2,8 @@
 //! noted sessions on every runner turn, the source photo of each guide view's container, the
 //! quiet timer, and the one-run-per-(item, photo) insert. The trigger queues a photo only once:
 //! after any `illustrate` run for (item, photo) has existed, only an action queues it again,
-//! except that a view whose container now holds another photo follows it once (FP.2).
+//! except that a view whose container now holds another photo follows it once (FP.2). A view
+//! without a size starts nothing (DS6, MC-DI12): the scan after its last value does.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -44,6 +45,9 @@ pub struct IllustratorLive {
     /// UCl VW.6: per session, the views the last scan found `preparing` (`false`) or `ready`
     /// (`true`); the scan's event is sent when this changes.
     pub shot_states: HashMap<i64, Vec<(i64, bool)>>,
+    /// DS6: per session, the views the last scan found without a size; the scan's event is sent
+    /// when this changes, so a card says at once that it waits, or no longer does.
+    pub waits: HashMap<i64, BTreeSet<i64>>,
 }
 
 /// One photo the scan would queue (VW.3): `place` with the views that asked for it, or `draw`.
@@ -447,24 +451,45 @@ impl ResearchService {
         // SC.4: a chosen shot deleted or moved out of the session is dropped first.
         let dropped = self.drop_stale_choices(session_id)?;
         let sources = self.view_sources(session_id, &guide)?;
+        // DS6 (MC-DI12): which views can be sized now, asked before anything is spent.
+        let sizes = self.session_sizes(&guide, session_id, item_id)?;
+        let waits_changed = {
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let now = sizes.waiting();
+            state
+                .illustrator
+                .waits
+                .insert(session_id, now.clone())
+                .unwrap_or_default()
+                != now
+        };
         // DI5.6, GS.7, DI5.7: the source change and the line and value redraws need no call.
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
         let (lines, withheld) = self.redraw_lines(
             session_id,
             item_id,
             &guide,
+            &sizes,
             settings.auto && !published,
             published,
         )?;
-        let (redrawn, withheld_values) =
-            self.redraw_values(session_id, item_id, &guide, settings.auto && !published)?;
+        let (redrawn, withheld_values) = self.redraw_values(
+            session_id,
+            item_id,
+            &guide,
+            &sizes,
+            settings.auto && !published,
+        )?;
         let reshaped = if !published && !self.publish_under_way(session_id)? {
-            self.redraw_shape(session_id, &guide, settings.export.shape)?
+            self.redraw_shape(session_id, &guide, &sizes, settings.export.shape)?
         } else {
             false
         };
         let withheld = withheld || withheld_values;
-        if dropped || out_of_date || lines || redrawn || reshaped {
+        if dropped || out_of_date || lines || redrawn || reshaped || waits_changed {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
         }
@@ -502,10 +527,13 @@ impl ResearchService {
                     .filter(|v| source_of(v) == Some(photo))
                     .collect();
                 let row_of = |view: &GuideView| rows.iter().find(|r| r.view_id == view.id);
-                // At least one view of the photo not removed (no row: not removed).
-                let any_open = views
+                // MC-DI12: some view of the photo not removed (no row: not removed) can be drawn.
+                let open_views: Vec<&GuideView> = views
                     .iter()
-                    .any(|v| row_of(v).is_none_or(|r| r.state != IllustrationState::Removed));
+                    .copied()
+                    .filter(|v| row_of(v).is_none_or(|r| r.state != IllustrationState::Removed))
+                    .collect();
+                let startable = sizes.startable(&open_views);
                 let ready = source(tx, photo)?.is_some();
                 let drawn = store::latest_styled_drawing(conn, session_id, photo)?.is_some();
                 let photo_runs: Vec<&RunRow> = item_runs
@@ -535,15 +563,31 @@ impl ResearchService {
                 if !ready || open {
                     continue;
                 }
+                // DS6: a view "Back to shot N" sent to this photo while it waited (its row holds
+                // no source photo): started once its size is there, whatever the photo's past.
+                let followed: Vec<&Illustration> = views
+                    .iter()
+                    .filter(|v| sizes.wait(v.id).is_none())
+                    .filter_map(|v| row_of(v))
+                    .filter(|r| {
+                        r.state == IllustrationState::OutOfDate && r.source_photo_id.is_none()
+                    })
+                    .collect();
+                let follow_held = followed
+                    .iter()
+                    .map(|r| r.changed_at)
+                    .max()
+                    .is_some_and(|mark| !photo_runs.iter().any(|r| r.queued_at >= mark));
                 let bare: Vec<i64> = views
                     .iter()
-                    .filter(|v| row_of(v).is_none())
+                    .filter(|v| row_of(v).is_none() && sizes.wait(v.id).is_none())
                     .map(|v| v.id)
                     .collect();
                 if drawn {
                     // VW.1, VW.3: a view without a row gets the photo's drawing re-placed.
                     let place: Vec<i64> = bare
                         .into_iter()
+                        .chain(followed.iter().filter(|_| follow_held).map(|r| r.view_id))
                         .filter(|view| !placed.contains(&(*view, photo)))
                         .collect();
                     if !place.is_empty() {
@@ -553,7 +597,7 @@ impl ResearchService {
                             views: place,
                         });
                     }
-                } else if latest_failed {
+                } else if latest_failed && !follow_held {
                     // VW.2: the photo's latest run failed: the view shows that failure at once.
                     if let Some(run) = latest {
                         for view in bare {
@@ -583,7 +627,7 @@ impl ResearchService {
                             });
                         }
                     }
-                } else if any_open && (!had_run || follow) {
+                } else if startable && (!had_run || follow || follow_held) {
                     // DI5.2: a photo never drawn (or followed, FP.2) is drawn.
                     out.push(Candidate {
                         photo,

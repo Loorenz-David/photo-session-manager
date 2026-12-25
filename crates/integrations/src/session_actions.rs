@@ -640,11 +640,22 @@ pub fn edit_signal(h: &AppHandles, item_id: i64) {
     }
 }
 
+/// DS6 (MC-DI12 "Start"): a write that sends no change message may give a waiting view its last
+/// value or another set, so the illustrator looks at the item's session on the next turn.
+pub fn note_drawings(h: &AppHandles, item_id: i64) {
+    if let (Some(illustrator), Ok(Some(session_id))) =
+        (&h.illustrator, h.store.session_for_item(item_id))
+    {
+        illustrator.noted(session_id);
+    }
+}
+
 /// `item_type_set`'s body: the item's type, then its kept views are stale (CR28 review r1 B1-1:
 /// the write sends no change message; the set in use and the drawings follow the type).
 pub fn set_type(h: &AppHandles, item_id: i64, item_type: &str) -> Result<Item> {
     let item = items(h).set_type(item_id, item_type)?;
     h.kept.item_changed(item_id);
+    note_drawings(h, item_id);
     // MT1A (MC-MG9 §1 (d)): the photographer's type choice records no history step, so it sends
     // the activity signal beside its write.
     edit_signal(h, item_id);

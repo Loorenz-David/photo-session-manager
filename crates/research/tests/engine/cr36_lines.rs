@@ -1,4 +1,4 @@
-use crate::id2_runs::{Ill, ill};
+use crate::id2_runs::{H, Ill, SEAT, confirm, ill};
 use psm_core::{
     domain::dimension_guide::{GuideLine, GuideLineSpec},
     services::dimension_guide::DimensionGuideService,
@@ -149,7 +149,11 @@ fn with_sum(width: Option<&str>, ext: Option<&[&str]>, members: Option<Vec<&str>
     let s = tables_undrawn(entries, false, Some(parts(2)));
     match width {
         Some(w) => put_json(&s, MW, json!(w)),
-        None => clear(&s, MW),
+        None => {
+            clear(&s, MW);
+            // DS6 (MC-DI12): the width is no size of this view, only a line without a value.
+            confirm(&guides(&s), s.front, &[SEAT], &[H]);
+        }
     };
     if ext.is_none() {
         clear(&s, MX)
@@ -242,6 +246,9 @@ fn cr36_c11c_unknown_unit_has_no_number() {
         Some(&["47.5", "47.5"]),
         Some(vec![crate::id2_runs::H, crate::cr34_lengths::MW]),
     );
+    // DS6 (MC-DI12): the height is no size of this view, so its unknown unit does not make it wait.
+    let guides = crate::cr34_lengths::guides(&s);
+    confirm(&guides, s.front, &[crate::cr34_lengths::MW], &[SEAT]);
     put_json(&s, crate::id2_runs::H, json!({"value":"10","unit":"FEET"}));
     s.h.service.illustrator_noted(s.h.session_id);
     s.h.tick(1_100);

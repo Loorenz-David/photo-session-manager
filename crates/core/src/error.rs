@@ -23,6 +23,10 @@ pub enum Error {
     IllustrationActionRefused,
     #[error("illustration_busy: {state}")]
     IllustrationBusy { state: String },
+    /// DS6 (08D MC-DI12 "By hand"): the view cannot be sized; `state` is `not_set_up` or
+    /// `waiting_values`, `names` the missing measurements in guide order.
+    #[error("view_not_ready: {state}")]
+    ViewNotReady { state: String, names: Vec<String> },
     #[error("correction_limit")]
     CorrectionLimit,
     #[error("reference_exists")]
@@ -272,6 +276,11 @@ impl Error {
             Error::IllustrationBusy { state } => {
                 data.insert("state".into(), state.clone());
                 "illustration_busy"
+            }
+            Error::ViewNotReady { state, names } => {
+                data.insert("state".into(), state.clone());
+                data.insert("names".into(), names.join(", "));
+                "view_not_ready"
             }
             Error::CorrectionLimit => "correction_limit",
             Error::ReferenceExists => "reference_exists",

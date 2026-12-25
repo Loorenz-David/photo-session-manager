@@ -613,6 +613,7 @@ pub async fn form_read_integration(
             })?;
             // CR28 review r1 B1-1: the read may have written the item's type, title and values.
             app.kept.item_changed(item_id.0);
+            psm_integrations::session_actions::note_drawings(&app, item_id.0);
             let (state, error) = match read {
                 RemoteRead::Read => ("read", None),
                 RemoteRead::NotLinked => ("not_linked", None),

@@ -32,6 +32,8 @@ pub fn error_code(error: &Error) -> (u16, &'static str) {
         Error::SkuCollision { .. } | Error::SkuInShop { .. } => (409, "sku_collision"),
         // MC-ND14 §4 (NE12): Capture One is needed to render this photo.
         Error::CaptureOneNeeded => (409, "capture_one_needed"),
+        // DS6 (08D MC-DI12): a drawing whose view is not set up or lacks a measurement.
+        Error::ViewNotReady { .. } => (409, "view_not_ready"),
         _ => (500, "internal"),
     }
 }

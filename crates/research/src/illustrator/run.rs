@@ -44,6 +44,7 @@ use super::{
     files::IllustrationFiles,
     images::{DrawingImage, mask_from_png, mask_png, rgb_png, style_rect},
     place,
+    sizes::SessionSizes,
 };
 use crate::{
     config::ResearchConfig,
@@ -993,10 +994,12 @@ impl Runner<'_> {
             .flat_map(|v| place::view_lines(guide, v.id))
             .flat_map(|l| place::line_keys(guide, &l))
             .collect();
-        let (values, lengths) = svc.store.research_transaction(|tx| {
+        // DS6 (MC-DI12 "In flight"): the sizes of now; a size cleared during the run waits.
+        let (values, lengths, sizes) = svc.store.research_transaction(|tx| {
             Ok((
                 place::values_now(tx, run.item_id, &keys)?,
                 place::unit_lengths(tx, &keys)?,
+                SessionSizes::read(tx, guide, run.session_id, run.item_id)?,
             ))
         })?;
         let shape = svc.illustrator_settings().export.shape;
@@ -1005,6 +1008,20 @@ impl Runner<'_> {
         for view in views {
             let previous = rows.iter().find(|r| r.view_id == view.id);
             let same_photo = previous.is_some_and(|r| r.source_photo_id == Some(self.job.photo_id));
+            let held = sizes.held(view.id, previous);
+            // MC-DI12: a delivered drawing whose view waits keeps its file, points and approval
+            // while a `place` run serves another view of the same drawing.
+            if held
+                && delivery.existing
+                && same_photo
+                && previous.is_some_and(|p| {
+                    p.webp_sha.is_some()
+                        && p.drawing_id == delivery.drawing.as_ref().map(|d| d.id)
+                        && p.state != IllustrationState::OutOfDate
+                })
+            {
+                continue;
+            }
             let human_text = previous
                 .filter(|_| same_photo)
                 .map_or_else(|| "{}".to_owned(), |r| r.human_points.clone());
@@ -1081,8 +1098,21 @@ impl Runner<'_> {
                     row.state = composed.state;
                     row.reason = composed.reason;
                     row.geometry = composed.geometry;
-                    row.values_snapshot = composed.values_snapshot;
-                    row.webp_sha = Some(self.files.put_delivered(&composed.webp, row.file_format)?);
+                    if held {
+                        // PC-8: the drawing and the points are kept, no file. The values are the
+                        // ones the questions were asked with, so a line valued since is asked for
+                        // when the view is composed (`redraw_values`).
+                        row.values_snapshot = serde_json::to_string(&place::shown_values(
+                            guide,
+                            &lines,
+                            asked_values,
+                        ))
+                        .unwrap_or_default();
+                    } else {
+                        row.values_snapshot = composed.values_snapshot;
+                        row.webp_sha =
+                            Some(self.files.put_delivered(&composed.webp, row.file_format)?);
+                    }
                     if self.job.kind == RunKind::Place
                         && previous.is_some_and(|p| p.state != IllustrationState::NeedsPoints)
                         && row.state == IllustrationState::NeedsPoints
@@ -1117,8 +1147,8 @@ impl Runner<'_> {
                 let mut row = row.clone();
                 row.drawing_id = drawing_id;
                 store::put_illustration(conn, &row, store::DrawingChange::Delivered)?;
-                // GS.7: the lines this compose drew.
-                if row.webp_sha.is_some() {
+                // GS.7: the lines this compose drew (DS6: or placed, for a view that waits).
+                if row.drawing_id.is_some() {
                     place::store_lines_snapshot(
                         conn,
                         row.session_id,
@@ -1178,7 +1208,7 @@ impl Runner<'_> {
         // gets one more placing run (only where an automatic run may be queued).
         if delivered && svc.illustrator_settings().auto && !svc.session_published(run.session_id)? {
             let mut arrived = 0usize;
-            for row in &planned {
+            for row in planned.iter().filter(|r| r.webp_sha.is_some()) {
                 let lines = place::view_lines(guide, row.view_id);
                 let placed = place::placements_from_geometry(&row.geometry, &lines);
                 let human = place::human_points(&row.human_points);

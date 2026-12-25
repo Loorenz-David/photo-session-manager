@@ -7,7 +7,7 @@ depends_on: [DS1_drawn_at, DS5_delivered_files]
 ---
 # DS6 — Waiting for sizes (book `08D` MC-DI12, §32 points 3, 4, §32B point 2)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | codex | views are drawn only when they can be sized; waiting is derived at read, starts itself once, costs nothing; not sent while waiting. All rows tested; closing gate green (camera modules red only in the full run, green alone).
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of `plans/DS1_drawn_at.md` and `plans/DS5_delivered_files.md` read APPROVED.)
 
@@ -79,6 +79,17 @@ now holds for lines that are not the view's size), `04_change_impact.md` (attrib
 - A detail view is never refused and never waits for a size (§32B 5). A photo with only detail views is a candidate.
 
 ## Review log
+
+### 2026-12-25 — implement r1 (tracker actor `codex`; run by claude-opus as pipeline-implementer)
+**Built:** `sizes.rs` (`field_values`, `SessionSizes`), `sheet_plan.rs` (`ViewWait`); the check before a photo is a candidate, before a queued run
+starts, before a redraw and before a delivered file is composed; derived card states; `Error::ViewNotReady`;
+`PublishDrawings::waiting` (fails closed); the missing session notes; the words of the two states.
+**Assumptions:** a removed drawing stays `removed` (it waits for nothing); old-layout published sessions show today's state but
+refuse hand actions of an unsized view; Use the other attempt is refused too; "Back to shot N" on a waiting view drops the choice and
+marks the row (`out_of_date`, no source photo) so the scan starts it once; spots of a waiting view are asked in the shared run (PC-8).
+**Deviations:** files outside the list: `research/src/runs.rs`, `integrations/src/{item_pick,session_actions,phone/wire}.rs`,
+`commands/attributes.rs`, `DimensionCard.tsx`, `testkit illustrator/ds6_ready.rs` (C7, C8 at publishing), a UI word test. `api.rs`, `place.rs`,
+`store.rs` needed no change. Full lists in `handoffs/implementer/handoff_DS6_waiting_for_sizes_implement_r1.md`.
 
 ## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS6_waiting_for_sizes_projection_r0.md`. Each entry takes the projection's recommended routing.

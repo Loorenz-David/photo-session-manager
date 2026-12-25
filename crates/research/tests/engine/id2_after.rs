@@ -24,8 +24,8 @@ use psm_research::{
 use serde_json::{Value as Json, json};
 
 use crate::id2_runs::{
-    H, Ill, SEAT, TYPE, W, delivered_sha, drawing, ill, png, prices, seat_answer, sha, silhouette,
-    tampered,
+    H, Ill, SEAT, TYPE, W, confirm, delivered_sha, drawing, ill, png, prices, seat_answer, sha,
+    silhouette, tampered,
 };
 
 fn svc(s: &Ill) -> &ResearchService {
@@ -172,9 +172,23 @@ fn id2_c21a_value_change_redraws_without_a_call_and_keeps_approval() {
     );
 }
 
+/// The front card of the session's list.
+fn front_card(s: &Ill) -> psm_research::illustrator::api::IllustrationCard {
+    s.h.service
+        .illustrations_list(s.h.session_id)
+        .unwrap()
+        .cards
+        .into_iter()
+        .find(|c| c.view_id == s.front)
+        .unwrap()
+}
+
+/// Re-derived by DS6 (MC-DI12): a field the view is drawn at makes it wait and keeps its drawing;
+/// a field that is no size of the view only drops its line, as before.
 #[test]
 fn id2_c21b_cleared_or_missing_value_drops_the_line() {
     let (s, _) = front_delivered();
+    let delivered = s.view(s.front);
     s.h.put(&Value {
         item_id: s.h.item_id,
         key: W.into(),
@@ -189,6 +203,20 @@ fn id2_c21b_cleared_or_missing_value_drops_the_line() {
         ai_prior: None,
         updated_at: s.h.now(),
     });
+    value_event(&s);
+    let card = front_card(&s);
+    assert_eq!(
+        (card.state.as_str(), card.reason.as_deref()),
+        ("waiting_values", Some("Width"))
+    );
+    assert_eq!(s.view(s.front), delivered, "the drawing is kept as it was");
+
+    confirm(
+        &DimensionGuideService::new(s.h.app.store()),
+        s.front,
+        &[SEAT],
+        &[H],
+    );
     value_event(&s);
     let values = snapshot(&s, s.front);
     assert!(values.get(W).is_none(), "the width line is not drawn");
@@ -207,10 +235,27 @@ fn id2_c21b_cleared_or_missing_value_drops_the_line() {
     assert_eq!(values[H]["value"], "80");
 }
 
+/// Re-derived by DS6 (MC-DI12): a size with an unknown unit is a missing size; a line that is no
+/// size of the view is drawn without a number, as before.
 #[test]
 fn id2_c21c_unknown_unit_draws_without_a_number() {
     let (s, _) = front_delivered();
+    let delivered = s.view(s.front);
     put(&s, H, "80", "FURLONGS");
+    value_event(&s);
+    let card = front_card(&s);
+    assert_eq!(
+        (card.state.as_str(), card.reason.as_deref()),
+        ("waiting_values", Some("Height"))
+    );
+    assert_eq!(s.view(s.front), delivered, "the drawing is kept as it was");
+
+    confirm(
+        &DimensionGuideService::new(s.h.app.store()),
+        s.front,
+        &[W],
+        &[SEAT],
+    );
     value_event(&s);
     let front = s.view(s.front);
     assert_eq!(front.reason.as_deref(), Some("unknown unit"));

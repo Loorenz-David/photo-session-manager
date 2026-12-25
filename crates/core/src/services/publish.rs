@@ -62,6 +62,11 @@ pub trait PublishDrawings: Send + Sync {
     /// UCo CP.6: the illustration ids of the session whose card lists at least one line without
     /// a place. Read at preview only, outside any store transaction.
     fn lines_missing(&self, session_id: i64) -> Result<HashSet<i64>>;
+    /// DS6 (08D MC-DI12): the illustration ids of the session whose view is not set up or waits
+    /// for a measurement; empty for a published session still on the old layout. Asked outside any
+    /// store transaction. An error stops the preview and the confirmation: a drawing that may not
+    /// be sent is never let through by it.
+    fn waiting(&self, session_id: i64) -> Result<HashSet<i64>>;
 }
 
 /// One output of a photo list (10D MC-29): its group, photo, slot and staged file name.
@@ -368,18 +373,29 @@ impl PublishService {
         &self,
         session_id: i64,
     ) -> Result<(Vec<FrozenIllustration>, usize, usize, usize)> {
-        if self.drawings_key_set().is_none() || self.drawings.get().is_none() {
+        let (Some(_), Some(drawings)) = (self.drawings_key_set(), self.drawings.get()) else {
             return Ok((Vec::new(), 0, 0, 0));
-        }
+        };
         let mut sent = Vec::new();
         let mut approved_now = 0;
         let mut flagged_now = 0;
         let mut not_ready_count = 0;
-        for row in self.effective_illustrations(session_id)? {
+        let rows = self.effective_illustrations(session_id)?;
+        // MC-DI12: only a drawing that would be sent can be held back by its view's wait.
+        let held = if rows
+            .iter()
+            .any(|r| sendable(Some(r.state), r.webp_sha.is_some(), false))
+        {
+            drawings.waiting(session_id)?
+        } else {
+            HashSet::new()
+        };
+        for row in rows {
             let state = Some(row.state);
             let has_webp = row.webp_sha.is_some();
+            let waiting = held.contains(&row.illustration_id);
             match row.webp_sha {
-                Some(webp_sha) if sendable(state, has_webp) => {
+                Some(webp_sha) if sendable(state, has_webp, waiting) => {
                     // PA2: approved by this publish when not yet approved; flagged when needs check.
                     if !row.approved {
                         approved_now += 1;
@@ -393,7 +409,7 @@ impl PublishService {
                         format: row.file_format,
                     });
                 }
-                _ if not_ready(state, has_webp) => not_ready_count += 1,
+                _ if not_ready(state, has_webp, waiting) => not_ready_count += 1,
                 _ => {}
             }
         }

@@ -489,14 +489,25 @@ impl AppHandles {
             ));
         };
         let cards = api.list(session_id)?.cards;
+        // DS6: a card may say what its view waits for (MC-DI12), so a removed or failed drawing is
+        // known by its stored state.
+        let undrawn: Vec<i64> = self
+            .store
+            .publish_illustrations(session_id)?
+            .into_iter()
+            .filter(|r| {
+                use psm_core::domain::illustration::IllustrationState::{Failed, Removed};
+                matches!(r.state, Removed | Failed)
+            })
+            .map(|r| r.illustration_id)
+            .collect();
         let mut views = guide.views;
         views.sort_by_key(|v| v.position);
         let mut answer = Vec::with_capacity(views.len());
         for view in views {
             if let Some(card) = cards.iter().find(|c| c.view_id == view.id)
                 && let Some(id) = card.illustration_id
-                && card.state != "removed"
-                && card.state != "failed"
+                && !undrawn.contains(&id)
                 && let Ok(place) = api.points_get(id)
             {
                 let sha = place
@@ -2459,7 +2470,7 @@ struct PublishJob {
 /// The illustrator's delivered files under `<data>/illustrations/` (WebP or PNG, the row's format,
 /// MC-DI13), and (UCo CP.6) its cards: the
 /// illustrator is set once research is built; without it `lines_missing` is an error the preview
-/// turns into no count (D20).
+/// turns into no count (D20), and `waiting` one that stops it (DS6).
 struct IllustratorPublishDrawings {
     paths: AppPaths,
     illustrator: std::sync::OnceLock<Arc<dyn IllustratorApi>>,
@@ -2483,6 +2494,20 @@ impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings
             .cards
             .into_iter()
             .filter(|card| !card.unplaced.is_empty())
+            .filter_map(|card| card.illustration_id)
+            .collect())
+    }
+    /// DS6: the cards already say which views wait (MC-DI12, its exception applied).
+    fn waiting(&self, session_id: i64) -> Result<std::collections::HashSet<i64>> {
+        let illustrator = self
+            .illustrator
+            .get()
+            .ok_or_else(|| psm_core::Error::InvalidData("no illustrator".into()))?;
+        Ok(illustrator
+            .list(session_id)?
+            .cards
+            .into_iter()
+            .filter(|card| matches!(card.state.as_str(), "not_set_up" | "waiting_values"))
             .filter_map(|card| card.illustration_id)
             .collect())
     }

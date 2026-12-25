@@ -327,7 +327,8 @@ fn ucm_c3b_back_to_an_empty_container_queues_nothing() {
     assert_eq!(f.new_runs(before), vec![], "nothing queued");
     f.turn(100);
     let card = f.card(f.s.side);
-    assert_eq!(card.state, "out_of_date");
+    // Re-derived by DS6 (MC-DI12, first match): "Waiting for shot 2" before today's out of date.
+    assert_eq!((card.state.as_str(), card.shot), ("waiting", Some(2)));
     assert!(card.webp_path.is_some(), "its last drawing stays");
 }
 

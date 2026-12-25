@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { SendBackPopover } from './SendBackPopover';
-import { DRAWING_WORDS, PLACE_WORDS, SHOT_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
+import { DRAWING_WORDS, PLACE_WORDS, SHOT_WORDS, SIZE_WORDS, noteWords, queuedWords, useDrawingNote, type DrawingNote } from './drawingWords';
 import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationNotOnPiece, illustrationRedraw, illustrationShotFollow, illustrationShowAgain, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
 
 /** What the strip gives a card and the large view to act with. */
@@ -63,6 +63,9 @@ export function wordsOf(card: IllustrationCard): string | null {
     case 'waiting': return SHOT_WORDS.waiting(card.shot);
     case 'preparing': return SHOT_WORDS.preparing(card.shot);
     case 'ready': return SHOT_WORDS.ready(card.shot);
+    // DS6 (08D MC-DI12): a view that cannot be sized yet; `reason` holds the missing measurements' names.
+    case 'not_set_up': return SIZE_WORDS.notSetUp;
+    case 'waiting_values': return SIZE_WORDS.values(card.reason);
     // UCb (QS.2): a queued run says its place in line; "Drawing…" only while it runs.
     case 'queued': return queuedWords(card.queue_before);
     case 'drawing': return DRAWING_WORDS.drawing;

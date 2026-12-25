@@ -240,9 +240,12 @@ fn full() -> Fx {
     guides
         .view_add(TYPE, "Front", Some(containers[0]), None)
         .unwrap();
-    guides
+    let guide = guides
         .view_add(TYPE, "Side", Some(containers[1]), None)
         .unwrap();
+    for view in &guide.views {
+        crate::sheet::fixtures::confirm(&a, view.id, &[W], &[H]);
+    }
     let u1 = plain(&a, "CR28-U1");
     let u1_photo = a.add_photo(u1, "CR28_U1_1.ARW").unwrap().id;
     let (item, session) = a

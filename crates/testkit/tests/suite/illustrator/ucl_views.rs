@@ -102,6 +102,9 @@ pub(crate) fn fixture(quiet: u32) -> Fx {
         .unwrap()
         .views[1]
         .id;
+    for view in [front, side] {
+        crate::sheet::fixtures::confirm(&a, view, &[W], &[H]);
+    }
     let (item, session) = a
         .items()
         .create_local("UCL-1", "Chair", TYPE, None)
@@ -242,14 +245,16 @@ impl Fx {
     }
     /// A new view of the Original guide on S2.
     pub(crate) fn view_add(&self, name: &str) -> i64 {
-        DimensionGuideService::new(self.s.a.store())
+        let view = DimensionGuideService::new(self.s.a.store())
             .view_add(TYPE, name, Some(self.shots[1]), None)
             .unwrap()
             .views
             .iter()
             .find(|v| v.name == name)
             .unwrap()
-            .id
+            .id;
+        crate::sheet::fixtures::confirm(&self.s.a, view, &[W], &[H]);
+        view
     }
     /// The guide-saved note (LN2), as the Settings commands give it.
     pub(crate) fn guide_saved(&self) {
@@ -385,6 +390,7 @@ fn ucl_c1b_a_set_view_added_on_a_drawn_photo_is_placed() {
             .find(|v| v.name == "Side flat")
             .unwrap()
             .id;
+        crate::sheet::fixtures::confirm_in_set(&f.s.a, set, flat, &[W], &[H]);
         f.guide_saved();
         f.idle();
     });
@@ -475,6 +481,7 @@ fn ucl_c3_a_rule_view_gets_the_dropped_photos_drawing() {
         .find(|v| v.name == "Seat")
         .unwrap()
         .id;
+    crate::sheet::fixtures::confirm_in_set(&f.s.a, rule, seat, &[W], &[H]);
     // The session takes R on its next read; P1 dropped into R1.
     let n = session_view(f.s.a.store(), f.s.session)
         .unwrap()

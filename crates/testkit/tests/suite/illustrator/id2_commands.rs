@@ -119,6 +119,9 @@ pub(crate) fn ill() -> Ill {
         .unwrap()
         .views[1]
         .id;
+    for view in [front, side] {
+        crate::sheet::fixtures::confirm(&a, view, &[W], &[H]);
+    }
     let (item, session) = a
         .items()
         .create_local("ID2-APP-1", "Dining chair", TYPE, None)

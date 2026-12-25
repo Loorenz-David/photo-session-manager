@@ -8,7 +8,7 @@ use psm_core::ports::secrets::SecretStore;
 use psm_core::{
     domain::{
         attribute::{AttributeGroup, CoreType, Definition, Provenance, Value},
-        dimension_guide::GuideLineSpec,
+        dimension_guide::{DrawnAt, GuideLineSpec},
         illustration::{
             CheckOutcome, DrawingSource, Illustration, IllustrationDrawing, IllustrationState,
         },
@@ -177,6 +177,25 @@ pub(crate) fn definitions() -> Vec<Definition> {
         .collect()
 }
 
+/// DS6: the view's confirmed "Drawn at" (08D §32B): without it a view is not set up and waits.
+pub(crate) fn confirm(
+    guides: &DimensionGuideService<'_>,
+    view: i64,
+    horizontal: &[&str],
+    vertical: &[&str],
+) {
+    let keys = |keys: &[&str]| keys.iter().map(|k| (*k).to_owned()).collect();
+    guides
+        .view_drawn_at_set(
+            view,
+            Some(DrawnAt {
+                horizontal: keys(horizontal),
+                vertical: keys(vertical),
+            }),
+        )
+        .unwrap();
+}
+
 pub(crate) fn ill_with(container_for_front: bool) -> Ill {
     let mut h = Harness::new();
     let other_session = h.session_id;
@@ -231,6 +250,9 @@ pub(crate) fn ill_with(container_for_front: bool) -> Ill {
     )
     .unwrap();
     guides.line_set(side, seat, spec).unwrap();
+    for view in [front, side] {
+        confirm(&guides, view, &[W], &[H]);
+    }
     let (item, session) = h
         .app
         .items()

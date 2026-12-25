@@ -1432,7 +1432,8 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    drawings among `PublishDrawings::lines_missing(session)` (the illustrator's cards with a non-empty `unplaced`;
    `IllustratorPublishDrawings` gets the illustrator in a `OnceLock` once `build_research` ran), read at preview only,
    outside any store transaction (one `illustrator.listed` line per item with drawings); no illustrator or a failed list
-   → 0 and one `psm::publish` warning. The confirmation never reads it. `confirm` approves each kept drawing
+   → 0 and one `psm::publish` warning. The confirmation never reads it. `waiting(session)` (DS6) is read by both and
+   fails closed. `confirm` approves each kept drawing
    in its transaction (`StoreTx::illustrations_approve_for_publish`, `approved_by='publish'`) and freezes
    `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha, format}]`, guide view order; DS5, MC-DI13:
    `format` is the row's `illustrations.file_format`, `webp` or `png`, and an entry frozen before DS5 has none, which
@@ -2274,6 +2275,21 @@ recorded stage of one run, optionally with another model, effort or instructions
 ## Dimension illustrator (book `08D`; `docs/implementation/master_plan_illustrator.md` §4–§5; ID1–ID3)
 
 DS1 adds `Drawn at` to each Original and set view. A set's value overrides its Original only when present. `mechanisms/drawing_size.rs` answers size, missing fields, scale groups, above-view placement and the suggested fields from the effective guide. `DimensionGuideService` validates confirmations and loads the active item's values; SQLite `guide.rs` persists the confirmation in the three guide view/change tables. The command read returns stored, sizable and suggested values, while both saves notify the illustrator through `guide_save`.
+
+**Waiting for sizes (DS6, MC-DI12).** Before anything is spent the illustrator asks `illustrator/sizes.rs` `SessionSizes`
+(the guide in use, the item's values, units and counts → DS1's `view_size`) which exported views cannot be sized
+(`sheet_plan.rs` `ViewWait`). A detail view never waits. The card's state is derived at read, never stored, first match:
+`not_set_up`, `waiting` (no photo in the container, also for a view that has a drawing), `waiting_values` (`reason` = the
+missing measurements' names, guide order), then the states below; a drawing the owner removed stays `removed`.
+`scan_views` makes a photo a candidate only when one of its exported views can be drawn now, or all are detail views; a
+queued run whose photo has no such view is not started (`may_start_run`). A run draws the photo once: a waiting view of it gets
+the drawing and its points with `webp_sha` NULL, and `redraw_lines` / `redraw_values` compose its file with no call once
+it is sized. A delivered drawing whose view waits keeps file, points and approval but is not ready and not sent
+(`PublishDrawings::waiting`; an error there stops the preview and the confirm). Draw, Redraw, Send back, Tap the piece,
+Use another shot and Use the other attempt answer `view_not_ready` (`data.state`, `data.names`) and store nothing; "Back to shot N"
+drops the choice, and the scan starts the shot when the value comes. Exception: a published session with no `sheet_key` on
+any drawing keeps today's states and sends its files. The scan is noted by every value, count, guide, set and type
+write; `session_actions::note_drawings` does it for the writes that send no event (item type, shop read).
 
 **View setup (VA3a).** `crates/research/src/illustrator/setup.rs` owns the view's **example drawing** (one row per view and shot in `dimension_view_examples`: `generating` → `ready` | `failed`, a `generating` row left by a quit becomes `failed` `interrupted` at store open; made by one style call and one check in a finished `setup` run of session 0, or reused free from the view's kept reference or a recent piece's drawing; files in `GuideFiles`), and the reads on it with no call: the outline (`example_outline_for`, 512 px), the lines on the example (`lines_on_example`: stored ends, rule lines placed on the silhouette, a kept reference's geometry, or none), the rule choice for drawn ends (`rule_for`), sample values and the As published render (`example_render`). The spec keys `ends`, `distance`, `number_side` and the rule `example` are read by core's `GuideLineSpec`, handed to the engine by `place::line_spec` (`layout` offsets by `distance` rows and moves the number to `number_side`; `Rule::Example` is placed from the `SpotMap` keys `example:<line id>:a|b`; until VA5a an example line on a piece waits for points). Core's `DimensionGuideService` owns the **line drafts** (`dimension_line_drafts`: `drafts`, `draft_add`, `draft_update`, `draft_remove`, `draft_confirm`, `line_move`); confirming writes the guide line and deletes the draft in one SQLite transaction (`guide.rs::draft_commit`); readers of the guide never read drafts. `apps/desktop/src-tauri/src/commands/view_setup.rs` exposes the 13 `view_*` commands (`view_example_make` answers `generating` and finishes on a blocking task, then emits); `apps/desktop/src/services/viewSetup.ts`, `qk.view*` keys and `reads.view*` carry them to the window. VA3b:
 `ViewExampleDto.drawing_path` is the ready drawing's file (`IllustratorApi::example_path`), so the window shows it

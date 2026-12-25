@@ -192,6 +192,9 @@ fn setup() -> Files {
         .unwrap()
         .id;
     guides.line_remove(side_width).unwrap();
+    for view in [front, side] {
+        super::fixtures::confirm(&a, view, &[W], &[H]);
+    }
     let mut f = Files {
         a,
         sessions: Vec::new(),

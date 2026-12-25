@@ -188,6 +188,7 @@ pub(super) fn setup(views: &[&str], needs_approval: bool) -> Pub {
                 .id;
             guides.line_remove(line).unwrap();
         }
+        crate::sheet::fixtures::confirm(&a, view, &[W], &[H]);
         ids.push(view);
     }
     let (item, session) = a

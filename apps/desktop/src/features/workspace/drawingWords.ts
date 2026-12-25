@@ -53,6 +53,12 @@ export const FRAME_WORDS = {
   reset: 'Reset framing',
 } as const;
 
+/** DS6 (08D MC-DI12): why a view is not drawn before it can be sized. `names`: the missing measurements, already joined. */
+export const SIZE_WORDS = {
+  notSetUp: 'Set up this view in Settings › Views',
+  values: (names: string | null | undefined) => (names ? `Waiting for measurements: ${names}` : 'Waiting for measurements'),
+} as const;
+
 /** QS.2 (D6): a queued card's place in line (the running run counts as one). */
 export function queuedWords(before: number | null | undefined): string {
   if (before === null || before === undefined) return DRAWING_WORDS.accepted;
@@ -68,8 +74,17 @@ export function busyState(cause: unknown): BusyState | null {
   return failure.data?.state === 'waiting' ? 'waiting' : 'drawing';
 }
 
-/** RT.3: the words of a refused action ("Already drawing" / "Already waiting"), or `null` when it is no busy refusal. */
+/** DS6: the words of a `view_not_ready` refusal (`data.state`, `data.names`), or `null` for any other failure. */
+function notReadyWords(cause: unknown): string | null {
+  const failure = cause as { code?: string; data?: { state?: string; names?: string } | null } | null;
+  if (failure?.code !== 'view_not_ready') return null;
+  return failure.data?.state === 'waiting_values' ? SIZE_WORDS.values(failure.data.names) : SIZE_WORDS.notSetUp;
+}
+
+/** RT.3: the words of a refused action ("Already drawing" / "Already waiting"; DS6: what the view waits for), or `null` for any other failure. */
 export function busyWords(cause: unknown): string | null {
+  const notReady = notReadyWords(cause);
+  if (notReady) return notReady;
   const state = busyState(cause);
   return state === null ? null : DRAWING_WORDS.busy[state];
 }

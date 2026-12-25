@@ -99,11 +99,48 @@ mod p50_tests {
             .1
             .session
             .id;
-        let view = psm_core::services::dimension_guide::DimensionGuideService::new(a.store())
-            .view_add("Chairs", "Side", None, None)
-            .unwrap()
-            .views[0]
-            .id;
+        // DS6: a view is drawn only once its size is confirmed and measured.
+        let defs: Vec<_> = ["width", "height"]
+            .into_iter()
+            .map(|key| psm_core::domain::attribute::Definition {
+                integration: "shopify".into(),
+                key: key.into(),
+                label: key.into(),
+                core_type: psm_core::domain::attribute::CoreType::Decimal,
+                choices: vec![],
+                validations: json!({"length_cm": true}),
+                group: psm_core::domain::attribute::AttributeGroup::Details,
+                description: None,
+                writable: true,
+            })
+            .collect();
+        a.store()
+            .transaction(&mut |tx| tx.replace_attribute_definitions("shopify", &defs))
+            .unwrap();
+        let item = a.store().session(s).unwrap().session.item_id.unwrap();
+        for key in ["width", "height"] {
+            a.attributes(Some("shopify"))
+                .set_value(
+                    item,
+                    key,
+                    json!("50"),
+                    psm_core::domain::attribute::Provenance::Human,
+                )
+                .unwrap();
+        }
+        let guides = psm_core::services::dimension_guide::DimensionGuideService::new(a.store());
+        guides.dimension_add("Chairs", "width").unwrap();
+        guides.dimension_add("Chairs", "height").unwrap();
+        let view = guides.view_add("Chairs", "Side", None, None).unwrap().views[0].id;
+        guides
+            .view_drawn_at_set(
+                view,
+                Some(psm_core::domain::dimension_guide::DrawnAt {
+                    horizontal: vec!["width".into()],
+                    vertical: vec!["height".into()],
+                }),
+            )
+            .unwrap();
         let photo = a.add_photo(s, "ucm-c6.ARW").unwrap();
         a.review()
             .classify(photo.id, psm_core::domain::photo::Classification::Main)

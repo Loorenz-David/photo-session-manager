@@ -736,6 +736,8 @@ mod u2 {
         g.line_remove(side_width).unwrap();
         g.line_set(side, d, GuideLineSpec::extent(LineSide::Bottom))
             .unwrap();
+        crate::sheet::fixtures::confirm(&a, front, &[W], &[H]);
+        crate::sheet::fixtures::confirm(&a, side, &[D], &[H]);
         let view = g.set_dimension_add(set, E).unwrap();
         let e = view
             .guide
@@ -1428,6 +1430,7 @@ mod u2 {
             .find(|v| v.name == "Top")
             .unwrap()
             .id;
+        crate::sheet::fixtures::confirm_in_set(&s.a, s.set, top, &[W], &[H]);
         s.deliver(s.shots[0], "sideboard_front", "sideboard_front");
         for view in [s.front, top] {
             assert!(s.row(view).2.is_some(), "a WebP");

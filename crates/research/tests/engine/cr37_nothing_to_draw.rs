@@ -322,6 +322,9 @@ fn cr37_c2c_empty_named_spot_makes_no_spots_call() {
 #[test]
 fn cr37_c3a_rule_line_appears_when_value_arrives() {
     let (s, _) = legs(false);
+    // DS6 (MC-DI12): the height is no size of this view, so its missing value does not make it wait.
+    let guides = DimensionGuideService::new(s.h.app.store());
+    id2_runs::confirm(&guides, s.front, &[W], &[id2_runs::SEAT]);
     s.h.query(|c| {
         c.execute(
             "DELETE FROM attribute_values WHERE item_id=?1 AND key=?2",

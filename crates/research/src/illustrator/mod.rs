@@ -13,6 +13,8 @@ pub mod images;
 pub mod place;
 pub mod run;
 pub mod setup;
+pub mod sheet_plan;
+pub(crate) mod sizes;
 pub mod trigger;
 
 use serde::{Deserialize, Serialize};

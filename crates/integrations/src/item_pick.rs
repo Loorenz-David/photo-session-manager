@@ -52,6 +52,7 @@ fn read_values(h: &AppHandles, item_id: i64) {
         .read_integration_values(h.commerce.as_deref(), item_id);
     // CR28 review r1 B1-1: the read may have written the item's type, title and values.
     h.kept.item_changed(item_id);
+    crate::session_actions::note_drawings(h, item_id);
     let ms = started.elapsed().as_millis();
     let sku = h
         .store

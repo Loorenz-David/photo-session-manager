@@ -291,6 +291,8 @@ mod u2 {
         g.line_remove(side_width).unwrap();
         g.line_set(side, d, GuideLineSpec::extent(LineSide::Bottom))
             .unwrap();
+        crate::sheet::fixtures::confirm(&a, front, &[W], &[H]);
+        crate::sheet::fixtures::confirm(&a, side, &[D], &[H]);
         let view = g.set_dimension_add(set, E).unwrap();
         let e = view
             .guide

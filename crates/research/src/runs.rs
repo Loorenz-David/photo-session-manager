@@ -494,6 +494,16 @@ impl ResearchService {
         // ID2 (DI5.3): an illustrate run ignores the research prerequisites and the day limit at
         // start; its limits apply per call.
         if run.trigger == RunTrigger::Illustrate {
+            // DS6 (MC-DI5 note 2026-12-24): it starts only while a view of its photo can be drawn;
+            // until then it stays in the line and spends nothing.
+            // A read that fails holds nothing back: the run reports it, and other runs go on.
+            let waits = self.illustrate_waits(run).unwrap_or_else(|error| {
+                tracing::warn!(target: "psm::illustrator", run = run.id, %error, "illustrator: sizes not read");
+                false
+            });
+            if waits {
+                return Ok(MayStart::Blocked);
+            }
             return Ok(may_start(&StartInput {
                 trigger: run.trigger,
                 blocked: false,
@@ -596,6 +606,8 @@ impl ResearchService {
             return self.start_illustrate(run, settings);
         }
         self.shop_read(run.id, run.item_id);
+        // DS6 (MC-DI12 "Start"): a shop value may be the last one a drawing waits for.
+        self.illustrator_noted(run.session_id);
         let facts = match &self.shop {
             Some(shop) => shop.facts(self.external_id(run.item_id)?.as_deref())?,
             None => ShopFacts::default(),

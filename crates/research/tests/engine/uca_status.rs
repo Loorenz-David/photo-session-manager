@@ -10,7 +10,7 @@ use psm_research::domain::{RunState, Stage};
 use serde_json::json;
 
 use crate::id2_after::logged;
-use crate::id2_runs::{H, TYPE, fx, ill, prices, seat_answer, silhouette};
+use crate::id2_runs::{H, SEAT, TYPE, W, confirm, fx, ill, prices, seat_answer, silhouette};
 
 #[test]
 fn uca_c7a_card_queues_behind_a_running_research_run() {
@@ -59,12 +59,18 @@ fn uca_c7b_third_queued_illustrator_card_counts_all_prior_runs() {
         .unwrap();
     let mut third = 0;
     for (n, sku) in [(2, "UCa-S2"), (3, "UCa-S3")] {
-        let (_, session) =
+        let (item, session) =
             s.h.app
                 .items()
                 .create_local(sku, "Chair", TYPE, None)
                 .unwrap();
         let id = session.session.id;
+        // DS6 (MC-DI12): a view is drawn by hand only with the values it is drawn at.
+        for key in [W, H] {
+            let mut value = s.h.row(key).unwrap();
+            value.item_id = item.id;
+            s.h.put(&value);
+        }
         let photo =
             s.h.add_photo_without_preview(id, Classification::Unreviewed);
         drop_on_container(&s.hand(), photo, 1).unwrap();
@@ -254,6 +260,8 @@ fn uca_c10a_value_arriving_during_spots_queues_one_follow_up() {
     )
     .unwrap();
     let guides = DimensionGuideService::new(s.h.app.store());
+    // DS6 (MC-DI12): the height is no size of this view, so its missing value does not make it wait.
+    confirm(&guides, s.side, &[W], &[SEAT]);
     let guide = guides.get(crate::id2_runs::TYPE).unwrap();
     let height = guide
         .dimensions
@@ -336,6 +344,8 @@ fn uca_c10c_auto_off_withholds_the_follow_up() {
     )
     .unwrap();
     let guides = DimensionGuideService::new(s.h.app.store());
+    // DS6 (MC-DI12): the height is no size of this view, so its missing value does not make it wait.
+    confirm(&guides, s.side, &[W], &[SEAT]);
     let height = guides
         .get(crate::id2_runs::TYPE)
         .unwrap()
@@ -387,6 +397,8 @@ fn uca_c10d_follow_up_places_the_arrived_line_once() {
     )
     .unwrap();
     let guides = DimensionGuideService::new(s.h.app.store());
+    // DS6 (MC-DI12): the height is no size of this view, so its missing value does not make it wait.
+    confirm(&guides, s.side, &[W], &[SEAT]);
     let height = guides
         .get(crate::id2_runs::TYPE)
         .unwrap()

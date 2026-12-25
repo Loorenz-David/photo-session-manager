@@ -41,6 +41,9 @@ use super::{
     example,
     files::{GuideFiles, IllustrationFiles},
     place,
+    run::views_of_photo,
+    sheet_plan::ViewWait,
+    sizes::SessionSizes,
     trigger::{Queued, job_of, open_runs},
 };
 use crate::{
@@ -70,6 +73,29 @@ fn accepted(queued: Queued) -> Result<()> {
         Queued::Busy { running } => Err(Error::IllustrationBusy {
             state: if running { "drawing" } else { "waiting" }.into(),
         }),
+    }
+}
+
+/// DS6 (MC-DI12): a view's wait as the card and a refused action say it: the state's name and the
+/// missing measurements' names.
+fn wait_words(
+    guide: &DimensionGuide,
+    labels: &HashMap<String, String>,
+    wait: &ViewWait,
+) -> (&'static str, Vec<String>) {
+    match wait {
+        ViewWait::NotSet => ("not_set_up", Vec::new()),
+        ViewWait::TooManyLines => ("too_many_lines", Vec::new()),
+        ViewWait::WaitingForShot(_) => ("waiting", Vec::new()),
+        ViewWait::WaitingForValues(keys) => (
+            "waiting_values",
+            guide
+                .dimensions
+                .iter()
+                .filter(|d| keys.contains(&d.attribute_key))
+                .map(|d| place::dimension_name(guide, d.id, labels))
+                .collect(),
+        ),
     }
 }
 
@@ -149,6 +175,43 @@ impl ResearchService {
     /// GS.6: the session's effective guide.
     fn guide_of_session(&self, session_id: i64) -> Result<DimensionGuide> {
         self.effective_guide(session_id)
+    }
+
+    /// DS6 (MC-DI12 "By hand"): refuses an action that would draw a view without a size. Only the
+    /// size is asked: a sized view without a photo stays choosable (§30.4).
+    fn sized_or_refused(
+        &self,
+        guide: &DimensionGuide,
+        session_id: i64,
+        item_id: i64,
+        view_id: i64,
+    ) -> Result<()> {
+        let sizes = self.session_sizes(guide, session_id, item_id)?;
+        let Some(wait) = sizes.wait(view_id) else {
+            return Ok(());
+        };
+        let (state, names) = wait_words(guide, &self.field_labels()?, wait);
+        Err(Error::ViewNotReady {
+            state: state.to_owned(),
+            names,
+        })
+    }
+
+    fn row_sized_or_refused(&self, row: &Illustration) -> Result<()> {
+        let guide = self.guide_of_session(row.session_id)?;
+        self.sized_or_refused(&guide, row.session_id, row.item_id, row.view_id)
+    }
+
+    /// DS6 (MC-DI5 note 2026-12-24): whether a queued run must wait: its photo has views and none
+    /// of them can be drawn now.
+    pub(crate) fn illustrate_waits(&self, run: &store::RunRow) -> Result<bool> {
+        let Some(job) = job_of(run) else {
+            return Ok(false);
+        };
+        let guide = self.guide_of_session(run.session_id)?;
+        let views = views_of_photo(self, &guide, run.session_id, job.photo_id)?;
+        let sizes = self.session_sizes(&guide, run.session_id, run.item_id)?;
+        Ok(!views.is_empty() && !sizes.startable(&views.iter().collect::<Vec<_>>()))
     }
 
     fn illustrations_changed(&self, session_id: i64) {
@@ -410,14 +473,21 @@ impl ResearchService {
         out.state = composed.state;
         out.reason = composed.reason;
         out.geometry = composed.geometry;
-        out.values_snapshot = composed.values_snapshot;
         // The old composition delivers a WebP, not on the sheet (MC-DI13).
         out.file_format = DeliveredFormat::Webp;
         out.sheet_key = None;
-        out.webp_sha = Some(
-            self.illustration_files()
-                .put_delivered(&composed.webp, out.file_format)?,
-        );
+        // DS6 (M-DI14): a view that waits gets no file; it is composed once it can be sized, with
+        // the values its file last showed still to compare against.
+        let sizes = self.session_sizes(guide, row.session_id, row.item_id)?;
+        if sizes.held(row.view_id, Some(row)) {
+            out.webp_sha = None;
+        } else {
+            out.values_snapshot = composed.values_snapshot;
+            out.webp_sha = Some(
+                self.illustration_files()
+                    .put_delivered(&composed.webp, out.file_format)?,
+            );
+        }
         out.changed_at = self.clock.now_ms();
         Ok((out, shape))
     }
@@ -440,12 +510,14 @@ impl ResearchService {
     /// the view is recomposed with that spot unplaced (`needs_points`) and its snapshot written.
     /// PD1 (c): the `place` run needs `may_queue` (`auto` on and the session not published);
     /// without it the view is handled as with `auto` off. Returns (whether any illustration
-    /// changed, whether a `place` run was withheld only because the session is published).
+    /// changed, whether a `place` run was withheld only because the session is published). DS6: a
+    /// view that waits is left as it is; its drawing without a file is composed once it is sized.
     pub(crate) fn redraw_lines(
         &self,
         session_id: i64,
         item_id: i64,
         guide: &DimensionGuide,
+        sizes: &SessionSizes,
         may_queue: bool,
         published: bool,
     ) -> Result<(bool, bool)> {
@@ -455,7 +527,8 @@ impl ResearchService {
         let mut changed = false;
         let mut withheld = false;
         for row in rows {
-            if row.webp_sha.is_none()
+            if (row.webp_sha.is_none() && row.drawing_id.is_none())
+                || sizes.held(row.view_id, Some(&row))
                 || !matches!(
                     row.state,
                     IllustrationState::ToCheck
@@ -611,12 +684,13 @@ impl ResearchService {
     /// one `place` run is queued (the spots call with the parts question); otherwise the view is
     /// recomposed with that line placed from human points or left unplaced. Returns (whether any
     /// illustration changed, whether a `place` run was withheld only because the session is
-    /// published).
+    /// published). DS6: as `redraw_lines` for a view that waits.
     pub(crate) fn redraw_values(
         &self,
         session_id: i64,
         item_id: i64,
         guide: &DimensionGuide,
+        sizes: &SessionSizes,
         may_queue: bool,
     ) -> Result<(bool, bool)> {
         let (rows, open) = self.store.research_transaction(|tx| {
@@ -632,7 +706,8 @@ impl ResearchService {
         let mut changed = false;
         let mut withheld = false;
         for row in rows {
-            if row.webp_sha.is_none()
+            if (row.webp_sha.is_none() && row.drawing_id.is_none())
+                || sizes.held(row.view_id, Some(&row))
                 || !matches!(
                     row.state,
                     IllustrationState::ToCheck
@@ -666,7 +741,8 @@ impl ResearchService {
             let shown = place::shown_values(guide, &lines, &now);
             let stored: place::ValuesSnapshot =
                 serde_json::from_str(&row.values_snapshot).unwrap_or_default();
-            if shown == stored {
+            // DS6 (PC-8): a drawing stored without a file while its view waited is composed now.
+            if shown == stored && row.webp_sha.is_some() {
                 continue;
             }
             // A run of this drawing's photo is on its way; it composes the values of then.
@@ -803,6 +879,7 @@ impl ResearchService {
         &self,
         session_id: i64,
         guide: &DimensionGuide,
+        sizes: &SessionSizes,
         shape: ExportShape,
     ) -> Result<bool> {
         let (rows, open) = self.store.research_transaction(|tx| {
@@ -818,6 +895,7 @@ impl ResearchService {
         let mut changed = false;
         for row in rows {
             if row.webp_sha.is_none()
+                || sizes.held(row.view_id, Some(&row))
                 || !matches!(
                     row.state,
                     IllustrationState::ToCheck
@@ -995,6 +1073,7 @@ impl ResearchService {
             .store
             .research_transaction(|tx| place::values_now(tx, item_id, &keys))?;
         let labels = self.field_labels()?;
+        let sizes = self.session_sizes(&guide, session_id, item_id)?;
         let mut cards = Vec::new();
         for view in &guide.views {
             let container = view
@@ -1036,6 +1115,31 @@ impl ResearchService {
                     }
                 }
             };
+            // DS6 (MC-DI12), first match before today's states: not set up, no photo in the
+            // container, a measurement missing. A published session still on the old layout keeps
+            // today's state (its files stay as they are). So does a drawing the owner removed:
+            // it waits for nothing, no value starts it again.
+            let exempt = row.is_some_and(|r| r.state == IllustrationState::Removed)
+                || (sizes.old_layout
+                    && row.is_none_or(|r| r.webp_sha.is_some() || r.drawing_id.is_none()));
+            let wait = if view.detail_of.is_some()
+                || exempt
+                || (view.container_id.is_none() && current.is_none())
+            {
+                None
+            } else {
+                match (sizes.wait(view.id), current) {
+                    (Some(ViewWait::NotSet), _) => Some(ViewWait::NotSet),
+                    (_, None) => Some(ViewWait::WaitingForShot(
+                        container.map_or(0, |c| c.shoot_no),
+                    )),
+                    (wait, Some(_)) => wait.cloned(),
+                }
+            };
+            let waiting = wait.as_ref().map(|wait| wait_words(&guide, &labels, wait));
+            let state = waiting
+                .as_ref()
+                .map_or(state, |(name, _)| (*name).to_owned());
             let lines = place::view_lines(&guide, view.id);
             let marks = self.store.research_transaction(|tx| {
                 place::stored_not_on_piece(tx.conn(), session_id, view.id)
@@ -1076,13 +1180,18 @@ impl ResearchService {
                 shot: container.map(|c| c.shoot_no),
                 detail_of: view.detail_of,
                 state,
-                queue_before: run_place.filter(|p| !p.running).map(|p| p.before),
+                queue_before: run_place
+                    .filter(|p| !p.running && waiting.is_none())
+                    .map(|p| p.before),
                 approved: row.is_some_and(|r| r.approved),
                 approved_by_publish: row.is_some_and(|r| {
                     r.approved
                         && approved_by.get(&r.id).and_then(Option::as_deref) == Some("publish")
                 }),
-                reason: row.and_then(|r| r.reason.clone()),
+                reason: match waiting {
+                    Some((_, names)) => (!names.is_empty()).then(|| names.join(", ")),
+                    None => row.and_then(|r| r.reason.clone()),
+                },
                 webp_path: row.and_then(|r| {
                     r.webp_sha
                         .as_deref()
@@ -1201,6 +1310,7 @@ impl ResearchService {
             .iter()
             .find(|v| v.id == view_id)
             .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
+        self.sized_or_refused(&guide, session_id, item_id, view_id)?;
         let photo = self
             .view_sources(session_id, &guide)?
             .get(&view.id)
@@ -1252,6 +1362,7 @@ impl ResearchService {
         if !eligible {
             return Err(refused());
         }
+        self.sized_or_refused(&guide, session_id, item_id, view_id)?;
         let kind = if drawn { RunKind::Place } else { RunKind::Draw };
         let now = self.clock.now_ms();
         let queued = self.queue_illustrate_with(
@@ -1302,7 +1413,39 @@ impl ResearchService {
             None => None,
         };
         let item = self.session_item(session_id)?;
+        // DS6 (M-DI14): a view without a size drops the choice and queues nothing.
+        let waits = match item {
+            Some(item_id) => self
+                .session_sizes(&guide, session_id, item_id)?
+                .wait(view_id)
+                .is_some(),
+            None => false,
+        };
         let queued = match (photo, item) {
+            (Some(photo), Some(_)) if waits => {
+                let now = self.clock.now_ms();
+                self.store.research_transaction(|tx| {
+                    let conn = tx.conn();
+                    store::shot_choice_drop(conn, session_id, view_id)?;
+                    // The drawing is of the other photo: out of date as DI5.6 says, with no
+                    // source photo, which is what the scan starts it by when the value comes.
+                    if let Some(mut row) = store::illustrations(conn, session_id)?
+                        .into_iter()
+                        .find(|r| r.view_id == view_id)
+                        .filter(|r| r.state != IllustrationState::Removed)
+                        .filter(|r| r.source_photo_id != Some(photo))
+                    {
+                        row.state = IllustrationState::OutOfDate;
+                        row.approved = false;
+                        row.human_points = "{}".into();
+                        row.source_photo_id = None;
+                        row.changed_at = now;
+                        store::put_illustration(conn, &row, DrawingChange::Redrawn)?;
+                    }
+                    Ok(())
+                })?;
+                None
+            }
             (Some(photo), Some(item_id)) => {
                 let drawn = self.store.research_transaction(|tx| {
                     store::latest_styled_drawing(tx.conn(), session_id, photo)
@@ -1352,6 +1495,7 @@ impl ResearchService {
     pub fn illustration_redraw(&self, id: i64) -> Result<()> {
         let row = self.illustration_row(id)?;
         let guide = self.guide_of_session(row.session_id)?;
+        self.sized_or_refused(&guide, row.session_id, row.item_id, row.view_id)?;
         let photo = self
             .view_sources(row.session_id, &guide)?
             .get(&row.view_id)
@@ -1413,6 +1557,10 @@ impl ResearchService {
         if drawing.other_sha.is_none() || row.state == IllustrationState::Removed {
             return Err(refused());
         }
+        // DS6 (M-DI14): it queues a run, so it is refused as Draw is.
+        let guide = self.guide_of_session(row.session_id)?;
+        self.sized_or_refused(&guide, row.session_id, row.item_id, row.view_id)?;
+        let sizes = self.session_sizes(&guide, row.session_id, row.item_id)?;
         if let Some(run) = self.store.research_transaction(|tx| {
             Ok(store::illustrate_runs_of_item(tx.conn(), row.item_id)?
                 .into_iter()
@@ -1437,8 +1585,17 @@ impl ResearchService {
             let conn = tx.conn();
             store::swap_attempts(conn, drawing.id)?;
             for mut view in store::illustrations(conn, row.session_id)? {
-                if view.drawing_id == Some(drawing.id) && view.approved {
+                if view.drawing_id != Some(drawing.id) {
+                    continue;
+                }
+                // DS6: a waiting view's file shows the attempt that was swapped out; it is made
+                // again from the other one once the view can be sized.
+                let stale = view.webp_sha.is_some() && sizes.held(view.view_id, Some(&view));
+                if view.approved || stale {
                     view.approved = false;
+                    if stale {
+                        view.webp_sha = None;
+                    }
                     view.changed_at = now;
                     store::put_illustration(conn, &view, DrawingChange::Redrawn)?;
                 }
@@ -1790,6 +1947,7 @@ impl ResearchService {
             return Err(refused());
         }
         let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        self.row_sized_or_refused(&row)?;
         let max = self.illustrator_settings().max_corrections;
         if self.corrections_today(row.item_id, drawing.source_photo_id)? >= max {
             return Err(Error::CorrectionLimit);
@@ -1820,6 +1978,7 @@ impl ResearchService {
             return Err(refused());
         }
         let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        self.row_sized_or_refused(&row)?;
         let max = self.illustrator_settings().max_corrections;
         if self.corrections_today(row.item_id, drawing.source_photo_id)? >= max {
             return Err(Error::CorrectionLimit);

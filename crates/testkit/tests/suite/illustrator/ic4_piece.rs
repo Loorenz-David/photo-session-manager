@@ -165,6 +165,8 @@ pub(super) fn sideboards(max_corrections: u32) -> S {
     g.line_remove(side_width).unwrap();
     g.line_set(side, id_of(D), GuideLineSpec::extent(LineSide::Bottom))
         .unwrap();
+    crate::sheet::fixtures::confirm(&a, front, &[W], &[H]);
+    crate::sheet::fixtures::confirm(&a, side, &[D], &[H]);
     let (item, session) = a
         .items()
         .create_local("SB-IC4", "Sideboard", TYPE, None)
