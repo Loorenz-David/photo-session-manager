@@ -8,7 +8,7 @@ depends_on: [DS12_session_sequence]
 ---
 # DS13 — The sequence on the Mac (book `10I` rules 17, 18, 21; MC-MT15, MC-MT19, MC-MT20)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | opus | New session asks the sequence once and opens the session under the measuring popup; Open session/Done with "Still needed"; Required marks; "Dimensions to take" on the photo panel header; 2 new UI test files (14 tests), cr9/cr22·C11 re-derived; gate green except the known camera modules (158/158 alone); handoff `handoff_DS13_sequence_on_mac_implement_r1.md`.
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 20 declared paths (`03ef3b0b`); typecheck green, measuring/sessions/workspace/lib-measuring UI tests 546/546 (reviewer run), implementer's full-suite stamp stands (no Rust changed); all 8 rows have a DOM-boundary test that fails on a wrong outcome; H1–H8 hold; 5 backlog notes; handoff `handoff_DS13_sequence_on_mac_review_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS12_session_sequence.md` reads APPROVED.)
 
@@ -93,3 +93,28 @@ None.
 - **Re-derivations.** `cr9_new_session_properties` (all six) and `cr22_open_and_start` C11(b), C11(c): old and new outcomes
   in the handoff.
 
+
+### 2026-12-25 — review r1 (Claude Opus 5.5) — APPROVED_WITH_NOTES
+- **Gate.** Tracker IMPLEMENTED; checkpoint `03ef3b0b` in `git log`. `git show --stat` = the 20 paths the handoff declares
+  (the `runAction.ts` deviation is declared). No Rust, bindings or archgraph change.
+- **Checks (Review mode default).** `npm run typecheck` exit 0; `vitest run src/features/{measuring,sessions,workspace}
+  src/lib/measuring` 90 files / 546 tests passed. No cargo run: no Rust file changed, the implementer's closing-gate stamp stands
+  (camera modules known, 158/158 alone).
+- **Verified correct, by row.** C1(a)/(b): `NewSessionDialog.proceed` calls `sessionSequenceBegin(id,'new_session')` once on every
+  path (Mac item, shop adoption, Manager hit, new item), keeps the snapshot (`measuringChanged`) then `onOpened`; property step and
+  `SessionProperties.tsx` gone; tests assert the one call, the popup page (Properties heading / "0 of 1 measured"), no popup on
+  `session`, the window closed. C2: the catch toasts and still opens; `createSession` once. C3: `DimensionsStep` disables the last
+  button only for `origin === 'new_session'` with `blocking` non-empty, note `stillNeeded(blocking)`; `RunView.blocking` carries
+  **labels** (`blocking_labels`, services/measuring.rs), so the note reads names; test walks blocked → enabled → tool/Done. C4: ×
+  calls `measuringClose` on both pages; a `values_missing` refusal reads `data.labels` (`error.rs` joins with ", "), keeps the popup
+  keyed to the refusal's rev; test asserts popup stays, status text, no toast. C5: Properties shows Open session only on a
+  `new_session` run with `empty_count 0` and no blocking (MC-MT15 "no guide → Open session"); `Required` on row (first entry of a list)
+  and card from `StepView.required`; the `steps_changed` notice text is the Mac's. C6: `DimensionsToTake` follows the kept
+  `sessionView` (no read of its own), hides on `[]`, begins with `dimensions_to_take`; test drives the kept view and checks the
+  popup on Dimensions. C7: list open, Move to session and the tape button start no sequence; tape keeps Continue to measure.
+- **Assumptions.** None contradicts 10I. #5 checked in the backend: `read_shop_first` refreshes a linked item synchronously when the
+  type has rule keys, a guide or no type, else in a background thread, best effort (`item_pick::read_values` never errors).
+- **H1–H8.** UI-only; nothing written to the shop; the service is the gate (MC-MT19), the screen only pictures it (H8).
+- **Notes → backlog (5):** header placement hidden when the panel is folded/composing; `dimensions_to_take` still optional in TS;
+  a notice briefly replaces "Still needed"; disappearance relies on DS12's kept-view rebuild (unwatched live); `runAction.ts` outside
+  the list.

@@ -875,3 +875,14 @@
   - (4) `dimensions_to_take` is derived at every session-view and phone-feed build (a form read, the guide and its sets): more work per
     kept-view rebuild. `cr28`/`cr32` pass; worth a timing look if the session page feels slower on the work Mac.
   - (5) `p42_camera_runtime` failed again in the implementer's full run and passed alone (third phase reporting it; see DS6/DS7 notes).
+- **DS13_sequence_on_mac reviewer r1** (notes, non-blocking; by reading):
+  - (1) "Dimensions to take" lives in the photo panel's header only: with the panel folded into the strip, or while composing, the
+    reminder is not on screen (book 10I rule 21 says "the session's header"). Consider the shell header, or the strip too, so the
+    photographer sees it whatever the layout.
+  - (2) DS12 note (3) still open: `SessionViewResponse.dimensions_to_take` is optional in TypeScript (needs the Rust DTO's
+    `serde(default)` changed); DS13 reads a missing value as empty, which would silently hide the reminder.
+  - (3) On Dimensions at Done, a fresh notice (e.g. `steps_changed`) takes the note's place over "Still needed: …" while the button
+    stays disabled; the names come back once the notice fades. Harmless, but the reason for the grey button is briefly unnamed.
+  - (4) The button's disappearance after a value lands relies on DS12's kept-view rebuild (`ds12_c8a`); DS13·C6 drives the kept view
+    directly. Nobody has watched it go in the real app yet: the narrative's try-out step 3 does.
+  - (5) Implementer touched `features/measuring/runAction.ts` (`refusedNames`), outside the plan's file list; small and on-topic.
