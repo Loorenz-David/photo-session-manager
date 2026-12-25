@@ -98,7 +98,7 @@ fn cr42_c2c_not_ready_removed_and_waiting() {
         [FrozenIllustration {
             illustration_id: p.id(0),
             webp_sha: p.webp_sha(0),
-            format: psm_core::domain::illustration::DeliveredFormat::Webp,
+            format: psm_core::domain::illustration::DeliveredFormat::Png,
         }]
     );
     assert_eq!(
@@ -120,7 +120,7 @@ fn cr42_c3a_confirmation_approves_only_side() {
             .map(|i| FrozenIllustration {
                 illustration_id: p.id(i),
                 webp_sha: p.webp_sha(i),
-                format: psm_core::domain::illustration::DeliveredFormat::Webp,
+                format: psm_core::domain::illustration::DeliveredFormat::Png,
             })
             .collect::<Vec<_>>()
     );
@@ -155,7 +155,7 @@ fn cr42_c3b_approval_setting_off_still_approves() {
         [FrozenIllustration {
             illustration_id: p.id(0),
             webp_sha: p.webp_sha(0),
-            format: psm_core::domain::illustration::DeliveredFormat::Webp,
+            format: psm_core::domain::illustration::DeliveredFormat::Png,
         }]
     );
     assert!(
@@ -213,12 +213,12 @@ fn cr42_c4a_c4b_store_rechecks_and_writes_only_kept() {
         .map(|i| FrozenIllustration {
             illustration_id: p.id(i),
             webp_sha: if i == 2 { "old".into() } else { p.webp_sha(i) },
-            format: psm_core::domain::illustration::DeliveredFormat::Webp,
+            format: psm_core::domain::illustration::DeliveredFormat::Png,
         })
         .chain([FrozenIllustration {
             illustration_id: i64::MAX,
             webp_sha: "missing".into(),
-            format: psm_core::domain::illustration::DeliveredFormat::Webp,
+            format: psm_core::domain::illustration::DeliveredFormat::Png,
         }])
         .collect::<Vec<_>>();
     let mut result = None;
@@ -246,7 +246,7 @@ fn cr42_c4c_store_approval_rolls_back_with_caller() {
     let sent = [FrozenIllustration {
         illustration_id: p.id(0),
         webp_sha: p.webp_sha(0),
-        format: psm_core::domain::illustration::DeliveredFormat::Webp,
+        format: psm_core::domain::illustration::DeliveredFormat::Png,
     }];
     let result = p.a.store().transaction(&mut |tx| {
         tx.illustrations_approve_for_publish(&sent, 77)?;
@@ -319,6 +319,11 @@ fn cr42_c8c_no_call_redraw_preserves_approval_origin() {
             Provenance::Human,
         )
         .unwrap();
+    // DS7 re-derivation (MC-DI11): a session with a publish under way is left until that publish
+    // ends; it was redrawn at once.
+    p.research_tick(0);
+    assert_eq!(p.webp_sha(1), before);
+    p.drain();
     p.research_tick(0);
     assert_ne!(p.webp_sha(1), before);
     assert!(card(&p, 1).approved);

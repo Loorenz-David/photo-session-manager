@@ -89,6 +89,25 @@ fn size(s: &Ill) -> (u32, u32) {
         .unwrap()
         .dimensions()
 }
+/// DS7 re-derivation (08D §32, MC-DI13): every delivered drawing is the sheet, whatever shape the
+/// setting names (the setting itself goes with DS8).
+const SHEET: (u32, u32) = (1600, 1600);
+fn width_set(s: &Ill, cm: &str) {
+    s.h.put(&Value {
+        item_id: s.h.item_id,
+        key: W.into(),
+        value: json!({"value":cm,"unit":"CENTIMETERS"}).to_string(),
+        valid: true,
+        provenance: Provenance::Human,
+        ai_evidence: None,
+        ai_confidence: None,
+        ai_status: None,
+        ai_reason: None,
+        ai_sources: None,
+        ai_prior: None,
+        updated_at: s.h.now(),
+    });
+}
 fn calls(s: &Ill) -> i64 {
     s.h.query(|c| {
         c.query_row("SELECT COUNT(*) FROM research_calls", [], |r| r.get(0))
@@ -109,15 +128,13 @@ fn changes(s: &Ill) -> i64 {
 fn cr35_c4a_published_draw_uses_live_shape() {
     let s = delivered("4:5", true);
     assert!(s.runs().iter().all(|r| r.state == RunState::Finished));
-    assert_eq!(size(&s), (1280, 1600));
+    assert_eq!(size(&s), SHEET);
     assert_eq!(stored(&s), "4:5");
 }
 #[test]
 fn cr35_c4d_as_drawn_reaches_app() {
     let s = delivered("as_drawn", false);
-    let (w, h) = size(&s);
-    assert_eq!(w, 1600);
-    assert!(h < 1600);
+    assert_eq!(size(&s), SHEET);
     assert_eq!(stored(&s), "as_drawn");
 }
 #[test]
@@ -128,23 +145,10 @@ fn cr35_c4b_value_redraw_uses_live_shape() {
     let runs_before = s.runs().len();
     let old_changes = changes(&s);
     shape(&s, "3:2");
-    s.h.put(&Value {
-        item_id: s.h.item_id,
-        key: W.into(),
-        value: json!({"value":"50","unit":"CENTIMETERS"}).to_string(),
-        valid: true,
-        provenance: Provenance::Human,
-        ai_evidence: None,
-        ai_confidence: None,
-        ai_status: None,
-        ai_reason: None,
-        ai_sources: None,
-        ai_prior: None,
-        updated_at: s.h.now(),
-    });
+    width_set(&s, "50");
     s.h.service.session_changed(s.h.session_id);
     s.h.tick(1_100);
-    assert_eq!(size(&s), (1600, 1067));
+    assert_eq!(size(&s), SHEET);
     assert_eq!(stored(&s), "3:2");
     assert_eq!(calls(&s), before);
     assert_eq!(s.runs().len(), runs_before);
@@ -188,7 +192,7 @@ fn cr35_c4c_points_use_live_shape() {
     s.h.service
         .illustration_points_set(s.view(s.front).id, width, None, (0.2, 0.9), (0.8, 0.9))
         .unwrap();
-    assert_eq!(size(&s), (1200, 1600));
+    assert_eq!(size(&s), SHEET);
     assert_eq!(stored(&s), "3:4");
 }
 #[test]
@@ -216,7 +220,9 @@ fn cr35_c5b_highlight_render_as_drawn() {
     assert!(img.height() < 1600);
 }
 #[test]
-fn cr35_c7a_unpublished_change_recomposes_and_keeps_approval() {
+fn cr35_c7a_unpublished_change_recomposes_nothing() {
+    // DS7 re-derivation (MC-DI11): a drawing changes when its sheet key does; the shape is not in
+    // it. The old outcome was one recomposition at the new shape.
     let s = delivered("1:1", false);
     let row = s.view(s.front);
     s.h.service.illustration_approve(row.id).unwrap();
@@ -236,16 +242,9 @@ fn cr35_c7a_unpublished_change_recomposes_and_keeps_approval() {
         log.matches("illustrator.shape_changed shape=4:5").count(),
         1
     );
-    assert_eq!(
-        log.matches(&format!(
-            "illustrator.redrawn illustration={} reason=shape calls=0",
-            row.id
-        ))
-        .count(),
-        1
-    );
-    assert_eq!(size(&s), (1280, 1600));
-    assert_ne!(s.view(s.front).webp_sha, row.webp_sha);
+    assert!(!log.contains("illustrator.redrawn"), "{log}");
+    assert_eq!(size(&s), SHEET);
+    assert_eq!(s.view(s.front).webp_sha, row.webp_sha);
     assert!(s.view(s.front).approved);
     assert_eq!(s.view(s.front).state, IllustrationState::ToCheck);
     assert_eq!(calls(&s), before);
@@ -262,11 +261,12 @@ fn cr35_c7a_unpublished_change_recomposes_and_keeps_approval() {
     );
 }
 #[test]
-fn cr35_c7b_recompose_once_across_restart() {
+fn cr35_c7b_no_recompose_across_restart() {
+    // DS7 re-derivation (MC-DI11): never, where it was once.
     let mut s = delivered("1:1", false);
+    let sha = s.view(s.front).webp_sha;
     shape(&s, "4:5");
     s.h.tick(1_100);
-    let sha = s.view(s.front).webp_sha;
     let log = logged(|| {
         s.h.tick(1_100);
         s.h.tick(1_100);
@@ -274,7 +274,7 @@ fn cr35_c7b_recompose_once_across_restart() {
         s.h.tick(1_100);
     });
     assert_eq!(s.view(s.front).webp_sha, sha);
-    assert!(!log.contains("reason=shape"));
+    assert!(!log.contains("illustrator.redrawn"));
     assert!(!log.contains("illustrator.shape_changed"));
 }
 #[test]
@@ -298,18 +298,17 @@ fn cr35_c7c_published_unchanged() {
     );
 }
 #[test]
-fn cr35_c8a_missing_slot_uses_square() {
+fn cr35_c8a_missing_slot_changes_nothing() {
+    // DS7 re-derivation (MC-DI11): no shape in the settings is no change of a sheet.
     let mut s = delivered("as_drawn", false);
-    let (w, h) = size(&s);
-    assert_eq!(w, 1600);
-    assert!(h < 1600);
+    let sha = s.view(s.front).webp_sha;
     let calls_before = calls(&s);
     let runs_before = s.runs().len();
     *s.h.ill.settings.lock().unwrap() = Some(json!({"quiet_seconds":1,"prices":prices()}));
     s.h.relaunch();
     s.h.tick(1_100);
-    assert_eq!(size(&s), (1600, 1600));
-    assert_eq!(stored(&s), "1:1");
+    assert_eq!(size(&s), SHEET);
+    assert_eq!(s.view(s.front).webp_sha, sha);
     assert_eq!(calls(&s), calls_before);
     assert_eq!(s.runs().len(), runs_before);
 }
@@ -318,7 +317,9 @@ fn cr35_c9a_publish_under_way_waits() {
     let s = delivered("1:1", false);
     let old = s.view(s.front).webp_sha;
     s.h.query(|c|{c.execute("INSERT OR IGNORE INTO publish_runs(id,integration,created_at,confirmed_at) VALUES (1,'shopify',1,1)",[]).unwrap();c.execute("INSERT INTO publish_items(run_id,session_id,create_item,step) VALUES (1,?1,0,'upload')",[s.h.session_id]).unwrap();});
-    shape(&s, "4:5");
+    // DS7 re-derivation (MC-DI11): a value is what waits; the shape changes no sheet.
+    width_set(&s, "50");
+    s.h.service.illustrator_noted(s.h.session_id);
     s.h.tick(1_100);
     assert_eq!(s.view(s.front).webp_sha, old);
     s.h.query(|c| {
@@ -330,7 +331,8 @@ fn cr35_c9a_publish_under_way_waits() {
     });
     s.h.service.illustrator_noted(s.h.session_id);
     s.h.tick(1_100);
-    assert_eq!(size(&s), (1280, 1600));
+    assert_ne!(s.view(s.front).webp_sha, old);
+    assert_eq!(size(&s), SHEET);
 }
 
 #[test]
@@ -370,15 +372,19 @@ fn cr35_c9b_unreadable_drawing_skipped_other_recomposed() {
         .webp_path(&s.drawing_of(front.source_photo_id.unwrap()).drawing_sha)
         .with_extension("png");
     std::fs::remove_file(png).unwrap();
-    shape(&s, "4:5");
+    // DS7 re-derivation (MC-DI11): the width, which sizes both views, asks for both sheets.
+    width_set(&s, "50");
+    s.h.service.illustrator_noted(s.h.session_id);
     let log = logged(|| s.h.tick(1_100));
     assert_eq!(s.view(s.front).webp_sha, front.webp_sha);
+    let old_side = side;
     let side = s.view(s.side);
+    assert_ne!(side.webp_sha, old_side.webp_sha);
     let img = image::load_from_memory(
         &std::fs::read(s.webp_path(side.webp_sha.as_deref().unwrap())).unwrap(),
     )
     .unwrap();
-    assert_eq!(img.dimensions(), (1280, 1600));
+    assert_eq!(img.dimensions(), SHEET);
     assert_eq!(
         log.matches(&format!(
             "illustrator.reshape_skipped illustration={}",

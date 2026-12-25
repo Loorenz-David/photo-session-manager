@@ -67,6 +67,8 @@ fn row_of(a: &TestApp, session: i64, view: i64) -> (Option<String>, String, Stri
         .unwrap()
 }
 
+/// The delivered sheet: DS7 re-derivation (MC-DI13), always a 1600 × 1600 PNG, so the framing's
+/// turn is read from the framed drawing (`shown_size`), not from the file's shape.
 fn webp_size(a: &TestApp, sha: &str) -> (u32, u32) {
     let path = a
         .app
@@ -74,10 +76,16 @@ fn webp_size(a: &TestApp, sha: &str) -> (u32, u32) {
         .root
         .join("illustrations")
         .join(&sha[..2])
-        .join(format!("{sha}.webp"));
+        .join(format!("{sha}.png"));
     image::load_from_memory(&std::fs::read(path).unwrap())
         .unwrap()
         .dimensions()
+}
+
+/// The size of the drawing with its framing applied.
+fn shown_size(api: &dyn psm_research::illustrator::api::IllustratorApi, id: i64) -> (u32, u32) {
+    let shown = api.points_get(id).unwrap();
+    (shown.width, shown.height)
 }
 
 fn calls(a: &TestApp) -> i64 {
@@ -115,7 +123,8 @@ fn uce_c2a_frame_set_recomposes_once_without_a_call() {
     let id = front_approved(&s);
     let (_, before_sha, state, approved) = row_of(&s.a, s.session, s.front);
     assert_eq!((state.as_str(), approved), ("to_check", true));
-    let before = webp_size(&s.a, &before_sha);
+    assert_eq!(webp_size(&s.a, &before_sha), (1600, 1600));
+    let before = shown_size(s.api().as_ref(), id);
     assert!(
         before.0 > before.1,
         "the precondition: landscape {before:?}"
@@ -127,7 +136,8 @@ fn uce_c2a_frame_set_recomposes_once_without_a_call() {
     let stored: Json = serde_json::from_str(&stored.expect("the framing stored")).unwrap();
     assert_eq!(stored, value, "stored as given (parsed)");
     assert_ne!(sha, before_sha, "a new WebP");
-    let after = webp_size(&s.a, &sha);
+    assert_eq!(webp_size(&s.a, &sha), (1600, 1600));
+    let after = shown_size(s.api().as_ref(), id);
     assert!(
         after.1 > after.0,
         "portrait after a quarter turn: {after:?}"
@@ -257,6 +267,7 @@ fn uce_c6_published_framing_is_a_redraw_and_publishes_the_framed_webp() {
         "{:?}",
         first.error
     );
+    let unframed = p.webp_sha(0);
     p.api()
         .frame_set(
             p.id(0),
@@ -272,8 +283,10 @@ fn uce_c6_published_framing_is_a_redraw_and_publishes_the_framed_webp() {
     assert!(changes.drawings_redrawn, "{changes:?}");
     assert_eq!(changes.new_drawings, 0, "{changes:?}");
     let framed = p.webp_sha(0);
-    let (w, h) = webp_size(&p.a, &framed);
-    assert!(h > w, "the framed WebP: {w}×{h}");
+    assert_ne!(framed, unframed, "a new sheet");
+    assert_eq!(webp_size(&p.a, &framed), (1600, 1600));
+    let (w, h) = shown_size(p.api().as_ref(), p.id(0));
+    assert!(h > w, "the framed drawing: {w}×{h}");
     let again = p.publish();
     assert_eq!(
         again.step,
@@ -283,8 +296,8 @@ fn uce_c6_published_framing_is_a_redraw_and_publishes_the_framed_webp() {
     );
     assert_eq!(
         p.webp_staged().last().map(String::as_str),
-        Some(format!("VF-2310-dim-01-{}.webp", &framed[..12]).as_str()),
-        "the publish file is the framed WebP"
+        Some(format!("VF-2310-dim-01-{}.png", &framed[..12]).as_str()),
+        "the publish file is the framed sheet"
     );
 }
 

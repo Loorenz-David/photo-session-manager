@@ -526,17 +526,11 @@ pub fn drawing_frame(values: &CompositionValues) -> DrawingFrame {
     }
 }
 
-/// LA6 (f) (CR36): the drawn layout a WebP composed now has. Raise it when a change to the drawn
-/// layout must reach unpublished drawings: `redraw_shape` then recomposes each settled drawing of
-/// an unpublished session once, with no call.
-/// XG6 (CR40): 3, where crossing guide lines are cut.
-pub const LAYOUT_VERSION: i64 = 3;
-
-/// XG6 (b) (CR40): any settled drawing composed before version 3 may have a crossing, whatever
-/// its state (NV6's narrower test is superseded).
-pub fn layout_outdated(version: i64, _state: IllustrationState) -> bool {
-    version < 3
-}
+/// LA6 (f) (CR36): the drawn layout a delivered file composed now has. Raise it when a change to
+/// the drawn layout must reach unpublished drawings: it is part of the sheet key (MC-DI11), so the
+/// next scan recomposes every settled drawing of an unpublished session once, with no call.
+/// DS7: 4, the drawing sheet.
+pub const LAYOUT_VERSION: i64 = 4;
 
 /// LA6 (f): the layout version the view's stored WebP was composed with (rows from before read 0).
 pub fn stored_layout_version(
@@ -1380,7 +1374,7 @@ pub fn asked_line<'a>(
 pub type ValuesSnapshot = BTreeMap<String, Json>;
 
 /// The core type of a field key (the definition's, first integration); `None` when unknown.
-fn core_type_of(
+pub(crate) fn core_type_of(
     tx: &psm_infra::sqlite::store::SqliteTx<'_>,
     key: &str,
 ) -> Result<Option<CoreType>> {
@@ -1843,6 +1837,45 @@ pub struct Drawn {
     pub unknown_unit: bool,
 }
 
+/// What a line that is no parts line shows now: its field's value, or its sum.
+fn line_label(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    values: &ValuesSnapshot,
+    lengths: &HashMap<String, Json>,
+) -> LineLabel {
+    if line.spec.is_sum() {
+        return match sum_value(guide, line, values, lengths, &HashMap::new()) {
+            SumValue::Missing(_) => LineLabel::NoValue,
+            SumValue::UnknownUnit => LineLabel::UnknownUnit,
+            SumValue::Cm(cm) => cm_text(cm).map_or(LineLabel::NoValue, LineLabel::Label),
+        };
+    }
+    let key = line_key(guide, line).unwrap_or_default();
+    label_for(values.get(&key), lengths.get(&key).unwrap_or(&Json::Null))
+}
+
+/// DS7 (MC-DI11): the numbers a line prints, for the sheet key: one per part of a parts line, else
+/// its label (`?` for an unknown unit); empty when it has no value.
+pub fn printed_numbers(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    values: &ValuesSnapshot,
+    lengths: &HashMap<String, Json>,
+) -> Vec<String> {
+    if matches!(line_spec(line).rule, Rule::Parts { .. }) {
+        return part_entries_cm(guide, line, values)
+            .into_iter()
+            .map(|cm| cm_text(cm).unwrap_or_default())
+            .collect();
+    }
+    match line_label(guide, line, values, lengths) {
+        LineLabel::NoValue => Vec::new(),
+        LineLabel::UnknownUnit => vec!["?".to_owned()],
+        LineLabel::Label(label) => vec![label],
+    }
+}
+
 /// The lines to draw: a placed line with a value (a number, or none for an unknown unit); a line
 /// without a value is not drawn (08D §5.4). A parts line draws one segment per placed part with
 /// its entry's number, grouped by the line (LA4: never a total; a sum line draws it).
@@ -1885,16 +1918,7 @@ pub fn drawn_lines(
             }
             Placed::Parts { .. } => continue,
         };
-        let resolved = if line.spec.is_sum() {
-            match sum_value(guide, line, values, lengths, &HashMap::new()) {
-                SumValue::Missing(_) => LineLabel::NoValue,
-                SumValue::UnknownUnit => LineLabel::UnknownUnit,
-                SumValue::Cm(cm) => cm_text(cm).map_or(LineLabel::NoValue, LineLabel::Label),
-            }
-        } else {
-            label_for(values.get(&key), lengths.get(&key).unwrap_or(&Json::Null))
-        };
-        let label = match resolved {
+        let label = match line_label(guide, line, values, lengths) {
             LineLabel::NoValue => continue,
             LineLabel::UnknownUnit => {
                 unknown_unit = true;
@@ -1996,6 +2020,36 @@ pub fn view_outcome(
     (state, reason)
 }
 
+/// `view_outcome` over the lines that count, the reason naming the line the card asks for.
+pub fn counted_outcome(
+    guide: &DimensionGuide,
+    drawing: &IllustrationDrawing,
+    counted: &[GuideLine],
+    placed: &[(LineSpec, Placed)],
+    unknown_unit: bool,
+) -> (IllustrationState, Option<String>) {
+    let (state, reason) = view_outcome(Some(drawing), placed, unknown_unit);
+    if state != IllustrationState::NeedsPoints {
+        return (state, reason);
+    }
+    let Some(line) = asked_line(counted, placed) else {
+        return (state, reason);
+    };
+    let reason = if matches!(line_spec(line).rule, Rule::Example) {
+        format!(
+            "Show where \"{}\" goes",
+            dimension_name(guide, line.dimension_id, &HashMap::new())
+        )
+    } else {
+        placed
+            .iter()
+            .find(|(spec, _)| spec.id == line.id.to_string())
+            .and_then(|p| first_unplaced_reason(std::slice::from_ref(p)))
+            .unwrap_or_else(|| "Place the points of a line".to_owned())
+    };
+    (state, Some(reason))
+}
+
 /// The values a view's lines show now: its lines' keys that have a value (DI1.3).
 pub fn shown_values(
     guide: &DimensionGuide,
@@ -2068,23 +2122,7 @@ pub fn compose_view(
         }),
         Some(&mask),
     );
-    let (state, mut reason) = view_outcome(Some(drawing), &counted_placed, unknown_unit);
-    if state == IllustrationState::NeedsPoints
-        && let Some(line) = asked_line(&counted, &counted_placed)
-    {
-        reason = if matches!(line_spec(line).rule, Rule::Example) {
-            Some(format!(
-                "Show where \"{}\" goes",
-                dimension_name(guide, line.dimension_id, &HashMap::new())
-            ))
-        } else {
-            counted_placed
-                .iter()
-                .find(|(spec, _)| spec.id == line.id.to_string())
-                .and_then(|p| first_unplaced_reason(std::slice::from_ref(p)))
-                .or_else(|| Some("Place the points of a line".to_owned()))
-        };
-    }
+    let (state, reason) = counted_outcome(guide, drawing, &counted, &counted_placed, unknown_unit);
     Composed {
         state,
         reason,
@@ -2094,35 +2132,6 @@ pub fn compose_view(
         shape,
         crossings,
     }
-}
-
-/// FR.2 / FR.6: `compose_view` on the framed layer, `placed` in its coordinates; the stored
-/// geometry is unmapped into the unframed drawing's coordinates.
-#[allow(clippy::too_many_arguments)] // As `compose_view`.
-pub fn compose_framed(
-    guide: &DimensionGuide,
-    lines: &[GuideLine],
-    drawing: &IllustrationDrawing,
-    framed: &FramedDrawing,
-    placed: &[(LineSpec, Placed)],
-    values: &ValuesSnapshot,
-    lengths: &HashMap<String, Json>,
-    shape: super::config::ExportShape,
-    marked: &HashSet<i64>,
-) -> Composed {
-    let mut composed = compose_view(
-        guide,
-        lines,
-        drawing,
-        &framed.framed,
-        placed,
-        values,
-        lengths,
-        shape,
-        marked,
-    );
-    composed.geometry = framed.unmap_geometry(&composed.geometry);
-    composed
 }
 
 #[cfg(test)]

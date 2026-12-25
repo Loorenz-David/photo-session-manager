@@ -465,7 +465,7 @@ fn va5b_carried_2_a_line_not_found_is_not_asked_again_when_another_line_changes(
     a["lines"][2]["found"] = json!(false);
     answer(&s, a);
     draw(&s);
-    let (runs, calls, picture) = (s.runs().len(), example_calls(&s), s.view(s.front).webp_sha);
+    let (runs, calls, key) = (s.runs().len(), example_calls(&s), s.view(s.front).sheet_key);
     answer(&s, recorded()["answer"].clone());
     let g = DimensionGuideService::new(s.h.app.store());
     let guide = g.get(TYPE).unwrap();
@@ -485,7 +485,9 @@ fn va5b_carried_2_a_line_not_found_is_not_asked_again_when_another_line_changes(
     s.h.service.illustrator_noted(s.h.session_id);
     s.h.tick(1_100);
     assert_eq!((s.runs().len(), example_calls(&s)), (runs, calls));
-    assert_ne!(s.view(s.front).webp_sha, picture);
+    // DS7 re-derivation (MC-DI9 "without holes"): the only line of its side takes row 0 whatever
+    // row the guide gives, so the picture may be the same; that it was composed again shows in the key.
+    assert_ne!(s.view(s.front).sheet_key, key);
     assert_eq!(s.view(s.front).state, IllustrationState::NeedsPoints);
     assert_eq!(geometry(&s, id)["a"], Json::Null);
 }

@@ -33,7 +33,7 @@ use psm_illustrate::{
         CHECK_INSTRUCTION, CheckAnswer, SPOTS_INSTRUCTION, SpotAnswer, spots_input_text,
         style_prompt,
     },
-    spots::{PartsAnswer, PartsQuestion, accept, accept_parts},
+    spots::{PartsAnswer, PartsQuestion, SpotMap, accept, accept_parts},
 };
 use serde_json::{Value as Json, json};
 
@@ -44,7 +44,7 @@ use super::{
     files::IllustrationFiles,
     images::{DrawingImage, mask_from_png, mask_png, rgb_png, style_rect},
     place,
-    sizes::SessionSizes,
+    sheet_plan::{ASKED, Begin, SheetInput, SheetWork, ViewChange},
 };
 use crate::{
     config::ResearchConfig,
@@ -948,8 +948,10 @@ impl Runner<'_> {
         })
     }
 
-    /// The `result` unit: the drawing row, every view's illustration and WebP, the run's end, in
-    /// one transaction; then the event (DI5.4, IS8).
+    /// The `result` unit: the drawing row, every view's illustration and delivered file, the other
+    /// drawings of the session whose sheet the new one moves (MC-DI11), and the run's end, in one
+    /// transaction; then the event (DI5.4, IS8). A view that cannot be composed now keeps the
+    /// drawing and its lines, and the scan composes it.
     #[allow(clippy::too_many_arguments)] // The inputs keep each placement source explicit at this transaction boundary.
     fn result(
         &self,
@@ -994,178 +996,62 @@ impl Runner<'_> {
             .flat_map(|v| place::view_lines(guide, v.id))
             .flat_map(|l| place::line_keys(guide, &l))
             .collect();
-        // DS6 (MC-DI12 "In flight"): the sizes of now; a size cleared during the run waits.
-        let (values, lengths, sizes) = svc.store.research_transaction(|tx| {
-            Ok((
-                place::values_now(tx, run.item_id, &keys)?,
-                place::unit_lengths(tx, &keys)?,
-                SessionSizes::read(tx, guide, run.session_id, run.item_id)?,
-            ))
-        })?;
-        let shape = svc.illustrator_settings().export.shape;
-        let mut planned: Vec<Illustration> = Vec::new();
-        let mut planned_marks = Vec::new();
-        for view in views {
-            let previous = rows.iter().find(|r| r.view_id == view.id);
-            let same_photo = previous.is_some_and(|r| r.source_photo_id == Some(self.job.photo_id));
-            let held = sizes.held(view.id, previous);
-            // MC-DI12: a delivered drawing whose view waits keeps its file, points and approval
-            // while a `place` run serves another view of the same drawing.
-            if held
-                && delivery.existing
-                && same_photo
-                && previous.is_some_and(|p| {
-                    p.webp_sha.is_some()
-                        && p.drawing_id == delivery.drawing.as_ref().map(|d| d.id)
-                        && p.state != IllustrationState::OutOfDate
-                })
-            {
-                continue;
-            }
-            let human_text = previous
-                .filter(|_| same_photo)
-                .map_or_else(|| "{}".to_owned(), |r| r.human_points.clone());
-            let lines = place::view_lines(guide, view.id);
-            let marks = svc.store.research_transaction(|tx| {
-                place::stored_not_on_piece(tx.conn(), run.session_id, view.id)
-            })?;
-            let kept = place::kept_not_on_piece(&marks, &lines);
-            let marked = place::not_on_piece_lines(guide, &lines, &kept);
-            let mut row = Illustration {
-                id: previous.map_or(0, |r| r.id),
-                session_id: run.session_id,
-                item_id: run.item_id,
-                view_id: view.id,
-                drawing_id: None,
-                source_photo_id: Some(self.job.photo_id),
-                state: IllustrationState::Failed,
-                // DI3.7: a draw or correct run needs approval again; a place run keeps it.
-                approved: self.job.kind == RunKind::Place
-                    && same_photo
-                    && previous.is_some_and(|r| r.approved),
-                reason: None,
-                geometry: "{}".into(),
-                human_points: human_text.clone(),
-                values_snapshot: "{}".into(),
-                webp_sha: None,
-                // The old composition delivers a WebP, not on the sheet (MC-DI13).
-                file_format: DeliveredFormat::Webp,
-                sheet_key: None,
-                changed_at: now,
-            };
-            match (&delivery.drawing, &cleared) {
-                (Some(drawing), Some(cleared)) => {
-                    // FR.3 (UCe): the view's framing holds while it keeps its drawing (a `place`
-                    // run on the same drawing); a new drawing is composed unframed.
-                    let framing = match previous {
-                        Some(p) if delivery.existing && p.drawing_id == Some(drawing.id) => {
-                            svc.store.research_transaction(|tx| {
-                                place::stored_framing(tx.conn(), run.session_id, view.id)
-                            })?
-                        }
-                        _ => None,
-                    };
-                    let reframed;
-                    let framed = match framing {
-                        Some(values) => {
-                            reframed = place::FramedDrawing::from_cleared(
-                                psm_illustrate::clear::Cleared {
-                                    drawing: cleared.unframed.drawing.clone(),
-                                    silhouette: cleared.unframed.silhouette.clone(),
-                                },
-                                Some(&place::drawing_frame(&values)),
-                            );
-                            &reframed
-                        }
-                        None => cleared,
-                    };
-                    let (placed, measured) = place::place_framed(
-                        framed,
-                        guide,
-                        &lines,
-                        &spots,
-                        &place::model_parts_of(&lines, &found),
-                        &place::human_points(&human_text),
-                        &values,
-                    );
-                    // MV.4: the lines the measured values changed.
-                    for m in &measured {
-                        tracing::info!(target: LOG, "illustrator.measured run={} line={} kind={} model_px={} measured_px={}", run.id, m.line_id, m.kind, m.model_px.round() as i64, m.measured_px.round() as i64);
-                    }
-                    let composed = place::compose_framed(
-                        guide, &lines, drawing, framed, &placed, &values, &lengths, shape, &marked,
-                    );
-                    row.state = composed.state;
-                    row.reason = composed.reason;
-                    row.geometry = composed.geometry;
-                    if held {
-                        // PC-8: the drawing and the points are kept, no file. The values are the
-                        // ones the questions were asked with, so a line valued since is asked for
-                        // when the view is composed (`redraw_values`).
-                        row.values_snapshot = serde_json::to_string(&place::shown_values(
-                            guide,
-                            &lines,
-                            asked_values,
-                        ))
-                        .unwrap_or_default();
-                    } else {
-                        row.values_snapshot = composed.values_snapshot;
-                        row.webp_sha =
-                            Some(self.files.put_delivered(&composed.webp, row.file_format)?);
-                    }
-                    if self.job.kind == RunKind::Place
-                        && previous.is_some_and(|p| p.state != IllustrationState::NeedsPoints)
-                        && row.state == IllustrationState::NeedsPoints
-                    {
-                        row.approved = false;
-                    }
-                }
-                _ => {
-                    let (state, reason) = place::view_outcome(None, &[], false);
-                    row.state = state;
-                    row.reason = delivery.failure.clone().or(reason);
-                }
-            }
-            planned.push(row);
-            planned_marks.push(kept);
-        }
+        let values = svc
+            .store
+            .research_transaction(|tx| place::values_now(tx, run.item_id, &keys))?;
         let delivered = delivery.drawing.is_some();
-        let finished = svc.store.research_transaction(|tx| {
-            let conn = tx.conn();
+        let planned = views.len();
+        // The run's own rows without a drawing (LF.1), written as they are.
+        let failed: Vec<Illustration> = if delivered {
+            Vec::new()
+        } else {
+            views
+                .iter()
+                .map(|view| self.failed_row(delivery, rows, view.id, now))
+                .collect()
+        };
+        let changes = |input: &SheetInput| -> Result<Vec<ViewChange>> {
+            let (Some(drawing), Some(cleared)) = (&delivery.drawing, &cleared) else {
+                return Ok(Vec::new());
+            };
+            views
+                .iter()
+                .filter_map(|view| {
+                    self.view_change(
+                        &Placing {
+                            delivery,
+                            drawing,
+                            cleared,
+                            guide,
+                            spots: &spots,
+                            found: &found,
+                            asked_values,
+                            now,
+                        },
+                        input,
+                        view,
+                    )
+                    .transpose()
+                })
+                .collect()
+        };
+        let begin = |conn: &rusqlite::Connection| -> Result<Begin> {
             let Some(current) = store::run(conn, run.id)? else {
-                return Ok(false);
+                return Ok(Begin::Stop);
             };
             if !matches!(current.state, RunState::Running | RunState::Failed) {
-                return Ok(false);
+                return Ok(Begin::Stop);
             }
-            let drawing_id = match &delivery.drawing {
+            for row in &failed {
+                store::put_illustration(conn, row, store::DrawingChange::Delivered)?;
+            }
+            Ok(Begin::Go(match &delivery.drawing {
                 Some(d) if delivery.existing => Some(d.id),
                 Some(d) => Some(store::insert_drawing(conn, d)?),
                 None => None,
-            };
-            for (row, marks) in planned.iter().zip(&planned_marks) {
-                let mut row = row.clone();
-                row.drawing_id = drawing_id;
-                store::put_illustration(conn, &row, store::DrawingChange::Delivered)?;
-                // GS.7: the lines this compose drew (DS6: or placed, for a view that waits).
-                if row.drawing_id.is_some() {
-                    place::store_lines_snapshot(
-                        conn,
-                        row.session_id,
-                        row.view_id,
-                        &place::lines_snapshot(&place::view_lines(guide, row.view_id)),
-                    )?;
-                    place::store_not_on_piece(conn, row.session_id, row.view_id, marks)?;
-                    place::store_export_shape(conn, row.session_id, row.view_id, shape)?;
-                    // LA6 (f): the layout this WebP was composed with.
-                    place::store_layout_version(
-                        conn,
-                        row.session_id,
-                        row.view_id,
-                        place::LAYOUT_VERSION,
-                    )?;
-                }
-            }
+            }))
+        };
+        let finish = |conn: &rusqlite::Connection, drawing_id: Option<i64>| -> Result<()> {
             store::insert_output(
                 conn,
                 &OutputRow {
@@ -1173,7 +1059,7 @@ impl Runner<'_> {
                     stage: Stage::Spots.as_str().to_owned(),
                     unit_key: RESULT_UNIT.to_owned(),
                     fingerprint: String::new(),
-                    output: json!({"drawing_id": drawing_id, "views": planned.len()}).to_string(),
+                    output: json!({"drawing_id": drawing_id, "views": planned}).to_string(),
                     reused_from_run_id: None,
                     committed_at: now,
                 },
@@ -1199,16 +1085,37 @@ impl Runner<'_> {
                 ],
             )
             .map_err(store::db)?;
-            Ok(true)
+            Ok(())
+        };
+        let automatic =
+            svc.illustrator_settings().auto && !svc.session_published(run.session_id)?;
+        let stored = svc.recompose(&SheetWork {
+            session_id: run.session_id,
+            item_id: run.item_id,
+            scan: false,
+            may_queue: automatic,
+            run: Some(run.id),
+            reason: "drawn",
+            plan: delivered,
+            changes: &changes,
+            begin: &begin,
+            finish: &finish,
         })?;
-        if !finished {
+        if stored.stopped {
             return Ok(ExecuteOutcome::NotRunning);
         }
+        // The session waited for this run: what its result did not bring up to date is asked now.
+        svc.illustrator_noted(run.session_id);
         // FU.1–2: a line whose value arrived while the run asked its questions, now unplaced,
         // gets one more placing run (only where an automatic run may be queued).
-        if delivered && svc.illustrator_settings().auto && !svc.session_published(run.session_id)? {
+        if delivered && automatic {
             let mut arrived = 0usize;
-            for row in planned.iter().filter(|r| r.webp_sha.is_some()) {
+            // A view stored without a new file is asked for by the scan that composes it.
+            for row in stored
+                .own
+                .iter()
+                .filter(|r| r.sheet_key.as_deref() != Some(ASKED))
+            {
                 let lines = place::view_lines(guide, row.view_id);
                 let placed = place::placements_from_geometry(&row.geometry, &lines);
                 let human = place::human_points(&row.human_points);
@@ -1296,13 +1203,13 @@ impl Runner<'_> {
                 drawing.drawing_sha,
                 store::name_of(&drawing.source),
                 store::name_of(&drawing.check),
-                planned.len()
+                planned
             ),
             None => tracing::info!(
                 target: LOG,
                 "illustrator.delivered session={} drawing=none source=none check=none views={}",
                 run.session_id,
-                planned.len()
+                planned
             ),
         }
         Ok(if delivered {
@@ -1311,4 +1218,136 @@ impl Runner<'_> {
             ExecuteOutcome::Failed
         })
     }
+
+    /// A view's row when nothing could be drawn: why, and no drawing.
+    fn failed_row(
+        &self,
+        delivery: &Delivery,
+        rows: &[Illustration],
+        view_id: i64,
+        now: i64,
+    ) -> Illustration {
+        let run = &self.ctx.run;
+        let previous = rows.iter().find(|r| r.view_id == view_id);
+        let same_photo = previous.filter(|r| r.source_photo_id == Some(self.job.photo_id));
+        let (state, reason) = place::view_outcome(None, &[], false);
+        Illustration {
+            id: previous.map_or(0, |r| r.id),
+            session_id: run.session_id,
+            item_id: run.item_id,
+            view_id,
+            drawing_id: None,
+            source_photo_id: Some(self.job.photo_id),
+            state,
+            approved: self.job.kind == RunKind::Place && same_photo.is_some_and(|r| r.approved),
+            reason: delivery.failure.clone().or(reason),
+            geometry: "{}".into(),
+            human_points: same_photo.map_or_else(|| "{}".to_owned(), |r| r.human_points.clone()),
+            values_snapshot: "{}".into(),
+            webp_sha: None,
+            file_format: DeliveredFormat::default(),
+            sheet_key: None,
+            changed_at: now,
+        }
+    }
+
+    /// One view of the run's photo with its lines placed on the drawing; `None` for a view the
+    /// result leaves as it is.
+    fn view_change(
+        &self,
+        placing: &Placing<'_>,
+        input: &SheetInput,
+        view: &GuideView,
+    ) -> Result<Option<ViewChange>> {
+        let (delivery, drawing, guide) = (placing.delivery, placing.drawing, placing.guide);
+        let run = &self.ctx.run;
+        let stored = input.row_of(view.id);
+        let previous = stored.map(|s| &s.row);
+        let same_photo = previous.is_some_and(|r| r.source_photo_id == Some(self.job.photo_id));
+        let same_drawing =
+            delivery.existing && previous.is_some_and(|p| p.drawing_id == Some(drawing.id));
+        // MC-DI12: a delivered drawing whose view waits keeps its file, points and approval
+        // while a `place` run serves another view of the same drawing.
+        if input.waits(view.id)
+            && same_drawing
+            && same_photo
+            && previous
+                .is_some_and(|p| p.webp_sha.is_some() && p.state != IllustrationState::OutOfDate)
+        {
+            return Ok(None);
+        }
+        let human_text = previous
+            .filter(|_| same_photo)
+            .map_or_else(|| "{}".to_owned(), |r| r.human_points.clone());
+        let lines = place::view_lines(guide, view.id);
+        // FR.3 (UCe): the view's framing holds while it keeps its drawing (a `place` run on the
+        // same drawing); a new drawing is composed unframed.
+        let framing = stored
+            .filter(|_| same_drawing)
+            .and_then(|s| s.framing.clone());
+        let framed = place::FramedDrawing::from_cleared(
+            psm_illustrate::clear::Cleared {
+                drawing: placing.cleared.unframed.drawing.clone(),
+                silhouette: placing.cleared.unframed.silhouette.clone(),
+            },
+            framing.as_ref().map(place::drawing_frame).as_ref(),
+        );
+        let (placed, measured) = place::place_framed(
+            &framed,
+            guide,
+            &lines,
+            placing.spots,
+            &place::model_parts_of(&lines, placing.found),
+            &place::human_points(&human_text),
+            &input.values,
+        );
+        // MV.4: the lines the measured values changed.
+        for m in &measured {
+            tracing::info!(target: LOG, "illustrator.measured run={} line={} kind={} model_px={} measured_px={}", run.id, m.line_id, m.kind, m.model_px.round() as i64, m.measured_px.round() as i64);
+        }
+        Ok(Some(ViewChange {
+            row: Illustration {
+                id: previous.map_or(0, |r| r.id),
+                session_id: run.session_id,
+                item_id: run.item_id,
+                view_id: view.id,
+                drawing_id: delivery.existing.then_some(drawing.id),
+                source_photo_id: Some(self.job.photo_id),
+                state: previous.map_or(IllustrationState::ToCheck, |r| r.state),
+                // DI3.7: a draw or correct run needs approval again; a place run keeps it.
+                approved: self.job.kind == RunKind::Place
+                    && same_photo
+                    && previous.is_some_and(|r| r.approved),
+                reason: None,
+                geometry: "{}".into(),
+                human_points: human_text,
+                // PC-8, for a view stored without a file: the values the questions were asked
+                // with, so a line valued since is asked for when the view is composed.
+                values_snapshot: json!(place::shown_values(guide, &lines, placing.asked_values))
+                    .to_string(),
+                webp_sha: previous.and_then(|r| r.webp_sha.clone()),
+                file_format: previous.map_or(DeliveredFormat::Png, |r| r.file_format),
+                sheet_key: previous.and_then(|r| r.sheet_key.clone()),
+                changed_at: placing.now,
+            },
+            drawing: drawing.clone(),
+            framing,
+            marks: stored.map_or_else(|| json!({}), |s| s.marks.clone()),
+            geometry: framed.unmap_geometry(&place::geometry_json(&placed)),
+            lines,
+            keeps_approval: false,
+        }))
+    }
+}
+
+/// What the views of one result are placed from.
+struct Placing<'a> {
+    delivery: &'a Delivery,
+    drawing: &'a IllustrationDrawing,
+    cleared: &'a place::FramedDrawing,
+    guide: &'a DimensionGuide,
+    spots: &'a SpotMap,
+    found: &'a place::FoundParts,
+    asked_values: &'a place::ValuesSnapshot,
+    now: i64,
 }

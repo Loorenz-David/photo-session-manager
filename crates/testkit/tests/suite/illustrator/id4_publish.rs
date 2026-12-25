@@ -297,6 +297,20 @@ impl Pub {
             )
             .unwrap()
     }
+    /// View `i` as a build before the sheet left it: a WebP, layout 3, no sheet key.
+    pub(super) fn old_layout(&self, i: usize) {
+        let sha = psm_research::illustrator::files::IllustrationFiles::new(&self.a.app.paths.root)
+            .put_webp(b"a WebP of layout 3")
+            .unwrap();
+        rusqlite::Connection::open(self.a.app.paths.db())
+            .unwrap()
+            .execute(
+                "UPDATE illustrations SET webp_sha=?1,file_format='webp',sheet_key=NULL,\
+                 layout_version=3 WHERE session_id=?2 AND view_id=?3",
+                rusqlite::params![sha, self.session, self.views[i]],
+            )
+            .unwrap();
+    }
     pub(super) fn preview(&self) -> PublishPreviewItem {
         self.a
             .app
@@ -350,12 +364,13 @@ impl Pub {
     pub(super) fn shop_list(&self) -> Option<Json> {
         self.a.fake_shop().file_list(&self.external(), DRAWINGS)
     }
+    /// The drawings staged: PNG sheets since DS7 (08D MC-DI13); photos go as JPEG.
     pub(super) fn webp_staged(&self) -> Vec<String> {
         self.a
             .fake_shop()
             .staged_filenames()
             .into_iter()
-            .filter(|f| f.ends_with(".webp"))
+            .filter(|f| f.ends_with(".png"))
             .collect()
     }
     pub(super) fn links(&self) -> Vec<(i64, String, String, Option<String>, String)> {
@@ -557,17 +572,17 @@ fn id4_c8a_confirm_freezes_the_sendable_drawings_in_view_order() {
             FrozenIllustration {
                 illustration_id: p.id(0),
                 webp_sha: p.webp_sha(0),
-                format: psm_core::domain::illustration::DeliveredFormat::Webp,
+                format: psm_core::domain::illustration::DeliveredFormat::Png,
             },
             FrozenIllustration {
                 illustration_id: p.id(1),
                 webp_sha: p.webp_sha(1),
-                format: psm_core::domain::illustration::DeliveredFormat::Webp,
+                format: psm_core::domain::illustration::DeliveredFormat::Png,
             },
             FrozenIllustration {
                 illustration_id: p.id(2),
                 webp_sha: p.webp_sha(2),
-                format: psm_core::domain::illustration::DeliveredFormat::Webp,
+                format: psm_core::domain::illustration::DeliveredFormat::Png,
             },
         ]
     );
@@ -590,13 +605,13 @@ fn id4_c9a_two_webp_uploads_two_files_two_ready_links() {
     assert_eq!(
         p.webp_staged(),
         [
-            format!("{SKU}-dim-01-{}.webp", &front[..12]),
-            format!("{SKU}-dim-02-{}.webp", &side[..12]),
-            format!("{SKU}-dim-03-{}.webp", &back[..12]),
+            format!("{SKU}-dim-01-{}.png", &front[..12]),
+            format!("{SKU}-dim-02-{}.png", &side[..12]),
+            format!("{SKU}-dim-03-{}.png", &back[..12]),
         ]
     );
     let mimes = p.a.fake_shop().staged_mime_types();
-    assert_eq!(mimes.iter().filter(|m| *m == "image/webp").count(), 3);
+    assert_eq!(mimes.iter().filter(|m| *m == "image/png").count(), 3);
     assert_eq!(
         p.a.fake_shop()
             .mutation_ops()
@@ -655,9 +670,9 @@ fn id4_c9b_resume_after_a_kill_between_the_two_drawings() {
     assert_eq!(
         p.webp_staged(),
         [
-            format!("{SKU}-dim-01-{}.webp", &front[..12]),
-            format!("{SKU}-dim-02-{}.webp", &side[..12]),
-            format!("{SKU}-dim-03-{}.webp", &back[..12]),
+            format!("{SKU}-dim-01-{}.png", &front[..12]),
+            format!("{SKU}-dim-02-{}.png", &side[..12]),
+            format!("{SKU}-dim-03-{}.png", &back[..12]),
         ],
         "no second staging of Front; Back once"
     );
@@ -869,10 +884,12 @@ fn id4_c12a_redraw_after_publish_marks_the_session_changed() {
     let front = p.webp_sha(0);
     p.set_width("200");
     assert_ne!(p.webp_sha(0), front, "Front redrawn");
+    // DS7 re-derivation (MC-DI11): the width sizes all three views and gives their one scale, so
+    // all three are recomposed; it was one while only the width's own line asked for it.
     assert_eq!(
         p.redrawn_changes() - before,
-        1,
-        "one A10 change, kind drawing_redrawn (CR33 PD2)"
+        3,
+        "an A10 change per drawing, kind drawing_redrawn (CR33 PD2)"
     );
     let session = p.a.store().session(p.session).unwrap();
     assert!(session.dirty, "Changed after publishing");
@@ -881,21 +898,24 @@ fn id4_c12a_redraw_after_publish_marks_the_session_changed() {
 #[test]
 fn id4_c12b_republish_replaces_front() {
     let p = published_three_views();
-    let back = p.link_id(2);
+    let earlier: Vec<String> = (0..3).map(|i| p.link_id(i)).collect();
     p.set_width("200");
-    let new_front = p.webp_sha(0);
     let item = p.publish();
     assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
+    // DS7 re-derivation (MC-DI11): the width sizes every view, so the three sheets are new (it was
+    // Front alone).
     assert_eq!(
-        p.webp_staged().last().unwrap(),
-        &format!("{SKU}-dim-01-{}.webp", &new_front[..12]),
-        "Front uploaded under a new stem"
+        p.webp_staged()[3..],
+        [
+            format!("{SKU}-dim-01-{}.png", &p.webp_sha(0)[..12]),
+            format!("{SKU}-dim-02-{}.png", &p.webp_sha(1)[..12]),
+            format!("{SKU}-dim-03-{}.png", &p.webp_sha(2)[..12]),
+        ],
+        "each uploaded under a new stem"
     );
-    assert_eq!(p.webp_staged().len(), 4);
-    assert_eq!(
-        p.shop_list(),
-        Some(json!([p.link_id(0), p.link_id(1), back]))
-    );
+    let links: Vec<String> = (0..3).map(|i| p.link_id(i)).collect();
+    assert!(links.iter().all(|id| !earlier.contains(id)));
+    assert_eq!(p.shop_list(), Some(json!(links)));
 }
 
 #[test]
@@ -936,7 +956,7 @@ fn id4_c12d_condition_photos_and_damage_report_as_without_drawings() {
                 .filter(|op| op != "metafields_set" && op != "attributes_write")
                 .collect();
         let mimes = p.a.fake_shop().staged_mime_types();
-        let photo_ops = ops.len() - 3 * mimes.iter().filter(|m| *m == "image/webp").count();
+        let photo_ops = ops.len() - 3 * mimes.iter().filter(|m| *m == "image/png").count();
         (
             p.jpeg_staged().len(),
             mimes.iter().filter(|m| *m == "image/jpeg").count(),

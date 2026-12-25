@@ -5,7 +5,6 @@
 //! right) on `sideboard_front`; the export shape `as_drawn` (L4), so the WebP keeps the drawing's
 //! orientation: landscape unframed, portrait after a quarter turn.
 
-use image::GenericImageView;
 use psm_core::domain::{
     dimension_guide::GuideLineSpec,
     illustration::{Illustration, IllustrationState},
@@ -73,11 +72,14 @@ fn layer(s: &Ill, row: &Illustration) -> image::RgbaImage {
     clear_white(&rgb).drawing
 }
 
-fn webp_size(s: &Ill, view: i64) -> (u32, u32) {
-    let row = s.view(view);
-    image::load_from_memory(&std::fs::read(s.webp_path(row.webp_sha.as_deref().unwrap())).unwrap())
-        .unwrap()
-        .dimensions()
+/// The size of the drawing with its framing applied. DS7 re-derivation (MC-DI13): a delivered sheet
+/// is always 1600 × 1600, so the framing's turn shows here and in the sheet's bytes.
+fn framed_shape(s: &Ill, view: i64) -> (u32, u32) {
+    let shown =
+        s.h.service
+            .illustration_points_get(s.view(view).id)
+            .unwrap();
+    (shown.width, shown.height)
 }
 
 fn webp_bytes(s: &Ill, view: i64) -> Vec<u8> {
@@ -417,11 +419,13 @@ fn uce_c4d_clearing_gives_the_same_bytes_as_before() {
 fn uce_c5a_a_place_run_keeps_the_framing() {
     let s = front_drawn();
     let row = s.view(s.front);
-    assert!(landscape(webp_size(&s, s.front)), "the precondition");
+    assert!(landscape(framed_shape(&s, s.front)), "the precondition");
+    let unframed = webp_bytes(&s, s.front);
     s.h.service
         .illustration_frame_set(row.id, &framing(1, (0.0, 0.0, 1.0, 1.0)))
         .unwrap();
     let framed = webp_bytes(&s, s.front);
+    assert!(framed != unframed, "the framing shows on the sheet");
     // Draw with a styled drawing on the slot's photo queues a `place` run (UCa CD.2).
     s.h.service
         .illustration_draw(s.h.session_id, s.front)
@@ -429,8 +433,8 @@ fn uce_c5a_a_place_run_keeps_the_framing() {
     s.h.tick(0);
     assert_eq!(s.runs().len(), 2, "the place run ran");
     assert!(stored_framing(&s, s.front).is_some());
-    assert!(!landscape(webp_size(&s, s.front)), "still framed");
-    assert!(webp_bytes(&s, s.front) == framed, "the same framed WebP");
+    assert!(!landscape(framed_shape(&s, s.front)), "still framed");
+    assert!(webp_bytes(&s, s.front) == framed, "the same framed sheet");
 }
 
 #[test]
@@ -440,7 +444,8 @@ fn uce_c5b_a_new_drawing_clears_the_framing() {
     s.h.service
         .illustration_frame_set(row.id, &framing(1, (0.0, 0.0, 1.0, 1.0)))
         .unwrap();
-    assert!(!landscape(webp_size(&s, s.front)));
+    assert!(!landscape(framed_shape(&s, s.front)));
+    let framed = webp_bytes(&s, s.front);
     s.cut("sideboard_front");
     s.style(tweaked(&drawing("sideboard_front")));
     s.check("check:1", "sideboard_front");
@@ -448,7 +453,8 @@ fn uce_c5b_a_new_drawing_clears_the_framing() {
     s.h.tick(0);
     assert_ne!(s.view(s.front).drawing_id, row.drawing_id, "a new drawing");
     assert_eq!(stored_framing(&s, s.front), None);
-    assert!(landscape(webp_size(&s, s.front)), "unframed");
+    assert!(landscape(framed_shape(&s, s.front)), "unframed");
+    assert!(webp_bytes(&s, s.front) != framed, "a new sheet");
 }
 
 #[test]
@@ -468,11 +474,13 @@ fn uce_c5c_use_other_attempt_clears_the_framing() {
     s.h.service
         .illustration_frame_set(row.id, &framing(1, (0.0, 0.0, 1.0, 1.0)))
         .unwrap();
-    assert!(!landscape(webp_size(&s, s.front)));
+    assert!(!landscape(framed_shape(&s, s.front)));
+    let framed = webp_bytes(&s, s.front);
     s.h.service.illustration_use_other(row.id).unwrap();
     assert_eq!(stored_framing(&s, s.front), None);
     s.h.tick(0);
-    assert!(landscape(webp_size(&s, s.front)), "unframed");
+    assert!(landscape(framed_shape(&s, s.front)), "unframed");
+    assert!(webp_bytes(&s, s.front) != framed, "a new sheet");
 }
 
 // ---- C6: a published session's drawing framed ------------------------------------------------

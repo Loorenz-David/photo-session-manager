@@ -2497,7 +2497,8 @@ impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings
             .filter_map(|card| card.illustration_id)
             .collect())
     }
-    /// DS6: the cards already say which views wait (MC-DI12, its exception applied).
+    /// DS6: the cards already say which views wait (MC-DI12, its exception applied). DS7: also one
+    /// whose lines do not fit the sheet (MC-DI10).
     fn waiting(&self, session_id: i64) -> Result<std::collections::HashSet<i64>> {
         let illustrator = self
             .illustrator
@@ -2507,7 +2508,12 @@ impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings
             .list(session_id)?
             .cards
             .into_iter()
-            .filter(|card| matches!(card.state.as_str(), "not_set_up" | "waiting_values"))
+            .filter(|card| {
+                matches!(
+                    card.state.as_str(),
+                    "not_set_up" | "waiting_values" | "too_many_lines"
+                )
+            })
             .filter_map(|card| card.illustration_id)
             .collect())
     }
@@ -2696,13 +2702,19 @@ struct ResearchObserver(std::sync::Weak<ResearchWiring>);
 impl EventSink for ResearchObserver {
     fn emit(&self, event: AppEvent) {
         // ID2 (DI5.7): a value, a photo or the research's answers may change what a drawing shows;
-        // the illustrator looks at the session on the runner's next turn (no call is made).
+        // the illustrator looks at the session on the runner's next turn (no call is made). DS7
+        // (MC-DI11): a session whose publish ended is asked again; until then it was left alone.
         if let (
             AppEvent::PhotoAdded { session_id, .. }
             | AppEvent::PhotoChanged { session_id, .. }
             | AppEvent::SessionChanged { session_id }
             | AppEvent::HistoryChanged { session_id, .. }
-            | AppEvent::ResearchChanged { session_id, .. },
+            | AppEvent::ResearchChanged { session_id, .. }
+            | AppEvent::PublishProgress {
+                session_id,
+                step: PublishStep::Done | PublishStep::Failed | PublishStep::Cancelled,
+                ..
+            },
             Some(wiring),
         ) = (&event, self.0.upgrade())
         {

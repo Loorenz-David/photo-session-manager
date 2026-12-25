@@ -7,7 +7,7 @@ depends_on: [DS4_sheet_lines, DS6_waiting_for_sizes]
 ---
 # DS7 — The product's plan (book `08D` MC-DI11; MC-DI7…MC-DI10 applied)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | opus | one plan per session (`sheet_plan.rs`) for scan, hand actions and run results; PNG sheets with a sheet key, one transaction, no call; C1–C8 have tests; closing gate green except 106 camera/settings-log tests that pass when their modules run alone; handoff `handoff_DS7_product_plan_implement_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of `plans/DS4_sheet_lines.md` and `plans/DS6_waiting_for_sizes.md` read APPROVED.)
 
@@ -77,6 +77,14 @@ does), `04_change_impact.md` (rows "Line placement and sum lines", "A guide line
 - `export_shape` is no longer read for a delivered file from here on.
 
 ## Review log
+
+- **2026-12-25 implement r1 (Claude Opus, `pipeline-implementer`; the prompt named `codex`).** Built as amended (A1–A19).
+  Assumptions: the same scale by formula and by search gives different keys (PC-5's texts differ; harmless, a search only
+  answers below `s0`); an action or run that cannot compose at its moment is stored with `''` and composed when the open run
+  or the publish ends; the view with the most lines is asked first in the scale search (same answer, A9); a drawing file
+  that cannot be read leaves that view as it is while the others go on (as CR35 C9b). Deviations: `fit.rs` changed for the
+  A18 rim, which a straightened recorded drawing showed; `place::layout_outdated`, left without a caller, is removed.
+  Older tests re-derived: listed with their book sentence in the handoff. No red baseline was captured.
 
 ## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS7_product_plan_projection_r0.md`. Each entry takes the projection's recommended routing.

@@ -3,10 +3,7 @@
 //! corrections and "Keep as guide". Each change commits in one transaction and is followed by
 //! one `IllustrationsChanged` (IS8).
 
-use std::{
-    collections::{HashMap, HashSet},
-    path::PathBuf,
-};
+use std::{collections::HashMap, path::PathBuf};
 
 use chrono::TimeZone;
 use psm_core::{
@@ -14,9 +11,7 @@ use psm_core::{
     domain::{
         composition::CompositionValues,
         dimension_guide::{DimensionGuide, GuideLine},
-        illustration::{
-            DeliveredFormat, DrawingSource, Illustration, IllustrationDrawing, IllustrationState,
-        },
+        illustration::{DrawingSource, Illustration, IllustrationDrawing, IllustrationState},
     },
     events::AppEvent,
     ports::store::Store,
@@ -26,7 +21,7 @@ use psm_illustrate::{
     clear::Cleared,
     encode::webp_lossless,
     layer::DrawnLine,
-    lines::{Ends, LineSpec, NormEnds, PartsPlacement, Placement, Rule, place_parts},
+    lines::{Ends, NormEnds, PartsPlacement, Placement, Rule},
     spots::{PartsAnswer, SpotAnswer, SpotMap, accept, accept_parts},
 };
 use rusqlite::{OptionalExtension, params};
@@ -37,13 +32,11 @@ use super::{
         CardLine, DrawingFrameView, IllustrationCard, IllustrationsView, KeepResult, PlaceLine,
         PlaceView, StyleExample,
     },
-    config::ExportShape,
     example,
     files::{GuideFiles, IllustrationFiles},
     place,
     run::views_of_photo,
-    sheet_plan::ViewWait,
-    sizes::SessionSizes,
+    sheet_plan::{ASKED, Begin, SheetInput, SheetWork, ViewChange, ViewWait, is_too_many},
     trigger::{Queued, job_of, open_runs},
 };
 use crate::{
@@ -52,6 +45,9 @@ use crate::{
     service::ResearchService,
     store::{self, DrawingChange, db},
 };
+
+/// MC-DI10 "Limit": what the card of a view says whose lines do not fit the sheet.
+pub const TOO_MANY_LINES: &str = "Too many lines to fit the sheet";
 
 /// DI5.8: how many of `started` (ms) fall on the local calendar date of `now_ms` in `tz`.
 pub fn corrections_on_day<Tz: TimeZone>(started: &[i64], now_ms: i64, tz: &Tz) -> u32 {
@@ -103,32 +99,6 @@ fn state_name(state: IllustrationState) -> String {
     store::name_of(&state)
 }
 
-fn pure_beside_switch(old: &serde_json::Value, new: &serde_json::Value) -> bool {
-    let (Some(old), Some(new)) = (old.as_array(), new.as_array()) else {
-        return false;
-    };
-    if old.len() != new.len()
-        || old
-            .iter()
-            .zip(new)
-            .any(|(a, b)| a["line_id"] != b["line_id"])
-    {
-        return false;
-    }
-    let mut switched = false;
-    for (a, b) in old.iter().zip(new) {
-        if a["dimension_id"] != b["dimension_id"]
-            || place::side_free(&a["spec"]) != place::side_free(&b["spec"])
-        {
-            return false;
-        }
-        if a["spec"]["beside"] != b["spec"]["beside"] {
-            switched = true;
-        }
-    }
-    switched
-}
-
 impl ResearchService {
     pub(crate) fn field_labels(&self) -> Result<HashMap<String, String>> {
         Ok(
@@ -166,9 +136,17 @@ impl ResearchService {
         let framing = self.store.research_transaction(|tx| {
             place::stored_framing(tx.conn(), row.session_id, row.view_id)
         })?;
+        self.framed_with(drawing, framing.as_ref())
+    }
+
+    fn framed_with(
+        &self,
+        drawing: &IllustrationDrawing,
+        framing: Option<&CompositionValues>,
+    ) -> Result<place::FramedDrawing> {
         place::framed_drawing(
             &self.illustration_files().png_path(&drawing.drawing_sha),
-            framing.as_ref().map(place::drawing_frame).as_ref(),
+            framing.map(place::drawing_frame).as_ref(),
         )
     }
 
@@ -221,7 +199,7 @@ impl ResearchService {
 
     /// Removes the files of `shas` no row uses any more (MC-DI13): a `.png` may be a delivered
     /// file or a drawing layer, so it goes only when the sha is neither (`store::sha_in_use`).
-    fn forget_files(&self, shas: &[String]) -> Result<()> {
+    pub(crate) fn forget_files(&self, shas: &[String]) -> Result<()> {
         let files = self.illustration_files();
         let unused: Vec<String> = self.store.research_transaction(|tx| {
             let mut out = Vec::new();
@@ -238,58 +216,9 @@ impl ResearchService {
         Ok(())
     }
 
-    /// Writes a recomposed row (one transaction), drops the replaced WebP, logs and emits.
-    fn store_redrawn(
-        &self,
-        row: &Illustration,
-        lines: &[GuideLine],
-        shape: ExportShape,
-        old_webp: Option<String>,
-        reason: &str,
-        marks_override: Option<&serde_json::Value>,
-    ) -> Result<()> {
-        self.store.research_transaction(|tx| {
-            store::put_illustration(tx.conn(), row, DrawingChange::Redrawn)?;
-            let marks = match marks_override {
-                Some(m) => m.clone(),
-                None => place::stored_not_on_piece(tx.conn(), row.session_id, row.view_id)?,
-            };
-            place::store_not_on_piece(
-                tx.conn(),
-                row.session_id,
-                row.view_id,
-                &place::kept_not_on_piece(&marks, lines),
-            )?;
-            // GS.7: the lines this compose drew.
-            place::store_lines_snapshot(
-                tx.conn(),
-                row.session_id,
-                row.view_id,
-                &place::lines_snapshot(lines),
-            )?;
-            place::store_export_shape(tx.conn(), row.session_id, row.view_id, shape)?;
-            // LA6 (f): the layout this WebP was composed with.
-            place::store_layout_version(
-                tx.conn(),
-                row.session_id,
-                row.view_id,
-                place::LAYOUT_VERSION,
-            )
-        })?;
-        if let Some(old) = old_webp.filter(|old| row.webp_sha.as_deref() != Some(old.as_str())) {
-            self.forget_files(&[old])?;
-        }
-        tracing::info!(
-            target: LOG,
-            "illustrator.redrawn illustration={} reason={reason} calls=0",
-            row.id
-        );
-        Ok(())
-    }
-
     /// The model's accepted spots and parts for the photo's drawing: the latest `spots` answer
     /// of an `illustrate` run of (session, photo) that has any (each kind on its own).
-    fn latest_spots(
+    pub(super) fn latest_spots(
         &self,
         session_id: i64,
         photo_id: i64,
@@ -326,7 +255,7 @@ impl ResearchService {
         ))
     }
 
-    fn latest_example(
+    pub(super) fn latest_example(
         &self,
         session_id: i64,
         photo_id: i64,
@@ -359,7 +288,7 @@ impl ResearchService {
     /// The model parts to place a view's parts lines with on a recompose: the ones the stored
     /// geometry keeps (LC7 (c): dropped ones stay dropped), else the latest answer's for the
     /// line's `(part, side)`.
-    fn model_parts(
+    pub(super) fn model_parts(
         row: &Illustration,
         lines: &[GuideLine],
         found: &place::FoundParts,
@@ -415,251 +344,30 @@ impl ResearchService {
         Ok((spots, Self::model_parts(row, lines, &found)))
     }
 
-    /// The row recomposed from its drawing with `placed` and the values of now.
-    fn recomposed(
+    /// A hand action's change of one view, with every other drawing whose sheet it moves (MC-DI11).
+    /// When the view cannot be composed now, its inputs are stored and the scan composes it.
+    fn recompose_by_hand(
         &self,
         row: &Illustration,
-        guide: &DimensionGuide,
-        lines: &[GuideLine],
-        drawing: &IllustrationDrawing,
-        framed: &place::FramedDrawing,
-        placed: &[(LineSpec, place::Placed)],
-    ) -> Result<(Illustration, ExportShape)> {
-        let marks = self.store.research_transaction(|tx| {
-            place::stored_not_on_piece(tx.conn(), row.session_id, row.view_id)
+        reason: &'static str,
+        change: &dyn Fn(&SheetInput) -> Result<ViewChange>,
+    ) -> Result<()> {
+        let may_queue =
+            self.illustrator_settings().auto && !self.session_published(row.session_id)?;
+        self.recompose(&SheetWork {
+            session_id: row.session_id,
+            item_id: row.item_id,
+            scan: false,
+            may_queue,
+            run: None,
+            reason,
+            plan: true,
+            changes: &|input| Ok(vec![change(input)?]),
+            begin: &|_| Ok(Begin::Go(None)),
+            finish: &|_, _| Ok(()),
         })?;
-        self.recomposed_with_marks(row, guide, lines, drawing, framed, placed, &marks)
-    }
-
-    #[allow(clippy::too_many_arguments)] // NV4: the marks are passed when an action changes them.
-    fn recomposed_with_marks(
-        &self,
-        row: &Illustration,
-        guide: &DimensionGuide,
-        lines: &[GuideLine],
-        drawing: &IllustrationDrawing,
-        framed: &place::FramedDrawing,
-        placed: &[(LineSpec, place::Placed)],
-        marks: &serde_json::Value,
-    ) -> Result<(Illustration, ExportShape)> {
-        let shape = self.illustrator_settings().export.shape;
-        let keys: Vec<String> = lines
-            .iter()
-            .flat_map(|l| place::line_keys(guide, l))
-            .collect();
-        let (values, lengths) = self.store.research_transaction(|tx| {
-            Ok((
-                place::values_now(tx, row.item_id, &keys)?,
-                place::unit_lengths(tx, &keys)?,
-            ))
-        })?;
-        let marked = place::not_on_piece_lines(guide, lines, marks);
-        let mut labelled = guide.clone();
-        let fields =
-            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
-                .fields()?;
-        for dimension in &mut labelled.dimensions {
-            if dimension.label.is_none() {
-                dimension.label = fields
-                    .iter()
-                    .find(|f| f.key == dimension.attribute_key)
-                    .map(|f| f.label.clone());
-            }
-        }
-        let composed = place::compose_framed(
-            &labelled, lines, drawing, framed, placed, &values, &lengths, shape, &marked,
-        );
-        let mut out = row.clone();
-        out.state = composed.state;
-        out.reason = composed.reason;
-        out.geometry = composed.geometry;
-        // The old composition delivers a WebP, not on the sheet (MC-DI13).
-        out.file_format = DeliveredFormat::Webp;
-        out.sheet_key = None;
-        // DS6 (M-DI14): a view that waits gets no file; it is composed once it can be sized, with
-        // the values its file last showed still to compare against.
-        let sizes = self.session_sizes(guide, row.session_id, row.item_id)?;
-        if sizes.held(row.view_id, Some(row)) {
-            out.webp_sha = None;
-        } else {
-            out.values_snapshot = composed.values_snapshot;
-            out.webp_sha = Some(
-                self.illustration_files()
-                    .put_delivered(&composed.webp, out.file_format)?,
-            );
-        }
-        out.changed_at = self.clock.now_ms();
-        Ok((out, shape))
-    }
-
-    /// GS.7: whether the view's effective lines differ from those of the illustration's last
-    /// compose (`''`, written before IC2, counts as equal).
-    fn lines_differ(&self, row: &Illustration, lines: &[GuideLine]) -> Result<bool> {
-        let stored = self.store.research_transaction(|tx| {
-            place::stored_lines_snapshot(tx.conn(), row.session_id, row.view_id)
-        })?;
-        Ok(!stored.is_empty() && stored != place::lines_snapshot(lines))
-    }
-
-    /// GS.7 (b): every delivered illustration whose view's effective lines changed (the set in
-    /// use changed) has its lines placed again on the stored drawing (rule lines on the
-    /// silhouette, a `spots` line from its human points or the spots already answered for the
-    /// drawing) and its WebP recomposed with no call, approval kept. When a `spots` line has
-    /// neither, one `place` run is queued (DI4's spots call) and the snapshot is written then, so
-    /// the scan never queues it again. With `illustrator.auto` off nothing is queued (08D §5.2):
-    /// the view is recomposed with that spot unplaced (`needs_points`) and its snapshot written.
-    /// PD1 (c): the `place` run needs `may_queue` (`auto` on and the session not published);
-    /// without it the view is handled as with `auto` off. Returns (whether any illustration
-    /// changed, whether a `place` run was withheld only because the session is published). DS6: a
-    /// view that waits is left as it is; its drawing without a file is composed once it is sized.
-    pub(crate) fn redraw_lines(
-        &self,
-        session_id: i64,
-        item_id: i64,
-        guide: &DimensionGuide,
-        sizes: &SessionSizes,
-        may_queue: bool,
-        published: bool,
-    ) -> Result<(bool, bool)> {
-        let rows = self
-            .store
-            .research_transaction(|tx| store::illustrations(tx.conn(), session_id))?;
-        let mut changed = false;
-        let mut withheld = false;
-        for row in rows {
-            if (row.webp_sha.is_none() && row.drawing_id.is_none())
-                || sizes.held(row.view_id, Some(&row))
-                || !matches!(
-                    row.state,
-                    IllustrationState::ToCheck
-                        | IllustrationState::NeedsCheck
-                        | IllustrationState::NeedsPoints
-                )
-                || !guide.views.iter().any(|v| v.id == row.view_id)
-            {
-                continue;
-            }
-            let lines = place::view_lines(guide, row.view_id);
-            if !self.lines_differ(&row, &lines)? {
-                continue;
-            }
-            let old_snapshot = self.store.research_transaction(|tx| {
-                place::stored_lines_snapshot(tx.conn(), session_id, row.view_id)
-            })?;
-            let old_lines: serde_json::Value =
-                serde_json::from_str(&old_snapshot).unwrap_or_default();
-            let new_lines: serde_json::Value =
-                serde_json::from_str(&place::lines_snapshot(&lines)).unwrap_or_default();
-            if published && pure_beside_switch(&old_lines, &new_lines) {
-                continue;
-            }
-            let Some(drawing) = self.drawing_row(&row)? else {
-                continue;
-            };
-            let framed = self.framed_of(&row, &drawing)?;
-            let (mut spots, found) =
-                self.latest_spots(session_id, drawing.source_photo_id, &framed.unframed)?;
-            let human = place::human_points(&row.human_points);
-            let values = self.values_of(&row, guide, &lines)?;
-            let marks = self.store.research_transaction(|tx| {
-                place::stored_not_on_piece(tx.conn(), session_id, row.view_id)
-            })?;
-            let marked = place::not_on_piece_lines(guide, &lines, &marks);
-            let counted = place::counted_lines(guide, &lines, &values, &marked);
-            let view = guide
-                .views
-                .iter()
-                .find(|v| v.id == row.view_id)
-                .cloned()
-                .into_iter()
-                .collect::<Vec<_>>();
-            let examples = example::lines_for(
-                self,
-                guide,
-                &view,
-                std::slice::from_ref(&row),
-                drawing.source_photo_id,
-            )?;
-            spots.extend(self.latest_example(
-                session_id,
-                drawing.source_photo_id,
-                &framed.unframed,
-                &examples,
-            )?);
-            let changed_examples = examples
-                .iter()
-                .filter(|l| {
-                    let old = old_lines
-                        .as_array()
-                        .and_then(|rows| rows.iter().find(|old| old["line_id"] == l.line.id));
-                    old.is_none_or(|old| {
-                        place::side_free(&old["spec"])
-                            != place::side_free(
-                                &serde_json::to_value(&l.line.spec).unwrap_or_default(),
-                            )
-                    })
-                })
-                .map(|l| l.line.id)
-                .collect::<Vec<_>>();
-            for id in &changed_examples {
-                spots.remove(&format!("example:{id}:a"));
-                spots.remove(&format!("example:{id}:b"));
-            }
-            let parts = Self::model_parts(&row, &lines, &found);
-            // XC.4: an `example` line is asked again only when its own spec changed (its ends
-            // or their words); one an earlier call did not find stays "needs points" through
-            // the edits of the view's other lines. NV2 (a): only a line that counts is asked.
-            let unanswered = changed_examples
-                .iter()
-                .any(|id| counted.iter().any(|l| l.id == *id))
-                || place::needed_spots(&counted, &human)
-                    .into_iter()
-                    .any(|name| !spots.contains_key(&name))
-                || place::parts_questions(guide, &counted, &human, &values)
-                    .iter()
-                    .any(|q| {
-                        counted.iter().any(|l| {
-                            let spec = place::line_spec(l);
-                            matches!(&spec.rule, Rule::Parts { part, .. } if *part == q.name)
-                                && spec.side == q.side
-                                && !parts.contains_key(&spec.id)
-                        })
-                    });
-            // 08D §5.2: with `auto` off nothing starts a run; the view is recomposed below with
-            // no call, the unanswered spot left unplaced (`needs_points` "Show where …", Place
-            // points on the card), and its snapshot written so value redraws (DI5.7) go on.
-            // PD1 (c): a published session is handled the same way (no automatic run).
-            if unanswered && !may_queue && self.illustrator_settings().auto {
-                withheld = true;
-            }
-            if unanswered && may_queue {
-                self.store.research_transaction(|tx| {
-                    place::store_lines_snapshot(
-                        tx.conn(),
-                        session_id,
-                        row.view_id,
-                        &place::lines_snapshot(&lines),
-                    )
-                })?;
-                self.queue_illustrate(
-                    session_id,
-                    item_id,
-                    IllustratorJob {
-                        photo_id: drawing.source_photo_id,
-                        kind: RunKind::Place,
-                        note: None,
-                    },
-                )?;
-                continue;
-            }
-            let placed =
-                place::place_framed(&framed, guide, &lines, &spots, &parts, &human, &values).0;
-            let (redrawn, shape) =
-                self.recomposed(&row, guide, &lines, &drawing, &framed, &placed)?;
-            self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "lines", None)?;
-            changed = true;
-        }
-        Ok((changed, withheld))
+        self.illustrations_changed(row.session_id);
+        Ok(())
     }
 
     /// The values of now of a view's lines.
@@ -675,281 +383,6 @@ impl ResearchService {
             .collect();
         self.store
             .research_transaction(|tx| place::values_now(tx, row.item_id, &keys))
-    }
-
-    /// DI5.7: every delivered illustration of the session whose shown values changed is
-    /// recomposed from its stored drawing and geometry (no call). LC7 (c): when the number of
-    /// entries of a parts line changed, that line's stored model parts are dropped and, if
-    /// `may_queue` (`auto` on and the session not published) and some part has no human points,
-    /// one `place` run is queued (the spots call with the parts question); otherwise the view is
-    /// recomposed with that line placed from human points or left unplaced. Returns (whether any
-    /// illustration changed, whether a `place` run was withheld only because the session is
-    /// published). DS6: as `redraw_lines` for a view that waits.
-    pub(crate) fn redraw_values(
-        &self,
-        session_id: i64,
-        item_id: i64,
-        guide: &DimensionGuide,
-        sizes: &SessionSizes,
-        may_queue: bool,
-    ) -> Result<(bool, bool)> {
-        let (rows, open) = self.store.research_transaction(|tx| {
-            Ok((
-                store::illustrations(tx.conn(), session_id)?,
-                open_runs(tx.conn(), Some(session_id))?,
-            ))
-        })?;
-        let busy: HashSet<i64> = open
-            .iter()
-            .filter_map(|r| job_of(r).map(|j| j.photo_id))
-            .collect();
-        let mut changed = false;
-        let mut withheld = false;
-        for row in rows {
-            if (row.webp_sha.is_none() && row.drawing_id.is_none())
-                || sizes.held(row.view_id, Some(&row))
-                || !matches!(
-                    row.state,
-                    IllustrationState::ToCheck
-                        | IllustrationState::NeedsCheck
-                        | IllustrationState::NeedsPoints
-                )
-            {
-                continue;
-            }
-            // GS.7 (c): a view the set in use leaves out keeps its illustration as it is.
-            if !guide.views.iter().any(|v| v.id == row.view_id) {
-                continue;
-            }
-            let Some(drawing) = self.drawing_row(&row)? else {
-                continue;
-            };
-            let lines = place::view_lines(guide, row.view_id);
-            // A published side switch stays pending until another change needs a composition.
-            if self.lines_differ(&row, &lines)? {
-                let old = self.store.research_transaction(|tx| {
-                    place::stored_lines_snapshot(tx.conn(), session_id, row.view_id)
-                })?;
-                let old: serde_json::Value = serde_json::from_str(&old).unwrap_or_default();
-                let new: serde_json::Value =
-                    serde_json::from_str(&place::lines_snapshot(&lines)).unwrap_or_default();
-                if !pure_beside_switch(&old, &new) {
-                    continue;
-                }
-            }
-            let now = self.values_of(&row, guide, &lines)?;
-            let shown = place::shown_values(guide, &lines, &now);
-            let stored: place::ValuesSnapshot =
-                serde_json::from_str(&row.values_snapshot).unwrap_or_default();
-            // DS6 (PC-8): a drawing stored without a file while its view waited is composed now.
-            if shown == stored && row.webp_sha.is_some() {
-                continue;
-            }
-            // A run of this drawing's photo is on its way; it composes the values of then.
-            if busy.contains(&drawing.source_photo_id) {
-                continue;
-            }
-            let human = place::human_points(&row.human_points);
-            let marks = self.store.research_transaction(|tx| {
-                place::stored_not_on_piece(tx.conn(), session_id, row.view_id)
-            })?;
-            let marked = place::not_on_piece_lines(guide, &lines, &marks);
-            let old_placed = place::placements_from_geometry(&row.geometry, &lines);
-            let view = guide
-                .views
-                .iter()
-                .find(|v| v.id == row.view_id)
-                .cloned()
-                .into_iter()
-                .collect::<Vec<_>>();
-            let examples = example::lines_for(
-                self,
-                guide,
-                &view,
-                std::slice::from_ref(&row),
-                drawing.source_photo_id,
-            )?;
-            let newly_counted = lines.iter().zip(&old_placed).any(|(line, (_, placement))| {
-                if !place::counts(guide, line, &now, &marked)
-                    || place::has_value(guide, line, &stored)
-                    || placement.is_placed()
-                    || human.contains_key(&line.id.to_string())
-                {
-                    return false;
-                }
-                match place::line_spec(line).rule {
-                    Rule::Spots { .. } => {
-                        !place::needed_spots(std::slice::from_ref(line), &human).is_empty()
-                    }
-                    Rule::Example => examples.iter().any(|e| e.line.id == line.id),
-                    _ => false,
-                }
-            });
-            let recounted: Vec<&GuideLine> = lines
-                .iter()
-                .filter(|l| matches!(place::line_spec(l).rule, Rule::Parts { .. }))
-                .filter(|l| {
-                    place::part_count(guide, l, &now) != place::part_count(guide, l, &stored)
-                })
-                .collect();
-            let framed = self.framed_of(&row, &drawing)?;
-            // LA6 (g): a line without stored geometry (a sum line the update added) by its rule.
-            let mut placed =
-                place::settled_framed(&row.geometry, &framed, guide, &lines, &human, &now);
-            if newly_counted {
-                if may_queue {
-                    self.queue_illustrate(
-                        session_id,
-                        item_id,
-                        IllustratorJob {
-                            photo_id: drawing.source_photo_id,
-                            kind: RunKind::Place,
-                            note: None,
-                        },
-                    )?;
-                    continue;
-                }
-                if self.illustrator_settings().auto {
-                    withheld = true;
-                }
-            }
-            if !recounted.is_empty() {
-                let ask = recounted.iter().any(|l| {
-                    let m = place::part_count(guide, l, &now);
-                    place::part_humans(&human, &l.id.to_string(), m)
-                        .iter()
-                        .any(Option::is_none)
-                });
-                if ask && may_queue {
-                    self.queue_illustrate(
-                        session_id,
-                        item_id,
-                        IllustratorJob {
-                            photo_id: drawing.source_photo_id,
-                            kind: RunKind::Place,
-                            note: None,
-                        },
-                    )?;
-                    continue;
-                }
-                if ask && self.illustrator_settings().auto {
-                    withheld = true;
-                }
-                // LC7 (c), invariant LC7: no model part of the old count is kept.
-                let framed_human = framed.map_human(&human);
-                for (line, (spec, slot)) in lines.iter().zip(placed.iter_mut()) {
-                    if !recounted.iter().any(|l| l.id == line.id) {
-                        continue;
-                    }
-                    let m = place::part_count(guide, line, &now);
-                    *slot = place::Placed::Parts {
-                        placement: place_parts(
-                            &framed.framed.silhouette,
-                            spec,
-                            None,
-                            &place::part_humans(&framed_human, &spec.id, m),
-                            m,
-                        ),
-                        model: None,
-                    };
-                }
-            }
-            let (mut redrawn, shape) =
-                self.recomposed(&row, guide, &lines, &drawing, &framed, &placed)?;
-            if row.state != IllustrationState::NeedsPoints
-                && redrawn.state == IllustrationState::NeedsPoints
-            {
-                redrawn.approved = false;
-            }
-            self.store_redrawn(
-                &redrawn,
-                &lines,
-                shape,
-                row.webp_sha.clone(),
-                "values",
-                None,
-            )?;
-            changed = true;
-        }
-        Ok((changed, withheld))
-    }
-
-    /// Reframe settled, unpublished drawings from their saved geometry without a model call.
-    pub(crate) fn redraw_shape(
-        &self,
-        session_id: i64,
-        guide: &DimensionGuide,
-        sizes: &SessionSizes,
-        shape: ExportShape,
-    ) -> Result<bool> {
-        let (rows, open) = self.store.research_transaction(|tx| {
-            Ok((
-                store::illustrations(tx.conn(), session_id)?,
-                open_runs(tx.conn(), Some(session_id))?,
-            ))
-        })?;
-        let busy: HashSet<i64> = open
-            .iter()
-            .filter_map(|r| job_of(r).map(|j| j.photo_id))
-            .collect();
-        let mut changed = false;
-        for row in rows {
-            if row.webp_sha.is_none()
-                || sizes.held(row.view_id, Some(&row))
-                || !matches!(
-                    row.state,
-                    IllustrationState::ToCheck
-                        | IllustrationState::NeedsCheck
-                        | IllustrationState::NeedsPoints
-                )
-            {
-                continue;
-            }
-            if !guide.views.iter().any(|v| v.id == row.view_id) {
-                continue;
-            }
-            let Some(drawing) = self.drawing_row(&row)? else {
-                continue;
-            };
-            if busy.contains(&drawing.source_photo_id) {
-                continue;
-            }
-            let lines = place::view_lines(guide, row.view_id);
-            if self.lines_differ(&row, &lines)? {
-                continue;
-            }
-            let (stored, layout) = self.store.research_transaction(|tx| {
-                Ok((
-                    place::stored_export_shape(tx.conn(), session_id, row.view_id)?,
-                    place::stored_layout_version(tx.conn(), session_id, row.view_id)?,
-                ))
-            })?;
-            // LA6 (g)-(h): also a drawing composed in an older layout, once.
-            let reason = if stored != Some(shape) {
-                "shape"
-            } else if place::layout_outdated(layout.unwrap_or(0), row.state) {
-                "layout"
-            } else {
-                continue;
-            };
-            let attempt = (|| {
-                let framed = self.framed_of(&row, &drawing)?;
-                let human = place::human_points(&row.human_points);
-                let values = self.values_of(&row, guide, &lines)?;
-                let placed =
-                    place::settled_framed(&row.geometry, &framed, guide, &lines, &human, &values);
-                let (redrawn, actual) =
-                    self.recomposed(&row, guide, &lines, &drawing, &framed, &placed)?;
-                self.store_redrawn(&redrawn, &lines, actual, row.webp_sha.clone(), reason, None)
-            })();
-            match attempt {
-                Ok(()) => changed = true,
-                Err(error) => {
-                    tracing::warn!(target: LOG, "illustrator.reshape_skipped illustration={} error={error}", row.id)
-                }
-            }
-        }
-        Ok(changed)
     }
 
     /// DI5.6: views whose source photo (`view_sources`: view → photo) is no longer the photo of
@@ -1119,9 +552,12 @@ impl ResearchService {
             // container, a measurement missing. A published session still on the old layout keeps
             // today's state (its files stay as they are). So does a drawing the owner removed:
             // it waits for nothing, no value starts it again.
-            let exempt = row.is_some_and(|r| r.state == IllustrationState::Removed)
-                || (sizes.old_layout
-                    && row.is_none_or(|r| r.webp_sha.is_some() || r.drawing_id.is_none()));
+            let exempt =
+                row.is_some_and(|r| r.state == IllustrationState::Removed) || sizes.exempt(row);
+            // DS7 (MC-DI10): the last plan found no scale at which its lines fit. A detail view
+            // says so too; a run on its way says what it does.
+            let too_many = run_place.is_none()
+                && row.is_some_and(|r| settled(r.state) && is_too_many(r.sheet_key.as_deref()));
             let wait = if view.detail_of.is_some()
                 || exempt
                 || (view.container_id.is_none() && current.is_none())
@@ -1136,6 +572,7 @@ impl ResearchService {
                     (wait, Some(_)) => wait.cloned(),
                 }
             };
+            let wait = wait.or(too_many.then_some(ViewWait::TooManyLines));
             let waiting = wait.as_ref().map(|wait| wait_words(&guide, &labels, wait));
             let state = waiting
                 .as_ref()
@@ -1189,6 +626,7 @@ impl ResearchService {
                         && approved_by.get(&r.id).and_then(Option::as_deref) == Some("publish")
                 }),
                 reason: match waiting {
+                    Some(("too_many_lines", _)) => Some(TOO_MANY_LINES.to_owned()),
                     Some((_, names)) => (!names.is_empty()).then(|| names.join(", ")),
                     None => row.and_then(|r| r.reason.clone()),
                 },
@@ -1288,6 +726,7 @@ impl ResearchService {
             return Err(refused());
         }
         let old = row.webp_sha.take();
+        row.sheet_key = None;
         row.state = IllustrationState::Removed;
         row.approved = false;
         row.changed_at = self.clock.now_ms();
@@ -1297,6 +736,8 @@ impl ResearchService {
         if let Some(old) = old {
             self.forget_files(&[old])?;
         }
+        // Its lines no longer hold the group's scale down (MC-DI10).
+        self.illustrator_noted(row.session_id);
         self.illustrations_changed(row.session_id);
         Ok(())
     }
@@ -1545,6 +986,8 @@ impl ResearchService {
         for run in cancelled {
             tracing::info!(target: LOG, "illustrator.cancelled run={run} session={session_id}");
         }
+        // The session waited for the run: its plan is asked again.
+        self.illustrator_noted(session_id);
         self.changed(session_id);
         self.illustrations_changed(session_id);
         Ok(())
@@ -1560,7 +1003,6 @@ impl ResearchService {
         // DS6 (M-DI14): it queues a run, so it is refused as Draw is.
         let guide = self.guide_of_session(row.session_id)?;
         self.sized_or_refused(&guide, row.session_id, row.item_id, row.view_id)?;
-        let sizes = self.session_sizes(&guide, row.session_id, row.item_id)?;
         if let Some(run) = self.store.research_transaction(|tx| {
             Ok(store::illustrate_runs_of_item(tx.conn(), row.item_id)?
                 .into_iter()
@@ -1588,13 +1030,13 @@ impl ResearchService {
                 if view.drawing_id != Some(drawing.id) {
                     continue;
                 }
-                // DS6: a waiting view's file shows the attempt that was swapped out; it is made
-                // again from the other one once the view can be sized.
-                let stale = view.webp_sha.is_some() && sizes.held(view.view_id, Some(&view));
-                if view.approved || stale {
+                // The file shows the attempt that was swapped out: it stays until the other one
+                // is composed, by the run queued below or, if that ends without one, by the scan.
+                let asked = view.webp_sha.is_some();
+                if view.approved || asked {
                     view.approved = false;
-                    if stale {
-                        view.webp_sha = None;
+                    if asked {
+                        view.sheet_key = Some(ASKED.to_owned());
                     }
                     view.changed_at = now;
                     store::put_illustration(conn, &view, DrawingChange::Redrawn)?;
@@ -1618,63 +1060,45 @@ impl ResearchService {
 
     fn change_not_on_piece(&self, id: i64, line_id: i64, show: bool) -> Result<()> {
         let row = self.illustration_row(id)?;
-        if row.webp_sha.is_none()
-            || !matches!(
-                row.state,
-                IllustrationState::NeedsPoints
-                    | IllustrationState::ToCheck
-                    | IllustrationState::NeedsCheck
-            )
-        {
-            return Err(refused());
-        }
-        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
-        let guide = self.guide_of_session(row.session_id)?;
-        let lines = place::view_lines(&guide, row.view_id);
-        let line = lines
-            .iter()
-            .find(|line| line.id == line_id)
-            .ok_or_else(|| Error::NotFound(format!("line {line_id}")))?;
-        let mut marks = self.store.research_transaction(|tx| {
-            place::stored_not_on_piece(tx.conn(), row.session_id, row.view_id)
-        })?;
-        let applied = place::not_on_piece_lines(&guide, &lines, &marks).contains(&line_id);
-        if place::line_required(&guide, line) || applied == !show {
-            return Err(refused());
-        }
-        if show {
-            marks
-                .as_object_mut()
-                .ok_or_else(refused)?
-                .remove(&line_id.to_string());
-        } else {
-            marks
-                .as_object_mut()
-                .ok_or_else(refused)?
-                .insert(line_id.to_string(), place::line_entry(line));
-        }
-        let framed = self.framed_of(&row, &drawing)?;
-        let human = place::human_points(&row.human_points);
-        let values = self.values_of(&row, &guide, &lines)?;
-        let placed = place::settled_framed(&row.geometry, &framed, &guide, &lines, &human, &values);
-        let (mut redrawn, shape) =
-            self.recomposed_with_marks(&row, &guide, &lines, &drawing, &framed, &placed, &marks)?;
-        if show
-            && row.state != IllustrationState::NeedsPoints
-            && redrawn.state == IllustrationState::NeedsPoints
-        {
-            redrawn.approved = false;
-        }
-        self.store_redrawn(
-            &redrawn,
-            &lines,
-            shape,
-            row.webp_sha.clone(),
-            if show { "shown" } else { "not_on_piece" },
-            Some(&marks),
-        )?;
-        self.illustrations_changed(row.session_id);
-        Ok(())
+        let reason = if show { "shown" } else { "not_on_piece" };
+        self.recompose_by_hand(&row, reason, &|input| {
+            let stored = input.row(id)?;
+            let row = &stored.row;
+            if !settled(row.state) {
+                return Err(refused());
+            }
+            let drawing = stored.drawing.as_ref().ok_or_else(refused)?;
+            let guide = &input.guide;
+            let lines = place::view_lines(guide, row.view_id);
+            let line = lines
+                .iter()
+                .find(|line| line.id == line_id)
+                .ok_or_else(|| Error::NotFound(format!("line {line_id}")))?;
+            let mut marks = stored.marks.clone();
+            let applied = place::not_on_piece_lines(guide, &lines, &marks).contains(&line_id);
+            if place::line_required(guide, line) || applied == !show {
+                return Err(refused());
+            }
+            let entries = marks.as_object_mut().ok_or_else(refused)?;
+            if show {
+                entries.remove(&line_id.to_string());
+            } else {
+                entries.insert(line_id.to_string(), place::line_entry(line));
+            }
+            let framed = self.framed_with(drawing, stored.framing.as_ref())?;
+            let human = place::human_points(&row.human_points);
+            let placed =
+                place::settled_framed(&row.geometry, &framed, guide, &lines, &human, &input.values);
+            Ok(ViewChange {
+                row: row.clone(),
+                drawing: drawing.clone(),
+                framing: stored.framing.clone(),
+                marks,
+                geometry: framed.unmap_geometry(&place::geometry_json(&placed)),
+                lines,
+                keeps_approval: !show,
+            })
+        })
     }
 
     pub fn illustration_not_on_piece(&self, id: i64, line_id: i64) -> Result<()> {
@@ -1695,64 +1119,64 @@ impl ResearchService {
         ends: Option<NormEnds>,
     ) -> Result<()> {
         let row = self.illustration_row(id)?;
-        if row.state == IllustrationState::Removed {
-            return Err(refused());
-        }
-        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
-        let guide = self.guide_of_session(row.session_id)?;
-        let lines = place::view_lines(&guide, row.view_id);
-        let Some(line) = lines.iter().find(|l| l.id == line_id) else {
-            return Err(Error::NotFound(format!("line {line_id}")));
-        };
-        let values = self.values_of(&row, &guide, &lines)?;
-        let parts_line = matches!(place::line_spec(line).rule, Rule::Parts { .. });
-        let key = match (parts_line, part) {
-            (false, None) => line_id.to_string(),
-            (true, Some(i))
-                if i >= 1 && (i as usize) <= place::part_count(&guide, line, &values) =>
-            {
-                place::part_key(&line_id.to_string(), i as usize)
+        self.recompose_by_hand(&row, "points", &|input| {
+            let stored = input.row(id)?;
+            let row = &stored.row;
+            if row.state == IllustrationState::Removed {
+                return Err(refused());
             }
-            _ => return Err(Error::InvalidValue(format!("part of line {line_id}"))),
-        };
-        let framed = self.framed_of(&row, &drawing)?;
-        let mut human = place::human_points(&row.human_points);
-        match ends {
-            // FR.2 (UCe): Place points takes points on the framed layer; they are stored in the
-            // unframed drawing's coordinates.
-            Some(ends) => {
-                human.insert(
-                    key,
-                    NormEnds {
-                        a: framed.unmap_norm(ends.a),
-                        b: framed.unmap_norm(ends.b),
-                    },
-                );
-            }
-            None => {
-                if human.remove(&key).is_none() {
-                    return Err(refused());
+            let drawing = stored.drawing.as_ref().ok_or_else(refused)?;
+            let (guide, values) = (&input.guide, &input.values);
+            let lines = place::view_lines(guide, row.view_id);
+            let Some(line) = lines.iter().find(|l| l.id == line_id) else {
+                return Err(Error::NotFound(format!("line {line_id}")));
+            };
+            let parts_line = matches!(place::line_spec(line).rule, Rule::Parts { .. });
+            let key = match (parts_line, part) {
+                (false, None) => line_id.to_string(),
+                (true, Some(i))
+                    if i >= 1 && (i as usize) <= place::part_count(guide, line, values) =>
+                {
+                    place::part_key(&line_id.to_string(), i as usize)
+                }
+                _ => return Err(Error::InvalidValue(format!("part of line {line_id}"))),
+            };
+            let framed = self.framed_with(drawing, stored.framing.as_ref())?;
+            let mut human = place::human_points(&row.human_points);
+            match ends {
+                // FR.2 (UCe): Place points takes points on the framed layer; they are stored in
+                // the unframed drawing's coordinates.
+                Some(ends) => {
+                    human.insert(
+                        key,
+                        NormEnds {
+                            a: framed.unmap_norm(ends.a),
+                            b: framed.unmap_norm(ends.b),
+                        },
+                    );
+                }
+                None => {
+                    if human.remove(&key).is_none() {
+                        return Err(refused());
+                    }
                 }
             }
-        }
-        let (spots, parts) = self.answers_of(&row, &drawing, &guide, &lines, &framed)?;
-        let placed =
-            place::place_framed(&framed, &guide, &lines, &spots, &parts, &human, &values).0;
-        let mut with_points = row.clone();
-        with_points.human_points =
-            serde_json::to_string(&human).map_err(|e| Error::InvalidData(e.to_string()))?;
-        let (redrawn, shape) =
-            self.recomposed(&with_points, &guide, &lines, &drawing, &framed, &placed)?;
-        self.store_redrawn(
-            &redrawn,
-            &lines,
-            shape,
-            row.webp_sha.clone(),
-            "points",
-            None,
-        )?;
-        self.illustrations_changed(row.session_id);
-        Ok(())
+            let (spots, parts) = self.answers_of(row, drawing, guide, &lines, &framed)?;
+            let placed =
+                place::place_framed(&framed, guide, &lines, &spots, &parts, &human, values).0;
+            let mut row = row.clone();
+            row.human_points =
+                serde_json::to_string(&human).map_err(|e| Error::InvalidData(e.to_string()))?;
+            Ok(ViewChange {
+                row,
+                drawing: drawing.clone(),
+                framing: stored.framing.clone(),
+                marks: stored.marks.clone(),
+                geometry: framed.unmap_geometry(&place::geometry_json(&placed)),
+                lines,
+                keeps_approval: true,
+            })
+        })
     }
 
     pub fn illustration_points_set(
@@ -2106,58 +1530,52 @@ impl ResearchService {
             image::image_dimensions(self.illustration_files().png_path(&drawing.drawing_sha))
                 .map_err(|e| Error::InvalidData(e.to_string()))?;
         let values = place::parse_framing(framing, size)?;
-        self.reframe(&row, &drawing, Some(&values))
+        self.reframe(&row, Some(&values))
     }
 
     /// FR.3: clears the framing and recomposes once with no call (the unframed WebP again).
     pub fn illustration_frame_clear(&self, id: i64) -> Result<()> {
         let row = self.illustration_row(id)?;
-        let drawing = self.drawing_row(&row)?;
-        let (Some(drawing), true) = (drawing, frameable(&row)) else {
-            return Err(refused());
-        };
-        self.reframe(&row, &drawing, None)
+        self.reframe(&row, None)
     }
 
     /// FR.2: the view recomposed on the new framing: the model's answers accepted on the
     /// unframed layer, mapped with the photographer's points into the framed one, every line
     /// placed again there (rule lines on the framed silhouette); stored with the framing.
-    fn reframe(
-        &self,
-        row: &Illustration,
-        drawing: &IllustrationDrawing,
-        values: Option<&CompositionValues>,
-    ) -> Result<()> {
-        let guide = self.guide_of_session(row.session_id)?;
-        let lines = place::view_lines(&guide, row.view_id);
-        let framed = place::framed_drawing(
-            &self.illustration_files().png_path(&drawing.drawing_sha),
-            values.map(place::drawing_frame).as_ref(),
-        )?;
-        let human = place::human_points(&row.human_points);
-        let now = self.values_of(row, &guide, &lines)?;
-        let (spots, parts) = self.answers_of(row, drawing, &guide, &lines, &framed)?;
-        let placed = place::place_framed(&framed, &guide, &lines, &spots, &parts, &human, &now).0;
-        let (mut redrawn, shape) =
-            self.recomposed(row, &guide, &lines, drawing, &framed, &placed)?;
-        if row.state != IllustrationState::NeedsPoints
-            && redrawn.state == IllustrationState::NeedsPoints
-        {
-            redrawn.approved = false;
-        }
-        self.store.research_transaction(|tx| {
-            place::store_framing(tx.conn(), row.session_id, row.view_id, values)
+    fn reframe(&self, row: &Illustration, values: Option<&CompositionValues>) -> Result<()> {
+        self.recompose_by_hand(row, "framing", &|input| {
+            let stored = input.row(row.id)?;
+            let drawing = stored
+                .drawing
+                .as_ref()
+                .filter(|_| frameable(&stored.row))
+                .ok_or_else(refused)?;
+            let guide = &input.guide;
+            let lines = place::view_lines(guide, stored.row.view_id);
+            let framed = self.framed_with(drawing, values)?;
+            let human = place::human_points(&stored.row.human_points);
+            let (spots, parts) = self.answers_of(&stored.row, drawing, guide, &lines, &framed)?;
+            let placed = place::place_framed(
+                &framed,
+                guide,
+                &lines,
+                &spots,
+                &parts,
+                &human,
+                &input.values,
+            )
+            .0;
+            Ok(ViewChange {
+                row: stored.row.clone(),
+                drawing: drawing.clone(),
+                framing: values.cloned(),
+                marks: stored.marks.clone(),
+                geometry: framed.unmap_geometry(&place::geometry_json(&placed)),
+                lines,
+                keeps_approval: false,
+            })
         })?;
-        self.store_redrawn(
-            &redrawn,
-            &lines,
-            shape,
-            row.webp_sha.clone(),
-            "framing",
-            None,
-        )?;
         tracing::info!(target: LOG, "illustrator.framed illustration={} calls=0", row.id);
-        self.illustrations_changed(row.session_id);
         Ok(())
     }
 
@@ -2259,16 +1677,18 @@ impl ResearchService {
     }
 }
 
-/// FR (UCe): a view that may be framed: it shows a delivered drawing (a WebP) and is not
-/// removed or out of date.
+/// FR (UCe): a view that may be framed: it has a drawing and is not removed or out of date. DS7:
+/// also while it waits for a size or its lines do not fit (a crop can make room for them).
 fn frameable(row: &Illustration) -> bool {
-    row.webp_sha.is_some()
-        && matches!(
-            row.state,
-            IllustrationState::ToCheck
-                | IllustrationState::NeedsCheck
-                | IllustrationState::NeedsPoints
-        )
+    row.drawing_id.is_some() && settled(row.state)
+}
+
+/// A drawing that takes part in the product's plan.
+fn settled(state: IllustrationState) -> bool {
+    matches!(
+        state,
+        IllustrationState::ToCheck | IllustrationState::NeedsCheck | IllustrationState::NeedsPoints
+    )
 }
 
 /// LC7 (e): the strip's caption of each parts line of a view whose list has entries: the

@@ -17,10 +17,13 @@ use psm_core::{
     ports::store::StoreTx,
     services::{dimension_guide::DimensionGuideService, template_placement::session_view_at},
 };
+use psm_illustrate::sheet::scale::GroupScale;
 use rusqlite::params;
 use serde_json::json;
 
-use super::{IllustratorJob, LOG, RunKind, SNAPSHOT_KEY, config::ExportShape};
+use super::{
+    IllustratorJob, LOG, RunKind, SNAPSHOT_KEY, config::ExportShape, sheet_plan::Recomposed,
+};
 use crate::{
     domain::{RunState, RunTrigger},
     images::source,
@@ -48,6 +51,9 @@ pub struct IllustratorLive {
     /// DS6: per session, the views the last scan found without a size; the scan's event is sent
     /// when this changes, so a card says at once that it waits, or no longer does.
     pub waits: HashMap<i64, BTreeSet<i64>>,
+    /// DS7: per (session, scale group), what the scale search was last asked with (a hash) and
+    /// what it answered, so a scan of an unchanged product draws nothing.
+    pub scales: HashMap<(i64, String), (String, GroupScale)>,
 }
 
 /// One photo the scan would queue (VW.3): `place` with the views that asked for it, or `draw`.
@@ -466,30 +472,18 @@ impl ResearchService {
                 .unwrap_or_default()
                 != now
         };
-        // DI5.6, GS.7, DI5.7: the source change and the line and value redraws need no call.
+        // DI5.6: the source change. Then MC-DI11: the drawings whose sheet changed, with no call.
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
-        let (lines, withheld) = self.redraw_lines(
-            session_id,
-            item_id,
-            &guide,
-            &sizes,
-            settings.auto && !published,
-            published,
-        )?;
-        let (redrawn, withheld_values) = self.redraw_values(
-            session_id,
-            item_id,
-            &guide,
-            &sizes,
-            settings.auto && !published,
-        )?;
-        let reshaped = if !published && !self.publish_under_way(session_id)? {
-            self.redraw_shape(session_id, &guide, &sizes, settings.export.shape)?
-        } else {
-            false
-        };
-        let withheld = withheld || withheld_values;
-        if dropped || out_of_date || lines || redrawn || reshaped || waits_changed {
+        // A plan that could not be stored leaves every drawing as it was; the photos of the
+        // session are still looked at below.
+        let recomposed = self
+            .recompose_session(session_id, item_id, settings.auto && !published)
+            .unwrap_or_else(|error| {
+                tracing::warn!(target: LOG, session_id, %error, "illustrator: sheets not recomposed");
+                Recomposed::default()
+            });
+        let withheld = recomposed.withheld;
+        if dropped || out_of_date || recomposed.changed || waits_changed {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
         }

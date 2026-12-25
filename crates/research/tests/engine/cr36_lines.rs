@@ -454,7 +454,8 @@ mod recompose {
         let (session, view) = (s.h.session_id, s.front);
         s.h.query(|c| place::stored_layout_version(c, session, view).unwrap())
     }
-    /// "Composed before CR36": the row's layout version back to 0, and its WebP one the old layout
+    /// "Composed before CR36": the row's layout version back to 0, no sheet key (DS7: NULL says
+    /// "never on the sheet", which is what asks for the recomposition), and its WebP one the old layout
     /// made (the fixture's drawing is composed by today's engine, so a stand-in file of other bytes
     /// takes the old WebP's place; a recompose then shows as a new `webp_sha`).
     fn old_layout(s: &Ill) {
@@ -464,7 +465,7 @@ mod recompose {
             .unwrap();
         s.h.query(|c| {
             c.execute(
-                "UPDATE illustrations SET layout_version=0, webp_sha=?3 WHERE session_id=?1 AND view_id=?2",
+                "UPDATE illustrations SET layout_version=0, webp_sha=?3, file_format='webp', sheet_key=NULL WHERE session_id=?1 AND view_id=?2",
                 params![session, view, old],
             )
             .unwrap()

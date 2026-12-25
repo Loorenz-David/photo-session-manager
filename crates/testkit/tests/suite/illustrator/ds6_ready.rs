@@ -87,6 +87,8 @@ fn ds6_c8_published_session_on_the_old_layout_keeps_its_drawings() {
     let p = setup(&["Front"], true);
     p.draw(1, NAME, NAME, NAME);
     p.api().approve(p.id(0)).unwrap();
+    // DS7: a new drawing is a sheet; the exception is for one from before it, which has no key.
+    p.old_layout(0);
     p.publish();
     let sha = p.webp_sha(0);
     unconfirm(&p, 0);

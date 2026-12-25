@@ -101,7 +101,7 @@ fn composed_before(s: &Ill) {
     let (session, view) = (s.h.session_id, s.front);
     s.h.query(|c| {
         c.execute(
-            "UPDATE illustrations SET layout_version=2, webp_sha='old' WHERE session_id=?1 AND view_id=?2",
+            "UPDATE illustrations SET layout_version=2, webp_sha='old', sheet_key=NULL WHERE session_id=?1 AND view_id=?2",
             rusqlite::params![session, view],
         )
         .unwrap()
@@ -139,7 +139,8 @@ fn cr40_c5a_unpublished_drawings_recomposed_once() {
         "{log}"
     );
     assert_eq!(layout_version(&s), Some(place::LAYOUT_VERSION));
-    assert_eq!(place::LAYOUT_VERSION, 3);
+    // DS7: the sheet is layout 4 (MC-DI11, the version is part of the key).
+    assert_eq!(place::LAYOUT_VERSION, 4);
     let after = s.view(s.front);
     assert_eq!(after.webp_sha, sha);
     assert!(after.approved);

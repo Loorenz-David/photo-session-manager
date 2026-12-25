@@ -407,6 +407,7 @@ impl Ill {
             .map(|c| (c.stage, c.unit_key, c.state))
             .collect()
     }
+    /// The delivered file: a PNG sheet since DS7 (08D MC-DI13; `webp_sha` keeps its name).
     pub(crate) fn webp_path(&self, sha: &str) -> std::path::PathBuf {
         self.h
             .app
@@ -415,7 +416,7 @@ impl Ill {
             .root
             .join("illustrations")
             .join(&sha[..2])
-            .join(format!("{sha}.webp"))
+            .join(format!("{sha}.png"))
     }
     pub(crate) fn changed_events(&self) -> usize {
         let session = self.h.session_id;
@@ -641,8 +642,9 @@ fn id2_c15b_webp_values_and_geometry() {
     s.draw();
     let front = s.view(s.front);
     let bytes = std::fs::read(s.webp_path(front.webp_sha.as_deref().unwrap())).unwrap();
-    let webp = image::load_from_memory(&bytes).unwrap();
-    assert_eq!(webp.width().max(webp.height()), 1600);
+    // DS7 re-derivation (MC-DI13): the delivered file is the 1600 × 1600 PNG sheet.
+    let sheet = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).unwrap();
+    assert_eq!((sheet.width(), sheet.height()), (1600, 1600));
     let values: Json = serde_json::from_str(&front.values_snapshot).unwrap();
     assert_eq!(values[W]["value"], "45");
     assert_eq!(values[H]["value"], "80");

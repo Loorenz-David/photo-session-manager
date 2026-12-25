@@ -2,12 +2,12 @@
 //! the values, the declared units and the counts of a session go into DS1's `view_size`, the only
 //! function that answers whether a view can be sized.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use psm_core::{
     Result,
     domain::{
-        attribute::AiStatus,
+        attribute::{AiStatus, CoreType},
         dimension_guide::{DimensionGuide, GuideView},
         illustration::Illustration,
     },
@@ -34,6 +34,16 @@ pub(crate) fn field_values(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
+    field_values_of(tx, guide, item_id, &keys)
+}
+
+/// `field_values` for `keys`.
+pub(crate) fn field_values_of(
+    tx: &SqliteTx<'_>,
+    guide: &DimensionGuide,
+    item_id: i64,
+    keys: &[String],
+) -> Result<FieldValues> {
     let rows = tx.attribute_values(item_id)?;
     let counts = guide
         .dimensions
@@ -48,19 +58,60 @@ pub(crate) fn field_values(
         })
         .collect();
     Ok(FieldValues {
-        values: place::values_now(tx, item_id, &keys)?.into_iter().collect(),
-        unit_lengths_dmm: place::unit_lengths(tx, &keys)?,
+        values: place::values_now(tx, item_id, keys)?.into_iter().collect(),
+        unit_lengths_dmm: place::unit_lengths(tx, keys)?,
         counts,
     })
+}
+
+/// The keys whose field holds a list: a view drawn at one is of the extended group (§32B point 4).
+pub(crate) fn list_keys(tx: &SqliteTx<'_>, keys: &[String]) -> Result<HashSet<String>> {
+    let mut out = HashSet::new();
+    for key in keys {
+        if place::core_type_of(tx, key)? == Some(CoreType::DecimalList) {
+            out.insert(key.clone());
+        }
+    }
+    Ok(out)
+}
+
+/// The files a finished publish of the session sent.
+fn sent_files(tx: &SqliteTx<'_>, session_id: i64) -> Result<HashSet<String>> {
+    let mut stmt = tx
+        .conn()
+        .prepare(
+            "SELECT frozen_illustrations FROM publish_items WHERE session_id=?1 AND step='done' \
+             AND frozen_illustrations IS NOT NULL",
+        )
+        .map_err(store::db)?;
+    let frozen = stmt
+        .query_map([session_id], |r| r.get::<_, String>(0))
+        .map_err(store::db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(store::db)?;
+    Ok(frozen
+        .iter()
+        .filter_map(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+        .flat_map(|entries| {
+            entries
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|e| e["webp_sha"].as_str().map(str::to_owned))
+                .collect::<Vec<_>>()
+        })
+        .collect())
 }
 
 /// Which views of a session cannot be sized now, and whether its drawings are exempt.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SessionSizes {
     waits: HashMap<i64, ViewWait>,
-    /// MC-DI12 "Exception": a published session with no drawing on the sheet yet. Its delivered
-    /// files stay as they are, whatever the guide now says.
+    /// MC-DI12 "Exception": a published session with no drawing on the sheet yet. The files a
+    /// publish sent stay ready as they are, whatever the guide now says.
     pub(crate) old_layout: bool,
+    /// Those files (read only for such a session).
+    sent: HashSet<String>,
 }
 
 impl SessionSizes {
@@ -89,7 +140,16 @@ impl SessionSizes {
             && store::illustrations(tx.conn(), session_id)?
                 .iter()
                 .all(|r| r.sheet_key.is_none());
-        Ok(Self { waits, old_layout })
+        let sent = if old_layout {
+            sent_files(tx, session_id)?
+        } else {
+            HashSet::new()
+        };
+        Ok(Self {
+            waits,
+            old_layout,
+            sent,
+        })
     }
 
     /// Why the view cannot be sized now; `None`: it can, or it is a detail view.
@@ -97,11 +157,14 @@ impl SessionSizes {
         self.waits.get(&view_id)
     }
 
-    /// Whether the view's drawing is held: no file is made for it and no call. A delivered file
-    /// of a published session still on the old layout is not (MC-DI12 "Exception").
-    pub(crate) fn held(&self, view_id: i64, row: Option<&Illustration>) -> bool {
-        self.waits.contains_key(&view_id)
-            && !(self.old_layout && row.is_some_and(|r| r.webp_sha.is_some()))
+    /// MC-DI12 "Exception": whether the view's card keeps today's state: the session is published
+    /// and still on the old layout, and the view shows a file that was sent, or has no drawing.
+    pub(crate) fn exempt(&self, row: Option<&Illustration>) -> bool {
+        self.old_layout
+            && row.is_none_or(|r| match &r.webp_sha {
+                Some(sha) => self.sent.contains(sha),
+                None => r.drawing_id.is_none(),
+            })
     }
 
     /// MC-DI12 "No call": whether these views of one photo are worth a run: at least one that is

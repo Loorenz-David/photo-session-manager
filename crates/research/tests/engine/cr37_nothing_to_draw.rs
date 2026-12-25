@@ -538,7 +538,7 @@ fn cr37_c6d_guide_line_change_drops_mark_and_places() {
     assert_eq!(s.view(s.front).state, IllustrationState::ToCheck);
 }
 fn old_layout(s: &Ill, state: &str) {
-    s.h.query(|c| c.execute("UPDATE illustrations SET state=?3, reason='Show where \"Leg gap\" goes', layout_version=1 WHERE session_id=?1 AND view_id=?2", rusqlite::params![s.h.session_id,s.front,state]).unwrap());
+    s.h.query(|c| c.execute("UPDATE illustrations SET state=?3, reason='Show where \"Leg gap\" goes', layout_version=1, sheet_key=NULL WHERE session_id=?1 AND view_id=?2", rusqlite::params![s.h.session_id,s.front,state]).unwrap());
 }
 fn layout(s: &Ill) -> i64 {
     s.h.query(|c| {
@@ -619,6 +619,7 @@ fn cr37_c7c_old_settled_drawing_not_recomposed() {
     draw(&s);
     s.h.query(|c| {
         c.execute(
+            // DS7 (MC-DI11): its sheet key, still the present one, is what keeps it.
             "UPDATE illustrations SET layout_version=?3 WHERE session_id=?1 AND view_id=?2",
             rusqlite::params![s.h.session_id, s.front, place::LAYOUT_VERSION],
         )

@@ -348,7 +348,10 @@ fn cr39_c7b_next_value_change_draws_published_switch() {
     assert_eq!(all_calls(&s), calls);
 }
 #[test]
-fn cr39_c7c_published_switch_with_distance_recomposes() {
+fn cr39_c7c_published_switch_with_distance_is_untouched() {
+    // DS7 re-derivation (MC-DI11 "Published sessions"): a guide change alone does nothing to a
+    // published session. The old outcome was a recomposition, because the line's distance changed
+    // with the switch.
     let s = drawn_bench(true, false);
     publish(&s);
     let before = s.view(s.front);
@@ -360,9 +363,12 @@ fn cr39_c7c_published_switch_with_distance_recomposes() {
     );
     s.h.service.illustrator_noted(s.h.session_id);
     let log = crate::cr34_parts::logged(|| s.h.tick(1_100));
-    assert_ne!(s.view(s.front).webp_sha, before.webp_sha);
-    assert_eq!(height(&s).spec.side, Side::Left);
-    assert!(log.contains("reason=lines") && log.contains("calls=0"));
+    let after = s.view(s.front);
+    assert_eq!(
+        (after.webp_sha, after.geometry, after.sheet_key),
+        (before.webp_sha, before.geometry, before.sheet_key)
+    );
+    assert!(!log.contains("illustrator.redrawn"), "{log}");
     assert_eq!(all_calls(&s), calls);
 }
 #[test]

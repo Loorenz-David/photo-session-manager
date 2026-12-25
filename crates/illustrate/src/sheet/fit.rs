@@ -6,7 +6,7 @@
 //! inverse.
 use std::collections::VecDeque;
 
-use image::{RgbaImage, imageops};
+use image::{Rgba, Rgba32FImage, RgbaImage, imageops};
 
 use super::{CENTRE, FLOOR, Fit, Position, SHEET};
 use crate::{
@@ -112,6 +112,31 @@ pub fn fit(source_box: PxBox, size: Option<(f64, f64)>, scale: f64, position: Po
     }
 }
 
+/// Lanczos3 on colours weighted by their alpha. Unweighted, a transparent pixel's black would mix
+/// into the piece where the two meet (a leg gap, a slanted edge) and leave a dark rim. The filter
+/// overshoots beside an edge and `resize` clips at 1, so everything is resized at half its value:
+/// an alpha clipped alone would lighten the colour divided by it.
+fn resize_piece(piece: &RgbaImage, width: u32, height: u32) -> RgbaImage {
+    let weighted = Rgba32FImage::from_fn(piece.width(), piece.height(), |x, y| {
+        let p = piece.get_pixel(x, y).0.map(|c| f32::from(c) / 255.0);
+        Rgba([p[0] * p[3], p[1] * p[3], p[2] * p[3], p[3]].map(|c| c * 0.5))
+    });
+    let resized = imageops::resize(&weighted, width, height, imageops::FilterType::Lanczos3);
+    RgbaImage::from_fn(width, height, |x, y| {
+        let p = resized.get_pixel(x, y).0;
+        let byte = |c: f32| (c * 255.0).round().clamp(0.0, 255.0) as u8;
+        if p[3] <= 0.0 {
+            return Rgba([0, 0, 0, 0]);
+        }
+        Rgba([
+            byte(p[0] / p[3]),
+            byte(p[1] / p[3]),
+            byte(p[2] / p[3]),
+            byte(p[3] * 2.0),
+        ])
+    })
+}
+
 /// The piece on a transparent 1600 × 1600 sheet: the framed drawing's silhouette box resized
 /// (Lanczos3, as `compose`) to exactly the target and snapped to the house palette. `None` when
 /// the framed drawing has no silhouette.
@@ -133,12 +158,7 @@ pub fn place_piece(
         source_box.height(),
     )
     .to_image();
-    let resized = imageops::resize(
-        &crop,
-        placed.width,
-        placed.height,
-        imageops::FilterType::Lanczos3,
-    );
+    let resized = resize_piece(&crop, placed.width, placed.height);
     let mut sheet = RgbaImage::new(SHEET, SHEET);
     imageops::replace(&mut sheet, &snap_house(&resized), placed.x0, placed.y0);
     Some((sheet, placed))
@@ -188,4 +208,41 @@ pub fn from_sheet(
         return None;
     }
     Some(unmap_point(framing, drawing_size, framed))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::palette::WOOD;
+
+    /// DS7 (A18): a straightened drawing meets transparent black along its slanted edges; the
+    /// piece of one colour stays that colour there, with no dark rim.
+    #[test]
+    fn ds7_a18_a_straightened_piece_has_no_dark_rim() {
+        let mut drawing = RgbaImage::new(400, 300);
+        for (x, y, pixel) in drawing.enumerate_pixels_mut() {
+            let gap = (150..250).contains(&x) && y >= 150;
+            if (50..350).contains(&x) && (50..250).contains(&y) && !gap {
+                *pixel = Rgba([WOOD[0], WOOD[1], WOOD[2], 255]);
+            }
+        }
+        let framing = DrawingFrame {
+            straighten: 3.0,
+            rect: (0.1, 0.1, 0.8, 0.8),
+            ..DrawingFrame::identity()
+        };
+        let (sheet, _) = place_piece(
+            &drawing,
+            &framing,
+            Some((100.0, 70.0)),
+            10.2,
+            Position::Standing,
+        )
+        .unwrap();
+        let other = sheet
+            .pixels()
+            .filter(|p| p[3] > 0 && p.0[..3] != WOOD)
+            .count();
+        assert_eq!(other, 0, "pixels of another colour");
+    }
 }

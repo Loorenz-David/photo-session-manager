@@ -1347,10 +1347,10 @@ mod u2 {
     }
 
     /// CR33·C2(b) (PD1 (c), 08D §18 rule 1): on a published session a changed spots line with no
-    /// answer queues no `place` run, as with automatic drawing off; Side is recomposed with the
-    /// spot unplaced. In this fixture that recompose is byte-identical (the only new line is the
-    /// unplaced spot), so it records nothing (PD2 (a)); the next value change (Depth, as in the
-    /// auto-off test above) is a no-call redraw and the session says "Dimension drawing redrawn".
+    /// answer queues no `place` run, as with automatic drawing off. DS7 re-derivation (MC-DI11
+    /// "Published sessions"): the guide change alone does nothing, where Side was recomposed with
+    /// the spot unplaced; the next value change (Depth, which sizes Side) recomposes it with no
+    /// call, the spot unplaced, and the session says "Dimension drawing redrawn".
     #[test]
     fn cr33_c2b_published_line_change_withholds_the_place_run() {
         let (x, y) = inside();
@@ -1358,8 +1358,15 @@ mod u2 {
         let (s, photo, ..) = spots_line_on_side_with(answer, true, true);
         assert_eq!(s.runs(), [("draw".to_owned(), photo)], "no place run");
         assert_eq!(s.calls("spots"), 0, "no spots call");
+        let g = s.effective();
+        let present = place::lines_snapshot(&place::view_lines(&g, s.side));
         let (state, _, after, _, _, lines) = s.row(s.side);
+        assert_eq!(state, "to_check", "left alone");
+        assert_ne!(lines, present, "the lines as they were delivered");
+        s.change(D, "60");
+        let (state, _, redrawn, _, _, lines) = s.row(s.side);
         assert_eq!(state, "needs_points");
+        assert_eq!(lines, present, "snapshot written");
         let reason: Option<String> = s
             .db()
             .query_row(
@@ -1369,14 +1376,7 @@ mod u2 {
             )
             .unwrap();
         assert_eq!(reason.as_deref(), Some("Show where \"top of the back\" is"));
-        let g = s.effective();
-        assert_eq!(
-            lines,
-            place::lines_snapshot(&place::view_lines(&g, s.side)),
-            "snapshot written"
-        );
-        s.change(D, "60");
-        assert_ne!(s.row(s.side).2, after, "Side redrawn with no call");
+        assert_ne!(redrawn, after, "Side redrawn with no call");
         assert_eq!(s.runs(), [("draw".to_owned(), photo)], "still no run");
         assert_eq!(s.calls("spots"), 0, "still no spots call");
         let changes =
@@ -1389,25 +1389,34 @@ mod u2 {
     }
 
     #[test]
-    fn ic2_c7d_old_illustration_without_snapshot_is_left_alone() {
+    /// DS7 re-derivation (MC-DI11): a drawing from before the snapshot has no sheet key either, so
+    /// the next scan of its unpublished session puts it on the sheet, with no call, and fills the
+    /// snapshot; it was left alone until its next compose.
+    fn ic2_c7d_old_illustration_without_snapshot_goes_onto_the_sheet() {
         let s = sets("120");
         s.deliver(s.shots[0], "sideboard_front", "sideboard_front");
         s.db()
             .execute(
-                "UPDATE illustrations SET lines_snapshot='' WHERE view_id=?1",
+                "UPDATE illustrations SET lines_snapshot='',sheet_key=NULL WHERE view_id=?1",
                 [s.front],
             )
             .unwrap();
-        let (_, _, before, ..) = s.row(s.front);
+        let (runs, style) = (s.runs().len(), s.calls("style"));
         let events = s.changed_events();
         // Depth is not on Front: a value event that changes nothing Front shows.
         s.change(D, "50");
-        let (_, _, after, _, _, lines) = s.row(s.front);
-        assert_eq!(after, before, "no recompose");
-        assert_eq!(lines, "");
-        assert_eq!(s.changed_events(), events, "no event");
-        // Filled at its next compose.
-        s.change(W, "130");
+        assert_eq!(s.changed_events(), events + 1);
+        assert_eq!((s.runs().len(), s.calls("style")), (runs, style));
+        let key = |s: &S| -> Option<String> {
+            s.db()
+                .query_row(
+                    "SELECT sheet_key FROM illustrations WHERE view_id=?1",
+                    [s.front],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        assert!(key(&s).is_some(), "on the sheet");
         let (_, _, _, _, _, lines) = s.row(s.front);
         let g = s.effective();
         assert_eq!(
@@ -1460,7 +1469,7 @@ mod u2 {
             .map(|view| FrozenIllustration {
                 illustration_id: s.illustration(view),
                 webp_sha: s.row(view).2.unwrap(),
-                format: psm_core::domain::illustration::DeliveredFormat::Webp,
+                format: psm_core::domain::illustration::DeliveredFormat::Png,
             })
             .collect();
         assert_eq!(frozen, expected);
@@ -1468,7 +1477,7 @@ mod u2 {
             s.a.fake_shop()
                 .staged_filenames()
                 .into_iter()
-                .filter(|f| f.ends_with(".webp"))
+                .filter(|f| f.ends_with(".png"))
                 .collect();
         assert_eq!(webps.len(), 2, "{webps:?}");
         let external =

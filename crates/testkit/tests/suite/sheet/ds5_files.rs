@@ -1,8 +1,8 @@
 //! DS5 (book `08D` MC-DI13; `07A` staged uploads and crash recovery): each delivered drawing
 //! knows its file format. Old WebP drawings go on as WebP, a PNG is named, sent, found after a
-//! crash and removed as PNG. Nothing delivers a PNG yet (DS7), so a PNG drawing is made here the
-//! way DS7 will store one: a PNG file in the illustrator's folder and its row pointing at it with
-//! `file_format = 'png'`. One test per criterion row of `plans/DS5_delivered_files.md`; the
+//! crash and removed as PNG. Since DS7 every drawing composed is a PNG sheet; a drawing from before
+//! it (`old_webp`) is a WebP file in the illustrator's folder, its row with `file_format = 'webp'`,
+//! layout 3 and no sheet key. One test per criterion row of `plans/DS5_delivered_files.md`; the
 //! drawings are made by the illustrator with ID2's seams (fake cut-out, image edit and check),
 //! the shop is the fake shop; nothing leaves the machine.
 
@@ -112,8 +112,8 @@ fn png_bytes(tag: u8) -> Vec<u8> {
     out.into_inner()
 }
 
-struct Files {
-    a: TestApp,
+pub(super) struct Files {
+    pub(super) a: TestApp,
     /// The sessions made, in order (the first is the one the tests publish).
     sessions: Vec<(i64, i64)>,
     /// Front (width and height lines) and Side (height line only), in guide order.
@@ -123,7 +123,7 @@ struct Files {
 /// A Sideboards item `SKU` (width 180, height 75 cm) with a two-shot template and a guide of
 /// Front (shot 1; width and height) and Side (shot 2; height): a width change recomposes Front
 /// alone. The shop maps the drawings key as a file list; approval is off; research is off.
-fn setup() -> Files {
+pub(super) fn setup() -> Files {
     let a = TestApp::with_research().unwrap();
     a.clock.advance(1_765_000_000_000);
     a.secrets
@@ -226,22 +226,22 @@ impl Files {
         self.sessions.push((session.session.id, item.id));
         self.sessions.len() - 1
     }
-    fn session(&self) -> i64 {
+    pub(super) fn session(&self) -> i64 {
         self.sessions[0].0
     }
     fn api(&self) -> Arc<dyn IllustratorApi> {
         self.a.app.illustrator.clone().expect("the illustrator")
     }
-    fn files(&self) -> IllustrationFiles {
+    pub(super) fn files(&self) -> IllustrationFiles {
         IllustrationFiles::new(&self.a.app.paths.root)
     }
-    fn db(&self) -> Connection {
+    pub(super) fn db(&self) -> Connection {
         Connection::open(self.a.app.paths.db()).unwrap()
     }
     /// Shot `n` (1-based) of session number `s` taken and drawn by the illustrator; a real RAW
     /// (hash, editor image) so that the photo publishes too. Each (session, shot) has its own
     /// fixture, so no two drawings share a file by chance (the files are content addressed).
-    fn draw(&self, s: usize, n: usize) {
+    pub(super) fn draw(&self, s: usize, n: usize) {
         let name = [
             ["sideboard_front", "sideboard_side"],
             ["chest_front", "chest_side"],
@@ -295,13 +295,13 @@ impl Files {
             .unwrap();
         self.research_tick(1_100);
     }
-    fn research_tick(&self, ms: i64) {
+    pub(super) fn research_tick(&self, ms: i64) {
         self.a.clock.advance(ms);
         self.a.app.research_tick(self.a.clock.now_ms()).unwrap();
     }
     /// The illustration row of view `v` in session number `s`: (id, delivered sha, format, sheet
     /// key, drawing layer sha).
-    fn row(&self, s: usize, v: usize) -> (i64, String, String, Option<String>, String) {
+    pub(super) fn row(&self, s: usize, v: usize) -> (i64, String, String, Option<String>, String) {
         self.db()
             .query_row(
                 "SELECT i.id,i.webp_sha,i.file_format,i.sheet_key,d.drawing_sha FROM illustrations i \
@@ -312,7 +312,25 @@ impl Files {
             )
             .unwrap()
     }
-    /// What DS7 will do for a sheet: view `v` of the first session delivers `bytes` as a PNG.
+    /// View `v` of session number `s` delivers a WebP, as a build before the sheet left it.
+    /// Returns its sha.
+    pub(super) fn old_webp(&self, s: usize, v: usize) -> String {
+        let sha = self
+            .files()
+            .put_webp(format!("a WebP of layout 3, session {s}, view {v}").as_bytes())
+            .unwrap();
+        let changed = self
+            .db()
+            .execute(
+                "UPDATE illustrations SET webp_sha=?1,file_format='webp',sheet_key=NULL,\
+                 layout_version=3 WHERE session_id=?2 AND view_id=?3",
+                params![sha, self.sessions[s].0, self.views[v]],
+            )
+            .unwrap();
+        assert_eq!(changed, 1);
+        sha
+    }
+    /// View `v` of the first session delivers `bytes` as a PNG.
     /// Returns the PNG's sha.
     fn deliver_png(&self, v: usize, bytes: &[u8]) -> String {
         let sha = self
@@ -350,7 +368,7 @@ impl Files {
             .webp_path
             .expect("a delivered file")
     }
-    fn confirm(&self) {
+    pub(super) fn confirm(&self) {
         self.a
             .app
             .publish
@@ -359,13 +377,13 @@ impl Files {
             .confirm_as_shown(&[self.session()], "Publish images")
             .unwrap();
     }
-    fn drain(&self) {
+    pub(super) fn drain(&self) {
         for _ in 0..12 {
             self.a.tick(1100).unwrap();
             self.a.complete_all_renders().unwrap();
         }
     }
-    fn latest(&self) -> PublishItem {
+    pub(super) fn latest(&self) -> PublishItem {
         let id: i64 = self
             .db()
             .query_row(
@@ -411,7 +429,7 @@ impl Files {
         serde_json::from_str(&text).unwrap()
     }
     /// The width of the first session's item set to `cm`; Front is recomposed with no call.
-    fn set_width(&self, s: usize, cm: &str) {
+    pub(super) fn set_width(&self, s: usize, cm: &str) {
         self.a
             .attributes(Some("shopify"))
             .set_value(
@@ -456,11 +474,12 @@ impl Files {
     }
 }
 
-/// Front (WebP, as drawn) and Side (a PNG delivered file); Side's PNG bytes are returned.
+/// Front (WebP, from before the sheet) and Side (a PNG delivered file); Side's PNG bytes are returned.
 fn webp_and_png() -> (Files, Vec<u8>) {
     let f = setup();
     f.draw(0, 1);
     f.draw(0, 2);
+    f.old_webp(0, 0);
     let bytes = png_bytes(11);
     f.deliver_png(1, &bytes);
     (f, bytes)
@@ -477,12 +496,14 @@ fn stem(view: usize, sha: &str) -> String {
 fn ds5_c1a_open_without_the_columns_reads_webp_and_changes_nothing_twice() {
     let mut f = setup();
     f.draw(0, 1);
+    f.old_webp(0, 0);
     f.confirm();
     f.drain();
     let item = f.latest();
     assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
     let other = f.add_item(OTHER_SKU);
     f.draw(other, 1);
+    f.old_webp(other, 0);
     let paths = |f: &Files| (f.card_path_of(0, 0), f.card_path_of(other, 0));
     let paths_before = paths(&f);
     // A database from before DS5: the illustrations table without the two columns.
@@ -577,7 +598,7 @@ fn ds5_c3a_publish_stages_webp_as_webp_and_png_as_png_with_their_bytes() {
 fn ds5_c4a_item_frozen_without_a_format_is_sent_as_webp() {
     let mut f = setup();
     f.draw(0, 1);
-    let (_, sha, ..) = f.row(0, 0);
+    let sha = f.old_webp(0, 0);
     f.confirm();
     // An item frozen before the update: its entries carry no format.
     let mut frozen = f.frozen_text();
@@ -769,7 +790,7 @@ fn ds5_c6a_redraw_keeps_a_png_still_used_as_a_drawing_layer_then_it_goes_with_th
     f.set_width(0, "200");
     let (_, after, format, _, _) = f.row(0, 0);
     assert_ne!(after, sha, "Front was recomposed");
-    assert_eq!(format, "webp");
+    assert_eq!(format, "png", "onto its sheet");
     assert!(path.is_file(), "still the other session's drawing layer");
     session_delete::delete(&f.a.app.handles(), f.sessions[1].0).unwrap();
     assert!(!path.exists(), "gone with its last use");
@@ -783,7 +804,7 @@ fn ds5_c6b_redraw_removes_the_png_when_its_delivered_use_was_the_last() {
     f.set_width(0, "200");
     let (_, after, format, _, _) = f.row(0, 0);
     assert_ne!(after, sha, "Front was recomposed");
-    assert_eq!(format, "webp");
+    assert_eq!(format, "png", "onto its sheet");
     assert!(!path.exists(), "no use left: removed by the redraw");
 }
 
@@ -795,6 +816,9 @@ fn ds5_c7a_delete_session_removes_its_png_and_webp_and_keeps_another_sessions_fi
     let other = f.add_item(OTHER_SKU);
     f.draw(other, 1);
     f.draw(other, 2);
+    // The scans of those draws put the first session's Front on the sheet: old again.
+    f.old_webp(0, 0);
+    f.old_webp(other, 0);
     let other_png = png_bytes(71);
     let other_sha = f
         .files()
