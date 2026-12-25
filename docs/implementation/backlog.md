@@ -817,3 +817,14 @@
   - (5) `master_plan_sheet.md` §7's known-module list still lacks `p42_camera_runtime` and `p43_ftp_receiver`: both failed in the full
     run and passed alone. The next closing gate reads them as new failures unless they are added.
   - (6) `crates/infra/src/sqlite/ensure.rs` (about line 498) names `redraw_shape` in a comment; the function is gone. Fix with DS8.
+- **DS8_sheet_in_the_app reviewer r1** (notes, non-blocking; by reading). DS7's note (6), the comment in `ensure.rs`, is fixed.
+  - (1) An example taken from a piece is stored on white, not cleared (found by the implementer; older than DS8). `example_render` clears it,
+    but the outline that Settings › Views snaps to and `example_crossings` take the whole picture as the piece, so end snapping, lines
+    placed by their rule and the crossing note can be wrong there. Clear it in `example_drawing` or when it is stored.
+  - (2) A second width line drawn by hand in Settings › Views without the assistant still starts below (`ViewsPage.tsx` sends `bottom`,
+    `draft_add` keeps it). The delivered sheet puts it above anyway (MC-DI9, one row below), so the screen and the file differ. DS10 could
+    send the suggested side.
+  - (3) No screen calls `illustration_render`: the large view shows the delivered file. DS10 should use it or remove it with its command.
+    Its highlight also recolours a few soft-edge pixels of the other lines (26 seen by the implementer).
+  - (4) "Lines that cross" in Settings and on Try on are still worked out on the drawing's own shape, not on the sheet, so the note can name a
+    crossing the picture beside it does not show, or miss one it does.

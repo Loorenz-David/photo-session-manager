@@ -7,7 +7,7 @@ depends_on: [DS7_product_plan]
 ---
 # DS8 — The sheet in the app (book `08D` MC-DI8 "Points", MC-DI13, §32 points 1, 8)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | codex | large view, highlight, Place points, As published and Try on show the sheet; the Exported shape has no effect and leaves the settings file; a second width line is suggested on top (session was Claude Opus)
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 37 committed paths (`7895d2fb`); research 361 + 830 + 1, core, infra, integrations and desktop green, suite `illustrator:: tape:: sheet:: p01_storage_identity::` 417/417; clippy, fmt, typecheck ok; four notes in `backlog.md`; handoff `handoff_DS8_sheet_in_the_app_review_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS7_product_plan.md` reads APPROVED.)
 
@@ -79,3 +79,9 @@ reference_render, reframe), setup.rs, example.rs, config.rs, api.rs (PlaceView)}
   page has its own read (`IllustratorApi::drawing_get`), which touches `api.rs`, `api_impl.rs`, `integrations/src/lib.rs` and the
   desktop fake; `run.rs` needed no change. Older tests re-derived: listed with their book sentence in the handoff. No red
   baseline was captured.
+- **2026-12-25 review r1 (Claude Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Verified by reading and by the runs in the Tracker
+  line: Place points, the render, As published and Try on use the plan and engine calls of the delivered file; a point goes back
+  through `from_sheet` and is stored in its present form; `export` is read past, not refused, and removed at the one place that merges
+  a save; the old composition's files are untouched, and the measuring page has its own read; the second width goes above in
+  `line_add`, `set_line_add` and the assistant's first proposal. All six rows have a test at their boundary that fails on a wrong
+  outcome; the re-derived older tests each name their book sentence. No assumption contradicts the book. Notes: `backlog.md`.
