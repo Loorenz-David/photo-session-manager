@@ -330,7 +330,7 @@ fn cr25_c11c_else_the_fields_first_unit() {
 
 // ---- CR25·C12: the owner's Sideboards case, end to end (CU4, D33) ----
 
-/// SB's session started from the shop on the Mac: (session, `set_in_use` of the start).
+/// SB's session started from the shop on the Mac: (session, `set_in_use` just after the start).
 fn start_sb(f: &Fx) -> (i64, Option<String>) {
     let started = session_actions::start(
         &f.handles(),
@@ -340,10 +340,10 @@ fn start_sb(f: &Fx) -> (i64, Option<String>) {
         StartFrom::Shop {
             external_id: f.sb.clone(),
         },
-        false,
     )
     .unwrap();
-    (started.session_id, started.set_in_use)
+    // DS14 (10I MC-MT15): the start's answer no longer carries the set in use; read after it.
+    (started.session_id, fields_set_in_use(f, started.session_id))
 }
 fn fields_set_in_use(f: &Fx, session: i64) -> Option<String> {
     session_actions::fields(&f.handles(), session)

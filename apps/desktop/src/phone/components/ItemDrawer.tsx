@@ -1,4 +1,5 @@
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
+import { DIMENSIONS_TO_TAKE, stillNeeded } from '@/lib/measuring/words';
 import type { PhoneSession } from '../api';
 import { GUIDE_KINDS, GUIDE_LABELS, TEXT } from '../state';
 import { WidePlateRow } from './WidePlateRow';
@@ -23,13 +24,21 @@ type Props = {
    * Guides; `null` when the Mac lacks the `plates` feature or the feed carries no wide plate.
    */
   widePlate?: { plate: NonNullable<PhoneSession['wide_plate']>; onArm: () => void; onCancel: () => void } | null;
+  /**
+   * DS14 (10I MC-MT20): the required dimensions still missing (the feed's `dimensions_to_take`). While it lists any, the
+   * measuring row reads "Dimensions to take" (with the warning dot) and starts the sequence on Dimensions
+   * (`onDimensionsToTake`); empty, it is "Fill item properties" as before.
+   */
+  toTake?: readonly string[];
+  onDimensionsToTake?: () => void;
 };
 
 /**
  * Design §6 and LV-D17: the item's information and its actions, in a bottom sheet behind the menu
  * button. LV-D21 (7): its Guides row chooses the composition guides shown over the live view.
  */
-export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, simpleView, onSimpleView, onClose, onProperties, sessions = null, widePlate = null }: Props) {
+export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, simpleView, onSimpleView, onClose, onProperties, sessions = null, widePlate = null, toTake = [], onDimensionsToTake }: Props) {
+  const taking = toTake.length > 0 && onDimensionsToTake !== undefined;
   return <>
     <div className="ph-backdrop ph-backdrop-menu" style={{ opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none' }} onClick={onClose} />
     <div className="ph-sheet ph-sheet-menu" role="dialog" aria-label="Item" aria-hidden={!open} data-testid="item-drawer" style={{ transform: `translateY(${open ? 0 : 105}%)` }}>
@@ -67,8 +76,10 @@ export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, si
       </div>
       <div className="ph-item-actions">
         <span className="ph-mono ph-section">ACTIONS</span>
-        <button type="button" className="ph-button ph-button-solid ph-button-wide" onClick={onProperties}>
-          Fill item properties
+        <button type="button" className="ph-button ph-button-solid ph-button-wide" data-to-take={taking ? 'true' : undefined}
+          title={taking ? stillNeeded(toTake) : undefined} onClick={taking ? onDimensionsToTake : onProperties}>
+          {taking && <span className="ph-to-take-dot" aria-hidden="true" />}
+          {taking ? DIMENSIONS_TO_TAKE : 'Fill item properties'}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
         </button>
       </div>

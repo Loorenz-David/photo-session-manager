@@ -3,7 +3,7 @@
  * once, the header (`plans/MT4_phone_measuring.md` U1; book 10I §The phone, §The design, MC-MT6, MC-MT7, MC-MT12).
  * The phone runs for real against the fake Mac; a row's outcome is the exact request, its request id, or what shows.
  */
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { advance, chairSession, phoneEnv, startPhone } from './helpers';
 import { measuringPhone, page, postsTo, propertiesOf, RUN, runOf, SESSION, stepOf, tapFillItemProperties } from './mt4_helpers';
@@ -23,15 +23,16 @@ describe('MT4·C1 opening and leaving the page', () => {
     expect(screen.getByRole('button', { name: 'Continue to measure' })).toBeTruthy();
   });
 
-  test('mt4_c1b_back_on_properties_leaves_the_run_and_closes_to_the_item_drawer', async () => {
+  // DS14 re-derivation (10I MC-MT15 "Leaving with ‹ … at any page opens the session"): it closed to the item drawer.
+  test('mt4_c1b_back_on_properties_leaves_the_run_and_opens_the_session', async () => {
     const env = phoneEnv();
     await measuringPhone(env);
-    screen.getByRole('button', { name: 'Back to the item' }).click();
+    screen.getByRole('button', { name: 'Back to the session' }).click();
     await advance(0);
     expect(postsTo(env, '/measuring/leave').map(leave => leave.body)).toEqual([{ run_id: RUN }]);
     expect(postsTo(env, '/measuring/leave')[0].request).not.toBeNull();
     expect(page()).toBeNull();
-    expect(drawer().style.transform).toBe('translateY(0%)');
+    expect(drawer().style.transform).toBe('translateY(105%)');
   });
 
   test('mt4_c1c_a_done_snapshot_closes_the_page_to_the_sessions_photos', async () => {
@@ -155,14 +156,15 @@ describe('MT4·C4 the header', () => {
     expect(id.classList.contains('pm-mono')).toBe(true);
   });
 
-  test('mt4_c4b_back_on_dimensions_goes_back_to_properties', async () => {
+  // DS14 re-derivation (10I MC-MT15): ‹ on Dimensions went back to Properties; it now leaves and opens the session too.
+  test('mt4_c4b_back_on_dimensions_leaves_the_run_and_opens_the_session', async () => {
     const env = phoneEnv();
     await measuringPhone(env, { snapshot: runOf({ page: 'dimensions', phase: 'at_done' }) });
-    screen.getByRole('button', { name: 'Back to properties' }).click();
+    screen.getByRole('button', { name: 'Back to the session' }).click();
     await advance(0);
-    expect(postsTo(env, '/measuring/back').map(post => post.body)).toEqual([{ run_id: RUN }]);
-    expect(postsTo(env, '/measuring/leave')).toEqual([]);
-    expect(page()).not.toBeNull();
-    expect(within(page()!).queryByRole('button', { name: 'Back to the item' })).toBeNull();
+    expect(postsTo(env, '/measuring/back')).toEqual([]);
+    expect(postsTo(env, '/measuring/leave').map(post => post.body)).toEqual([{ run_id: RUN }]);
+    expect(page()).toBeNull();
+    expect(drawer().style.transform).toBe('translateY(105%)');
   });
 });

@@ -40,9 +40,12 @@ export function forgetToken(): void {
 /** A request the Mac refused because the phone is not (or no longer) paired (401). */
 export class Unpaired extends Error {}
 
-/** A request the Mac answered with `{error: {code, message}}`; `code` is the wire's (PH4). */
+/**
+ * A request the Mac answered with `{error: {code, message}}`; `code` is the wire's (PH4). DS14: `text` is the Mac's
+ * `message` (`''` without one); only a refusal whose sentence the phone shows reads it (`values_missing`'s names).
+ */
 export class ApiError extends Error {
-  constructor(public status: number, public code: string) {
+  constructor(public status: number, public code: string, public text = '') {
     super(code);
   }
 }
@@ -194,13 +197,15 @@ async function request<T>(method: 'GET' | 'POST', path: string, token: string, b
   if (response.status === 401) throw new Unpaired('pairing_unknown');
   if (!response.ok) {
     let code = 'internal';
+    let text = '';
     try {
-      const answer = (await response.json()) as { error?: { code?: string } };
+      const answer = (await response.json()) as { error?: { code?: string; message?: string } };
       if (answer.error?.code) code = answer.error.code;
+      if (typeof answer.error?.message === 'string') text = answer.error.message;
     } catch {
       // A body that is not the wire's error shape: the status alone is the answer.
     }
-    throw new ApiError(response.status, code);
+    throw new ApiError(response.status, code, text);
   }
   return (await response.json()) as T;
 }
@@ -296,10 +301,11 @@ export type ManagerHit = {
 };
 /** MG8: the Manager search's answer (`state`: hits, waking, unavailable or off; `phase` while waking). */
 export type ManagerAnswer = { state: string; items: ManagerHit[]; truncated: boolean; phase: string | null };
-/** CR24 SX10: one set field (`kind`: choice, choices, boolean, integer, decimal, text, other); `value` the item's (`null`: none). */
-export type FieldView = { key: string; label: string; kind: string; choices: string[]; unit: string | null; value: unknown };
-/** CR24 SX9: what a start did (`opened: false`: the set-fields step shows `fields` and `set_in_use`). */
-export type Started = { session_id: number; opened: boolean; fields: FieldView[]; set_in_use: string | null } & Partial<SequenceAnswer>;
+/**
+ * CR24 SX9, DS14 (10I MC-MT15): what a start did: its session (made, or the item's own), now the active one, and where the
+ * sequence goes (`page`) with the run it armed (`measuring`; none for `session`).
+ */
+export type Started = { session_id: number } & SequenceAnswer;
 /** DS12 (10I MC-MT15): where the sequence goes (`session`: nothing to ask, no run) and the measuring snapshot after it. */
 export type SequenceAnswer = { page: import('@/services/measuring').Sequence['page']; measuring: MeasuringSnapshot | null };
 /** CR24 SX8: the New item sheet's facts (`types_failed`: the shop's types could not be read). */
@@ -321,18 +327,12 @@ export const newItem = (token: string, signal?: AbortSignal) => request<NewItem>
 /** MGC5 (05B House SKU; master_plan_manager.md §13.2): the Mac's house SKU for a new item of `itemType` (`null`: none). */
 export const proposeSku = (token: string, itemType: string, signal?: AbortSignal) =>
   request<{ sku: string | null }>('GET', `/items/sku?item_type=${encodeURIComponent(itemType)}`, token, undefined, undefined, signal);
-/** CR24 SX9: a session started for `from` (opened at once when no set field is needed). */
+/** CR24 SX9, DS14 (10I MC-MT15): a session started for `from`: it opens, and the answer names the sequence's page and run. */
 export const startSession = (token: string, from: StartFrom, requestId: string) =>
-  request<Started & ActionAnswer>('POST', '/sessions/start', token, { from, open_when_no_fields: true }, requestId);
+  request<Started & ActionAnswer>('POST', '/sessions/start', token, { from }, requestId);
 /** DS12 (10I MC-MT15, MC-MT20): the sequence for session `session_id`; `dimensions_to_take` opens it on Dimensions. */
 export const sessionSequence = (token: string, session_id: number, from: import('@/services/measuring').SequenceFrom, requestId: string) =>
   request<SequenceAnswer & ActionAnswer>('POST', `/sessions/${session_id}/sequence`, token, { from }, requestId);
-/** CR24 SX10: a session's set fields and the set in use. */
-export const sessionFields = (token: string, session_id: number) =>
-  request<{ fields: FieldView[]; set_in_use: string | null }>('GET', `/sessions/${session_id}/fields`, token);
-/** CR24 SX10: one set field written (`null` clears it); the answer is the field and the set in use after it. */
-export const setField = (token: string, session_id: number, key: string, value: unknown, requestId: string) =>
-  request<{ field: FieldView; set_in_use: string | null } & ActionAnswer>('POST', `/sessions/${session_id}/fields/${encodeURIComponent(key)}`, token, { value }, requestId);
 /** CR23 SX4: a session's cover thumbnail; `v` names the file, so the phone may keep it (SY4). */
 export const coverUrl = (token: string, session_id: number, v: string) =>
   `${API}/sessions/${session_id}/cover?v=${encodeURIComponent(v)}&pair=${encodeURIComponent(token)}`;

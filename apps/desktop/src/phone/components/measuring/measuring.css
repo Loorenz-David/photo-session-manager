@@ -168,3 +168,7 @@
 .pm-dot[data-status='connected'] { background: oklch(0.62 0.15 150); }
 .pm-dot[data-status='needs_action'] { background: oklch(0.66 0.16 55); }
 .pm-dot[data-status='connecting'], .pm-dot[data-status='syncing'], .pm-dot[data-status='reconnecting'], .pm-dot[data-status='searching'] { background: #8a8a87; }
+
+/* DS14 (10I rule 21, MC-MT19): Open session held by missing required values; a required step's mark (the Mac's, DS13). */
+.pm-pill:disabled { opacity: 0.45; }
+.pm-required { font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: #c2410c; margin-left: 6px; }

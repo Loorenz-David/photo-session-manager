@@ -83,8 +83,6 @@ export const TEXT = {
   barcode: 'Barcode',
   noBarcode: 'No barcode found',
   scan: 'Scan a barcode',
-  setInUse: 'Set in use',
-  original: 'Original',
   startShooting: 'Start shooting',
   changeOnMac: 'Change this on the Mac',
   newItem: 'New item',
@@ -115,8 +113,6 @@ export function widePlateLine(plate: NonNullable<PhoneSession['wide_plate']>): s
 
 /** CR24 §6 v13: the Sessions screen's New item group ("New item · <SKU>"). */
 export const newItemHeading = (sku: string) => `${TEXT.newItem} · ${sku}`;
-/** CR24 §6 v13: the set-fields step's line ("Set in use: <name>" / "Set in use: Original"). */
-export const setInUseText = (name: string | null) => `${TEXT.setInUse}: ${name ?? TEXT.original}`;
 
 /** CR13 §6 v8: what the person is told when the Mac (or the phone's own prediction, PL4) refuses an action with `code`. */
 export function refusalNotice(code: string): string {
@@ -285,8 +281,8 @@ export type Action =
   | { type: 'pending-drop-unanswered' }
   /** CR23 PS4: a refused session action leaves with every later session action. */
   | { type: 'pending-drop-session-actions'; request_id: string }
-  /** CR24 PS2, PS9: a `start` answered: its session, and whether the Mac opened it (the target follows). */
-  | { type: 'pending-started'; request_id: string; session_id: number; opened: boolean }
+  /** CR24 PS2, PS9: a `start` answered: its session (the target follows; DS14: every start opens it). */
+  | { type: 'pending-started'; request_id: string; session_id: number }
   | { type: 'camera'; camera: CameraMessage }
   | { type: 'hold'; holding: boolean }
   | { type: 'lock'; locked: boolean }
@@ -362,7 +358,7 @@ export function reduce(state: PhoneState, action: Action): PhoneState {
     }
     case 'pending-started':
       return withPending(state, state.mac, state.macRev, state.pending.map(entry => (entry.request_id === action.request_id && entry.action.kind === 'start'
-        ? { ...entry, action: { ...entry.action, session_id: action.session_id, started: { session_id: action.session_id, opened: action.opened } } }
+        ? { ...entry, action: { ...entry.action, session_id: action.session_id, started: { session_id: action.session_id } } }
         : entry)));
     case 'camera':
       return { ...state, camera: action.camera };

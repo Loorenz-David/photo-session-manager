@@ -199,7 +199,6 @@ test('mg8_c12a_tapping_an_unfolded_hit_opens_the_new_item_sheet_prefilled_and_co
   await click(within(sheet).getByRole('button', { name: 'Start shooting' }));
   expect(env.mac.posts('/sessions/start')).toEqual([{
     from: { kind: 'supplier', supplier_id: 'itm_3', folded: null, sku: 'PSMT-03', title: '', item_type: 'Chair', barcode: 'PSMA-03' },
-    open_when_no_fields: true,
   }]);
   expect(back()?.textContent).toBe('‹ PSMT-03');
 });
@@ -217,7 +216,6 @@ test('mg8_c12b_a_hit_without_sku_starts_with_the_macs_next_sku', async () => {
   await click(within(sheet).getByRole('button', { name: 'Start shooting' }));
   expect(env.mac.posts('/sessions/start')).toEqual([{
     from: { kind: 'supplier', supplier_id: 'itm_5', folded: null, sku: 'PSM-0502', title: '', item_type: 'Chair', barcode: 'PSMA-05' },
-    open_when_no_fields: true,
   }]);
 });
 
@@ -230,7 +228,6 @@ test('mg8_c12c_tapping_a_folded_mac_row_starts_through_the_pick_and_opens_as_tha
   await click(macRow());
   expect(env.mac.posts('/sessions/start')).toEqual([{
     from: { kind: 'supplier', supplier_id: 'itm_1', folded: { kind: 'item', item_id: MAC_ITEM }, sku: 'PSMT-01', title: 'Green armchair', item_type: 'Armchair', barcode: 'PSMA-01' },
-    open_when_no_fields: true,
   }]);
   // As a Mac-row tap: the session's place shows at once, no sheet in between.
   expect(screen.queryByTestId('new-item-sheet')).toBeNull();

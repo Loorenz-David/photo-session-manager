@@ -1619,8 +1619,8 @@ async fn items_sku(
     .await
 }
 
-/// SX9 `POST /sessions/start {from, open_when_no_fields}` (an action: RQ1–RQ3, SY2): `Started`
-/// with `rev` and `session` beside.
+/// SX9 `POST /sessions/start {from}` (an action: RQ1–RQ3, SY2): `Started` (10I MC-MT15: the
+/// session, the sequence's page and its run) with `rev` and `session` beside.
 async fn session_start(
     State(shared): Shared_,
     headers: HeaderMap,
@@ -1636,14 +1636,7 @@ async fn session_start(
         Some(KIND_START),
         move |h, origin, request| {
             let b: StartBody = body(&bytes)?;
-            let started = session_actions::start(
-                h,
-                origin,
-                request,
-                measuring.as_deref(),
-                b.from,
-                b.open_when_no_fields,
-            )?;
+            let started = session_actions::start(h, origin, request, measuring.as_deref(), b.from)?;
             serde_json::to_value(started).map_err(|e| Error::InvalidData(e.to_string()))
         },
     )

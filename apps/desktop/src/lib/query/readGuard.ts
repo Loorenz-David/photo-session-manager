@@ -329,7 +329,7 @@ export const PHONE_API = 'phone/api';
  * open; the shop's search is answered only to the asking box; a new item's SKU must be fresh each time, QC9 (g)).
  */
 export const PHONE_CLASSES: ClassTable = {
-  READ: ['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields',
+  READ: ['session', 'sessionsPage', 'searchSessions', 'searchItems', // DS14: `sessionFields` went with the start step
     'measuring', 'tapeState', 'measuringProperties', // MT4: the run snapshot, the tape, the Properties page (keys in `phone/query.ts`)
     'measuringDrawings', // MTC3: the run's drawings, read once per run (`pk.measuringDrawings`)
   ],
@@ -343,7 +343,7 @@ export const PHONE_CLASSES: ClassTable = {
   ACTION: [
     'capture', 'focus', 'focusClear', 'setCurrent', 'retake', 'movePhoto', 'classifyPhoto', 'deletePhoto', 'saveComposition',
     'resetComposition', 'exposureCompositionSave', 'exposureCompositionReset', 'openSession', 'leaveSession', 'finishSession',
-    'startSession', 'setField',
+    'startSession', // DS14: `setField` went with the start step (10I MC-MT15)
     'sessionSequence', // DS12: "Dimensions to take" from the phone
     // MT4: the measuring run's actions (each with its request id)
     'measuringOpen', 'measuringLeave', 'measuringContinue', 'measuringBack', 'measuringChoose', 'measuringType', 'measuringCount',

@@ -83,12 +83,11 @@ pub struct SessionBody {
     pub session_id: i64,
 }
 
-/// SX9 (CR24): `POST /sessions/start {from, open_when_no_fields}`.
+/// SX9 (CR24): `POST /sessions/start {from}` (DS14: the older page's `open_when_no_fields` went; a
+/// body that still carries it is read without it).
 #[derive(Debug, Deserialize)]
 pub struct StartBody {
     pub from: crate::session_actions::StartFrom,
-    #[serde(default)]
-    pub open_when_no_fields: bool,
 }
 
 /// DS12 (10I MC-MT15, MC-MT20): `POST /sessions/<id>/sequence {from}`.

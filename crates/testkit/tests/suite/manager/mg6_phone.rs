@@ -71,11 +71,7 @@ impl Phone {
         body
     }
     fn start(&self, from: Json) -> (u16, Json) {
-        self.send(
-            "POST",
-            START,
-            Some(json!({"from": from, "open_when_no_fields": true})),
-        )
+        self.send("POST", START, Some(json!({"from": from})))
     }
 }
 
@@ -229,8 +225,13 @@ fn mg6_c17a_start_from_an_unfolded_hit() {
         .unwrap()
         .expect("a session");
     assert_eq!(body["session_id"], session);
-    assert_eq!(body["opened"], true, "no set field: opened");
-    assert_eq!(body["fields"], json!([]));
+    // DS14 (10I MC-MT15): nothing to ask for a Chair: the sequence opens the session itself.
+    assert_eq!(
+        body["page"],
+        json!("session"),
+        "no set field, no guide: the session"
+    );
+    assert_eq!(a.store().active_session_id().unwrap(), Some(session));
 }
 
 #[test]
@@ -433,7 +434,7 @@ fn mg6_c19c_the_phones_start_takes_over() {
     let phone = Phone::new(&a);
     let (status, body) = phone.start(supplier_from(Json::Null, "PSMT-03", "PSMA-03", "itm_3"));
     assert_eq!(status, 200, "{body}");
-    assert_eq!(body["opened"], true);
+    assert_eq!(body["page"], json!("session"));
     a.tick(1_000).unwrap();
     let new = shape(&sent(&a)[before..]);
     assert_eq!(

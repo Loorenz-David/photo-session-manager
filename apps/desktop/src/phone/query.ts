@@ -8,14 +8,14 @@
  * over a Wi-Fi often without internet). A typed search's answers are dropped after `SEARCH_GC_MS` unobserved. A page
  * load forgets (memory only).
  *
- * Every phone READ of `./api` (`session`, `sessionsPage`, `searchSessions`, `searchItems`, `sessionFields`) is called
+ * Every phone READ of `./api` (`session`, `sessionsPage`, `searchSessions`, `searchItems`, the measuring reads) is called
  * only here, as the query function of its key (`pk`); the read guard (`lib/query/readGuard.ts`, CR31·C7) refuses an
  * import of one anywhere else under `phone/`.
  */
 import { isCancelledError, keepPreviousData, QueryClient, useQuery, type DefaultError, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
 import {
   type ItemHit, measuring, measuringDrawings, type MeasuringDrawings, type MeasuringProperties, measuringProperties, type MeasuringSnapshot, type PhoneSession, type PhoneSessionView, searchItems, searchSessions, session,
-  sessionFields, type SessionRow, sessionsPage, type TapeState, tapeState,
+  type SessionRow, sessionsPage, type TapeState, tapeState,
 } from './api';
 
 /** QC1: a typed search's answers are dropped after this long unobserved (10 min, the window's `SEARCH_GC_MS`). */
@@ -31,8 +31,6 @@ export const pk = {
   sessionsPage: (n: number) => ['phone', 'sessions', n] as const,
   /** A typed search: `kind` `sessions` (the sessions found) or `items` (the Mac's items to start a session for). */
   search: (kind: 'sessions' | 'items', q: string) => ['phone', 'search', kind, q] as const,
-  /** A session's set fields and the set in use. */
-  fields: (s: number) => ['phone', 'fields', s] as const,
   /** MT4 (`master_plan_tape.md` §4.8): the measuring run's snapshot, kept under the highest `rev` (MC-MT11). */
   measuring: () => ['measuring'] as const,
   /** MT4: the tape's whole state (MC-MT5). */
@@ -161,10 +159,6 @@ export const phoneReads = {
   searchItems: (token: string, q: string) => ({
     queryKey: pk.search('items', q),
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<ItemHit[]> => (await searchItems(token, q, signal)).items ?? [],
-  }),
-  fields: (token: string, s: number) => ({
-    queryKey: pk.fields(s),
-    queryFn: () => sessionFields(token, s),
   }),
 };
 

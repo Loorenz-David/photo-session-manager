@@ -606,7 +606,6 @@ fn cr28_c10e_published_deleted_and_started_sessions() {
             title: String::new(),
             item_type: String::new(),
         },
-        true,
     )
     .unwrap();
     let n = started.session_id;

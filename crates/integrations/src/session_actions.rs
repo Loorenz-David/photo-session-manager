@@ -415,14 +415,11 @@ pub struct FieldView {
     pub value: Option<serde_json::Value>,
 }
 
-/// SX9: what `start` did.
+/// SX9: what `start` did: its session, now the active one, and (10I MC-MT15) what the sequence
+/// opened with its run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Started {
     pub session_id: i64,
-    pub opened: bool,
-    pub fields: Vec<FieldView>,
-    pub set_in_use: Option<String>,
-    /// 10I MC-MT15: what the sequence opened, and its run.
     pub page: SequencePage,
     pub measuring: Option<MeasuringSnapshot>,
 }
@@ -998,36 +995,6 @@ pub fn sequence_begin(
     })
 }
 
-/// Until DS14: a phone page that asks `open_when_no_fields` has its own set-fields step and cannot
-/// show the run. It gets the shop's values and the property fields as before: opened at once when
-/// there is none, else nothing is switched. No run is armed (a press would write unseen); `page` says
-/// what the sequence would open.
-fn start_for_the_older_page(
-    h: &AppHandles,
-    origin: RequestOrigin,
-    session_id: i64,
-    item_id: i64,
-    shop: ShopRead,
-) -> Result<Started> {
-    if shop == ShopRead::Wanted {
-        read_shop_first(h, item_id)?;
-    }
-    let Fields { fields, set_in_use } = fields(h, session_id)?;
-    let opened = fields.is_empty();
-    if opened {
-        switch_to(h, session_id)?;
-        tell_the_mac(h, origin, Some(session_id));
-    }
-    Ok(Started {
-        session_id,
-        opened,
-        fields,
-        set_in_use,
-        page: page_without_a_run(h, session_id)?,
-        measuring: None,
-    })
-}
-
 /// The page the sequence would open (10I MC-MT15), from the stored values alone.
 fn page_without_a_run(h: &AppHandles, session_id: i64) -> Result<SequencePage> {
     let integration = integration(h);
@@ -1040,14 +1007,12 @@ fn page_without_a_run(h: &AppHandles, session_id: i64) -> Result<SequencePage> {
 /// `remote_item`); a new item is created with the trimmed title or the SKU, no barcode (a taken
 /// SKU → `SkuCollision` / `SkuInShop`, nothing created). Then its session (reused when it has one)
 /// and the sequence (10I MC-MT15): the session is active, and the answer names the page.
-/// `open_when_no_fields` asks for the older answer instead ([`start_for_the_older_page`]).
 pub fn start(
     h: &AppHandles,
     origin: RequestOrigin,
     request_id: Option<&str>,
     measuring: Option<&MeasuringRuntime>,
     from: StartFrom,
-    open_when_no_fields: bool,
 ) -> Result<Started> {
     logged(KIND_START, origin, request_id, || {
         let mut shop = ShopRead::Wanted;
@@ -1103,9 +1068,6 @@ pub fn start(
             }
         };
         let session_id = create_session(h, item.id)?.session.id;
-        if open_when_no_fields {
-            return start_for_the_older_page(h, origin, session_id, item.id, shop);
-        }
         let sequence = sequence(
             h,
             origin,
@@ -1114,12 +1076,8 @@ pub fn start(
             SequenceFrom::NewSession,
             shop,
         )?;
-        let Fields { fields, set_in_use } = fields(h, session_id)?;
         Ok(Started {
             session_id,
-            opened: true,
-            fields,
-            set_in_use,
             page: sequence.page,
             measuring: sequence.measuring,
         })

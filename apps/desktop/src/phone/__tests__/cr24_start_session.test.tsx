@@ -4,6 +4,8 @@
 // (`T-200` "Side lamp", a Mac item); `GET /items/search/shop?q=oak` → P (`T-100` "Oak bench", a shop product);
 // `GET /items/new` → `{sku: "PSM-0502", types: ["Lamps", "Tables"], types_failed: false}`. "Held" = the Mac has not
 // answered yet (`FakeMac.hold`).
+// DS14 (10I MC-MT15) re-derivations: the start sends `{from}` only (the older page's `open_when_no_fields` went), answers
+// the sequence's page and run, and the set-fields step ("Start shooting") is replaced by the measuring pages (DS14·C1).
 import { fireEvent, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import type { ItemHit, SessionRow } from '../api';
@@ -13,8 +15,6 @@ const FEATURES = ['live', 'capture', 'focus', 'current_shot', 'move', 'sessions'
 const API = '/api/phone/v1';
 const P_ID = 'gid://shopify/Product/100';
 const Q_ID = 31;
-const S = 51;
-const EXT = 'custom.extensions';
 const B: SessionRow = { id: 43, sku: 'PSM-4413', title: 'Oak table', item_type: 'Tables', photos: 3, published: true, arranged: false, cover: null };
 const Q: ItemHit = { kind: 'item', item_id: Q_ID, sku: 'T-200', title: 'Side lamp', item_type: 'Lamps', barcode: null };
 const P: ItemHit = { kind: 'shop', external_id: P_ID, sku: 'T-100', title: 'Oak bench', item_type: 'Tables', barcode: '7350000000017' };
@@ -102,7 +102,7 @@ test('cr24_c9a_a_shop_product_starts_at_the_tap', async () => {
   expect(skeleton.querySelectorAll('.ph-photo-wait').length).toBeGreaterThan(0);
   expect(shutter()?.getAttribute('aria-disabled')).toBe('true');
   const starts = env.mac.requests.filter(request => request.method === 'POST' && request.path === `${API}/sessions/start`);
-  expect(starts.map(request => request.body)).toEqual([{ from: { kind: 'shop', external_id: P_ID }, open_when_no_fields: true }]);
+  expect(starts.map(request => request.body)).toEqual([{ from: { kind: 'shop', external_id: P_ID } }]);
   expect(starts[0].request).toMatch(/^[0-9a-z]{8}-\d+$/);
 });
 
@@ -110,7 +110,7 @@ test('cr24_c9b_an_opened_start_shows_its_session', async () => {
   const env = await start();
   await searchOak();
   const chair = chairSession();
-  env.mac.answer(`POST ${API}/sessions/start`, 200, { session_id: chair.id, opened: true, fields: [], set_in_use: null, rev: 500, session: chair });
+  env.mac.answer(`POST ${API}/sessions/start`, 200, { session_id: chair.id, page: 'session', measuring: null, rev: 500, session: chair });
   env.mac.view = { session: chair, rev: 500 };
   await click(itemRow('T-200'));
   await advance(0);
@@ -121,37 +121,18 @@ test('cr24_c9b_an_opened_start_shows_its_session', async () => {
   expect(back()?.textContent).toBe('‹ BEY-123');
 });
 
-test('cr24_c9c_the_set_fields_step_writes_and_starts_shooting', async () => {
+test('cr24_c9c_no_set_fields_step_shows_after_a_start', async () => {
+  // DS14 (10I MC-MT15): a start the Mac answers with a page shows that page over the session, never the older step.
   const env = await start();
   await searchOak();
-  env.mac.answer(`POST ${API}/sessions/start`, 200, {
-    session_id: S, opened: false, set_in_use: 'Extensions is 2', rev: 500, session: null,
-    fields: [{ key: EXT, label: 'Extensions', kind: 'integer', choices: [], unit: null, value: 2 }],
-  });
-  env.mac.answer(`POST ${API}/sessions/${S}/fields/${EXT}`, 200, {
-    field: { key: EXT, label: 'Extensions', kind: 'integer', choices: [], unit: null, value: 3 }, set_in_use: null, rev: 501, session: null,
-  });
-  env.mac.view = { session: null, rev: 501 };
+  const chair = chairSession();
+  env.mac.answer(`POST ${API}/sessions/start`, 200, { session_id: chair.id, page: 'session', measuring: null, rev: 500, session: chair });
+  env.mac.view = { session: chair, rev: 500 };
   await click(itemRow('T-100'));
   await advance(0);
-  const step = screen.getByTestId('start-step');
-  expect(within(step).getByText('T-100')).toBeTruthy();
-  expect(within(step).getByText('Oak bench')).toBeTruthy();
-  const fields = step.querySelectorAll('[data-field]');
-  expect(fields).toHaveLength(1);
-  const input = within(step).getByLabelText('Extensions') as HTMLInputElement;
-  expect(input.value).toBe('2');
-  expect(screen.getByTestId('set-in-use').textContent).toBe('Set in use: Extensions is 2');
-  expect(within(step).getByRole('button', { name: 'Start shooting' })).toBeTruthy();
-
-  fireEvent.change(input, { target: { value: '3' } });
-  fireEvent.blur(input);
-  await advance(0);
-  expect(env.mac.posts(`/sessions/${S}/fields/${EXT}`)).toEqual([{ value: 3 }]);
-  expect(screen.getByTestId('set-in-use').textContent).toBe('Set in use: Original');
-
-  await click(within(step).getByRole('button', { name: 'Start shooting' }));
-  expect(env.mac.allPosts().map(([path]) => path)).toEqual(['/sessions/start', `/sessions/${S}/fields/${EXT}`, `/sessions/${S}/open`]);
+  expect(screen.queryByTestId('start-step')).toBeNull();
+  expect(screen.queryByText('Start shooting')).toBeNull();
+  expect(env.mac.allPosts().map(([path]) => path)).toEqual(['/sessions/start']);
 });
 
 // ---- C10: New item (PS9) and a SKU taken meanwhile (PS4) ----
@@ -166,7 +147,7 @@ test('cr24_c10a_new_item_starts_with_the_next_sku_and_a_type', async () => {
   await click(within(sheet).getByRole('radio', { name: 'Lamps' }));
   env.mac.hold();
   await click(within(sheet).getByRole('button', { name: 'Start shooting' }));
-  expect(env.mac.posts('/sessions/start')).toEqual([{ from: { kind: 'new', sku: 'PSM-0502', item_type: 'Lamps', title: 'oak' }, open_when_no_fields: true }]);
+  expect(env.mac.posts('/sessions/start')).toEqual([{ from: { kind: 'new', sku: 'PSM-0502', item_type: 'Lamps', title: 'oak' } }]);
   expect(back()?.textContent).toBe('‹ PSM-0502');
 });
 

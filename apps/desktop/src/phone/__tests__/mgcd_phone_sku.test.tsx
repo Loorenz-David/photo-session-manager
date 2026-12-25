@@ -112,7 +112,7 @@ test('mgcd_c7b_c7c_the_box_is_required_and_its_trimmed_value_is_sent', async () 
   await edit('  MY-1 ');
   env.mac.hold();
   await click(startButton());
-  expect(env.mac.posts('/sessions/start')).toEqual([{ from: { kind: 'new', sku: 'MY-1', title: 'oak', item_type: 'Sofas' }, open_when_no_fields: true }]);
+  expect(env.mac.posts('/sessions/start')).toEqual([{ from: { kind: 'new', sku: 'MY-1', title: 'oak', item_type: 'Sofas' } }]);
 });
 
 test('mgcd_c8a_c8b_the_box_follows_the_type', async () => {
@@ -136,7 +136,7 @@ test('mgcd_c8a_start_posts_the_followed_sku', async () => {
   await choose('Sofas');
   env.mac.hold();
   await click(startButton());
-  expect(env.mac.posts('/sessions/start')).toEqual([{ from: { kind: 'new', sku: 'Sf1-141226', title: 'oak', item_type: 'Sofas' }, open_when_no_fields: true }]);
+  expect(env.mac.posts('/sessions/start')).toEqual([{ from: { kind: 'new', sku: 'Sf1-141226', title: 'oak', item_type: 'Sofas' } }]);
 });
 
 test('mgcd_c8c_a_typed_sku_is_kept', async () => {
@@ -151,7 +151,7 @@ test('mgcd_c8c_a_typed_sku_is_kept', async () => {
   expect(skuBox().value).toBe('MY-3');
   env.mac.hold();
   await click(startButton());
-  expect(env.mac.posts('/sessions/start')).toEqual([{ from: { kind: 'new', sku: 'MY-3', title: 'oak', item_type: 'Sofas' }, open_when_no_fields: true }]);
+  expect(env.mac.posts('/sessions/start')).toEqual([{ from: { kind: 'new', sku: 'MY-3', title: 'oak', item_type: 'Sofas' } }]);
 });
 
 test('mgcd_c8d_only_the_type_chosen_last_is_applied', async () => {
@@ -179,7 +179,6 @@ test('mgcd_c8e_a_manager_hit_without_sku_gets_the_house_sku_of_its_type', async 
   await click(startButton());
   expect(env.mac.posts('/sessions/start')).toEqual([{
     from: { kind: 'supplier', supplier_id: 'itm_5', folded: null, sku: 'Ch1-141226', title: '', item_type: 'Dining Chairs', barcode: 'PSMA-05' },
-    open_when_no_fields: true,
   }]);
 });
 
@@ -193,7 +192,6 @@ test('mgcd_c8f_a_hit_with_its_own_sku_keeps_it', async () => {
   await click(startButton());
   expect(env.mac.posts('/sessions/start')).toEqual([{
     from: { kind: 'supplier', supplier_id: 'itm_1', folded: null, sku: 'PSMT-01', title: '', item_type: 'Sofas', barcode: 'PSMA-01' },
-    open_when_no_fields: true,
   }]);
 });
 

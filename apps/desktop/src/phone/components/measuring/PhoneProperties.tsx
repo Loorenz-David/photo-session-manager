@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { oneFewer, oneMore, propertiesSub } from '@/lib/measuring/words';
+import { OPEN_SESSION, oneFewer, oneMore, propertiesSub, stillNeeded } from '@/lib/measuring/words';
 import { type MeasuringProperties, type MeasuringRun, measuringContinue, measuringField, measuringItemType } from '../../api';
 import { keepProperties, keptProperties, useMeasuringProperties } from '../../query';
 import { TEXT } from '../../state';
@@ -14,6 +14,9 @@ type Field = MeasuringProperties['fields'][number];
  * when it is a length of the guide), the others as the start step draws them. Every change is written at once and
  * shown at once (D31; the Mac's answer replaces it); nothing is required to Continue. With no item type, only the item
  * type choice. "Continue to measure" sits on the bottom gradient.
+ * DS14 (10I MC-MT15, as the Mac's popup, DS13): on a New session run with nothing left to measure (no guide, or every
+ * step filled and none blocking) the last button is Open session, which ends the run (`done`); a refusal names what is
+ * missing ("Still needed: …").
  */
 export function PhoneProperties({ measure, run, notice }: { measure: Measure; run: MeasuringRun; notice: string | null }) {
   const sessionId = run.session_id;
@@ -27,6 +30,7 @@ export function PhoneProperties({ measure, run, notice }: { measure: Measure; ru
     measure.write(sessionId, id => measuringField(measure.token, run.run_id, key, value, id));
   };
   const setType = (type: string) => measure.write(sessionId, id => measuringItemType(measure.token, run.run_id, type, id));
+  const opens = run.origin === 'new_session' && run.empty_count === 0 && run.blocking.length === 0;
 
   return <>
     <div className="pm-properties" data-testid="measuring-properties">
@@ -43,7 +47,10 @@ export function PhoneProperties({ measure, run, notice }: { measure: Measure; ru
     </div>
     <div className="pm-continue-bar">
       {notice !== null && <span className="pm-notice-pill" role="status">{notice}</span>}
-      <button type="button" className="pm-pill" onClick={() => { void measure.act(id => measuringContinue(measure.token, run.run_id, id)); }}>Continue to measure</button>
+      {measure.refused !== null && <span className="pm-notice-pill" role="status">{stillNeeded([measure.refused])}</span>}
+      {opens
+        ? <button type="button" className="pm-pill" onClick={() => measure.lane({ kind: 'done' })}>{OPEN_SESSION}</button>
+        : <button type="button" className="pm-pill" onClick={() => { void measure.act(id => measuringContinue(measure.token, run.run_id, id)); }}>Continue to measure</button>}
     </div>
   </>;
 }

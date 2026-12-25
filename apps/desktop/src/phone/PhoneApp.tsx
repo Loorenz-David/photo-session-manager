@@ -2,9 +2,9 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
-  ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, type FieldView, finishSession, focus, focusClear, forgetToken, hello, leaveSession, movePhoto,
-  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, plateArm, plateCancel, quickUrl, resetComposition, retake, saveComposition, type SessionRow, setCurrent, setField, type StartFrom,
-  type Started, startSession, takeToken, Unpaired,
+  ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, finishSession, focus, focusClear, forgetToken, hello, leaveSession, movePhoto,
+  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, plateArm, plateCancel, quickUrl, resetComposition, retake, saveComposition, type SequenceAnswer, sessionSequence,
+  type SessionRow, setCurrent, type StartFrom, type Started, startSession, takeToken, Unpaired,
 } from './api';
 import { type Drop, nextPhoto, type SwipeAction } from './arrange';
 import { ConfirmSheet } from './components/ConfirmSheet';
@@ -20,7 +20,6 @@ import { type CloseTo, PropertiesPage } from './components/PropertiesPage';
 import { ReframeEditor, type ReframeResult } from './components/ReframeEditor';
 import { SessionsScreen } from './components/SessionsScreen';
 import { Stage } from './components/Stage';
-import { StartStep } from './components/StartStep';
 import { Toast } from './components/Toast';
 import { isRotated, type Point } from './geometry';
 import { buzz, DRAG, HAPTIC } from './gestures';
@@ -79,14 +78,16 @@ function post(token: string, action: PhoneAction, id: string, at: number) {
     case 'open': return openSession(token, action.session_id, id);
     case 'leave': return leaveSession(token, action.session_id, id);
     case 'finish': return finishSession(token, action.session_id, id);
-    // CR24 SX9, SX10: starting a session and the set fields (on the one lane, PS3).
+    // CR24 SX9: starting a session (on the one lane, PS3).
     case 'start': return startSession(token, action.from, id);
-    case 'field': return setField(token, action.session_id, action.key, action.value, id);
   }
 }
 
-/** CR24 PS10: the set-fields step of a session started and not opened (the item's SKU and title, its set fields). */
-type StepState = { session_id: number; sku: string; title: string; fields: FieldView[]; set_in_use: string | null };
+/**
+ * DS14 (10I MC-MT15, MC-MT20): the sequence's measuring page: the session it measures and the run the Mac armed for it
+ * (this phone views it already). `null` while the page shows for the drawer's Fill item properties (it joins at open).
+ */
+type SequenceRun = { session_id: number; run_id: number };
 
 /**
  * The Shoot Companion (book 10J §The phone design): the phone follows the Mac's active session
@@ -232,7 +233,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         const captureId = lane ? (answer as { capture_id?: string }).capture_id : undefined;
         if (captureId !== undefined) return accepted.current(id, captureId);
         clearBound(id);
-        // CR24 PS9, PS10: a start's answer moves the target (or shows the step); a field's replaces the set in use.
+        // CR24 PS9, DS14: a start's answer moves the target and opens the sequence's page.
         sessionAnswer.current(entry, answer);
         if (isPending(id)) dispatch({ type: 'pending-answered', request_id: id, rev: answer.rev ?? null });
       }, { sessionless: lane });
@@ -345,25 +346,24 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   };
 
   /**
-   * CR24 PS9, PS10: what a `start` or a `field` answer changes: a start is marked with its session (the target follows,
-   * PS2) and, when the Mac did not open it, the set-fields step shows; a field's answer is the field and the set in use.
+   * CR24 PS9, DS14 (10I MC-MT15): a `start`'s answer: it is marked with its session (the target follows, PS2: the session
+   * opens) and the sequence goes on to the page it names, Properties or Dimensions, over that session (`session`: none).
    */
-  const [step, setStep] = useState<StepState | null>(null);
+  const [sequence, setSequence] = useState<SequenceRun | null>(null);
   const sessionAnswer = useRef<(entry: PendingAction, answer: unknown) => void>(() => undefined);
   sessionAnswer.current = (entry, answer) => {
-    const action = entry.action;
-    if (action.kind === 'start') {
-      const started = answer as Started;
-      dispatch({ type: 'pending-started', request_id: entry.request_id, session_id: started.session_id, opened: started.opened });
-      if (!started.opened) setStep({ session_id: started.session_id, sku: action.sku, title: action.title, fields: started.fields ?? [], set_in_use: started.set_in_use ?? null });
-    } else if (action.kind === 'field') {
-      const set = answer as { field?: FieldView; set_in_use?: string | null };
-      setStep(now => (now === null || now.session_id !== action.session_id ? now : {
-        ...now,
-        fields: set.field ? now.fields.map(field => (field.key === set.field!.key ? set.field! : field)) : now.fields,
-        set_in_use: set.set_in_use ?? null,
-      }));
-    }
+    if (entry.action.kind !== 'start') return;
+    const started = answer as Started;
+    dispatch({ type: 'pending-started', request_id: entry.request_id, session_id: started.session_id });
+    goOn(started.session_id, started);
+  };
+  /** DS14 (MC-MT15, MC-MT20): a sequence's answer: its run kept (both screens show it) and its page opened; `session`: none. */
+  const goOn = (session_id: number, answer: Partial<SequenceAnswer>) => {
+    const run = answer.measuring?.run ?? null;
+    if (answer.page === 'session' || answer.page === undefined || run === null) return;
+    keepMeasuring(answer.measuring);
+    setSequence({ session_id, run_id: run.run_id });
+    dispatch({ type: 'props', open: true });
   };
 
   /** CR23 PS3: a session action: shown at once (the target, PS2) and queued on the one lane, after what was made before. */
@@ -793,37 +793,35 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   };
   // ---- MT4 (book 10I §The phone): the Fill item properties page measures when the Mac has the `measuring` feature ----
   const measuringOn = state.hello?.features.includes('measuring') ?? false;
-  /** MC-MT6: back (or a run that ended elsewhere) → the item drawer; Done → the session's photos. */
+  /** MC-MT6: a run that ended elsewhere → the item drawer; Done, Open session and (DS14) ‹ → the session's photos. */
   const closeMeasuring = useCallback((to: CloseTo) => {
+    setSequence(null);
     dispatch({ type: 'props', open: false });
     if (to === 'photos') dispatch({ type: 'menu', open: false });
   }, []);
+  /**
+   * DS14 (10I MC-MT20): the drawer's "Dimensions to take": one `POST /sessions/<id>/sequence` (`dimensions_to_take`); its
+   * answer opens the page it names (Dimensions) with the run, over the session. A refusal says why.
+   */
+  const takeDimensions = () => {
+    if (!view) return;
+    buzz(HAPTIC.menu);
+    const session_id = view.id;
+    sync.act(() => sessionSequence(token, session_id, 'dimensions_to_take', nextRequestId()), answer => goOn(session_id, answer)).catch(error => {
+      if (error instanceof Unpaired) return onRemoved();
+      toast(error instanceof ApiError ? refusalNotice(error.code) : TEXT.failed);
+    });
+  };
   // ---- CR24 PS9, PS10: starting a session ----
   const startingOn = sessionsOn && (state.hello?.features.includes('start_session') ?? false);
-  /** PS9: a tap on an item (or New item's Start shooting): `start` on the lane; at once the skeleton with "‹ <SKU>". */
+  /**
+   * PS9: a tap on an item (or New item's Start shooting): `start` on the lane; at once the skeleton with "‹ <SKU>". DS14
+   * (10I MC-MT15): its answer opens the session and the sequence's page (`sessionAnswer`).
+   */
   const start = (from: StartFrom, sku: string, title: string) => {
     buzz(HAPTIC.select);
-    setStep(null);
     actSession({ kind: 'start', session_id: STARTING, from, sku, title });
   };
-  /** PS10: a set field changed: shown at once, sent as a `field` action (the set in use is the Mac's answer). */
-  const changeField = (key: string, value: unknown) => {
-    if (!step) return;
-    setStep({ ...step, fields: step.fields.map(field => (field.key === key ? { ...field, value } : field)) });
-    actSession({ kind: 'field', session_id: step.session_id, key, value });
-  };
-  /** PS10: Start shooting: `open` after the field actions before it. */
-  const startShooting = () => {
-    if (!step) return;
-    buzz(HAPTIC.select);
-    const { session_id, sku } = step;
-    setStep(null);
-    actSession({ kind: 'open', session_id, sku });
-  };
-  // The step belongs to the Sessions screen: any session to go to ends it.
-  useEffect(() => {
-    if (target !== null && step !== null) setStep(null);
-  }, [target, step]);
   const backSku = away && target !== null ? awayView?.item.sku ?? targetSku(target, state.pending) ?? '' : view?.item.sku ?? '';
   // CR24: while a start has no answer there is no session to leave (‹ does nothing until it has).
   const back = sessionsOn && target !== null ? { sku: backSku, onBack: () => (target === STARTING ? undefined : leave(target)) } : null;
@@ -871,12 +869,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     // PS2, PS5: no session to go to: the Sessions screen replaces the stage, the dock and the control bar.
     return <div className="ph-app">
       <div className="ph-safe-top" />
-      {step !== null
-        ? <StartStep key={step.session_id} sku={step.sku} title={step.title} fields={step.fields} setInUse={step.set_in_use}
-          onField={changeField} onStart={startShooting} onBack={() => setStep(null)} />
-        : <SessionsScreen token={token} stamp={sessionsStamp} box={searchBox} onOpen={open} starting={startingOn} onStart={start} onNotice={toast} onError={error => {
-          if (error instanceof Unpaired) onRemoved();
-        }} />}
+      <SessionsScreen token={token} stamp={sessionsStamp} box={searchBox} onOpen={open} starting={startingOn} onStart={start} onNotice={toast} onError={error => {
+        if (error instanceof Unpaired) onRemoved();
+      }} />
       <Toast toast={state.toast} />
     </div>;
   }
@@ -926,6 +921,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         leave(view.id);
       } } : null}
       widePlate={widePlate}
+      toTake={measuringOn ? view.dimensions_to_take ?? [] : []} onDimensionsToTake={takeDimensions}
       onClose={() => dispatch({ type: 'menu', open: false })} onProperties={() => {
         buzz(HAPTIC.menu);
         dispatch({ type: 'props', open: true });
@@ -936,8 +932,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       if (confirming.dropped) drop(confirming.photo_id, { kind: 'to_main' });
       else if (subject?.image.photo_id === confirming.photo_id) swipe('main');
     }} />
-    {state.propsOpen && (!measuringOn || view) && <PropertiesPage onBack={() => dispatch({ type: 'props', open: false })}
-      measuring={measuringOn && view ? { token, sessionId: view.id, stamp: socketOpens, onNotice: toast, onClose: closeMeasuring } : null} />}
+    {state.propsOpen && (sequence !== null || !measuringOn || view) && <PropertiesPage key={sequence?.run_id ?? 'drawer'} onBack={() => dispatch({ type: 'props', open: false })}
+      measuring={sequence !== null ? { token, sessionId: sequence.session_id, run: sequence.run_id, stamp: socketOpens, onNotice: toast, onClose: closeMeasuring }
+        : measuringOn && view ? { token, sessionId: view.id, stamp: socketOpens, onNotice: toast, onClose: closeMeasuring } : null} />}
     <ConnectingOverlay connected={isConnected} macName={state.hello?.mac_name ?? null} itemName={view?.item.name ?? null} />
   </div>;
 }

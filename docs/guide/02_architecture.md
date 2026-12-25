@@ -1177,9 +1177,9 @@ action already told the tracker (`tell_the_mac` → `work.target(…, Cause::Pho
 their answers unchanged) and the phone's `start`, `fields`, `set_field`. `start(from)`: a shop product → `adopt` (its
 values read before the answer); a Mac item (remote → `remote_item`; a linked one reads the shop first when its type has
 rule keys, else in a background thread after the answer); a new item → `create_item` (title = the trimmed text or the
-SKU, no barcode; a taken SKU → 409 `sku_collision`). Then the item's session (reused). No set field and
-`open_when_no_fields` → `open`'s checks and switch, `PhoneOpenedSession` → `opened: true`; else `opened: false` with the
-fields and `set_in_use` and nothing switched. **Set fields** = the type's rule keys, in order, that the item's form has
+SKU, no barcode; a taken SKU → 409 `sku_collision`). Then the item's session (reused) and the sequence (DS12, DS14:
+the session becomes the active one, `PhoneOpenedSession`; the answer is `{session_id, page, measuring}`; the older page's
+`open_when_no_fields` and its `opened` / `fields` / `set_in_use` answer went). **Set fields** = the type's rule keys, in order, that the item's form has
 (as the Mac's properties step picks them), each a `FieldView` (`kind` folded from `kindOf`: choice, choices, boolean,
 integer, decimal, text, else other); `set_in_use` = the effective template's `rule_name` (RU1). `set_field` writes as
 the Mac's step (`set_value` Human, or `clear` for `null`), refuses a key that is not a set field (`invalid_value`), and
@@ -3136,7 +3136,7 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   /items/search/shop?q=` → `{items}` (shop products not yet linked: `{kind: "shop", external_id, …}`; by SKU, title or
   exact barcode, SH5), `GET /items/new` → `{sku, types, types_failed}` (the no-type SKU; `types: []`, `types_failed: true`
   without a shop or on its error), `GET /items/sku?item_type=` → `{sku}` (the type's house proposal), `GET /sessions/{id}/fields` → `{fields, set_in_use}`, and two action POSTs through
-  `action_by`: `/sessions/start {from, open_when_no_fields}` → `{session_id, opened, fields, set_in_use, page, measuring}` (DS12, "New session's sequence") + `rev`,
+  `action_by`: `/sessions/start {from}` → `{session_id, page, measuring}` (DS12, DS14, "New session's sequence") + `rev`,
   `session`, and `/sessions/{id}/fields/{key} {value}` → `{field, set_in_use}` + `rev`, `session`. `wire::error_code`
   maps `SkuCollision` / `SkuInShop` → 409 `sku_collision`; `wire::content_type` serves `.wasm` as `application/wasm`
   (the barcode decoder's file under `/assets/`).
@@ -3165,9 +3165,11 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   `proposeSku` (`GET /items/sku?item_type=`) once the type is unchanged for `SKU_FOLLOW_MS` (250 ms), applies only the
   latest answer and keeps the box on a failed or malformed one; Start sends the box's trimmed value. A tap is a `start` session action on the one lane (`predict.ts::SessionAction`
   `start`, `session_id` `STARTING` until answered): `targetOf` gives `STARTING` (the skeleton with "‹ <SKU>"; ‹ does
-  nothing until the answer), then the answer's session when the Mac opened it, or none and `StartStep` (the set
-  fields by kind, "Set in use: …", Start shooting = `open` on the lane after the `field` actions; a `field` answer
-  replaces the set in use). A refused start drops with the later session actions (`sku_collision` → "That SKU is taken.
+  nothing until the answer), then the answer's session. **DS14 (10I MC-MT15):** `PhoneApp`'s `sessionAnswer` → `goOn`
+  keeps the answer's snapshot (`keepMeasuring`) and, for `page` `properties` / `dimensions`, opens the measuring page
+  (`PropertiesPage`) over the session with `run` = the answered run (it does not call `measuring/open`: the sequence
+  attached this phone's view); `session` opens nothing more. (The set-fields step `StartStep`, the `field` action and
+  `sessionFields` / `setField` went.) A refused start drops with the later session actions (`sku_collision` → "That SKU is taken.
   Try again."). **The scan (PS11):** the box's right-end button opens `<input type="file" accept="image/*"
   capture="environment">` (the page is plain HTTP, no live camera stream); `phone/barcode.ts::loadDecoder` imports
   `zxing-wasm/reader` and its `.wasm` (`?url`) at the first scan only, points `locateFile` at the bundled file (never
@@ -3595,8 +3597,14 @@ lock. `dimensions_to_take` always opens Dimensions. A run already open for the i
   `features/workspace/DimensionsToTake.tsx` sits in the photo panel's header (`PhotoPanel.tsx`): it follows the kept
   `sessionView(s).dimensions_to_take` (no read of its own), shows while it is not empty, and calls
   `sessionSequenceBegin(s, 'dimensions_to_take')`, keeping the snapshot as above.
-- **Until DS14** the phone page asks `/sessions/start` with `open_when_no_fields: true` and gets the older answer
-  (`start_for_the_older_page`): `opened`, `fields`, the page the sequence would open and no run.
+- **The phone's screens (DS14).** The same words (`lib/measuring/words.ts`) and the same rules on `PhoneDimensions` (last
+  button `lastButton(run.origin)`, disabled with `stillNeeded(run.blocking)` on a `new_session` run, "Required" on the
+  row and the card) and `PhoneProperties` (Open session = `done` on the run's lane when `new_session`, `empty_count` 0,
+  no blocking). A `values_missing` refusal of `done` keeps the page and shows the names (the wire's `message`, read
+  through `ApiError.text`) until the next snapshot (state in `PropertiesPage`'s `MeasuringPage`). ‹ on either page leaves
+  the run (`measuring/leave`) and closes to the session's photos. `ItemDrawer`'s measuring row follows the feed's
+  `dimensions_to_take`: while not empty it reads "Dimensions to take" (dot, `title` "Still needed: …") and posts
+  `/sessions/{id}/sequence {from: dimensions_to_take}` (`sync.act`), whose answer opens the page like a start's.
 
 **Opening page, the item's drawing, drawings refresh, run ids (UCf, 10I §Corrections 11–13).** Only arming reads the
 page: `MeasureCtx.needs_properties` (was `has_properties`) is the closure `with_ctx` builds over

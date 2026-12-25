@@ -8,7 +8,7 @@ depends_on: [DS13_sequence_on_mac]
 ---
 # DS14 — The sequence on the phone (book `10I` rules 17, 18, 21; MC-MT15, MC-MT19, MC-MT20)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | opus | implement r1: New session on the phone goes on into Properties/Dimensions, Open session held by required values, ‹ opens the session, Dimensions to take in the item drawer; old `sessions/start` answer and Start shooting step removed; 7 rows tested; suite green but the known camera modules (158/158 alone), clippy, fmt, typecheck, npm test (1 known p33 timing flake, 7/7 alone).
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS13_sequence_on_mac.md` reads APPROVED.)
 
@@ -73,3 +73,23 @@ session-creation commands").
 - Every new export of `api.ts` gets its `PHONE_CLASSES` entry.
 
 ## Review log
+
+### 2026-12-25 — implement r1 (Claude Opus 5.5)
+- **Built.** `sessions/start` answers `{session_id, page, measuring}` only (the older page's `open_when_no_fields`,
+  `start_for_the_older_page` and `opened` / `fields` / `set_in_use` went, in `session_actions.rs`, `phone/routes.rs`,
+  `phone/wire.rs`). On the phone, `PhoneApp`'s start answer keeps the run and opens `PropertiesPage` over the session on the
+  page named (no `measuring/open`: the sequence attached the phone already); `session` opens the camera view. `StartStep`,
+  the `field` action, `sessionFields` / `setField` and their CSS went. `PhoneDimensions`: last button `lastButton(origin)`,
+  disabled with "Still needed: <names>" on a `new_session` run, "Required" on rows and the card; `PhoneProperties` ends in
+  Open session (`done`) on a `new_session` run with nothing empty or blocking; a `values_missing` refusal keeps the page with
+  the names. ‹ on either page leaves the run and opens the session. The item drawer's measuring row reads "Dimensions to
+  take" (dot) while the feed lists any and posts `/sessions/{id}/sequence {from: dimensions_to_take}`. Guide updated.
+- **Assumptions.** ‹ leaves to the session for drawer-opened runs too (the plan: "on any page"); the refusal's names come
+  from the wire's `message` ("Still needed: …"); the New item sheet keeps its "Start shooting" button; the row shows both the
+  dot and the words; the tests use the phone's fake-Mac harness (real `api.ts`) as the existing phone tests do.
+- **Deviations.** Outside the listed files: `phone/predict.ts` (the `field` action and `opened` went), `phone/wire.rs`
+  (`StartBody`), and the callers of `start` / tests asserting the flag: `cr25_rule_units.rs`, `cr28_kept_views.rs`,
+  `manager/mg6_phone.rs`, `mg8_phone_manager.test.tsx`, `mgcd_phone_sku.test.tsx`, `cr30_read_guard.test.ts`;
+  `cr34_list_step.test.tsx` deleted with `StartStep`.
+- **Re-derivations.** `cr24_phone_start` C2(a)–(d), C3(a); `cr24_start_session` C9(a)–(c), C10(a); `mt4_properties` C1(b),
+  C4(b); and the deviations' files: old and new outcomes in the handoff.

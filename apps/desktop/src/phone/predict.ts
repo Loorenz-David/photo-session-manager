@@ -49,19 +49,17 @@ export type SessionAction =
   | { kind: 'leave'; session_id: number }
   | { kind: 'finish'; session_id: number }
   /**
-   * CR24 PS9: a session started for `from` (`sku` for "‹ <SKU>" at the tap, `title` for the set-fields step). `session_id` is `STARTING` (no session
-   * yet); `started` is the answer's (its session, and whether the Mac opened it) once answered (PS2).
+   * CR24 PS9: a session started for `from` (`sku` for "‹ <SKU>" at the tap). `session_id` is `STARTING` (no session yet);
+   * `started` is the answer's session once answered (PS2; DS14, 10I MC-MT15: every start opens its session).
    */
-  | { kind: 'start'; session_id: number; from: StartFrom; sku: string; title: string; started?: { session_id: number; opened: boolean } }
-  /** CR24 PS10: a set field of the step's session written (`value` `null` clears it). */
-  | { kind: 'field'; session_id: number; key: string; value: unknown };
+  | { kind: 'start'; session_id: number; from: StartFrom; sku: string; title: string; started?: { session_id: number } };
 
 /** CR24 PS2: the `session_id` of a `start` before its answer (no session id is negative). */
 export const STARTING = -1;
 
 /** CR23 PS3: `action` is a session action. */
 export const isSessionAction = (action: PhoneAction): action is SessionAction =>
-  action.kind === 'open' || action.kind === 'leave' || action.kind === 'finish' || action.kind === 'start' || action.kind === 'field';
+  action.kind === 'open' || action.kind === 'leave' || action.kind === 'finish' || action.kind === 'start';
 
 /**
  * PL1: an action made on the phone and not yet in the Mac's view: its request id (PL4), whether it
@@ -227,7 +225,6 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
     case 'leave':
     case 'finish':
     case 'start':
-    case 'field':
       // CR23 PS3: a session action changes the target, not the view (never refused here).
       return { view };
   }

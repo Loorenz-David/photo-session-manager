@@ -1,6 +1,6 @@
 import { type MutableRefObject, useEffect, useRef, useState } from 'react';
 import { MAX_COUNT, typedNumber } from '@/lib/measuring/run';
-import { countQuestion, INVALID_NUMBER, oneFewer, oneMore, withUnit } from '@/lib/measuring/words';
+import { countQuestion, INVALID_NUMBER, oneFewer, oneMore, REQUIRED, withUnit } from '@/lib/measuring/words';
 import type { MeasuringRun, MeasuringStep } from '../../api';
 import type { Measure } from '../PropertiesPage';
 
@@ -73,7 +73,7 @@ export function PhoneCard({ measure, run, step, entry, n, total, typed, notice, 
     <div className="pm-card-top">
       <div className="pm-card-names">
         <div className="pm-caps">{n} of {total}</div>
-        <div className="pm-card-name">{name}</div>
+        <div className="pm-card-name">{name}{step.required && <span className="pm-required"> {REQUIRED}</span>}</div>
       </div>
       {!asking && (editing
         ? <input className="pm-card-input" aria-label="Type a value in cm" placeholder="cm" inputMode="decimal" autoComplete="off" spellCheck={false} autoFocus

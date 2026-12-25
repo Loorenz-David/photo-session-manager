@@ -8,8 +8,13 @@
 //! "Lamps", no rules) adopted with no session; a local item L (`PSM-0500`, with its session); the
 //! settings' SKU prefix `PSM` and the shop as the integration; a paired phone; no active session.
 //! Tests that switch the active session or read the log run in their own process (A10, P70).
+//!
+//! DS14·C7 (book 10I MC-MT15): `sessions/start` answers the sequence's page and run (the older
+//! page's `open_when_no_fields` and its answer went): [`measured`] adds a Dimension guide (Width)
+//! to "Tables" and binds a measuring runtime to the phone's server.
 use std::sync::{Arc, Mutex};
 
+use psm_core::services::dimension_guide::DimensionGuideService;
 use psm_core::{
     domain::{
         attribute::{AttributeGroup, CoreType, Definition, Provenance, Value},
@@ -23,7 +28,7 @@ use psm_core::{
 };
 use psm_infra::imaging::ImageOpsImpl;
 use psm_integrations::item_pick;
-use psm_testkit::{TestApp, isolation::in_own_process, phone::TestPhone};
+use psm_testkit::{TestApp, isolation::in_own_process, phone::TestPhone, tape::TestTape};
 use serde_json::{Value as Json, json};
 
 const SHOP: &str = "shopify";
@@ -241,6 +246,37 @@ fn tables_with_set(a: &TestApp) {
         .unwrap();
 }
 
+/// DS14·C7: the guide of "Tables" (Width, a decimal of the shop, never measured).
+const WIDTH: &str = "custom.width";
+
+/// [`fixture`] with "Tables" measured by a guide (Width) and a measuring runtime on the phone's
+/// server; the tape is kept alive with the fixture.
+fn measured() -> (Fx, TestTape) {
+    let f = fixture();
+    f.a.attributes(Some(SHOP))
+        .import_definitions(
+            SHOP,
+            vec![Definition {
+                integration: SHOP.into(),
+                key: WIDTH.into(),
+                label: "Width".into(),
+                core_type: CoreType::Decimal,
+                choices: vec![],
+                validations: json!({}),
+                group: AttributeGroup::Details,
+                description: None,
+                writable: true,
+            }],
+        )
+        .unwrap();
+    DimensionGuideService::new(f.a.store())
+        .dimension_add("Tables", WIDTH)
+        .unwrap();
+    let t = TestTape::start(&f.a);
+    f.phone.server.set_measuring(t.runtime.clone());
+    (f, t)
+}
+
 fn fixture() -> Fx {
     let a = TestApp::with_fake_shop().unwrap();
     ext_definition(&a);
@@ -315,11 +351,11 @@ fn steps(a: &TestApp, s: i64) -> usize {
         .map_or(0, |l| l.undo.len())
 }
 
-/// The start of C2(a): P from the shop, the step's answer.
+/// The start of C2(a): P from the shop.
 fn start_p(f: &Fx, request: &str) -> Resp {
     f.post(
         "/api/phone/v1/sessions/start",
-        json!({"from": {"kind": "shop", "external_id": f.p}, "open_when_no_fields": true}),
+        json!({"from": {"kind": "shop", "external_id": f.p}}),
         Some(request),
     )
 }
@@ -408,16 +444,17 @@ fn cr24_c1c_a_shop_product_is_found_by_its_barcode() {
 
 // ---- CR24·C2: start (SX9) ----
 
+/// DS14 re-derivation (10I MC-MT15: the phone's "Start shooting" step is replaced by the
+/// sequence): the start no longer stops at the set fields; P's set field holds the shop's 2, so
+/// nothing is asked and its session opens (`page` `session`, no run: no guide, no runtime).
 #[test]
-fn cr24_c2a_a_shop_product_with_a_set_field_shows_the_step() {
+fn cr24_c2a_a_shop_product_with_its_set_field_filled_opens() {
     let f = fixture();
     let r = start_p(&f, "p-1");
     assert_eq!(r.status, 200, "{}", r.json());
     let body = r.json();
-    assert_eq!(body["opened"], json!(false));
-    assert_eq!(body["fields"], json!([ext_field(json!(2))]));
-    assert_eq!(body["set_in_use"], json!("Extensions is 2"));
-    // DS12: the older page's start names the sequence's page (all is filled) and arms no run.
+    assert_eq!(body["opened"], Json::Null, "the older answer went");
+    assert_eq!(body["fields"], Json::Null);
     assert_eq!(body["page"], json!("session"));
     assert_eq!(body["measuring"], Json::Null);
     let item = f.p_item();
@@ -430,8 +467,8 @@ fn cr24_c2a_a_shop_product_with_a_set_field_shows_the_step() {
         f.p
     );
     assert_eq!(body["session_id"], json!(f.p_session()));
-    assert_eq!(f.active(), None);
-    assert!(f.phone_events().is_empty());
+    assert_eq!(f.active(), Some(f.p_session()));
+    assert_eq!(f.phone_events(), vec![Some(f.p_session())]);
 }
 
 #[test]
@@ -443,12 +480,12 @@ fn cr24_c2b_a_mac_item_without_fields_opens_at_once() {
             let f = fixture();
             let r = f.post(
                 "/api/phone/v1/sessions/start",
-                json!({"from": {"kind": "item", "item_id": f.q}, "open_when_no_fields": true}),
+                json!({"from": {"kind": "item", "item_id": f.q}}),
                 Some("p-2"),
             );
             assert_eq!(r.status, 200, "{}", r.json());
             let q_session = f.a.store().session_for_item(f.q).unwrap().unwrap();
-            assert_eq!(r.json()["opened"], json!(true));
+            assert_eq!(r.json()["page"], json!("session"));
             assert_eq!(f.active(), Some(q_session));
             assert_eq!(r.json()["session"]["id"], json!(q_session));
             assert_eq!(f.phone_events(), vec![Some(q_session)]);
@@ -464,12 +501,12 @@ fn cr24_c2c_a_new_item_sent_twice_is_made_once() {
         || {
             let f = fixture();
             let body = json!({"from": {"kind": "new", "sku": "PSM-0501", "title": "",
-                "item_type": "Lamps"}, "open_when_no_fields": true});
+                "item_type": "Lamps"}});
             let first = f.post("/api/phone/v1/sessions/start", body.clone(), Some("p-9"));
             let second = f.post("/api/phone/v1/sessions/start", body, Some("p-9"));
             for r in [&first, &second] {
                 assert_eq!(r.status, 200, "{}", r.json());
-                assert_eq!(r.json()["opened"], json!(true));
+                assert_eq!(r.json()["page"], json!("session"));
             }
             let made: Vec<_> = all_items(&f.a)
                 .into_iter()
@@ -493,8 +530,7 @@ fn cr24_c2d_a_taken_sku_is_a_collision_and_nothing_is_made() {
     let before = f.counts();
     let r = f.post(
         "/api/phone/v1/sessions/start",
-        json!({"from": {"kind": "new", "sku": "PSM-0500", "title": "", "item_type": "Lamps"},
-            "open_when_no_fields": true}),
+        json!({"from": {"kind": "new", "sku": "PSM-0500", "title": "", "item_type": "Lamps"}}),
         Some("p-3"),
     );
     assert_eq!(r.status, 409);
@@ -502,17 +538,90 @@ fn cr24_c2d_a_taken_sku_is_a_collision_and_nothing_is_made() {
     assert_eq!(f.counts(), before);
 }
 
+// ---- DS14·C7: the start answers the sequence's page and run (10I MC-MT15) ----
+
+/// The phone's start for P (a shop product of type "Tables", Width never measured).
+#[test]
+fn ds14_c7a_a_start_for_an_item_answers_its_page_and_run() {
+    let (f, _t) = measured();
+    let r = start_p(&f, "p-7");
+    assert_eq!(r.status, 200, "{}", r.json());
+    let body = r.json();
+    let session = f.p_session();
+    assert_eq!(body["session_id"], json!(session));
+    assert_eq!(body["page"], json!("dimensions"));
+    let run = &body["measuring"]["run"];
+    assert_eq!(run["session_id"], json!(session));
+    assert_eq!(run["page"], json!("dimensions"));
+    assert_eq!(run["origin"], json!("new_session"));
+    assert_eq!(run["views"]["phones"].as_array().unwrap().len(), 1, "{run}");
+    assert_eq!(f.active(), Some(session));
+}
+
+/// L already has its session: the start opens that one, and makes no second.
+#[test]
+fn ds14_c7b_a_start_for_an_existing_sessions_item_opens_that_session() {
+    let (f, _t) = measured();
+    let l_item =
+        f.a.store()
+            .session(f.l_session)
+            .unwrap()
+            .session
+            .item_id
+            .unwrap();
+    let before = f.counts();
+    let r = f.post(
+        "/api/phone/v1/sessions/start",
+        json!({"from": {"kind": "item", "item_id": l_item}}),
+        Some("p-8"),
+    );
+    assert_eq!(r.status, 200, "{}", r.json());
+    let body = r.json();
+    assert_eq!(body["session_id"], json!(f.l_session));
+    assert_eq!(f.counts(), before, "no second session");
+    assert_eq!(body["page"], json!("dimensions"));
+    assert_eq!(body["measuring"]["run"]["session_id"], json!(f.l_session));
+    assert_eq!(f.active(), Some(f.l_session));
+}
+
+/// A remote item's session is refused as today: nothing opens, no run.
+#[test]
+fn ds14_c7c_a_start_for_a_remote_item_is_refused_as_today() {
+    let (f, t) = measured();
+    let remote = crate::h3_bring_back::adopted(&f.a, "PSM-REMOTE", &["r-m1"], &[]).session;
+    f.a.remote().ensure_record(remote).unwrap();
+    let item =
+        f.a.store()
+            .session(remote)
+            .unwrap()
+            .session
+            .item_id
+            .unwrap();
+    f.a.events.0.lock().unwrap().clear();
+    let r = f.post(
+        "/api/phone/v1/sessions/start",
+        json!({"from": {"kind": "item", "item_id": item}}),
+        Some("p-9"),
+    );
+    assert_eq!((r.status, r.code().as_str()), (409, "remote_item"));
+    assert_eq!(f.active(), None);
+    assert!(f.phone_events().is_empty());
+    assert!(t.runtime.snapshot().run.is_none());
+}
+
 // ---- CR24·C3: the set fields (SX10) ----
 
+/// DS14 re-derivation: the start's answer no longer carries the fields (the step that showed them
+/// went); the session's fields read as the older answer gave them.
 #[test]
-fn cr24_c3a_the_fields_read_as_the_start_answered() {
+fn cr24_c3a_the_fields_read_after_the_start() {
     let f = fixture();
-    let started = start_p(&f, "p-1").json();
+    start_p(&f, "p-1");
     let r = f.get(&format!("/api/phone/v1/sessions/{}/fields", f.p_session()));
     assert_eq!(r.status, 200);
     assert_eq!(
         r.json(),
-        json!({"fields": started["fields"], "set_in_use": started["set_in_use"]})
+        json!({"fields": [ext_field(json!(2))], "set_in_use": "Extensions is 2"})
     );
 }
 

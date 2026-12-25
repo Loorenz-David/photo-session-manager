@@ -16,7 +16,10 @@ import { PhoneProperties } from './measuring/PhoneProperties';
 import { TapeDrawer } from './measuring/TapeDrawer';
 import './measuring/measuring.css';
 
-/** Where the page closes to: the item drawer (back, or the run ended elsewhere) or the session's photos (Done). */
+/**
+ * Where the page closes to: the item drawer (the run ended elsewhere, or could not be joined) or the session's photos
+ * (Done / Open session, and DS14: ‹ on any page, 10I MC-MT15 "Leaving with ‹ … at any page opens the session").
+ */
 export type CloseTo = 'drawer' | 'photos';
 
 /** MT4: the measuring page's facts from the app (the Mac has the `measuring` feature). */
@@ -24,6 +27,11 @@ export type MeasuringPageProps = {
   token: string;
   /** The session the page measures (the phone follows the Mac's open session, 10J LV-D18). */
   sessionId: number;
+  /**
+   * DS14 (10I MC-MT15, MC-MT20): the run the sequence armed and this phone already views (`sessions/start`,
+   * `sessions/<id>/sequence`); the page shows it without asking to join. Absent: the page joins at open (`measuring/open`).
+   */
+  run?: number | null;
   /** Counts the socket's opens: each new one reads the snapshot and the tape again (MC-MT11). */
   stamp: number;
   /** A notice in the phone's toast. */
@@ -43,7 +51,22 @@ export type Measure = {
   lane: (action: RunAction) => void;
   /** A Properties write of session `s` with its own request id; its answer is kept (a refusal reads the page again). */
   write: (s: number, call: (requestId: string) => Promise<PropertiesAnswer>) => void;
+  /** DS14 (MC-MT19): the names of an Open session the Mac refused (`values_missing`), until the next snapshot; else `null`. */
+  refused: string | null;
 };
+
+/** DS14: ‹ on the measuring page opens the session (10I MC-MT15). */
+export const BACK_TO_SESSION = 'Back to the session';
+
+/**
+ * DS14 (10I MC-MT19): the names a refused Open session gives (`values_missing`; the Mac's sentence is `stillNeeded`'s,
+ * "Still needed: <names>"), or `null` for any other refusal.
+ */
+function missingNames(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.code !== 'values_missing') return null;
+  const names = error.text.replace(/^Still needed:\s*/, '').trim();
+  return names === '' ? null : names;
+}
 
 /** RQ1: this page's request ids for the measuring actions (one per action). */
 const nextId = requestIds();
@@ -102,10 +125,10 @@ export function PropertiesPage({ measuring, onBack }: { measuring: MeasuringPage
  * is no longer the snapshot's: to the session's photos after Done, else to the item drawer. Back on Properties leaves
  * the run (this phone's view detaches; the readings stay). The ⋯ opens the tape drawer.
  */
-function MeasuringPage({ token, sessionId, stamp, onNotice, onClose }: MeasuringPageProps) {
+function MeasuringPage({ token, sessionId, run: armed = null, stamp, onNotice, onClose }: MeasuringPageProps) {
   const snapshot = useMeasuring();
   const tape = useTape();
-  const [joined, setJoined] = useState<number | null>(null);
+  const [joined, setJoined] = useState<number | null>(armed);
   const [menu, setMenu] = useState(false);
   const closed = useRef(false);
   const close = useCallback((to: CloseTo) => {
@@ -114,8 +137,9 @@ function MeasuringPage({ token, sessionId, stamp, onNotice, onClose }: Measuring
     onClose(to);
   }, [onClose]);
 
-  // MC-MT6: attach at open, once. Left before the answer came: the view joined is left at once.
-  const opened = useRef(false);
+  // MC-MT6: attach at open, once (DS14: not for a run the sequence armed, which this phone views already). Left before the
+  // answer came: the view joined is left at once.
+  const opened = useRef(armed !== null);
   const leftEarly = useRef(false);
   useEffect(() => {
     if (opened.current) return;
@@ -147,6 +171,14 @@ function MeasuringPage({ token, sessionId, stamp, onNotice, onClose }: Measuring
     close(snapshot.closed?.run_id === joined && snapshot.closed.why === 'done' ? 'photos' : 'drawer');
   }, [snapshot, joined, close]);
 
+  // DS14 (10I MC-MT19): an Open session the Mac refused (`values_missing`): the page stays and names what is missing (the
+  // Mac's sentence), until the next snapshot.
+  const rev = snapshot?.rev ?? 0;
+  const revNow = useRef(rev);
+  revNow.current = rev;
+  const [refusal, setRefusal] = useState<{ rev: number; names: string } | null>(null);
+  const refused = refusal !== null && refusal.rev === rev ? refusal.names : null;
+
   const act = useCallback<Measure['act']>(async call => {
     try {
       keepMeasuring((await call(nextId())).measuring);
@@ -177,35 +209,34 @@ function MeasuringPage({ token, sessionId, stamp, onNotice, onClose }: Measuring
     keep: answer => { keepMeasuring(answer); },
     refused: (action, error) => {
       const code = error instanceof ApiError ? error.code : 'failed';
+      const names = action.kind === 'done' ? missingNames(error) : null;
       // A typed value's refusal for its number is said in the card's notice slot.
       if (code === 'invalid_number' && action.kind === 'type') flash.current(INVALID_NUMBER);
+      else if (names !== null) setRefusal({ rev: revNow.current, names });
       else onNotice(refusalText(code));
       void readMeasuring(token).catch(() => undefined);
     },
   }), [token, joined, onNotice]);
   const { shown: run, act: lane } = useRunLane(stored, transport);
-  const measure: Measure = { token, act, lane, write };
+  const measure: Measure = { token, act, lane, write, refused };
 
   const notice = useNotice(run?.notice);
   flash.current = notice.flash;
   const onDimensions = run?.page === 'dimensions';
   const [confirm, setConfirm] = useState(false);
+  // DS14 (10I MC-MT15, MC-MT19 "Closing"): ‹ on any page leaves the run (this phone's view detaches, never refused; every
+  // value written stays) and opens the session (shown at once, D31).
   const back = () => {
-    if (run && onDimensions) {
-      lane({ kind: 'back' });
-      return;
-    }
-    // MC-MT6: the phone leaves the page; its view detaches (shown at once, D31).
     if (run) void act(id => measuringLeave(token, run.run_id, id));
     else leftEarly.current = true;
-    close('drawer');
+    close('photos');
   };
   const needsAction = tape?.status === 'needs_action';
 
   return <div className="ph-page pm-page" role="dialog" aria-label="Fill item properties" data-testid="properties-page">
     <div className="ph-safe-top" />
     <header className="pm-head">
-      <button type="button" className="pm-icon" aria-label={onDimensions ? 'Back to properties' : 'Back to the item'} onClick={back}>
+      <button type="button" className="pm-icon" aria-label={BACK_TO_SESSION} onClick={back}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <div className="pm-head-text">
