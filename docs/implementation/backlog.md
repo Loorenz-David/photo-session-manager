@@ -792,3 +792,15 @@
   - (3) The card field and command DTO `webp_path` (`IllustrationCard`, `commands/illustrations.rs`, `bindings.ts`) now
     also carries a `.png` path. Behaviour is right (the window loads by path); only the name misleads. Rename with the
     next DTO change (DS7/DS10) or record the kept name as for `webp_sha` (master plan sheet §6).
+- **DS6_waiting_for_sizes reviewer r1** (notes, non-blocking):
+  - (1) Publishing a session with a held-back drawing sets `published_at`; with no `sheet_key` on any row the session then counts as
+    "published, still on the old layout" (`SessionSizes.old_layout`), so that drawing becomes ready and the next publish sends it although its
+    view still waits. It follows MC-DI12's exception as written, but the exception was meant for files already in the shop. DS7 should
+    decide it, for example by exempting only drawings that a publish has sent.
+  - (2) Place points, Frame a drawing and Reset framing stay allowed on a delivered drawing whose view waits; the recompose then drops its file
+    (`recomposed_with_marks`, `webp_sha = None`) until the value comes back. The points are kept and the file is remade with no call, but the
+    card has no picture meanwhile, while MC-DI12 says a delivered drawing keeps its files. DS7 or DS10: keep the old file, or refuse these too.
+  - (3) `p42_camera_runtime` also fails in the full run and passes alone, but the known-module list in `master_plan_sheet.md` §7 does not name it.
+    The next closing gate will read it as a new failure unless it is added.
+  - (4) The session notes after `form_read_integration` and after the shop read before research (`runs.rs`) have no test of their own (read, correct).
+    If one is lost, a view whose last value comes from the shop waits until the next change or start of the app.

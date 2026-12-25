@@ -7,7 +7,7 @@ depends_on: [DS1_drawn_at, DS5_delivered_files]
 ---
 # DS6 — Waiting for sizes (book `08D` MC-DI12, §32 points 3, 4, §32B point 2)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | codex | views are drawn only when they can be sized; waiting is derived at read, starts itself once, costs nothing; not sent while waiting. All rows tested; closing gate green (camera modules red only in the full run, green alone).
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 44 committed paths (`6e9d99d0`); engine 818/818, core 462/462, suite `sheet:: illustrator:: cr28_kept_views:: tape::` 410/410, the 14 camera modules together 170/170, UI workspace 324/324, clippy, fmt, typecheck green (reviewer run); all rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 4 backlog notes.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of `plans/DS1_drawn_at.md` and `plans/DS5_delivered_files.md` read APPROVED.)
 
@@ -90,6 +90,20 @@ marks the row (`out_of_date`, no source photo) so the scan starts it once; spots
 **Deviations:** files outside the list: `research/src/runs.rs`, `integrations/src/{item_pick,session_actions,phone/wire}.rs`,
 `commands/attributes.rs`, `DimensionCard.tsx`, `testkit illustrator/ds6_ready.rs` (C7, C8 at publishing), a UI word test. `api.rs`, `place.rs`,
 `store.rs` needed no change. Full lists in `handoffs/implementer/handoff_DS6_waiting_for_sizes_implement_r1.md`.
+
+### 2026-12-25 — review r1 (Claude Opus, pipeline-reviewer): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: the diff of `6e9d99d0` = the 44 declared paths; extra files are disclosed and each serves a row or an
+amendment. Production: every path that queues a run or composes a delivered file asks `SessionSizes` (scan, `may_start_run`,
+`redraw_{lines,values,shape}`, run result, recompose, the six hand actions), which calls DS1's `view_size` (PC-1 holds). The wait is
+derived at read, first match as MC-DI12; `placed_views` is marked only when a run is queued. The publish reads `waiting` in the partition
+shared by preview and confirm; an error stops both. A held-back queued run does not stop the runs behind it. Writers without an event
+now note the session; template, set and guide saves note it by type; the first turn scans every session, so a quit loses nothing.
+Rows C1–C8: each test asserts exact states, names, run counts, provider calls and file shas at its boundary. Re-derived older tests assert
+the new book outcome and keep the old one on a field that is not a size.
+**Checks:** see the Tracker line. The implementer's 105 full-run failures are all in camera modules; those 14 modules passed 170/170 here in one run.
+**Assumptions:** none contradicts 08D; "removed stays removed" departs from the literal first match and is reported to the owner.
+**Notes** (backlog): publishing makes a held-back drawing exempt; moving points or framing while waiting drops the file; `p42` is not in
+the known-module list; two shop-read notes have no test of their own.
 
 ## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS6_waiting_for_sizes_projection_r0.md`. Each entry takes the projection's recommended routing.
