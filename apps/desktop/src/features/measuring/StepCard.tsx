@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { typedNumber } from '@/lib/measuring/run';
-import { INVALID_NUMBER, withUnit } from '@/lib/measuring/words';
+import { INVALID_NUMBER, REQUIRED, withUnit } from '@/lib/measuring/words';
 import type { RunView } from '@/services/measuring';
 import { CountQuestion } from './CountQuestion';
 import { runLaneAction } from './runAction';
@@ -28,7 +28,7 @@ export function StepCard({ run, step, entry, n, total, typed, notice, flash, mov
     <div className="mt-card-top">
       <div className="mt-card-names">
         <div className="mt-caps">{n} of {total}</div>
-        <div className="mt-card-name">{name}</div>
+        <div className="mt-card-name">{name}{step.required && <span className="mt-required"> {REQUIRED}</span>}</div>
       </div>
       {!asking && <div className="mt-card-value mt-mono" aria-live="polite">
         {notice !== null

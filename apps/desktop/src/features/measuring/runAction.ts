@@ -18,6 +18,16 @@ export function errorCode(error: unknown): string | null {
 }
 
 /**
+ * DS13 (10I MC-MT19): the names a refused Open session gives (`values_missing`, its `labels`), or `null` for any other
+ * refusal.
+ */
+export function refusedNames(error: unknown): string | null {
+  if (errorCode(error) !== 'values_missing') return null;
+  const labels = (error as { data?: Record<string, string> }).data?.labels;
+  return typeof labels === 'string' && labels !== '' ? labels : null;
+}
+
+/**
  * A run action (MC-MT6): its answer is the whole snapshot, kept the way the `measuring_changed` message is (the highest
  * `rev` wins, MC-MT11), so the popup shows the result at once; a refusal is a toast with the backend's text.
  */

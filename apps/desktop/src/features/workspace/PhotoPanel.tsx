@@ -7,6 +7,7 @@ import { templateBack, templateShiftBack, type TemplateView } from '@/services/t
 import { displayOrder } from './order';
 import { ContainerGrid } from './ContainerGrid';
 import { DimensionsStrip } from './DimensionsStrip';
+import { DimensionsToTake } from './DimensionsToTake';
 import { PageView } from './PageView';
 import { PhotoGrid, type TileHandlers } from './PhotoGrid';
 import { TemplateDiffersContext } from './PhotoTile';
@@ -54,6 +55,7 @@ export function PhotoPanel({ photos, photoChoice = 0, templateView, sessionId, o
         <span className="panel-meta">
           {order.main.length} main · {order.condition.length} condition
         </span>
+        {session !== undefined && <DimensionsToTake sessionId={session} />}
         <span className="panel-tools">
           <Hint text="Sessions"><button type="button" className="stage-icon-button panel-sessions" onClick={onToggleSessions} aria-label="Sessions" aria-pressed={sessionsOpen}><PanelsRightBottom /></button></Hint>
           <Hint text="Import photos"><button type="button" className="stage-icon-button" onClick={() => void importing.run()} aria-disabled={importing.busy || undefined} aria-busy={importing.busy ? 'true' : undefined} aria-label="Import photos">

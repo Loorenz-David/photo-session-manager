@@ -1,6 +1,8 @@
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
+import { useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
+import { reads, useWindowQuery } from '@/lib/query';
 import { measuringBack, measuringClose, type RunView } from '@/services/measuring';
 import { DimensionsStep } from './DimensionsStep';
 import { PropertiesStep } from './PropertiesStep';
@@ -14,9 +16,17 @@ import './measuring.css';
  * holds the back arrow (Dimensions only), the item type with its id line below, the ⋯ tape menu and ×; the body is
  * Properties, then Dimensions. × (and Escape, as the design's ×) leaves the run: the Mac view detaches, every reading
  * already written stays. The popup shows only while the backend holds the Mac's view (`MeasuringHost`).
+ * DS13 (10I rule 21, MC-MT19): × leaves a New session run too, and the session it opened stays open. An Open session the
+ * Mac refuses (`values_missing`) keeps the popup and names what is missing until the next snapshot.
  */
 export function MeasuringPopup({ run }: { run: RunView }) {
   const notice = useNotice(run.notice);
+  const rev = useWindowQuery(reads.measuring()).data?.rev ?? 0;
+  const latestRev = useRef(rev);
+  latestRev.current = rev;
+  const [refusal, setRefusal] = useState<{ rev: number; names: string } | null>(null);
+  const refused = refusal !== null && refusal.rev === rev ? refusal.names : null;
+  const refuse = (names: string) => setRefusal({ rev: latestRev.current, names });
   const close = () => { void runAction(() => measuringClose(run.run_id)); };
   const onDimensions = run.page === 'dimensions';
   const title = run.header.item_type || 'Measure';
@@ -40,8 +50,8 @@ export function MeasuringPopup({ run }: { run: RunView }) {
           </button>
         </header>
         {onDimensions
-          ? <DimensionsStep run={run} notice={notice} />
-          : <PropertiesStep run={run} notice={notice.text} />}
+          ? <DimensionsStep run={run} notice={notice} refused={refused} onRefused={refuse} />
+          : <PropertiesStep run={run} notice={notice.text} refused={refused} onRefused={refuse} />}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;

@@ -5,16 +5,17 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useDebounced } from '@/lib/keyboard';
 import { useAction } from '@/lib/pending';
-import { adoptItem, createItem, refreshItem, nextSku, searchItemsShop, type Item } from '@/services/items';
+import { toast } from 'sonner';
+import { adoptItem, createItem, nextSku, searchItemsShop, type Item } from '@/services/items';
 import { freshRead, reads } from '@/lib/query';
+import { measuringChanged } from '@/lib/query/bridge';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import { createSession, ServiceError } from '@/services/sessions';
-import type { FormField } from '@/services/attributes';
+import { sessionSequenceBegin } from '@/services/measuring';
 import { ManagerGroup, useManagerSearch, type FoldRow, type ManagerHit } from '@/features/manager/ManagerGroup';
 import { itemPickSupplier } from '@/services/work';
 import { ResultCard, resultLine } from './ResultCard';
 import { ResultThumb } from './ResultThumb';
-import { SessionProperties } from './SessionProperties';
 import { usePictures } from './usePictures';
 
 export const ITEM_SEARCH_DEBOUNCE_MS = 75;
@@ -29,8 +30,6 @@ type NewSessionDialogProps = {
 };
 
 type SkuCheck = { sku: string; conflict: Item | null };
-/** CR9 NS: the session exists; the properties its type's rules use are shown before it opens. */
-type PropertiesStep = { item: Item; sessionId: number; fields: FormField[] };
 
 /** A search hit whose origin is not `local` comes from (or is linked to) the shop. */
 function inShop(item: Item): boolean {
@@ -75,7 +74,6 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   const { types, failed: typesFailed } = useItemTypes(open);
   const [skuCheck, setSkuCheck] = useState<SkuCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState<PropertiesStep | null>(null);
   // MG8 (09D §5, card 5): the Manager hit being made into a new item (the new-item step, prefilled from it).
   const [picked, setPicked] = useState<ManagerHit | null>(null);
   // MGC5 (05B Where it shows; master_plan_manager.md §13 FT): the box follows the settled type until the photographer
@@ -115,7 +113,6 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     setItemType('');
     setSkuCheck(null);
     setError(null);
-    setStep(null);
     setPicked(null);
     setSkuTyped(false);
   }, [open]);
@@ -208,27 +205,19 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   const canCreate = creating && typedSku !== '' && checked && !skuCheck.conflict && (!types?.length || types.includes(itemType));
 
   /**
-   * CR9 NS: once the session exists, the fields its type's rules use (only those, in rule order) are shown first.
-   * No rule keys, or a failed read, opens the session at once (never blocks a session). CR22 (book 11 decision 3,
-   * "starting a new session"; SH1): `keys` was asked alongside `createSession`; a linked item's shop read (`refreshed`)
-   * is awaited only when the properties step shows (SH1: the shop's values before the step), otherwise its values
-   * land in the background (SH2).
+   * DS13 (book 10I rule 17, MC-MT15): once the session exists, New session's sequence is asked once for it. The Mac makes
+   * it the active session, reads the shop's values of a linked item first, decides the page and arms the run its popup
+   * shows (`MeasuringHost`, over the session): Properties, Dimensions, or none. The window then closes and the session
+   * opens. A failed sequence still opens the session, and says why; the session is never made twice.
    */
-  async function proceed(item: Item, sessionId: number, keys: Promise<string[]>, refreshed: Promise<Item> | null = null) {
-    if ((await keys).length === 0) { onOpened(sessionId); return; }
-    const current = refreshed ? await refreshed : item;
-    let fields: FormField[] = [];
+  async function proceed(sessionId: number) {
     try {
-      // CR30 (SH1): the form fresh after the item's refresh; it also refreshes the window's kept `qk.form(item)`.
-      const all = (await freshRead(reads.form(current.id))).groups.flatMap(group => group.fields);
-      fields = (await keys).flatMap(key => all.filter(field => field.definition.key === key).slice(0, 1));
-    } catch { fields = []; }
-    if (fields.length === 0) { onOpened(sessionId); return; }
-    setStep({ item: current, sessionId, fields });
+      measuringChanged((await sessionSequenceBegin(sessionId, 'new_session')).measuring);
+    } catch (failure) {
+      toast.error(errorText(failure));
+    }
+    onOpened(sessionId);
   }
-
-  /** The keys the item type's rules use (none on a failed read). */
-  const ruleKeysOf = (item: Item): Promise<string[]> => (item.item_type.trim() ? freshRead(reads.ruleKeys(item.item_type)).catch(() => []) : Promise.resolve([]));
 
   const openAction = useAction(async (item: Item) => {
     // MG8 (MC-MG14 §3): a row Manager's hit folded into is picked through the Mac's pick (it reuses the Mac item or
@@ -237,22 +226,17 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     if (hit) {
       const folded = item.id !== 0 ? { kind: 'item' as const, item_id: item.id } : { kind: 'shop' as const, external_id: item.external_id ?? '' };
       const local = await itemPickSupplier({ supplier_id: hit.supplier_id, folded, sku: item.sku, title: item.title, item_type: item.item_type, barcode: hit.barcode });
-      const refreshed = item.id !== 0 && local.origin === 'linked' ? refreshItem(local.id).catch(() => local) : null;
-      const keys = ruleKeysOf(local);
-      await proceed(local, (await createSession(local.id)).id, keys, refreshed);
+      await proceed((await createSession(local.id)).id);
       return;
     }
     if (item.id === 0 && item.external_id) {
       // A shop hit becomes a local item first (its id is what the session needs).
       const local = await adoptItem(item.external_id);
-      const keys = ruleKeysOf(local);
-      await proceed(local, (await createSession(local.id)).id, keys);
+      await proceed((await createSession(local.id)).id);
       return;
     }
-    // A shop refresh is best effort; a saved local item can still start a session.
-    const refreshed = item.origin === 'linked' ? refreshItem(item.id).catch(() => item) : null;
-    const keys = ruleKeysOf(item);
-    await proceed(item, (await createSession(item.id)).id, keys, refreshed);
+    // A linked item's shop values are read by the sequence (MC-MT15 (2)).
+    await proceed((await createSession(item.id)).id);
   }, failure => setError(errorText(failure)));
 
   function openExisting(item: Item) {
@@ -278,8 +262,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     const item = picked
       ? await itemPickSupplier({ supplier_id: picked.supplier_id, folded: null, sku: typedSku, title: '', item_type: itemType, barcode: picked.barcode })
       : await createItem({ sku: typedSku, title, itemType });
-    const keys = ruleKeysOf(item);
-    await proceed(item, (await createSession(item.id)).id, keys);
+    await proceed((await createSession(item.id)).id);
   }, failure => setError(errorText(failure)));
 
   const shopCount = results.filter(inShop).length;
@@ -290,8 +273,6 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
       <DialogContent className="new-session-dialog" showCloseButton={false}>
         <DialogTitle className="dialog-eyebrow">New session</DialogTitle>
         <DialogDescription className="sr-only">Search items by title, SKU or barcode, or create a new item.</DialogDescription>
-        {step ? <SessionProperties itemId={step.item.id} title={step.item.title} itemType={step.item.item_type} fields={step.fields}
-          onOpen={() => onOpened(step.sessionId)} /> : <>
         <Command shouldFilter={false} className="new-session-command">
           <CommandInput
             value={query}
@@ -366,7 +347,6 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
             {error}
           </p>
         )}
-        </>}
       </DialogContent>
     </Dialog>
   );

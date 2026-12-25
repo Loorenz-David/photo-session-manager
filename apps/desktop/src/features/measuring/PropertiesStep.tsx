@@ -1,9 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
-import { oneFewer, oneMore, propertiesSub } from '@/lib/measuring/words';
-import { measuringContinue, measuringFieldSet, measuringItemTypeSet, type MeasuringProperties, type RunView } from '@/services/measuring';
-import { errorText, runAction } from './runAction';
+import { measuringChanged } from '@/lib/query/bridge';
+import { OPEN_SESSION, oneFewer, oneMore, propertiesSub, stillNeeded } from '@/lib/measuring/words';
+import { measuringContinue, measuringDone, measuringFieldSet, measuringItemTypeSet, type MeasuringProperties, type RunView } from '@/services/measuring';
+import { errorText, refusedNames, runAction } from './runAction';
 
 type Field = MeasuringProperties['fields'][number];
 
@@ -12,8 +13,14 @@ type Field = MeasuringProperties['fields'][number];
  * columns, drawn by kind — choice and boolean as dropdowns, integer as a whole number with − / + (never below 0),
  * decimal as a number (with "cm" when it is a guide length), a list as one box per entry with Add and remove. Every change is written at once (the start step's path);
  * nothing is required to Continue. With no item type, only the item type choice.
+ * DS13 (10I MC-MT15): on a New session run with nothing left to measure (no guide, or every step filled and none
+ * blocking) the last button is Open session, which ends the run; otherwise Continue to measure.
  */
-export function PropertiesStep({ run, notice }: { run: RunView; notice: string | null }) {
+export function PropertiesStep({ run, notice, refused = null, onRefused }: {
+  run: RunView; notice: string | null;
+  /** The names of a refused Open session (`values_missing`), shown until the next snapshot. */
+  refused?: string | null; onRefused?: (names: string) => void;
+}) {
   const sessionId = run.session_id;
   const page = useWindowQuery(reads.measuringProperties(sessionId)).data;
   const itemType = page?.item_type ?? run.header.item_type;
@@ -25,6 +32,14 @@ export function PropertiesStep({ run, notice }: { run: RunView; notice: string |
   };
   const setType = (type: string) => {
     measuringItemTypeSet(run.run_id, type).then(keep, error => toast.error(errorText(error)));
+  };
+  const opens = run.origin === 'new_session' && run.empty_count === 0 && run.blocking.length === 0;
+  const open = () => {
+    measuringDone(run.run_id).then(measuringChanged, error => {
+      const names = refusedNames(error);
+      if (names !== null && onRefused) onRefused(names);
+      else toast.error(errorText(error));
+    });
   };
 
   return <div className="mt-properties">
@@ -45,7 +60,10 @@ export function PropertiesStep({ run, notice }: { run: RunView; notice: string |
     <div className="mt-grow" />
     <div className="mt-properties-foot">
       {notice && <span className="mt-notice" role="status">{notice}</span>}
-      <button type="button" className="mt-dark-button" onClick={() => { void runAction(() => measuringContinue(run.run_id)); }}>Continue to measure</button>
+      {refused !== null && <span className="mt-notice mt-still-needed" role="status">{stillNeeded([refused])}</span>}
+      {opens
+        ? <button type="button" className="mt-dark-button" onClick={open}>{OPEN_SESSION}</button>
+        : <button type="button" className="mt-dark-button" onClick={() => { void runAction(() => measuringContinue(run.run_id)); }}>Continue to measure</button>}
     </div>
   </div>;
 }

@@ -158,7 +158,7 @@
 /* Done at the end of the list */
 .mt-done-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-shrink: 0; }
 .mt-done { flex: 1; }
-.mt-done-note { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.mt-done-note { font-size: 13px; color: var(--muted); }
 
 /* MTC2: Start over in the ⋯ menu, and its confirm dialog over the popup. */
 .mt-menu-rule { height: 1px; margin: 0 -16px; background: color-mix(in srgb, var(--color-text) 12%, transparent); }
@@ -174,3 +174,7 @@
 .mt-confirm-text { margin: 0; font-size: 15px; line-height: 1.4; }
 .mt-confirm-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .mt-confirm-foot .mt-menu-button { padding: 0 14px; }
+
+/* DS13 (10I rule 21, MC-MT19): Open session held by missing required values; a required step's mark. */
+.mt-dark-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.mt-required { font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--warn); margin-left: 6px; }

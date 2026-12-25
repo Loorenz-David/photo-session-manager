@@ -8,7 +8,7 @@ depends_on: [DS12_session_sequence]
 ---
 # DS13 — The sequence on the Mac (book `10I` rules 17, 18, 21; MC-MT15, MC-MT19, MC-MT20)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | opus | New session asks the sequence once and opens the session under the measuring popup; Open session/Done with "Still needed"; Required marks; "Dimensions to take" on the photo panel header; 2 new UI test files (14 tests), cr9/cr22·C11 re-derived; gate green except the known camera modules (158/158 alone); handoff `handoff_DS13_sequence_on_mac_implement_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS12_session_sequence.md` reads APPROVED.)
 
@@ -75,3 +75,21 @@ None.
 - Words of the book: "Open session", "Still needed: <names>", "Dimensions to take", "The list changed — press again".
 
 ## Review log
+
+### 2026-12-25 — implement r1 (Claude Opus 5.5)
+- **Built.** `NewSessionDialog` calls `sessionSequenceBegin(session, 'new_session')` once after `createSession` on every path,
+  keeps the snapshot and opens the session (a failed call is a toast, the session still opens); its property step and
+  `SessionProperties.tsx` are gone, and it reads no rule keys, form or shop. The popup's last button is `lastButton(origin)`
+  (Open session / Done), disabled on a `new_session` run while `blocking` is not empty with "Still needed: <names>"; a
+  `values_missing` refusal keeps the popup with the refusal's names. Properties ends in Open session on a `new_session` run
+  with nothing empty and nothing blocking. Rows and the card show "Required" for `StepView.required`. New
+  `DimensionsToTake.tsx` in the photo panel's header follows the kept session view and starts the sequence on Dimensions.
+- **Assumptions.** "The session's header" = the photo panel header (the plan's file list), as a `pill pill-action` with the
+  names in its tooltip; tool runs keep "Continue to measure" on Properties; a refusal's names show until the next snapshot;
+  the window no longer calls `refreshItem` (the sequence reads the shop, MC-MT15 (2)).
+- **Deviations.** `features/measuring/runAction.ts` gained `refusedNames` (outside the listed files). Backlog note DS12 (3)
+  (make `dimensions_to_take` required in TypeScript) not done: it needs a Rust DTO change outside this phase; a missing
+  value is read as empty.
+- **Re-derivations.** `cr9_new_session_properties` (all six) and `cr22_open_and_start` C11(b), C11(c): old and new outcomes
+  in the handoff.
+

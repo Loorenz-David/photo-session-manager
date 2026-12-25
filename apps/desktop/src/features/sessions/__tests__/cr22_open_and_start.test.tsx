@@ -51,6 +51,7 @@ vi.mock('@/services/items', () => ({
 }));
 vi.mock('@/services/templateRules', () => ({ templateRuleKeys: vi.fn() }));
 vi.mock('@/services/attributes', async importOriginal => ({ ...(await importOriginal<typeof import('@/services/attributes')>()), getForm: vi.fn(), setAttributeValue: vi.fn() }));
+vi.mock('@/services/measuring', async importOriginal => ({ ...(await importOriginal<typeof import('@/services/measuring')>()), sessionSequenceBegin: vi.fn() }));
 vi.mock('@/features/form/FormDialog', () => ({ FormDialog: () => null }));
 vi.mock('@/features/publish/NotificationsDrawer', () => ({ NotificationsDrawer: () => null }));
 vi.mock('@/features/publish/PublishProgress', () => ({ PublishProgress: () => null }));
@@ -71,6 +72,7 @@ import { getSessionView } from '@/services/photos';
 import { createSession, listSessions, sessionRow, sessionsPage } from '@/services/sessions';
 import { templateRuleKeys } from '@/services/templateRules';
 import { getTemplateView } from '@/services/templates';
+import { sessionSequenceBegin } from '@/services/measuring';
 import { answerFromList } from './pageFromList';
 
 globalThis.ResizeObserver ??= class {
@@ -222,6 +224,12 @@ describe('CR22·C10 a session opens and switches at once', () => {
   });
 });
 
+/**
+ * DS13 re-derivation (book 10I rule 17, MC-MT15 (2): "for a shop item whose type has set conditions or a guide, the shop's
+ * values are read first … the pages are decided"): the window no longer reads the shop or the form itself. Once the
+ * session exists it asks New session's sequence, and the Mac reads the shop before answering; the window opens the
+ * session when that answer comes.
+ */
 describe('CR22·C11 starting a session awaits only local steps', () => {
   const item = (id: number, title: string, item_type: string, origin: Item['origin'] = 'local'): Item => ({
     id, sku: `SKU-${id}`, title, item_type, folder_key: `SKU-${id}`, barcode: null, origin, external_id: origin === 'local' ? null : `gid://shopify/Product/${id}`, created_at: 0, updated_at: 0,
@@ -234,6 +242,7 @@ describe('CR22·C11 starting a session awaits only local steps', () => {
 
   /** Searches for `picked` and picks it; `createSession` answers session 90 when `answer` is called. */
   async function pick(picked: Item, onOpened: (id: number) => void) {
+    vi.mocked(sessionSequenceBegin).mockResolvedValue({ page: 'session', measuring: { rev: 1, run: null, closed: null } } as Awaited<ReturnType<typeof sessionSequenceBegin>>);
     vi.mocked(searchItems).mockResolvedValue([picked]);
     let answer!: () => void;
     vi.mocked(createSession).mockImplementation(() => new Promise(resolve => { answer = () => resolve({ id: 90 } as Awaited<ReturnType<typeof createSession>>); }));
@@ -256,6 +265,8 @@ describe('CR22·C11 starting a session awaits only local steps', () => {
     expect(adoptItem).not.toHaveBeenCalled();
   });
 
+  // DS13: was "the window opens while its own shop read (`refreshItem(9)`) is under way"; now the window reads
+  // nothing of the shop (the sequence does, on the Mac) and opens once the sequence has answered.
   it('cr22_c11b_a_linked_item_without_rule_keys_opens_while_the_shop_is_read', async () => {
     const onOpened = vi.fn();
     vi.mocked(templateRuleKeys).mockResolvedValue([]);
@@ -263,23 +274,31 @@ describe('CR22·C11 starting a session awaits only local steps', () => {
     const answer = await pick(item(9, 'Round table', 'Chair', 'linked'), onOpened);
     await answer();
     await waitFor(() => expect(onOpened).toHaveBeenCalledExactlyOnceWith(90));
-    expect(refreshItem).toHaveBeenCalledExactlyOnceWith(9);
+    expect(sessionSequenceBegin).toHaveBeenCalledExactlyOnceWith(90, 'new_session');
+    expect(refreshItem).not.toHaveBeenCalled();
   });
 
+  // DS13: was "the window waits for its shop read, then shows its properties step"; now it waits for the sequence (the
+  // Mac reads the shop first) and opens the session, with no form read and no properties step of its own.
   it('cr22_c11c_a_linked_item_with_rule_keys_shows_its_properties_after_the_shop_read', async () => {
     const onOpened = vi.fn();
     const linked = item(9, 'Round table', 'Table', 'linked');
     vi.mocked(templateRuleKeys).mockResolvedValue(['custom.extensions']);
     vi.mocked(getForm).mockResolvedValue(form(9, [field('custom.extensions', 'Extensions')]));
-    let refreshed!: () => void;
-    vi.mocked(refreshItem).mockImplementation(() => new Promise(resolve => { refreshed = () => resolve(linked); }));
     const answer = await pick(linked, onOpened);
+    // The sequence answers when the test lets it (the Mac's shop read comes first).
+    let sequenced!: () => void;
+    vi.mocked(sessionSequenceBegin).mockImplementation(() => new Promise(resolve => {
+      sequenced = () => resolve({ page: 'session', measuring: { rev: 1, run: null, closed: null } } as Awaited<ReturnType<typeof sessionSequenceBegin>>);
+    }));
     await answer();
     await settle();
+    expect(sessionSequenceBegin).toHaveBeenCalledExactlyOnceWith(90, 'new_session');
+    expect(onOpened).not.toHaveBeenCalled();
+    await act(async () => { sequenced(); });
+    await waitFor(() => expect(onOpened).toHaveBeenCalledExactlyOnceWith(90));
     expect(screen.queryByText('Properties for the shots')).not.toBeInTheDocument();
     expect(getForm).not.toHaveBeenCalled();
-    await act(async () => { refreshed(); });
-    expect(await screen.findByText('Properties for the shots')).toBeInTheDocument();
-    expect(onOpened).not.toHaveBeenCalled();
+    expect(refreshItem).not.toHaveBeenCalled();
   });
 });

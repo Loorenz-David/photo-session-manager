@@ -965,14 +965,14 @@ wrapper `services/search.ts`. Saved pages:
   (`templateRuleOrderReset`). `useZoomDraft` keeps the latest stored presets in a ref (the timer sends `{...latest,
   zoom}`) and returns `cancel`, which a crop drag's save calls (it already carries the draft), so a crop released right
   after the slider is kept. Wording: `TemplateInfoDialog` "Set in use: <name>" / "Set in use: Original", the phone's
-  Item drawer row "Set", `SessionProperties` "These decide which set of the <type> template you shoot."
-- **Properties at session creation (CR9 NS).** `features/sessions/NewSessionDialog.tsx`, after `createSession` resolves
-  (existing or new item), reads `templateRuleKeys(item.item_type)`; `[]`, an empty type or a failed read →
-  `onOpened` at once. Otherwise `getForm(item.id)` and `SessionProperties.tsx` shows, in rule-key order, each form field
-  whose key is a rule key with the form's own input (`INPUTS[kindOf(definition)]`, prefilled with `storedValue`): typed
-  kinds save on blur (and on Open session), the others on change, with `setAttributeValue` (`clearAttribute` when
-  emptied); the session exists already, so the write is an undo step of it and announces it (CR8 RU6). "Open session"
-  (or Enter) → `onOpened`; closing the dialog at the step just closes it (the session is in the list).
+  Item drawer row "Set" (the New session window's "These decide which set of the <type> template you shoot." went with its properties step, DS13).
+- **Properties at session creation (CR9 NS, replaced by DS13; 10I rule 17, MC-MT15).** `features/sessions/NewSessionDialog.tsx`,
+  after `createSession` resolves (existing item, adopted shop product, Manager pick or new item), calls
+  `sessionSequenceBegin(session, 'new_session')` once and keeps the answer's snapshot (`measuringChanged`), then
+  `onOpened` (the window closes, the session opens). The popup host (`MeasuringHost`) shows the run the Mac armed, on
+  Properties or Dimensions; `page: 'session'` leaves no run. A failed sequence is a toast and the session still opens
+  (`createSession` is never asked twice). The window reads no rule keys, no form and no shop (`refreshItem`): the
+  sequence reads the shop first. `SessionProperties.tsx` is gone.
 - **The rule in use for a session (CR8 RU; `master_plan_corrections.md` §5 RU).** Every core reader of a session's
   template goes through `current_shot::template_of(&mut tx, session)` → `template_rules::settle`: the type template
   (`template_for_session`, read elsewhere only by the store's `photo_place_mark`), its rules, the item's properties
@@ -3586,6 +3586,15 @@ lock. `dimensions_to_take` always opens Dimensions. A run already open for the i
   published. It is derived at every build of the session view (`session_get`'s `dimensions_to_take`) and of the phone's feed
   (`kept::phone_view`), never stored. When a rebuilt session part has other ones than before, `KeptViews::offer_session`
   emits one `SessionChanged`, so both screens read again after a value written anywhere.
+- **The Mac's screens (DS13).** The popup's last button is `lastButton(run.origin)` (`lib/measuring/words.ts`):
+  **Open session** on a `new_session` run, **Done** otherwise. On Dimensions it is disabled while `run.blocking` is not
+  empty (`new_session` only), its note `stillNeeded(run.blocking)`; a `values_missing` refusal (`refusedNames`,
+  `features/measuring/runAction.ts`) keeps the popup and shows the refusal's labels until the next snapshot (state in
+  `MeasuringPopup`). Properties ends in Open session (`measuringDone`) on a `new_session` run with `empty_count` 0 and no
+  blocking, else Continue to measure. `StepView.required` shows "Required" on the row and the card.
+  `features/workspace/DimensionsToTake.tsx` sits in the photo panel's header (`PhotoPanel.tsx`): it follows the kept
+  `sessionView(s).dimensions_to_take` (no read of its own), shows while it is not empty, and calls
+  `sessionSequenceBegin(s, 'dimensions_to_take')`, keeping the snapshot as above.
 - **Until DS14** the phone page asks `/sessions/start` with `open_when_no_fields: true` and gets the older answer
   (`start_for_the_older_page`): `opened`, `fields`, the page the sequence would open and no run.
 

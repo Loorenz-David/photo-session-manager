@@ -58,6 +58,24 @@ export const INVALID_NUMBER = 'Type a number of 0 or more';
 /** DS11 (10I MC-MT17): an action named a dimension that is no longer in the list (`step_gone`). */
 export const STEP_GONE = 'The list changed — choose the row again';
 
+/** DS13 (10I rule 17, MC-MT15): the popup's last button by the run's origin. */
+export const OPEN_SESSION = 'Open session';
+export const DONE = 'Done';
+export function lastButton(origin: 'new_session' | 'tool'): string {
+  return origin === 'new_session' ? OPEN_SESSION : DONE;
+}
+
+/** DS13 (10I rule 21, MC-MT19): what Open session still waits for (the labels as the Mac gives them). */
+export function stillNeeded(names: readonly string[]): string {
+  return `Still needed: ${names.join(', ')}`;
+}
+
+/** DS13 (MC-MT19): a step whose value is required (by the sets, the drawing's size or the guide). */
+export const REQUIRED = 'Required';
+
+/** DS13 (10I rule 21, MC-MT20): the session header's way back into the sequence. */
+export const DIMENSIONS_TO_TAKE = 'Dimensions to take';
+
 /** The tape button. */
 export const MEASURE = 'Measure';
 export const MEASURE_ARIA = 'Measure with the tape';
