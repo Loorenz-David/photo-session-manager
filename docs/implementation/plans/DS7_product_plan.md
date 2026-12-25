@@ -7,7 +7,7 @@ depends_on: [DS4_sheet_lines, DS6_waiting_for_sizes]
 ---
 # DS7 — The product's plan (book `08D` MC-DI11; MC-DI7…MC-DI10 applied)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | opus | one plan per session (`sheet_plan.rs`) for scan, hand actions and run results; PNG sheets with a sheet key, one transaction, no call; C1–C8 have tests; closing gate green except 106 camera/settings-log tests that pass when their modules run alone; handoff `handoff_DS7_product_plan_implement_r1.md`.
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 32 committed paths (`ada49b35`); research 365 + 832 + 1, illustrate 19 + 192, suite `sheet:: illustrator:: cr28_kept_views:: tape::` 412/412, the 15 camera/settings-log modules 196/196 on their own; clippy, fmt, typecheck ok; six notes in `backlog.md`; handoff `handoff_DS7_product_plan_review_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of `plans/DS4_sheet_lines.md` and `plans/DS6_waiting_for_sizes.md` read APPROVED.)
 
@@ -85,6 +85,14 @@ does), `04_change_impact.md` (rows "Line placement and sum lines", "A guide line
   that cannot be read leaves that view as it is while the others go on (as CR35 C9b). Deviations: `fit.rs` changed for the
   A18 rim, which a straightened recorded drawing showed; `place::layout_outdated`, left without a caller, is removed.
   Older tests re-derived: listed with their book sentence in the handoff. No red baseline was captured.
+
+- **2026-12-25 review r1 (Claude Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Verified by reading and by the runs in the
+  Tracker line: one compose path (`recompose`) for the scan, hand actions and run results; files first, then one transaction guarded
+  by `total_changes()`; the key holds every input MC-DI11 and PC-5 name; a published session moves only for a value, point, framing
+  or drawing; open runs and a publish under way hold the session. C1–C8 each have a test at the row's boundary that fails on a wrong
+  outcome. Re-derived older tests match the book sentences cited. H1–H8 hold. No blocking finding. Notes (backlog): re-keying of
+  `size:` entries; a published session with a view still asked for follows the guide; a queued run that waits holds the session; a
+  drawing asked for can be published with its old file until DS9; §7's known-module list lacks `p42`, `p43`; a stale comment.
 
 ## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS7_product_plan_projection_r0.md`. Each entry takes the projection's recommended routing.

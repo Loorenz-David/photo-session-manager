@@ -804,3 +804,16 @@
     The next closing gate will read it as a new failure unless it is added.
   - (4) The session notes after `form_read_integration` and after the shop read before research (`runs.rs`) have no test of their own (read, correct).
     If one is lost, a view whose last value comes from the shop waits until the next change or start of the app.
+- **DS7_product_plan reviewer r1** (notes, non-blocking; all by reading):
+  - (1) Pointing a guide dimension at another field (`infra/sqlite/guide.rs` `dimension_field`) re-keys the line values in
+    `values_snapshot`, but not DS7's `size:<key>` entries. On a published session a later change of the new field, when it only sizes a
+    view and no line shows it, is then not noticed, and a change of the old field is. Re-key `size:` there too, before DS9's Redo.
+  - (2) On a published session, a view left "asked for" (`sheet_key = ''`) because it cannot be sized makes every scan plan the session
+    (`published_asks`), so its other drawings follow guide changes until that view is composed, although MC-DI11 says a guide change
+    does nothing to a published session. It follows amendment A2; DS9 could look only at the asked view's own change.
+  - (3) A queued run that waits for a missing size (DS6) counts as an open run (A7), so the session's other drawings keep their old
+    numbers until the value comes or the run is cancelled. DS9's `bring_up_to_date` must not wait for ever, or send old numbers, there.
+  - (4) Until DS9, a drawing asked for and not composed yet can be published with its old file (declared by the implementer; DS9's rows).
+  - (5) `master_plan_sheet.md` §7's known-module list still lacks `p42_camera_runtime` and `p43_ftp_receiver`: both failed in the full
+    run and passed alone. The next closing gate reads them as new failures unless they are added.
+  - (6) `crates/infra/src/sqlite/ensure.rs` (about line 498) names `redraw_shape` in a comment; the function is gone. Fix with DS8.
