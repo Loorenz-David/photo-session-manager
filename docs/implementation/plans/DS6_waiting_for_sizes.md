@@ -2,7 +2,7 @@
 phase: DS6_waiting_for_sizes
 title: A view is drawn only when it can be sized and its values are there; it starts by itself when they arrive, and nothing is paid before
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-25 AMENDMENTS_REQUIRED, no owner cards; L1–L15 folded in Amendments v2 by the orchestrator; no new round)
 depends_on: [DS1_drawn_at, DS5_delivered_files]
 ---
 # DS6 — Waiting for sizes (book `08D` MC-DI12, §32 points 3, 4, §32B point 2)
@@ -79,3 +79,53 @@ now holds for lines that are not the view's size), `04_change_impact.md` (attrib
 - A detail view is never refused and never waits for a size (§32B 5). A photo with only detail views is a candidate.
 
 ## Review log
+
+## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_DS6_waiting_for_sizes_projection_r0.md`. Each entry takes the projection's recommended routing.
+
+**Perimeter added:** `crates/core/src/services/publish.rs`, `crates/core/src/error.rs`,
+`crates/testkit/tests/suite/sheet/{mod.rs, ds6_start.rs (new), fixtures.rs}`, and every older test file whose guide must gain a
+Drawn at (A12). A missing "note the session" on a writer may be fixed where that writer lives (`integrations/src/lib.rs`, a core
+service, or `apps/desktop/src-tauri/src/commands/{dimension_guide.rs, templates.rs}`); list each such change in the handoff.
+
+- **A1 (L1) Readiness learns the wait through the port.** `PublishDrawings::waiting(session_id) -> Result<HashSet<i64>>` (master
+  plan §4.1): the illustration ids whose view is not set up or waiting for values, with the MC-DI12 exception already applied
+  (published and no row with `sheet_key` → empty set). Implemented in `integrations/src/lib.rs` `IllustratorPublishDrawings` over
+  `IllustratorApi`. **Fails closed:** an error is returned by the preview and the confirm; it never lets a drawing through.
+- **A2 (L2) Not sent.** In `drawing_partition` the waiting check comes first: a delivered drawing in the set from A1 is neither
+  sendable nor frozen and counts in `drawings_not_ready`. Re-derive `id4_c6a` accordingly and say so in the handoff.
+- **A3 (L3) The stored state of a view that waited in a run** is today's composed state with `webp_sha = None` (drawing and points
+  kept); the card shows the derived wait. When the view becomes sized, `redraw_values` (run from the scan) accepts such a row and
+  composes its file with no provider call.
+- **A4 (L4) Redraw paths skip waiting views.** `redraw_values`, `redraw_lines` and `redraw_shape` skip, and queue nothing for, a
+  row whose view is not set up or waiting, except in the MC-DI12 exception (A9). Older tests that clear a Drawn at field of a
+  delivered view are re-derived; list them in the handoff.
+- **A5 (L5) The refusal.** `Error::ViewNotReady { state, names }` → code `view_not_ready`, 409, data `state` = `not_set_up` |
+  `waiting_values` and `names`. C6 asserts code and data, not English.
+- **A6 (L6) The names on the card** travel in the existing `reason` (no DTO or bindings change). The labels are the guide
+  dimension's `label`, else the field definition's label (as `run.rs:733` does). `drawingWords.ts` renders the sentence.
+  **C1 restated:** states `not_set_up`; `waiting` with shot 2; `waiting_values` with names `["Height","Depth"]`; today's state.
+- **A7 (L7) Hand actions test sizing only:** `NotSet` → `not_set_up`, `Missing` → `waiting_values`. A sized view without a photo
+  stays choosable for Use another shot (§30.4). A refused action stores nothing.
+- **A8 (L8) Other queueing actions.** `illustration_tap_piece` is refused as Send back is. `illustration_shot_follow` on a
+  waiting view stores the choice but queues nothing; the scan starts it when the value comes. C6 gains one case for each.
+- **A9 (L9) Old-layout published sessions (delegated, decided):** the card shows today's state, and today's value redraw runs as
+  before until DS7.
+- **A10 (L10) "Waiting for shot N" also covers a view with a row** (the book's literal first match). Card tests asserting
+  `out_of_date` for an emptied container are re-derived to `waiting`; list them in the handoff.
+- **A11 (L11) C3(b) moves to the testkit** (`crates/testkit/tests/suite/sheet/ds6_start.rs`), at the command or service each
+  writer uses: product form save, a measuring reading, a count field of 0, `dimension_guide_view_drawn_at_set`, and a set change
+  (both: a set's Drawn at difference saved, and the session's template moving to another set). C3(a) stays in the engine, with
+  `quiet_seconds: 1` and the clock advanced, as `id2_c13a` does.
+- **A12 (L12) Fixtures.** No new shared engine builder: `id2_runs.rs` `ill` gains the Drawn at, and every other file that calls
+  `view_add` for a view that is drawn (`cr38_set_view_examples.rs`, `cr39_beside_the_part.rs`, `va3a_example.rs`, the testkit's
+  illustrator, sheet, tape and `cr28_kept_views.rs` files) gets one confirm line, or uses a helper in `sheet/fixtures.rs`. Each
+  file is enumerated in the handoff.
+- **A13 (L13) C5(a)'s fixture:** the waiting view's lines are `extent` lines, so "zero calls" holds when its value comes.
+- **A14 (L14)** `ViewWait::WaitingForValues` holds attribute keys; names are made only for the card.
+- **A15 (L15)** A view with no container and no `detail_of`, drawn from a chosen shot, is checked as an exported view; record it in
+  the handoff.
+- **Criteria clarifications.** C2: the photo carries no other sizable view. C5(b): "the view waits" = card state `waiting_values`
+  and the row is stored without a file. C7: written again with the **same** value: same sha, no recompose; also assert the drawing
+  is absent from `drawings_sent` while it waits (M-DI14 "is not sent"). C8: "unchanged" = same `webp_sha`, `approved`, and counted
+  in `drawings_sent`.

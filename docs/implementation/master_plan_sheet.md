@@ -59,6 +59,8 @@ composition (examples, reference drawings and the measuring page keep it, MC-DI1
 | `RunOrigin::{NewSession, Tool}`; `RunView.origin`, `RunView.blocking`; `StepView.required` | `domain/measuring.rs` | DS12 |
 | `NoticeCode::StepsChanged` (`steps_changed`) | `domain/measuring.rs` | DS11 |
 | `Error::StepGone` (`step_gone`, 409), `Error::ValuesMissing { labels }` (`values_missing`, 409) | `error.rs` | DS11, DS12 |
+| `Error::ViewNotReady { state, names }` (`view_not_ready`, 409; `state` = `not_set_up` \| `waiting_values`) | `error.rs` | DS6 |
+| `PublishDrawings::waiting(session_id) -> Result<HashSet<i64>>` (illustration ids whose view is not set up or waiting; MC-DI12 exception applied; fails closed) | `services/publish.rs` | DS6 |
 
 ### 4.2 Engine (`crates/illustrate/src/sheet/`, new; no `psm-*` dependency)
 | Name | Phase |
@@ -107,7 +109,7 @@ New card states (`IllustrationCard.state`): `not_set_up`, `waiting_values`. "Wai
 | `psm-core` (inline `#[cfg(test)]`) | Core mechanisms only |
 | `crates/illustrate/tests/engine/` | `ds3_fit.rs`, `ds3_png.rs`, `ds4_lines.rs`, `ds4_scale.rs` |
 | `crates/research/tests/engine/` | `ds6_waiting.rs`, `ds7_plan.rs`, `ds8_points.rs`, `ds8_shape.rs`, `ds9_redo.rs` |
-| `crates/testkit/tests/suite/sheet/` (new module; `mod.rs`, registered in `main.rs`) | `fixtures.rs`, `ds1_drawn_at.rs`, `ds5_files.rs`, `ds9_publish.rs` |
+| `crates/testkit/tests/suite/sheet/` (new module; `mod.rs`, registered in `main.rs`) | `fixtures.rs`, `ds1_drawn_at.rs`, `ds5_files.rs`, `ds6_start.rs`, `ds9_publish.rs` |
 | `crates/testkit/tests/suite/tape/` | `ds11_steps.rs`, `ds12_sequence.rs` |
 | `apps/desktop/src/**/__tests__/` | `ds<n>_*.test.tsx` as each plan names |
 
@@ -238,3 +240,5 @@ Each plan file's **Tracker** line is that phase's row; sessions change only that
   apart from Rust.
 - 2026-12-24 v1.1: DS4 projection r0 — §4.2 gains `sheet_svg`, `draw_sheet`, `ScaleView`; `GroupScale` becomes a struct
   carrying both a scale and the views with too many lines (L1, L11). Folded by the orchestrator, no owner card.
+- 2026-12-25 v1.2: DS6 projection r0 — §4.1 gains `Error::ViewNotReady` and `PublishDrawings::waiting`; §4.6 gains
+  `sheet/ds6_start.rs` (C3(b) at the writers' boundary). Folded by the orchestrator, no owner card.
