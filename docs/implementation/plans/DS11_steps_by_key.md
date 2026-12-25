@@ -7,7 +7,7 @@ depends_on: [DS1_drawn_at]
 ---
 # DS11 — Steps by field (book `10I` MC-MT17, MC-MT18; rules 19, 20)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | codex | (session run by Claude Opus 5.6) all 8 criterion rows tested: 15 suite, 3 new core unit, 12 UI; `tape::` 188, clippy, fmt, build, typecheck, 2 700 UI tests green; workspace run 5 464 passed, 103 known camera/`ucn_settings_log` failures, each of the 13 modules green alone
+**Tracker:** IMPLEMENTED | 2026-12-25 | codex | (session run by Claude Opus 5.6) all 8 criterion rows tested: 15 suite, 3 new core unit, 11 UI; `tape::` 188, clippy, fmt, build, typecheck, 2 700 UI tests green; workspace run 5 464 passed, 103 known camera/`ucn_settings_log` failures, each of the 13 modules green alone
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS1_drawn_at.md` reads APPROVED.)
 

@@ -45,7 +45,7 @@ Rust: `crates/testkit/tests/suite/tape/ds11_steps.rs` (15 tests; real runtime, f
 
 Core mechanism unit tests: in `mechanisms/measuring.rs` three new ones (`measuring_fields_are_…`, `ordered_steps_put_…`,
 `next_empty_reaches_late_steps_last_and_skipped_ones_never`) and `steps_changed` rows in the `decide` table; the `run.ts`
-mirror and prediction in `lib/measuring/__tests__/ds11_run.test.ts` (8 tests).
+mirror and prediction in `lib/measuring/__tests__/ds11_run.test.ts` (7 tests).
 
 C3's and C4's "command" side is driven through `MeasuringRuntime`, which the Tauri commands call directly;
 `mt_tests.rs` covers the command layer itself.
@@ -102,7 +102,8 @@ only), this handoff. No mutation probes (project process), no other tool state.
 
 ## Checkpoint SHA
 
-The commit that adds this file, subject `CHECKPOINT (not approved): DS11 …`; its SHA is in the session's final message.
+`35d93c2b29988c0d1987ee63e45f6ce515b0e1ad` (all 57 paths). A second checkpoint commit changes only this file and the plan's
+Tracker line: two test counts were wrong by one (amending is not allowed).
 
 ## Stamp
 
