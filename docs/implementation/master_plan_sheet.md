@@ -101,7 +101,7 @@ in the table and is no longer read or written after DS8. No new table.
 | `SessionViewResponse.dimensions_to_take: Vec<String>`; the same field in the phone's feed | field | DS12 |
 | `illustrator.export.shape` | settings key removed | DS8 |
 
-New card states (`IllustrationCard.state`): `not_set_up`, `waiting_values`. "Waiting for shot N" stays `waiting`.
+New card states (`IllustrationCard.state`): `not_set_up`, `waiting_values`, `too_many_lines` (DS7). "Waiting for shot N" stays `waiting`.
 
 ### 4.6 Test layout
 | Program | New files |
@@ -109,7 +109,7 @@ New card states (`IllustrationCard.state`): `not_set_up`, `waiting_values`. "Wai
 | `psm-core` (inline `#[cfg(test)]`) | Core mechanisms only |
 | `crates/illustrate/tests/engine/` | `ds3_fit.rs`, `ds3_png.rs`, `ds4_lines.rs`, `ds4_scale.rs` |
 | `crates/research/tests/engine/` | `ds6_waiting.rs`, `ds7_plan.rs`, `ds8_points.rs`, `ds8_shape.rs`, `ds9_redo.rs` |
-| `crates/testkit/tests/suite/sheet/` (new module; `mod.rs`, registered in `main.rs`) | `fixtures.rs`, `ds1_drawn_at.rs`, `ds5_files.rs`, `ds6_start.rs`, `ds9_publish.rs` |
+| `crates/testkit/tests/suite/sheet/` (new module; `mod.rs`, registered in `main.rs`) | `fixtures.rs`, `ds1_drawn_at.rs`, `ds5_files.rs`, `ds6_start.rs`, `ds7_after_publish.rs`, `ds9_publish.rs` |
 | `crates/testkit/tests/suite/tape/` | `ds11_steps.rs`, `ds12_sequence.rs` |
 | `apps/desktop/src/**/__tests__/` | `ds<n>_*.test.tsx` as each plan names |
 
@@ -242,3 +242,6 @@ Each plan file's **Tracker** line is that phase's row; sessions change only that
   carrying both a scale and the views with too many lines (L1, L11). Folded by the orchestrator, no owner card.
 - 2026-12-25 v1.2: DS6 projection r0 — §4.1 gains `Error::ViewNotReady` and `PublishDrawings::waiting`; §4.6 gains
   `sheet/ds6_start.rs` (C3(b) at the writers' boundary). Folded by the orchestrator, no owner card.
+- 2026-12-25 v1.3: DS7 projection r0 — card state `too_many_lines`; `sheet_key` values `''` (asked for, not composed) and
+  `too_many:<key>`; testkit `sheet/ds7_after_publish.rs`; DS9 to check `sha_in_use` against frozen publish lists. Folded by
+  the orchestrator, no owner card.

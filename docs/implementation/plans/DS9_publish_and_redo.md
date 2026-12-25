@@ -71,4 +71,7 @@ background and check that the background shows through (MC-DI13, UNPROBED). Writ
 - The freeze must see the recomposed rows: recompose, commit, then freeze.
 - Redo status is not stored. After a restart nothing runs, and a press goes on with what is left.
 
+- (From DS7 projection, 2026-12-25) `sha_in_use` does not look at frozen publish lists, so a recomposition after a **failed**
+  publish may delete a file that a retry still wants. Check and fix here.
+
 ## Review log

@@ -2,7 +2,7 @@
 phase: DS7_product_plan
 title: One plan per product: drawings delivered on the sheet, recomposed together exactly when something they depend on changes, without a model call
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-25 AMENDMENTS_REQUIRED, no owner cards; L1–L19 folded in Amendments v2 by the orchestrator; no new round)
 depends_on: [DS4_sheet_lines, DS6_waiting_for_sizes]
 ---
 # DS7 — The product's plan (book `08D` MC-DI11; MC-DI7…MC-DI10 applied)
@@ -77,3 +77,73 @@ does), `04_change_impact.md` (rows "Line placement and sum lines", "A guide line
 - `export_shape` is no longer read for a delivered file from here on.
 
 ## Review log
+
+## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_DS7_product_plan_projection_r0.md`. Each entry takes the projection's recommended routing.
+
+**Perimeter added:** `crates/integrations/src/lib.rs` (A3, A5), `crates/research/src/illustrator/sizes.rs` (A10, A11),
+`crates/testkit/tests/suite/sheet/{mod.rs, ds7_after_publish.rs (new)}`, `crates/illustrate/src/sheet/fit.rs` (A18, rim fix
+only), and any older test that asserts a delivered file (e.g. `crates/testkit/tests/suite/{tape/ucf_drawings.rs,
+sheet/ds5_files.rs, cr28_kept_views.rs}`), each listed in the handoff.
+
+- **A1 (L1) Value change vs guide change on a published session.** The scan first asks "did a value change since the last
+  compose?", comparing only fields in that compose's lines snapshot or its Drawn at. Only a yes leads to `recompose_session`. The
+  Drawn at values and counts are stored in `values_snapshot` under the reserved prefix `size:<key>`. For rows from before DS7 the
+  first scan writes this baseline without touching the file.
+- **A2 (L2) `sheet_key = ''` means "asked for, not composed yet"** (no new column). A hand action or run result that cannot
+  compose now stores its inputs, keeps the old file and sets `''`. The scan treats `''` as the session's own change, published or
+  not. NULL stays "never on the sheet".
+- **A3 (L3) Asked again when a publish ends.** `ResearchObserver` notes the session on `PublishProgress` with step Done, Failed or
+  Cancelled. C8(c) tests it in `crates/testkit/tests/suite/sheet/ds7_after_publish.rs`.
+- **A4 (L4) Geometry in the key** is the geometry **as stored on the row**. After a recomposition, the new geometry and the key
+  computed from it are written together; the inputs check (A6) compares the geometry that was read. C3's second scan includes a
+  framed (straightened) view.
+- **A5 (L5) Too many lines.** Stored as `sheet_key = 'too_many:' + key` (with the scale text of the `s0` tried), so it is tried
+  again only when an input changes. `webp_sha` stays: NULL for a new view, the old file for a delivered one. Card state
+  `too_many_lines` (master plan §4.5). `PublishDrawings::waiting` includes it. Hand actions stay allowed. C6 asserts the state.
+- **A6 (L6) Inputs-unchanged check.** Read SQLite `total_changes()` on the app's connection before reading the inputs, and again
+  first inside the write transaction. Equal → write. Different → leave the transaction and read the inputs again; the same → retry
+  the write, else plan again. Files of a thrown-away plan are removed. Never call `for_session` inside `research_transaction`.
+- **A7 (L7) Open runs.** While a run is open for the photo of **any** view that has a drawing, or one was just queued, the whole
+  session waits; when the run ends (delivered, failed or cancelled) the session is asked again. A first run for a photo without a
+  drawing does not hold the others. The `place`-queueing rules of `redraw_lines` and `redraw_values` stay; only their comparisons
+  for composition go.
+- **A8 (L8) A run's result.** The run always stores its drawing, points and ends. Normal case: drawing, rows and recomposed
+  siblings in the run's one transaction; the run's own views `DrawingChange::Delivered`, siblings `Redrawn`. When it cannot
+  compose: its rows are stored as DS6 stores a waiting view (drawing, no file) with `sheet_key = ''`; a delivered file is kept
+  until the scan composes.
+- **A9 (L9) Cost.** A scan draws nothing when nothing changed. Shortcut: if every drawn view's stored key equals its key at `s0`,
+  the group is up to date. A shrunk group's search result is cached in memory by a hash of the group's inputs. Never accept "all
+  keys match at some smaller `s`". Report in the handoff the measured time for one session and for a start-up scan.
+- **A10 (L10) Published, old layout, value changed, nothing sizable.** The change sets `''` on rows that cannot be composed;
+  `old_layout` becomes false; those views show their wait and count as not ready; files are kept. C8(d) tests it.
+- **A11 (L11) DS6 notes.** (1) The MC-DI12 exception covers only files a publish has sent (in `frozen_illustrations` of a
+  finished publish). (2) Points, marks and framing on a waiting view are stored with `''` and the old file kept.
+- **A12 (L12) Rows that take part:** only `ToCheck`, `NeedsCheck` and `NeedsPoints` rows of views in the effective guide, with a
+  drawing, are recomposed or count as "has a drawing" in the search. Other sized views still count in `s0` (MC-DI7).
+- **A13 (L13) Views outside `scale_groups`:** (a) an unsized detail view and (b) a view without a container drawn from a chosen
+  shot each form a group of their own; (a) keeps its proportions; (b) uses its own size and stands on the floor line. (c)
+  `list_keys` = keys whose field definition is a list type.
+- **A14 (L14) PC-5 extended:** scale text `none`, with W and H written `-`, for a view that keeps its proportions. Widest and
+  tallest are taken after views with too many lines are set aside.
+- **A15 (L15) Units of the ends.** Unmap the framing, then divide by the unframed drawing's size, before `lines_on_sheet`. C3 or
+  C6 gains a placed (non-`extent`) line whose end lies on a known mark.
+- **A16 (L16) Line spec in the key:** the spec without `distance`, in guide order, plus the printed numbers and the applied (not
+  raw) marks.
+- **A17 (L17) Exported shape.** DS7 removes `redraw_shape` and its call; DS8 removes the setting, `shape_seen` and the column
+  writes. CR35 rows C4a–C4d, C7a–C7c, C8a, C8b, C9a and C9b are checked one by one and listed as re-derived.
+- **A18 (L18) DS3/DS4 notes:** a detail view that does not fit gets `too_many_lines`; blank labels are filtered in research; the
+  `surely_outside` shortcut stays. The 1 px dark rim is looked at once on a real sheet and reported; `sheet/fit.rs` may change
+  for that fix only.
+- **A19 (L19) Log lines:** `illustrator.sheet.fit` once per file stored; `illustrator.sheet.shrink` once per group stored below
+  `s0`; both after the write.
+- **Re-derivations added:** published sessions no longer follow a guide change (MC-DI11 wins over §18 point 1). Likely affected:
+  `cr36_lines.rs` C21b, `cr39_beside_the_part.rs` C7a–C7c, testkit `cr41_lines_reach_drawings.rs` C1c, `ic2_sets.rs` `cr33_c2b`,
+  and `cr40_cut_at_crossings.rs:142` (pins `LAYOUT_VERSION` 3). `compose_view` stays for As published until DS8.
+- **Criteria restated.** C1: these views have no lines; trace adds M-DI11. C3: a test-database trigger makes the last row's update
+  fail, so all three rows keep their old sha and key; without the trigger all three change, and a second scan writes nothing.
+  C4: add "no scale" and "the same `s` by formula and by search". C5: the hook is a log line written after composing, outside the
+  lock and before the write; the test's log writer changes the height there (hook only, not asserted). C6 split: (a) the second
+  view forces a smaller scale, `s` read from both boxes, one `shrink` line; (b) one crowded view: `too_many_lines`, no file, the
+  other at its own `s0`. C7: "untouched" = same sha, NULL key, same `change_seq`. C8 split: (a) the shown value; (b) a value used
+  only by Drawn at; (c) under way, then ended, through the observer (testkit); (d) no view can be sized.
