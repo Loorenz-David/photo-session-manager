@@ -780,3 +780,15 @@
     gap. Unlikely (labels come from `label_for`), but DS7 can filter as the old code does.
   - (3) The shortcut in `scale.rs` (`surely_outside`) is a second copy of the row positions of `lines::layout`; F1 shows how
     it drifts. If DS7 finds the search fast enough without it, dropping it removes the risk entirely (A14 allows either).
+- **DS5_delivered_files reviewer r1** (notes, non-blocking):
+  - (1) Retention and Delete session remove illustration files through `StorageService::remove_illustration_files`
+    (`core/services/storage.rs`), which builds `<sha>.<ext>` itself from a fixed `["webp", "png"]` rather than from
+    `DeliveredFormat::ALL`. Correct today (both endings go); a third delivered format would be missed there only. Matters
+    because the plan's rule is one path function for a delivered file.
+  - (2) DS5·C4's two cases have the row's format equal to the frozen format, so they show "absent = webp" and "png sent as
+    png" but do not separate "the frozen format wins" from "the row's format is read". The code reads `frozen.format`
+    (`upload_drawings`); verified by reading. Becomes reachable when DS9 redoes published drawings as PNG after a freeze:
+    DS9's resume rows can cover it at their own boundary.
+  - (3) The card field and command DTO `webp_path` (`IllustrationCard`, `commands/illustrations.rs`, `bindings.ts`) now
+    also carries a `.png` path. Behaviour is right (the window loads by path); only the name misleads. Rename with the
+    next DTO change (DS7/DS10) or record the kept name as for `webp_sha` (master plan sheet §6).

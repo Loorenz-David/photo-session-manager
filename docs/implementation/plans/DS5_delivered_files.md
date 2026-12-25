@@ -7,7 +7,7 @@ depends_on: []
 ---
 # DS5 — Delivered files (book `08D` MC-DI13; book `07A`)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | opus | implement r1: `file_format`/`sheet_key` on illustrations; path, upload ending and media type from the row's format; frozen `format` (absent = webp); PNG found after a crash; 10 DS5 tests + 2 unit tests green; workspace suite green but for the known camera/`ucn_settings_log` modules (158/158 alone), clippy, fmt, typecheck, npm test green.
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 25 committed paths (`fa0336a2`, = handoff list; `trigger.rs` and 5 re-derived test files disclosed); DS5 10/10, core ds5 2/2, cr32/p01/id2_guide/id4 108/108, clippy, fmt green (reviewer run, code tree `fa0336a2`); all 7 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; no assumption contradicts 08D; 3 backlog notes.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: none; books 08D and 10I RATIFIED.)
 
@@ -103,3 +103,28 @@ format"). `setup.rs`, `session_delete.rs`, `shopify_probe.rs` and `fake_commerce
 **Observations.** No red baseline was captured before the first production edit. The whole suite showed 103 failures, all
 in the known modules (`p45`–`p63`, `ucn_settings_log`); those 13 modules passed 158/158 alone right after (master plan sheet
 §7 rule).
+
+### 2026-12-25 — review r1 (Claude Opus, pipeline-reviewer): APPROVED_WITH_NOTES
+**Verified correct.** Perimeter: `git show --stat fa0336a2` = the 25 declared paths (15 production, 7 test, 3 docs); the
+only path outside the plan's list, `research/illustrator/trigger.rs`, is the one `Illustration { .. }` literal Task 1
+forces; the five older test files change only by the declared re-derivations (`format: Webp` in frozen literals, two new
+column names), nothing loosened. Checks (code tree `fa0336a2`): `sheet::ds5_files::` 10/10, `psm-core --lib ds5` 2/2,
+`cr32 p01_storage_identity:: illustrator::id2_guide:: illustrator::id4_publish::` 108/108, clippy `-D warnings` and fmt
+exit 0; the implementer's full-suite stamp (known camera/`ucn_settings_log` modules only, 158/158 alone) stands.
+Production read: `ensure_delivered_format_columns` is guarded per column (idempotent) and runs on every open;
+`ILLUSTRATION_COLUMNS` indices 14/15 match `illustration_row`; `put_illustration` is the only writer of `webp_sha` (every
+other `UPDATE illustrations` touches other columns); its callers either build a row with the format (`run.rs`, `trigger.rs`,
+`actions.rs` recompose) or write back a row read with its format, so sha and format always move together; the card, `PublishDrawings::delivered_path` and `upload_drawings` (path, `matches_as`,
+`staged_uploads_create_as`) all take the format; the frozen entry is written from `row.file_format` and read with serde
+default `webp`; the adapter's alt test accepts `<stem>.{jpg,webp,png}`; `forget_files` removes only shas `sha_in_use`
+calls unused (delivered, drawing layer, other attempt) and `delete_illustration_rows` applies the same rule.
+Rows: C1 (columns dropped, reopen: exact `[(webp,None)×2]`, paths equal, second open byte-equal dump), C2 (exact
+`<sha>.webp`/`<sha>.png`, PNG bytes read back), C3 (exact staged list with media types and uploaded-bytes sha), C4 (format
+stripped → WebP; `png` frozen → PNG), C5 (one staging, one `file_create`, link = created id `ready`; adapter alt case),
+C6 (both orders: stays while either use remains, removed with the last), C7 (both files and rows gone, other session's
+WebP and PNG stay): each fails on the wrong outcome for its input. Assumptions: "style layer" = `other_sha` matches
+MC-DI13's two uses; the rest are within Delegated choices. H1–H8: nothing written to the shop without confirmation,
+resume and crash recovery idempotent (C5), no platform concept in core (`DeliveredFormat` is a file format).
+**Notes** (backlog): retention's own `["webp","png"]` path builder; C4 does not separate frozen from row format (code
+verified, DS9); the DTO field `webp_path` now carries PNG paths.
+
