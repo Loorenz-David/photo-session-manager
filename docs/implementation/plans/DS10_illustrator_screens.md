@@ -8,7 +8,7 @@ depends_on: [DS2_drawn_at_settings, DS8_sheet_in_the_app, DS9_publish_and_redo]
 ---
 # DS10 — The illustrator's screens (book `08D` §32 points 1, 3, 4, 12; MC-DI11, MC-DI12)
 
-**Tracker:** IMPLEMENTED | 2026-12-25 | opus | the waiting sentences with the link to the view (in its set), Redo published drawings with its list, Exported shape gone; UI only; 14 new tests; gate in the handoff.
+**Tracker:** APPROVED | 2026-12-25 | opus | review r1 APPROVED_WITH_NOTES: perimeter = the 21 committed paths (`19b8385e`), no Rust; UI 1 310 tests in the six touched areas and 154 in lib, services, shell, publish, typecheck, clippy, fmt green (reviewer run); all 7 rows have a boundary test that fails on a wrong outcome; two notes in `backlog.md`; handoff `handoff_DS10_illustrator_screens_review_r1.md`.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker lines of `plans/DS2_drawn_at_settings.md`, `plans/DS8_sheet_in_the_app.md` and `plans/DS9_publish_and_redo.md` read APPROVED.)
 
@@ -81,3 +81,9 @@ None.
   file list: `useDimensionStage.ts` (hands the card its link), `SettingsPage.tsx` (starts on the asked view),
   `04_change_impact.md`, `backlog.md`, and `export` taken out of two older test fixtures. `cr35_exported_shape.test.tsx` removed (§32
   point 1). Details in `handoff_DS10_illustrator_screens_implement_r1.md`.
+- **2026-12-25, review r1 (Claude Opus, `pipeline-reviewer`): APPROVED_WITH_NOTES.** Verified by reading and by the runs in the Tracker
+  line. The four sentences match MC-DI10 and MC-DI12 and the engine's state names; the card and the large view offer no Draw, Redraw,
+  Approve or Tap the piece while a view waits. What is hidden or kept agrees with `actions.rs`: Use another shot is refused without a
+  size (`sized_or_refused`), not on "Waiting for shot" or "Too many lines"; Back to shot N is accepted. Finding the set by the view's
+  id is sound: set ids start at `GUIDE_SET_ID_BASE`. Redo's progress is the engine's own definition (`redone + attention` of `total`).
+  No assumption contradicts the book. H1-H8 hold. The app was not started. Notes: `backlog.md`.

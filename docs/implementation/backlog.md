@@ -853,3 +853,8 @@
     names) opens in the Original, where it looks confirmed: the plan opens the set only for a set's own views. The session's set would have to
     travel with the drawings' answer (`IllustrationsView`) to open it in the set.
   - (2) Not taken from the notes above, because DS10's plan does not name them: DS8's (2) and (3), DS9's (1), DS6's (2).
+- **DS10_illustrator_screens reviewer r1** (notes, non-blocking; by reading):
+  - (1) The implementer's (1) is worth a small follow-up: in that case the link leads to a page where nothing asks to be confirmed, so the
+    owner has to know to choose the set there. Until the set travels with `IllustrationsView`, the card could name the set.
+  - (2) `openViewInSettings` reads the guide, and for a set's own view each set in turn, before it goes to Settings, and the card shows
+    nothing meanwhile. If the owner opens another page before the reads end, Settings still opens over it.
