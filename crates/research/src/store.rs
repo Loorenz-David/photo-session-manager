@@ -896,7 +896,8 @@ pub fn folder_key(conn: &Connection, item_id: i64) -> Result<Option<String>> {
 // them inside `research_transaction`, so a run's result commits with its run row.
 
 use psm_core::domain::illustration::{
-    CheckOutcome, DrawingSource, Illustration, IllustrationDrawing, IllustrationState,
+    CheckOutcome, DeliveredFormat, DrawingSource, Illustration, IllustrationDrawing,
+    IllustrationState,
 };
 
 /// A stored snake_case name back to its enum.
@@ -914,9 +915,10 @@ pub(crate) fn name_of<T: serde::Serialize>(value: &T) -> String {
 }
 
 const ILLUSTRATION_COLUMNS: &str = "id,session_id,item_id,view_id,drawing_id,source_photo_id,state,\
-    approved,reason,geometry,human_points,values_snapshot,webp_sha,changed_at";
+    approved,reason,geometry,human_points,values_snapshot,webp_sha,changed_at,file_format,sheet_key";
 
-fn illustration_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<(Illustration, String)> {
+/// A row and its stored state and file format names (turned into enums by the caller).
+fn illustration_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<(Illustration, String, String)> {
     let state: String = r.get(6)?;
     Ok((
         Illustration {
@@ -933,9 +935,12 @@ fn illustration_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<(Illustration, St
             human_points: r.get(10)?,
             values_snapshot: r.get(11)?,
             webp_sha: r.get(12)?,
+            file_format: DeliveredFormat::Webp,
+            sheet_key: r.get(15)?,
             changed_at: r.get(13)?,
         },
         state,
+        r.get(14)?,
     ))
 }
 
@@ -951,8 +956,9 @@ fn illustrations_where(conn: &Connection, filter: &str, arg: i64) -> Result<Vec<
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
     rows.into_iter()
-        .map(|(mut row, state)| {
+        .map(|(mut row, state, file_format)| {
             row.state = named(&state)?;
+            row.file_format = named(&file_format)?;
             Ok(row)
         })
         .collect()
@@ -1026,14 +1032,15 @@ pub fn put_illustration(
     }
     conn.execute(
         "INSERT INTO illustrations(session_id,item_id,view_id,drawing_id,source_photo_id,state,\
-         approved,reason,geometry,human_points,values_snapshot,webp_sha,changed_at) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13) \
+         approved,reason,geometry,human_points,values_snapshot,webp_sha,changed_at,file_format,\
+         sheet_key) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15) \
          ON CONFLICT(session_id,view_id) DO UPDATE SET item_id=excluded.item_id,\
          drawing_id=excluded.drawing_id,source_photo_id=excluded.source_photo_id,\
          state=excluded.state,approved=excluded.approved,reason=excluded.reason,\
          geometry=excluded.geometry,human_points=excluded.human_points,\
          values_snapshot=excluded.values_snapshot,webp_sha=excluded.webp_sha,\
-         changed_at=excluded.changed_at",
+         changed_at=excluded.changed_at,file_format=excluded.file_format,\
+         sheet_key=excluded.sheet_key",
         params![
             row.session_id,
             row.item_id,
@@ -1048,6 +1055,8 @@ pub fn put_illustration(
             row.values_snapshot,
             row.webp_sha,
             row.changed_at,
+            row.file_format.ending(),
+            row.sheet_key,
         ],
     )
     .map_err(db)?;
@@ -1236,7 +1245,9 @@ pub fn resume_running(conn: &Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
-/// Whether any illustration or drawing row still names the file `sha` (WebP or drawing PNG).
+/// Whether any illustration or drawing row still names the file `sha`: as a delivered file (WebP
+/// or PNG, MC-DI13), a drawing layer or the other attempt's layer. A delivered PNG and a drawing
+/// layer share one folder and one ending, so a `.png` may go only when this is false.
 pub fn sha_in_use(conn: &Connection, sha: &str) -> Result<bool> {
     conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM illustrations WHERE webp_sha=?1) \

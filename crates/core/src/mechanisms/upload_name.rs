@@ -48,8 +48,9 @@ pub fn matches_as(stem: &str, format: UploadFormat, name: &str) -> bool {
 }
 
 /// The upload stem of one dimension drawing (ID4, PB.4; 08D §10): `<sku>-dim-<NN>-<first 12 hex
-/// of the WebP's SHA-256>`, `NN` = the view's 0-based guide position + 1, two digits at least.
-/// A new version of a drawing (another SHA) is another file.
+/// of the delivered file's SHA-256>`, `NN` = the view's 0-based guide position + 1, two digits at
+/// least. A new version of a drawing (another SHA) is another file. The stem is the same whatever
+/// the file's format (MC-DI13); the ending follows the format.
 pub fn illustration_stem(sku: &str, view_position: usize, webp_sha: &str) -> String {
     let hex: String = webp_sha.chars().take(12).collect::<String>().to_lowercase();
     format!("{sku}-dim-{:02}-{hex}", view_position + 1)
@@ -77,6 +78,38 @@ mod tests {
             stem,
             UploadFormat::Webp,
             "s1-dim-01-abcdef012345.jpg"
+        ));
+    }
+
+    /// DS5 (MC-DI13): a PNG drawing's stem matches `<stem>.png`, plain or uniquified, and never
+    /// the same stem's WebP or JPEG; a WebP stem never matches a PNG.
+    #[test]
+    fn ds5_matches_as_png() {
+        let stem = "VF-2310-dim-02-abcdef012345";
+        assert!(matches_as(
+            stem,
+            UploadFormat::Png,
+            "vf-2310-dim-02-abcdef012345.png"
+        ));
+        assert!(matches_as(
+            stem,
+            UploadFormat::Png,
+            "VF-2310-dim-02-abcdef012345_7c9e6679-7425-40de-944b-e07fc1f90ae7.png"
+        ));
+        assert!(!matches_as(
+            stem,
+            UploadFormat::Png,
+            "vf-2310-dim-02-abcdef012345.webp"
+        ));
+        assert!(!matches_as(
+            stem,
+            UploadFormat::Png,
+            "vf-2310-dim-02-abcdef012345.jpg"
+        ));
+        assert!(!matches_as(
+            stem,
+            UploadFormat::Webp,
+            "vf-2310-dim-02-abcdef012345.png"
         ));
     }
 

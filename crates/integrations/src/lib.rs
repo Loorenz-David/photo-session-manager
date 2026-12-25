@@ -2456,7 +2456,8 @@ struct PublishJob {
 
 /// Changelog 45 (P65): the stock default for new items, `commerce.inventory_default` in
 /// settings.json (read from the file each time; written in place, other keys unchanged).
-/// The illustrator's WebP files under `<data>/illustrations/`, and (UCo CP.6) its cards: the
+/// The illustrator's delivered files under `<data>/illustrations/` (WebP or PNG, the row's format,
+/// MC-DI13), and (UCo CP.6) its cards: the
 /// illustrator is set once research is built; without it `lines_missing` is an error the preview
 /// turns into no count (D20).
 struct IllustratorPublishDrawings {
@@ -2464,9 +2465,13 @@ struct IllustratorPublishDrawings {
     illustrator: std::sync::OnceLock<Arc<dyn IllustratorApi>>,
 }
 impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings {
-    fn webp_path(&self, webp_sha: &str) -> std::path::PathBuf {
+    fn delivered_path(
+        &self,
+        webp_sha: &str,
+        format: psm_core::domain::illustration::DeliveredFormat,
+    ) -> std::path::PathBuf {
         psm_research::illustrator::files::IllustrationFiles::new(&self.paths.root)
-            .webp_path(webp_sha)
+            .delivered_path(webp_sha, format)
     }
     fn lines_missing(&self, session_id: i64) -> Result<std::collections::HashSet<i64>> {
         let illustrator = self

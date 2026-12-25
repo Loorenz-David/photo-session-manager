@@ -12,7 +12,8 @@ use psm_core::{
     domain::{
         dimension_guide::{DimensionGuide, GuideView},
         illustration::{
-            CheckOutcome, DrawingSource, Illustration, IllustrationDrawing, IllustrationState,
+            CheckOutcome, DeliveredFormat, DrawingSource, Illustration, IllustrationDrawing,
+            IllustrationState,
         },
     },
     events::AppEvent,
@@ -1030,6 +1031,9 @@ impl Runner<'_> {
                 human_points: human_text.clone(),
                 values_snapshot: "{}".into(),
                 webp_sha: None,
+                // The old composition delivers a WebP, not on the sheet (MC-DI13).
+                file_format: DeliveredFormat::Webp,
+                sheet_key: None,
                 changed_at: now,
             };
             match (&delivery.drawing, &cleared) {
@@ -1078,7 +1082,7 @@ impl Runner<'_> {
                     row.reason = composed.reason;
                     row.geometry = composed.geometry;
                     row.values_snapshot = composed.values_snapshot;
-                    row.webp_sha = Some(self.files.put_webp(&composed.webp)?);
+                    row.webp_sha = Some(self.files.put_delivered(&composed.webp, row.file_format)?);
                     if self.job.kind == RunKind::Place
                         && previous.is_some_and(|p| p.state != IllustrationState::NeedsPoints)
                         && row.state == IllustrationState::NeedsPoints

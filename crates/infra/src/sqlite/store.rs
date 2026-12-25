@@ -157,6 +157,8 @@ impl SqliteStore {
         super::ensure::ensure_illustrator_tables(&conn)?;
         super::ensure::ensure_guide_set_tables(&conn)?;
         super::ensure::ensure_drawn_at_columns(&conn)?;
+        // DS5 (MC-DI13): each delivered drawing's file format and sheet key.
+        super::ensure::ensure_delivered_format_columns(&conn)?;
         super::ensure::ensure_view_setup_tables(&conn)?;
         // LA6 (CR36): once ever, parts totals become sum lines.
         super::ensure::ensure_lines_across_and_sums(&conn)?;
@@ -6217,7 +6219,7 @@ impl Store for SqliteStore {
             .prepare(
                 // IC2 (PB.1, PB.3 amended): every illustration of the session, a set's added
                 // views included; the publish service keeps and orders them by the effective guide.
-                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,i.view_id \
+                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,i.view_id,i.file_format \
                  FROM illustrations i WHERE i.session_id=?1 ORDER BY i.id",
             )
             .map_err(db)?;
@@ -6230,24 +6232,33 @@ impl Store for SqliteStore {
                     r.get::<_, bool>(3)?,
                     r.get::<_, Option<String>>(4)?,
                     r.get::<_, i64>(5)?,
+                    r.get::<_, String>(6)?,
                 ))
             })
             .map_err(db)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)?;
         rows.into_iter()
-            .map(|(id, item_id, state, approved, webp_sha, view_id)| {
-                Ok(psm_core::domain::publish::PublishIllustration {
-                    illustration_id: id,
-                    item_id,
-                    view_id,
-                    state: serde_json::from_value(serde_json::Value::String(state))
-                        .map_err(|e| Error::InvalidData(e.to_string()))?,
-                    approved,
-                    webp_sha,
-                    view_index: 0,
-                })
-            })
+            .map(
+                |(id, item_id, state, approved, webp_sha, view_id, file_format)| {
+                    Ok(psm_core::domain::publish::PublishIllustration {
+                        illustration_id: id,
+                        item_id,
+                        view_id,
+                        state: serde_json::from_value(serde_json::Value::String(state))
+                            .map_err(|e| Error::InvalidData(e.to_string()))?,
+                        approved,
+                        webp_sha,
+                        file_format: psm_core::domain::illustration::DeliveredFormat::from_ending(
+                            &file_format,
+                        )
+                        .ok_or_else(|| {
+                            Error::InvalidData(format!("illustration file format {file_format}"))
+                        })?,
+                        view_index: 0,
+                    })
+                },
+            )
             .collect()
     }
     fn illustration_link(

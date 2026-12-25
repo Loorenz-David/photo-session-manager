@@ -38,6 +38,7 @@ pub struct IllustrationCard {
     /// True only for a currently approved drawing approved by a publish confirmation.
     pub approved_by_publish: bool,
     pub reason: Option<String>,
+    /// The delivered file (the name is kept, MC-DI13): `.webp` or `.png`, the row's format.
     pub webp_path: Option<PathBuf>,
     /// "Use other attempt" is possible (the drawing kept a second attempt).
     pub other_attempt: bool,

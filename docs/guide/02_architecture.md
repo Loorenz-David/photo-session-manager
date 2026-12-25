@@ -1421,7 +1421,8 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    it shows through, its status is `derive_status` as for any row.
 2b. **Dimension drawings (ID4, master plan illustrator §5 PB).** Only while
    `integration.dimension_illustrations_key` is set (the adapter's `dimension_illustrations_key()`; the
-   wiring hands `PublishService::set_drawings` the illustrator's WebP folder).
+   wiring hands `PublishService::set_drawings` the illustrator's folder; `PublishDrawings::delivered_path(sha, format)`
+   gives a delivered file's path from its sha and format, `IllustrationFiles::delivered_path` behind it).
    The adapter maps that key, when it is a `list.file_reference`, to `media_list` in group
    `dimensions` (no form step; the session's Dimensions strip is its editor); health says
    `dimension_drawings_field_missing` / `_not_file_list` otherwise, and Settings → Shopify shows the
@@ -1433,13 +1434,18 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    outside any store transaction (one `illustrator.listed` line per item with drawings); no illustrator or a failed list
    → 0 and one `psm::publish` warning. The confirmation never reads it. `confirm` approves each kept drawing
    in its transaction (`StoreTx::illustrations_approve_for_publish`, `approved_by='publish'`) and freezes
-   `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha}]`, guide view order). After commit it emits
+   `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha, format}]`, guide view order; DS5, MC-DI13:
+   `format` is the row's `illustrations.file_format`, `webp` or `png`, and an entry frozen before DS5 has none, which
+   `FrozenIllustration`'s serde default reads as `webp`). After commit it emits
    `IllustrationsChanged` and logs `publish.drawings_approved`. The
    `upload` step, after the condition photos and also for a details-only item, sends each frozen drawing
-   without a `ready` link one after the other: `staged_uploads_create_as(.., Webp)` with
-   `upload_name::illustration_stem` (`<folder key>-dim-<NN>-<12 hex>.webp`), PUT, `file_create_many`,
-   `poll_file`; `illustration_links` rows (role `attribute:<key>`, one per illustration and WebP SHA) make it
-   resumable, and a staged/uploaded link is adopted by name (`matches_as`). `update_details` writes the
+   without a `ready` link one after the other: `staged_uploads_create_as(.., format)` with the frozen format
+   (`UploadFormat::{Webp, Png}` from `DeliveredFormat`) and
+   `upload_name::illustration_stem` (`<folder key>-dim-<NN>-<12 hex>.<webp|png>`; the stem never depends on the
+   format), PUT, `file_create_many`, `poll_file`; `illustration_links` rows (role `attribute:<key>`, one per
+   illustration and delivered-file SHA) make it resumable, and a staged/uploaded link is adopted by name
+   (`matches_as` with the frozen format; the Shopify adapter's `list_files_by_name` also accepts an alt
+   `<stem>.jpg|.webp|.png`). `update_details` writes the
    key's file list (link ids in frozen order) beside the damage report only when it differs from
    `file_list_readback`, and verifies through that readback; an empty frozen list writes nothing. A key not
    mapped in the shop skips the drawings and the done notification adds "Dimension drawings were not
@@ -2328,8 +2334,15 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
   `approved_by` (`hand` or `publish`, read only while approved; older NULL means hand),
   geometry, human points, values snapshot, WebP, and `not_on_piece`: the Not on this piece marks, `{line id: the line's
-  entry}`, CR37, and `framing`: the drawing's framing as `CompositionValues` JSON, NULL = none, UCe), files under
-  `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and renders in `<data>/illustrations/render/`.
+  entry}`, CR37, `framing`: the drawing's framing as `CompositionValues` JSON, NULL = none, UCe, and (DS5, MC-DI13)
+  `file_format` (`webp` | `png`, default `webp`; `Illustration.file_format: DeliveredFormat`) and `sheet_key` (NULL =
+  not on the sheet; written by DS7), added by `ensure_delivered_format_columns`), files under
+  `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and renders in `<data>/illustrations/render/`. `webp_sha` keeps
+  its name and means "SHA-256 of the delivered file"; its path, ending and media type follow the row's `file_format`
+  (`IllustrationFiles::delivered_path(sha, format)`, the one path function; the card's `webp_path` comes from it). A
+  delivered PNG and a drawing layer share the folder and the `.png` ending, so a file goes only when
+  `store::sha_in_use` finds the sha in no role (delivered file, drawing layer, other attempt): `forget_files`
+  (`IllustrationFiles::remove_unused`) and Delete session / retention (`delete_illustration_rows`).
 - **Framing a drawing** (UCe, book `08D` §28.5, master plan uc illustrator §6 FR): every site that loads a session
   drawing to compose, show or place it goes through `place::framed_drawing` (both layers, the view's `DrawingFrame`,
   both sizes; actions use `framed_of`). Answers are accepted on the unframed layer, mapped into the framed one and

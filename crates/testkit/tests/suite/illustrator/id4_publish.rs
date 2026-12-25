@@ -555,15 +555,18 @@ fn id4_c8a_confirm_freezes_the_sendable_drawings_in_view_order() {
         [
             FrozenIllustration {
                 illustration_id: p.id(0),
-                webp_sha: p.webp_sha(0)
+                webp_sha: p.webp_sha(0),
+                format: psm_core::domain::illustration::DeliveredFormat::Webp,
             },
             FrozenIllustration {
                 illustration_id: p.id(1),
-                webp_sha: p.webp_sha(1)
+                webp_sha: p.webp_sha(1),
+                format: psm_core::domain::illustration::DeliveredFormat::Webp,
             },
             FrozenIllustration {
                 illustration_id: p.id(2),
-                webp_sha: p.webp_sha(2)
+                webp_sha: p.webp_sha(2),
+                format: psm_core::domain::illustration::DeliveredFormat::Webp,
             },
         ]
     );

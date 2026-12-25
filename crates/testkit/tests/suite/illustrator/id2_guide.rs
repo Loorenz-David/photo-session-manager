@@ -178,7 +178,10 @@ fn id2_c1a_fresh_and_second_open_keep_six_tables() {
                 "layout_version",
                 "not_on_piece",
                 // UCe (FR.3): the drawing's framing.
-                "framing"
+                "framing",
+                // DS5 (MC-DI13): the delivered file's format and the sheet key.
+                "file_format",
+                "sheet_key"
             ],
         ]
     );

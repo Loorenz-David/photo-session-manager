@@ -1457,6 +1457,7 @@ mod u2 {
             .map(|view| FrozenIllustration {
                 illustration_id: s.illustration(view),
                 webp_sha: s.row(view).2.unwrap(),
+                format: psm_core::domain::illustration::DeliveredFormat::Webp,
             })
             .collect();
         assert_eq!(frozen, expected);

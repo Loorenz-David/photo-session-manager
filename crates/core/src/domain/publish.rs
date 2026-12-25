@@ -2,7 +2,7 @@
 //! Everything here is platform-neutral (H7): remote ids are opaque strings, and a definition's
 //! platform data travels as an opaque `DefinitionLink`.
 
-use crate::{Error, Result, ports::store::Store};
+use crate::{Error, Result, domain::illustration::DeliveredFormat, ports::store::Store};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
@@ -132,27 +132,44 @@ pub struct WriteValue {
     pub value: Json,
 }
 
-/// The image format of a staged upload (ID4, PB.4): photos are JPEG (`<stem>.jpg`, `image/jpeg`),
-/// dimension drawings lossless WebP (`<stem>.webp`, `image/webp`; evidence SV-8).
+/// The image format of a staged upload (ID4, PB.4; 08D MC-DI13): photos are JPEG (`<stem>.jpg`,
+/// `image/jpeg`), dimension drawings the format of their delivered file: lossless WebP
+/// (`<stem>.webp`, `image/webp`; evidence SV-8) or the sheet's PNG (`<stem>.png`, `image/png`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UploadFormat {
     Jpeg,
     Webp,
+    Png,
 }
 
 impl UploadFormat {
+    /// Every format, for a lookup that accepts any of their endings.
+    pub const ALL: [UploadFormat; 3] = [UploadFormat::Jpeg, UploadFormat::Webp, UploadFormat::Png];
+
     /// The file name extension, without the dot.
     pub fn extension(self) -> &'static str {
         match self {
             Self::Jpeg => "jpg",
-            Self::Webp => "webp",
+            Self::Webp => DeliveredFormat::Webp.ending(),
+            Self::Png => DeliveredFormat::Png.ending(),
         }
     }
     pub fn mime_type(self) -> &'static str {
         match self {
             Self::Jpeg => "image/jpeg",
-            Self::Webp => "image/webp",
+            Self::Webp => DeliveredFormat::Webp.media_type(),
+            Self::Png => DeliveredFormat::Png.media_type(),
+        }
+    }
+}
+
+/// MC-DI13: a delivered drawing is uploaded in its own file's format.
+impl From<DeliveredFormat> for UploadFormat {
+    fn from(format: DeliveredFormat) -> Self {
+        match format {
+            DeliveredFormat::Webp => Self::Webp,
+            DeliveredFormat::Png => Self::Png,
         }
     }
 }
@@ -201,12 +218,15 @@ pub struct PublishPreviewItem {
     pub cleanup_check: Vec<crate::domain::studio::CleanupCheck>,
 }
 
-/// One dimension drawing frozen at confirmation (ID4, PB.3): the illustration and the WebP
-/// version (SHA-256) that is sent.
+/// One dimension drawing frozen at confirmation (ID4, PB.3): the illustration and the version
+/// of its delivered file (SHA-256) that is sent, with that file's format (MC-DI13). An item
+/// frozen before the format existed has none, which means `webp`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrozenIllustration {
     pub illustration_id: i64,
     pub webp_sha: String,
+    #[serde(default)]
+    pub format: DeliveredFormat,
 }
 
 /// PA3: the exact drawings kept at confirmation and the approvals it committed.
@@ -228,6 +248,8 @@ pub struct PublishIllustration {
     pub state: crate::domain::illustration::IllustrationState,
     pub approved: bool,
     pub webp_sha: Option<String>,
+    /// MC-DI13: the format of the delivered file `webp_sha` names.
+    pub file_format: DeliveredFormat,
     pub view_index: usize,
 }
 

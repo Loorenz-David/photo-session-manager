@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use psm_core::{Error, Result};
+use psm_core::{Error, Result, domain::illustration::DeliveredFormat};
 
 use crate::files::sha256_hex;
 
@@ -45,8 +45,9 @@ impl ShaFolder {
     }
 }
 
-/// A session's illustration files: the delivered WebPs (`<sha>.webp`) and the drawing layers
-/// the model or the code made (`<sha>.png`, on white).
+/// A session's illustration files: the delivered files (`<sha>.webp` or `<sha>.png`, the row's
+/// format, MC-DI13) and the drawing layers the model or the code made (`<sha>.png`, on white). A
+/// delivered PNG and a drawing layer share this folder and this ending.
 #[derive(Debug, Clone)]
 pub struct IllustrationFiles(ShaFolder);
 
@@ -56,23 +57,31 @@ impl IllustrationFiles {
             root: data_dir.join("illustrations"),
         })
     }
-    pub fn webp_path(&self, sha: &str) -> PathBuf {
-        self.0.path(sha, "webp")
+    /// The one path of a delivered file: from its sha and its row's format (MC-DI13).
+    pub fn delivered_path(&self, sha: &str, format: DeliveredFormat) -> PathBuf {
+        self.0.path(sha, format.ending())
     }
-    pub fn png_path(&self, sha: &str) -> PathBuf {
-        self.0.path(sha, "png")
+    /// Stores a delivered file in `format`; returns its SHA-256.
+    pub fn put_delivered(&self, bytes: &[u8], format: DeliveredFormat) -> Result<String> {
+        self.0.put(bytes, format.ending())
     }
+    /// The old composition's WebP (`put_delivered` in `webp`).
     pub fn put_webp(&self, bytes: &[u8]) -> Result<String> {
-        self.0.put(bytes, "webp")
+        self.put_delivered(bytes, DeliveredFormat::Webp)
+    }
+    /// A drawing layer.
+    pub fn png_path(&self, sha: &str) -> PathBuf {
+        self.0.path(sha, DeliveredFormat::Png.ending())
     }
     pub fn put_png(&self, bytes: &[u8]) -> Result<String> {
-        self.0.put(bytes, "png")
+        self.0.put(bytes, DeliveredFormat::Png.ending())
     }
-    pub fn remove_webp(&self, sha: &str) {
-        self.0.remove(sha, "webp");
-    }
-    pub fn remove_png(&self, sha: &str) {
-        self.0.remove(sha, "png");
+    /// Removes the file of `sha` under every ending a delivered file or a layer can have. Only
+    /// for a sha no row uses in any role (`store::sha_in_use`).
+    pub fn remove_unused(&self, sha: &str) {
+        for format in DeliveredFormat::ALL {
+            self.0.remove(sha, format.ending());
+        }
     }
 }
 

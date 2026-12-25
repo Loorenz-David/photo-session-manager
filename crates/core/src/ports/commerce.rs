@@ -183,9 +183,10 @@ pub trait CommerceAdapter: Send + Sync {
     ) -> Result<Vec<StagedTarget>> {
         match format {
             UploadFormat::Jpeg => self.staged_uploads_create_many(run, files),
-            UploadFormat::Webp => Err(crate::Error::Provider(
-                "WebP uploads are not supported by this platform".into(),
-            )),
+            UploadFormat::Webp | UploadFormat::Png => Err(crate::Error::Provider(format!(
+                "{} uploads are not supported by this platform",
+                format.mime_type()
+            ))),
         }
     }
     /// Uploads the bytes to a reserved target. Called from several threads at once (P64: up to

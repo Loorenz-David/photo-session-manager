@@ -10,7 +10,7 @@ use psm_core::{
     Error, Result,
     domain::{
         dimension_guide::{DimensionGuide, GuideView},
-        illustration::{Illustration, IllustrationState},
+        illustration::{DeliveredFormat, Illustration, IllustrationState},
         session::PublishStep,
     },
     ports::store::StoreTx,
@@ -571,6 +571,8 @@ impl ResearchService {
                                 human_points: "{}".into(),
                                 values_snapshot: "{}".into(),
                                 webp_sha: None,
+                                file_format: DeliveredFormat::Webp,
+                                sheet_key: None,
                                 changed_at: now,
                             };
                             store::put_illustration(conn, &row, store::DrawingChange::Redrawn)?;

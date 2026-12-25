@@ -1947,7 +1947,8 @@ impl CommerceAdapter for ShopifyAdapter {
 
     fn list_files_by_name(&self, stem: &str) -> Result<Vec<RemoteMedia>> {
         // P64: one search request by name (SV-2 `filename:<stem>` also finds uniquified copies);
-        // the match rules are unchanged: the CDN name starts with the stem, or alt = `<stem>.jpg`.
+        // the match rules are unchanged: the CDN name starts with the stem, or the alt is the stem
+        // with an upload format's ending (`.jpg`, `.webp`, `.png`; MC-DI13).
         let data = self.call(
             graphql::FILES_BY_NAME,
             json!({ "query": files_query(stem) }),
@@ -1961,11 +1962,13 @@ impl CommerceAdapter for ShopifyAdapter {
                     .and_then(|path| path.rsplit('/').next())
                     .map(str::to_owned);
                 let alt = node["alt"].as_str();
+                let alt_names_stem = UploadFormat::ALL
+                    .iter()
+                    .any(|format| alt == Some(format!("{stem}.{}", format.extension()).as_str()));
                 if !filename
                     .as_deref()
                     .is_some_and(|name| name.starts_with(stem))
-                    && alt != Some(format!("{stem}.jpg").as_str())
-                    && alt != Some(format!("{stem}.webp").as_str())
+                    && !alt_names_stem
                 {
                     continue;
                 }

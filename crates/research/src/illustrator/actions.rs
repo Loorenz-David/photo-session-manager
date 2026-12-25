@@ -14,7 +14,9 @@ use psm_core::{
     domain::{
         composition::CompositionValues,
         dimension_guide::{DimensionGuide, GuideLine},
-        illustration::{DrawingSource, Illustration, IllustrationDrawing, IllustrationState},
+        illustration::{
+            DeliveredFormat, DrawingSource, Illustration, IllustrationDrawing, IllustrationState,
+        },
     },
     events::AppEvent,
     ports::store::Store,
@@ -154,7 +156,8 @@ impl ResearchService {
             .emit(AppEvent::IllustrationsChanged { session_id });
     }
 
-    /// Removes the WebP / PNG files of `shas` no illustration row references any more.
+    /// Removes the files of `shas` no row uses any more (MC-DI13): a `.png` may be a delivered
+    /// file or a drawing layer, so it goes only when the sha is neither (`store::sha_in_use`).
     fn forget_files(&self, shas: &[String]) -> Result<()> {
         let files = self.illustration_files();
         let unused: Vec<String> = self.store.research_transaction(|tx| {
@@ -167,8 +170,7 @@ impl ResearchService {
             Ok(out)
         })?;
         for sha in unused {
-            files.remove_webp(&sha);
-            files.remove_png(&sha);
+            files.remove_unused(&sha);
         }
         Ok(())
     }
@@ -409,7 +411,13 @@ impl ResearchService {
         out.reason = composed.reason;
         out.geometry = composed.geometry;
         out.values_snapshot = composed.values_snapshot;
-        out.webp_sha = Some(self.illustration_files().put_webp(&composed.webp)?);
+        // The old composition delivers a WebP, not on the sheet (MC-DI13).
+        out.file_format = DeliveredFormat::Webp;
+        out.sheet_key = None;
+        out.webp_sha = Some(
+            self.illustration_files()
+                .put_delivered(&composed.webp, out.file_format)?,
+        );
         out.changed_at = self.clock.now_ms();
         Ok((out, shape))
     }
@@ -1075,9 +1083,11 @@ impl ResearchService {
                         && approved_by.get(&r.id).and_then(Option::as_deref) == Some("publish")
                 }),
                 reason: row.and_then(|r| r.reason.clone()),
-                webp_path: row
-                    .and_then(|r| r.webp_sha.as_deref())
-                    .map(|sha| files.webp_path(sha)),
+                webp_path: row.and_then(|r| {
+                    r.webp_sha
+                        .as_deref()
+                        .map(|sha| files.delivered_path(sha, r.file_format))
+                }),
                 other_attempt: drawing.is_some_and(|d| d.other_sha.is_some()),
                 unplaced,
                 offer_not_on_piece,

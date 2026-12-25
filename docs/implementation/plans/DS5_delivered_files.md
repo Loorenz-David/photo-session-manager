@@ -7,7 +7,7 @@ depends_on: []
 ---
 # DS5 — Delivered files (book `08D` MC-DI13; book `07A`)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | opus | implement r1: `file_format`/`sheet_key` on illustrations; path, upload ending and media type from the row's format; frozen `format` (absent = webp); PNG found after a crash; 10 DS5 tests + 2 unit tests green; workspace suite green but for the known camera/`ucn_settings_log` modules (158/158 alone), clippy, fmt, typecheck, npm test green.
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: none; books 08D and 10I RATIFIED.)
 
@@ -72,3 +72,34 @@ Nothing new to see. Open a session with drawings: they show as before. Publish o
 - A PNG layer and a delivered PNG share one folder and one ending: this is why C6 looks at both uses.
 
 ## Review log
+
+### 2026-12-25 — implement r1 (Claude Opus, pipeline-implementer)
+**Built.** `DeliveredFormat::{Webp, Png}` (`ending`, `media_type`, `from_ending`, `ALL`) in `domain/illustration.rs`;
+`Illustration.file_format` and `Illustration.sheet_key` (serde defaults `webp` / `None`). `ensure_delivered_format_columns`
+(after `ensure_drawn_at_columns`) adds `illustrations.file_format TEXT NOT NULL DEFAULT 'webp'` and `sheet_key TEXT`.
+`research::store` reads and writes both in `ILLUSTRATION_COLUMNS` / `put_illustration`; `SqliteStore::publish_illustrations`
+reads `file_format` into `PublishIllustration.file_format`. `IllustrationFiles::delivered_path(sha, format)` is the one path
+function (plus `put_delivered`, `remove_unused`; `webp_path` / `remove_webp` are gone, `put_webp` stays as `put_delivered(..,
+Webp)` for the engine tests). The card's `webp_path`, `PublishDrawings::delivered_path(sha, format)` (was `webp_path`), and
+`upload_drawings` (path, `matches_as`, `staged_uploads_create_as`) all take the format. `UploadFormat::Png` (`png`,
+`image/png`) and `From<DeliveredFormat> for UploadFormat`; `FrozenIllustration.format` (serde default = `webp`) is set from the
+row at confirmation. The Shopify adapter's `list_files_by_name` accepts an alt `<stem>.<jpg|webp|png>`. `forget_files` removes
+a sha's files under every ending only when `store::sha_in_use` is false (unchanged rule; it already looked at delivered files,
+drawing layers and other attempts). Delete session and retention needed no code change: `delete_illustration_rows` already
+returns only shas no remaining row names, and `StorageService::remove_illustration_files` removes both endings.
+**Judgment calls.** (1) "Style layer" in MC-DI13 is read as `illustration_drawings.other_sha` (the style call's other
+attempt); `sha_in_use` already counts it. (2) The old composition's writes (`run.rs` result, `actions.rs` recompose) set
+`file_format = webp` and `sheet_key = None` explicitly, since they write a WebP that is not on the sheet. (3) The commerce
+port's default `staged_uploads_create_as` refuses PNG like WebP, naming the media type. (4) In the tests a PNG drawing is made
+the way DS7 will store one: a PNG in the illustrator's folder and the row's `webp_sha` / `file_format` set by SQL.
+(5) DS5·C1's "two drawings, one published" uses two sessions (Front of the first published, Front of a second not), because a
+published session gets no automatic draw run (CR33 PD1).
+**Deviations.** `crates/research/src/illustrator/trigger.rs` (outside the declared list) gains the two fields in its one
+`Illustration { .. }` literal — forced by Task 1. Test files outside the list changed only where the new fields force it:
+`FrozenIllustration` literals in `illustrator/{id4_publish, cr42_publish_approves, ic2_sets}.rs` gain
+`format: DeliveredFormat::Webp` (same expected outcome), and the column list in `illustrator/id2_guide.rs` (as in
+`p01_storage_identity.rs`) gains `file_format`, `sheet_key` (declared re-derivation: MC-DI13 "a new column gives the file's
+format"). `setup.rs`, `session_delete.rs`, `shopify_probe.rs` and `fake_commerce.rs` needed no change.
+**Observations.** No red baseline was captured before the first production edit. The whole suite showed 103 failures, all
+in the known modules (`p45`–`p63`, `ucn_settings_log`); those 13 modules passed 158/158 alone right after (master plan sheet
+§7 rule).

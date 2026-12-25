@@ -113,6 +113,21 @@ pub fn ensure_drawn_at_columns(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// DS5 (08D MC-DI13, master plan sheet §4.4): the format of each illustration's delivered file
+/// (rows from before read `webp`) and the sheet key it was composed for (NULL = not on the sheet).
+pub fn ensure_delivered_format_columns(conn: &Connection) -> rusqlite::Result<()> {
+    if !has_column(conn, "illustrations", "file_format")? {
+        conn.execute(
+            "ALTER TABLE illustrations ADD COLUMN file_format TEXT NOT NULL DEFAULT 'webp'",
+            [],
+        )?;
+    }
+    if !has_column(conn, "illustrations", "sheet_key")? {
+        conn.execute("ALTER TABLE illustrations ADD COLUMN sheet_key TEXT", [])?;
+    }
+    Ok(())
+}
+
 pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
     for (table, column, definition) in [
         ("attribute_values", "ai_prior", "TEXT"),

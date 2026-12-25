@@ -388,6 +388,10 @@ fn c1a_open_creates_all_domain_columns() {
                 "layout_version",
                 "not_on_piece",
                 "framing",
+                // DS5 (`ensure_delivered_format_columns`, MC-DI13): the delivered file's format
+                // and the sheet key.
+                "file_format",
+                "sheet_key",
             ],
         ),
         // ID4 (`ensure_illustrator_tables`): one row per uploaded drawing version.

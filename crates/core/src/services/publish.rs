@@ -4,6 +4,7 @@ use crate::{
     domain::{
         attribute::{CoreType, Definition},
         composition::{CompositionState, OutputSlot},
+        illustration::DeliveredFormat,
         output::slot_name,
         photo::{Classification, Integrity},
         publish::{
@@ -52,11 +53,12 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-/// What publishing reads from the illustrator: where a delivered WebP version is stored. The wiring sets it; a service without it
+/// What publishing reads from the illustrator: where a delivered file version is stored. The wiring sets it; a service without it
 /// publishes no dimension drawings.
 pub trait PublishDrawings: Send + Sync {
-    /// The stored WebP of that SHA-256.
-    fn webp_path(&self, webp_sha: &str) -> PathBuf;
+    /// The stored delivered file of that SHA-256 in that format (MC-DI13: the ending follows the
+    /// format, never a constant).
+    fn delivered_path(&self, webp_sha: &str, format: DeliveredFormat) -> PathBuf;
     /// UCo CP.6: the illustration ids of the session whose card lists at least one line without
     /// a place. Read at preview only, outside any store transaction.
     fn lines_missing(&self, session_id: i64) -> Result<HashSet<i64>>;
@@ -388,6 +390,7 @@ impl PublishService {
                     sent.push(FrozenIllustration {
                         illustration_id: row.illustration_id,
                         webp_sha,
+                        format: row.file_format,
                     });
                 }
                 _ if not_ready(state, has_webp) => not_ready_count += 1,
@@ -2058,10 +2061,11 @@ impl PublishService {
         })
     }
 
-    /// ID4 (PB.4): each frozen drawing without a `ready` link for its WebP is staged as
-    /// `<stem>.webp` (`image/webp`), uploaded, registered as a file and polled ready, one drawing
-    /// after the other; a link already holding a file (or a file found under its name after a
-    /// crash) is not uploaded again. Skipped while the key is not a file list in the shop.
+    /// ID4 (PB.4): each frozen drawing without a `ready` link for its file is staged as
+    /// `<stem>.<ending>` with its media type, both from the frozen format (MC-DI13: an item frozen
+    /// without one sends WebP), uploaded, registered as a file and polled ready, one drawing after
+    /// the other; a link already holding a file (or a file found under its name after a crash) is
+    /// not uploaded again. Skipped while the key is not a file list in the shop.
     fn upload_drawings(&self, item: &PublishItem, run: &ConfirmedRun) -> Result<bool> {
         if item.frozen_illustrations.is_empty() {
             return Ok(true);
@@ -2077,7 +2081,7 @@ impl PublishService {
                 .ok_or(Error::UploadIncomplete)?,
         )?;
         let role = format!("attribute:{key}");
-        let mut work: Vec<(IllustrationLink, String, PathBuf)> = Vec::new();
+        let mut work: Vec<(IllustrationLink, String, PathBuf, UploadFormat)> = Vec::new();
         for (frozen, view_index) in self.frozen_drawings(item)? {
             let link = self
                 .store
@@ -2096,10 +2100,16 @@ impl PublishService {
             }
             let stem =
                 upload_name::illustration_stem(&local.folder_key, view_index, &frozen.webp_sha);
-            work.push((link, stem, source.webp_path(&frozen.webp_sha)));
+            work.push((
+                link,
+                stem,
+                source.delivered_path(&frozen.webp_sha, frozen.format),
+                frozen.format.into(),
+            ));
         }
         let total = work.len();
-        for (done, (link, stem, path)) in work.iter_mut().enumerate() {
+        for (done, (link, stem, path, format)) in work.iter_mut().enumerate() {
+            let format = *format;
             if self.cancel_requested(item.id) {
                 return Ok(false);
             }
@@ -2118,7 +2128,7 @@ impl PublishService {
                 if let Some(found) = files.iter().find(|m| {
                     m.filename
                         .as_deref()
-                        .is_some_and(|name| upload_name::matches_as(stem, UploadFormat::Webp, name))
+                        .is_some_and(|name| upload_name::matches_as(stem, format, name))
                 }) {
                     link.external_id = Some(found.id.clone());
                     link.upload_state = "attached".into();
@@ -2131,7 +2141,7 @@ impl PublishService {
                 let targets = self.commerce.staged_uploads_create_as(
                     run,
                     &[(stem.clone(), bytes.len() as u64)],
-                    UploadFormat::Webp,
+                    format,
                 )?;
                 let [target] = targets.as_slice() else {
                     return Err(Error::Provider(format!(
