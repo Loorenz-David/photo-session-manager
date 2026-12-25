@@ -607,4 +607,16 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
     fn settings(&self) -> crate::illustrator::config::IllustratorSettings {
         self.illustrator_settings()
     }
+
+    fn bring_up_to_date(&self, session_id: i64) -> Result<std::collections::HashSet<i64>> {
+        self.illustrations_bring_up_to_date(session_id)
+    }
+
+    fn redo_published(&self) -> Result<()> {
+        self.illustrator_redo_published()
+    }
+
+    fn redo_status(&self) -> Result<crate::illustrator::redo::RedoStatus> {
+        self.illustrator_redo_status()
+    }
 }

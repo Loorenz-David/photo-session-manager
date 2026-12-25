@@ -88,8 +88,10 @@ fn ds6_c8_published_session_on_the_old_layout_keeps_its_drawings() {
     p.draw(1, NAME, NAME, NAME);
     p.api().approve(p.id(0)).unwrap();
     // DS7: a new drawing is a sheet; the exception is for one from before it, which has no key.
+    p.confirm();
     p.old_layout(0);
-    p.publish();
+    crate::sheet::fixtures::frozen_as_they_are(&p.a, p.session);
+    p.drain();
     let sha = p.webp_sha(0);
     unconfirm(&p, 0);
     assert_eq!(p.card(0).1, "to_check", "today's state");

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     config::IllustratorSettings,
+    redo::RedoStatus,
     setup::{
         AssistantStatus, ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft,
         SetupUserAnswer, TryCandidate, TryResult,
@@ -267,4 +268,10 @@ pub trait IllustratorApi: Send + Sync {
     fn noted(&self, session_id: i64);
     fn guide_saved(&self, item_type: &str);
     fn settings(&self) -> IllustratorSettings;
+    /// DS9 (MC-DI13 "Before freezing"): the session's drawings brought to the present plan, no
+    /// call; the illustrations whose file still is not what the plan says.
+    fn bring_up_to_date(&self, session_id: i64) -> Result<std::collections::HashSet<i64>>;
+    /// DS9 (MC-DI11): starts Redo published drawings; nothing while it runs.
+    fn redo_published(&self) -> Result<()>;
+    fn redo_status(&self) -> Result<RedoStatus>;
 }

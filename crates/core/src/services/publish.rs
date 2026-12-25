@@ -4,7 +4,7 @@ use crate::{
     domain::{
         attribute::{CoreType, Definition},
         composition::{CompositionState, OutputSlot},
-        illustration::DeliveredFormat,
+        illustration::{DeliveredFormat, IllustrationState},
         output::slot_name,
         photo::{Classification, Integrity},
         publish::{
@@ -20,6 +20,7 @@ use crate::{
     mechanisms::{
         attribute_write::{merge_tags, write_set},
         backoff::{EDITOR_WAIT_EXPIRED, WAITING_FOR_EDITOR},
+        drawing_size::exported_views,
         hash::sha256_file,
         illustrations::{not_ready, sendable},
         naming::{ExportGroup, folder_key, output_names, review_label},
@@ -67,6 +68,12 @@ pub trait PublishDrawings: Send + Sync {
     /// store transaction. An error stops the preview and the confirmation: a drawing that may not
     /// be sent is never let through by it.
     fn waiting(&self, session_id: i64) -> Result<HashSet<i64>>;
+    /// DS9 (08D MC-DI13 "Before freezing"): the session's drawings that differ from the present
+    /// plan are composed again, with no model call. Answers the illustration ids whose file still
+    /// is not what the plan says; empty for a published session still on the old layout that did
+    /// not change. Asked outside any store transaction; an error stops the preview and the
+    /// confirmation, as `waiting` does.
+    fn bring_up_to_date(&self, session_id: i64) -> Result<HashSet<i64>>;
 }
 
 /// One output of a photo list (10D MC-29): its group, photo, slot and staged file name.
@@ -369,6 +376,9 @@ impl PublishService {
     }
 
     /// PA1–PA2: sendable drawings and their approval/readiness counts in guide view order.
+    /// MC-DI13: the drawings are first brought to the present plan; then only the exported views
+    /// are sent, and a detail view is not counted as not ready. A published session still on the
+    /// old layout keeps sending the files a publish sent, its detail views included.
     fn drawing_partition(
         &self,
         session_id: i64,
@@ -376,30 +386,73 @@ impl PublishService {
         let (Some(_), Some(drawings)) = (self.drawings_key_set(), self.drawings.get()) else {
             return Ok((Vec::new(), 0, 0, 0));
         };
+        let delivered = |r: &PublishIllustration| {
+            matches!(
+                r.state,
+                IllustrationState::ToCheck
+                    | IllustrationState::NeedsCheck
+                    | IllustrationState::NeedsPoints
+            )
+        };
+        if !self
+            .effective_illustrations(session_id)?
+            .iter()
+            .any(delivered)
+        {
+            return self.partition_of(session_id, &HashSet::new());
+        }
+        let mut held = drawings.bring_up_to_date(session_id)?;
+        // MC-DI12: only a drawing that would be sent can be held back by its view's wait.
+        if self
+            .effective_illustrations(session_id)?
+            .iter()
+            .any(|r| sendable(Some(r.state), r.webp_sha.is_some(), false))
+        {
+            held.extend(drawings.waiting(session_id)?);
+        }
+        self.partition_of(session_id, &held)
+    }
+
+    /// The partition of the rows as stored, the drawings `held` back not ready.
+    fn partition_of(
+        &self,
+        session_id: i64,
+        held: &HashSet<i64>,
+    ) -> Result<(Vec<FrozenIllustration>, usize, usize, usize)> {
         let mut sent = Vec::new();
         let mut approved_now = 0;
         let mut flagged_now = 0;
         let mut not_ready_count = 0;
-        let rows = self.effective_illustrations(session_id)?;
-        // MC-DI12: only a drawing that would be sent can be held back by its view's wait.
-        let held = if rows
+        let guide = DimensionGuideService::new(self.store.as_ref()).for_session(session_id)?;
+        let exported: HashSet<i64> = exported_views(&guide).into_iter().map(|v| v.id).collect();
+        let details: HashSet<i64> = guide
+            .views
             .iter()
-            .any(|r| sendable(Some(r.state), r.webp_sha.is_some(), false))
-        {
-            drawings.waiting(session_id)?
-        } else {
-            HashSet::new()
-        };
-        for row in rows {
+            .filter(|v| v.detail_of.is_some())
+            .map(|v| v.id)
+            .collect();
+        let old_layout = self
+            .store
+            .session(session_id)?
+            .session
+            .published_at
+            .is_some()
+            && self
+                .store
+                .publish_illustrations(session_id)?
+                .iter()
+                .all(|r| !r.on_sheet);
+        for row in self.effective_illustrations(session_id)? {
             let state = Some(row.state);
             let has_webp = row.webp_sha.is_some();
-            let waiting = held.contains(&row.illustration_id);
+            let kept_back = held.contains(&row.illustration_id)
+                || !(old_layout || exported.contains(&row.view_id));
             match row.webp_sha {
-                Some(webp_sha) if sendable(state, has_webp, waiting) => {
+                Some(webp_sha) if sendable(state, has_webp, kept_back) => {
                     // PA2: approved by this publish when not yet approved; flagged when needs check.
                     if !row.approved {
                         approved_now += 1;
-                        if row.state == crate::domain::illustration::IllustrationState::NeedsCheck {
+                        if row.state == IllustrationState::NeedsCheck {
                             flagged_now += 1;
                         }
                     }
@@ -409,7 +462,9 @@ impl PublishService {
                         format: row.file_format,
                     });
                 }
-                _ if not_ready(state, has_webp, waiting) => not_ready_count += 1,
+                _ if not_ready(state, has_webp, kept_back) && !details.contains(&row.view_id) => {
+                    not_ready_count += 1;
+                }
                 _ => {}
             }
         }
@@ -1064,11 +1119,6 @@ impl PublishService {
             totals.insert(p.session_id, total);
         }
         let condition_key = self.condition_key()?;
-        // ID4 (PB.3): the sendable drawings, frozen in guide view order.
-        let mut drawings = HashMap::new();
-        for p in &preview.items {
-            drawings.insert(p.session_id, self.drawing_partition(p.session_id)?.0);
-        }
         // Changelog 45 (P65): the stock a new item is created with, frozen with the confirmation.
         let mut stocks = HashMap::new();
         for p in &preview.items {
@@ -1083,6 +1133,12 @@ impl PublishService {
         }
         // MG7 (R-MG8): the photographer chosen on this Mac now is frozen into every item.
         let frozen_worker = self.work.get().and_then(|work| work.frozen_worker());
+        // ID4 (PB.3): the sendable drawings, frozen in guide view order. MC-DI13: the last thing
+        // read before the transaction, so that what is frozen is the present plan.
+        let mut drawings = HashMap::new();
+        for p in &preview.items {
+            drawings.insert(p.session_id, self.drawing_partition(p.session_id)?.0);
+        }
         let at = self.clock.now_ms();
         let mut run_id = 0;
         let mut item_ids = Vec::new();
@@ -1163,13 +1219,18 @@ impl PublishService {
                         "publish preview changed; review again".into(),
                     ));
                 }
-                let approved = tx.illustrations_approve_for_publish(
-                    drawings
-                        .get(&p.session_id)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default(),
-                    at,
-                )?;
+                let sent = drawings
+                    .get(&p.session_id)
+                    .map(Vec::as_slice)
+                    .unwrap_or_default();
+                let approved = tx.illustrations_approve_for_publish(sent, at)?;
+                // A drawing replaced since it was read: never dropped from the shop's list
+                // without a word.
+                if approved.kept.len() != sent.len() {
+                    return Err(Error::InvalidValue(
+                        "publish preview changed; review again".into(),
+                    ));
+                }
                 if !approved.approved_now.is_empty() {
                     approvals.push((
                         p.session_id,

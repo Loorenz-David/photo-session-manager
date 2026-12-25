@@ -2474,7 +2474,7 @@ struct PublishJob {
 /// The illustrator's delivered files under `<data>/illustrations/` (WebP or PNG, the row's format,
 /// MC-DI13), and (UCo CP.6) its cards: the
 /// illustrator is set once research is built; without it `lines_missing` is an error the preview
-/// turns into no count (D20), and `waiting` one that stops it (DS6).
+/// turns into no count (D20), and `waiting` and `bring_up_to_date` ones that stop it (DS6, DS9).
 struct IllustratorPublishDrawings {
     paths: AppPaths,
     illustrator: std::sync::OnceLock<Arc<dyn IllustratorApi>>,
@@ -2500,6 +2500,12 @@ impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings
             .filter(|card| !card.unplaced.is_empty())
             .filter_map(|card| card.illustration_id)
             .collect())
+    }
+    fn bring_up_to_date(&self, session_id: i64) -> Result<std::collections::HashSet<i64>> {
+        self.illustrator
+            .get()
+            .ok_or_else(|| psm_core::Error::InvalidData("no illustrator".into()))?
+            .bring_up_to_date(session_id)
     }
     /// DS6: the cards already say which views wait (MC-DI12, its exception applied). DS7: also one
     /// whose lines do not fit the sheet (MC-DI10).

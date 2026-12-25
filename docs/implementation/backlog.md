@@ -828,3 +828,9 @@
     Its highlight also recolours a few soft-edge pixels of the other lines (26 seen by the implementer).
   - (4) "Lines that cross" in Settings and on Try on are still worked out on the drawing's own shape, not on the sheet, so the note can name a
     crossing the picture beside it does not show, or miss one it does.
+- **DS9_publish_and_redo implementer r1** (notes, non-blocking):
+  - (1) A delivered file kept because an unfinished publish froze it (A11) is not looked at again when that publish ends. No row
+    names it then, so it stays on disk, also after Delete session. A clean-up when a publish ends would remove it.
+  - (2) A publish that failed and was never retried or cancelled keeps its frozen files in use for as long as it stands.
+  - (3) DS10: the first turn after the press finds the sessions, so `total` is 0 with `running` true for up to 250 ms; the screen should not
+    say "0 of 0" then.

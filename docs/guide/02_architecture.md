@@ -1433,7 +1433,16 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    `IllustratorPublishDrawings` gets the illustrator in a `OnceLock` once `build_research` ran), read at preview only,
    outside any store transaction (one `illustrator.listed` line per item with drawings); no illustrator or a failed list
    → 0 and one `psm::publish` warning. The confirmation never reads it. `waiting(session)` (DS6) is read by both and
-   fails closed. `confirm` approves each kept drawing
+   fails closed. **Before freezing (DS9, MC-DI13):** `drawing_partition` (preview and confirm) first asks
+   `PublishDrawings::bring_up_to_date(session)` (`ResearchService::illustrations_bring_up_to_date`, `Purpose::Publish`):
+   what differs from the present plan is composed with no call, whatever runs are open, and the ids whose file still is not
+   what the plan says are held back with the waiting ones (not ready, not sent). An error stops both. Only the exported
+   views are sent (`drawing_size::exported_views`); a detail view is neither sent nor counted; a published session with no
+   drawing on the sheet (`PublishIllustration.on_sheet`) that did not change sends its old files as they are. `confirm`
+   partitions last before its transaction and refuses with "publish preview changed; review again" when a drawing was
+   replaced in between. A file named in `frozen_illustrations` of an unfinished publish is not removed
+   (`research::store::sha_in_use`), so a retry sends it; a drawing replaced meanwhile counts as a session change
+   (`put_illustration`), also before the first publish has ended. `confirm` approves each kept drawing
    in its transaction (`StoreTx::illustrations_approve_for_publish`, `approved_by='publish'`) and freezes
    `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha, format}]`, guide view order; DS5, MC-DI13:
    `format` is the row's `illustrations.file_format`, `webp` or `png`, and an entry frozen before DS5 has none, which
@@ -2300,7 +2309,8 @@ the framing, the lines (spec without `distance`, mark, printed numbers) and the 
 composed again exactly when its key differs from `illustrations.sheet_key`: NULL = never on the sheet, `''` = asked for and
 not composed yet, `too_many:<key>` = its lines fit at no scale (card state `too_many_lines`, not ready, tried again only
 when an input changes).
-There is one path, `ResearchService::recompose(&SheetWork)`: `recompose_session` (the scan: values, guide, set, start-up),
+There is one path, `ResearchService::recompose(&SheetWork)`, one session at a time (`IllustratorLive.composing`), with a
+`Purpose` (DS9): `Change`, `Scan`, `Publish`, `Redo`. Its callers: `recompose_session` (the scan: values, guide, set, start-up),
 `actions.rs::recompose_by_hand` (points, marks, framing) and `run.rs`'s `result` (the run's drawing, rows and end are
 written by the same transaction as the recomposed siblings: the run's own views `DrawingChange::Delivered`, siblings
 `Redrawn`). It reads all inputs with SQLite's `total_changes()`, composes outside every lock, and writes the whole session
@@ -2313,6 +2323,14 @@ guide, setting or version change does nothing; a value change (compared with the
 Cost: a group whose stored keys all equal the keys at `s0` is not searched; a searched scale is kept in
 `IllustratorLive.scales`. Log: `illustrator.sheet.composed` (before the write), then `illustrator.redrawn … reason=
 calls=0`, `illustrator.sheet.fit` (a warning past a ratio of 1.15) and `illustrator.sheet.shrink`.
+**Redo published drawings (DS9, MC-DI11; `illustrator/redo.rs`).** `illustrator_redo_published` starts a pass (nothing while
+one runs); the research runner's turns do it, one session per turn after the scan (`redo_turn`). The first turn finds the
+published sessions with a drawing that differs from the plan (`sheets_differ`, nothing composed). A session is redone as a
+whole (`Purpose::Redo`: no call, approvals kept, "changed after publishing") or left untouched and listed with what each view
+needs: an unsized view, a line that would lose its place or not fit, "Publishing now", "Drawing now", "Could not be redone".
+Progress and list (`illustrator_redo_status`, `RedoStatus`) live in `IllustratorLive.redo`, in memory only: after a restart
+nothing runs and a new press goes on with the rest. Each step emits `IllustratorRedoChanged` → `illustrator_redo_changed` →
+`qk.illustratorRedo()`. Nothing is sent to the shop. Log: `illustrator.redo.done redone= attention= ms=`.
 **What is shown of a sheet (DS8, MC-DI8 "Points", MC-DI13).** Nothing of this is stored on a row; the PNGs lie in
 `illustrations/render/`. `sheet_plan.rs::sheet_image` draws one view as it is delivered, with a highlight or without
 numbers (`illustration_render`), or with lines that are only tried (Try on). `bare_sheet` is the sheet without lines for

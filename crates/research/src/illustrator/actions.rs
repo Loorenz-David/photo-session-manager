@@ -37,7 +37,7 @@ use super::{
     files::{GuideFiles, IllustrationFiles},
     place,
     run::views_of_photo,
-    sheet_plan::{ASKED, Begin, SheetInput, SheetWork, ViewChange, ViewWait, is_too_many},
+    sheet_plan::{ASKED, Begin, Purpose, SheetInput, SheetWork, ViewChange, ViewWait, is_too_many},
     trigger::{Queued, job_of, open_runs},
 };
 use crate::{
@@ -193,7 +193,7 @@ impl ResearchService {
         Ok(!views.is_empty() && !sizes.startable(&views.iter().collect::<Vec<_>>()))
     }
 
-    fn illustrations_changed(&self, session_id: i64) {
+    pub(super) fn illustrations_changed(&self, session_id: i64) {
         self.events
             .emit(AppEvent::IllustrationsChanged { session_id });
     }
@@ -358,7 +358,7 @@ impl ResearchService {
         self.recompose(&SheetWork {
             session_id: row.session_id,
             item_id: row.item_id,
-            scan: false,
+            purpose: Purpose::Change,
             may_queue,
             run: None,
             reason,

@@ -26,6 +26,8 @@ export type Allowed = { file: string; name: string; reason: string };
 export const CLASSES: ClassTable = {
   READ: [
     'viewExampleGet', 'viewExampleSources', 'viewExampleOutline', 'viewLinesOnExample', 'viewDrafts', 'viewAssistantStatus', 'viewTryCandidates',
+    'illustratorRedoStatus', // DS9: Redo published drawings (`qk.illustratorRedo()`)
+    // DS9: `publishPreview` also brings the sessions' drawings to the present plan before it answers; asking twice changes nothing.
     'viewExampleCrossings', // CR40 (XG9): the lines that cross on the example drawing
     'getForm', 'listDefinitions', 'getPreset', 'cameraStatus', 'cameraTakeBackAvailability', 'cameraSupportGet', 'cameraFtpPasswordGet',
     'cameraFtpAddress', 'cameraFingerprintPending', 'cameraHelperLog', 'integrationKind', 'dimensionGuideGet', 'dimensionGuideFields',
@@ -99,6 +101,7 @@ export const CLASSES: ClassTable = {
     'illustrationApprove', 'illustrationUnapprove', 'illustrationRemove', 'illustrationDraw', 'illustrationShotChoose', 'illustrationShotFollow', 'illustrationRedraw', 'illustrationCancel',
     'illustrationCancelSource', 'illustrationUseOther', 'illustrationPointsSet', 'illustrationPointsReset', 'illustrationNotOnPiece', 'illustrationShowAgain', 'illustrationSendBack',
     'illustrationTapPiece', 'illustrationKeepAsGuide', 'illustratorExampleAdd', 'pickStyleExample', 'illustratorSettingsSave',
+    'illustratorRedoPublished', // DS9: starts Redo published drawings
     'illustrationFrameSet', 'illustrationFrameClear', // UCe: store or clear a drawing's framing
     'createItem', 'setItemType', 'refreshItem', 'adoptItem',
     'labelsSelectAll', 'labelsOpen', 'labelsGenerate', 'labelsPartial', 'labelsDownload',
@@ -162,6 +165,7 @@ export const CLASSES: ClassTable = {
     'onDevelopChanged', // NE5: `develop_changed` (`qk.develop(id)`)
     'onReadinessChanged', // NE14: `readiness_changed` (`qk.readiness()`)
     'onDevelopRendered', 'onLooksChanged', // NE8: `develop_rendered` (an interactive image), `looks_changed`
+    'onIllustratorRedoChanged', // DS9: `illustrator_redo_changed` (`qk.illustratorRedo()`)
     'onStudioChanged', // SC1: `studio_changed` (`qk.studio()`)
   ],
 };

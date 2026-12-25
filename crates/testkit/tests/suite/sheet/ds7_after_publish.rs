@@ -12,10 +12,7 @@ fn under_way() -> (Files, [String; 2]) {
     let f = setup();
     f.draw(0, 1);
     f.draw(0, 2);
-    f.old_webp(0, 0);
-    f.old_webp(0, 1);
-    f.confirm();
-    let shas = delivered(&f);
+    let shas = f.confirm_with_webp([0, 1]);
     (f, shas)
 }
 

@@ -41,11 +41,11 @@ use rusqlite::{Connection, params};
 use serde_json::{Value as Json, json};
 use std::{path::PathBuf, sync::Arc};
 
-const TYPE: &str = "Sideboards";
-const W: &str = "custom.width";
-const H: &str = "custom.height";
+pub(super) const TYPE: &str = "Sideboards";
+pub(super) const W: &str = "custom.width";
+pub(super) const H: &str = "custom.height";
 const DAMAGE: &str = "custom.damage_report";
-const DRAWINGS: &str = "custom.test_illustration_drawings";
+pub(super) const DRAWINGS: &str = "custom.test_illustration_drawings";
 const SKU: &str = "VF-2410";
 const OTHER_SKU: &str = "VF-2411";
 
@@ -72,7 +72,7 @@ fn check_answer(name: &str) -> Json {
     answer
 }
 
-fn definition(
+pub(super) fn definition(
     key: &str,
     core_type: CoreType,
     group: AttributeGroup,
@@ -115,9 +115,9 @@ fn png_bytes(tag: u8) -> Vec<u8> {
 pub(super) struct Files {
     pub(super) a: TestApp,
     /// The sessions made, in order (the first is the one the tests publish).
-    sessions: Vec<(i64, i64)>,
+    pub(super) sessions: Vec<(i64, i64)>,
     /// Front (width and height lines) and Side (height line only), in guide order.
-    views: Vec<i64>,
+    pub(super) views: Vec<i64>,
 }
 
 /// A Sideboards item `SKU` (width 180, height 75 cm) with a two-shot template and a guide of
@@ -243,8 +243,13 @@ impl Files {
     /// fixture, so no two drawings share a file by chance (the files are content addressed).
     pub(super) fn draw(&self, s: usize, n: usize) {
         let name = [
-            ["sideboard_front", "sideboard_side"],
-            ["chest_front", "chest_side"],
+            [
+                "sideboard_front",
+                "sideboard_side",
+                "table_main",
+                "cabinet_side",
+            ],
+            ["chest_front", "chest_side", "dchairA_main", "dchairA_side"],
         ][s][n - 1];
         let fakes = self.a.research_fakes();
         fakes.cutout.set(FakeCutout::new(silhouette(name)));
@@ -330,6 +335,14 @@ impl Files {
         assert_eq!(changed, 1);
         sha
     }
+    /// The first session's publish confirmed by a build before the sheet, with a WebP for each of
+    /// `views`. Returns their shas.
+    pub(super) fn confirm_with_webp<const N: usize>(&self, views: [usize; N]) -> [String; N] {
+        self.confirm();
+        let shas = views.map(|v| self.old_webp(0, v));
+        super::fixtures::frozen_as_they_are(&self.a, self.session());
+        shas
+    }
     /// View `v` of the first session delivers `bytes` as a PNG.
     /// Returns the PNG's sha.
     fn deliver_png(&self, v: usize, bytes: &[u8]) -> String {
@@ -395,7 +408,7 @@ impl Files {
         self.a.store().publish_item(id).unwrap()
     }
     /// The drawings staged with the shop: (filename, media type, sha of the bytes uploaded).
-    fn drawings_staged(&self) -> Vec<(String, String, Option<String>)> {
+    pub(super) fn drawings_staged(&self) -> Vec<(String, String, Option<String>)> {
         let shop = self.a.fake_shop();
         shop.staged_filenames()
             .into_iter()
@@ -496,8 +509,7 @@ fn stem(view: usize, sha: &str) -> String {
 fn ds5_c1a_open_without_the_columns_reads_webp_and_changes_nothing_twice() {
     let mut f = setup();
     f.draw(0, 1);
-    f.old_webp(0, 0);
-    f.confirm();
+    f.confirm_with_webp([0]);
     f.drain();
     let item = f.latest();
     assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
@@ -569,9 +581,8 @@ fn ds5_c2a_each_card_path_has_its_rows_ending_and_the_file_exists() {
 #[test]
 fn ds5_c3a_publish_stages_webp_as_webp_and_png_as_png_with_their_bytes() {
     let (f, _) = webp_and_png();
-    let (_, front_sha, ..) = f.row(0, 0);
     let (_, side_sha, ..) = f.row(0, 1);
-    f.confirm();
+    let [front_sha] = f.confirm_with_webp([0]);
     f.drain();
     let item = f.latest();
     assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
@@ -598,8 +609,7 @@ fn ds5_c3a_publish_stages_webp_as_webp_and_png_as_png_with_their_bytes() {
 fn ds5_c4a_item_frozen_without_a_format_is_sent_as_webp() {
     let mut f = setup();
     f.draw(0, 1);
-    let sha = f.old_webp(0, 0);
-    f.confirm();
+    let [sha] = f.confirm_with_webp([0]);
     // An item frozen before the update: its entries carry no format.
     let mut frozen = f.frozen_text();
     for entry in frozen.as_array_mut().unwrap() {

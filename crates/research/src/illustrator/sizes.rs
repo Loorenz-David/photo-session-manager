@@ -76,7 +76,7 @@ pub(crate) fn list_keys(tx: &SqliteTx<'_>, keys: &[String]) -> Result<HashSet<St
 }
 
 /// The files a finished publish of the session sent.
-fn sent_files(tx: &SqliteTx<'_>, session_id: i64) -> Result<HashSet<String>> {
+pub(crate) fn sent_files(tx: &SqliteTx<'_>, session_id: i64) -> Result<HashSet<String>> {
     let mut stmt = tx
         .conn()
         .prepare(

@@ -997,7 +997,8 @@ impl DrawingChange {
 ///
 /// ID4 (PB.6, PD2): a new WebP version on a session that was published records one A10 session
 /// change of `change`'s kind (`drawing` / `drawing_redrawn`), so the session shows "Changed after
-/// publishing" with the drawing's own reason.
+/// publishing" with the drawing's own reason. DS9 (MC-DI13): the same while its first publish is
+/// not finished, whose retry sends the file it froze and not this one.
 pub fn put_illustration(
     conn: &Connection,
     row: &Illustration,
@@ -1016,16 +1017,27 @@ pub fn put_illustration(
         .as_ref()
         .is_some_and(|(_, drawing_id)| *drawing_id != row.drawing_id);
     let new_version = row.webp_sha.is_some() && before.and_then(|b| b.0) != row.webp_sha;
-    if new_version {
+    let told: bool = new_version
+        && conn
+            .query_row(
+                "SELECT published_at IS NOT NULL OR EXISTS(SELECT 1 FROM publish_items p \
+                 WHERE p.session_id=sessions.id AND p.step NOT IN ('done','cancelled')) \
+                 FROM sessions WHERE id=?1",
+                [row.session_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?
+            .unwrap_or(false);
+    if told {
         conn.execute(
-            "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?2 \
-             WHERE id=?1 AND published_at IS NOT NULL",
+            "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?2 WHERE id=?1",
             params![row.session_id, row.changed_at],
         )
         .map_err(db)?;
         conn.execute(
             "INSERT INTO session_changes(session_id,seq,kind,raw_path,at) \
-             SELECT id,change_seq,?3,NULL,?2 FROM sessions WHERE id=?1 AND published_at IS NOT NULL",
+             SELECT id,change_seq,?3,NULL,?2 FROM sessions WHERE id=?1",
             params![row.session_id, row.changed_at, change.kind()],
         )
         .map_err(db)?;
@@ -1247,11 +1259,14 @@ pub fn resume_running(conn: &Connection, id: i64) -> Result<()> {
 
 /// Whether any illustration or drawing row still names the file `sha`: as a delivered file (WebP
 /// or PNG, MC-DI13), a drawing layer or the other attempt's layer. A delivered PNG and a drawing
-/// layer share one folder and one ending, so a `.png` may go only when this is false.
+/// layer share one folder and one ending, so a `.png` may go only when this is false. A file a
+/// publish froze is in use until that publish is done or cancelled: a retry sends it (07A MC-10).
 pub fn sha_in_use(conn: &Connection, sha: &str) -> Result<bool> {
     conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM illustrations WHERE webp_sha=?1) \
-         OR EXISTS(SELECT 1 FROM illustration_drawings WHERE drawing_sha=?1 OR other_sha=?1)",
+         OR EXISTS(SELECT 1 FROM illustration_drawings WHERE drawing_sha=?1 OR other_sha=?1) \
+         OR EXISTS(SELECT 1 FROM publish_items WHERE step IN ('held','prepare','upload','update',\
+         'describe','failed') AND instr(frozen_illustrations,?1)>0)",
         [sha],
         |r| r.get(0),
     )

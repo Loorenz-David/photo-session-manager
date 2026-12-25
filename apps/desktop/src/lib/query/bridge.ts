@@ -30,6 +30,7 @@
  * | (NE5, SC4) `develop_changed {photo_id}` | `develop(photo_id)`, `cleanup(photo_id)` | marked changed; read again now where shown, else when shown |
  * | (NE8, NE9) `develop_rendered {photo_id, render12, url}` | none | an interactive image: written to the editor's picture store (`features/compose/editorPicture.ts` `pictureRendered`, kept only for the photo the editor has open), which shows `url` (`psm-img://`) until the saved preview of that render key is current; never a query (pixels never cross the bridge) |
  * | (NE8, NE10) `looks_changed` | `looks()` and every kept `look(id)` | marked changed; read again now where shown, else when shown |
+ * | (DS9) `illustrator_redo_changed` | `illustratorRedo()` | marked changed; read again now where shown, else when shown |
  * | (SC1) `studio_changed` | `studio()` | marked changed; read again now where shown, else when shown |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
@@ -46,7 +47,7 @@ import type { CameraStatus } from '@/services/camera';
 import { onHistoryChanged } from '@/services/history';
 import { onPublishProgress } from '@/services/publish';
 import type { RemoteView } from '@/services/remote';
-import { onIllustrationsChanged } from '@/services/illustrations';
+import { onIllustrationsChanged, onIllustratorRedoChanged } from '@/services/illustrations';
 import { onGuideExampleChanged, onGuideDraftsChanged } from '@/services/viewSetup';
 import { labelsStatus, type LabelsStatus } from '@/services/labels';
 import { refreshIllustrations } from '@/features/workspace/illustrationsCache';
@@ -383,6 +384,8 @@ export function ensureWindowBridge(): void {
     void windowClient().invalidateQueries({ queryKey: qk.looks(), exact: true });
     void windowClient().invalidateQueries({ queryKey: ['looks', 'look'] });
   }));
+  // DS9: Redo published drawings began, finished a session or ended.
+  subscribe(() => onIllustratorRedoChanged(() => { void windowClient().invalidateQueries({ queryKey: qk.illustratorRedo(), exact: true }); }));
   // SC1: a set, the wide plate or the arm changed: the studio read.
   subscribe(() => onStudioChanged(() => { void windowClient().invalidateQueries({ queryKey: qk.studio(), exact: true }); }));
 }

@@ -348,6 +348,10 @@ export const commands = {
 	 *  returns the slot as the engine now reads it.
 	 */
 	illustratorSettingsSave: (value: string) => typedError<string, CommandError>(__TAURI_INVOKE("illustrator_settings_save", { value })),
+	/**  DS9 (MC-DI11): starts Redo published drawings; nothing while it runs. */
+	illustratorRedoPublished: () => typedError<null, CommandError>(__TAURI_INVOKE("illustrator_redo_published")),
+	/**  DS9 (MC-DI11): the pass's progress and the sessions that need attention. */
+	illustratorRedoStatus: () => typedError<RedoStatusDto, CommandError>(__TAURI_INVOKE("illustrator_redo_status")),
 	/**
 	 *  ID3: cancel the first drawing of a view (no illustration yet): the open runs of the
 	 *  session's source photo.
@@ -4660,6 +4664,26 @@ export type RectDto = {
 	y: number | null,
 	w: number | null,
 	h: number | null,
+};
+
+/**  DS9 (MC-DI11): a published session Redo left as it was, with what it needs. */
+export type RedoAttentionDto = {
+	session_id: number,
+	/**  The item's title, its type when it has none. */
+	title: string,
+	/**  One text per view, `<view>: <what it needs>`; or one for the session as a whole. */
+	needs: string[],
+};
+
+/**
+ *  DS9 (MC-DI11): Redo published drawings, running or its last pass of this start of the app;
+ *  `redone` plus the attention list is how many of `total` are done.
+ */
+export type RedoStatusDto = {
+	running: boolean,
+	total: number,
+	redone: number,
+	attention: RedoAttentionDto[],
 };
 
 export type ReferenceDrawingDto = {

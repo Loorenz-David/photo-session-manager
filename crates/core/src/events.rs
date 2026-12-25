@@ -16,6 +16,8 @@ pub enum AppEvent {
     IllustrationsChanged {
         session_id: i64,
     },
+    /// DS9 (book 08D MC-DI11): Redo published drawings started, finished a session or ended.
+    IllustratorRedoChanged,
     GuideExampleChanged {
         view_id: i64,
         container_id: i64,

@@ -624,6 +624,57 @@ pub async fn illustrator_settings_save(
         .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))
 }
 
+/// DS9 (MC-DI11): a published session Redo left as it was, with what it needs.
+#[derive(Serialize, Type)]
+pub struct RedoAttentionDto {
+    #[specta(type = specta_typescript::Number)]
+    pub session_id: i64,
+    /// The item's title, its type when it has none.
+    pub title: String,
+    /// One text per view, `<view>: <what it needs>`; or one for the session as a whole.
+    pub needs: Vec<String>,
+}
+
+/// DS9 (MC-DI11): Redo published drawings, running or its last pass of this start of the app;
+/// `redone` plus the attention list is how many of `total` are done.
+#[derive(Serialize, Type)]
+pub struct RedoStatusDto {
+    pub running: bool,
+    pub total: u32,
+    pub redone: u32,
+    pub attention: Vec<RedoAttentionDto>,
+}
+
+/// DS9 (MC-DI11): starts Redo published drawings; nothing while it runs.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustrator_redo_published(state: State<'_, AppState>) -> Result<(), CommandError> {
+    blocking(&state, |api| api.redo_published()).await
+}
+
+/// DS9 (MC-DI11): the pass's progress and the sessions that need attention.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustrator_redo_status(
+    state: State<'_, AppState>,
+) -> Result<RedoStatusDto, CommandError> {
+    let status = blocking(&state, |api| api.redo_status()).await?;
+    Ok(RedoStatusDto {
+        running: status.running,
+        total: status.total as u32,
+        redone: status.redone as u32,
+        attention: status
+            .attention
+            .into_iter()
+            .map(|entry| RedoAttentionDto {
+                session_id: entry.session_id,
+                title: entry.title,
+                needs: entry.needs,
+            })
+            .collect(),
+    })
+}
+
 /// ID4 (PB.2): what Settings → Shopify shows beside the dimension drawings key.
 #[derive(Serialize, Type)]
 #[serde(rename_all = "snake_case")]

@@ -6219,7 +6219,8 @@ impl Store for SqliteStore {
             .prepare(
                 // IC2 (PB.1, PB.3 amended): every illustration of the session, a set's added
                 // views included; the publish service keeps and orders them by the effective guide.
-                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,i.view_id,i.file_format \
+                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,i.view_id,i.file_format,\
+                 i.sheet_key IS NOT NULL \
                  FROM illustrations i WHERE i.session_id=?1 ORDER BY i.id",
             )
             .map_err(db)?;
@@ -6233,6 +6234,7 @@ impl Store for SqliteStore {
                     r.get::<_, Option<String>>(4)?,
                     r.get::<_, i64>(5)?,
                     r.get::<_, String>(6)?,
+                    r.get::<_, bool>(7)?,
                 ))
             })
             .map_err(db)?
@@ -6240,7 +6242,7 @@ impl Store for SqliteStore {
             .map_err(db)?;
         rows.into_iter()
             .map(
-                |(id, item_id, state, approved, webp_sha, view_id, file_format)| {
+                |(id, item_id, state, approved, webp_sha, view_id, file_format, on_sheet)| {
                     Ok(psm_core::domain::publish::PublishIllustration {
                         illustration_id: id,
                         item_id,
@@ -6255,6 +6257,7 @@ impl Store for SqliteStore {
                         .ok_or_else(|| {
                             Error::InvalidData(format!("illustration file format {file_format}"))
                         })?,
+                        on_sheet,
                         view_index: 0,
                     })
                 },

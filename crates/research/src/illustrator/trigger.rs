@@ -5,7 +5,10 @@
 //! except that a view whose container now holds another photo follows it once (FP.2). A view
 //! without a size starts nothing (DS6, MC-DI12): the scan after its last value does.
 
-use std::collections::{BTreeSet, HashMap};
+use std::{
+    collections::{BTreeSet, HashMap},
+    sync::{Arc, Mutex},
+};
 
 use psm_core::{
     Error, Result,
@@ -21,7 +24,9 @@ use psm_illustrate::sheet::scale::GroupScale;
 use rusqlite::params;
 use serde_json::json;
 
-use super::{IllustratorJob, LOG, RunKind, SNAPSHOT_KEY, sheet_plan::Recomposed};
+use super::{
+    IllustratorJob, LOG, RunKind, SNAPSHOT_KEY, redo::RedoPublished, sheet_plan::Recomposed,
+};
 use crate::{
     domain::{RunState, RunTrigger},
     images::source,
@@ -51,6 +56,10 @@ pub struct IllustratorLive {
     /// DS7: per (session, scale group), what the scale search was last asked with (a hash) and
     /// what it answered, so a scan of an unchanged product draws nothing.
     pub scales: HashMap<(i64, String), (String, GroupScale)>,
+    /// DS9: held while a session's sheets are planned, composed and stored (`recompose`).
+    pub composing: Arc<Mutex<()>>,
+    /// DS9: the pass of Redo published drawings (MC-DI11). A new service starts without one.
+    pub redo: RedoPublished,
 }
 
 /// One photo the scan would queue (VW.3): `place` with the views that asked for it, or `draw`.
@@ -274,7 +283,8 @@ impl ResearchService {
     }
 
     /// DI5.2 (and DI5.6, DI5.7 from ID2·U4): one runner turn's scan of the noted sessions, the
-    /// sessions with a quiet timer, and on the first turn every session.
+    /// sessions with a quiet timer, and on the first turn every session. After it, one session of
+    /// Redo published drawings while its pass runs (DS9).
     pub fn illustrator_scan(&self) -> Result<()> {
         let now = self.clock.now_ms();
         let (noted, saved_types, timers, first) = {
@@ -325,7 +335,7 @@ impl ResearchService {
                 tracing::warn!(target: LOG, session_id, %error, "illustrator: session not scanned");
             }
         }
-        Ok(())
+        self.redo_turn()
     }
 
     /// GS.5, GS.6: the session's effective guide (the Original changed by the set its template

@@ -250,6 +250,9 @@ pub struct PublishIllustration {
     pub webp_sha: Option<String>,
     /// MC-DI13: the format of the delivered file `webp_sha` names.
     pub file_format: DeliveredFormat,
+    /// Whether the drawing has a sheet key: a session none of whose drawings has one is still on
+    /// the old layout (08D MC-DI12 "Exception").
+    pub on_sheet: bool,
     pub view_index: usize,
 }
 

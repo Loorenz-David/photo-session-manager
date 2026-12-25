@@ -7,7 +7,7 @@ depends_on: [DS7_product_plan]
 ---
 # DS9 — Publish and Redo (book `08D` MC-DI11 "Redo published drawings", MC-DI13 "What is sent", "Before freezing"; §32 points 11, 12)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED | 2026-12-25 | opus | publishing brings the drawings to the present plan and freezes those files; Redo published drawings runs one session per runner turn; C1 to C8 have a test each (14 in all; handoff `handoff_DS9_publish_and_redo_implement_r1.md`)
 
 (This line is the phase's tracker row. Sessions change only this line of this file. Gate: the Tracker line of `plans/DS7_product_plan.md` reads APPROVED.)
 
@@ -75,6 +75,15 @@ background and check that the background shows through (MC-DI13, UNPROBED). Writ
   publish may delete a file that a retry still wants. Check and fix here.
 
 ## Review log
+
+- **2026-12-25 implement r1 (Claude Opus, `pipeline-implementer`; the prompt named `codex`).** Built: `SheetWork.purpose`
+  (`Change`, `Scan`, `Publish`, `Redo`), `bring_up_to_date` before preview and confirmation, exported views only, `redo.rs` with its two
+  commands and event, frozen files kept for a retry. Assumptions: in A3 only a drawing that could be sent ends the old-layout
+  exception; `Publish` leaves a view alone only where the scan may ask the model for its line, else the line goes unplaced as in the
+  scan; Redo leaves a session whose view without a shot would stop being sent. Deviations: `domain/publish.rs`
+  (`PublishIllustration.on_sheet`) and `cr32_query_plans.rs` (one declared full read) are outside the perimeter; a drawing replaced
+  while a first publish is unfinished now counts as a session change (`put_illustration`), which C8 needs. Older tests re-derived: in
+  the handoff. No red baseline was captured.
 
 ## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
 Source: `handoffs/reviewer/handoff_DS9_publish_and_redo_projection_r0.md`. Each entry takes the projection's recommended routing.

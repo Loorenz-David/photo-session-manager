@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { commands, type DrawingFrameDto_Serialize, type IllustrationCardDto_Serialize, type IllustrationsViewDto_Serialize, type KeepResultDto, type PlaceLineDto_Serialize, type PlaceViewDto_Serialize, type StyleExampleDto } from './bindings';
+import { commands, type DrawingFrameDto_Serialize, type IllustrationCardDto_Serialize, type IllustrationsViewDto_Serialize, type KeepResultDto, type PlaceLineDto_Serialize, type PlaceViewDto_Serialize, type RedoAttentionDto, type RedoStatusDto, type StyleExampleDto } from './bindings';
 import { previewUrl, unwrap } from './sessions';
 
 /** ID2 (master plan illustrator §4.6): the illustrator's commands. Each rejects with `research_unavailable` when
@@ -130,6 +130,21 @@ export async function illustratorSettingsSave(patch: Record<string, unknown>): P
 /** URL the webview can load for an illustration's WebP file (asset protocol; `illustrations/` is in scope). */
 export function illustrationUrl(path: string): string {
   return previewUrl(path);
+}
+/** DS9 (08D MC-DI11): a published session Redo left as it was: its title and what each view needs. */
+export type RedoAttention = RedoAttentionDto;
+/** DS9: the pass, running or the last one of this start of the app; `redone + attention.length` of `total` are done. */
+export type RedoStatus = RedoStatusDto;
+/** Starts Redo published drawings (nothing while it runs); no call, nothing is sent to the shop. */
+export async function illustratorRedoPublished(): Promise<void> {
+  unwrap(await commands.illustratorRedoPublished());
+}
+export async function illustratorRedoStatus(): Promise<RedoStatus> {
+  return unwrap(await commands.illustratorRedoStatus());
+}
+/** DS9: `illustrator_redo_changed` (no payload): the pass began, finished a session or ended. */
+export async function onIllustratorRedoChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen('illustrator_redo_changed', () => handler());
 }
 /** ID2 (IS8) `illustrations_changed {session_id}`: that session's dimension illustrations changed. */
 export async function onIllustrationsChanged(handler: (sessionId: number) => void): Promise<UnlistenFn> {

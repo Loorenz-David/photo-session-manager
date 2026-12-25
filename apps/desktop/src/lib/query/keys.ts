@@ -114,6 +114,8 @@ export const qk = {
   viewAssistant: () => ['view', 'assistant'] as const,
   viewTryCandidates: (viewId: number, setId: number | null) => ['view', 'try-candidates', viewId, setId] as const,
   illustratorSettings: () => ['illustrator', 'settings'] as const,
+  /** DS9: Redo published drawings, its progress and the sessions that need attention (`illustrator_redo_changed`). */
+  illustratorRedo: () => ['illustrator', 'redo'] as const,
   illustratorExamples: () => ['illustrator', 'examples'] as const,
   pairings: () => ['phone', 'pairings'] as const,
   phoneServer: () => ['phone', 'server'] as const,

@@ -29,7 +29,7 @@ import { getTemplate, getTemplateView, listTemplates, type TemplateView } from '
 import { templateRuleFields, templateRuleKeys, templateRulesList } from '@/services/templateRules';
 import { templateComparisonsList } from '@/services/templateComparisons';
 import { dimensionGuideDimensionUsage, dimensionGuideFields, dimensionGuideGet, dimensionGuideSetGet, dimensionGuideShots, dimensionGuideDrawnAt } from '@/services/dimensionGuide';
-import { illustratorExamples, illustratorSettingsGet } from '@/services/illustrations';
+import { illustratorExamples, illustratorRedoStatus, illustratorSettingsGet } from '@/services/illustrations';
 import { viewExampleGet, viewExampleSources, viewExampleOutline, viewLinesOnExample, viewExampleCrossings, viewDrafts, viewAssistantStatus, viewTryCandidates } from '@/services/viewSetup';
 import { phonePairingsList, phoneServerStatus } from '@/services/phone';
 import { writerNote, writerSettingsGet, writerStatus } from '@/services/writer';
@@ -148,6 +148,7 @@ export const reads = {
   viewAssistant: () => queryOptions({ queryKey: qk.viewAssistant(), queryFn: () => viewAssistantStatus() }),
   viewTryCandidates: (viewId: number, setId: number | null) => queryOptions({ queryKey: qk.viewTryCandidates(viewId, setId), queryFn: () => viewTryCandidates(viewId, setId) }),
   illustratorSettings: () => queryOptions({ queryKey: qk.illustratorSettings(), queryFn: () => illustratorSettingsGet() }),
+  illustratorRedo: () => queryOptions({ queryKey: qk.illustratorRedo(), queryFn: () => illustratorRedoStatus() }),
   illustratorExamples: () => queryOptions({ queryKey: qk.illustratorExamples(), queryFn: () => illustratorExamples() }),
   pairings: () => queryOptions({ queryKey: qk.pairings(), queryFn: () => phonePairingsList() }),
   phoneServer: () => queryOptions({ queryKey: qk.phoneServer(), queryFn: () => phoneServerStatus() }),

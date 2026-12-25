@@ -1092,7 +1092,7 @@ impl Runner<'_> {
         let stored = svc.recompose(&SheetWork {
             session_id: run.session_id,
             item_id: run.item_id,
-            scan: false,
+            purpose: super::sheet_plan::Purpose::Change,
             may_queue: automatic,
             run: Some(run.id),
             reason: "drawn",

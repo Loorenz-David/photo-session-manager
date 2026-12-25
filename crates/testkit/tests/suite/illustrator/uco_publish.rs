@@ -27,6 +27,19 @@ fn set_state(p: &Pub, i: usize, state: &str) {
         .unwrap();
 }
 
+/// What the check of view `i`'s drawing answered: publishing brings the drawings to the present
+/// plan (MC-DI13), which reads the state from it again.
+fn check(p: &Pub, i: usize, outcome: &str) {
+    Connection::open(p.a.app.paths.db())
+        .unwrap()
+        .execute(
+            "UPDATE illustration_drawings SET check_outcome=?3 \
+             WHERE id=(SELECT drawing_id FROM illustrations WHERE session_id=?1 AND view_id=?2)",
+            rusqlite::params![p.session, p.views[i], outcome],
+        )
+        .unwrap();
+}
+
 /// View `i`'s stored geometry loses the placement of one line (a line with a value); returns
 /// that line's id.
 fn unplace_one_line(p: &Pub, i: usize) -> i64 {
@@ -53,6 +66,7 @@ fn unplace_one_line(p: &Pub, i: usize) -> i64 {
 /// C7(a)'s state: Front flagged with one line without a place, Side `to_check`.
 fn front_flagged_with_a_missing_line() -> (Pub, i64) {
     let p = front_and_side();
+    check(&p, 0, "findings");
     set_state(&p, 0, "needs_check");
     let line = unplace_one_line(&p, 0);
     let card = p
@@ -113,6 +127,8 @@ fn uco_c7c_points_placed_clear_the_count() {
 #[test]
 fn uco_c7d_a_drawing_that_needs_points_is_not_sent_nor_counted() {
     let (p, _) = front_flagged_with_a_missing_line();
+    // Its check passed: what it needs is the place.
+    check(&p, 0, "passed");
     set_state(&p, 0, "needs_points");
     let item = p.preview();
     assert_eq!(

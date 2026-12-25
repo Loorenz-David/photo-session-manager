@@ -3295,6 +3295,11 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     SessionChangedPayload { session_id },
                 );
             }
+            AppEvent::IllustratorRedoChanged => {
+                let _ = self
+                    .app
+                    .emit("illustrator_redo_changed", serde_json::json!({}));
+            }
             AppEvent::CameraStatusChanged { status } => {
                 let link = self
                     .app
@@ -3741,6 +3746,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_frame_clear,
         commands::illustrations::illustrator_settings_get,
         commands::illustrations::illustrator_settings_save,
+        commands::illustrations::illustrator_redo_published,
+        commands::illustrations::illustrator_redo_status,
         commands::illustrations::illustration_cancel_source,
         commands::illustrations::illustration_points_get,
         commands::illustrations::illustration_reference_render,
@@ -6274,6 +6281,8 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_frame_clear,
                 commands::illustrations::illustrator_settings_get,
                 commands::illustrations::illustrator_settings_save,
+                commands::illustrations::illustrator_redo_published,
+                commands::illustrations::illustrator_redo_status,
                 commands::illustrations::illustration_cancel_source,
                 commands::illustrations::illustration_points_get,
                 commands::illustrations::illustration_reference_render,
@@ -6460,6 +6469,8 @@ mod w1_writer_command_tests {
             ),
             ("illustrator_settings_get", json!({})),
             ("illustrator_settings_save", json!({"value": "{}"})),
+            ("illustrator_redo_published", json!({})),
+            ("illustrator_redo_status", json!({})),
             // ID3: the commands the screens added.
             (
                 "illustration_cancel_source",
@@ -7205,6 +7216,15 @@ mod va3a_command_tests {
         .unwrap()
     }
     impl IllustratorApi for BlockingFinish {
+        fn bring_up_to_date(&self, _: i64) -> psm_core::Result<std::collections::HashSet<i64>> {
+            unimplemented!()
+        }
+        fn redo_published(&self) -> psm_core::Result<()> {
+            unimplemented!()
+        }
+        fn redo_status(&self) -> psm_core::Result<psm_research::illustrator::redo::RedoStatus> {
+            unimplemented!()
+        }
         fn try_candidates(
             &self,
             _: i64,

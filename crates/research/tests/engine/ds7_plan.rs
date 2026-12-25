@@ -242,7 +242,7 @@ impl Product {
     pub(crate) fn row(&self, n: usize) -> Illustration {
         self.s.view(self.views[n])
     }
-    fn rows(&self) -> Vec<Illustration> {
+    pub(crate) fn rows(&self) -> Vec<Illustration> {
         (0..self.views.len()).map(|n| self.row(n)).collect()
     }
     fn files(&self) -> IllustrationFiles {
@@ -264,7 +264,7 @@ impl Product {
         assert_eq!(sheet.dimensions(), (1600, 1600));
         sheet
     }
-    fn approve_all(&self) {
+    pub(crate) fn approve_all(&self) {
         for row in self.rows() {
             self.s.h.service.illustration_approve(row.id).unwrap();
         }
@@ -286,7 +286,7 @@ impl Product {
     }
     /// The drawings as a build before the sheet left them: a WebP each, layout 3, no key, only the
     /// lines' values in the snapshot.
-    fn old_layout(&self) {
+    pub(crate) fn old_layout(&self) {
         for (n, row) in self.rows().into_iter().enumerate() {
             let old = self
                 .files()
@@ -305,7 +305,7 @@ impl Product {
             });
         }
     }
-    fn publish(&self) {
+    pub(crate) fn publish(&self) {
         self.s.h.query(|c| {
             c.execute(
                 "UPDATE sessions SET published_at=?2,published_seq=change_seq WHERE id=?1",
@@ -315,7 +315,7 @@ impl Product {
         });
     }
     /// (change_seq, published_seq): apart = "changed after publishing".
-    fn seqs(&self) -> (i64, i64) {
+    pub(crate) fn seqs(&self) -> (i64, i64) {
         self.s.h.query(|c| {
             c.query_row(
                 "SELECT change_seq,published_seq FROM sessions WHERE id=?1",

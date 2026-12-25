@@ -18,7 +18,7 @@ use psm_core::{
     Error, Result,
     domain::{
         composition::CompositionValues,
-        dimension_guide::{DimensionGuide, GuideLine},
+        dimension_guide::{DimensionGuide, GuideLine, GuideView},
         illustration::{DeliveredFormat, Illustration, IllustrationDrawing, IllustrationState},
     },
     mechanisms::drawing_size::{
@@ -42,7 +42,9 @@ use rusqlite::{Connection, params};
 use serde_json::{Value as Json, json};
 
 use super::{
-    IllustratorJob, LOG, RunKind, example, place, sizes,
+    IllustratorJob, LOG, RunKind,
+    actions::TOO_MANY_LINES,
+    example, place, redo, sizes,
     trigger::{job_of, open_runs},
 };
 use crate::{
@@ -375,6 +377,16 @@ impl SheetRow {
             )
             && guide.views.iter().any(|v| v.id == self.row.view_id)
     }
+
+    /// Whether a publish may send the drawing as its row stands (its view's wait aside).
+    fn can_be_sent(&self) -> bool {
+        self.row.webp_sha.is_some()
+            && !is_too_many(self.row.sheet_key.as_deref())
+            && matches!(
+                self.row.state,
+                IllustrationState::ToCheck | IllustrationState::NeedsCheck
+            )
+    }
 }
 
 /// Everything a session's plan is made from, read before anything is composed.
@@ -395,6 +407,10 @@ pub(crate) struct SheetInput {
     under_way: bool,
     /// The photos with a queued or running run (the caller's own run left out).
     open_photos: HashSet<i64>,
+    /// Those whose run asks where lines belong on the drawing the photo already has.
+    placing: HashSet<i64>,
+    /// Of a published session still on the old layout: the files a finished publish sent.
+    sent: HashSet<String>,
 }
 
 impl SheetInput {
@@ -420,6 +436,53 @@ impl SheetInput {
                     ViewSize::Sized { .. }
                 )
         })
+    }
+
+    /// MC-DI12 "Exception": a published session none of whose drawings has a sheet key.
+    fn old_layout(&self) -> bool {
+        self.published && old_layout(&self.rows)
+    }
+
+    /// Whether a drawing that could be sent shows a file no publish sent: a drawing change, which
+    /// ends the exception (asked of a session on the old layout only).
+    fn delivered_since(&self) -> bool {
+        self.rows.iter().any(|r| {
+            r.takes_part(&self.guide)
+                && r.can_be_sent()
+                && r.row
+                    .webp_sha
+                    .as_ref()
+                    .is_some_and(|sha| !self.sent.contains(sha))
+        })
+    }
+
+    fn view(&self, view_id: i64) -> Option<&GuideView> {
+        self.guide.views.iter().find(|v| v.id == view_id)
+    }
+
+    /// `<view>: <what it needs>`, as Redo's list says it.
+    fn need(&self, view_id: i64, words: &str) -> String {
+        let name = self.view(view_id).map_or("", |v| v.name.as_str());
+        format!("{name}: {words}")
+    }
+
+    /// What a view that cannot be sized needs, in its card's sentence (MC-DI12).
+    fn size_need(&self, view_id: i64) -> String {
+        let missing = match self
+            .view(view_id)
+            .map(|v| view_size(&self.guide, v, &self.fields))
+        {
+            Some(ViewSize::Missing(keys)) => self
+                .guide
+                .dimensions
+                .iter()
+                .filter(|d| keys.contains(&d.attribute_key))
+                .map(|d| place::dimension_name(&self.guide, d.id, &HashMap::new()))
+                .collect::<Vec<_>>()
+                .join(", "),
+            _ => return self.need(view_id, redo::SET_UP),
+        };
+        self.need(view_id, &format!("{}: {missing}", redo::MEASUREMENTS))
     }
 
     /// Whether a run is open for the photo of a drawing of this session: the whole session waits
@@ -509,6 +572,11 @@ impl SheetInput {
     }
 }
 
+/// Whether no row has a sheet key: every file is of the layout before the sheet.
+fn old_layout(rows: &[SheetRow]) -> bool {
+    rows.iter().all(|r| r.row.sheet_key.is_none())
+}
+
 fn snapshot_of(text: &str) -> place::ValuesSnapshot {
     serde_json::from_str(text).unwrap_or_default()
 }
@@ -567,12 +635,25 @@ type Changes<'a> = dyn Fn(&SheetInput) -> Result<Vec<ViewChange>> + 'a;
 type BeginWrite<'a> = dyn Fn(&Connection) -> Result<Begin> + 'a;
 type FinishWrite<'a> = dyn Fn(&Connection, Option<i64>) -> Result<()> + 'a;
 
+/// Why a session is planned. Only `Scan` queues a run by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    /// A hand action or a run's result: the caller changes a view, the others follow.
+    Change,
+    /// The scan: a published session only when a value of it changed or a drawing was asked for.
+    Scan,
+    /// Before a publish: from what is stored now, whatever runs are open. A published session
+    /// still on the old layout is left as it is until it changed (MC-DI12 "Exception").
+    Publish,
+    /// Redo published drawings: the session as a whole, or not at all and what it needs.
+    Redo,
+}
+
 /// One request to bring a session's sheets up to date.
 pub(crate) struct SheetWork<'a> {
     pub(crate) session_id: i64,
     pub(crate) item_id: i64,
-    /// The scan's own request: it may leave the session alone, and it may queue a `place` run.
-    pub(crate) scan: bool,
+    pub(crate) purpose: Purpose,
     /// Whether a run may be queued by itself (`auto` on and the session not published).
     pub(crate) may_queue: bool,
     /// The run whose result this is; its views are `Delivered`, not `Redrawn`.
@@ -587,6 +668,24 @@ pub(crate) struct SheetWork<'a> {
     pub(crate) finish: &'a FinishWrite<'a>,
 }
 
+impl SheetWork<'static> {
+    /// The session as it is stored, with no change of the caller's own.
+    pub(crate) fn whole(session_id: i64, item_id: i64, purpose: Purpose, may_queue: bool) -> Self {
+        Self {
+            session_id,
+            item_id,
+            purpose,
+            may_queue,
+            run: None,
+            reason: "sheet",
+            plan: true,
+            changes: &|_| Ok(Vec::new()),
+            begin: &|_| Ok(Begin::Go(None)),
+            finish: &|_, _| Ok(()),
+        }
+    }
+}
+
 /// What a request did.
 #[derive(Debug, Default)]
 pub(crate) struct Recomposed {
@@ -598,6 +697,10 @@ pub(crate) struct Recomposed {
     pub(crate) stopped: bool,
     /// The caller's own rows as written.
     pub(crate) own: Vec<Illustration>,
+    /// The illustrations whose file still is not what the plan says.
+    pub(crate) stale: HashSet<i64>,
+    /// `Redo` left the session as it was: what it needs, one text per view.
+    pub(crate) needs: Vec<String>,
 }
 
 /// A view that takes part in the plan now.
@@ -648,6 +751,10 @@ struct Planned {
     withheld: bool,
     /// The session is looked at again on the next turn.
     note: bool,
+    /// The illustrations left with a file that is not what the plan says.
+    stale: HashSet<i64>,
+    /// `Redo`: why the session is left as it is, one text per view.
+    needs: Vec<String>,
 }
 
 enum Stored {
@@ -772,12 +879,17 @@ impl ResearchService {
                     row,
                 });
             }
-            let open_photos = open_runs(conn, Some(session_id))?
+            let open: Vec<IllustratorJob> = open_runs(conn, Some(session_id))?
                 .iter()
                 .filter(|r| Some(r.id) != run)
-                .filter_map(|r| job_of(r).map(|j| j.photo_id))
+                .filter_map(job_of)
                 .collect();
             let published = tx.session(session_id)?.published_at.is_some();
+            let sent = if published && old_layout(&rows) {
+                sizes::sent_files(tx, session_id)?
+            } else {
+                HashSet::new()
+            };
             // Every field a line, a size or an earlier size may name.
             let mut keys: Vec<String> = guide
                 .dimensions
@@ -808,7 +920,13 @@ impl ResearchService {
                 list_keys: sizes::list_keys(tx, &keys)?,
                 fields,
                 rows,
-                open_photos,
+                open_photos: open.iter().map(|j| j.photo_id).collect(),
+                placing: open
+                    .iter()
+                    .filter(|j| j.kind == RunKind::Place)
+                    .map(|j| j.photo_id)
+                    .collect(),
+                sent,
                 published,
                 under_way,
                 guide,
@@ -846,41 +964,89 @@ impl ResearchService {
         item_id: i64,
         may_queue: bool,
     ) -> Result<Recomposed> {
-        self.recompose(&SheetWork {
+        self.recompose(&SheetWork::whole(
             session_id,
             item_id,
-            scan: true,
+            Purpose::Scan,
             may_queue,
-            run: None,
-            reason: "sheet",
-            plan: true,
-            changes: &|_| Ok(Vec::new()),
-            begin: &|_| Ok(Begin::Go(None)),
-            finish: &|_, _| Ok(()),
-        })
+        ))
+    }
+
+    /// MC-DI13 "Before freezing": the session's drawings brought to the present plan with no call.
+    /// Answers the illustrations whose file still is not what the plan says; none for a published
+    /// session still on the old layout that did not change (MC-DI12 "Exception").
+    pub fn illustrations_bring_up_to_date(&self, session_id: i64) -> Result<HashSet<i64>> {
+        let Some(item_id) = self.session_item(session_id)? else {
+            return Ok(HashSet::new());
+        };
+        // What the scan would ask the model is left for it, as the scan itself would do.
+        let may_queue = self.illustrator_settings().auto && !self.session_published(session_id)?;
+        let done = self.recompose(&SheetWork::whole(
+            session_id,
+            item_id,
+            Purpose::Publish,
+            may_queue,
+        ))?;
+        if done.changed {
+            self.illustrations_changed(session_id);
+        }
+        Ok(done.stale)
+    }
+
+    /// Whether a published session has a drawing whose file is not what the plan says. Nothing is
+    /// composed or written.
+    pub(crate) fn sheets_differ(&self, session_id: i64, item_id: i64) -> Result<bool> {
+        let input = self.sheet_input(session_id, item_id, None)?;
+        let mut parts = input
+            .rows
+            .iter()
+            .filter(|r| r.takes_part(&input.guide))
+            .peekable();
+        if parts.peek().is_none() {
+            return Ok(false);
+        }
+        if parts.any(|r| r.row.sheet_key.as_deref().is_none_or(|k| k == ASKED)) {
+            return Ok(true);
+        }
+        let work = SheetWork::whole(session_id, item_id, Purpose::Publish, false);
+        let planned =
+            self.plan_session(&input, Vec::new(), &work, false, true, &Layers::default())?;
+        Ok(!planned.stale.is_empty())
     }
 
     /// Plans, composes and stores (MC-DI11 "All together"): the files first, then the rows in one
-    /// transaction, if nothing the plan was made from changed meanwhile.
+    /// transaction, if nothing the plan was made from changed meanwhile. One session at a time,
+    /// from the first reading to the clean-up: an attempt thrown away removes its files, which
+    /// another thread may just have composed too. Never called inside a store transaction.
     pub(crate) fn recompose(&self, work: &SheetWork<'_>) -> Result<Recomposed> {
+        let composing = self
+            .state
+            .lock()
+            .map_err(|e| Error::InvalidData(e.to_string()))?
+            .illustrator
+            .composing
+            .clone();
+        let _one = composing
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut tries = 0;
         loop {
             tries += 1;
             let mut input = self.sheet_input(work.session_id, work.item_id, work.run)?;
             let changes = (work.changes)(&input)?;
             let give_up = tries > PLAN_TRIES;
-            if give_up && work.scan {
+            if give_up && work.purpose == Purpose::Scan {
                 self.illustrator_noted(work.session_id);
                 return Ok(Recomposed::default());
             }
-            if tries > PLAN_TRIES * 10 {
+            if tries > PLAN_TRIES * 10 || (give_up && work.purpose != Purpose::Change) {
                 return Err(Error::InvalidData(format!(
                     "session {} keeps changing",
                     work.session_id
                 )));
             }
             let layers = Layers::default();
-            let planned = self.plan_session(&input, changes, work, give_up, &layers);
+            let planned = self.plan_session(&input, changes, work, give_up, false, &layers);
             let made = layers.made.take();
             let planned = match planned {
                 Ok(planned) => planned,
@@ -889,9 +1055,20 @@ impl ResearchService {
                     return Err(error);
                 }
             };
-            if work.scan && planned.writes.is_empty() {
+            if !planned.needs.is_empty() {
+                self.forget_files(&made)?;
+                return Ok(Recomposed {
+                    needs: planned.needs,
+                    ..Recomposed::default()
+                });
+            }
+            if work.purpose != Purpose::Change && planned.writes.is_empty() {
+                if planned.note {
+                    self.illustrator_noted(work.session_id);
+                }
                 return Ok(Recomposed {
                     withheld: planned.withheld,
+                    stale: planned.stale,
                     ..Recomposed::default()
                 });
             }
@@ -1011,6 +1188,8 @@ impl ResearchService {
             changed: planned.writes.iter().any(|w| !w.quiet),
             withheld: planned.withheld,
             stopped: false,
+            stale: planned.stale,
+            needs: Vec::new(),
             own: planned
                 .writes
                 .into_iter()
@@ -1020,12 +1199,14 @@ impl ResearchService {
         })
     }
 
+    /// `dry`: only which drawings differ (`Planned::stale`); nothing is composed, no write planned.
     fn plan_session(
         &self,
         input: &SheetInput,
         changes: Vec<ViewChange>,
         work: &SheetWork<'_>,
         give_up: bool,
+        dry: bool,
         layers: &Layers,
     ) -> Result<Planned> {
         let mut planned = Planned::default();
@@ -1035,21 +1216,48 @@ impl ResearchService {
         let now = self.clock.now_ms();
         let own: HashSet<i64> = changes.iter().map(|c| c.row.view_id).collect();
         let waits = input.under_way || input.run_open();
-        if work.scan {
-            if waits {
-                return Ok(planned);
+        // While a publish is under way its drawings stay: another one is only told what differs.
+        let dry = dry || (work.purpose == Purpose::Publish && input.under_way);
+        match work.purpose {
+            Purpose::Change => {}
+            Purpose::Scan => {
+                if waits || (input.published && !self.published_asks(input, &mut planned)) {
+                    return Ok(planned);
+                }
             }
-            if input.published && !self.published_asks(input, &mut planned) {
-                return Ok(planned);
+            Purpose::Publish => {
+                if input.old_layout()
+                    && !input.delivered_since()
+                    && !self.published_asks(input, &mut planned)
+                {
+                    if dry {
+                        planned.writes.clear();
+                    }
+                    return Ok(planned);
+                }
+            }
+            Purpose::Redo => {
+                if waits {
+                    planned.needs.push(
+                        if input.under_way {
+                            redo::PUBLISHING_NOW
+                        } else {
+                            redo::DRAWING_NOW
+                        }
+                        .to_owned(),
+                    );
+                    return Ok(planned);
+                }
             }
         }
         let plan = SheetPlan::new(&input.guide, &input.fields, &input.list_keys);
-        let mut hold = waits
-            || give_up
-            || changes.iter().any(|c| {
-                place::lines_snapshot(&c.lines)
-                    != place::lines_snapshot(&place::view_lines(&input.guide, c.row.view_id))
-            });
+        let mut hold = work.purpose == Purpose::Change
+            && (waits
+                || give_up
+                || changes.iter().any(|c| {
+                    place::lines_snapshot(&c.lines)
+                        != place::lines_snapshot(&place::view_lines(&input.guide, c.row.view_id))
+                }));
         let mut parts: Vec<Part> = Vec::new();
         if !hold {
             let mut queued = false;
@@ -1063,6 +1271,11 @@ impl ResearchService {
                     continue;
                 };
                 if !plan.has(row.view_id) {
+                    planned.stale.insert(row.id);
+                    if work.purpose == Purpose::Redo {
+                        planned.needs.push(input.size_need(row.view_id));
+                        continue;
+                    }
                     // The product of a published session goes onto the sheet: this view cannot
                     // now, so it is asked for and shows its wait.
                     if input.published && row.sheet_key.as_deref() != Some(ASKED) {
@@ -1080,13 +1293,25 @@ impl ResearchService {
                                 "illustrator.reshape_skipped illustration={} error={error}",
                                 row.id
                             );
+                            planned.stale.insert(row.id);
+                            if work.purpose == Purpose::Redo {
+                                planned
+                                    .needs
+                                    .push(input.need(row.view_id, redo::NOT_REDONE));
+                            }
                             continue;
                         }
                     };
                 if settled.ask {
                     if !work.may_queue {
                         planned.withheld |= self.illustrator_settings().auto;
-                    } else if work.scan {
+                    } else if work.purpose == Purpose::Publish {
+                        // Its line waits for the model's answer: the drawing stays as it is, the
+                        // scan asks, and the others are composed.
+                        planned.stale.insert(row.id);
+                        planned.note = true;
+                        continue;
+                    } else if work.purpose == Purpose::Scan {
                         self.queue_place(work, sheet_row, drawing, &lines, &settled)?;
                         queued = true;
                         continue;
@@ -1097,7 +1322,7 @@ impl ResearchService {
                         break;
                     }
                 }
-                parts.push(Part {
+                let part = Part {
                     row: row.clone(),
                     drawing: drawing.clone(),
                     framing: sheet_row.framing.clone(),
@@ -1108,7 +1333,18 @@ impl ResearchService {
                     keeps_approval: settled.lines_changed,
                     reason: settled.reason,
                     stored_lines: sheet_row.lines_snapshot.clone(),
-                });
+                };
+                // The same line, already asked: its answer is on the way, and the drawing would
+                // lose its state and its approval to it for a moment.
+                if work.purpose == Purpose::Publish
+                    && input.placing.contains(&drawing.source_photo_id)
+                    && sheet_row.can_be_sent()
+                    && outcome(input, &part).0 == IllustrationState::NeedsPoints
+                {
+                    planned.stale.insert(row.id);
+                    continue;
+                }
+                parts.push(part);
             }
             if queued {
                 return Ok(Planned {
@@ -1145,7 +1381,7 @@ impl ResearchService {
             loop {
                 let before = (planned.writes.len(), planned.shrinks.len());
                 let Err(error) =
-                    self.plan_group(input, group, &parts, layers, work, now, &mut planned)
+                    self.plan_group(input, group, &parts, layers, work, now, dry, &mut planned)
                 else {
                     break;
                 };
@@ -1160,12 +1396,25 @@ impl ResearchService {
                     return Err(error);
                 };
                 let skipped = parts.remove(at);
+                planned.stale.insert(skipped.row.id);
+                if work.purpose == Purpose::Redo {
+                    planned
+                        .needs
+                        .push(input.need(skipped.row.view_id, redo::NOT_REDONE));
+                }
                 tracing::warn!(
                     target: LOG,
                     "illustrator.reshape_skipped illustration={} error={error}",
                     skipped.row.id
                 );
             }
+        }
+        if dry {
+            planned.writes.clear();
+        }
+        if work.purpose == Purpose::Redo {
+            let lost = lost_by(input, &planned.writes);
+            planned.needs.extend(lost);
         }
         Ok(planned)
     }
@@ -1445,6 +1694,7 @@ impl ResearchService {
         layers: &Layers,
         work: &SheetWork<'_>,
         now: i64,
+        dry: bool,
         planned: &mut Planned,
     ) -> Result<()> {
         let members: Vec<(&ViewPlan, Option<&Part>)> = group
@@ -1478,6 +1728,10 @@ impl ResearchService {
                     row.values_snapshot = values_snapshot;
                     planned.writes.push(quiet(row, lines));
                 }
+                continue;
+            }
+            if dry {
+                planned.stale.insert(part.row.id);
                 continue;
             }
             let mut row = part.row.clone();
@@ -1866,17 +2120,60 @@ fn drawn_part(
     (counted, placed, drawn)
 }
 
-/// DI3.7: the row's state and reason with the lines where they are now; the approval goes when
-/// the drawing comes to need points, unless the caller keeps it.
-fn settle_state(input: &SheetInput, part: &Part, row: &mut Illustration) {
+/// The state of a drawing with the part's lines, and its reason.
+fn outcome(input: &SheetInput, part: &Part) -> (IllustrationState, Option<String>) {
     let (counted, placed, drawn) = drawn_part(input, part);
-    let (state, reason) = place::counted_outcome(
+    place::counted_outcome(
         &input.guide,
         &part.drawing,
         &counted,
         &placed,
         drawn.unknown_unit,
-    );
+    )
+}
+
+/// MC-DI11 "so a shop never loses a drawing by it": what each view needs whose drawing can be sent
+/// now and could not be after `writes`. A detail view is never sent from the sheet and asks for
+/// nothing; a view without a shot of its own is sent only while its old file is (MC-DI13).
+fn lost_by(input: &SheetInput, writes: &[Write]) -> Vec<String> {
+    let mut needs = Vec::new();
+    for was in input
+        .rows
+        .iter()
+        .filter(|r| r.takes_part(&input.guide) && r.can_be_sent())
+    {
+        let view_id = was.row.view_id;
+        let Some(view) = input.view(view_id).filter(|v| v.detail_of.is_none()) else {
+            continue;
+        };
+        if view.container_id.is_none() {
+            let sent = was
+                .row
+                .webp_sha
+                .as_ref()
+                .is_some_and(|s| input.sent.contains(s));
+            if sent {
+                needs.push(input.need(view_id, redo::SET_UP));
+            }
+            continue;
+        }
+        let Some(write) = writes.iter().find(|w| !w.quiet && w.row.view_id == view_id) else {
+            continue;
+        };
+        if is_too_many(write.row.sheet_key.as_deref()) {
+            needs.push(input.need(view_id, TOO_MANY_LINES));
+        } else if write.row.state == IllustrationState::NeedsPoints {
+            let reason = write.row.reason.as_deref();
+            needs.push(input.need(view_id, reason.unwrap_or("Place the points of a line")));
+        }
+    }
+    needs
+}
+
+/// DI3.7: the row's state and reason with the lines where they are now; the approval goes when
+/// the drawing comes to need points, unless the caller keeps it.
+fn settle_state(input: &SheetInput, part: &Part, row: &mut Illustration) {
+    let (state, reason) = outcome(input, part);
     if !part.keeps_approval
         && row.state != IllustrationState::NeedsPoints
         && state == IllustrationState::NeedsPoints

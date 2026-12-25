@@ -319,6 +319,12 @@ pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
         "Illustrator: the runner's first turn after start looks at every session (DI5.2)",
     ),
     (
+        "crates/research/src/illustrator/redo.rs",
+        "SELECT id,item_id FROM sessions s WHERE published_at IS NOT NULL",
+        AllowKind::Report,
+        "Redo published drawings: the pass the owner starts counts and visits every published session with a drawing, once per press (DS9, MC-DI11)",
+    ),
+    (
         "crates/research/src/schema.rs",
         "SELECT c.id FROM research_calls c WHERE NOT EXISTS",
         AllowKind::Start,
