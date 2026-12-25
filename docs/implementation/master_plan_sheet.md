@@ -58,6 +58,8 @@ composition (examples, reference drawings and the measuring page keep it, MC-DI1
 | `measuring_fields`, `ordered_steps`, `required_keys`, `blocking`, `sequence_page` | `mechanisms/measuring.rs` | DS11, DS12 |
 | `RunOrigin::{NewSession, Tool}`; `RunView.origin`, `RunView.blocking`; `StepView.required` | `domain/measuring.rs` | DS12 |
 | `NoticeCode::StepsChanged` (`steps_changed`) | `domain/measuring.rs` | DS11 |
+| `StepView.chooses_set: bool`, `StepView.late: bool` (and their DTO fields); `Position`/`LastWrite` = `{ key, entry, … }` without `step` | `domain/measuring.rs` | DS11 |
+| `AppEvent::ItemValuesChanged { item_id }` (internal; emitted by `KeptViews::item_changed` before its `started()` check) | `events.rs` | DS11 |
 | `Error::StepGone` (`step_gone`, 409), `Error::ValuesMissing { labels }` (`values_missing`, 409) | `error.rs` | DS11, DS12 |
 | `Error::ViewNotReady { state, names }` (`view_not_ready`, 409; `state` = `not_set_up` \| `waiting_values`) | `error.rs` | DS6 |
 | `PublishDrawings::waiting(session_id) -> Result<HashSet<i64>>` (illustration ids whose view is not set up or waiting; MC-DI12 exception applied; fails closed) | `services/publish.rs` | DS6 |
@@ -247,3 +249,5 @@ Each plan file's **Tracker** line is that phase's row; sessions change only that
   the orchestrator, no owner card.
 - 2026-12-25 v1.4: DS9 projection r0 — `bring_up_to_date` returns the ids still stale; DS9·C8 (retry after a failed
   publish sends the frozen file). MC-DI13 gained two clarifying sentences for the owner's glance. Folded by the orchestrator.
+- 2026-12-25 v1.5: DS11 projection r0 — `ItemValuesChanged`, `StepView.chooses_set/late`, Position by key. MC-MT18 gained
+  two clarifying sentences for the owner's glance. Folded by the orchestrator.

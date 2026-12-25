@@ -2,7 +2,7 @@
 phase: DS11_steps_by_key
 title: The measuring list by field: what the sets depend on first, the set chosen again after every value, no reading into the wrong field
 difficulty: high
-projection: yes
+projection: done (r0 2026-12-25 AMENDMENTS_REQUIRED, no owner cards; L1–L22 folded in Amendments v2 by the orchestrator; no new round)
 depends_on: [DS1_drawn_at]
 ---
 # DS11 — Steps by field (book `10I` MC-MT17, MC-MT18; rules 19, 20)
@@ -80,3 +80,60 @@ action", "The measuring lane").
   write (C4).
 
 ## Review log
+
+## Amendments v2 (projection r0, 2026-12-25; orchestrator; these win over the text above where they differ)
+Source: `handoffs/reviewer/handoff_DS11_steps_by_key_projection_r0.md`. Each entry takes the projection's recommended routing.
+
+**Perimeter added:** `crates/core/src/events.rs`, `crates/integrations/src/kept.rs`, `apps/desktop/src-tauri/src/lib.rs` (event
+match), `apps/desktop/src/features/measuring/CountQuestion.tsx`, `apps/desktop/src/phone/components/measuring/PhoneCard.tsx`,
+`apps/desktop/src-tauri/src/mt_tests.rs`, `crates/testkit/tests/suite/manager/mt1a_activity.rs`.
+
+- **A1 (L1)** New internal `AppEvent::ItemValuesChanged { item_id }`, emitted by `KeptViews::item_changed` **before** its
+  `started()` check. RT's observer queues it and `ResearchChanged`, never taking the run lock in the callback. Do not send
+  `SessionChanged` instead. C6 writes through the form's own path and emits nothing by hand.
+- **A2 (L2, L3)** Book MC-MT18 amended (see 10I): from a step reached as "joined above", the next is its own list's missing
+  entries, then only other joined steps; a hand choice returns to the forward rule. A step still ahead and now above counts as
+  joined. The mark is lost on forward entry, on a hand choice from it, or when it leaves the list. **C6(b):** sets ask width and
+  depth, the wide set leaves out width; after 182 on Width the order is Depth, Width, and Depth is visited.
+- **A3 (L4)** `StepView` and its DTO gain `chooses_set: bool` (its key or count key is a condition key) and `late: bool` (A2).
+  Prediction: a typed value or count on a `chooses_set` step shows the value and stays on that step until the answer; Start over
+  does the same when such a step holds a value. Otherwise as today. `run.ts`'s `nextEmpty` honours `late`.
+- **A4 (L5)** One private function chooses the set and rebuilds; it is called at the start of `advance` (every action, reading
+  and wake) and again after each write in `write`, `answer_count` and `start_over`. A guide edited in Settings shows at the next
+  action. `mt1_c7d` is a declared re-derivation (E50 note on MC-MT7).
+- **A5 (L6)** The snapshot's `rule_id`, steps and position come from the same rebuild. The run may keep the last guide and
+  `rule_id` only to compare and to show; the choice is always read again.
+- **A6 (L7)** `drawings_rev` rises once per handled input when the effective guide (dimensions, views, lines), the step order or
+  `rule_id` differs from the last built. Not on the first build, not on Continue without a change, not twice for one input.
+- **A7 (L8)** The quick second press: any rebuild during `reviewing` compares the target before and after, by key and entry. If
+  `ready(p)` and p leaves the list, the same 500 ms hold applies. Target none → the pause runs on, row 7. Unknown count →
+  `asking_count`, row 5. The 500 ms run from the reading's `received_at` for its own write, else from the clock at the rebuild. At
+  exactly 500 the press counts. An ignored press does not extend it.
+- **A8 (L9)** The run keeps `steps_changed_until`. Row 10 gives the notice only while it is set and not passed; choosing a row or
+  Start over clears it. `decide` gets a `StepsChanged` outcome; `decide` is added to Core mechanisms (its table test exists).
+- **A9 (L10)** C5 pinned: Depth is empty and stays next, so Width stays current and `reviewing`. **C7(b):** everything else filled
+  and the added step is next → `ready` on it, held 500 ms.
+- **A10 (L11)** Phone bodies take `key: Option<String>`; absent → `StepGone`. C4's index-only case is phone only. `wire.rs`
+  `error_code` gains the row (409); `PropertiesPage.tsx` `refusalText` gains a sentence.
+- **A11 (L12)** Order of refusals: `run_changed`, `invalid_number`, (Properties page) `invalid_value`, `step_gone`, then
+  unavailable or no count asked → `invalid_value`.
+- **A12 (L13)** Current step gone: start just after the nearest earlier step still listed (top if none).
+- **A13 (L14)** At Done, an outside change that adds a step: the run stays at Done and the row shows as not measured. After a
+  **reading** that adds the only empty step, A7 moves there.
+- **A14 (L15)** A count that chooses the set: write, rebuild; own step still listed → its first missing entry; gone → A12.
+  **C3(b).**
+- **A15 (L16)** Start over forgets only the listed keys' count answers and clears every late mark: clear, rebuild, then the first
+  empty step of the new list.
+- **A16 (L17)** `Position` and `LastWrite` become `{ key, entry, … }` without `step`; the core `next_empty` test helper changes.
+- **A17 (L18)** Only `next_empty` has a mirror in `run.ts`; the screens never compute the list.
+- **A18 (L19)** Two definitions of one key in the effective guide: the first in effective order (the Original's) counts; the
+  step's drawing is the first line of either. C1: the other set adds Width before the Original does; assert `dimension_id` is
+  the Original's.
+- **A19 (L20–L22) Delegated:** an unavailable condition dimension is placed by its key and is never current; how
+  `measuring_fields` gets the form and guides (bound: "available" is one function taken out of `step_views`, for DS12); the text
+  of `StepGone` near "The list changed — choose the row again".
+- **Criteria additions.** C5(b): a property write on the Properties page that changes the set. C8: the undo raises `drawings_rev`
+  once more and does not move the run.
+- **Re-derivations corrected:** files that address steps by number: `mt1_run`, `mt1_writes`, `mt1_settings`, `mt3_phone`,
+  `mtc1_corrections`, `mtc2_start_over`, `mt1a_activity` (not CR34). `mt1_c13e` changes only its address. Check
+  `cr32_query_plans`: one read per rebuild.

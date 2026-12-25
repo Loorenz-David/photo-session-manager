@@ -912,6 +912,10 @@ ratification at the end.
   that either joined the list during this run after the position had passed its place, or is required and
   `origin = new_session`. Else `at_done`. So a step added above is reached, and one skipped on purpose does not return,
   unless it blocks Open session **(inventory decision)**.
+  *(DS11 projection, 2026-12-25, orchestrator; for the owner's glance)* From a step reached that way, the next is its own
+  list's missing entries, then only the other steps that joined above; choosing a row by hand returns to the forward rule. A
+  step that was still ahead of the position and is now above it counts as joined. A joined step loses the mark when the run
+  enters it going forward, when a row is chosen by hand from it, or when it leaves the list.
 - **The quick second press.** After a reading, if the next target is not the step that was next before the set changed, the
   review pause ends, the run is `ready` on the new target, and its `ready_since` is 500 ms later. A press inside that time is
   ignored with the notice `steps_changed`: "The list changed — press again". The photographer pressed for a step that is no
