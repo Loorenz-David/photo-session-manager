@@ -1181,6 +1181,12 @@ set in use). *Exported view*: a view of the effective guide with a shot (`contai
 - **Files on disk.** A delivered PNG lies in the same folder and has the same ending as a drawing layer. `forget_files`
   may remove a `.png` only when its sha is used neither as a delivered file nor as a drawing or style layer.
 - **What is sent.** Exported views only, in guide order. Detail views are neither sent nor counted as not ready.
+  *(DS9 projection, 2026-12-25, orchestrator; for the owner's glance)* A published session still on the old layout keeps
+  sending the files a publish already sent, detail views included, until Redo or a change moves it onto the sheet; from then on
+  detail views are no longer sent. A view without a container drawn from a chosen shot is not sent and counts as not ready.
+  **Known exception:** a held item's drawings are frozen at confirmation; if its conflict is settled with a new value after that,
+  the shop gets the new value and the old drawing for that publish. The session is recomposed when the publish ends and says
+  "changed after publishing"; the next publish corrects it.
 - **Before freezing**, the illustrator is asked whether the session's drawings match the present plan; those that do not are
   recomposed first (not on a published session still on the old layout, MC-DI12). Otherwise a publish pressed right after a value change would send the old number.
 - **Exported shape.** `export.shape` is ignored whatever it holds, is no longer refused, and is dropped at the next save.

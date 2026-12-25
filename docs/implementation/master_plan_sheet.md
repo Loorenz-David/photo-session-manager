@@ -54,7 +54,7 @@ composition (examples, reference drawings and the measuring page keep it, MC-DI1
 | `DimensionGuideService::{view_drawn_at_set, set_view_drawn_at_set, drawn_at_view}` | `services/dimension_guide.rs` | DS1 |
 | `DeliveredFormat::{Webp, Png}` with `ending()`, `media_type()` | `domain/illustration.rs` | DS5 |
 | `UploadFormat::Png`; `FrozenIllustration.format` (absent = `webp`) | `domain/publish.rs` | DS5 |
-| `PublishDrawings::bring_up_to_date(session_id)` | `services/publish.rs` | DS9 |
+| `PublishDrawings::bring_up_to_date(session_id) -> Result<HashSet<i64>>` (ids still not what the plan says; empty for an exempt session; fails closed) | `services/publish.rs` | DS9 |
 | `measuring_fields`, `ordered_steps`, `required_keys`, `blocking`, `sequence_page` | `mechanisms/measuring.rs` | DS11, DS12 |
 | `RunOrigin::{NewSession, Tool}`; `RunView.origin`, `RunView.blocking`; `StepView.required` | `domain/measuring.rs` | DS12 |
 | `NoticeCode::StepsChanged` (`steps_changed`) | `domain/measuring.rs` | DS11 |
@@ -230,7 +230,7 @@ Each plan file's **Tracker** line is that phase's row; sessions change only that
 | M-DI12 | DS4·C4, DS4·C5, DS4·C6 |
 | M-DI13 | DS7·C2, DS7·C3, DS7·C4, DS7·C5, DS7·C7, DS7·C8, DS9·C5, DS9·C6, DS9·C7 |
 | M-DI14 | DS6·C2, DS6·C3, DS6·C4, DS6·C5 |
-| M-DI15 | DS5·C3, DS5·C4, DS9·C1, DS9·C2, DS9·C3, DS9·C4 |
+| M-DI15 | DS5·C3, DS5·C4, DS9·C1, DS9·C2, DS9·C3, DS9·C4, DS9·C8 |
 | M-MT10 | DS12·C6, DS12·C7, DS12·C8, DS13·C3, DS13·C4, DS13·C6, DS14·C4, DS14·C5, DS14·C6 |
 | M-MT11 | DS11·C4, DS11·C5, DS11·C6, DS11·C7, DS11·C8 |
 | M-MT12 | DS11·C1, DS11·C2, DS12·C1, DS12·C2, DS12·C3, DS13·C1, DS13·C5, DS14·C1, DS14·C3 |
@@ -245,3 +245,5 @@ Each plan file's **Tracker** line is that phase's row; sessions change only that
 - 2026-12-25 v1.3: DS7 projection r0 — card state `too_many_lines`; `sheet_key` values `''` (asked for, not composed) and
   `too_many:<key>`; testkit `sheet/ds7_after_publish.rs`; DS9 to check `sha_in_use` against frozen publish lists. Folded by
   the orchestrator, no owner card.
+- 2026-12-25 v1.4: DS9 projection r0 — `bring_up_to_date` returns the ids still stale; DS9·C8 (retry after a failed
+  publish sends the frozen file). MC-DI13 gained two clarifying sentences for the owner's glance. Folded by the orchestrator.
